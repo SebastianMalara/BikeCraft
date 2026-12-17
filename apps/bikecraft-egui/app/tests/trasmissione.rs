@@ -215,6 +215,7 @@ fn grid_drags_move_and_remove_one_undo_step_each_with_studio_payloads() {
 fn grid_keyboard_move_and_remove_keep_focus_and_announce() {
     let mut h = harness();
     app(&mut h).open_command("chainrings");
+    widen_grid(app(&mut h));
     settle_grid(&mut h);
     let label = cog_label(&mut h, 19);
     h.get_by_label(&label).focus();
@@ -232,10 +233,10 @@ fn grid_keyboard_move_and_remove_keep_focus_and_announce() {
     let a = app(&mut h);
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
-    assert_eq!(a.doc().history.steps().len(), 3);
+    assert_eq!(a.doc().history.steps().len(), 2);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     settle_grid(&mut h);
-    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 20);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 19);
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
     settle_grid(&mut h);
     assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
@@ -247,6 +248,7 @@ fn grid_add_uses_nearest_free_tooth_and_presets_stay_editable() {
     app(&mut h).open_command("chainrings");
     widen_grid(app(&mut h));
     settle_grid(&mut h);
+    let before = app(&mut h).doc().document.clone();
     let lang = app(&mut h).lang();
     let source = format!("+ {}", lang.t("driveGrid.cog.source"));
     h.get_by_label(&source).click();
@@ -269,14 +271,19 @@ fn grid_add_uses_nearest_free_tooth_and_presets_stay_editable() {
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["chainrings"][0]["teeth"], 50);
     assert_eq!(a.doc().document["drivetrain"]["chainrings"][1]["teeth"], 34);
-    assert_eq!(a.doc().history.steps().len(), 3);
+    assert_eq!(a.doc().history.steps().len(), 2);
     let label = lang.f("driveGrid.ring.chip", &[("count", "34")]);
     h.get_by_label(&label).click();
     settle_grid(&mut h);
     let a = app(&mut h);
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["selected_chainring"], 1);
-    assert_eq!(a.doc().history.steps().len(), 4);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    let after = a.doc().document.clone();
+    a.go_to(0);
+    assert_eq!(a.doc().document, before);
+    a.go_to(1);
+    assert_eq!(a.doc().document, after);
 }
 
 #[test]
@@ -985,6 +992,14 @@ fn configurator_belt_and_hub_flow_sizes_the_belt_and_draws_a_loop() {
     let ring_radius = 11.0 * f64::from(drive["chainrings"][0]["teeth"].as_u64().unwrap() as u32) / (2.0 * std::f64::consts::PI);
     assert!(max <= ring_radius * 1.05 + 1.0, "loop ends at the front sprocket, not past the BB: {max}");
     assert!(min < -300.0, "loop reaches the rear sprocket: {min}");
+    app.open_command("chain");
+    let form = app.form().unwrap();
+    assert_eq!(form.diagram, Some("chain"));
+    for (key, letter) in [("belt_pitch_mm", 'C'), ("belt_teeth", 'D')] {
+        let field = form.field(key).unwrap();
+        assert_eq!(field.letter, Some(letter));
+        assert!(!field.enabled);
+    }
 }
 
 // ----- drivetrain panels feedback (2026-12-11) ---------------------------------
@@ -1202,4 +1217,67 @@ fn narrow_chainline_badges_focus_selected_sprockets_in_order() {
     h.key_press(Key::Tab);
     h.run();
     assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "cassette")))));
+}
+
+#[test]
+fn drivetrain_diagram_letters_and_unmounted_gate_follow_the_form() {
+    let mut h = harness();
+    let a = app(&mut h);
+    for (cmd, count) in [("chainrings", 9), ("cranks", 7), ("chain", 4), ("pedals", 3)] {
+        a.open_command(cmd);
+        if cmd == "chainrings" {
+            a.form_instant("part", "chainrings");
+        }
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some(cmd));
+        assert!(!form.schematic);
+        assert!(bikecraft_egui::form_ui::panel_has_drawing(a));
+        assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<Vec<_>>(), ('A'..='Z').take(count).collect::<Vec<_>>());
+    }
+    a.open_command("chainrings");
+    a.form_instant("part", "cassette");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("chainrings-cassette"));
+    assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCD");
+
+    a.open_command("chain");
+    for mode in ["single_speed", "belt", "derailleur"] {
+        set(a, "mode", mode);
+        for pending in [true, false] {
+            if !pending {
+                assert!(a.apply_panel());
+            }
+            let form = a.form().unwrap();
+            assert_eq!(form.diagram, Some("chain"));
+            assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCD");
+        }
+    }
+
+    a.new_from_starter("road");
+    for cmd in ["chainrings", "cranks", "chain", "pedals"] {
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        assert!(form.diagram.is_none() && !form.schematic);
+        assert!(form.fields.iter().all(|field| field.letter.is_none()));
+        assert!(!bikecraft_egui::form_ui::panel_has_drawing(a));
+    }
+}
+
+#[test]
+fn repeated_crank_applies_undo_to_the_panel_opening() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("cranks");
+    let before = a.doc().document.clone();
+    let steps = a.doc().history.steps().len();
+    set(a, "crank_length_mm", "166");
+    assert!(a.apply_panel());
+    set(a, "cadence_rpm", "92");
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    let after = a.doc().document.clone();
+    a.go_to(steps - 1);
+    assert_eq!(a.doc().document, before);
+    a.go_to(steps);
+    assert_eq!(a.doc().document, after);
 }

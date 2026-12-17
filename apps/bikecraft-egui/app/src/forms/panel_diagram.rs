@@ -4,9 +4,8 @@
 
 use std::borrow::Cow;
 
-use bikecraft_ui_kit::icons;
 use bikecraft_ui_kit::theme::{self, size};
-use egui::{pos2, vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui};
+use egui::{vec2, Id, Pos2, Rect, Sense, Ui};
 
 use super::diagram::{Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
@@ -22,8 +21,6 @@ const CHIPS_BELOW: f32 = 240.0;
 /// with them in the chip row; with less room than that and its caption it folds into a strip.
 const MIN_LETTERS: f32 = 134.0;
 const MIN_NARROW: f32 = 100.0;
-/// The strip's button.
-const STRIP: f32 = 32.0;
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
@@ -352,43 +349,6 @@ fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool, columns:
     caption_height(ui, lang, spec, slots) + sp + 4.0 + if chips { CHIP_ROW * slots.len().div_ceil(columns) as f32 + sp } else { 0.0 }
 }
 
-/// The strip's button: full width, bordered, with a chevron that points down while it is
-/// open, and its state for a screen reader.
-fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
-    let t = theme::tokens(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), STRIP), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
-    let fill = if resp.hovered() { t.hover } else { t.field };
-    ui.painter().rect(
-        rect,
-        egui::CornerRadius::same(size::RADIUS_MD),
-        fill,
-        egui::Stroke::new(1.0, t.control_border),
-        egui::StrokeKind::Inside,
-    );
-    icons::paint(
-        ui,
-        Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), vec2(16.0, 16.0)),
-        if open { "chevron-down" } else { "chevron-right" },
-        t.text,
-    );
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
-    ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
-    if resp.has_focus() {
-        ui.painter().rect_stroke(
-            rect.expand(2.0),
-            egui::CornerRadius::same(size::RADIUS_MD + 2),
-            egui::Stroke::new(2.0, t.accent),
-            egui::StrokeKind::Inside,
-        );
-    }
-    if resp.hovered() {
-        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-    }
-    resp
-}
-
 /// One letter per slot at `place`'s spot (inside its bounds): the slot whose letter the
 /// pointer is on and the one that was clicked.
 fn letters(
@@ -439,7 +399,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let seatpost = id.starts_with("seatpost-");
     let seating = saddle || seatpost;
     let beam = id.starts_with("beam");
-    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam;
+    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
+    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam || drive;
     let tab_badges = slots.len() <= 6 || beam || id == "wheels";
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
@@ -459,7 +420,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         // Too little room for the drawing next to all the fields (a short window): a strip
         // with a toggle, so the fields are not pushed out of view, and the letters as chips
         // under it. Opened, the drawing keeps its size and the body scrolls.
-        if toggle(ui, lang.t(if spec.open { "diagram.hide" } else { "diagram.show" }), spec.open).clicked() {
+        if super::diagram::toggle(ui, lang.t(if spec.open { "diagram.hide" } else { "diagram.show" }), spec.open).clicked() {
             toggled = Some(!spec.open);
         }
         if !spec.open {
@@ -477,7 +438,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
     let focused = ui.memory(|mem| {
         slots.iter().position(|s| {
-            (s.enabled || seating)
+            (s.enabled || seating || drive)
                 && (s.focused
                     || s.field != Id::NULL && mem.has_focus(s.field)
                     || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
@@ -492,7 +453,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled || seating)).or(focused).or(selected);
+    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled || seating || drive)).or(focused).or(selected);
     let svg = if driving {
         let slot = &slots[lit.unwrap_or_default()];
         Cow::Owned(solve_modes::svg(lang, slot.key, slot.letter == 'A'))
@@ -533,6 +494,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(saddle_svg(lang, id))
         } else if seatpost {
             Cow::Owned(seatpost_svg(lang, id))
+        } else if drive {
+            Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if beam {
             Cow::Owned(lang.f(
                 &format!("diagram.{id}.svg"),
@@ -575,7 +538,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns, tab_badges)
     } else {
-        letters(ui, state, slots, lit, seating, tab_badges, |i| {
+        letters(ui, state, slots, lit, seating || drive, tab_badges, |i| {
             let img = img?;
             let [x, mut y] = mark(marks, slots[i].key)?;
             if id == "wheels" && spec.state == "tyre_only" {
@@ -594,7 +557,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" {
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" || drive {
         hover.or_else(hovered_field)
     } else {
         hover
@@ -627,6 +590,7 @@ mod tests {
     use super::*;
     use crate::app::PRIMARY;
     use bikecraft_ui_kit::theme::{Accent, Tokens};
+    use egui::pos2;
 
     const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" fill="none" stroke="#657568" stroke-width="1.3"><path data-d="a" d="M0 0H5"/><path data-d="a" d="M0 1H5"/><path data-d="b" d="M0 2H5"/></svg>"##;
 
@@ -1051,9 +1015,20 @@ mod tests {
             assert!(mark(marks, key).is_some(), "{key} mark");
         }
         for letters in ["AC", "ACD", "ABCDEFGHIJ"] {
-            let slots: Vec<_> = ('A'..).zip(keys).filter(|(letter, _)| letters.contains(*letter)).map(|(letter, key)| Slot {
-                letter, key, name: key, field: Id::NULL, framed: false, enabled: true, focused: false, hovered: false,
-            }).collect();
+            let slots: Vec<_> = ('A'..)
+                .zip(keys)
+                .filter(|(letter, _)| letters.contains(*letter))
+                .map(|(letter, key)| Slot {
+                    letter,
+                    key,
+                    name: key,
+                    field: Id::NULL,
+                    framed: false,
+                    enabled: true,
+                    focused: false,
+                    hovered: false,
+                })
+                .collect();
             let svg = wheels_svg(Lang::It, "Anteriore", &slots);
             assert_eq!(annotated(&svg).len(), letters.len());
             assert_eq!(svg.contains("data-mounted"), letters.contains('B'));
@@ -1226,6 +1201,43 @@ mod tests {
             "diagram.seating.err_no_solution",
         ] {
             assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
+        }
+    }
+
+    #[test]
+    fn drivetrain_diagrams_have_localized_guides_and_separate_targets() {
+        for (id, count) in [("chainrings", 9), ("chainrings-cassette", 4), ("cranks", 7), ("chain", 4), ("pedals", 3)] {
+            let marks = text(Lang::It, id, "marks");
+            let keys: Vec<_> = marks.split(';').map(|mark| mark.split_whitespace().next().unwrap()).collect();
+            assert_eq!(keys.len(), count, "{id}");
+            for lang in Lang::ALL {
+                let svg = lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]);
+                assert!(!svg.contains('{'), "{id}: unresolved view label");
+                usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+                let guides = annotated(&svg);
+                assert_eq!(guides.len(), count, "{id}");
+                for &key in &keys {
+                    assert!(guides.iter().any(|(guide, _)| guide == key), "{id}: missing {key}");
+                    assert!(!text(lang, id, key).starts_with("diagram."), "{id}: missing {key} in {}", lang.code());
+                }
+                for tag in svg.split('<').filter(|e| e.contains("data-d=")) {
+                    assert!(!tag.split('>').next().unwrap().contains(" stroke="), "{id}: inline guide stroke");
+                }
+            }
+            for width in [192., 216., 236., 268.] {
+                let size = vec2(width - 8., (width - 8.) * 250. / 480.);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for &key in &keys {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24., 24.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {width} pt");
+                    }
+                    placed.push((key, target));
+                }
+            }
         }
     }
 

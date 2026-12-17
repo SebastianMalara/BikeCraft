@@ -36,8 +36,8 @@
 //! scrolling fields and forwards each click to the corresponding row.
 
 use bikecraft_ui_kit::theme::{self, size};
-use bikecraft_ui_kit::widgets;
-use egui::{Id, Ui};
+use bikecraft_ui_kit::{icons, widgets};
+use egui::{pos2, vec2, CursorIcon, Id, Rect, Sense, Ui};
 
 use super::componenti::deferred::{self, Status};
 use super::{panel_diagram, Ctx, Draft, Form, Outcome};
@@ -191,6 +191,43 @@ fn waiting(ui: &mut Ui, lang: Lang, status: Status) {
                 }
             });
         });
+}
+
+/// The strip's button: full width, bordered, with a chevron that points down while it is
+/// open, and its state for a screen reader.
+pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
+    let t = theme::tokens(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
+    let fill = if resp.hovered() { t.hover } else { t.field };
+    ui.painter().rect(
+        rect,
+        egui::CornerRadius::same(size::RADIUS_MD),
+        fill,
+        egui::Stroke::new(1.0, t.control_border),
+        egui::StrokeKind::Inside,
+    );
+    icons::paint(
+        ui,
+        Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), vec2(16.0, 16.0)),
+        if open { "chevron-down" } else { "chevron-right" },
+        t.text,
+    );
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
+    ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.0),
+            egui::CornerRadius::same(size::RADIUS_MD + 2),
+            egui::Stroke::new(2.0, t.accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    resp
 }
 
 /// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the

@@ -53,6 +53,10 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
         "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
         "beam" | "beam-rear" => "diagram_open_beam",
+        "chainrings" | "chainrings-cassette" => "diagram_open_chainrings",
+        "cranks" => "diagram_open_cranks",
+        "chain" => "diagram_open_chain",
+        "pedals" => "diagram_open_pedals",
         _ => "diagram_open_own_fork",
     }
 }
@@ -96,7 +100,7 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        if matches!(p.cmd, "special" | "routing") {
+        if matches!(p.cmd, "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals") {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
         matches!(
@@ -926,6 +930,15 @@ fn form_diagram(
     } else {
         String::new()
     };
+    let drivetrain = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
+    let open_key = diagram_open_key(id);
+    if drivetrain && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
+        if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
+            app.settings.flags.insert(open_key.into(), true);
+            ui.ctx().request_repaint();
+        }
+        return None;
+    }
     let grouped = start != 0;
     let driving = id == "solve_modes";
     let (indices, slots): (Vec<_>, Vec<_>) = if id == "cable_route" {
@@ -1015,8 +1028,11 @@ fn form_diagram(
             };
             let is_focused = field != Id::NULL && focused_id == Some(field);
             let is_hovered = field != Id::NULL && ui.ctx().read_response(field).is_some_and(|r| r.contains_pointer());
-            let enabled =
-                if id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") { f.enabled } else { !grouped || f.enabled };
+            let enabled = if drivetrain || id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") {
+                f.enabled
+            } else {
+                !grouped || f.enabled
+            };
             if let Some(existing) = slots.iter_mut().find(|s| beam && s.letter == letter && (s.key == key || id == "beam-rear")) {
                 if is_focused || is_hovered {
                     existing.key = key;
@@ -1064,6 +1080,8 @@ fn form_diagram(
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
+        "chainrings" | "chainrings-cassette" if chips => (0.58, 104.0, 104.0),
+        "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => (0.58, 158.0, 112.0),
         "references" => (0.63, 180.0, 124.0),
         "wheels" if cable_state == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
         "wheels" => (200.0 / 224.0, 174.0, 168.0),
@@ -1076,7 +1094,6 @@ fn form_diagram(
         (true, false) | (false, true) => max_height,
         (false, false) => (body_h - 138.0).clamp(72.0, max_height),
     };
-    let open_key = diagram_open_key(id);
     let at = ui.cursor().top();
     let phone_floor = match id {
         "stem" => 104.0,
@@ -1095,7 +1112,7 @@ fn form_diagram(
         | "seatpost-dropper"
         | "seatpost-dropper-calc"
         | "seatpost-dropper-detached" => 156.0,
-        "beam" | "beam-rear" => 112.0,
+        "beam" | "beam-rear" | "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => 112.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -1116,7 +1133,16 @@ fn form_diagram(
         aspect,
         min_height: (!grouped).then(|| {
             if chips {
-                (body_h - 195.0).clamp(phone_floor, if id == "wheels" { max_height } else if driving { 141.0 } else { 190.0 })
+                (body_h - 195.0).clamp(
+                    phone_floor,
+                    if id == "wheels" {
+                        max_height
+                    } else if driving {
+                        141.0
+                    } else {
+                        190.0
+                    },
+                )
             } else {
                 desktop_floor
             }
@@ -1128,6 +1154,8 @@ fn form_diagram(
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
         } else if id == "wheels" {
             form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
+        } else if id == "chain" && draft_value(form, &draft, "mode") != form.field("mode").map(|field| field.value.as_str()) {
+            Some(app.lang().t("diagram.chain.pending"))
         } else if id == "beam" && form.field("beam.status").is_none() {
             Some(app.lang().t("study.beamExampleTag"))
         } else {
@@ -1194,7 +1222,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let mut resize = None;
     let mut events = Vec::new();
     let mut photo_point = None;
-    if form.field(crate::forms::trasmissione::GRID_FIELD).is_some() {
+    let gear_grid = form.field(crate::forms::trasmissione::GRID_FIELD).is_some();
+    // In a short window the pinned diagram and both rulers would hide all dimensions.
+    let dimensions_first = !wide || ui.ctx().content_rect().height() <= 850.0;
+    if gear_grid && !dimensions_first {
         if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {
             events.push(FormEvent::Action(action));
         }
@@ -1235,7 +1266,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if matches!(f.kind, Kind::Hidden | Kind::PanelDiagram(_)) || form.window && f.key == WINDOW_APPLY {
             continue;
         }
-        if f.key == crate::forms::trasmissione::GRID_FIELD {
+        if f.key == crate::forms::trasmissione::GRID_FIELD || gear_grid && !wide && matches!(f.kind, Kind::Heading) {
             continue;
         }
         let label_w = if lettered && row_letter.is_none() { label_w + 24.0 } else { label_w };
@@ -1568,6 +1599,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     for note in &form.notes {
         ui.add_space(6.0);
         ui.label(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim));
+    }
+    if gear_grid && dimensions_first {
+        if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {
+            events.push(FormEvent::Action(action));
+        }
     }
     for e in events {
         match e {
