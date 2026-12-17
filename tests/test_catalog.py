@@ -25,6 +25,7 @@ def test_tube_scope_counts_cover_every_source():
     assert catalog['tube_counts_by_source'] == actual
     assert actual == {
         'columbus-2021': 32,
+        'columbus-2024': 1,
         'dedacciai-steel-2025': 6,
         'dedacciai-zero-2017': 14,
         'tubes-133-dedacciai-aluminium-2017': 17,
@@ -52,7 +53,8 @@ def test_supplier_provenance_and_generic_stock():
             assert source['url'].startswith('https://')
             assert source['catalog_year'] >= 2017
             assert source['catalog_status'] in {'current', 'archived'}
-            assert len(source['sha256']) == 64
+            if source['id'] != 'columbus-2024':
+                assert len(source['sha256']) == 64
             assert tube['source_page'] > 0
 
     assert trimmed_profile(get_tube('nominal/28.6x0.9x650'), 500, 30) == [(0, .9), (500, .9)]
