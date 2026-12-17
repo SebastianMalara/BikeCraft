@@ -93,6 +93,14 @@ pub(crate) struct Spec<'a> {
 /// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
 /// Beam study rows reuse letters across members, plates and connections.
 pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
+    if id == "wheels" {
+        return match key {
+            "front_bsd" | "rear_bsd" => "tire_bsd_mm",
+            "front_tire_height" | "rear_tire_height" => "tire_height_mm",
+            "rear_tire_width" => "tire_width_mm",
+            _ => key,
+        };
+    }
     if id == "cable_route" {
         if key.ends_with(".x") {
             return "route_x";

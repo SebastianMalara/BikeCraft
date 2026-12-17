@@ -247,8 +247,31 @@ fn seatpost_svg(lang: Lang, id: &str) -> String {
     out
 }
 
+fn wheels_svg(lang: Lang, side: &str, slots: &[Slot]) -> String {
+    let source = text(lang, "wheels", "svg");
+    let tyre_only;
+    let art = if slots.iter().any(|slot| slot.letter == 'B') {
+        source
+    } else {
+        tyre_only = source.lines().filter(|line| !line.contains("data-mounted")).collect::<Vec<_>>().join("\n");
+        &tyre_only
+    };
+    let mut art = visible_svg(art, slots);
+    for key in ["diameter", "section", "hub"] {
+        art = art.replace(&format!("{{{key}}}"), text(lang, "wheels", key));
+    }
+    if !slots.iter().any(|slot| slot.letter == 'B') {
+        art = art.replace("0 0 224 200", "0 0 224 116").replace("y=\"193\"", "y=\"109\"");
+    }
+    art.replace("{side}", side)
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id == "wheels" {
+        let key = slot.map_or(if spec.state == "tyre_only" { "tyre_only" } else { "idle" }, |s| s.key);
+        return Cow::Borrowed(text(lang, "wheels", key));
+    }
     if spec.id.starts_with("cable_guide") {
         let Some(slot) = slot else { return Cow::Borrowed(text(lang, "cable_guide", "idle")) };
         let (tube, mode) = cable_guide_state(spec);
@@ -416,8 +439,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let seatpost = id.starts_with("seatpost-");
     let seating = saddle || seatpost;
     let beam = id.starts_with("beam");
-    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable || seating || beam;
-    let tab_badges = slots.len() <= 6 || beam;
+    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam;
+    let tab_badges = slots.len() <= 6 || beam || id == "wheels";
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -478,6 +501,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     } else {
         let svg = if matches!(id, "fork" | "own_fork" | "own_fork_axial") {
             Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
+        } else if id == "wheels" {
+            Cow::Owned(wheels_svg(lang, spec.context.unwrap_or(""), slots))
         } else if id == "tube_sections" {
             Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
         } else if id == "stem" {
@@ -552,7 +577,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     } else {
         letters(ui, state, slots, lit, seating, tab_badges, |i| {
             let img = img?;
-            let [x, y] = mark(marks, slots[i].key)?;
+            let [x, mut y] = mark(marks, slots[i].key)?;
+            if id == "wheels" && spec.state == "tyre_only" {
+                y *= 200.0 / 116.0;
+            }
             Some((img, img.min + vec2(x * img.width(), y * img.height())))
         })
     };
@@ -566,7 +594,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam { hover.or_else(hovered_field) } else { hover };
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" {
+        hover.or_else(hovered_field)
+    } else {
+        hover
+    };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -993,6 +1025,58 @@ mod tests {
                         assert!(!target.intersects(*other), "{marks_id}: {key} overlaps {other_key} at width {width}");
                     }
                     placed.push((key, target));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wheel_diagram_guides_captions_and_targets_match() {
+        let keys = [
+            "tire_bsd_mm",
+            "rim_bsd_mm",
+            "tire_height_mm",
+            "tire_width_mm",
+            "rim_internal_width_mm",
+            "rim_width_mm",
+            "rim_depth_mm",
+            "hub_old_mm",
+            "hub_diameter_mm",
+            "axle_diameter_mm",
+        ];
+        let art = annotated(text(Lang::It, "wheels", "svg"));
+        let marks = text(Lang::It, "wheels", "marks");
+        for key in keys {
+            assert!(art.iter().any(|(guide, _)| guide == key), "{key} guide");
+            assert!(mark(marks, key).is_some(), "{key} mark");
+        }
+        for letters in ["AC", "ACD", "ABCDEFGHIJ"] {
+            let slots: Vec<_> = ('A'..).zip(keys).filter(|(letter, _)| letters.contains(*letter)).map(|(letter, key)| Slot {
+                letter, key, name: key, field: Id::NULL, framed: false, enabled: true, focused: false, hovered: false,
+            }).collect();
+            let svg = wheels_svg(Lang::It, "Anteriore", &slots);
+            assert_eq!(annotated(&svg).len(), letters.len());
+            assert_eq!(svg.contains("data-mounted"), letters.contains('B'));
+            assert!(!svg.contains('{'));
+        }
+        let captions = ["idle", "tyre_only", "diameter", "section", "hub", "bounds", "mismatch", "channel", "radial", "reference"];
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            for key in keys.into_iter().chain(captions) {
+                assert!(lang.has(&format!("diagram.wheels.{key}")), "{}: {key}", lang.code());
+            }
+        }
+        for width in [224.0_f32, 256.0, 294.0, 342.0] {
+            for height in [168.0_f32, 174.0] {
+                let scale = (width / 224.0).min(height / 200.0);
+                let size = vec2(224.0, 200.0) * scale;
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.0);
+                let mut targets = Vec::new();
+                for key in keys {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24.0, 24.0));
+                    assert!(targets.iter().all(|other| !target.intersects(*other)), "{key} overlaps at {width}×{height}");
+                    targets.push(target);
                 }
             }
         }

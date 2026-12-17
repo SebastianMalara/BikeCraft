@@ -106,6 +106,7 @@ shell_files!(
     "shell-diagram-special.json",
     "shell-diagram-add-tube.json",
     "shell-diagram-seating.json",
+    "shell-diagram-wheels.json",
     "shell-diagram-beam.json",
 );
 

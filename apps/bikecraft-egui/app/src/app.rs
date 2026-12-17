@@ -1695,7 +1695,7 @@ impl BikeCraftApp {
         }
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
-                if matches!(cmd, "stem" | "handlebar" | "routing" | "saddle" | "seatpost") {
+                if matches!(cmd, "stem" | "handlebar" | "routing" | "saddle" | "seatpost" | "wheels") {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
                     self.commit(next, cmd, &detail);
