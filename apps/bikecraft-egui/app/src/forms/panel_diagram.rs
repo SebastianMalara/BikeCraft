@@ -374,6 +374,7 @@ fn letters(
     slots: &[Slot],
     lit: Option<usize>,
     hover_disabled: bool,
+    tab: bool,
     place: impl Fn(usize) -> Option<(Rect, Pos2)>,
 ) -> (Option<usize>, Option<usize>) {
     let (mut hover, mut clicked) = (None, None);
@@ -381,10 +382,9 @@ fn letters(
         let Some((bounds, at)) = place(i) else { continue };
         // Many letters would all sit between the keyboard and the first field: past six they
         // are for the pointer (a focused field lights its own line, and a screen reader has the
-        // rows).
+        // rows), unless the diagram explicitly keeps them keyboard-reachable.
         let letter = s.letter.to_string();
-        let response =
-            badge_with(ui, state.with(s.letter), bounds, at, (&letter, s.name, s.enabled), lit == Some(i), false, slots.len() <= 6);
+        let response = badge_with(ui, state.with(s.letter), bounds, at, (&letter, s.name, s.enabled), lit == Some(i), false, tab);
         hover = hover.or(((s.enabled || hover_disabled) && response.hovered()).then_some(i));
         clicked = clicked.or((s.enabled && response.clicked()).then_some(i));
     }
@@ -397,10 +397,10 @@ fn chips_per_row(ui: &Ui) -> usize {
 }
 
 /// Letter targets under the drawing, wrapping when the form has more than one row can hold.
-fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns: usize) -> (Option<usize>, Option<usize>) {
+fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns: usize, tab: bool) -> (Option<usize>, Option<usize>) {
     let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
     let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
-    letters(ui, state, slots, lit, false, |i| {
+    letters(ui, state, slots, lit, false, tab, |i| {
         Some((row, row.min + vec2(14.0 + (i % columns) as f32 * 30.0, (0.5 + (i / columns) as f32) * CHIP_ROW)))
     })
 }
@@ -415,14 +415,22 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let saddle = id == "saddle" || id.starts_with("saddle-");
     let seatpost = id.starts_with("seatpost-");
     let seating = saddle || seatpost;
-    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable || seating;
+    let beam = id.starts_with("beam");
+    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable || seating || beam;
+    let tab_badges = slots.len() <= 6 || beam;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
-    let state = if driving || id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
+    let state = if driving || beam || id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
     let selected_id = state.with("selected");
-    let selected = driving.then(|| ui.data(|d| d.get_temp::<usize>(selected_id)).unwrap_or_default());
+    let selected = if driving {
+        Some(ui.data(|d| d.get_temp::<usize>(selected_id)).unwrap_or_default())
+    } else if beam {
+        ui.data(|d| d.get_temp::<Option<usize>>(selected_id)).flatten().filter(|&i| i < slots.len())
+    } else {
+        None
+    };
     let mut toggled = None;
     if spec.room < below + floor {
         // Too little room for the drawing next to all the fields (a short window): a strip
@@ -432,9 +440,13 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             toggled = Some(!spec.open);
         }
         if !spec.open {
-            let (_, clicked) = chip_row(ui, state, slots, selected, columns);
-            if let Some(i) = clicked.filter(|_| driving) {
-                ui.data_mut(|d| d.insert_temp(selected_id, i));
+            let (_, clicked) = chip_row(ui, state, slots, selected, columns, tab_badges);
+            if let Some(i) = clicked {
+                if driving {
+                    ui.data_mut(|d| d.insert_temp(selected_id, i));
+                } else if beam {
+                    ui.data_mut(|d| d.insert_temp(selected_id, Some(i)));
+                }
             }
             return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
         }
@@ -443,7 +455,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let focused = ui.memory(|mem| {
         slots.iter().position(|s| {
             (s.enabled || seating)
-                && (s.field != Id::NULL && mem.has_focus(s.field) || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
+                && (s.focused
+                    || s.field != Id::NULL && mem.has_focus(s.field)
+                    || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
         })
     });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
@@ -494,13 +508,25 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(saddle_svg(lang, id))
         } else if seatpost {
             Cow::Owned(seatpost_svg(lang, id))
+        } else if beam {
+            Cow::Owned(lang.f(
+                &format!("diagram.{id}.svg"),
+                &[
+                    ("side", text(lang, "beam", "side")),
+                    ("section", text(lang, "beam", "section")),
+                    ("rear", text(lang, "beam", "rear")),
+                    ("left", text(lang, "beam", "left")),
+                    ("drive", text(lang, "beam", "drive")),
+                    ("example", spec.context.unwrap_or("")),
+                ],
+            ))
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
         if let Some(i) = lit {
             let weight = if handlebar {
                 3.6
-            } else if seating {
+            } else if seating || beam {
                 3.2
             } else if on_drawing {
                 2.8
@@ -522,9 +548,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     };
     let marks = text(lang, marks_id, "marks");
     let (hover, clicked) = if chips {
-        chip_row(ui, state, slots, lit, columns)
+        chip_row(ui, state, slots, lit, columns, tab_badges)
     } else {
-        letters(ui, state, slots, lit, seating, |i| {
+        letters(ui, state, slots, lit, seating, tab_badges, |i| {
             let img = img?;
             let [x, y] = mark(marks, slots[i].key)?;
             Some((img, img.min + vec2(x * img.width(), y * img.height())))
@@ -539,13 +565,21 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .id;
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
-    let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable || seating { hover.or_else(hovered_field) } else { hover };
+    let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));
         if clicked.is_some() {
             ui.ctx().request_repaint();
+        }
+    }
+    if beam {
+        if let Some(i) = clicked.or(focused).filter(|i| Some(*i) != selected) {
+            ui.data_mut(|d| d.insert_temp(selected_id, Some(i)));
+            if clicked.is_some() {
+                ui.ctx().request_repaint();
+            }
         }
     }
     let now = hot.map_or(0, |h| h + 1) | focused.map_or(0, |f| f + 1) << 8 | usize::from(moved_now) << 16;
@@ -573,7 +607,16 @@ mod tests {
     fn references_show_the_chosen_basis_at_rest_and_tag_the_lit_pair_in_value_order() {
         let slots: Vec<_> = ('A'..='I')
             .zip(crate::engine::REFERENCE_FIELDS)
-            .map(|(letter, key)| Slot { letter, key, name: key, field: Id::NULL, framed: true, enabled: true })
+            .map(|(letter, key)| Slot {
+                letter,
+                key,
+                name: key,
+                field: Id::NULL,
+                framed: true,
+                enabled: true,
+                focused: false,
+                hovered: false,
+            })
             .collect();
         for frame in [true, false] {
             let basis = if frame { "frame" } else { "ground" };
@@ -904,7 +947,8 @@ mod tests {
                 }
                 for &key in keys {
                     assert!(guides.iter().any(|(g, _)| g == key), "{id} {mode}: {key} drawn");
-                    let slot = Slot { letter: 'A', key, name: key, field: Id::NULL, framed: false, enabled: true };
+                    let slot =
+                        Slot { letter: 'A', key, name: key, field: Id::NULL, framed: false, enabled: true, focused: false, hovered: false };
                     let cap = caption(l, &spec, Some(&slot));
                     assert!(!cap.starts_with("diagram.") && !cap.contains('{'), "{key} caption in {}: {cap}", l.code());
                 }
@@ -1098,6 +1142,79 @@ mod tests {
             "diagram.seating.err_no_solution",
         ] {
             assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
+        }
+    }
+
+    #[test]
+    fn beam_diagrams_have_six_captions_clean_guides_and_separate_targets() {
+        let plain = ["beam_head", "beam_bb", "beam_tube_od", "beam_tube_wall", "beam_seat", "beam_rear_datum"];
+        let rear = [
+            "beam_head",
+            "beam_bb",
+            "beam_tube_od",
+            "beam_tube_wall",
+            "beam_seat",
+            "beam_rear_datum",
+            "beam_plates_left",
+            "beam_plates_drive",
+            "beam_axle_od",
+            "beam_axle_len",
+            "beam_connections_left",
+            "beam_connections_drive",
+        ];
+        for (id, keys) in [("beam", plain.as_slice()), ("beam-rear", rear.as_slice())] {
+            for lang in Lang::ALL {
+                let svg = lang.f(
+                    &format!("diagram.{id}.svg"),
+                    &[
+                        ("side", text(lang, "beam", "side")),
+                        ("section", text(lang, "beam", "section")),
+                        ("rear", text(lang, "beam", "rear")),
+                        ("left", text(lang, "beam", "left")),
+                        ("drive", text(lang, "beam", "drive")),
+                        ("example", if id == "beam" { lang.t("study.beamExampleTag") } else { "" }),
+                    ],
+                );
+                assert!(!svg.contains('{'), "{id} {} left an unexpanded placeholder", lang.code());
+                let guides = annotated(&svg);
+                assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())), "{id}: unexpected guide");
+                for tag in svg.split('<').filter(|e| e.contains("data-d=")) {
+                    let tag = tag.split('>').next().unwrap();
+                    assert!(!tag.contains(" stroke=") && !tag.contains(" stroke-width="), "{id}: inline stroke on {tag}");
+                }
+                for key in keys {
+                    assert!(guides.iter().any(|(guide, _)| guide == key), "{id}: {key} missing guide");
+                    assert!(!text(lang, id, key).starts_with("diagram."), "{id}: {key} missing in {}", lang.code());
+                }
+            }
+            let marks = text(Lang::It, id, "marks");
+            assert_eq!(marks.split(';').count(), keys.len(), "{id}: marks count");
+            for size in [vec2(256., 115.), vec2(286., 129.), vec2(470., 210.)] {
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for key in keys.iter().filter(|key| !key.ends_with("_drive")) {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24., 24.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {size:?}");
+                    }
+                    placed.push((key, target));
+                }
+                // Include the selected badge's outer ring and both dimension arrow endpoints.
+                for (key, endpoints) in [
+                    ("beam_tube_od", [(360., 78.), (420., 78.)]),
+                    ("beam_tube_wall", [(410., 164.), (420., 164.)]),
+                    ("beam_axle_od", [(28., 146.), (28., 162.)]),
+                ] {
+                    let Some([x, y]) = mark(marks, key) else { continue };
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let ring = Rect::from_center_size(centre, vec2(28., 28.));
+                    for (x, y) in endpoints {
+                        assert!(!ring.contains(pos2(x / 560. * size.x, y / 250. * size.y)), "{id}: {key} covers an arrow at {size:?}");
+                    }
+                }
+            }
         }
     }
 }

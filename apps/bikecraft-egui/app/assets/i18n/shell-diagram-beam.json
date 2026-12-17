@@ -1,0 +1,174 @@
+{
+  "diagram.beam.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 560 250\" width=\"560\" height=\"250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g font-family=\"DejaVu Sans\" font-size=\"13\" stroke=\"none\" fill=\"#24392d\"><text x=\"12\" y=\"18\" font-weight=\"bold\">{side}</text><text x=\"350\" y=\"18\" font-weight=\"bold\">{section}</text><text x=\"452\" y=\"18\" font-weight=\"bold\">{rear}</text><text x=\"12\" y=\"34\" font-size=\"11\" opacity=\".75\">{example}</text><text x=\"218\" y=\"174\" font-size=\"11\" font-weight=\"bold\">+X</text><text x=\"174\" y=\"138\" font-size=\"11\" font-weight=\"bold\">+Z</text><text x=\"456\" y=\"136\" font-size=\"11\" font-weight=\"bold\">+Y</text><text x=\"518\" y=\"136\" font-size=\"11\" opacity=\".75\">−Y</text></g><path d=\"M342 12V238M442 12V238\" stroke=\"#a5b6a8\" stroke-width=\"1\"/><path d=\"M168 178L136 74L280 62L168 178\" stroke=\"#24392d\" stroke-width=\"1\" stroke-dasharray=\"3 4\" opacity=\".32\"/><path d=\"M273 46L286 42L305 110L292 114Z\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/><path data-d=\"beam_head\" d=\"M269 44L288 38L309 112L290 118Z\"/><circle cx=\"168\" cy=\"178\" r=\"11\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/><circle cx=\"168\" cy=\"178\" r=\"2.5\" fill=\"#24392d\"/><path data-d=\"beam_bb\" d=\"M168 178H216m-6-3l6 3-6 3M168 178V134m-3 6l3-6 3 6M495 178H456m6-3l-6 3 6 3\"/><circle data-d=\"beam_bb\" cx=\"168\" cy=\"178\" r=\"14\"/><path d=\"M175 168L222 108L285 78M157 175L58 154L222 108\" stroke=\"#24392d\" stroke-width=\"5.5\" stroke-opacity=\".22\"/><path d=\"M175 168L222 108L285 78M157 175L58 154L222 108\" stroke=\"#24392d\" stroke-width=\"2\"/><circle cx=\"222\" cy=\"108\" r=\"4.5\" fill=\"#fff\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path data-d=\"beam_seat\" d=\"M114 48Q136 40 166 47L158 54H120Z\" stroke-dasharray=\"4 3\"/><path data-d=\"beam_seat\" d=\"M139 54L147 84m-8-14h14m-7-7v14\" stroke-dasharray=\"4 3\"/><path data-d=\"beam_rear_datum\" d=\"M58 144v20m-10-10h20M58 154V222M168 190V222M58 214H168m-104-3l-6 3 6 3m98-6l6 3-6 3M26 154H54M26 178H154M32 154V178m-3-18l3-6 3 6m-6 12l3 6 3-6M495 144v20m-10-10h20M495 154H462m6-3l-6 3 6 3\" stroke-dasharray=\"4 2.5\"/><path d=\"M390 118m-30 0a30 30 0 1 0 60 0a30 30 0 1 0 -60 0M390 118m-20 0a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\" fill=\"#c6d9cd\" fill-opacity=\".55\" fill-rule=\"evenodd\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path data-d=\"beam_tube_od\" d=\"M360 118V72M420 118V72M360 78H420m-54-3l-6 3 6 3m48-6l6 3-6 3\"/><path data-d=\"beam_tube_wall\" d=\"M410 118V170M420 118V170M400 164H430m-25-3l5 3-5 3m20-6l-5 3 5 3\"/><path d=\"M495 28V226\" stroke=\"#24392d\" stroke-width=\"1\" stroke-dasharray=\"7 3 2 3\" opacity=\".55\"/><path d=\"M476 178H514\" stroke=\"#24392d\" stroke-width=\"4\"/><circle cx=\"495\" cy=\"178\" r=\"2.5\" fill=\"#fff\"/></svg>"
+  },
+  "diagram.beam.marks": {
+    "*": "beam_head 0.540 0.220;beam_bb 0.340 0.880;beam_tube_od 0.696 0.140;beam_tube_wall 0.696 0.880;beam_seat 0.260 0.140;beam_rear_datum 0.150 0.880"
+  },
+  "diagram.beam-rear.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 560 250\" width=\"560\" height=\"250\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g font-family=\"DejaVu Sans\" font-size=\"13\" stroke=\"none\" fill=\"#24392d\"><text x=\"12\" y=\"18\" font-weight=\"bold\">{side}</text><text x=\"350\" y=\"18\" font-weight=\"bold\">{section}</text><text x=\"452\" y=\"18\" font-weight=\"bold\">{rear}</text><text x=\"218\" y=\"174\" font-size=\"11\" font-weight=\"bold\">+X</text><text x=\"174\" y=\"138\" font-size=\"11\" font-weight=\"bold\">+Z</text><text x=\"446\" y=\"118\" font-size=\"10\" font-weight=\"bold\">{left}</text><text x=\"556\" y=\"118\" text-anchor=\"end\" font-size=\"10\" font-weight=\"bold\">{drive}</text></g><path d=\"M342 12V238M442 12V238\" stroke=\"#a5b6a8\" stroke-width=\"1\"/><path d=\"M168 178L136 74L280 62L168 178\" stroke=\"#24392d\" stroke-width=\"1\" stroke-dasharray=\"3 4\" opacity=\".32\"/><path d=\"M273 46L286 42L305 110L292 114Z\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/><path data-d=\"beam_head\" d=\"M269 44L288 38L309 112L290 118Z\"/><circle cx=\"168\" cy=\"178\" r=\"11\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/><circle cx=\"168\" cy=\"178\" r=\"2.5\" fill=\"#24392d\"/><path data-d=\"beam_bb\" d=\"M168 178H216m-6-3l6 3-6 3M168 178V134m-3 6l3-6 3 6M498 178H458m6-3l-6 3 6 3\"/><circle data-d=\"beam_bb\" cx=\"168\" cy=\"178\" r=\"14\"/><rect x=\"42\" y=\"138\" width=\"38\" height=\"32\" rx=\"3\" fill=\"#c6d9cd\" fill-opacity=\".5\" stroke=\"#24392d\" stroke-width=\"1.8\"/><rect x=\"460\" y=\"132\" width=\"9\" height=\"44\" rx=\"1.5\" fill=\"#c6d9cd\" fill-opacity=\".5\" stroke=\"#24392d\" stroke-width=\"1.8\"/><rect x=\"527\" y=\"132\" width=\"9\" height=\"44\" rx=\"1.5\" fill=\"#c6d9cd\" fill-opacity=\".5\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path data-d=\"beam_plates_left\" d=\"M458 130h13v48h-13Z\"/><path data-d=\"beam_plates_drive\" d=\"M525 130h13v48h-13Z\"/><rect x=\"450\" y=\"149\" width=\"96\" height=\"10\" rx=\"2\" fill=\"#c6d9cd\" fill-opacity=\".65\" stroke=\"#24392d\" stroke-width=\"1.6\"/><circle cx=\"58\" cy=\"154\" r=\"11\" fill=\"#fff\" stroke=\"#24392d\" stroke-width=\"1.4\"/><circle cx=\"58\" cy=\"154\" r=\"8\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.6\"/><path data-d=\"beam_axle_od\" d=\"M24 146H58M24 162H58M28 136V172m-3-30l3 4 3-4m-6 24l3-4 3 4\"/><path data-d=\"beam_axle_len\" d=\"M450 159V204M546 159V204M450 198H546m-90-3l-6 3 6 3m84-6l6 3-6 3\"/><path d=\"M175 168L222 108L285 78M157 175L73 161M222 108L73 147\" stroke=\"#24392d\" stroke-width=\"5.5\" stroke-opacity=\".22\"/><path d=\"M175 168L222 108L285 78M157 175L73 161M222 108L73 147\" stroke=\"#24392d\" stroke-width=\"2\"/><circle cx=\"222\" cy=\"108\" r=\"4.5\" fill=\"#fff\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path data-d=\"beam_connections_left\" d=\"M469 144h12M469 164h12\"/><path data-d=\"beam_connections_drive\" d=\"M515 144h12M515 164h12\"/><path data-d=\"beam_seat\" d=\"M114 48Q136 40 166 47L158 54H120Z\" stroke-dasharray=\"4 3\"/><path data-d=\"beam_seat\" d=\"M139 54L147 84m-8-14h14m-7-7v14\" stroke-dasharray=\"4 3\"/><path data-d=\"beam_rear_datum\" d=\"M58 172V222M168 190V222M58 214H168m-104-3l-6 3 6 3m98-6l6 3-6 3M36 154H48M36 178H154M40 154V178m-3-18l3-6 3 6m-6 12l3 6 3-6M498 154H469\" stroke-dasharray=\"4 2.5\"/><path d=\"M390 118m-30 0a30 30 0 1 0 60 0a30 30 0 1 0 -60 0M390 118m-20 0a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\" fill=\"#c6d9cd\" fill-opacity=\".55\" fill-rule=\"evenodd\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path data-d=\"beam_tube_od\" d=\"M360 118V72M420 118V72M360 78H420m-54-3l-6 3 6 3m48-6l6 3-6 3\"/><path data-d=\"beam_tube_wall\" d=\"M410 118V170M420 118V170M400 164H430m-25-3l5 3-5 3m20-6l-5 3 5 3\"/><path d=\"M498 28V226\" stroke=\"#24392d\" stroke-width=\"1\" stroke-dasharray=\"7 3 2 3\" opacity=\".55\"/><path d=\"M479 178H517\" stroke=\"#24392d\" stroke-width=\"4\"/><circle cx=\"498\" cy=\"178\" r=\"2.5\" fill=\"#fff\"/></svg>"
+  },
+  "diagram.beam-rear.marks": {
+    "*": "beam_head 0.540 0.220;beam_bb 0.340 0.880;beam_tube_od 0.696 0.140;beam_tube_wall 0.696 0.880;beam_seat 0.260 0.140;beam_rear_datum 0.150 0.880;beam_plates_left 0.860 0.240;beam_plates_drive 0.860 0.240;beam_axle_od 0.055 0.380;beam_axle_len 0.880 0.880;beam_connections_left 0.190 0.440;beam_connections_drive 0.190 0.440"
+  },
+  "diagram.beam.side": {
+    "it": "Lato",
+    "en": "Side",
+    "de": "Seite",
+    "es": "Lado",
+    "fr": "Profil",
+    "pt": "Lado"
+  },
+  "diagram.beam.section": {
+    "it": "Sezione",
+    "en": "Section",
+    "de": "Schnitt",
+    "es": "Sección",
+    "fr": "Coupe",
+    "pt": "Secção"
+  },
+  "diagram.beam.rear": {
+    "it": "Retro",
+    "en": "Rear",
+    "de": "Hinten",
+    "es": "Detrás",
+    "fr": "Arrière",
+    "pt": "Traseira"
+  },
+  "diagram.beam.left": {
+    "it": "Sin. +Y",
+    "en": "Left +Y",
+    "de": "Li. +Y",
+    "es": "Izq. +Y",
+    "fr": "G. +Y",
+    "pt": "Esq. +Y"
+  },
+  "diagram.beam.drive": {
+    "it": "Trasm. −Y",
+    "en": "Drive −Y",
+    "de": "Antr. −Y",
+    "es": "Transm. −Y",
+    "fr": "Transm. −Y",
+    "pt": "Transm. −Y"
+  },
+  "diagram.beam.beam_head": {
+    "it": "Canotto sterzo modellato come corpo CAD dello studio trave.",
+    "en": "Head tube modeled as a CAD body in the beam study.",
+    "de": "Steuerrohr als CAD-Körper der Trägerstudie modelliert.",
+    "es": "Tubo de dirección modelado como cuerpo CAD del estudio de viga.",
+    "fr": "Douille de direction modélisée comme corps CAO de l’étude poutre.",
+    "pt": "Tubo de direção modelado como corpo CAD do estudo de viga."
+  },
+  "diagram.beam.beam_bb": {
+    "it": "Scatola movimento modellata e origine B (0, 0, 0): +X in avanti, +Z in alto, +Y verso la sinistra del ciclista (vista da dietro).",
+    "en": "Modeled BB shell and origin B (0, 0, 0): +X forward, +Z up, +Y toward the rider’s left (rear view).",
+    "de": "Modelliertes Tretlagergehäuse und Ursprung B (0, 0, 0): +X nach vorn, +Z nach oben, +Y links vom Fahrer (Rückansicht).",
+    "es": "Caja de pedalier modelada y origen B (0, 0, 0): +X hacia delante, +Z hacia arriba, +Y a la izquierda del ciclista (vista trasera).",
+    "fr": "Boîtier de pédalier modélisé et origine B (0, 0, 0) : +X vers l’avant, +Z vers le haut, +Y à gauche du cycliste (vue arrière).",
+    "pt": "Caixa de movimento modelada e origem B (0, 0, 0): +X para a frente, +Z para cima, +Y à esquerda do ciclista (vista traseira)."
+  },
+  "diagram.beam.beam_tube_od": {
+    "it": "Diametro esterno Ø di ciascun tubo aggiuntivo dichiarato, misurato da bordo esterno a bordo esterno in sezione.",
+    "en": "Outside diameter Ø of each declared extra tube, measured outer edge to outer edge in section.",
+    "de": "Außendurchmesser Ø jedes deklarierten Zusatzrohrs, im Schnitt von Außenkante zu Außenkante gemessen.",
+    "es": "Diámetro exterior Ø de cada tubo adicional declarado, medido de borde exterior a exterior en sección.",
+    "fr": "Diamètre extérieur Ø de chaque tube supplémentaire déclaré, mesuré de bord extérieur à bord extérieur en coupe.",
+    "pt": "Diâmetro exterior Ø de cada tubo adicional declarado, medido de bordo exterior a bordo exterior em secção."
+  },
+  "diagram.beam.beam_tube_wall": {
+    "it": "Spessore di una singola parete del tubo aggiuntivo, tra superficie interna ed esterna in sezione.",
+    "en": "Single-wall thickness of the extra tube, measured between inner and outer wall in section.",
+    "de": "Einfache Wandstärke des Zusatzrohrs, im Schnitt zwischen Innen- und Außenwand gemessen.",
+    "es": "Espesor de una sola pared del tubo adicional, medido entre la pared interior y exterior en sección.",
+    "fr": "Épaisseur d’une seule paroi du tube supplémentaire, mesurée entre face interne et externe en coupe.",
+    "pt": "Espessura de uma única parede do tubo adicional, medida entre a parede interna e externa em secção."
+  },
+  "diagram.beam.beam_seat": {
+    "it": "Posizione della sella fissata in modo indipendente (punto di appoggio solo geometrico: non è un piantone né un solido CAD).",
+    "en": "Independent saddle position reference (geometric position only: no seat tube or CAD solid is modeled).",
+    "de": "Unabhängige Sattelposition (nur geometrische Referenz: kein Sitzrohr und kein CAD-Körper modelliert).",
+    "es": "Posición independiente del sillín (solo punto geométrico: no modela tubo de sillín ni sólido CAD).",
+    "fr": "Position indépendante de la selle (repère géométrique uniquement : ni tube de selle ni solide CAO).",
+    "pt": "Posição independente do selim (apenas referência geométrica: não modela tubo de selim nem sólido CAD)."
+  },
+  "diagram.beam.beam_rear_datum": {
+    "it": "Centro asse posteriore rispetto a B: X in avanti (+X), Z in alto (+Z) e Y a sinistra (+Y, vista da dietro). Punto teorico senza forcellini.",
+    "en": "Rear axle centre offset from B: +X forward, +Z up, and +Y toward the rider’s left (rear view). Abstract point with no dropouts.",
+    "de": "Hinterachsmittelpunkt ab B: +X nach vorn, +Z nach oben, +Y nach links (Rückansicht). Abstrakter Punkt ohne Ausfallenden.",
+    "es": "Centro del eje trasero desde B: +X delante, +Z arriba y +Y a la izquierda (vista trasera). Punto teórico sin punteras.",
+    "fr": "Centre de l’axe arrière depuis B : +X avant, +Z haut et +Y à gauche (vue arrière). Point théorique sans pattes.",
+    "pt": "Centro do eixo traseiro a partir de B: +X frente, +Z cima e +Y à esquerda (vista traseira). Ponto teórico sem gancheiras."
+  },
+  "diagram.beam-rear.beam_rear_datum": {
+    "it": "Centro dell’asse posteriore rispetto a B: +X in avanti, +Z in alto e +Y a sinistra (vista da dietro), passante nei fori delle piastre.",
+    "en": "Rear axle centre offset from B: +X forward, +Z up, and +Y toward the rider’s left (rear view), passing through both plate holes.",
+    "de": "Hinterachsmittelpunkt ab B: +X nach vorn, +Z nach oben und +Y nach links (Rückansicht), durch die Bohrungen beider Platten.",
+    "es": "Centro del eje trasero desde B: +X delante, +Z arriba y +Y a la izquierda (vista trasera), pasando por los orificios de ambas placas.",
+    "fr": "Centre de l’axe arrière depuis B : +X avant, +Z haut et +Y à gauche (vue arrière), traversant les perçages des deux pattes.",
+    "pt": "Centro do eixo traseiro a partir de B: +X frente, +Z cima e +Y à esquerda (vista traseira), passando pelos furos de ambas as chapas."
+  },
+  "diagram.beam-rear.beam_plates": {
+    "it": "Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
+    "en": "Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
+    "de": "Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
+    "es": "Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
+    "fr": "Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
+    "pt": "Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+  },
+  "diagram.beam-rear.beam_axle_od": {
+    "it": "Diametro esterno Ø del cilindro nominale dell’asse posteriore nei fori delle piastre.",
+    "en": "Outside diameter Ø of the nominal rear axle cylinder inside the plate holes.",
+    "de": "Außendurchmesser Ø des nominellen Hinterachszylinders in den Plattenbohrungen.",
+    "es": "Diámetro exterior Ø del cilindro nominal del eje trasero en los orificios de las placas.",
+    "fr": "Diamètre extérieur Ø du cylindre nominal de l’axe arrière dans les perçages des pattes.",
+    "pt": "Diâmetro exterior Ø do cilindro nominal do eixo traseiro nos furos das chapas."
+  },
+  "diagram.beam-rear.beam_axle_len": {
+    "it": "Lunghezza totale dell’asse posteriore da estremità a estremità, attraversando entrambe le piastre (vista da dietro).",
+    "en": "End-to-end length of the nominal rear axle spanning both dropout plates (rear view).",
+    "de": "Gesamtlänge der Hinterachse von Ende zu Ende über beide Ausfallenden-Platten (Rückansicht).",
+    "es": "Longitud total del eje trasero de extremo a extremo, atravesando ambas placas (vista trasera).",
+    "fr": "Longueur totale de l’axe arrière de bout en bout, traversant les deux pattes (vue arrière).",
+    "pt": "Comprimento total do eixo traseiro de ponta a ponta, atravessando ambas as chapas (vista traseira)."
+  },
+  "diagram.beam-rear.beam_connections": {
+    "it": "Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o trasmissione (−Y), fuori dal foro asse.",
+    "en": "Declared tube endpoints (start or end) landing on the inner face of the left (+Y) or drive (−Y) plate, outside the axle hole.",
+    "de": "Deklarierte Rohrenden (Anfang oder Ende) auf der Innenfläche der linken (+Y) oder Antriebs-Platte (−Y), außerhalb der Achsbohrung.",
+    "es": "Extremos declarados (inicio o fin) de los tubos sobre la cara interna de la placa izquierda (+Y) o transmisión (−Y), fuera del orificio del eje.",
+    "fr": "Extrémités déclarées (début ou fin) des tubes posées sur la face interne de la patte gauche (+Y) ou transmission (−Y), hors perçage d’axe.",
+    "pt": "Extremidades declaradas (início ou fim) dos tubos apoiadas na face interna da chapa esquerda (+Y) ou transmissão (−Y), fora do furo do eixo."
+  },
+  "diagram.beam-rear.beam_plates_left": {
+    "it": "Sin. +Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
+    "en": "Left +Y · Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
+    "de": "Li. +Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
+    "es": "Izq. +Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
+    "fr": "G. +Y · Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
+    "pt": "Esq. +Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+  },
+  "diagram.beam-rear.beam_plates_drive": {
+    "it": "Trasm. −Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
+    "en": "Drive −Y · Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
+    "de": "Antr. −Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
+    "es": "Transm. −Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
+    "fr": "Transm. −Y · Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
+    "pt": "Transm. −Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+  },
+  "diagram.beam-rear.beam_connections_left": {
+    "it": "Sin. +Y · Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o trasmissione (−Y), fuori dal foro asse.",
+    "en": "Left +Y · Declared tube endpoints (start or end) landing on the inner face of the left (+Y) or drive (−Y) plate, outside the axle hole.",
+    "de": "Li. +Y · Deklarierte Rohrenden (Anfang oder Ende) auf der Innenfläche der linken (+Y) oder Antriebs-Platte (−Y), außerhalb der Achsbohrung.",
+    "es": "Izq. +Y · Extremos declarados (inicio o fin) de los tubos sobre la cara interna de la placa izquierda (+Y) o transmisión (−Y), fuera del orificio del eje.",
+    "fr": "G. +Y · Extrémités déclarées (début ou fin) des tubes posées sur la face interne de la patte gauche (+Y) ou transmission (−Y), hors perçage d’axe.",
+    "pt": "Esq. +Y · Extremidades declaradas (início ou fim) dos tubos apoiadas na face interna da chapa esquerda (+Y) ou transmissão (−Y), fora do furo do eixo."
+  },
+  "diagram.beam-rear.beam_connections_drive": {
+    "it": "Trasm. −Y · Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o trasmissione (−Y), fuori dal foro asse.",
+    "en": "Drive −Y · Declared tube endpoints (start or end) landing on the inner face of the left (+Y) or drive (−Y) plate, outside the axle hole.",
+    "de": "Antr. −Y · Deklarierte Rohrenden (Anfang oder Ende) auf der Innenfläche der linken (+Y) oder Antriebs-Platte (−Y), außerhalb der Achsbohrung.",
+    "es": "Transm. −Y · Extremos declarados (inicio o fin) de los tubos sobre la cara interna de la placa izquierda (+Y) o transmisión (−Y), fuera del orificio del eje.",
+    "fr": "Transm. −Y · Extrémités déclarées (début ou fin) des tubes posées sur la face interne de la patte gauche (+Y) ou transmission (−Y), hors perçage d’axe.",
+    "pt": "Transm. −Y · Extremidades declaradas (início ou fim) dos tubos apoiadas na face interna da chapa esquerda (+Y) ou transmissão (−Y), fora do furo do eixo."
+  }
+}

@@ -290,27 +290,42 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
     let w = ui.available_width() - indent;
     let natural = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
     let label_room = (w - natural - 10.0).max(label_width.min(w * 0.6)).max(1.0);
-    let lg = ui.painter().layout(label.to_owned(), theme::font(size::FONT_BODY), t.text_dim, label_room);
+    let focused = mark.is_some_and(|(id, _)| ui.memory(|m| m.has_focus(id)));
+    let label_ink = if focused { t.text } else { t.text_dim };
+    let label_font = if focused { theme::font_medium(size::FONT_BODY) } else { theme::font(size::FONT_BODY) };
+    let lg = ui.painter().layout(label.to_owned(), label_font, label_ink, label_room);
     let mut job =
         egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
     job.halign = Align::RIGHT;
     let vg = ui.painter().layout_job(job);
-    let (row, response) = ui.allocate_exact_size(vec2(w + indent, lg.size().y.max(vg.size().y).max(16.0) + 6.0), Sense::hover());
+    let min_h = if mark.is_some() { 24.0 } else { 22.0 };
+    let pad = if mark.is_some() { 8.0 } else { 6.0 };
+    let (row, response) = ui.allocate_exact_size(vec2(w + indent, (lg.size().y.max(vg.size().y) + pad).max(min_h)), Sense::hover());
     if let Some((id, letter)) = mark {
-        let response = ui.interact(row, id, Sense::click());
+        let response = ui.interact(row, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
         if response.clicked() {
             response.request_focus();
         }
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{letter} — {label}: {value}")));
-        let center = pos2(row.left() + 9.0, row.top() + 11.0);
-        let (fill, ink) = t.badge_colors(response.has_focus());
+        if focused {
+            ui.painter().rect_filled(row, CornerRadius::same(size::RADIUS_SM), t.accent_soft);
+        } else if response.hovered() {
+            ui.painter().rect_filled(row, CornerRadius::same(size::RADIUS_SM), t.hover);
+        }
+        let center = pos2(row.left() + 9.0, row.top() + 12.0);
+        let (fill, ink) = t.badge_colors(focused);
         ui.painter().circle_filled(center, 9.0, fill);
+        if focused {
+            ui.painter().circle_stroke(center, 10.5, Stroke::new(1.5, t.accent));
+        }
         ui.painter().text(center, Align2::CENTER_CENTER, letter, theme::font_semibold(size::FONT_SMALL), ink);
+        focus_ring(ui, &response, &t);
     } else {
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{label}: {value}")));
     }
-    ui.painter().galley(pos2(row.left() + indent, row.top() + 3.0), lg, t.text_dim);
-    ui.painter().galley(pos2(row.right(), row.top() + 3.0), vg, t.text);
+    let y = row.top() + if mark.is_some() { 4.0 } else { 3.0 };
+    ui.painter().galley(pos2(row.left() + indent, y), lg, label_ink);
+    ui.painter().galley(pos2(row.right(), y), vg, t.text);
 }
 
 /// A segmented choice; returns true when the selection changed.

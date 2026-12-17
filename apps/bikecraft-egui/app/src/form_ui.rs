@@ -51,6 +51,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         }
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
         "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
+        "beam" | "beam-rear" => "diagram_open_beam",
         _ => "diagram_open_own_fork",
     }
 }
@@ -110,6 +111,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "chainstays"
                 | "power_unit"
                 | "add_tube"
+                | "beam"
         ) || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
             || matches!(p.cmd, "saddle" | "seatpost") && crate::forms::componenti::mounted_seating(&app.doc().document)
     })
@@ -654,6 +656,8 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             field: field_id(f.key),
             framed: crate::engine::REFERENCE_FIELDS.contains(&f.key),
             enabled: true,
+            focused: false,
+            hovered: false,
         })
         .collect();
     let room = left - rows - 6.0;
@@ -974,53 +978,64 @@ fn form_diagram(
                 field: Id::NULL.with(("form-field", &f.key)),
                 framed: false,
                 enabled: f.enabled,
+                focused: false,
+                hovered: false,
             });
         }
         (out_indices, out_slots)
     } else {
-        form.fields[start..]
-            .iter()
-            .take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_)))
-            .enumerate()
-            .filter_map(|(i, f)| {
-                Some((
-                    start + i,
-                    Slot {
-                        letter: f.letter?,
-                        name: &f.label,
-                        key: if driving {
-                            match f.value.as_str() {
-                                "rear_wheel_gap"
-                                    if app.doc().drawing.scene["controls"]["rear_wheel_gap_detail"]["limiting_body"] == "bb_shell" =>
-                                {
-                                    "rear_wheel_gap_bb"
-                                }
-                                "bb_drop" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_drop_pedal",
-                                "bb_height" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => {
-                                    "bb_height_pedal"
-                                }
-                                mode => mode,
-                            }
-                        } else if grouped {
-                            f.key.rsplit(':').next().unwrap_or(&f.key)
-                        } else {
-                            diagram::field_key(id, &f.key)
-                        },
-                        field: if matches!(f.kind, Kind::Choice(_)) && f.enabled {
-                            ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
-                        } else {
-                            Id::NULL.with(("form-field", &f.key))
-                        },
-                        framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
-                        enabled: if id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") {
-                            f.enabled
-                        } else {
-                            !grouped || f.enabled
-                        },
-                    },
-                ))
-            })
-            .unzip()
+        let beam = id.starts_with("beam");
+        let mut indices = Vec::new();
+        let mut slots: Vec<Slot> = Vec::new();
+        let focused_id = ui.memory(|m| m.focused());
+        for (i, f) in form.fields[start..].iter().take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_))).enumerate() {
+            let Some(letter) = f.letter else { continue };
+            let key = if driving {
+                match f.value.as_str() {
+                    "rear_wheel_gap" if app.doc().drawing.scene["controls"]["rear_wheel_gap_detail"]["limiting_body"] == "bb_shell" => {
+                        "rear_wheel_gap_bb"
+                    }
+                    "bb_drop" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_drop_pedal",
+                    "bb_height" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_height_pedal",
+                    mode => mode,
+                }
+            } else if grouped {
+                f.key.rsplit(':').next().unwrap_or(&f.key)
+            } else {
+                diagram::field_key(id, &f.key)
+            };
+            let field = if matches!(f.kind, Kind::Choice(_)) && f.enabled {
+                ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
+            } else {
+                Id::NULL.with(("form-field", &f.key))
+            };
+            let is_focused = field != Id::NULL && focused_id == Some(field);
+            let is_hovered = field != Id::NULL && ui.ctx().read_response(field).is_some_and(|r| r.contains_pointer());
+            let enabled =
+                if id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") { f.enabled } else { !grouped || f.enabled };
+            if let Some(existing) = slots.iter_mut().find(|s| beam && s.letter == letter && (s.key == key || id == "beam-rear")) {
+                if is_focused || is_hovered {
+                    existing.key = key;
+                    existing.name = &f.label;
+                }
+                existing.focused |= is_focused;
+                existing.hovered |= is_hovered;
+                existing.enabled |= enabled;
+            } else {
+                indices.push(start + i);
+                slots.push(Slot {
+                    letter,
+                    name: &f.label,
+                    key,
+                    field,
+                    framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
+                    enabled,
+                    focused: is_focused,
+                    hovered: is_hovered,
+                });
+            }
+        }
+        (indices, slots)
     };
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
@@ -1044,6 +1059,7 @@ fn form_diagram(
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
+        "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "references" => (0.63, 180.0, 124.0),
         "solve_modes" => (0.68, 153.0, 114.0),
         "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
@@ -1071,6 +1087,7 @@ fn form_diagram(
         | "seatpost-dropper"
         | "seatpost-dropper-calc"
         | "seatpost-dropper-detached" => 156.0,
+        "beam" | "beam-rear" => 112.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -1101,6 +1118,8 @@ fn form_diagram(
         frame: app.reference_frame,
         context: if grouped {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
+        } else if id == "beam" && form.field("beam.status").is_none() {
+            Some(app.lang().t("study.beamExampleTag"))
         } else {
             None
         },
@@ -1111,7 +1130,7 @@ fn form_diagram(
     let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
     let shown = if grouped {
         ui.push_id(start, draw).inner
-    } else if driving {
+    } else if driving || id.starts_with("beam") {
         ui.push_id(opened, draw).inner
     } else {
         draw(ui)
@@ -1454,7 +1473,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if f.key == "post_kind" && *text != f.value && lang.has("diagram.seatpost.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.seatpost.pending")).size(size::FONT_SMALL).color(t.text));
         }
-        if let Some((_, caption)) = datum.filter(|(index, _)| *index == i) {
+        if let Some((_, caption)) = datum.filter(|(index, _)| {
+            if form.diagram.is_some_and(|id| id.starts_with("beam")) {
+                f.letter == form.fields[*index].letter
+            } else {
+                *index == i
+            }
+        }) {
             if ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
             }
@@ -1785,6 +1810,8 @@ pub(crate) fn badge_with(
     p.text(c, Align2::CENTER_CENTER, label, theme::font_semibold(size::FONT_SMALL), ink);
     if resp.has_focus() {
         p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));
+    } else if on {
+        p.circle_stroke(c, 10.5, Stroke::new(1.5, t.accent));
     }
     resp
 }

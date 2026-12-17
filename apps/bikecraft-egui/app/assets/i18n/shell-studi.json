@@ -40,20 +40,20 @@
     "pt": "Estado"
   },
   "study.beamCreate": {
-    "it": "Crea studio beam dal progetto",
+    "it": "Crea studio trave dal progetto",
     "en": "Create beam study from the project",
-    "de": "Beam-Studie aus dem Projekt erstellen",
-    "es": "Crear estudio beam desde el proyecto",
-    "fr": "Créer une étude beam depuis le projet",
-    "pt": "Criar estudo beam a partir do projeto"
+    "de": "Trägerstudie aus dem Projekt erstellen",
+    "es": "Crear estudio de viga desde el proyecto",
+    "fr": "Créer une étude poutre depuis le projet",
+    "pt": "Criar estudo de viga a partir do projeto"
   },
   "study.beamSaveStudy": {
-    "it": "Salva documento beam JSON",
-    "en": "Save beam JSON document",
-    "de": "Beam-JSON-Dokument speichern",
-    "es": "Guardar documento beam JSON",
-    "fr": "Enregistrer le document beam JSON",
-    "pt": "Guardar documento beam JSON"
+    "it": "Salva studio trave (JSON)",
+    "en": "Save beam study (JSON)",
+    "de": "Trägerstudie speichern (JSON)",
+    "es": "Guardar estudio de viga (JSON)",
+    "fr": "Enregistrer l’étude poutre (JSON)",
+    "pt": "Guardar estudo de viga (JSON)"
   },
   "study.beamSavePlan": {
     "it": "Salva piano SolidCraft",
@@ -62,6 +62,230 @@
     "es": "Guardar plan de SolidCraft",
     "fr": "Enregistrer le plan SolidCraft",
     "pt": "Guardar plano do SolidCraft"
+  },
+  "study.beamExampleTag": {
+    "it": "Schema di esempio",
+    "en": "Example diagram",
+    "de": "Beispielschema",
+    "es": "Esquema de ejemplo",
+    "fr": "Schéma d’exemple",
+    "pt": "Esquema de exemplo"
+  },
+  "study.beamExampleHeading": {
+    "it": "Schema di esempio",
+    "en": "Example diagram",
+    "de": "Beispielschema",
+    "es": "Esquema de ejemplo",
+    "fr": "Schéma d’exemple",
+    "pt": "Esquema de exemplo"
+  },
+  "study.beamLoadedHeading": {
+    "it": "Studio aperto",
+    "en": "Opened study",
+    "de": "Geöffnete Studie",
+    "es": "Estudio abierto",
+    "fr": "Étude ouverte",
+    "pt": "Estudo aberto"
+  },
+  "study.beamDatumsHeading": {
+    "it": "Posizioni di riferimento",
+    "en": "Reference positions",
+    "de": "Referenzpositionen",
+    "es": "Posiciones de referencia",
+    "fr": "Positions de référence",
+    "pt": "Posições de referência"
+  },
+  "study.beamSaveHeading": {
+    "it": "Esporta dallo studio",
+    "en": "Save from study",
+    "de": "Aus Studie speichern",
+    "es": "Guardar del estudio",
+    "fr": "Enregistrer depuis l’étude",
+    "pt": "Guardar do estudo"
+  },
+  "study.beamNeedAssembly": {
+    "it": "Per creare lo studio serve un assieme di riferimento. Questo progetto contiene solo il telaio. Puoi aprire uno studio trave in formato JSON.",
+    "en": "Creating a beam study requires a reference assembly. This project contains only the frame. You can open a beam study in JSON format.",
+    "de": "Für die Trägerstudie ist eine Referenzbaugruppe nötig. Dieses Projekt enthält nur den Rahmen. Du kannst eine Trägerstudie als JSON öffnen.",
+    "es": "Para crear el estudio hace falta un conjunto de referencia. Este proyecto solo contiene el cuadro. Puedes abrir un estudio de viga en formato JSON.",
+    "fr": "Créer l’étude exige un assemblage de référence. Ce projet ne contient que le cadre. Vous pouvez ouvrir une étude poutre au format JSON.",
+    "pt": "Para criar o estudo é necessário um conjunto de referência. Este projeto contém apenas o quadro. Pode abrir um estudo de viga em formato JSON."
+  },
+  "study.beamNeedSaddle": {
+    "it": "Per creare lo studio l’assieme deve avere la posizione sella indipendente. Puoi aprire uno studio trave in formato JSON.",
+    "en": "Creating a beam study requires an independent saddle position in the assembly. You can open a beam study in JSON format.",
+    "de": "Für die Trägerstudie braucht die Baugruppe eine unabhängige Sattelposition. Du kannst eine Trägerstudie als JSON öffnen.",
+    "es": "Para crear el estudio el conjunto debe tener una posición de sillín independiente. Puedes abrir un estudio de viga en formato JSON.",
+    "fr": "Créer l’étude exige une position de selle indépendante dans l’assemblage. Vous pouvez ouvrir une étude poutre au format JSON.",
+    "pt": "Para criar o estudo o conjunto deve ter uma posição de selim independente. Pode abrir um estudo de viga em formato JSON."
+  },
+  "study.beamNoMounted": {
+    "it": "Lo studio trave non ammette altri componenti montati oltre alla posizione sella indipendente. Puoi aprire uno studio trave in formato JSON.",
+    "en": "The beam study allows no mounted components other than the independent saddle position. You can open a beam study in JSON format.",
+    "de": "Die Trägerstudie erlaubt außer der unabhängigen Sattelposition keine montierten Komponenten. Du kannst eine Trägerstudie als JSON öffnen.",
+    "es": "El estudio de viga no admite otros componentes montados salvo la posición de sillín independiente. Puedes abrir un estudio de viga en formato JSON.",
+    "fr": "L’étude poutre n’admet aucun composant monté autre que la position de selle indépendante. Vous pouvez ouvrir une étude poutre au format JSON.",
+    "pt": "O estudo de viga não admite outros componentes montados além da posição de selim independente. Pode abrir um estudo de viga em formato JSON."
+  },
+  "study.beamNeedTopology": {
+    "it": "Per creare lo studio ometti orizzontale e obliquo standard e dichiara almeno 2 tubi aggiuntivi. Puoi aprire uno studio trave in formato JSON.",
+    "en": "Creating a beam study requires omitting the standard top and down tubes and declaring at least 2 extra tubes. You can open a beam study in JSON format.",
+    "de": "Für die Trägerstudie müssen Standard-Ober- und Unterrohr fehlen und mindestens 2 Zusatzrohre deklariert sein. Du kannst eine Trägerstudie als JSON öffnen.",
+    "es": "Para crear el estudio omite los tubos superior y diagonal estándar y declara al menos 2 tubos adicionales. Puedes abrir un estudio de viga en formato JSON.",
+    "fr": "Pour créer l’étude, omettez les tubes supérieur et diagonal standard et déclarez au moins 2 tubes supplémentaires. Vous pouvez ouvrir une étude poutre au format JSON.",
+    "pt": "Para criar o estudo omita os tubos superior e diagonal padrão e declare pelo menos 2 tubos adicionais. Pode abrir um estudo de viga em formato JSON."
+  },
+  "study.beamNeedPath": {
+    "it": "Serve un percorso continuo di tubi aggiuntivi dichiarati tra canotto sterzo e scatola movimento.",
+    "en": "A declared path of extra tubes between head tube and BB shell is required.",
+    "de": "Zwischen Steuerrohr und Tretlager ist ein deklarierter Pfad aus Zusatzrohren erforderlich.",
+    "es": "Se necesita un recorrido declarado de tubos adicionales entre la dirección y el pedalier.",
+    "fr": "Un parcours déclaré de tubes supplémentaires entre la douille de direction et le boîtier de pédalier est requis.",
+    "pt": "É necessário um percurso declarado de tubos adicionais entre o tubo de direção e o movimento central."
+  },
+  "study.beamCreateFailed": {
+    "it": "Impossibile creare lo studio trave da questo progetto. Verifica che non vi siano carro standard, manicotti, livree o appoggi non ammessi, oppure apri un file JSON.",
+    "en": "Could not create a beam study from this project. Check for unsupported rear stays, sleeves, finishes or hosts, or open a JSON file.",
+    "de": "Aus diesem Projekt konnte keine Trägerstudie erstellt werden. Prüfe auf unzulässigen Hinterbau, Muffen, Lackierung oder Anschlüsse, oder öffne eine JSON-Datei.",
+    "es": "No se pudo crear el estudio de viga desde este proyecto. Comprueba si hay vainas estándar, casquillos, acabados o apoyos no admitidos, o abre un JSON.",
+    "fr": "Impossible de créer l’étude poutre depuis ce projet. Vérifiez l’absence d’arrière standard, manchons, finitions ou appuis non pris en charge, ou ouvrez un JSON.",
+    "pt": "Não foi possível criar o estudo de viga a partir deste projeto. Verifique se há escoras padrão, luvas, acabamentos ou apoios não suportados, ou abra um JSON."
+  },
+  "study.beamCompileFailed": {
+    "it": "Impossibile preparare o salvare il file dello studio trave. Riprova.",
+    "en": "Could not prepare or save the beam study file. Retry.",
+    "de": "Die Datei der Trägerstudie konnte nicht erstellt oder gespeichert werden. Bitte erneut versuchen.",
+    "es": "No se pudo preparar o guardar el archivo del estudio de viga. Vuelve a intentarlo.",
+    "fr": "Impossible de préparer ou d’enregistrer le fichier de l’étude poutre. Réessayez.",
+    "pt": "Não foi possível preparar ou guardar o ficheiro do estudo de viga. Tente novamente."
+  },
+  "study.beamBody": {
+    "it": "Corpo CAD",
+    "en": "CAD body",
+    "de": "CAD-Körper",
+    "es": "Cuerpo CAD",
+    "fr": "Corps CAO",
+    "pt": "Corpo CAD"
+  },
+  "study.beamOrigin": {
+    "it": "Origine B (0, 0, 0)",
+    "en": "Origin B (0, 0, 0)",
+    "de": "Ursprung B (0, 0, 0)",
+    "es": "Origen B (0, 0, 0)",
+    "fr": "Origine B (0, 0, 0)",
+    "pt": "Origem B (0, 0, 0)"
+  },
+  "study.beamOd": {
+    "it": "Tubi aggiuntivi · Ø esterno",
+    "en": "Extra tubes · outside Ø",
+    "de": "Zusatzrohre · Außen-Ø",
+    "es": "Tubos adicionales · Ø ext.",
+    "fr": "Tubes suppl. · Ø ext.",
+    "pt": "Tubos adicion. · Ø ext."
+  },
+  "study.beamWall": {
+    "it": "Tubi aggiuntivi · parete",
+    "en": "Extra tubes · wall",
+    "de": "Zusatzrohre · Wand",
+    "es": "Tubos adicionales · pared",
+    "fr": "Tubes suppl. · paroi",
+    "pt": "Tubos adicion. · parede"
+  },
+  "study.beamSectionValue": {
+    "it": "Sezione tubo",
+    "en": "Tube section",
+    "de": "Rohrschnitt",
+    "es": "Sección de tubo",
+    "fr": "Coupe de tube",
+    "pt": "Secção do tubo"
+  },
+  "study.beamSeat": {
+    "it": "Sella (posizione indipendente)",
+    "en": "Saddle (independent position)",
+    "de": "Sattel (unabhängige Position)",
+    "es": "Sillín (posición independiente)",
+    "fr": "Selle (position indépendante)",
+    "pt": "Selim (posição independente)"
+  },
+  "study.beamDatumOnly": {
+    "it": "Solo posizione, non CAD",
+    "en": "Position only, not CAD",
+    "de": "Nur Position, kein CAD",
+    "es": "Solo posición, no CAD",
+    "fr": "Position seule, pas CAO",
+    "pt": "Só posição, sem CAD"
+  },
+  "study.beamOffsetsValue": {
+    "it": "Quote X, Y, Z da B",
+    "en": "X, Y, Z offsets from B",
+    "de": "X, Y, Z ab B",
+    "es": "Cotas X, Y, Z desde B",
+    "fr": "Cotes X, Y, Z depuis B",
+    "pt": "Cotas X, Y, Z de B"
+  },
+  "study.beamSideLeft": {
+    "it": "+Y · sinistra",
+    "en": "+Y · left",
+    "de": "+Y · links",
+    "es": "+Y · izquierda",
+    "fr": "+Y · gauche",
+    "pt": "+Y · esquerda"
+  },
+  "study.beamSideDrive": {
+    "it": "−Y · trasmissione",
+    "en": "−Y · drive side",
+    "de": "−Y · Antriebsseite",
+    "es": "−Y · transmisión",
+    "fr": "−Y · transmission",
+    "pt": "−Y · transmissão"
+  },
+  "study.beamAxleOd": {
+    "it": "Asse posteriore · Ø",
+    "en": "Rear axle · Ø",
+    "de": "Hinterachse · Ø",
+    "es": "Eje trasero · Ø",
+    "fr": "Axe arrière · Ø",
+    "pt": "Eixo traseiro · Ø"
+  },
+  "study.beamAxleLen": {
+    "it": "Asse posteriore · lunghezza",
+    "en": "Rear axle · length",
+    "de": "Hinterachse · Länge",
+    "es": "Eje trasero · longitud",
+    "fr": "Axe arrière · longueur",
+    "pt": "Eixo traseiro · comprimento"
+  },
+  "study.beamMemberOd": {
+    "it": "{id} · Ø esterno",
+    "en": "{id} · outside Ø",
+    "de": "{id} · Außen-Ø",
+    "es": "{id} · Ø exterior",
+    "fr": "{id} · Ø extérieur",
+    "pt": "{id} · Ø exterior"
+  },
+  "study.beamMemberWall": {
+    "it": "{id} · parete",
+    "en": "{id} · wall",
+    "de": "{id} · Wand",
+    "es": "{id} · pared",
+    "fr": "{id} · paroi",
+    "pt": "{id} · parede"
+  },
+  "study.beamConnLabel": {
+    "it": "{id} ({endpoint})",
+    "en": "{id} ({endpoint})",
+    "de": "{id} ({endpoint})",
+    "es": "{id} ({endpoint})",
+    "fr": "{id} ({endpoint})",
+    "pt": "{id} ({endpoint})"
+  },
+  "study.beamConnSide": {
+    "it": "piastra {side}",
+    "en": "{side} plate",
+    "de": "Platte {side}",
+    "es": "placa {side}",
+    "fr": "patte {side}",
+    "pt": "chapa {side}"
   },
   "study.beamPlanReady": {
     "it": "Piano SolidCraft pronto: {count} comandi per {bodies} corpi. Aprilo in SolidCraft per generare il CAD.",
