@@ -293,6 +293,73 @@ fn tube_profile_svg(lang: Lang, spec: &Spec) -> String {
     )
 }
 
+fn posture_state(state: &str) -> (&str, &str) {
+    match state.split_once(':') {
+        Some((pitch, gap)) if !pitch.is_empty() && !gap.is_empty() => (pitch, gap),
+        _ => (state, "both"),
+    }
+}
+
+fn posture_svg(lang: Lang, state: &str) -> String {
+    let (pitch, gap) = posture_state(state);
+    let pitch_state = text(lang, "posture", if pitch == "vary" { "active" } else { "off" });
+    let filtered: String = text(lang, "posture", "svg")
+        .lines()
+        .filter(|line| {
+            line.split_once(r#"data-gap=""#)
+                .and_then(|(_, tail)| tail.split('"').next())
+                .is_none_or(|wanted| gap == "both" || wanted == gap || (wanted == "pedal" && gap.starts_with("pedal")))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::i18n::fill(
+        &filtered,
+        &[
+            ("rider", text(lang, "posture", "rider")),
+            ("ahead", text(lang, "posture", "ahead")),
+            ("hip", text(lang, "posture", "hip")),
+            ("readouts", text(lang, "posture", "readouts")),
+            ("pitch", text(lang, "posture", "pitch")),
+            ("pitch_state", pitch_state),
+            ("foot", text(lang, "posture", "foot")),
+        ],
+    )
+}
+
+fn shoes_state(state: &str) -> (&str, &str) {
+    match state.split_once(':') {
+        Some((side, reference)) if !side.is_empty() && !reference.is_empty() => (side, reference),
+        _ => ("left", "toe"),
+    }
+}
+
+fn shoes_svg(lang: Lang, id: &str, state: &str) -> String {
+    let mode = if id == "shoes-clipless" { "clipless" } else { "platform" };
+    let (side, reference) = shoes_state(state);
+    let filtered: String = text(lang, "shoes", "svg")
+        .lines()
+        .filter(|line| {
+            let mode_ok =
+                line.split_once(r#"data-mode=""#).and_then(|(_, tail)| tail.split('"').next()).is_none_or(|wanted| wanted == mode);
+            let ref_ok =
+                line.split_once(r#"data-ref=""#).and_then(|(_, tail)| tail.split('"').next()).is_none_or(|wanted| wanted == reference);
+            mode_ok && ref_ok
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::i18n::fill(
+        &filtered,
+        &[
+            ("side", text(lang, "shoes", "side")),
+            ("side_tag", text(lang, "shoes", if side == "right" { "right_short" } else { "left_short" })),
+            ("ahead", text(lang, "shoes", "ahead")),
+            ("top", text(lang, "shoes", "top")),
+            ("outward", text(lang, "shoes", "outward")),
+            ("stance", text(lang, "shoes", "stance")),
+        ],
+    )
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id == "wheels" {
@@ -398,7 +465,25 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
             }
         }
     }
-    let datum = slot.map_or_else(|| lang.t("letter_hint"), |slot| text(lang, spec.id, slot.key));
+    let datum = slot.map_or_else(
+        || lang.t("letter_hint"),
+        |slot| {
+            if spec.id.starts_with("shoes-") && slot.key == "fore_aft_mm" && shoes_state(spec.state).1 == "heel" {
+                text(lang, "shoes", "fore_aft_mm_heel")
+            } else if spec.id == "posture" && slot.key == "pose_gap" {
+                let key = match posture_state(spec.state).1 {
+                    "bar" => "pose_gap_bar",
+                    "pedal-right" => "pose_gap_pedal_right",
+                    "pedal-left" => "pose_gap_pedal_left",
+                    "pedal" => "pose_gap_pedal",
+                    _ => "pose_gap",
+                };
+                text(lang, "posture", key)
+            } else {
+                text(lang, spec.id, slot.key)
+            }
+        },
+    );
     if let Some(side) = spec.context {
         Cow::Owned(format!("{side} · {datum}"))
     } else if spec.frame && slot.is_some_and(|s| s.framed) {
@@ -481,6 +566,14 @@ fn chip_row(
     })
 }
 
+/// Emit a non-painted AccessKit label holding `text` so a focused input keeps its own
+/// `aria-describedby` even when the pointer previews another guide or the drawing is folded.
+fn hidden_caption(ui: &mut Ui, at: Pos2, text: &str) -> Id {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(at, vec2(1.0, 1.0))));
+    child.set_clip_rect(Rect::NOTHING);
+    child.add(egui::Label::new(egui::RichText::new(text).color(egui::Color32::TRANSPARENT))).id
+}
+
 /// Draw the diagram; see [`super::diagram::show`].
 #[inline(never)]
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
@@ -491,12 +584,23 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let saddle = id == "saddle" || id.starts_with("saddle-");
     let seatpost = id.starts_with("seatpost-");
     let seating = saddle || seatpost;
+    let posture = id == "posture";
+    let shoes = id.starts_with("shoes-");
+    let rider = posture || shoes;
     let beam = id.starts_with("beam");
     let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
     let tube_profile = id.starts_with("tube_profile-");
-    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam || drive || tube_profile;
-    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile;
-    let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
+    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
+        || handlebar
+        || cable
+        || seating
+        || beam
+        || drive
+        || tube_profile
+        || shoes
+        || (posture && width >= 248.0);
+    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider;
+    let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW || posture);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
@@ -509,6 +613,14 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     } else {
         None
     };
+    let focused = ui.memory(|mem| {
+        slots.iter().position(|s| {
+            (s.enabled || seating || drive || tube_profile)
+                && (s.focused
+                    || s.field != Id::NULL && mem.has_focus(s.field)
+                    || (driving || on_drawing || tab_badges) && s.enabled && mem.has_focus(state.with(s.letter)))
+        })
+    });
     let mut toggled = None;
     if spec.room < below + floor {
         // Too little room for the drawing next to all the fields (a short window): a strip
@@ -526,18 +638,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
                     ui.data_mut(|d| d.insert_temp(selected_id, Some(i)));
                 }
             }
-            return Shown { lit: None, clicked, caption: Id::NULL, toggled, stand_in: true };
+            let focused_caption = focused.map(|i| (i, hidden_caption(ui, ui.cursor().min, &caption(lang, spec, Some(&slots[i])))));
+            return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
-    let focused = ui.memory(|mem| {
-        slots.iter().position(|s| {
-            (s.enabled || seating || drive || tube_profile)
-                && (s.focused
-                    || s.field != Id::NULL && mem.has_focus(s.field)
-                    || (driving || on_drawing) && s.enabled && mem.has_focus(state.with(s.letter)))
-        })
-    });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
@@ -595,6 +700,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if tube_profile {
             Cow::Owned(tube_profile_svg(lang, spec))
+        } else if posture {
+            Cow::Owned(posture_svg(lang, spec.state))
+        } else if shoes {
+            Cow::Owned(shoes_svg(lang, id, spec.state))
         } else if beam {
             Cow::Owned(lang.f(
                 &format!("diagram.{id}.svg"),
@@ -613,7 +722,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         if let Some(i) = lit {
             let weight = if handlebar {
                 3.6
-            } else if seating || beam {
+            } else if seating || beam || rider {
                 3.2
             } else if tube_profile {
                 3.0
@@ -632,6 +741,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         "cable_guide-end"
     } else if seatpost {
         seatpost_base(id)
+    } else if shoes && shoes_state(spec.state).1 == "heel" {
+        "shoes-heel"
+    } else if shoes {
+        "shoes"
     } else {
         id
     };
@@ -651,14 +764,15 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let dim = theme::tokens(ui.ctx()).text;
     let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, spec, slots)), Sense::hover());
     let datum = caption(lang, spec, lit.map(|i| &slots[i]));
-    let caption = ui
+    let caption_id = ui
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" || drive || tube_profile {
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" || drive || tube_profile || rider
+    {
         hover.or_else(hovered_field)
     } else {
         hover
@@ -683,7 +797,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         ui.data_mut(|d| d.insert_temp(state, now));
         ui.ctx().request_repaint();
     }
-    Shown { lit, clicked, caption, toggled, stand_in: false }
+    let focused_caption =
+        focused.filter(|f| lit != Some(*f)).map(|i| (i, hidden_caption(ui, rect.min, &caption(lang, spec, Some(&slots[i])))));
+    Shown { lit, clicked, caption: caption_id, focused_caption, toggled, stand_in: false }
 }
 
 #[cfg(test)]
@@ -1511,6 +1627,290 @@ mod tests {
             "diagram.tube_profile.station_pos_stock",
         ] {
             assert!(Lang::ALL.iter().all(|l| l.has(extra)), "{extra} missing in a language");
+        }
+    }
+
+    #[test]
+    fn rider_posture_and_shoe_schematics_have_six_languages_clean_guides_and_separate_targets() {
+        let posture_keys = [
+            "phase_deg",
+            "torso_deg",
+            "thigh_mm",
+            "shank_mm",
+            "torso_mm",
+            "upper_arm_mm",
+            "forearm_mm",
+            "hip_x_mm",
+            "hip_z_mm",
+            "ankle_from_heel_mm",
+            "ankle_above_sole_mm",
+            "nominal_foot_mm",
+            "nominal_heel_to_pedal_mm",
+            "phase_a_deg",
+            "pitch_a_deg",
+            "phase_b_deg",
+            "pitch_b_deg",
+            "pose_knee",
+            "pose_elbow",
+            "pose_gap",
+        ];
+        for state in ["fixed:both", "vary:bar", "fixed:pedal-right", "fixed:pedal-left", "vary:pedal"] {
+            let (_, gap) = posture_state(state);
+            for lang in Lang::ALL {
+                let svg = posture_svg(lang, state);
+                assert!(!svg.contains('{'), "posture {state} in {} has unresolved placeholder", lang.code());
+                assert_eq!(svg.contains(r#"data-gap="bar""#), matches!(gap, "both" | "bar"), "posture {state}: bar gap guide");
+                assert_eq!(svg.contains(r#"data-gap="pedal""#), gap != "bar", "posture {state}: pedal gap guide");
+                let guides = annotated(&svg);
+                assert!(guides.iter().all(|(key, _)| posture_keys.contains(&key.as_str())));
+                for &key in &posture_keys {
+                    assert!(guides.iter().any(|(g, _)| g == key), "posture: missing guide {key}");
+                    assert!(lang.has(&format!("diagram.posture.{key}")), "posture.{key} in {}", lang.code());
+                    let lit = lit_svg(&svg, key, 3.2);
+                    for dark in [false, true] {
+                        let themed = crate::preview::themed_svg(&lit, &Tokens::new(dark, Accent::Blue), false, false).unwrap();
+                        usvg::roxmltree::Document::parse(&themed).unwrap();
+                    }
+                }
+                let gap_spec = |st: &'static str| Spec {
+                    id: "posture",
+                    height: 248.0,
+                    aspect: 310.0 / 360.0,
+                    min_height: None,
+                    chips: false,
+                    room: 400.0,
+                    frame: false,
+                    context: None,
+                    tube_ends: None,
+                    open: true,
+                    state: st,
+                };
+                let gap_slot = Slot {
+                    letter: 'T',
+                    key: "pose_gap",
+                    name: "pose_gap",
+                    field: Id::NULL,
+                    framed: false,
+                    enabled: true,
+                    focused: false,
+                    hovered: false,
+                };
+                let bar_cap = caption(lang, &gap_spec("fixed:bar"), Some(&gap_slot));
+                let pr_cap = caption(lang, &gap_spec("fixed:pedal-right"), Some(&gap_slot));
+                let pl_cap = caption(lang, &gap_spec("fixed:pedal-left"), Some(&gap_slot));
+                let both_cap = caption(lang, &gap_spec("fixed:both"), Some(&gap_slot));
+                assert_ne!(bar_cap, pr_cap, "bar and right-pedal captions differ in {}", lang.code());
+                assert_ne!(pr_cap, pl_cap, "right and left pedal captions differ in {}", lang.code());
+                assert_ne!(bar_cap, both_cap, "bar and both captions differ in {}", lang.code());
+            }
+        }
+        for key in [
+            "diagram.posture.gap_row_both",
+            "diagram.posture.gap_row_bar",
+            "diagram.posture.gap_row_pedal_right",
+            "diagram.posture.gap_row_pedal_left",
+            "diagram.posture.gap_row_pedal",
+            "diagram.posture.pose_gap_bar",
+            "diagram.posture.pose_gap_pedal_right",
+            "diagram.posture.pose_gap_pedal_left",
+            "diagram.posture.pose_gap_pedal",
+        ] {
+            assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
+        }
+        let posture_marks = text(Lang::It, "posture", "marks");
+        let posture_keepouts = [
+            ("title_rider", Rect::from_min_max(pos2(4., 2.), pos2(66., 17.))),
+            ("title_ahead", Rect::from_min_max(pos2(148., 2.), pos2(220., 17.))),
+            ("title_hip", Rect::from_min_max(pos2(226., 2.), pos2(328., 17.))),
+            ("title_readouts", Rect::from_min_max(pos2(226., 120.), pos2(320., 133.))),
+            ("title_foot", Rect::from_min_max(pos2(4., 182.), pos2(126., 198.))),
+            ("title_pitch", Rect::from_min_max(pos2(202., 182.), pos2(356., 198.))),
+            ("0deg_bb", Rect::from_min_max(pos2(134., 154.), pos2(150., 165.))),
+            ("0deg_torso", Rect::from_min_max(pos2(118., 80.), pos2(132., 91.))),
+            ("plus_x", Rect::from_min_max(pos2(318., 80.), pos2(336., 91.))),
+            ("plus_z", Rect::from_min_max(pos2(282., 22.), pos2(300., 33.))),
+        ];
+        for width in [195., 256., 280., 320., 350., 460.] {
+            let size = vec2(width, width * 310. / 360.);
+            let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+            let mut placed = Vec::new();
+            for &key in &posture_keys {
+                let [x, y] = mark(posture_marks, key).unwrap_or_else(|| panic!("posture: no mark for {key}"));
+                let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                let target = Rect::from_center_size(centre, vec2(24., 24.));
+                for (label, keep) in &posture_keepouts {
+                    let scaled = Rect::from_min_max(
+                        pos2(keep.min.x / 360. * size.x, keep.min.y / 310. * size.y),
+                        pos2(keep.max.x / 360. * size.x, keep.max.y / 310. * size.y),
+                    );
+                    assert!(!target.intersects(scaled), "posture: {key} covers {label} at width {width}");
+                }
+                for (other_key, other) in &placed {
+                    assert!(!target.intersects(*other), "posture: {key} overlaps {other_key} at width {width}");
+                }
+                placed.push((key, target));
+            }
+        }
+
+        let platform_keys =
+            ["fore_aft_mm", "lateral_offset_mm", "length_mm", "width_mm", "height_mm", "pitch_deg", "yaw_deg", "stance_width_mm"];
+        let clipless_keys = [
+            "fore_aft_mm",
+            "lateral_offset_mm",
+            "cleat_stack_mm",
+            "length_mm",
+            "width_mm",
+            "height_mm",
+            "pitch_deg",
+            "yaw_deg",
+            "cleat_length_mm",
+            "cleat_width_mm",
+            "stance_width_mm",
+        ];
+        let shoe_keepouts = [
+            ("title_side", Rect::from_min_max(pos2(6., 2.), pos2(120., 18.))),
+            ("title_ahead", Rect::from_min_max(pos2(254., 2.), pos2(332., 18.))),
+            ("title_top", Rect::from_min_max(pos2(6., 178.), pos2(70., 196.))),
+            ("title_outward", Rect::from_min_max(pos2(222., 178.), pos2(286., 196.))),
+            ("title_stance", Rect::from_min_max(pos2(6., 268.), pos2(100., 284.))),
+            ("0deg_side", Rect::from_min_max(pos2(305., 104.), pos2(328., 120.))),
+            ("0deg_plan", Rect::from_min_max(pos2(296., 230.), pos2(320., 244.))),
+        ];
+        // Every active shoe dimension arrow segment in SVG coordinates; every 24x24 badge
+        // target (including its focused ring) must stay clear of every guide down to phone and
+        // minimum-card widths.
+        let guide_arrows = [
+            ("fore_aft_mm", "any", "toe", pos2(182.0, 82.0), pos2(253.5, 71.9)),
+            ("fore_aft_mm", "any", "heel", pos2(85.5, 141.0), pos2(188.5, 126.5)),
+            ("length_mm", "any", "any", pos2(75.5, 62.0), pos2(249.8, 37.5)),
+            ("height_mm", "any", "any", pos2(63.2, 129.3), pos2(57.6, 89.6)),
+            ("pitch_deg", "any", "any", pos2(290.0, 112.0), pos2(289.0, 97.5)),
+            ("cleat_stack_mm", "clipless", "any", pos2(236.0, 103.0), pos2(236.0, 133.0)),
+            ("cleat_length_mm", "clipless", "any", pos2(170.0, 139.0), pos2(202.0, 139.0)),
+            ("lateral_offset_mm", "any", "any", pos2(64.0, 248.0), pos2(64.0, 230.0)),
+            ("width_mm", "any", "any", pos2(263.0, 194.1), pos2(271.0, 239.5)),
+            ("yaw_deg", "any", "any", pos2(282.0, 230.0), pos2(280.6, 214.4)),
+            ("cleat_width_mm", "clipless", "any", pos2(166.3, 245.7), pos2(162.5, 224.0)),
+            ("stance_width_mm", "any", "any", pos2(134.0, 293.0), pos2(210.0, 293.0)),
+        ];
+        for (id, keys) in [("shoes-platform", platform_keys.as_slice()), ("shoes-clipless", clipless_keys.as_slice())] {
+            for state in ["left:toe", "right:heel"] {
+                for lang in Lang::ALL {
+                    let svg = shoes_svg(lang, id, state);
+                    assert!(!svg.contains('{'), "{id} {state} in {} has unresolved placeholder", lang.code());
+                    let guides = annotated(&svg);
+                    assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())), "{id} {state}: unexpected guide");
+                    let spec = Spec {
+                        id,
+                        height: 256.0,
+                        aspect: 316.0 / 340.0,
+                        min_height: None,
+                        chips: false,
+                        room: 400.0,
+                        frame: false,
+                        context: None,
+                        tube_ends: None,
+                        open: true,
+                        state,
+                    };
+                    for &key in keys {
+                        assert!(guides.iter().any(|(g, _)| g == key), "{id} {state}: missing guide {key}");
+                        let slot = Slot {
+                            letter: 'A',
+                            key,
+                            name: key,
+                            field: Id::NULL,
+                            framed: false,
+                            enabled: true,
+                            focused: false,
+                            hovered: false,
+                        };
+                        let cap = caption(lang, &spec, Some(&slot));
+                        assert!(!cap.starts_with("diagram.") && cap != "?", "{id}.{key} in {}", lang.code());
+                    }
+                    let toe_cap = caption(
+                        lang,
+                        &Spec { state: "left:toe", ..spec },
+                        Some(&Slot {
+                            letter: 'A',
+                            key: "fore_aft_mm",
+                            name: "fore_aft_mm",
+                            field: Id::NULL,
+                            framed: false,
+                            enabled: true,
+                            focused: false,
+                            hovered: false,
+                        }),
+                    );
+                    let heel_cap = caption(
+                        lang,
+                        &Spec { state: "left:heel", ..spec },
+                        Some(&Slot {
+                            letter: 'A',
+                            key: "fore_aft_mm",
+                            name: "fore_aft_mm",
+                            field: Id::NULL,
+                            framed: false,
+                            enabled: true,
+                            focused: false,
+                            hovered: false,
+                        }),
+                    );
+                    assert_ne!(toe_cap, heel_cap, "toe and heel captions must differ in {}", lang.code());
+                    let lit = lit_svg(&svg, "fore_aft_mm", 3.2);
+                    for dark in [false, true] {
+                        let themed = crate::preview::themed_svg(&lit, &Tokens::new(dark, Accent::Blue), false, false).unwrap();
+                        usvg::roxmltree::Document::parse(&themed).unwrap();
+                    }
+                }
+                let ref_kind = if state.ends_with(":heel") { "heel" } else { "toe" };
+                let mode = if id == "shoes-clipless" { "clipless" } else { "platform" };
+                let marks = text(Lang::It, if ref_kind == "heel" { "shoes-heel" } else { "shoes" }, "marks");
+                for width in [176.5, 192., 215., 224., 236., 268., 340.] {
+                    let size = vec2(width, width * 316. / 340.);
+                    let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                    let mut placed = Vec::new();
+                    for &key in keys {
+                        let [x, y] = mark(marks, key).unwrap_or_else(|| panic!("{id}: no mark for {key}"));
+                        let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                        let target = Rect::from_center_size(centre, vec2(24., 24.));
+                        for (label, keep) in &shoe_keepouts {
+                            let scaled = Rect::from_min_max(
+                                pos2(keep.min.x / 340. * size.x, keep.min.y / 316. * size.y),
+                                pos2(keep.max.x / 340. * size.x, keep.max.y / 316. * size.y),
+                            );
+                            assert!(!target.intersects(scaled), "{id} {state}: {key} covers {label} at width {width}");
+                        }
+                        for &(gkey, gmode, gref, p0, p1) in &guide_arrows {
+                            if (gmode != "any" && gmode != mode) || (gref != "any" && gref != ref_kind) {
+                                continue;
+                            }
+                            let a = pos2(p0.x / 340. * size.x, p0.y / 316. * size.y);
+                            let b = pos2(p1.x / 340. * size.x, p1.y / 316. * size.y);
+                            for step in 0..=24 {
+                                let t = step as f32 / 24.0;
+                                let pt = pos2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+                                assert!(!target.contains(pt), "{id} {state}: badge {key} covers arrow {gkey} at width {width}");
+                            }
+                        }
+                        for (other_key, other) in &placed {
+                            assert!(!target.intersects(*other), "{id} {state}: {key} overlaps {other_key} at width {width}");
+                        }
+                        placed.push((key, target));
+                    }
+                }
+            }
+        }
+        for key in [
+            "diagram.posture.err_config",
+            "diagram.posture.err_foot_motion",
+            "diagram.posture.err_ankle_shoe",
+            "diagram.posture.err_phase",
+            "diagram.shoes.pending_side",
+            "diagram.shoes.err_bounds",
+            "diagram.shoes.err_reference",
+        ] {
+            assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
         }
     }
 }

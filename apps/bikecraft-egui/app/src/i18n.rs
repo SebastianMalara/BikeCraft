@@ -110,6 +110,7 @@ shell_files!(
     "shell-diagram-beam.json",
     "shell-diagram-drivetrain.json",
     "shell-diagram-tube-profile.json",
+    "shell-diagram-rider.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

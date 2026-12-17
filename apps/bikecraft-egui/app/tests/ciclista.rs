@@ -266,31 +266,73 @@ fn body_guide_tracks_prefill_edits_and_saved_sources() {
 fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     let mut app = app();
     app.open_command("shoes");
-    let readings = |a: &BikeCraftApp| guide(a, &["fore_aft_mm", "lateral_offset_mm", "cleat_stack_mm"]);
+    assert_eq!(app.form().unwrap().diagram, None);
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(&app));
+    assert!(matches!(app.form().unwrap().field("length_mm").unwrap().kind, Kind::Hidden));
+
+    let linked = |a: &BikeCraftApp| -> Vec<(char, String)> {
+        a.form().unwrap().fields.iter().filter_map(|f| f.letter.map(|l| (l, f.key.clone()))).collect()
+    };
+    let summary = |a: &BikeCraftApp| a.form().unwrap().field("shoe_guide").unwrap().hint.clone().unwrap();
+
     set(&mut app, "mounting", "clipless");
+    assert_eq!(app.form().unwrap().diagram, Some("shoes-clipless"));
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(&app));
+    assert_eq!(
+        linked(&app),
+        ('A'..='K')
+            .zip([
+                "fore_aft_mm",
+                "lateral_offset_mm",
+                "cleat_stack_mm",
+                "length_mm",
+                "width_mm",
+                "height_mm",
+                "pitch_deg",
+                "yaw_deg",
+                "cleat_length_mm",
+                "cleat_width_mm",
+                "stance_width_mm",
+            ])
+            .map(|(l, k)| (l, k.to_string()))
+            .collect::<Vec<_>>()
+    );
     set(&mut app, "lateral_offset_mm", "-4");
     set(&mut app, "cleat_stack_mm", "9");
-    assert!(readings(&app).contains("9.0 mm"));
+    assert!(summary(&app).contains("9.0 mm"));
     assert!(app.apply_panel());
+
     app.form_select("side", "right".into());
     set(&mut app, "mounting", "platform");
     set(&mut app, "lateral_offset_mm", "7");
     set(&mut app, "fore_aft_reference", "heel");
-    let readings = |a: &BikeCraftApp| guide(a, &["fore_aft_mm", "lateral_offset_mm"]);
+    assert_eq!(app.form().unwrap().diagram, Some("shoes-platform"));
+    assert_eq!(
+        linked(&app),
+        ('A'..='H')
+            .zip(["fore_aft_mm", "lateral_offset_mm", "length_mm", "width_mm", "height_mm", "pitch_deg", "yaw_deg", "stance_width_mm"])
+            .map(|(l, k)| (l, k.to_string()))
+            .collect::<Vec<_>>()
+    );
     assert_eq!(app.form().unwrap().field("shoe_guide").unwrap().label, Lang::En.t("riderGuide.platform"));
     assert!(matches!(app.form().unwrap().field("cleat_stack_mm").unwrap().kind, Kind::Hidden));
-    let preview = readings(&app);
+    let preview = summary(&app);
     assert!(preview.contains("175.0 mm") && preview.contains("95.0 mm"), "{preview}");
     assert!(!preview.contains("Cleat") && preview.contains("243.0 mm"), "{preview}");
     assert!(app.apply_panel());
+    // Both feet edited inside one panel opening coalesce into one history step.
+    assert_eq!(app.doc().history.steps().len(), 2);
+
     let feet = &app.doc().drawing.scene["drivetrain"]["pedal_fit"]["feet"];
     let lateral = |side: &str| feet[side]["pedal_axis_point_mm"][1].as_f64().unwrap();
     assert_eq!(lateral("left") - lateral("right"), 243.);
-    assert_eq!(readings(&app), preview);
+    assert_eq!(summary(&app), preview);
     set(&mut app, "lateral_offset_mm", "-");
-    assert!(!readings(&app).contains("243.0 mm"));
+    assert!(!summary(&app).contains("243.0 mm"));
     set(&mut app, "mounting", "none");
+    assert_eq!(app.form().unwrap().diagram, None);
     assert!(matches!(app.form().unwrap().field("shoe_guide").unwrap().kind, Kind::Info));
+    assert!(matches!(app.form().unwrap().field("fore_aft_mm").unwrap().kind, Kind::Hidden));
 }
 
 #[test]
@@ -385,4 +427,429 @@ fn protected_avatars_keep_lengths_through_prefill_and_export_until_apply() {
         assert_eq!(applied["avatar_basis"], "profile_estimated");
         assert_eq!(applied["torso_deg"], 31.);
     }
+}
+
+#[test]
+fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
+    let mut app = app();
+    let before = app.doc().document.clone();
+    app.open_command("shoes");
+    // Mount clipless left shoe with default toe reference (95 mm on 270 mm shoe).
+    set(&mut app, "mounting", "clipless");
+    assert!(app.form().unwrap().field("fore_aft_mm").unwrap().label.contains(Lang::En.t("drive.toe")));
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), 2);
+
+    // 1) Toggle toe -> heel WITHOUT prior distance edit: value converts 95 -> 175 immediately,
+    // label flips to Heel, live summary keeps toe 95 / heel 175, Apply preserves axle.
+    let form = app.form().unwrap();
+    set(&mut app, "fore_aft_reference", "heel");
+    forms::ciclista::on_shoe_reference_change(&mut app, &form, "toe", "heel");
+    let dist_i = form.fields.iter().position(|f| f.key == "fore_aft_mm").unwrap();
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert!(app.form().unwrap().field("fore_aft_mm").unwrap().label.contains(Lang::En.t("drive.heel")));
+    let hint = app.form().unwrap().field("shoe_guide").unwrap().hint.clone().unwrap();
+    assert!(hint.contains("95.0 mm") && hint.contains("175.0 mm"), "{hint}");
+
+    // Switching side with unsaved edits is blocked without losing the draft.
+    app.form_select("side", "right".into());
+    assert_eq!(app.panel().unwrap().sel.get("side").map(String::as_str), None);
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(Lang::En.t("diagram.shoes.pending_side")));
+
+    // Switching mounting clipless -> platform -> none -> clipless preserves typed values.
+    set(&mut app, "cleat_stack_mm", "11");
+    set(&mut app, "mounting", "platform");
+    assert!(matches!(app.form().unwrap().field("cleat_stack_mm").unwrap().kind, Kind::Hidden));
+    set(&mut app, "mounting", "none");
+    assert_eq!(app.form().unwrap().diagram, None);
+    set(&mut app, "mounting", "clipless");
+    let stack_i = app.form().unwrap().fields.iter().position(|f| f.key == "cleat_stack_mm").unwrap();
+    assert_eq!(app.panel().unwrap().draft[stack_i], "11");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+
+    // Validation error does not mutate document or add a step.
+    set(&mut app, "fore_aft_mm", "290");
+    assert!(!app.apply_panel());
+    assert_eq!(app.panel().unwrap().error.as_deref(), Some(Lang::En.t("diagram.shoes.err_reference")));
+    set(&mut app, "fore_aft_mm", "175");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_reference"], "heel");
+    assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_mm"], 175.0);
+    assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["cleat_stack_mm"], 11.0);
+    // Repeated Apply in the same panel session stays 1 undo step.
+    assert_eq!(app.doc().history.steps().len(), 2);
+
+    // 2) Edit distance to 95 (from heel), then toggle heel -> toe: converts to 175,
+    // which happens to equal saved 175! Verify Apply saves toe: 175 without double-converting.
+    set(&mut app, "fore_aft_mm", "95");
+    let form = app.form().unwrap();
+    set(&mut app, "fore_aft_reference", "toe");
+    forms::ciclista::on_shoe_reference_change(&mut app, &form, "heel", "toe");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_reference"], "toe");
+    assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_mm"], 175.0);
+    assert_eq!(app.doc().history.steps().len(), 2);
+
+    // Edit right shoe too in the same session, then Undo restores the entire session in one step.
+    app.form_select("side", "right".into());
+    set(&mut app, "mounting", "platform");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), 2);
+    app.go_to(0);
+    assert_eq!(bytes(&app.doc().document), bytes(&before));
+    app.go_to(1);
+
+    // Closing and reopening starts a fresh history step.
+    app.close_panel();
+    app.open_command("shoes");
+    set(&mut app, "length_mm", "275");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), 3);
+}
+
+#[test]
+fn posture_diagram_letters_session_undo_and_missing_components() {
+    // Missing components: no diagram, no reserved drawing height.
+    let mut bare = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    bare.open_sample();
+    bare.open_command("posture");
+    assert_eq!(bare.form().unwrap().diagram, None);
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(&bare));
+
+    // Complete bike: all 17 numeric fields lettered A..Q on the shared posture diagram.
+    let mut a = app();
+    let before = a.doc().document.clone();
+    a.open_command("posture");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("posture"));
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(&a));
+    let linked: Vec<_> = form.fields.iter().filter_map(|f| f.letter.map(|l| (l, f.key.as_str()))).collect();
+    assert_eq!(
+        linked,
+        vec![
+            ('A', "phase_deg"),
+            ('R', "pose_knee"),
+            ('S', "pose_elbow"),
+            ('T', "pose_gap"),
+            ('B', "torso_deg"),
+            ('C', "thigh_mm"),
+            ('D', "shank_mm"),
+            ('E', "torso_mm"),
+            ('F', "upper_arm_mm"),
+            ('G', "forearm_mm"),
+            ('H', "hip_x_mm"),
+            ('I', "hip_z_mm"),
+            ('J', "ankle_from_heel_mm"),
+            ('K', "ankle_above_sole_mm"),
+            ('L', "nominal_foot_mm"),
+            ('M', "nominal_heel_to_pedal_mm"),
+            ('N', "phase_a_deg"),
+            ('O', "pitch_a_deg"),
+            ('P', "phase_b_deg"),
+            ('Q', "pitch_b_deg"),
+        ]
+    );
+    assert!(!a.panel_pending(), "readout rows must not make posture pending on open");
+
+    // Localized validation failure on duplicate phases.
+    set(&mut a, "vary_pitch", "true");
+    set(&mut a, "phase_a_deg", "90");
+    set(&mut a, "phase_b_deg", "90");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(Lang::En.t("diagram.posture.err_foot_motion")));
+    assert_eq!(a.doc().history.steps().len(), 1);
+
+    // Repeated Apply + remove on a brand-new rider restores the initial document cleanly (no extra step).
+    set(&mut a, "phase_b_deg", "270");
+    set(&mut a, "torso_deg", "42");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    set(&mut a, "thigh_mm", "456");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    a.form_action("remove");
+    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(bytes(&a.doc().document), bytes(&before));
+
+    // Save a rider, close and reopen, then Apply twice + remove: all coalesce into one undo step.
+    set(&mut a, "torso_deg", "44");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    let saved = a.doc().document.clone();
+    a.close_panel();
+    a.open_command("posture");
+    set(&mut a, "torso_deg", "46");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    set(&mut a, "thigh_mm", "460");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    a.form_action("remove");
+    assert_eq!(a.doc().history.steps().len(), 3);
+    assert!(a.doc().document["rider"].is_null());
+    a.go_to(1);
+    assert_eq!(bytes(&a.doc().document), bytes(&saved));
+}
+
+#[test]
+fn rider_diagrams_accessibility_focus_hover_collapse_and_chip_transition() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let build_harness = |size: Vec2| {
+        let settings = Settings { lang: Lang::En, ..Settings::default() };
+        let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.).with_max_steps(16).build_ui_state(
+            move |ui, state: &mut State| {
+                state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+            },
+            None,
+        );
+        h.step();
+        assert!(h.state_mut().as_mut().unwrap().load(equipped(), None, "opened", true));
+        h.run();
+        h
+    };
+
+    // 1) Desktop posture: badge names, field hover, keyboard focus -> described_by caption.
+    let mut h = build_harness(Vec2::new(1280., 800.));
+    h.state_mut().as_mut().unwrap().open_command("posture");
+    h.run();
+    let lang = Lang::En;
+    let torso_badge = format!("B — {}", lang.t("rider.torso"));
+    let thigh_badge = format!("C — {}", lang.t("fit.axis.thigh_mm"));
+    h.get_by_role_and_label(egui::Role::Button, &torso_badge).hover();
+    h.run();
+    h.get_by_role_and_label(egui::Role::Button, &thigh_badge).hover();
+    h.run();
+    assert!(h.query_by_label(lang.t("diagram.posture.thigh_mm")).is_some(), "badge hover shows caption");
+    // Field hover on a visible field highlights its guide and caption.
+    h.get_by_role_and_label(egui::Role::TextInput, lang.t("rider.phase")).hover();
+    h.run();
+    assert!(h.query_by_label(lang.t("diagram.posture.phase_deg")).is_some(), "field hover shows caption");
+    // Clicking badge B scrolls Torso angle into view, focuses it, and links described_by.
+    h.get_by_role_and_label(egui::Role::Button, &torso_badge).click();
+    h.run();
+    let torso_caption = h.get_by_label(lang.t("diagram.posture.torso_deg"));
+    let torso_input = h.get_by_role_and_label(egui::Role::TextInput, lang.t("rider.torso"));
+    assert!(
+        torso_input.accesskit_node().data().described_by().contains(&torso_caption.accesskit_node().locate().0),
+        "clicked badge must focus field described by its diagram caption"
+    );
+    // Keyboard Tab reaches letter badges (both on drawing and chips).
+    let a_badge_label = format!("A — {}", lang.t("rider.phase"));
+    let a_badge = h.get_by_role_and_label(egui::Role::Button, &a_badge_label);
+    let a_badge_id = a_badge.accesskit_node().locate().0;
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "posture")).with('A')));
+    h.run();
+    assert!(h.get_by_role_and_label(egui::Role::Button, &a_badge_label).is_focused(), "posture letter A must be keyboard-focusable");
+    h.key_press(egui::Key::Tab);
+    h.run();
+    let r_badge_label = format!("R — {}", lang.t("diagram.posture.knee_row"));
+    assert!(
+        h.get_by_role_and_label(egui::Role::Button, &r_badge_label).is_focused(),
+        "Tab from posture badge A must advance to the next letter badge (R)"
+    );
+    assert!(h.query_by_label(lang.t("diagram.posture.pose_knee")).is_some(), "focused readout badge R shows knee-angle caption");
+    let _ = a_badge_id;
+    // Keyboard focus sets described_by to the diagram caption node AND keeps it when hovering another field.
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "shank_mm"))));
+    h.run();
+    let shank_caption = h.get_by_label(lang.t("diagram.posture.shank_mm"));
+    let shank_input = h.get_by_role_and_label(egui::Role::TextInput, lang.t("fit.axis.shank_mm"));
+    assert!(
+        shank_input.accesskit_node().data().described_by().contains(&shank_caption.accesskit_node().locate().0),
+        "focused posture field must be described by its diagram caption"
+    );
+    // Hovering badge C while shank_mm has focus previews C's caption without dropping shank_mm's own description.
+    h.get_by_role_and_label(egui::Role::Button, &thigh_badge).hover();
+    h.run();
+    assert!(h.query_by_label(lang.t("diagram.posture.thigh_mm")).is_some(), "hover previews thigh caption");
+    let shank_own = h.get_by_label(lang.t("diagram.posture.shank_mm"));
+    let shank_input = h.get_by_role_and_label(egui::Role::TextInput, lang.t("fit.axis.shank_mm"));
+    assert!(
+        shank_input.accesskit_node().data().described_by().contains(&shank_own.accesskit_node().locate().0),
+        "hovering another badge must not drop the focused field's own diagram description"
+    );
+
+    // 2) Desktop posture resized narrow (< 248 pt inner): transitions cleanly to chip row.
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        let mut prefs = a.prefs();
+        prefs.card_mut(true).size = Some([248.0, 620.0]);
+        a.set_prefs(prefs);
+    }
+    h.run();
+    let a_rect = h.get_by_role_and_label(egui::Role::Button, &format!("A — {}", lang.t("rider.phase"))).rect();
+    let b_rect = h.get_by_role_and_label(egui::Role::Button, &torso_badge).rect();
+    assert!((a_rect.top() - b_rect.top()).abs() < 0.5 && b_rect.left() >= a_rect.right(), "narrow posture uses chip row");
+
+    // 3) Phone 390x844: collapsed posture exposes toggle expanded=false with chips, clicking expands.
+    let mut phone = build_harness(Vec2::new(390., 844.));
+    phone.state_mut().as_mut().unwrap().open_command("posture");
+    phone.run();
+    let show_btn = phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show"));
+    assert_eq!(show_btn.accesskit_node().data().is_expanded(), Some(false));
+    show_btn.click();
+    phone.run();
+    let hide_btn = phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide"));
+    assert_eq!(hide_btn.accesskit_node().data().is_expanded(), Some(true));
+
+    // 4) Desktop shoes (clipless): field hover, heel caption swap, focus -> described_by caption, phone collapsed toggle.
+    let mut sh = build_harness(Vec2::new(1280., 800.));
+    {
+        let a = sh.state_mut().as_mut().unwrap();
+        a.open_command("shoes");
+        set(a, "mounting", "clipless");
+    }
+    sh.run();
+    let toe_label = sh.state().as_ref().unwrap().form().unwrap().field("fore_aft_mm").unwrap().label.clone();
+    sh.get_by_role_and_label(egui::Role::Button, &format!("A — {toe_label}")).click();
+    sh.run();
+    sh.get_by_role_and_label(egui::Role::Button, &format!("C — {}", lang.t("shoe.cleatStack").trim_end_matches(" (mm)"))).hover();
+    sh.run();
+    sh.get_by_role_and_label(egui::Role::TextInput, &toe_label).hover();
+    sh.run();
+    let toe_cap = format!("{} · {}", lang.t("drive.leftShoe"), lang.t("diagram.shoes.fore_aft_mm"));
+    assert!(sh.query_by_label(&toe_cap).is_some(), "shoe field hover shows caption");
+    sh.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "length_mm"))));
+    sh.run();
+    let want_cap = format!("{} · {}", lang.t("drive.leftShoe"), lang.t("diagram.shoes.length_mm"));
+    let cap_node = sh.get_by_label(&want_cap);
+    let len_input = sh.get_by_role_and_label(egui::Role::TextInput, lang.t("shoe.length").trim_end_matches(" (mm)"));
+    assert!(
+        len_input.accesskit_node().data().described_by().contains(&cap_node.accesskit_node().locate().0),
+        "focused shoe field must be described by its diagram caption"
+    );
+    // Heel reference updates the diagram A caption immediately.
+    {
+        let a = sh.state_mut().as_mut().unwrap();
+        let form = a.form().unwrap();
+        set(a, "fore_aft_reference", "heel");
+        forms::ciclista::on_shoe_reference_change(a, &form, "toe", "heel");
+    }
+    sh.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "fore_aft_mm"))));
+    sh.run();
+    let heel_cap = format!("{} · {}", lang.t("drive.leftShoe"), lang.t("diagram.shoes.fore_aft_mm_heel"));
+    assert!(sh.query_by_label(&heel_cap).is_some(), "heel reference swaps diagram A caption");
+
+    // Keyboard Tab reaches shoe badges, including stance-width readout K (clipless) / H (platform).
+    let k_badge_label = format!("K — {}", lang.t("diagram.shoes.stance_row"));
+    sh.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "shoes-clipless")).with('J')));
+    sh.run();
+    sh.key_press(egui::Key::Tab);
+    sh.run();
+    assert!(
+        sh.get_by_role_and_label(egui::Role::Button, &k_badge_label).is_focused(),
+        "Tab from shoe badge J must reach stance-width badge K"
+    );
+    let stance_cap = format!("{} · {}", lang.t("drive.leftShoe"), lang.t("diagram.shoes.stance_width_mm"));
+    assert!(sh.query_by_label(&stance_cap).is_some(), "stance-width badge K shows two-foot caption");
+    // Hovering another badge while fore_aft_mm is focused keeps fore_aft_mm's own description.
+    sh.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "fore_aft_mm"))));
+    sh.run();
+    sh.get_by_role_and_label(egui::Role::Button, &format!("C — {}", lang.t("shoe.cleatStack").trim_end_matches(" (mm)"))).hover();
+    sh.run();
+    let cleat_cap = format!("{} · {}", lang.t("drive.leftShoe"), lang.t("diagram.shoes.cleat_stack_mm"));
+    assert!(sh.query_by_label(&cleat_cap).is_some(), "hover previews cleat stack caption");
+    let heel_own = sh.get_by_label(&heel_cap);
+    let heel_label = sh.state().as_ref().unwrap().form().unwrap().field("fore_aft_mm").unwrap().label.clone();
+    let heel_input = sh.get_by_role_and_label(egui::Role::TextInput, &heel_label);
+    assert!(
+        heel_input.accesskit_node().data().described_by().contains(&heel_own.accesskit_node().locate().0),
+        "hovering another shoe badge must keep the focused shoe field's own description"
+    );
+
+    phone.state_mut().as_mut().unwrap().open_command("shoes");
+    set(phone.state_mut().as_mut().unwrap(), "mounting", "clipless");
+    phone.run();
+    let shoe_toggle = phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show"));
+    assert_eq!(shoe_toggle.accesskit_node().data().is_expanded(), Some(false));
+}
+
+#[test]
+fn posture_gap_readout_matches_highlighted_contact_and_caption() {
+    use bikecraft_egui::forms::Kind;
+    use egui_kittest::kittest::Queryable;
+
+    let settings = Settings { lang: Lang::En, ..Settings::default() };
+    let mut h = Harness::builder().with_size(Vec2::new(1280., 800.)).with_pixels_per_point(1.).with_max_steps(16).build_ui_state(
+        move |ui, state: &mut State| {
+            state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+        },
+        None,
+    );
+    h.step();
+    assert!(h.state_mut().as_mut().unwrap().load(equipped(), None, "opened", true));
+    h.state_mut().as_mut().unwrap().open_command("posture");
+    h.run();
+
+    let lang = Lang::En;
+    let table_gaps = |app: &BikeCraftApp| -> (String, String, String) {
+        let form = app.form().unwrap();
+        let Kind::Table { rows, .. } = &form.field("pose").unwrap().kind else { panic!("pose table") };
+        (rows[0][2].clone(), rows[1][2].clone(), rows[2][2].clone())
+    };
+
+    // 1) Reachable default pose: all 0.0 mm -> T shows 0.0 mm and "both" label/caption.
+    {
+        let a = h.state().as_ref().unwrap();
+        let form = a.form().unwrap();
+        let gap = form.field("pose_gap").unwrap();
+        assert_eq!(gap.label, lang.t("diagram.posture.gap_row_both"));
+        assert_eq!(gap.value, "0.0 mm");
+    }
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "posture")).with('T')));
+    h.run();
+    assert!(h.query_by_label(lang.t("diagram.posture.pose_gap")).is_some(), "reachable T shows both-contacts caption");
+
+    // 2) Unequal gaps where right knee > elbow > 0: T must show right knee's exact gap,
+    // label it as right pedal, and show the right-pedal caption (not handlebar).
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        set(a, "phase_deg", "270");
+        set(a, "thigh_mm", "260");
+        set(a, "shank_mm", "250");
+        set(a, "upper_arm_mm", "220");
+        set(a, "forearm_mm", "200");
+        a.form_action("phase");
+    }
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "posture")).with('T')));
+    h.run();
+    {
+        let a = h.state().as_ref().unwrap();
+        let (right_gap, _left_gap, arm_gap) = table_gaps(a);
+        assert_ne!(right_gap, "0.0 mm");
+        assert_ne!(arm_gap, "0.0 mm");
+        assert_ne!(right_gap, arm_gap, "must exercise unequal knee vs elbow gaps");
+        let form = a.form().unwrap();
+        let gap = form.field("pose_gap").unwrap();
+        assert_eq!(gap.value, right_gap, "T must match right-knee gap");
+        assert_eq!(gap.label, lang.t("diagram.posture.gap_row_pedal_right"));
+    }
+    assert!(h.query_by_label(lang.t("diagram.posture.pose_gap_pedal_right")).is_some(), "T caption names right pedal");
+    assert!(h.query_by_label(lang.t("diagram.posture.pose_gap_bar")).is_none(), "T must not show handlebar caption");
+
+    // 3) Unequal gaps where elbow > knees: T must show elbow's exact gap, label it as
+    // handlebar, and show the handlebar caption.
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        set(a, "thigh_mm", "450");
+        set(a, "shank_mm", "430");
+        set(a, "upper_arm_mm", "200");
+        set(a, "forearm_mm", "180");
+        a.form_action("phase");
+    }
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "posture")).with('T')));
+    h.run();
+    {
+        let a = h.state().as_ref().unwrap();
+        let (right_gap, _left_gap, arm_gap) = table_gaps(a);
+        assert_ne!(arm_gap, "0.0 mm");
+        assert_ne!(arm_gap, right_gap, "must exercise unequal elbow > knee gaps");
+        let form = a.form().unwrap();
+        let gap = form.field("pose_gap").unwrap();
+        assert_eq!(gap.value, arm_gap, "T must match handlebar/elbow gap");
+        assert_eq!(gap.label, lang.t("diagram.posture.gap_row_bar"));
+    }
+    assert!(h.query_by_label(lang.t("diagram.posture.pose_gap_bar")).is_some(), "T caption names handlebar");
 }

@@ -1197,7 +1197,15 @@ impl BikeCraftApp {
             ),
             Some(_) => self
                 .form()
-                .map(|f| f.fields.into_iter().map(|f| (f.key.clone(), (id.with(("form-field", &f.key)), f.value))).unzip())
+                .map(|f| {
+                    f.fields
+                        .into_iter()
+                        .map(|f| {
+                            let text = if matches!(f.kind, crate::forms::Kind::Info) { String::new() } else { f.value };
+                            (f.key.clone(), (id.with(("form-field", &f.key)), text))
+                        })
+                        .unzip()
+                })
                 .unwrap_or_default(),
             None => Default::default(),
         }
@@ -1251,6 +1259,9 @@ impl BikeCraftApp {
         let d = self.doc_mut();
         let saved = saved_study(&d.document);
         if let Some(p) = &mut d.panel {
+            if p.cmd == "shoes" {
+                p.sel.remove("fore_aft_ref_synced");
+            }
             // The stay being edited is also the one highlighted on the drawing.
             if matches!(p.cmd, "chainstays" | "seatstays") {
                 let side = if texts.first().is_some_and(|s| s == "true") {
@@ -1715,6 +1726,8 @@ impl BikeCraftApp {
                         | "chain"
                         | "pedals"
                         | "profile"
+                        | "posture"
+                        | "shoes"
                 ) {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
@@ -1756,8 +1769,14 @@ impl BikeCraftApp {
                 self.view3d = false;
             }
         }
-        if key == "side" && self.panel().is_some_and(|p| p.cmd == "chainstays") && self.panel_pending() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+        if key == "side" && self.panel().is_some_and(|p| matches!(p.cmd, "chainstays" | "shoes")) && self.panel_pending() {
+            let lang = self.lang();
+            let msg = if self.panel().is_some_and(|p| p.cmd == "shoes") && lang.has("diagram.shoes.pending_side") {
+                lang.t("diagram.shoes.pending_side")
+            } else {
+                lang.t("plan.pending")
+            };
+            self.set_panel_error(Some(msg.into()));
             return;
         }
         if key == "diagram_view" || (key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension")) {
@@ -1902,7 +1921,18 @@ impl BikeCraftApp {
             Ok(Some((next, _))) => {
                 if matches!(
                     cmd,
-                    "stem" | "handlebar" | "routing" | "saddle" | "seatpost" | "chainrings" | "cranks" | "chain" | "pedals" | "profile"
+                    "stem"
+                        | "handlebar"
+                        | "routing"
+                        | "saddle"
+                        | "seatpost"
+                        | "chainrings"
+                        | "cranks"
+                        | "chain"
+                        | "pedals"
+                        | "profile"
+                        | "posture"
+                        | "shoes"
                 ) {
                     if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);

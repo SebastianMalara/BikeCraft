@@ -410,12 +410,106 @@ fn posture_report(ctx: &Ctx) -> Report {
     cached(ctx, "posture", "project.rider", args)
 }
 
+fn localize_rider_error(lang: crate::i18n::Lang, error: String) -> String {
+    let key = match error.as_str() {
+        "Controlla misure del manichino, inclinazione del busto e riferimenti del piede." => "diagram.posture.err_config",
+        "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°." => "diagram.posture.err_foot_motion",
+        "La caviglia supera la lunghezza di una scarpa montata." => "diagram.posture.err_ankle_shoe",
+        "La fase deve essere fra 0° e 360°." => "diagram.posture.err_phase",
+        "Shoe or cleat dimensions are out of bounds" => "diagram.shoes.err_bounds",
+        "Axle reference must be between heel and toe" => "diagram.shoes.err_reference",
+        _ => return error,
+    };
+    if lang.has(key) {
+        lang.t(key).into()
+    } else {
+        error
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PoseGapContact {
+    Both,
+    Bar,
+    PedalRight,
+    PedalLeft,
+    PedalBoth,
+}
+
+impl PoseGapContact {
+    pub(crate) fn state_key(self) -> &'static str {
+        match self {
+            Self::Both => "both",
+            Self::Bar => "bar",
+            Self::PedalRight => "pedal-right",
+            Self::PedalLeft => "pedal-left",
+            Self::PedalBoth => "pedal",
+        }
+    }
+
+    fn row_key(self) -> &'static str {
+        match self {
+            Self::Both => "diagram.posture.gap_row_both",
+            Self::Bar => "diagram.posture.gap_row_bar",
+            Self::PedalRight => "diagram.posture.gap_row_pedal_right",
+            Self::PedalLeft => "diagram.posture.gap_row_pedal_left",
+            Self::PedalBoth => "diagram.posture.gap_row_pedal",
+        }
+    }
+}
+
+pub(crate) fn posture_gap(preview: &Value) -> (PoseGapContact, Option<f64>) {
+    let right = preview["pose"]["right"]["knee"]["reach_gap_mm"].as_f64();
+    let left = preview["pose"]["left"]["knee"]["reach_gap_mm"].as_f64();
+    let arm = preview["pose"]["arm"]["reach_gap_mm"].as_f64();
+    let (r, l, a) = (right.unwrap_or(0.0), left.unwrap_or(0.0), arm.unwrap_or(0.0));
+    let leg = r.max(l);
+    let max_val = [right, left, arm].into_iter().flatten().reduce(f64::max);
+    const EPS: f64 = 1e-6;
+    if leg <= EPS && a <= EPS {
+        return (PoseGapContact::Both, max_val);
+    }
+    if a > leg + EPS {
+        return (PoseGapContact::Bar, arm);
+    }
+    if leg > a + EPS {
+        if r > l + EPS {
+            return (PoseGapContact::PedalRight, right);
+        }
+        if l > r + EPS {
+            return (PoseGapContact::PedalLeft, left);
+        }
+        return (PoseGapContact::PedalBoth, right.or(left));
+    }
+    (PoseGapContact::Both, arm.or(right).or(left))
+}
+
+pub(crate) fn posture_gap_contact(app: &BikeCraftApp) -> PoseGapContact {
+    let Some(panel) = app.panel() else {
+        return PoseGapContact::Both;
+    };
+    let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
+    let Ok(data) = posture_report(&ctx) else {
+        return PoseGapContact::Both;
+    };
+    if data["status"] != "ready" {
+        return PoseGapContact::Both;
+    }
+    let draft = setting(&ctx, "pose_preview");
+    let preview = if draft["revision"] == app.doc().history.revision() {
+        cached(&ctx, "posture_preview", "project.rider", draft["params"].clone()).unwrap_or_else(|_| data.clone())
+    } else {
+        data
+    };
+    posture_gap(&preview).0
+}
+
 fn posture(ctx: &Ctx) -> Form {
     let mut form = Form { window: true, ..Form::default() };
     let data = match posture_report(ctx) {
         Ok(data) => data,
         Err(error) => {
-            form.notes.push(error);
+            form.notes.push(localize_rider_error(ctx.lang, error));
             return form;
         }
     };
@@ -431,6 +525,7 @@ fn posture(ctx: &Ctx) -> Form {
         form.notes.push(ctx.lang.f("rider.missing", &[("parts", &parts)]));
         return form;
     }
+    form.diagram = Some("posture");
     let config = &data["configuration"];
     let draft = setting(ctx, "pose_preview");
     let preview = if draft["revision"] == ctx.app.doc().history.revision() {
@@ -438,10 +533,10 @@ fn posture(ctx: &Ctx) -> Form {
     } else {
         data.clone()
     };
-    form.push(ctx.num("phase_deg", "rider.phase", Unit::Deg, data["phase_deg"].as_f64()));
+    form.push(ctx.num("phase_deg", "rider.phase", Unit::Deg, data["phase_deg"].as_f64()).letter('A'));
     form.push(button(ctx, "phase", "p4.calculatePose"));
     let angle = |n: &Value| n.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}°"));
-    let rows = [
+    let rows: Vec<Vec<String>> = [
         ("rider.kneeRight", &preview["pose"]["right"]["knee"]),
         ("rider.kneeLeft", &preview["pose"]["left"]["knee"]),
         ("rider.elbow", &preview["pose"]["arm"]),
@@ -456,7 +551,19 @@ fn posture(ctx: &Ctx) -> Form {
         vec![ctx.t(label), value, ctx.mm(joint["reach_gap_mm"].as_f64())]
     })
     .collect();
+    let (gap_contact, max_gap) = posture_gap(&preview);
+    let knee_label = if ctx.lang.has("diagram.posture.knee_row") {
+        ctx.t("diagram.posture.knee_row")
+    } else {
+        format!("{} / {}", ctx.t("rider.kneeRight"), ctx.t("rider.kneeLeft"))
+    };
+    let gap_label = if ctx.lang.has(gap_contact.row_key()) { ctx.t(gap_contact.row_key()) } else { ctx.t("p4.gap") };
+    let knee_value = format!("{} / {}", rows[0][1], rows[1][1]);
+    let elbow_value = rows[2][1].clone();
     form.push(table(ctx, "pose", &["p4.measure", "p4.angle", "p4.gap"], rows));
+    form.push(Field::new("pose_knee", knee_label, Kind::Info, knee_value).letter('R'));
+    form.push(Field::new("pose_elbow", ctx.t("rider.elbow"), Kind::Info, elbow_value).letter('S'));
+    form.push(Field::new("pose_gap", gap_label, Kind::Info, ctx.mm(max_gap)).letter('T'));
     let cycle = &preview["cycle"];
     if let Some(frames) = cycle["frames"].as_array() {
         let mut series = Vec::new();
@@ -490,8 +597,9 @@ fn posture(ctx: &Ctx) -> Form {
     if ["left", "right"].iter().any(|side| preview["pose"][*side]["foot_basis"] == "nominal_foot") {
         form.notes.push(ctx.t("rider.nominal"));
     }
+    let mut letters = 'B'..='Z';
     for &(key, label, unit) in POSE_FIELDS {
-        let mut field = ctx.num(key, label, unit, config[key].as_f64());
+        let mut field = ctx.num(key, label, unit, config[key].as_f64()).letter(letters.next().expect("posture letter"));
         let source = &data["avatar_source"];
         if source["basis"] == "profile_estimated" && AVATAR_DEFAULTS.iter().any(|(k, _)| *k == key) {
             field.hint = Some(match source["derived_fields"][key].as_str() {
@@ -504,7 +612,10 @@ fn posture(ctx: &Ctx) -> Form {
     }
     form.push(ctx.check("vary_pitch", "rider.pitch", config["foot_motion"].is_object()));
     for (key, label, default) in PITCH {
-        form.push(ctx.num(key, label, Unit::Deg, config["foot_motion"][key].as_f64().or(Some(default))));
+        form.push(
+            ctx.num(key, label, Unit::Deg, config["foot_motion"][key].as_f64().or(Some(default)))
+                .letter(letters.next().expect("pitch letter")),
+        );
     }
     form.push(button(ctx, "remove", "rider.remove").enabled(data["saved"] == true));
     form
@@ -538,12 +649,13 @@ fn save_posture(d: &Draft) -> Outcome {
         return run_with_button(d);
     }
     let ctx = Ctx { lang: d.app.lang(), units: d.app.settings.units, app: d.app, sel: d.sel };
-    let data = posture_report(&ctx)?;
+    let data = posture_report(&ctx).map_err(|e| localize_rider_error(d.app.lang(), e))?;
     let args = pose_inputs(&data, |key| d.get(key).cloned());
     let avatar_changed = AVATAR_DEFAULTS[..5].iter().any(|(axis, _)| data["configuration"][*axis] != args["configuration"][*axis]);
     // studio.js save: use the normalized configuration, then attach profile
     // metadata with the same rider-profile.js withAvatar semantics.
-    let mut next = cached(&ctx, "posture_preview", "project.rider", args)?["configuration"].clone();
+    let mut next =
+        cached(&ctx, "posture_preview", "project.rider", args).map_err(|e| localize_rider_error(d.app.lang(), e))?["configuration"].clone();
     let rider = &d.doc()["rider"];
     if avatar_changed {
         next["avatar_basis"] = json!("entered");
@@ -580,8 +692,8 @@ fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             values.remove(&field.key);
         }
     }
-    let args = pose_inputs(posture_report(&ctx)?.as_ref(), |key| values.get(key).cloned());
-    let result = cached(&ctx, "posture_preview", "project.rider", args.clone())?;
+    let args = pose_inputs(posture_report(&ctx).map_err(|e| localize_rider_error(app.lang(), e))?.as_ref(), |key| values.get(key).cloned());
+    let result = cached(&ctx, "posture_preview", "project.rider", args.clone()).map_err(|e| localize_rider_error(app.lang(), e))?;
     // Change the view's phase and pose while retaining unsaved avatar edits.
     let i = form.fields.iter().position(|f| f.key == "phase_deg").expect("phase");
     let units = app.settings.units;
@@ -608,6 +720,28 @@ const SHOE: &[(&str, &str, Unit, f64)] = &[
     ("cleat_width_mm", "shoe.cleatWidth", Unit::Mm, 35.),
 ];
 
+/// Keep `fore_aft_mm` consistent with the physical pedal axle as soon as the user
+/// switches `fore_aft_reference` between toe and heel in the UI draft.
+pub fn on_shoe_reference_change(app: &mut BikeCraftApp, form: &Form, old_ref: &str, new_ref: &str) {
+    if old_ref == new_ref || !matches!(new_ref, "toe" | "heel") {
+        return;
+    }
+    let (Some(len_i), Some(dist_i)) =
+        (form.fields.iter().position(|f| f.key == "length_mm"), form.fields.iter().position(|f| f.key == "fore_aft_mm"))
+    else {
+        return;
+    };
+    let units = app.settings.units;
+    let Some(panel) = app.panel_mut() else { return };
+    if panel.draft.len() != form.fields.len() {
+        return;
+    }
+    if let (Some(length), Some(distance)) = (parse(units, Unit::Mm, &panel.draft[len_i]), parse(units, Unit::Mm, &panel.draft[dist_i])) {
+        panel.draft[dist_i] = format(units, Unit::Mm, length - distance);
+        panel.sel.insert("fore_aft_ref_synced".into(), new_ref.to_owned());
+    }
+}
+
 fn shoes(ctx: &Ctx) -> Form {
     let mut form = Form::default();
     let drive = &ctx.app.doc().document["drivetrain"];
@@ -631,50 +765,48 @@ fn shoes(ctx: &Ctx) -> Form {
     ));
     let clipless = mounting == "clipless";
     let fitted = mounting != "none";
-    let guide = form.fields.len();
     if fitted {
-        let mut marks = vec![('A', [135. / 240., 15. / 200.]), ('B', [15. / 240., 125. / 200.])];
-        let (title, pedal) = if clipless {
-            marks.push(('C', [220. / 240., 69. / 200.]));
-            (
-                "riderGuide.shoes",
-                r#"<path fill="black" fill-opacity=".24" d="M121 61H149L146 77H124ZM109 77H161V91H109Z"/>
-            <circle cx="135" cy="84" r="4"/><path data-drawing-annotations="" stroke="black" d="M151 61H203M162 77H203M198 61V77M198 69H220"/>"#,
-            )
-        } else {
-            ("riderGuide.platform", r#"<path fill="black" fill-opacity=".24" d="M99 61H171V75H99Z"/><circle cx="135" cy="68" r="4"/>"#)
-        };
-        let svg = include_str!("../../assets/rider-shoes.svg").replace("<!-- pedal -->", pedal);
-        form.push(Field::new("shoe_guide", ctx.t(title), Kind::Diagram { svg, height: 190., marks }, ""));
-    } else {
-        form.info("shoe_guide", &ctx.t("drive.noShoe"), String::new());
+        form.diagram = Some(if clipless { "shoes-clipless" } else { "shoes-platform" });
     }
-    form.push(ctx.choice(
-        "fore_aft_reference",
-        "drive.reference",
-        choices(ctx, &[("toe", "drive.toe"), ("heel", "drive.heel")]),
-        shoe["fore_aft_reference"].as_str().unwrap_or("toe"),
-    ));
+    let saved_ref = shoe["fore_aft_reference"].as_str().unwrap_or("toe");
+    let ref_index = form.fields.len();
+    let active_ref = ctx.app.panel().and_then(|p| p.draft.get(ref_index)).map_or(saved_ref, String::as_str);
+    let mut ref_field =
+        ctx.choice("fore_aft_reference", "drive.reference", choices(ctx, &[("toe", "drive.toe"), ("heel", "drive.heel")]), saved_ref);
+    if !fitted {
+        ref_field.kind = Kind::Hidden;
+    }
+    form.push(ref_field);
+    let mut letters = 'A'..='Z';
     for &(key, label, unit, value) in SHOE {
         let mut field = ctx.num(key, label, unit, shoe[key].as_f64().or(Some(value)));
-        // Keep draft indices stable when switching mountings.
-        if !clipless && key.starts_with("cleat_") {
-            field.kind = Kind::Hidden;
+        if key == "fore_aft_mm" {
+            let ref_tag = ctx.t(if active_ref == "heel" { "drive.heel" } else { "drive.toe" });
+            field.label = format!("{} · {ref_tag}", field.label);
         }
-        form.push(match key {
-            "fore_aft_mm" if fitted => field.letter('A'),
-            "lateral_offset_mm" if fitted => field.letter('B'),
-            "cleat_stack_mm" if clipless => field.letter('C'),
-            _ => field,
-        });
+        // Keep draft indices stable across none / platform / clipless transitions.
+        if !fitted || (!clipless && key.starts_with("cleat_")) {
+            field.kind = Kind::Hidden;
+            form.push(field);
+        } else {
+            form.push(field.letter(letters.next().expect("shoe letter")));
+        }
     }
     if fitted {
-        form.fields[guide].hint = Some(shoe_readings(ctx, &form, &side, shoe, clipless));
+        let title = ctx.t(if clipless { "riderGuide.shoes" } else { "riderGuide.platform" });
+        let (readings, stance) = shoe_readings(ctx, &form, &side, shoe, clipless);
+        form.push(Field::new("shoe_guide", title.clone(), Kind::Info, "").hint(readings));
+        let stance_label = if ctx.lang.has("diagram.shoes.stance_row") { ctx.t("diagram.shoes.stance_row") } else { title };
+        form.push(Field::new("stance_width_mm", stance_label, Kind::Info, ctx.mm(stance)).letter(letters.next().expect("stance letter")));
+    } else {
+        let hint = format!("{} / {}", ctx.t("drive.platform"), ctx.t("drive.clipless"));
+        form.push(Field::new("shoe_guide", ctx.t("drive.noShoe"), Kind::Info, "").hint(hint));
+        form.push(Field::new("stance_width_mm", "", Kind::Hidden, ""));
     }
     form
 }
 
-fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: bool) -> String {
+fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: bool) -> (String, Option<f64>) {
     let draft = |key: &str| {
         let (i, field) = form.fields.iter().enumerate().find(|(_, f)| f.key == key).expect("shoe field");
         let text = ctx.app.panel().and_then(|p| p.draft.get(i)).map_or(field.value.as_str(), |v| v.trim());
@@ -689,8 +821,11 @@ fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: boo
             shoe[key].as_f64().or_else(|| SHOE.iter().find(|f| f.0 == key).map(|f| f.3))
         }
     };
-    // Until a new distance is entered, the input still uses the original datum (save_shoes).
-    let heel = if draft("fore_aft_mm").1 { draft("fore_aft_reference").0 == "heel" } else { shoe["fore_aft_reference"] == "heel" };
+    let draft_ref = draft("fore_aft_reference").0;
+    let synced = ctx.sel.get("fore_aft_ref_synced").map(String::as_str) == Some(draft_ref);
+    // When the UI converted the distance on toggle (or the user typed a new distance),
+    // read against the active reference; otherwise keep the saved datum until Apply.
+    let heel = if synced || draft("fore_aft_mm").1 { draft_ref == "heel" } else { shoe["fore_aft_reference"] == "heel" };
     let distance = mm("fore_aft_mm");
     let rest = mm("length_mm").zip(distance).map(|(len, d)| len - d);
     let (toe, heel) = if heel { (rest, distance) } else { (distance, rest) };
@@ -703,9 +838,12 @@ fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: boo
         let opposite = params["pedal_fit"][other]["lateral_offset_mm"].as_f64()?;
         Some(params["q_factor_mm"].as_f64()? + params["pedal_width_mm"].as_f64()? + opposite + v)
     });
-    ctx.lang.f(
-        "riderGuide.contact",
-        &[("toe", &ctx.mm(toe)), ("heel", &ctx.mm(heel)), ("offset", &ctx.mm(offset)), ("stack", &stack), ("stance", &ctx.mm(stance))],
+    (
+        ctx.lang.f(
+            "riderGuide.contact",
+            &[("toe", &ctx.mm(toe)), ("heel", &ctx.mm(heel)), ("offset", &ctx.mm(offset)), ("stack", &stack), ("stance", &ctx.mm(stance))],
+        ),
+        stance,
     )
 }
 
@@ -731,9 +869,11 @@ fn save_shoes(d: &Draft) -> Outcome {
                 d.get(key).cloned().unwrap_or_else(|| json!(previous))
             };
         }
-        // pedal-fit.js reference input keeps the axle position if only the
-        // datum changes, including when a new shoe is mounted from defaults.
-        if d.get("fore_aft_reference").is_some() && d.get("fore_aft_mm").is_none() {
+        // Keep the physical axle position if only the datum changed without a live
+        // UI conversion (programmatic edits); when synced in the UI, `fore_aft_mm`
+        // is already expressed in `reference`.
+        let synced = d.sel.get("fore_aft_ref_synced").map(String::as_str) == Some(reference.as_str());
+        if !synced && d.get("fore_aft_reference").is_some() && d.get("fore_aft_mm").is_none() {
             if let (Some(length), Some(distance)) = (next["length_mm"].as_f64(), next["fore_aft_mm"].as_f64()) {
                 next["fore_aft_mm"] = json!(length - distance);
             }
@@ -750,6 +890,7 @@ fn save_shoes(d: &Draft) -> Outcome {
             d.app.reference_frame,
             Map::from_iter([("drivetrain_changes".into(), json!({"pedal_fit":pedal_fit}))]),
         )
+        .map_err(|e| localize_rider_error(d.app.lang(), e))
         .map(Some)
 }
 
@@ -986,4 +1127,29 @@ fn fit_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let state = json!({"revision":revision,"params":params,"row":row,"readings":result["readings"]});
     store(app, &last_key, &state);
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pose(right: f64, left: f64, arm: f64) -> Value {
+        json!({
+            "pose": {
+                "right": {"knee": {"reach_gap_mm": right}},
+                "left": {"knee": {"reach_gap_mm": left}},
+                "arm": {"reach_gap_mm": arm},
+            }
+        })
+    }
+
+    #[test]
+    fn posture_gap_identifies_limiting_contact() {
+        assert_eq!(posture_gap(&pose(0.0, 0.0, 0.0)), (PoseGapContact::Both, Some(0.0)));
+        assert_eq!(posture_gap(&pose(171.2, 0.0, 164.3)), (PoseGapContact::PedalRight, Some(171.2)));
+        assert_eq!(posture_gap(&pose(0.0, 145.5, 110.0)), (PoseGapContact::PedalLeft, Some(145.5)));
+        assert_eq!(posture_gap(&pose(80.0, 80.0, 20.0)), (PoseGapContact::PedalBoth, Some(80.0)));
+        assert_eq!(posture_gap(&pose(12.0, 0.0, 164.3)), (PoseGapContact::Bar, Some(164.3)));
+        assert_eq!(posture_gap(&pose(95.0, 0.0, 95.0)), (PoseGapContact::Both, Some(95.0)));
+    }
 }
