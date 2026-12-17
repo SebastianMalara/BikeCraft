@@ -1008,6 +1008,50 @@ fn front_end_badges_focus_their_rows_in_the_phone_sheet() {
 }
 
 #[test]
+fn wheels_letters_and_history_follow_the_open_panel() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let mut frame_only = a.doc().document.clone();
+    frame_only.as_object_mut().unwrap().remove("wheels");
+    assert!(a.load(frame_only, None, "test", true));
+    a.open_command("wheels");
+    for (side, expected) in [("front", "AC"), ("rear", "ACD")] {
+        a.form_select("side", side.into());
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some("wheels"));
+        assert!(!form.schematic);
+        assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), expected);
+    }
+    a.close_panel();
+
+    let document: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(a.load(document, None, "test", true));
+    let before = a.doc().document.clone();
+    let start = steps(a);
+    a.open_command("wheels");
+    for side in ["front", "rear"] {
+        a.form_select("side", side.into());
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some("wheels"));
+        assert!(!form.schematic);
+        assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEFGHIJ");
+        set(a, "wheel_size", "622");
+        set(a, "rim_depth_mm", "12");
+        set(a, "rim_width_mm", "25");
+        assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+        assert_eq!(steps(a), start + 1);
+    }
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_depth_mm"], 12.0);
+    assert_eq!(a.doc().document["wheels"]["rear"]["rim_width_mm"], 25.0);
+    a.close_panel();
+    a.open_command("wheels");
+    set(a, "rim_depth_mm", "13");
+    apply_one(a);
+    a.go_to(a.doc().history.current() - 2);
+    assert_eq!(a.doc().document, before);
+}
+
+#[test]
 fn stem_diagram_letters_mount_and_single_undo_session() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_sample();

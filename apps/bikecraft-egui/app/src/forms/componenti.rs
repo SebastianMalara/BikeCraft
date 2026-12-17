@@ -119,11 +119,6 @@ fn supported(c: &Ctx, form: &mut Form) -> bool {
     }
 }
 
-fn frame_field(c: &Ctx, form: &mut Form, key: &str, anchor: Anchor) {
-    form.push(c.num(key, &format!("geometry.field.{key}"), Unit::Mm, c.geometry()[key].as_f64()).at(anchor).enabled(!c.locked()));
-    form.schematic = true;
-}
-
 fn fork(c: &Ctx) -> Form {
     let mut form = Form::default();
     if !supported(c, &mut form) {
@@ -609,6 +604,7 @@ fn wheels(c: &Ctx) -> Form {
         return form;
     }
     let anchor = Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" });
+    form.diagram = Some("wheels");
     let wheel = &c.app.doc().document["wheels"][side];
     let mounted = wheel.is_object();
     let bsd = if mounted { wheel["rim_bsd_mm"].as_f64() } else { c.geometry()[format!("{side}_bsd")].as_f64() };
@@ -621,6 +617,7 @@ fn wheels(c: &Ctx) -> Form {
             .hint(c.t("wheelGuide.applySize")),
     );
     if mounted {
+        let first = form.fields.len();
         labelled_numbers(
             c,
             &mut form,
@@ -639,14 +636,17 @@ fn wheels(c: &Ctx) -> Form {
                 "axle_diameter_mm",
             ],
         );
-        mark(&mut form, "tire_bsd_mm", anchor);
-    } else if side == "front" {
-        frame_field(c, &mut form, "front_bsd", anchor);
-        form.push(c.geo("front_tire_height", Unit::Mm).enabled(!c.locked()));
+        for (field, letter) in form.fields[first..].iter_mut().zip('A'..) {
+            field.letter = Some(letter);
+        }
+        form.fields[first].anchor = Some(anchor);
     } else {
-        frame_field(c, &mut form, "rear_bsd", anchor);
-        form.push(c.geo("rear_tire_height", Unit::Mm).enabled(!c.locked()));
-        form.push(c.geo("rear_tire_width", Unit::Mm).enabled(!c.locked()));
+        let (bsd, height) = if side == "front" { ("front_bsd", "front_tire_height") } else { ("rear_bsd", "rear_tire_height") };
+        form.push(c.num(bsd, &format!("geometry.field.{bsd}"), Unit::Mm, c.geometry()[bsd].as_f64()).at(anchor).enabled(!c.locked()).letter('A'));
+        form.push(c.geo(height, Unit::Mm).enabled(!c.locked()).letter('C'));
+        if side == "rear" {
+            form.push(c.geo("rear_tire_width", Unit::Mm).enabled(!c.locked()).letter('D'));
+        }
     }
     let bsd_help = c.t("wheelGuide.bsd");
     let height_help = c.t("wheelGuide.height");
@@ -690,7 +690,16 @@ fn apply_wheels(d: &Draft<'_>) -> Outcome {
     let changes: Map<_, _> = changes.into_iter().map(|(k, v)| (k.into(), v)).collect();
     let mut extra = Map::from_iter([("wheel_changes".into(), json!({(side):changes}))]);
     keep_cockpit_targets(d.scene(), &mut extra);
-    geometry(d.app, &[], extra)
+    geometry(d.app, &[], extra).map_err(|error| {
+        let translations = [
+            ("Wheel label or dimensions are out of bounds", "diagram.wheels.bounds"),
+            ("Tire BSD differs from rim BSD", "diagram.wheels.mismatch"),
+            ("Rim internal width must fit within the rim and tire widths", "diagram.wheels.channel"),
+            ("Hub, axle and rim dimensions leave no valid radial section", "diagram.wheels.radial"),
+            ("Measured tire dimensions require a measurement reference", "diagram.wheels.reference"),
+        ];
+        translations.iter().find(|(message, key)| error.contains(message) && d.app.lang().has(key)).map_or(error, |(_, key)| d.app.lang().t(key).to_owned())
+    })
 }
 
 const DISC_MOUNTS: &[(&str, &str)] = &[

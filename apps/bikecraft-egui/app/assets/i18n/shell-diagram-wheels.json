@@ -1,0 +1,168 @@
+{
+ "diagram.wheels.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 224 200\" fill=\"none\" stroke=\"#526255\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#253a2d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"10\">\n<text x=\"5\" y=\"12\">{diameter}</text><text x=\"111\" y=\"12\">{section}</text>\n<text x=\"5\" y=\"142\" data-mounted=\"1\">{hub}</text>\n<text x=\"218\" y=\"193\" text-anchor=\"end\">{side}</text>\n</g>\n<circle cx=\"47\" cy=\"58\" r=\"32\" fill=\"#e1ebe2\"/>\n<circle cx=\"47\" cy=\"58\" r=\"26\" fill=\"#f3f6f3\"/>\n<path d=\"M142 78C125 73 128 44 153 43C178 44 181 73 164 78L161 74C174 68 171 49 153 48C135 49 132 68 145 74Z\" fill=\"#d7e5d9\"/>\n<path data-mounted=\"1\" d=\"M136 74h9v5h16v-5h9v24l-7 12h-20l-7-12z M142 82v14l5 8h12l5-8V82\" fill=\"#e1ebe2\" fill-rule=\"evenodd\"/>\n<path data-mounted=\"1\" d=\"M36 157h153v8H36z M48 152h7v18h-7z M170 152h7v18h-7z M77 150h70v22H77z\" fill=\"#d7e5d9\"/>\n<path data-optional=\"1\" data-d=\"tire_bsd_mm\" d=\"M37 34L37 82 M34 34h6 M34 82h6\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"rim_bsd_mm\" d=\"M57 34L57 82 M54 34h6 M54 82h6\"/>\n<path data-optional=\"1\" data-d=\"tire_height_mm\" d=\"M119 43L119 78 M116 43h6 M116 78h6\"/>\n<path data-optional=\"1\" data-d=\"tire_width_mm\" d=\"M129 36L177 36 M129 33v6 M177 33v6\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"rim_internal_width_mm\" d=\"M145 87H161 M145 84v6 M161 84v6\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"rim_width_mm\" d=\"M136 115H170 M136 112v6 M170 112v6\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"rim_depth_mm\" d=\"M193 74L193 110 M190 74h6 M190 110h6\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"hub_old_mm\" d=\"M48 148H177 M48 146V152 M177 146V152\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"hub_diameter_mm\" d=\"M153 150V172 M147 150H156 M147 172H156\"/>\n<path data-mounted=\"1\" data-optional=\"1\" data-d=\"axle_diameter_mm\" d=\"M197 157V165 M189 157H200 M189 165H200\"/>\n</svg>"
+ },
+ "diagram.wheels.marks": {
+  "*": "tire_bsd_mm 0.05804 0.28500;rim_bsd_mm 0.33036 0.28500;tire_height_mm 0.45982 0.30500;tire_width_mm 0.74554 0.09500;rim_internal_width_mm 0.50000 0.48000;rim_width_mm 0.68304 0.65500;rim_depth_mm 0.94196 0.50000;hub_old_mm 0.35714 0.62000;hub_diameter_mm 0.57589 0.94000;axle_diameter_mm 0.92857 0.69500"
+ },
+ "diagram.wheels.diameter": {
+  "it": "Diametro",
+  "en": "Diameter",
+  "de": "Durchmesser",
+  "es": "Diámetro",
+  "fr": "Diamètre",
+  "pt": "Diâmetro"
+ },
+ "diagram.wheels.section": {
+  "it": "Sezione",
+  "en": "Section",
+  "de": "Schnitt",
+  "es": "Sección",
+  "fr": "Coupe",
+  "pt": "Secção"
+ },
+ "diagram.wheels.hub": {
+  "it": "Mozzo",
+  "en": "Hub",
+  "de": "Nabe",
+  "es": "Buje",
+  "fr": "Moyeu",
+  "pt": "Cubo"
+ },
+ "diagram.wheels.idle": {
+  "it": "Schema indicativo. Seleziona una lettera.",
+  "en": "Schematic. Select a letter.",
+  "de": "Schematisch. Buchstaben wählen.",
+  "es": "Esquema orientativo. Elige una letra.",
+  "fr": "Schéma indicatif. Sélectionnez une lettre.",
+  "pt": "Esquema indicativo. Escolhe uma letra."
+ },
+ "diagram.wheels.tyre_only": {
+  "it": "Quote dello pneumatico nel telaio.",
+  "en": "Frame tyre dimensions.",
+  "de": "Reifenmaße im Rahmen.",
+  "es": "Cotas del neumático en el cuadro.",
+  "fr": "Cotes du pneu dans le cadre.",
+  "pt": "Cotas do pneu no quadro."
+ },
+ "diagram.wheels.tire_bsd_mm": {
+  "it": "Diametro tra le sedi del tallone della gomma. Deve coincidere con il BSD del cerchio.",
+  "en": "Diameter between tyre bead seats. It must match rim BSD.",
+  "de": "Durchmesser zwischen den Reifensitzen. Muss dem Felgen-BSD entsprechen.",
+  "es": "Diámetro entre asientos del talón. Debe coincidir con el BSD de la llanta.",
+  "fr": "Diamètre entre les sièges des tringles du pneu. Il doit correspondre au BSD de la jante.",
+  "pt": "Diâmetro entre os assentos do talão. Deve coincidir com o BSD do aro."
+ },
+ "diagram.wheels.rim_bsd_mm": {
+  "it": "Diametro tra le sedi del tallone sul cerchio. Deve coincidere con il BSD della gomma.",
+  "en": "Diameter between bead seats on the rim. It must match tyre BSD.",
+  "de": "Durchmesser zwischen den Wulstsitzen der Felge. Muss dem Reifen-BSD entsprechen.",
+  "es": "Diámetro entre asientos de la llanta. Debe coincidir con el BSD del neumático.",
+  "fr": "Diamètre entre les sièges des tringles sur la jante. Il doit correspondre au BSD du pneu.",
+  "pt": "Diâmetro entre os assentos do talão no aro. Deve coincidir com o BSD do pneu."
+ },
+ "diagram.wheels.tire_height_mm": {
+  "it": "Dal piano del tallone alla sommità del battistrada.",
+  "en": "From bead-seat level to the tread crown.",
+  "de": "Vom Wulstsitz bis zum Scheitel der Lauffläche.",
+  "es": "Del asiento del talón a la cima de la banda de rodadura.",
+  "fr": "Du plan du siège de tringle au sommet de la bande de roulement.",
+  "pt": "Do plano do talão ao topo da banda de rodagem."
+ },
+ "diagram.wheels.tire_width_mm": {
+  "it": "Tra i punti più esterni dei fianchi della gomma.",
+  "en": "Between the widest points of the tyre sidewalls.",
+  "de": "Zwischen den äußersten Punkten der Reifenflanken.",
+  "es": "Entre los puntos más exteriores de los flancos.",
+  "fr": "Entre les points les plus extérieurs des flancs.",
+  "pt": "Entre os pontos mais externos dos flancos."
+ },
+ "diagram.wheels.rim_internal_width_mm": {
+  "it": "Tra le pareti interne del canale. Il canale deve essere più stretto di cerchio e gomma.",
+  "en": "Between the inner faces of the rim channel. The channel must be narrower than both rim and tyre.",
+  "de": "Zwischen den Innenflächen des Felgenkanals. Der Kanal muss schmaler als Felge und Reifen sein.",
+  "es": "Entre las caras interiores del canal. El canal debe ser más estrecho que llanta y neumático.",
+  "fr": "Entre les faces intérieures du canal. Le canal doit être plus étroit que la jante et le pneu.",
+  "pt": "Entre as faces internas do canal. O canal deve ser mais estreito do que o aro e o pneu."
+ },
+ "diagram.wheels.rim_width_mm": {
+  "it": "Tra le superfici esterne del cerchio.",
+  "en": "Between the outer faces of the rim.",
+  "de": "Zwischen den Außenflächen der Felge.",
+  "es": "Entre las caras exteriores de la llanta.",
+  "fr": "Entre les faces extérieures de la jante.",
+  "pt": "Entre as faces externas do aro."
+ },
+ "diagram.wheels.rim_depth_mm": {
+  "it": "Altezza radiale dal bordo del cerchio al letto dei raggi.",
+  "en": "Radial height from the rim lip to the spoke bed.",
+  "de": "Radiale Höhe vom Felgenhorn bis zum Speichenbett.",
+  "es": "Altura radial desde el borde al lecho de radios.",
+  "fr": "Hauteur radiale du rebord au fond de jante côté rayons.",
+  "pt": "Altura radial da borda do aro ao leito dos raios."
+ },
+ "diagram.wheels.hub_old_mm": {
+  "it": "Distanza tra le facce esterne dei terminali del mozzo.",
+  "en": "Distance across the outer faces of the hub end caps.",
+  "de": "Abstand zwischen den Außenflächen der Nabenendkappen.",
+  "es": "Distancia entre las caras exteriores de los terminales del buje.",
+  "fr": "Distance entre les faces externes des embouts du moyeu.",
+  "pt": "Distância entre as faces externas das tampas do cubo."
+ },
+ "diagram.wheels.hub_diameter_mm": {
+  "it": "Diametro esterno del corpo del mozzo. Il corpo deve essere più largo dell’asse e rientrare sotto il profilo del cerchio.",
+  "en": "Outside diameter of the hub shell. The shell must be wider than the axle and fit inside the rim’s inner diameter.",
+  "de": "Außendurchmesser des Nabenkörpers. Der Nabenkörper muss dicker als die Achse sein und in den Felgeninnendurchmesser passen.",
+  "es": "Diámetro exterior del cuerpo del buje. El cuerpo debe superar el diámetro del eje y caber dentro de la llanta.",
+  "fr": "Diamètre extérieur du corps du moyeu. Le corps doit être plus large que l’axe et tenir dans le diamètre intérieur de la jante.",
+  "pt": "Diâmetro externo do corpo do cubo. O corpo deve ser mais largo do que o eixo e caber no diâmetro interno do aro."
+ },
+ "diagram.wheels.axle_diameter_mm": {
+  "it": "Diametro esterno dell’asse. L’asse deve essere più stretto del corpo del mozzo.",
+  "en": "Outside diameter of the axle. The axle must be narrower than the hub shell.",
+  "de": "Außendurchmesser der Achse. Die Achse muss dünner als der Nabenkörper sein.",
+  "es": "Diámetro exterior del eje. El eje debe ser más estrecho que el cuerpo del buje.",
+  "fr": "Diamètre extérieur de l’axe. L’axe doit être plus étroit que le corps du moyeu.",
+  "pt": "Diâmetro externo do eixo. O eixo deve ser mais estreito do que o corpo do cubo."
+ },
+ "diagram.wheels.bounds": {
+  "it": "Etichetta o quote della ruota fuori limite.",
+  "en": "Wheel label or dimensions are out of range.",
+  "de": "Radbezeichnung oder Maße außerhalb des gültigen Bereichs.",
+  "es": "Etiqueta o cotas de rueda fuera de rango.",
+  "fr": "Libellé ou cotes de roue hors limites.",
+  "pt": "Etiqueta ou cotas da roda fora dos limites."
+ },
+ "diagram.wheels.mismatch": {
+  "it": "I BSD della gomma e del cerchio devono coincidere.",
+  "en": "Tyre and rim BSD must match.",
+  "de": "Reifen- und Felgen-BSD müssen übereinstimmen.",
+  "es": "El BSD del neumático y el de la llanta deben coincidir.",
+  "fr": "Les BSD du pneu et de la jante doivent être identiques.",
+  "pt": "O BSD do pneu e o do aro devem coincidir."
+ },
+ "diagram.wheels.channel": {
+  "it": "Il canale deve essere più stretto del cerchio e della gomma.",
+  "en": "Rim channel must be narrower than both rim and tyre.",
+  "de": "Der Felgenkanal muss schmaler als Felge und Reifen sein.",
+  "es": "El canal debe ser más estrecho que la llanta y el neumático.",
+  "fr": "Le canal doit être plus étroit que la jante et le pneu.",
+  "pt": "O canal deve ser mais estreito do que o aro e o pneu."
+ },
+ "diagram.wheels.radial": {
+  "it": "Le quote di mozzo, asse e cerchio non lasciano una sezione radiale valida.",
+  "en": "Hub, axle and rim dimensions leave no valid radial section.",
+  "de": "Die Maße von Nabe, Achse und Felge ergeben keinen gültigen Radialschnitt.",
+  "es": "Las cotas del buje, eje y llanta no dejan una sección radial válida.",
+  "fr": "Les cotes du moyeu, de l’axe et de la jante ne laissent aucune section radiale valide.",
+  "pt": "As cotas do cubo, eixo e aro não deixam uma secção radial válida."
+ },
+ "diagram.wheels.reference": {
+  "it": "Indica il riferimento delle misure della gomma.",
+  "en": "Enter a reference for the measured tyre dimensions.",
+  "de": "Eine Referenz für die gemessenen Reifenmaße angeben.",
+  "es": "Indica una referencia para las medidas del neumático.",
+  "fr": "Indiquez une référence pour les mesures du pneu.",
+  "pt": "Indica uma referência para as medidas do pneu."
+ }
+}

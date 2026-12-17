@@ -45,6 +45,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         | "seatpost-dropper-detached" => "diagram_open_seatpost",
         "references" => "diagram_open_references",
         "solve_modes" => "diagram_open_solve_modes",
+        "wheels" => "diagram_open_wheels",
         "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => "diagram_open_special",
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
             TUBE_DIAGRAM_OPEN
@@ -106,6 +107,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "headset"
                 | "references"
                 | "solve_modes"
+                | "wheels"
                 | "sections"
                 | "seatstays"
                 | "chainstays"
@@ -239,7 +241,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let footer_status = match cmd_id {
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" | "saddle" | "seatpost" => error.map(|message| (message, t.error)),
+        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" => error.map(|message| (message, t.error)),
         _ => None,
     };
     if let Some((message, ink)) = footer_status {
@@ -919,6 +921,8 @@ fn form_diagram(
             "start"
         };
         format!("{tube}:{mode}")
+    } else if id == "wheels" && form.field("rim_bsd_mm").is_none() {
+        "tyre_only".into()
     } else {
         String::new()
     };
@@ -1061,6 +1065,8 @@ fn form_diagram(
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "references" => (0.63, 180.0, 124.0),
+        "wheels" if cable_state == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
+        "wheels" => (200.0 / 224.0, 174.0, 168.0),
         "solve_modes" => (0.68, 153.0, 114.0),
         "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
         _ => (1.05, 260.0, 190.0),
@@ -1074,6 +1080,8 @@ fn form_diagram(
     let at = ui.cursor().top();
     let phone_floor = match id {
         "stem" => 104.0,
+        "wheels" if cable_state == "tyre_only" => 104.0,
+        "wheels" => 168.0,
         "handlebar-flat" | "handlebar-drop" => 180.0,
         "cable_guide" | "cable_guide-placed" | "cable_route" => 180.0,
         "saddle"
@@ -1108,7 +1116,7 @@ fn form_diagram(
         aspect,
         min_height: (!grouped).then(|| {
             if chips {
-                (body_h - 195.0).clamp(phone_floor, if driving { 141.0 } else { 190.0 })
+                (body_h - 195.0).clamp(phone_floor, if id == "wheels" { max_height } else if driving { 141.0 } else { 190.0 })
             } else {
                 desktop_floor
             }
@@ -1118,6 +1126,8 @@ fn form_diagram(
         frame: app.reference_frame,
         context: if grouped {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
+        } else if id == "wheels" {
+            form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
         } else if id == "beam" && form.field("beam.status").is_none() {
             Some(app.lang().t("study.beamExampleTag"))
         } else {
