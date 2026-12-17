@@ -121,10 +121,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
     let session_id = card_session_id(app);
     let opened = app.panel().filter(|_| params_open).map_or(0, |p| p.opened);
-    let ctx = ui.ctx();
+    let ctx = ui.ctx().clone();
     let (previous, mut fallback, opener) = ctx.data(|d| d.get_temp::<CardSession>(session_id)).unwrap_or_default();
     if opened != previous {
-        let focused = app.panel_opener(ctx).filter(|id| ctx.read_response(*id).is_some_and(|r| r.layer_id.id != card_id(app))).or(opener);
+        let focused = app.panel_opener(&ctx).filter(|id| ctx.read_response(*id).is_some_and(|r| r.layer_id.id != card_id(app))).or(opener);
         if opened == 0 {
             if let Some(opener) = opener {
                 ctx.memory_mut(|m| m.request_focus(opener));
@@ -184,6 +184,18 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let focus_in_card = layout.params.is_some()
         && ui.memory(|m| m.focused()).and_then(|focused| ui.ctx().read_response(focused)).is_some_and(|r| r.layer_id.id == id);
     ui.data_mut(|d| d.insert_temp(id.with("focused"), focus_in_card));
+    let return_focus = session_id.with("add-tube-return-focus");
+    if let Some(closed_at) = ctx.data(|d| d.get_temp::<u64>(return_focus)) {
+        // A sheet may disappear in a discarded pass, including after keyboard confirmation.
+        if ctx.cumulative_frame_nr() == closed_at || ctx.will_discard() || ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+            ctx.request_repaint();
+        } else {
+            ctx.data_mut(|d| d.remove_temp::<u64>(return_focus));
+            if app.panel().is_none() {
+                ribbon::focus_command(ui, &r, "add_tube");
+            }
+        }
+    }
     crate::bottom::bottom_bar(app, ui, bar, open_h);
 }
 
@@ -191,6 +203,15 @@ type CardSession = (u64, bool, Option<Id>);
 
 fn card_session_id(app: &BikeCraftApp) -> Id {
     Id::NULL.with(("card-session", app.doc().id))
+}
+
+/// Ask for ribbon focus once the pointer release and any card layout pass have finished.
+pub(crate) fn close_add_tube(app: &mut BikeCraftApp, ctx: &egui::Context) {
+    let return_focus = card_session_id(app).with("add-tube-return-focus");
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(return_focus, frame));
+    app.close_panel();
+    ctx.request_repaint();
 }
 
 fn card_id(app: &BikeCraftApp) -> Id {
@@ -450,18 +471,26 @@ pub(crate) fn part_reading(part: &str) -> Option<&'static str> {
 
 /// A part's name in the interface language (Studio's workshop member labels).
 pub fn part_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let slug = id.strip_prefix("extra_tube_").unwrap_or(id);
+    let extra = id.strip_prefix("extra_tube_");
+    let slug = extra.unwrap_or(id);
     let key = format!("shop.memberLabels.{slug}");
     if [lang, crate::i18n::Lang::En, crate::i18n::Lang::It].into_iter().any(|l| l.has(&key)) {
         lang.t(&key).to_string()
+    } else if let Some(extra) = extra {
+        crate::forms::telaio::extra_tube_label(lang, extra)
     } else {
         slug.replace('_', " ")
     }
 }
 
 /// A node's dimensions in words, for its tooltip ("Reach / Stack").
-fn driver_names(lang: crate::i18n::Lang, drivers: &[String]) -> String {
-    drivers
+fn driver_names(lang: crate::i18n::Lang, node: &Node) -> String {
+    if let Some((id, end)) = node.id.strip_prefix("extra:").and_then(|id| id.rsplit_once(':')) {
+        let tube = crate::forms::telaio::extra_tube_label(lang, id);
+        let position = lang.t(if end == "start" { "topology.startPosition" } else { "topology.endPosition" });
+        return format!("{tube} · {position}");
+    }
+    node.drivers
         .iter()
         .map(|d| {
             let key = d.strip_prefix("v/").unwrap_or(d);
@@ -640,6 +669,13 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let origin = sheet.min;
     let to_screen = move |p: [f32; 2]| origin + vec2((p[0] - vb[0]) * scale, (p[1] - vb[1]) * scale);
     let painter = ui.painter().with_clip_rect(work);
+    if let Some(([a, b], diameter)) = crate::forms::diagram::tube_preview(app, ui.ctx()) {
+        let (a, b) = (to_screen(a), to_screen(b));
+        painter.line_segment([a, b], Stroke::new((diameter * scale).max(3.0), d.selection.gamma_multiply(0.7)));
+        for point in [a, b] {
+            painter.circle_filled(point, 3.0, d.selection);
+        }
+    }
 
     // A drag ends when the button is released, also if its reading found no room
     // on this frame (the labels are placed again as the value changes).
@@ -878,7 +914,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             }
             (title, hint, egui::Role::Button)
         } else {
-            let names = driver_names(lang, &node.drivers);
+            let names = driver_names(lang, node);
             let hint = if movable { lang.t("node_hint") } else { lang.t("drawing.sideLocked") };
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
@@ -1164,7 +1200,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
-                node.component.as_deref().map_or_else(|| driver_names(lang, &node.drivers), |id| component_name(lang, id))
+                node.component.as_deref().map_or_else(|| driver_names(lang, node), |id| component_name(lang, id))
             })
         }
     };

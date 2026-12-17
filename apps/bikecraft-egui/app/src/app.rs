@@ -41,6 +41,7 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
         "dimension" => ("dim_change", "move-horizontal"),
         "dimension_layout" => ("dim_layout", "pencil-ruler"),
         "node" => ("node_move", "circle-dot"),
+        "add_tube" if !step.detail.is_empty() => return (step.detail.clone(), "bc-add-member"),
         // A panel edit: the command's own name and icon.
         other => match commands::find(other) {
             // A detail that starts with the panel's name stands alone.
@@ -1364,7 +1365,9 @@ impl BikeCraftApp {
             return drive.has_edits();
         }
         self.panel().is_some_and(|p| {
-            (p.cmd == "special" && !p.sel.is_empty()) || p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown)
+            (p.cmd == "special" && !p.sel.is_empty())
+                || (p.cmd == "add_tube" && p.sel.contains_key("remove"))
+                || p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown)
         })
     }
 
@@ -1749,6 +1752,10 @@ impl BikeCraftApp {
         }
         if self.panel().is_some_and(|p| p.cmd == "special") {
             crate::forms::telaio::select_special(self, key, value);
+            return;
+        }
+        if key == "member" && self.panel().is_some_and(|p| p.cmd == "add_tube") && self.panel_pending() {
+            self.set_panel_error(Some(self.lang().t("extraTube.pending").into()));
             return;
         }
         if let Some(p) = self.panel_mut() {

@@ -123,7 +123,11 @@ fn every_panel_builds_on_every_openable_example() {
             let before = steps(a);
             // The drivetrain window's proposal is itself the edit on a project without one.
             let adds_drivetrain = cmd == &"drive_wizard" && !a.doc().document["drivetrain"].is_object();
-            assert!(a.apply_panel());
+            if cmd == &"add_tube" {
+                a.dismiss_panel();
+            } else {
+                assert!(a.apply_panel());
+            }
             assert_eq!(steps(a), before + usize::from(adds_drivetrain), "{}: {cmd} applied without changes", path.display());
         }
         a.close_panel();
@@ -340,18 +344,119 @@ fn tube_profile_catalogue_and_stays() {
 }
 
 #[test]
-fn topology_extra_tubes_and_rear_triangle() {
+fn add_tube_session_and_saved_tubes() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let initial = geo(a);
+    a.open_command("add_tube");
+    assert_eq!(geo(a), initial);
+    let f = a.form().unwrap();
+    assert_eq!(f.diagram, Some("add_tube"));
+    assert_eq!(f.fields.iter().filter_map(|f| f.letter).collect::<String>(), "ABCDEF");
+    assert!(f.field("add").is_none());
+    set(a, "diameter_mm", "25.4");
+    apply_one(a);
+    assert_eq!(geo(a)["topology"]["extra_tubes"][0]["diameter_mm"], 25.4);
+    assert!(a.doc().history.steps().last().unwrap().detail.contains('→'));
+    a.close_panel();
+
+    let saved = geo(a);
+    a.open_command("add_tube");
+    set(a, "start_fraction", "30");
+    a.dismiss_panel();
+    assert_eq!(geo(a), saved);
+    a.open_command("add_tube");
+    a.form_select("member", "aggiuntivo-1".into());
+    let f = a.form().unwrap();
+    assert_eq!(f.field("diameter_mm").unwrap().value, "25.4");
+    assert!(!f.field("remove").unwrap().label.contains("{id}"));
+    a.form_action("remove");
+    assert_eq!(geo(a), saved);
+    apply_one(a);
+    assert!(geo(a)["topology"]["extra_tubes"].is_null());
+    a.close_panel();
+
+    a.send(bikecraft_egui::io::Action::Undo);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(geo(a), saved);
+    assert!(a.doc().history.can_redo());
+    a.open_command("add_tube");
+    a.dismiss_panel();
+    assert_eq!(geo(a), saved);
+    assert!(a.doc().history.can_redo());
+}
+
+#[test]
+fn add_tube_offers_saved_hosts_for_both_ends() {
     let mut h = with_sample();
     let a = app(&mut h);
     a.open_command("add_tube");
-    a.form_action("add");
-    assert_eq!(geo(a)["topology"]["extra_tubes"].as_array().map(Vec::len), Some(1));
-    set(a, "x0.diameter_mm", "25.4");
     apply_one(a);
-    assert_eq!(geo(a)["topology"]["extra_tubes"][0]["diameter_mm"], 25.4);
-    a.form_action("remove:0");
-    assert!(geo(a)["topology"].is_null() || geo(a)["topology"]["extra_tubes"].is_null());
+    a.close_panel();
+    a.open_command("add_tube");
 
+    let verify_hosts = |a: &BikeCraftApp, offered: &str, excluded: &str| {
+        let form = a.form().unwrap();
+        for end in ["start", "end"] {
+            let Kind::Choice(ref options) = form.field(end).unwrap().kind else { panic!("{end} must be a host choice") };
+            assert_eq!(options[0], (offered.into(), a.lang().f("extraTube.name", &[("n", offered.strip_prefix("aggiuntivo-").unwrap())])));
+            assert!(!options.iter().any(|(id, _)| id == excluded));
+        }
+    };
+    verify_hosts(a, "aggiuntivo-1", "aggiuntivo-2");
+    set(a, "start", "aggiuntivo-1");
+    apply_one(a);
+    assert_eq!(geo(a)["topology"]["extra_tubes"][1]["start"]["tube"], "aggiuntivo-1");
+    a.close_panel();
+    a.open_command("add_tube");
+    a.form_select("member", "aggiuntivo-2".into());
+    verify_hosts(a, "aggiuntivo-1", "aggiuntivo-2");
+    set(a, "start", "head_tube");
+    set(a, "end", "aggiuntivo-1");
+    apply_one(a);
+    assert_eq!(geo(a)["topology"]["extra_tubes"][1]["end"]["tube"], "aggiuntivo-1");
+    a.close_panel();
+    a.open_command("add_tube");
+    a.form_select("member", "aggiuntivo-1".into());
+    verify_hosts(a, "aggiuntivo-2", "aggiuntivo-1");
+}
+
+#[test]
+fn add_tube_rejects_bad_dimensions_and_locked_frame() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let initial = geo(a);
+    a.open_command("add_tube");
+    for (field, invalid, valid, message) in [
+        ("start_fraction", "110", "48", "extraTube.percent"),
+        ("wall_mm", "20", "1", "extraTube.thickness"),
+        ("end", "seat_tube", "down_tube", "extraTube.distinct"),
+        ("end", "absent", "down_tube", "extraTube.refused"),
+    ] {
+        set(a, field, invalid);
+        assert!(!a.apply_panel(), "{field}");
+        assert_eq!(a.panel().unwrap().error.as_deref(), Some(a.lang().t(message)));
+        set(a, field, valid);
+    }
+    assert_eq!(geo(a), initial);
+    a.close_panel();
+    a.open_command("lock");
+    a.form_instant("frame_locked", "true");
+    let locked_geo = geo(a);
+    a.open_command("add_tube");
+    assert!(a.form().unwrap().field("unlock").is_some());
+    assert!(a.form().unwrap().field("start").is_none());
+    assert!(a.apply_panel());
+    assert_eq!(geo(a), locked_geo);
+    a.form_action("unlock");
+    assert_eq!(a.panel().unwrap().cmd, "lock");
+}
+
+#[test]
+fn topology_and_rear_triangle() {
+    let mut h = with_sample();
+    let a = app(&mut h);
     a.open_command("topology");
     set(a, "preset", "step-through");
     apply_one(a);

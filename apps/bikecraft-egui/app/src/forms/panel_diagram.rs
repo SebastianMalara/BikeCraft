@@ -12,6 +12,7 @@ use super::diagram::{Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
+pub(super) mod add_tube;
 mod solve_modes;
 
 const CHIP_ROW: f32 = 28.0;
@@ -123,6 +124,10 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
         let basis = text(lang, spec.id, if spec.frame { "frame" } else { "ground" });
         return Cow::Owned(format!("{basis} · {datum}"));
     }
+
+    if let Some(ends) = spec.tube_ends {
+        return add_tube::caption(lang, ends, slot);
+    }
     let datum = slot.map_or_else(|| lang.t("letter_hint"), |slot| text(lang, spec.id, slot.key));
     if let Some(side) = spec.context {
         Cow::Owned(format!("{side} · {datum}"))
@@ -229,7 +234,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (id, width) = (spec.id, ui.available_width());
     let driving = id == "solve_modes";
     let handlebar = id.starts_with("handlebar-");
-    let on_drawing = id == "stem" || handlebar;
+    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -281,6 +286,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
         } else if id == "stem" {
             Cow::Owned(text(lang, id, "svg").replace("{spacers}", text(lang, id, "spacers")))
+        } else if let Some(ends) = spec.tube_ends {
+            Cow::Owned(add_tube::svg(lang, ends))
         } else if handlebar {
             Cow::Owned(lang.f(
                 &format!("diagram.{id}.svg"),
@@ -334,7 +341,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar { hover.or_else(hovered_field) } else { hover };
+    let hover = if driving || handlebar || id == "add_tube" { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));

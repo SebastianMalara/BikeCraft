@@ -678,5 +678,117 @@
   "shop.memberLabels.montante-ramo": {"it": "Montante ramo", "en": "Branch strut", "de": "Zweigstrebe", "es": "Montante de rama", "fr": "Montant de branche", "pt": "Montante do ramo"},
   "shop.memberLabels.trave-principale": {"it": "Trave principale", "en": "Main beam", "de": "Hauptträger", "es": "Viga principal", "fr": "Poutre principale", "pt": "Viga principal"},
   "shop.memberLabels.traverso-basso": {"it": "Traverso basso", "en": "Low crossbar", "de": "Tiefe Querstrebe", "es": "Travesaño bajo", "fr": "Traverse basse", "pt": "Travessa baixa"},
-  "shop.memberLabels.step-through-bridge": {"it": "Ponticello step-through", "en": "Step-through bridge", "de": "Tiefeinstieg-Steg", "es": "Puente de cuadro abierto", "fr": "Pontet de cadre ouvert", "pt": "Ponte de quadro aberto"}
+  "shop.memberLabels.step-through-bridge": {"it": "Ponticello step-through", "en": "Step-through bridge", "de": "Tiefeinstieg-Steg", "es": "Puente de cuadro abierto", "fr": "Pontet de cadre ouvert", "pt": "Ponte de quadro aberto"},
+  "extraTube.name": {
+    "en": "Extra tube {n}",
+    "it": "Tubo aggiuntivo {n}",
+    "de": "Zusatzrohr {n}",
+    "es": "Tubo adicional {n}",
+    "fr": "Tube supplémentaire {n}",
+    "pt": "Tubo adicional {n}"
+  },
+  "extraTube.new": {
+    "en": "New tube",
+    "it": "Nuovo tubo",
+    "de": "Neues Rohr",
+    "es": "Tubo nuevo",
+    "fr": "Nouveau tube",
+    "pt": "Novo tubo"
+  },
+  "extraTube.member": {
+    "en": "Tube",
+    "it": "Tubo",
+    "de": "Rohr",
+    "es": "Tubo",
+    "fr": "Tube",
+    "pt": "Tubo"
+  },
+  "extraTube.diameter": {
+    "en": "Outside diameter",
+    "it": "Diametro esterno",
+    "de": "Außendurchmesser",
+    "es": "Diámetro exterior",
+    "fr": "Diamètre extérieur",
+    "pt": "Diâmetro externo"
+  },
+  "extraTube.locked": {
+    "en": "The frame is locked. Unlock it in Lock frame.",
+    "it": "Il telaio è bloccato. Sbloccalo in Blocca telaio.",
+    "de": "Der Rahmen ist gesperrt. Entsperre ihn unter Rahmen sperren.",
+    "es": "El cuadro está bloqueado. Desbloquéalo en Bloquear cuadro.",
+    "fr": "Le cadre est verrouillé. Déverrouillez-le dans Verrouiller le cadre.",
+    "pt": "O quadro está bloqueado. Desbloqueie-o em Bloquear quadro."
+  },
+  "extraTube.removing": {
+    "en": "Done removes {id}.",
+    "it": "Fatto rimuove {id}.",
+    "de": "Fertig entfernt {id}.",
+    "es": "Listo elimina {id}.",
+    "fr": "Terminé supprime {id}.",
+    "pt": "Concluir remove {id}."
+  },
+  "extraTube.pending": {
+    "en": "Finish or cancel these changes before choosing another tube.",
+    "it": "Conferma o annulla le modifiche prima di scegliere un altro tubo.",
+    "de": "Bestätige oder verwirf die Änderungen vor der Wahl eines anderen Rohrs.",
+    "es": "Confirma o cancela los cambios antes de elegir otro tubo.",
+    "fr": "Validez ou annulez les modifications avant de choisir un autre tube.",
+    "pt": "Confirme ou cancele as alterações antes de escolher outro tubo."
+  },
+  "extraTube.distinct": {
+    "en": "Choose two different hosts.",
+    "it": "Scegli due elementi di attacco diversi.",
+    "de": "Wähle zwei verschiedene Bezugsteile.",
+    "es": "Elige dos elementos de anclaje distintos.",
+    "fr": "Choisissez deux supports différents.",
+    "pt": "Escolha dois pontos de apoio diferentes."
+  },
+  "extraTube.percent": {
+    "en": "Enter both positions between 0 and 100%.",
+    "it": "Inserisci entrambe le posizioni tra 0 e 100%.",
+    "de": "Gib beide Positionen zwischen 0 und 100 % ein.",
+    "es": "Introduce ambas posiciones entre 0 y 100 %.",
+    "fr": "Saisissez les deux positions entre 0 et 100 %.",
+    "pt": "Introduza ambas as posições entre 0 e 100%."
+  },
+  "extraTube.thickness": {
+    "en": "Wall thickness must be positive and less than half the outside diameter.",
+    "it": "Lo spessore della parete deve essere positivo e inferiore a metà del diametro esterno.",
+    "de": "Die Wandstärke muss positiv und kleiner als der halbe Außendurchmesser sein.",
+    "es": "El espesor de pared debe ser positivo y menor que la mitad del diámetro exterior.",
+    "fr": "L’épaisseur doit être positive et inférieure à la moitié du diamètre extérieur.",
+    "pt": "A espessura da parede deve ser positiva e inferior a metade do diâmetro externo."
+  },
+  "extraTube.refused": {
+    "en": "The frame could not accept this change. Check the attachments and any tubes that use them.",
+    "it": "Il telaio non accetta la modifica. Controlla gli attacchi e gli eventuali tubi collegati.",
+    "de": "Der Rahmen übernimmt die Änderung nicht. Prüfe die Anschlüsse und verbundene Rohre.",
+    "es": "El cuadro no admite el cambio. Revisa los anclajes y los tubos conectados.",
+    "fr": "Le cadre refuse la modification. Vérifiez les fixations et les tubes raccordés.",
+    "pt": "O quadro recusou a alteração. Verifique as fixações e os tubos ligados."
+  },
+  "extraTube.added": {
+    "en": "Tube added: {start} → {end}",
+    "it": "Tubo aggiunto: {start} → {end}",
+    "de": "Rohr hinzugefügt: {start} → {end}",
+    "es": "Tubo añadido: {start} → {end}",
+    "fr": "Tube ajouté : {start} → {end}",
+    "pt": "Tubo adicionado: {start} → {end}"
+  },
+  "extraTube.removed": {
+    "en": "Extra tube removed",
+    "it": "Tubo aggiuntivo rimosso",
+    "de": "Zusatzrohr entfernt",
+    "es": "Tubo adicional eliminado",
+    "fr": "Tube supplémentaire supprimé",
+    "pt": "Tubo adicional removido"
+  },
+  "extraTube.edited": {
+    "en": "Extra tube edited",
+    "it": "Tubo aggiuntivo modificato",
+    "de": "Zusatzrohr geändert",
+    "es": "Tubo adicional modificado",
+    "fr": "Tube supplémentaire modifié",
+    "pt": "Tubo adicional alterado"
+  }
 }

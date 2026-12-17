@@ -367,6 +367,21 @@ fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>
     });
 }
 
+/// Focus a command's visible ribbon control, or the menu containing it.
+pub fn focus_command(ui: &Ui, ribbon: &Ribbon<'_>, command: &str) {
+    let Some((index, group)) = ribbon.groups.iter().enumerate().find(|(_, g)| g.buttons.iter().any(|b| b.id == command)) else { return };
+    let scope = ui.scope_id();
+    let controls = [
+        scope.with(("ribbon-cmd", command, false)),
+        scope.with(("ribbon-cmd", group.buttons[0].id, true)),
+        scope.with(("group-caption", index)),
+        scope.with("ribbon-more"),
+    ];
+    if let Some(control) = controls.into_iter().find(|&id| ui.ctx().read_response(id).is_some_and(|r| r.enabled())) {
+        ui.memory_mut(|m| m.request_focus(control));
+    }
+}
+
 fn command_button(ui: &Ui, t: &Tokens, b: &Button, rect: Rect, dropdown: bool) -> egui::Response {
     let sense = if b.enabled { Sense::click() } else { Sense::hover() };
     let resp = ui.interact(rect, ui.scope_id().with(("ribbon-cmd", b.id, dropdown)), sense);
