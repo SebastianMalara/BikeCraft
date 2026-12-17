@@ -4,26 +4,8 @@ use super::{Behaviour, Ctx, Field, Form, Kind, Value};
 use bikecraft_core::dropout_plate;
 use std::fmt::Write;
 
-pub(super) fn dropout(c: &Ctx, f: &mut Form, slider: bool, eligible: bool) {
+pub(super) fn dropout(c: &Ctx, f: &mut Form, eligible: bool) {
     let d = &c.scene()["rear_triangle"]["dropouts"];
-    if slider {
-        let n = |k: &str| d[k].as_f64().unwrap_or_default();
-        let (min, max, pos) = (n("slider_min_mm"), n("slider_max_mm"), n("slider_position_mm"));
-        // Frame X is forward. Positive travel moves the axle rearward.
-        let x = if max > min { 250. - 200. * (pos - min) / (max - min) } else { 150. };
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 94" fill="#24392d" text-anchor="middle" font-size="14">
-<path d="M25 42H275m-8 -5 8 5-8 5M50 32V52M250 32V52" fill="none" stroke="#324539" stroke-width="2"/>
-<circle cx="{x}" cy="42" r="7" stroke="#20756c" stroke-width="4" fill="white"/>
-<text x="50" y="71">{}</text><text x="250" y="71">{}</text><text x="150" y="88">{}</text></svg>"##,
-            c.mm(Some(max)),
-            c.mm(Some(min)),
-            c.mm(Some(pos))
-        );
-        let marks = vec![('A', [0.5, 0.16]), ('B', [0.83, 0.16]), ('C', [0.17, 0.16])];
-        f.push(Field::new("slider_axis", c.t("rear.slider.position"), Kind::Diagram { svg, height: 104., marks }, ""));
-        return;
-    }
     if !eligible {
         f.heading(&c.t("plate.hubSeat"));
         return;

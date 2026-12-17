@@ -60,6 +60,62 @@ fn apply_derailleur(
     Ok(json!({"document":bound, "fit":fit}))
 }
 
+/// A new pair is centered on the current wheel. Existing stay and plate
+/// dimensions are a frame study and never come from the guide-slot dimensions.
+fn mount_slider(mut doc: Value, snapshot: &Value, resources: &Resources) -> CoreResult<Value> {
+    crate::parts::validate_slider(snapshot)?;
+    if doc["frame"]["constraints"]["frame_locked"] == true {
+        return fail("Unlock the frame before replacing the sliding dropout");
+    }
+    let mut triangle = doc["frame"]["geometry"]["rear_triangle"].clone();
+    if !triangle.is_object() {
+        return fail("Configure the rear triangle before choosing a sliding dropout");
+    }
+    let d = &mut triangle["dropouts"];
+    if !d["fittings"].is_null()
+        || !d["hub_seat_diameter_mm"].is_null()
+        || d["hoods"].as_object().is_some_and(|h| !h.is_empty())
+    {
+        return fail(
+            "Review fixed fittings, hoods and hub seats before choosing a sliding dropout",
+        );
+    }
+    d["mode"] = json!("slider");
+    d["slider_position_mm"] = json!(0.);
+    for key in ["slider_min_mm", "slider_max_mm", "axle_diameter_mm"] {
+        d[key] = snapshot["parameters"][key].clone();
+    }
+    let spec: crate::rear_triangle::RearTriangle = serde_json::from_value(triangle.clone())
+        .map_err(|e| CoreError::validation(e.to_string()))?;
+    let plate = &spec.dropouts;
+    let length = plate.slider_max_mm * 2. + plate.axle_diameter_mm;
+    if length >= plate.plate_length_mm || plate.axle_diameter_mm >= plate.plate_height_mm {
+        let (w, h) = crate::dropout_plate::fit(&spec);
+        return Err(CoreError::geometry(format!("Plate length must exceed {length} mm and height must exceed {} mm. Confirm a study plate of at least {w} × {h} mm in Rear Triangle, then retry.",plate.axle_diameter_mm)));
+    }
+    if spec.stays.values().any(|stay| stay.end_on_dropout) {
+        return fail("Review fixed plate endpoints in the stay editor before choosing a slider");
+    }
+    // A replacement may change both travel and axle interface. Do not
+    // validate that intermediate frame against the previously mounted part.
+    if let Some(bindings) = doc
+        .get_mut("component_presets")
+        .and_then(Value::as_object_mut)
+    {
+        bindings.remove("rear_dropout");
+    }
+    let mut updated = assembly::apply_geometry(
+        &doc,
+        &json!({"changes":{"rear_triangle":triangle}}),
+        resources,
+    )?;
+    updated["component_presets"]["rear_dropout"] = snapshot.clone();
+    assembly::solve(&updated, resources)?;
+    Ok(
+        json!({"document":updated, "warnings":["Study plate and insert placement only. Brake bolt and hanger datums are unverified."]}),
+    )
+}
+
 pub(crate) fn apply(
     document: &Value,
     slot: &str,
@@ -84,6 +140,9 @@ pub(crate) fn apply(
         return fail("Invalid catalog component identity");
     }
     let mut doc = assembly::promote_document(document)?;
+    if slot == "rear_dropout" {
+        return mount_slider(doc, snapshot, resources);
+    }
     let params: &[&str];
     let mut edits = json!({});
     let mut patch = Map::new();

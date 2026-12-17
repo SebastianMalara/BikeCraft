@@ -315,6 +315,14 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
     Ok(())
 }
 impl Drivetrain {
+    pub(crate) fn has_rear_derailleur(&self) -> bool {
+        self.rear_derailleur.is_some()
+            || self
+                .catalog
+                .as_ref()
+                .is_some_and(|c| c.rear_derailleur_id.is_some())
+    }
+
     pub(crate) fn validate(&self) -> CoreResult<()> {
         if self
             .catalog

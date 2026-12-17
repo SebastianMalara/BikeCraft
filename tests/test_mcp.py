@@ -506,7 +506,8 @@ async def test_real_stdio_domain_tools(tmp_path):
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))
-            catalog=json.loads(Path('src/bikecraft/data/catalog.json').read_text())
+            from bikecraft.catalog import load_catalog
+            catalog=load_catalog()
             expected={row['id'] for row in catalog['components']} | {row['code'] for row in catalog['tubes']}
             snapshot=Path(result['path'])
             assert snapshot.is_file()

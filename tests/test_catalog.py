@@ -115,7 +115,39 @@ def test_database_no_overwrite(tmp_path):
         assert db.execute('select count(*) from components').fetchone()[0] == expected_count
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)
-    assert {item['id'] for item in search(kind='dropout')}=={'paragon-dr0079','openframe-dl0009-v02'}
+    assert {item['id'] for item in search(kind='dropout')} == {
+        'paragon-dr0079', 'openframe-dl0009-v02', *(row['id'] for row in _slider_shard()['components'])}
+
+
+def _slider_shard():
+    import json
+    from importlib.resources import files
+    return json.loads(files('bikecraft').joinpath('data/sliding_dropouts.json').read_text())
+
+
+def test_slider_catalog_order_digest_and_per_value_evidence():
+    import json
+    from importlib.resources import files
+    from bikecraft.catalog import catalog_manifest
+    base = json.loads(files('bikecraft').joinpath('data/catalog.json').read_text())
+    shard = _slider_shard()
+    for key in ('sources', 'components'):
+        base[key].extend(shard[key])
+        assert len({row['id'] for row in base[key]}) == len(base[key])
+    assert base == load_catalog()
+    assert catalog_manifest(base) == catalog_manifest()
+    sources = {row['id']: row for row in shard['sources']}
+    for row in shard['components']:
+        fields = {f'{group}.{k}' for group in ('dimensions_mm', 'interfaces') for k in row[group]}
+        fields.update({'material', 'sku', 'mass_g', 'mass_conditions'} & row.keys())
+        assert fields == set(row['field_sources'])
+        for field in fields:
+            refs = row['field_sources'][field]
+            assert refs and set(refs) <= set(row['source_ids'])
+            if field.startswith('dimensions_mm.') and not any(sources[r]['official'] for r in refs):
+                assert row['unofficial_values'][field]['note_only'] is False
+    assert all('travel' not in row['dimensions_mm'] for row in shard['components']
+               if row['id'].startswith('seido-bt-dh-'))
 
 
 def test_dedacciai_asymmetric_butting_and_source():

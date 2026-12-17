@@ -277,28 +277,39 @@ pub fn elide(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> String {
 /// the value leaves (at least `label_width` while that leaves the value 40 %),
 /// and a long value wraps too.
 pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
-    value_row_impl(ui, label, value, label_width, None);
+    value_row_impl(ui, label, value, label_width, None, false);
 }
 
 pub fn lettered_value_row(ui: &mut Ui, id: Id, letter: &str, label: &str, value: &str, label_width: f32) {
-    value_row_impl(ui, label, value, label_width, Some((id, letter)));
+    value_row_impl(ui, label, value, label_width, Some((id, letter)), false);
 }
 
-fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark: Option<(Id, &str)>) {
+/// High-contrast readout with a touch-sized target for a linked dimension.
+pub fn dimension_value_row(ui: &mut Ui, mark: Option<(Id, &str)>, label: &str, value: &str, label_width: f32) {
+    value_row_impl(ui, label, value, label_width, mark, true);
+}
+
+fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark: Option<(Id, &str)>, dimension: bool) {
     let t = theme::tokens(ui.ctx());
     let indent = if mark.is_some() { 24.0 } else { 0.0 };
     let w = ui.available_width() - indent;
     let natural = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text).size().x;
     let label_room = (w - natural - 10.0).max(label_width.min(w * 0.6)).max(1.0);
     let focused = mark.is_some_and(|(id, _)| ui.memory(|m| m.has_focus(id)));
-    let label_ink = if focused { t.text } else { t.text_dim };
+    let label_ink = if focused || dimension { t.text } else { t.text_dim };
     let label_font = if focused { theme::font_medium(size::FONT_BODY) } else { theme::font(size::FONT_BODY) };
     let lg = ui.painter().layout(label.to_owned(), label_font, label_ink, label_room);
     let mut job =
         egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
     job.halign = Align::RIGHT;
     let vg = ui.painter().layout_job(job);
-    let min_h = if mark.is_some() { 24.0 } else { 22.0 };
+    let min_h = if dimension && mark.is_some() {
+        32.0
+    } else if mark.is_some() {
+        24.0
+    } else {
+        22.0
+    };
     let pad = if mark.is_some() { 8.0 } else { 6.0 };
     let (row, response) = ui.allocate_exact_size(vec2(w + indent, (lg.size().y.max(vg.size().y) + pad).max(min_h)), Sense::hover());
     if let Some((id, letter)) = mark {

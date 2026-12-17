@@ -15,7 +15,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     web = tmp_path / "web"
     out = tmp_path / "stage"
     for filename in (
-        "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "export-worker.js", "a11y-bridge.js",
+        "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "sliding-dropouts-v1.json", "export-worker.js", "a11y-bridge.js",
         "export/bikecraft_export.js", "export/bikecraft_export_bg.wasm",
         "fonts/DejaVuSans-subset.ttf", "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
         "i18n/lang.en.json", "index.html", "favicon.ico", "icon.svg", "apple-touch-icon.png",
@@ -26,6 +26,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     monkeypatch.setenv("BIKECRAFT_STAGE", stage)
     subprocess.run([EGUI / "deploy/stage-preview.sh", web, out], check=True)
 
+    assert (out / "sliding-dropouts-v1.json").read_bytes() == b"fixture"
     rules = (out / "_headers").read_text()
     assert "X-Frame-Options: DENY" in rules
     assert "X-Content-Type-Options: nosniff" in rules

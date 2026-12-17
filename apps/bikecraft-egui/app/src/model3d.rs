@@ -693,7 +693,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
             st.set_position(p);
         }
     }
-    let note = crate::forms::modello::omitted_note(app.lang(), &model.omitted);
+    let mut note = crate::forms::modello::omitted_note(app.lang(), &model.omitted);
+    if model.omitted.iter().any(|id| id == "sliding_dropouts") {
+        if let (Some(note), Some(key)) = (&mut note, crate::forms::componenti::deferred::slider_legend(app)) {
+            note.push_str(" · ");
+            note.push_str(&key);
+        }
+    }
     let mut targets = Vec::new();
     for omission in &model.omitted {
         let cmd = match omission.as_str() {

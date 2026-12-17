@@ -131,6 +131,12 @@ pub const KINDS: &[Kind] = &[
         mapped("dimensions_mm.rotor_diameter", "rotor_diameter_mm"),
         mapped("dimensions_mm.rotor_thickness", "rotor_thickness_mm"),
     ] },
+    Kind { kind: "dropout", record: "component", authoring: false, phase: 6, family: "rear_dropout", slots: &["rear_dropout"], fields: &[
+        Field { path: "dimensions_mm.travel", unit: "mm", required: false, datum: "Horizontal axle travel between stops", range: None, hint: "", maps_to: None },
+        mapped("dimensions_mm.hub_spacing", "hub_old_mm"),
+        mapped("dimensions_mm.axle_diameter", "axle_diameter_mm"),
+        mapped("dimensions_mm.rotor_diameter", "rotor_diameter_mm"),
+    ] },
     Kind { kind: "hub", record: "component", authoring: false, phase: 6, family: "hub", slots: &["hub_front", "hub_rear"], fields: &[
         mapped("dimensions_mm.hub_spacing", "hub_old_mm"),
         mapped("dimensions_mm.axle_diameter", "axle_diameter_mm"),
@@ -261,6 +267,13 @@ pub fn reference_snapshots(row: &Value, sources: &BTreeMap<&str, &Value>) -> Vec
             .collect::<Vec<_>>()
     };
     match family {
+        "rear_dropout" => {
+            let Some(travel) = mm["travel"].as_f64() else {
+                return Vec::new();
+            };
+            params.insert("slider_min_mm".into(), json!(-travel / 2.));
+            params.insert("slider_max_mm".into(), json!(travel / 2.));
+        }
         "stem" => {
             if let Some(angle) = angles["rise"]
                 .as_f64()
@@ -367,6 +380,24 @@ pub fn reference_snapshots(row: &Value, sources: &BTreeMap<&str, &Value>) -> Vec
     let mut base = json!({"catalog_version":1,"id":row["id"],"brand":row["brand"],"model":model,
         "variant":if variant.is_empty() { string(row,"name") } else { variant },
         "parameters":params,"interfaces":interfaces,"other":other,"family":family,"sources":sources});
+    if family == "rear_dropout" {
+        for key in [
+            "interfaces",
+            "dimensions_mm",
+            "field_sources",
+            "unofficial_values",
+            "material",
+            "mass_g",
+            "mass_conditions",
+        ] {
+            if let Some(value) = row.get(key) {
+                base[key] = value.clone();
+            }
+        }
+        if super::validate_slider(&base).is_err() {
+            return Vec::new();
+        }
+    }
     if let Some(position) = spec.get("position") {
         base["position"] = position.clone();
     }

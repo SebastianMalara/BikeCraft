@@ -1,0 +1,106 @@
+{
+ "diagram.slider_fit.slider_position_mm": {
+  "it": "Distanza dell’asse dallo zero, positiva verso il retro.",
+  "en": "Axle offset from zero, positive rearward.",
+  "de": "Achsversatz ab Null, nach hinten positiv.",
+  "es": "Desplazamiento del eje desde cero, positivo hacia atrás.",
+  "fr": "Décalage de l’axe depuis zéro, positif vers l’arrière.",
+  "pt": "Deslocamento do eixo desde zero, positivo para trás."
+ },
+ "diagram.slider_fit.slider_min_mm": {
+  "it": "Fine corsa anteriore. Carro più corto.",
+  "en": "Forward stop. Shortest chainstay.",
+  "de": "Vorderer Anschlag. Kürzeste Kettenstrebe.",
+  "es": "Tope delantero. Vaina más corta.",
+  "fr": "Butée avant. Base la plus courte.",
+  "pt": "Batente dianteiro. Escora mais curta."
+ },
+ "diagram.slider_fit.slider_max_mm": {
+  "it": "Fine corsa posteriore. Carro più lungo.",
+  "en": "Rearward stop. Longest chainstay.",
+  "de": "Hinterer Anschlag. Längste Kettenstrebe.",
+  "es": "Tope trasero. Vaina más larga.",
+  "fr": "Butée arrière. Base la plus longue.",
+  "pt": "Batente traseiro. Escora mais longa."
+ },
+ "diagram.slider_fit.slider_travel_mm": {
+  "it": "Corsa utile dell’asse tra i due fine corsa.",
+  "en": "Usable axle travel between the two stops.",
+  "de": "Nutzbarer Achsweg zwischen den Anschlägen.",
+  "es": "Recorrido útil del eje entre los dos topes.",
+  "fr": "Course utile de l’axe entre les deux butées.",
+  "pt": "Curso útil do eixo entre os dois batentes."
+ },
+ "diagram.slider_fit.chainstay": {
+  "it": "Dal centro dell’asse posteriore al centro del movimento centrale.",
+  "en": "Rear axle centre to bottom bracket centre.",
+  "de": "Von der Hinterachsmitte zur Tretlagermitte.",
+  "es": "Del centro del eje trasero al centro del pedalier.",
+  "fr": "Du centre de l’axe arrière au centre du pédalier.",
+  "pt": "Do centro do eixo traseiro ao centro do movimento pedaleiro."
+ },
+ "diagram.slider_fit.wheelbase": {
+  "it": "Distanza orizzontale tra gli assi delle ruote.",
+  "en": "Horizontal distance between the wheel axles.",
+  "de": "Waagerechter Abstand zwischen den Radachsen.",
+  "es": "Distancia horizontal entre los ejes de las ruedas.",
+  "fr": "Distance horizontale entre les axes des roues.",
+  "pt": "Distância horizontal entre os eixos das rodas."
+ },
+ "diagram.slider_shell.plate_length_mm": {
+  "it": "Lunghezza della piastra fissa, da bordo a bordo.",
+  "en": "Fixed plate length from edge to edge.",
+  "de": "Länge der festen Platte von Kante zu Kante.",
+  "es": "Longitud de la placa fija de borde a borde.",
+  "fr": "Longueur de la plaque fixe entre ses bords.",
+  "pt": "Comprimento da placa fixa de ponta a ponta."
+ },
+ "diagram.slider_shell.plate_height_mm": {
+  "it": "Dal bordo inferiore al bordo superiore della piastra.",
+  "en": "Bottom to top edge of the fixed plate.",
+  "de": "Von der Unterkante bis zur Oberkante der festen Platte.",
+  "es": "Del borde inferior al superior de la placa fija.",
+  "fr": "Du bord inférieur au bord supérieur de la plaque fixe.",
+  "pt": "Da borda inferior à superior da placa fixa."
+ },
+ "diagram.slider_shell.plate_thickness_mm": {
+  "it": "Spessore della piastra tra le due facce, in sezione.",
+  "en": "Plate thickness between faces in section.",
+  "de": "Plattendicke im Querschnitt zwischen den Flächen.",
+  "es": "Espesor de la placa entre las dos caras en sección.",
+  "fr": "Épaisseur de la plaque entre ses faces en coupe.",
+  "pt": "Espessura da placa entre as faces em corte."
+ },
+ "diagram.slider_shell.axle_diameter_mm": {
+  "it": "Sede del perno o apertura del forcellino a sgancio rapido.",
+  "en": "Axle bore or quick-release slot opening.",
+  "de": "Achsbohrung oder Schlitzbreite für den Schnellspanner.",
+  "es": "Diámetro del eje pasante o abertura para cierre rápido.",
+  "fr": "Alésage de l’axe ou ouverture pour blocage rapide.",
+  "pt": "Diâmetro do furo do eixo ou abertura para aperto rápido."
+ },
+ "diagram.slider_shell.hub_old_mm": {
+  "it": "Tra le due facce di appoggio del mozzo posteriore.",
+  "en": "Between the seating faces of the rear hub.",
+  "de": "Zwischen den Anlageflächen der Hinterradnabe.",
+  "es": "Entre las caras de apoyo del buje trasero.",
+  "fr": "Entre les faces d’appui du moyeu arrière.",
+  "pt": "Entre as faces de apoio do cubo traseiro."
+ },
+ "diagram.slider_shell.left_reference_y_mm": {
+  "it": "Dal piano mediano al riferimento sinistro, Y positiva.",
+  "en": "Centre plane to the left datum, positive Y.",
+  "de": "Von der Mittelebene zum linken Bezug, Y positiv.",
+  "es": "Del plano central a la referencia izquierda, Y positiva.",
+  "fr": "Du plan médian au repère gauche, Y positif.",
+  "pt": "Do plano central à referência esquerda, Y positivo."
+ },
+ "diagram.slider_shell.drive_reference_y_mm": {
+  "it": "Dal piano mediano al lato trasmissione, Y negativa.",
+  "en": "Centre plane to the drive-side datum, negative Y.",
+  "de": "Von der Mittelebene zur Antriebsseite, Y negativ.",
+  "es": "Del plano central al lado de transmisión, Y negativa.",
+  "fr": "Du plan médian au repère côté transmission, Y négatif.",
+  "pt": "Do plano central ao lado da transmissão, Y negativo."
+ }
+}

@@ -11,6 +11,9 @@ from .catalog_schema import Catalog, DimensionFilter
 
 def load_catalog():
     data = json.loads(files("bikecraft").joinpath("data/catalog.json").read_text())
+    sliders = json.loads(files("bikecraft").joinpath("data/sliding_dropouts.json").read_text())
+    for key in ("sources", "components"):
+        data[key].extend(sliders[key])
     Catalog.model_validate(data)
     return data
 

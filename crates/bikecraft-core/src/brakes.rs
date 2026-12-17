@@ -13,6 +13,7 @@ mod caliper_bridge;
 #[path = "rim_brakes.rs"]
 mod rim_brakes;
 
+const SLIDER_HOST: &str = "slider_insert_left";
 const PATTERN_SOURCE: &str = "SRAM GEN.0000000005232 Rev V, pp. 6–7";
 
 fn sub(a: Vector, b: Vector) -> Vector {
@@ -148,6 +149,31 @@ impl Brakes {
             Some(Brake::Tagged(TaggedBrake::Rim(_))) => (Some("rim"), None),
             None => (None, None),
         }
+    }
+
+    pub(crate) fn validate_slider(&self, binding: &Value) -> CoreResult<()> {
+        let (Some(kind), mount) = self.rear_summary() else {
+            return Ok(());
+        };
+        let expected = &binding["interfaces"]["brake_mount"];
+        if kind != "disc" || mount != expected.as_str() {
+            return Err(CoreError::geometry(format!(
+                "Change the rear brake or sliding dropout (insert {}, brake {})",
+                expected,
+                mount.unwrap_or(kind)
+            )));
+        }
+        if let Some(Brake::Disc(disc)) = &self.rear {
+            if let Some(diameter) = binding["parameters"]["rotor_diameter_mm"].as_f64() {
+                if diameter != disc.rotor_diameter_mm {
+                    return Err(CoreError::geometry(format!(
+                        "Choose a {diameter} mm rear rotor for this insert (current {} mm)",
+                        disc.rotor_diameter_mm
+                    )));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn coerce(value: &mut Value) {
@@ -381,6 +407,20 @@ impl Brakes {
                 tangent,
             );
 
+            // The insert is located, but the maker's bolt datums are unknown.
+            // Keep the rotor and schematic caliper only, never inferred bosses.
+            if host == SLIDER_HOST {
+                sides.insert(
+                    side.into(),
+                    json!({
+                        "rotor_center_mm":rotor, "mount_host":host, "mount_axis":host_axis,
+                        "host_center_mm":host_center, "fit":"not_evaluated",
+                        "caliper_angle_deg":angle, "placement":"schematic"
+                    }),
+                );
+                continue;
+            }
+
             let pitch = match b.mount_family {
                 MountFamily::FlatMount if side == "front" => 70.,
                 MountFamily::FlatMount | MountFamily::FlatThru => 34.,
@@ -456,6 +496,18 @@ fn disc_mount_host(
     axle: Vector,
     front_end: &Value,
 ) -> CoreResult<(&'static str, Vector, Vector)> {
+    let dropout = &geometry["rear_triangle"]["dropouts"];
+    if side == "rear" && dropout["binding"]["interfaces"]["motion"] == "horizontal" {
+        let y = dropout["left_reference_y_mm"]
+            .as_f64()
+            .ok_or_else(|| CoreError::geometry("Missing slider reference plane"))?;
+        let axis = dropout
+            .get("plate_x_axis")
+            .map(vector)
+            .transpose()?
+            .unwrap_or([1., 0., 0.]);
+        return Ok((SLIDER_HOST, add(axle, [0., y, 0.]), axis));
+    }
     let host = if side == "front" {
         "fork_left"
     } else if matches!(brake.mount_family, MountFamily::FlatMount) {

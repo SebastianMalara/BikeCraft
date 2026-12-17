@@ -12,6 +12,7 @@ use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
 pub(super) mod add_tube;
+mod slider;
 mod solve_modes;
 
 const CHIP_ROW: f32 = 28.0;
@@ -578,6 +579,9 @@ fn hidden_caption(ui: &mut Ui, at: Pos2, text: &str) -> Id {
 #[inline(never)]
 pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (id, width) = (spec.id, ui.available_width());
+    if matches!(id, "slider_fit" | "slider_shell") {
+        return slider::show(ui, options, lang, spec, slots);
+    }
     let driving = id == "solve_modes";
     let handlebar = id.starts_with("handlebar-");
     let cable = id.starts_with("cable_");

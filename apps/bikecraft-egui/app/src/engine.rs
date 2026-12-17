@@ -223,6 +223,8 @@ impl Engine {
         #[cfg(target_family = "wasm")]
         let text = owned.as_str();
         let mut catalog: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        #[cfg(not(target_family = "wasm"))]
+        bikecraft_host::parts::append_slider_catalog(&mut catalog)?;
         let resources = Resources::from_catalog(&catalog).map_err(|e| e.to_string())?;
         let supplier = |id: &Value| -> String {
             catalog["sources"]
@@ -953,7 +955,11 @@ mod tests {
         // Ponytail audit #259: the drivetrain and component forms parsed their own copies.
         let _engine = Engine::new().unwrap();
         let records = catalog_records();
-        let file: Value = serde_json::from_str(CATALOG).unwrap();
+        let mut file: Value = serde_json::from_str(CATALOG).unwrap();
+        let shard = bikecraft_core::parts::slider_catalog();
+        for key in ["components", "sources"] {
+            file[key].as_array_mut().unwrap().extend(shard[key].as_array().unwrap().iter().cloned());
+        }
         assert_eq!(records.components, *file["components"].as_array().unwrap());
         assert_eq!(records.sources, *file["sources"].as_array().unwrap());
         let _again = Engine::new().unwrap();

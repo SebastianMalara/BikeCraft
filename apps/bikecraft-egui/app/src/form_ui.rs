@@ -60,6 +60,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "pedals" => "diagram_open_pedals",
         "posture" => "diagram_open_posture",
         "shoes" | "shoes-platform" | "shoes-clipless" => "diagram_open_shoes",
+        "slider_fit" | "slider_shell" | "rear_triangle" | "from_catalog" => "diagram_open_slider",
         _ => "diagram_open_own_fork",
     }
 }
@@ -103,7 +104,10 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        if matches!(p.cmd, "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals" | "posture" | "shoes") {
+        if matches!(
+            p.cmd,
+            "rear_triangle" | "from_catalog" | "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals" | "posture" | "shoes"
+        ) {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
         matches!(
@@ -129,6 +133,11 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
+        // The slider strip and chips stay folded on phones, but leave the
+        // controls the same scrollable space as an expanded drawing.
+        if matches!(p.cmd, "from_catalog" | "rear_triangle") && panel_has_drawing(app) {
+            return true;
+        }
         p.cmd != "primary"
             && app.settings.flags.get(diagram_open_key(p.cmd)).copied().unwrap_or_default()
             && (p.cmd == "special" || panel_has_drawing(app))
@@ -489,7 +498,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
     };
     if modal {
         let area = egui::Modal::default_area(id).fade_in(false).fixed_pos(placed.min);
-        if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) {
+        if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) && !app.panel().is_some_and(|p| p.slider_badge.is_some()) {
             app.dismiss_panel();
             if app.panel().is_none() {
                 return;
@@ -953,7 +962,9 @@ fn form_diagram(
         draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
-    let mut state_text = if id.starts_with("cable_guide") {
+    let mut state_text = if id.starts_with("slider_") {
+        form.field("slide.state").map(|f| f.value.clone()).unwrap_or_default()
+    } else if id.starts_with("cable_guide") {
         let tube = draft_value(form, &draft, "g.tube").unwrap_or("down_tube");
         let mode = if id == "cable_guide-placed" {
             "placed"
@@ -1243,6 +1254,9 @@ fn form_diagram(
         let focused_id = ui.memory(|m| m.focused());
         for (i, f) in form.fields[start..].iter().take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_))).enumerate() {
             let Some(letter) = f.letter else { continue };
+            if id.starts_with("slider_") && f.key.starts_with("kickstand.") {
+                continue;
+            }
             let key = if driving {
                 match f.value.as_str() {
                     "rear_wheel_gap" if app.doc().drawing.scene["controls"]["rear_wheel_gap_detail"]["limiting_body"] == "bb_shell" => {
@@ -1322,6 +1336,7 @@ fn form_diagram(
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "chainrings" | "chainrings-cassette" if chips => (0.58, 104.0, 104.0),
         "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => (0.58, 158.0, 112.0),
+        "slider_fit" | "slider_shell" => (0.75, 240.0, 156.0),
         "references" => (0.63, 180.0, 124.0),
         "wheels" if state_text == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
         "wheels" => (200.0 / 224.0, 174.0, 168.0),
@@ -1430,6 +1445,18 @@ fn form_diagram(
         let missing = (height + 44.0 - (ui.cursor().top() - at)).max(0.0);
         ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
     }
+    if id.starts_with("slider_") {
+        if let Some(panel) = app.panel_mut() {
+            if let Some(i) = shown.clicked {
+                panel.slider_badge = Some(Id::NULL.with(("diagram", id)).with(slots[i].letter));
+            } else if panel.slider_badge.is_some()
+                && panel.focus.is_none()
+                && !slots.iter().any(|slot| ui.memory(|m| m.has_focus(slot.field)))
+            {
+                panel.slider_badge = None;
+            }
+        }
+    }
     Some(FormDiagram {
         datum: shown.lit.and_then(|i| Some((indices[i]?, shown.caption))),
         focused_datum: shown.focused_caption.and_then(|(i, caption)| Some((indices[i]?, caption))),
@@ -1440,7 +1467,11 @@ fn form_diagram(
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
 fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, drawing: Option<FormDiagram>) {
-    let t = app.tokens;
+    let mut t = app.tokens;
+    let slider = form.diagram.is_some_and(|id| id.starts_with("slider_"));
+    if slider {
+        t.text_dim = t.text;
+    }
     let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
@@ -1533,6 +1564,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let mut input_id = id;
         let mut input_rect = None;
         ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {
+            Kind::Info if slider && f.key != "slide.controls" => {
+                widgets::dimension_value_row(ui, result_letter.map(|letter| (id, letter)), &f.label, &f.value, label_w);
+            }
             _ if result_letter.is_some() => {
                 let value = match &f.kind {
                     Kind::Choice(options) => {
@@ -1545,6 +1579,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Hidden => (),
             Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
             // A read-only row: the label takes all the room its value leaves.
+            Kind::Info if f.key == "slide.controls" => {
+                if let Some(position) = crate::forms::componenti::deferred::slide_control(ui, lang, &f.value) {
+                    events.push(FormEvent::Action(format!("slide.move.{position}")));
+                }
+            }
             Kind::Info => widgets::value_row(ui, &f.label, &f.value, label_w),
             Kind::Number { unit, .. } => {
                 let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
@@ -1565,6 +1604,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             n.set_label(a11y_label);
                         });
                     }
+                } else if slider {
+                    out.response.clone().accessible_name(&f.label);
                 }
                 if invalid && f.error.is_none() {
                     ui.ctx().accesskit_node_builder(out.response.id, |n| {
@@ -1594,6 +1635,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Chips(options) => {
                 ui.horizontal_wrapped(|ui| {
+                    if form.diagram.is_some_and(|id| id.starts_with("slider_")) {
+                        ui.spacing_mut().interact_size.y = 32.;
+                    }
                     ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
                         n.set_role(egui::Role::Group);
                         n.set_label(f.label.as_str());
@@ -1624,9 +1668,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         combo
                     };
                     let result = combo.show_ui(ui, |ui| {
+                        // Keep both insert interfaces and the reference-only warning visible on phones.
+                        if f.key == "slide.pair" {
+                            ui.set_width((ui.ctx().content_rect().width() - 40.).clamp(128., 560.));
+                            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                        }
                         // A long list (catalogue models) gets a filter box on top.
                         let mut filter = String::new();
-                        if options.len() > LONG_CHOICE {
+                        if options.len() > LONG_CHOICE || f.key == "slide.pair" {
                             let key = id.with("filter");
                             filter = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
                             let edit = ui
@@ -1680,7 +1729,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 // A lone checkbox needs little room: the label takes the rest of the row.
                 form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let cb = ui.checkbox(&mut on, "").labelled_by(label);
+                        let cb = ui.checkbox(&mut on, "").labelled_by(label).accessible_name(&f.label);
                         if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
                             if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
                                 let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
@@ -1697,7 +1746,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     let v = on.to_string();
                     match f.behaviour {
                         Behaviour::Draft => *text = v,
-                        _ => events.push(FormEvent::Instant(f.key.clone(), v)),
+                        Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), v)),
+                        Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), v)),
                     }
                 }
             }
@@ -1812,6 +1862,19 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         if let Some(reason) = &f.error {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
+            if f.key == "slider_position_mm" {
+                if let Kind::Number { min: Some(b), max: Some(c), .. } = f.kind {
+                    let (key, stop) = if crate::forms::parse(units, crate::forms::Unit::Mm, text).is_some_and(|n| n > c) {
+                        ("slide.rearward", c)
+                    } else {
+                        ("slide.forward", b)
+                    };
+                    if widgets::wide_button(ui, lang.t(key), true).clicked() {
+                        *text = units.show(stop).to_string();
+                        events.push(FormEvent::Apply);
+                    }
+                }
+            }
             if ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(error.id) {
                 ui.ctx().accesskit_node_builder(input_id, |n| {
                     n.set_invalid(egui::accesskit::Invalid::True);
@@ -1864,6 +1927,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         section::sync_fields(app, form, &mut draft);
     }
     if let Some(p) = app.panel_mut() {
+        if slider && p.draft != draft {
+            p.error = None;
+        }
         if form.field("pack").is_some() && p.draft != draft {
             p.error = None;
             p.sel.remove("pack_status");
@@ -1877,6 +1943,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
     if !form.window
+        && !form.field("slider_position_mm").is_some_and(|f| f.error.is_some())
         && form.field("download_pdf").is_none()
         && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes"))
     {
@@ -2112,10 +2179,25 @@ pub(crate) fn badge_with(
     draggable: bool,
     tab: bool,
 ) -> egui::Response {
+    badge_with_size(ui, id, bounds, center, (label, field, enabled), focused, draggable, tab, 24.)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn badge_with_size(
+    ui: &Ui,
+    id: Id,
+    bounds: Rect,
+    center: egui::Pos2,
+    (label, field, enabled): (&str, &str, bool),
+    focused: bool,
+    draggable: bool,
+    tab: bool,
+    hit_size: f32,
+) -> egui::Response {
     let t = theme::tokens(ui.ctx());
-    let margin = vec2(12.0, 12.0).min(bounds.size() * 0.5);
+    let margin = vec2(hit_size / 2., hit_size / 2.).min(bounds.size() * 0.5);
     let c = center.clamp(bounds.min + margin, bounds.max - margin);
-    let r = Rect::from_center_size(c, vec2(24.0, 24.0));
+    let r = Rect::from_center_size(c, vec2(hit_size, hit_size));
     let sense = if !enabled {
         Sense::hover()
     } else if draggable {

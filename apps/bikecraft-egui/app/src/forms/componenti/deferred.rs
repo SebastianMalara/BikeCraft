@@ -378,7 +378,7 @@ export function parts_warn(text) {
         });
     }
 
-    fn repaint() {
+    pub(super) fn repaint() {
         CTX.with(|c| {
             if let Some(ctx) = c.borrow().as_ref() {
                 ctx.request_repaint();
@@ -461,4 +461,52 @@ export function parts_warn(text) {
             repaint();
         });
     }
+}
+
+#[inline(never)]
+pub(crate) fn slider(c: &Ctx, form: &mut Form, picker: bool) {
+    if ready(c.app) {
+        super::my_parts_slider::build(c, form, picker)
+    } else {
+        waiting(c, form)
+    }
+}
+
+#[inline(never)]
+pub(crate) fn slide_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        return action(app, key);
+    }
+    if key == "slide.pick" {
+        app.open_command("from_catalog");
+        if app.panel().is_some_and(|p| p.cmd == "from_catalog") {
+            app.form_select("slot", "rear_dropout".into());
+        }
+        return Ok(None);
+    }
+    if ready(app) {
+        super::my_parts_slider::action(app, key)
+    } else {
+        Err(app.lang().t("parts.loading").into())
+    }
+}
+
+#[inline(never)]
+pub(crate) fn slider_legend(app: &BikeCraftApp) -> Option<String> {
+    let pair = &app.doc().document["component_presets"]["rear_dropout"];
+    (pair["interfaces"]["motion"] == "horizontal" && ready(app)).then(|| super::my_parts_slider::legend(app.lang(), pair))
+}
+
+#[inline(never)]
+pub(crate) fn slide_control(ui: &mut egui::Ui, lang: Lang, value: &str) -> Option<f64> {
+    if status_for(lang) == Status::Ready {
+        super::my_parts_slider::control(ui, lang, value)
+    } else {
+        None
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub(super) fn wake_slider() {
+    web::repaint()
 }

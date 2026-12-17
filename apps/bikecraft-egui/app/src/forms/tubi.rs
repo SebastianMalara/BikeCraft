@@ -476,13 +476,17 @@ fn rear_triangle(c: &Ctx) -> Form {
         vec![("fixed".into(), c.t("rear.dropout.fixed")), ("slider".into(), c.t("rear.dropout.slider"))],
         mode,
     ));
-    let profile = mode == "fixed" && d["hub_seat_diameter_mm"].is_null();
-    plates::dropout(c, &mut f, mode == "slider", profile);
     if mode == "slider" {
-        f.push(c.num("slider_position_mm", "rear.slider.position", Unit::Mm, n("slider_position_mm")).letter('A'));
-        f.push(c.num("slider_min_mm", "rear.field.forwardLimit", Unit::Mm, n("slider_min_mm")).letter('B'));
-        f.push(c.num("slider_max_mm", "rear.field.rearwardLimit", Unit::Mm, n("slider_max_mm")).letter('C'));
+        if c.app.doc().document["component_presets"]["rear_dropout"]["interfaces"]["motion"] == "horizontal" {
+            f.fields.clear();
+        }
+        super::componenti::deferred::slider(c, &mut f, false);
+        kickstand_fields(c, &mut f, &r["kickstand_plate"]);
+        return f;
     }
+    f.push(Field::new("slide.pick", c.t("library.family.rear_dropout"), Kind::Button, "").enabled(!c.locked()));
+    let profile = mode == "fixed" && d["hub_seat_diameter_mm"].is_null();
+    plates::dropout(c, &mut f, profile);
     f.push(c.num("left_reference_y_mm", "rear.field.leftY", Unit::Mm, n("left_reference_y_mm")));
     f.push(c.num("drive_reference_y_mm", "rear.field.driveY", Unit::Mm, n("drive_reference_y_mm")));
     for (key, label, letter) in [("plate_length_mm", "rear.field.plateLength", 'A'), ("plate_height_mm", "rear.field.plateHeight", 'B')] {
@@ -545,7 +549,7 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
         return;
     }
     let resolved = &c.scene()["rear_triangle"]["kickstand_plate"];
-    let letter = if f.field("slider_axis").is_some() { 'D' } else { 'C' };
+    let letter = if f.diagram.is_some() { 'D' } else { 'C' };
     plates::kickstand(c, f, resolved, letter);
     let spacing = format!("{}", plate["hole_spacing_mm"].as_f64().unwrap_or(18.0));
     let mut spacings: Vec<(String, String)> =
@@ -593,7 +597,7 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
 /// Size the plate to the axle-centred outline [`dropout_plate::fit`] derives
 /// from the axle, stay ends and fittings: exactly (`shrink`, the Fit button) or
 /// only growing it to cover them (a fitting changed).
-fn fit_plate(rear: &mut Value, shrink: bool) {
+pub(super) fn fit_plate(rear: &mut Value, shrink: bool) {
     use bikecraft_core::{dropout_plate, rear_triangle::RearTriangle};
     let Ok(spec) = serde_json::from_value::<RearTriangle>(rear.clone()) else { return };
     let (length, height) = dropout_plate::fit(&spec);
@@ -720,6 +724,10 @@ fn apply_rear_triangle(d: &Draft) -> Outcome {
     if fittings {
         fit_plate(&mut r, false);
     }
+    if d.edits.len() == 1 && d.touched("slider_position_mm") {
+        // Only move the insert. Ground mode would also submit the old chainstay.
+        return d.engine().operation("project.geometry", json!({"document":d.doc(),"changes":{"rear_triangle":r}})).map(Some);
+    }
     d.engine().set_fields(d.doc(), d.scene(), &[("rear_triangle", r)], false).map(Some)
 }
 
@@ -796,6 +804,9 @@ fn stays_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 }
 
 fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key.starts_with("slide.") || key == "parts.retry" {
+        return super::componenti::deferred::slide_action(app, key);
+    }
     let d = app.doc();
     match key {
         "seed" => app.engine.operation("project.rear_triangle", json!({"document": d.document})).map(Some),

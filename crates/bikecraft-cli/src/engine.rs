@@ -30,8 +30,14 @@ impl Engine {
                 "embedded:catalog.json".to_owned(),
             ),
         };
-        let catalog: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
-        bikecraft_core::catalog::validate(&catalog)?;
+        let mut catalog: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+        // Also recognize the packaged base when explicitly supplied. Custom
+        // catalogs are complete inputs and must keep their original contents.
+        if raw == BUNDLED_CATALOG {
+            bikecraft_host::parts::append_slider_catalog(&mut catalog)?;
+        } else {
+            bikecraft_core::catalog::validate(&catalog)?;
+        }
         let resources = Resources::from_catalog(&catalog).map_err(|error| error.to_string())?;
         let provenance = json!({
             "catalog_source": source,

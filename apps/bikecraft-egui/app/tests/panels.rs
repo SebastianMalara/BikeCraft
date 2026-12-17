@@ -1127,3 +1127,56 @@ fn plan_warns_about_zero_and_colours_only_warning_rows() {
     settle(&mut h);
     assert!(plan_text(&h, |s| s.starts_with("⚠ ") && s.contains(label("plan.locked"))).is_some());
 }
+
+#[test]
+fn slider_picker_and_editor_keep_both_letter_sets_on_phone_and_narrow_panels() {
+    for size in [Vec2::new(390., 844.), Vec2::new(1650., 962.)] {
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            let mut h = harness_in(size, lang, false);
+            app(&mut h).open_sample();
+            settle(&mut h);
+            run(&mut h, "from_catalog");
+            let a = app(&mut h);
+            a.form_select("slot", "rear_dropout".into());
+            a.form_select("slide.pair", "seido-bt-dh-022".into());
+            assert!(a.form().unwrap().field("slide.apply").is_none());
+            a.form_select("slide.pair", "pmw-ds1004-dr4009-dr4006".into());
+            if a.form().unwrap().field("slide.seed").is_some() {
+                a.form_action("slide.seed")
+            }
+            a.form_select("slide.wheel.10", "true".into());
+            for picker in [true, false] {
+                if !picker {
+                    let a = app(&mut h);
+                    a.form_action("slide.apply");
+                    assert_eq!(
+                        a.doc().document["component_presets"]["rear_dropout"]["parameters"]["slider_max_mm"],
+                        10.16,
+                        "{:?}",
+                        a.panel().unwrap().error
+                    );
+                    a.form_action("slide.edit");
+                    let mut prefs = a.prefs();
+                    prefs.params_width = panels::PARAMS.min;
+                    a.set_prefs(prefs);
+                }
+                for (id, letters) in [("fit", "ABCDEF"), ("shell", "GHIJKLM")] {
+                    app(&mut h).form_select("slide.view", id.into());
+                    settle(&mut h);
+                    let form = app(&mut h).form().unwrap();
+                    let mut badges = form.fields.iter().filter_map(|f| f.letter).collect::<Vec<_>>();
+                    badges.sort();
+                    assert_eq!(badges.into_iter().collect::<String>(), letters);
+                    assert!(form.fields.iter().all(|f| !f.label.starts_with("slide.")));
+                    if !picker {
+                        let panel = params(&mut h);
+                        assert!(panel.left() >= 0. && panel.right() <= size.x && panel.bottom() <= size.y);
+                        if size.x > 400. {
+                            assert!(panel.width() <= panels::PARAMS.min + 0.5);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

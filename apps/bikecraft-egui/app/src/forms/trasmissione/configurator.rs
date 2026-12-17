@@ -752,8 +752,13 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, String>
             changes.as_object_mut().unwrap().extend(preset.as_object().unwrap().clone());
         }
     }
-    // A belt runs in one plane: the rear sprocket on the front's line.
-    if plan.line == Line::Belt {
+    // A new single-speed slider needs a coplanar sprocket for fixed-chain sizing.
+    // Preserve the measured chainline of an existing single-speed setup.
+    let new_single = source["component_presets"]["rear_dropout"]["interfaces"]["motion"] == "horizontal"
+        && plan.rings.len() == 1
+        && plan.cogs.len() == 1
+        && (!installed || drive["sizing"]["mode"] != "single_speed");
+    if plan.line == Line::Belt || new_single {
         let front = changes.get(RINGS.key).unwrap_or(&drive[RINGS.key])[0].clone();
         let mut rear = changes.get(COGS.key).unwrap_or(&drive[COGS.key])[0].clone();
         rear["chainline_mm"] = front["chainline_mm"].clone();

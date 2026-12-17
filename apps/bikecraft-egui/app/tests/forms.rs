@@ -1583,7 +1583,8 @@ fn rear_plate_preview_distinguishes_slider_recess_and_asymmetric_kickstand() {
     assert!(a.load(doc, None, "test", false));
     a.open_command("rear_triangle");
     let f = a.form().unwrap();
-    assert!(matches!(&f.field("slider_axis").unwrap().kind, Kind::Diagram {svg,..} if svg.contains("cx=\"200\"")));
+    assert_eq!(f.diagram, Some("slider_fit"));
+    assert!(f.field("slide.state").unwrap().value.starts_with("0:-5:15:"));
     assert!(f.field("plate_profile").is_none());
     assert_eq!(f.field("kickstand.front_edge_mm").unwrap().letter, Some('D'));
 }
@@ -2280,4 +2281,270 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
         panel_rect.intersects(next_rect),
         "Tab after G must stay inside the profile panel ({panel_rect:?}), not jump to toolbar ({next_rect:?})"
     );
+}
+
+#[test]
+fn slider_picker_and_numeric_and_stop_edits_fold_per_panel() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("from_catalog");
+    a.form_select("slot", "rear_dropout".into());
+    let tip = a.doc().history.current();
+    if geo(a)["rear_triangle"].is_null() {
+        a.form_action("slide.seed");
+    }
+    a.form_select("slide.wheel.12", "true".into());
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("slider_fit"));
+    assert!(
+        form.field("slide.apply").is_some_and(|field| field.enabled),
+        "{:?}",
+        form.fields.iter().map(|f| (&f.key, &f.value)).collect::<Vec<_>>()
+    );
+    a.form_action("slide.apply");
+    let pair = &a.doc().document["component_presets"]["rear_dropout"];
+    assert_eq!(pair["interfaces"]["motion"], "horizontal", "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), tip + 1);
+    a.form_action("slide.edit");
+    let before = a.doc().document.clone();
+    let start = geo(a)["chainstay"].as_f64().unwrap();
+    for p in ["7.5", "0", "-7.5", "2.2"] {
+        a.form_action(&format!("slide.move.{p}"));
+        assert_eq!(geo(a)["rear_triangle"]["dropouts"]["slider_position_mm"].as_f64(), p.parse().ok(), "{:?}", a.panel().unwrap().error);
+    }
+    set(a, "slider_position_mm", "3.4");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(geo(a)["chainstay"].as_f64().unwrap() > start + 3.);
+    assert_eq!(a.doc().history.current(), tip + 2);
+    a.form_select("slide.view", "shell".into());
+    let form = a.form().unwrap();
+    assert_eq!(form.fields.iter().filter_map(|f| f.letter).collect::<String>(), "GHIJKLM");
+    assert!(form.field("hub_old_mm").is_some_and(|f| f.value.contains("1")));
+    a.go_to(tip + 1);
+    assert!(a.doc().document == before);
+}
+
+#[test]
+fn slider_live_readings_follow_chain_and_selected_belt_at_both_stops() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("from_catalog");
+    a.form_select("slot", "rear_dropout".into());
+    a.form_action("slide.seed");
+    a.form_select("slide.wheel.12", "true".into());
+    a.form_action("slide.apply");
+    let mut doc = a.doc().document.clone();
+    let gravel: Value = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    let drive = &mut doc["drivetrain"];
+    *drive = gravel["drivetrain"].clone();
+    drive["chainrings"] = serde_json::json!([{"teeth":40,"chainline_mm":47.5,"thickness_mm":3.}]);
+    drive["cassette"] = serde_json::json!([{"teeth":18,"chainline_mm":47.5,"thickness_mm":2.}]);
+    drive["selected_chainring"] = 0.into();
+    drive["selected_cog"] = 0.into();
+    for mode in ["single_speed", "belt"] {
+        doc["drivetrain"]["sizing"] =
+            serde_json::json!({"mode":mode,"belt_pitch_mm":11,"belt_teeth":if mode=="belt"{vec![104,106]}else{vec![]}});
+        assert!(a.load(doc.clone(), None, "test", false));
+        a.open_command("rear_triangle");
+        if mode == "belt" {
+            a.form_select("slide.belt", "106".into());
+        }
+        let mut previous = String::new();
+        for p in ["-7.5", "0", "7.5"] {
+            a.form_action(&format!("slide.move.{p}"));
+            let form = a.form().unwrap();
+            let sizing = &a.doc().drawing.scene["drivetrain"]["metrics"]["sizing"];
+            let fit = if mode == "belt" { &sizing["candidates"][1] } else { &sizing["fixed_chain_fit"] };
+            assert!(fit["center_distance_mm"].is_number(), "{sizing}");
+            assert_eq!(
+                form.field("slide.delta").unwrap().value,
+                format!("{} mm", a.settings.units.format(fit["delta_mm"].as_f64().unwrap()).replace('.', ","))
+            );
+            assert!(!form.field("slide.reserve").unwrap().value.is_empty());
+            for key in ["derailleur_mount", "brake_mount"] {
+                assert!(form.field(key).unwrap().value.contains(&a.settings.units.format(p.parse().unwrap()).replace('.', ",")));
+            }
+            let wheelbase = form.field("wheelbase").unwrap().value.clone();
+            assert_ne!(wheelbase, previous);
+            previous = wheelbase;
+        }
+    }
+}
+
+#[test]
+fn slider_resize_requires_consent_and_fractional_stops_survive_apply_and_reopen() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("rear_triangle");
+    a.form_action("seed");
+    let mut doc = a.doc().document.clone();
+    // Keep the new endpoints on the shorter fixed plate and outside the proposed sweep.
+    let rear = &mut doc["geometry"]["rear_triangle"];
+    for stay in rear["stays"].as_object_mut().unwrap().values_mut() {
+        stay["end_offset_mm"] = serde_json::json!([15., 0., 6.]);
+    }
+    rear["dropouts"]["plate_length_mm"] = serde_json::json!(20.32 + 12.);
+    assert!(a.load(doc, None, "test", false));
+    a.settings.units = bikecraft_egui::settings::Units::Inches;
+    a.open_command("from_catalog");
+    a.form_select("slot", "rear_dropout".into());
+    a.form_select("slide.pair", "pmw-ds1004-dr4041-dr4137".into());
+    a.form_select("slide.wheel.12", "true".into());
+    let f = a.form().unwrap();
+    let key = &f.fields.iter().find(|f| f.key.starts_with("resize.")).unwrap().key;
+    assert!(!f.field("slide.apply").unwrap().enabled);
+    let unchanged = a.doc().document.clone();
+    a.form_action("slide.apply");
+    assert!(a.doc().document == unchanged);
+    a.form_select(key, "true".into());
+    a.form_action("slide.apply");
+    assert!(geo(a)["rear_triangle"]["dropouts"]["plate_length_mm"].as_f64().unwrap() > 32.32, "{:?}", a.panel().unwrap().error);
+    a.form_action("slide.edit");
+    assert_eq!(a.panel().unwrap().cmd, "rear_triangle");
+    set(a, "slider_position_mm", "0,4");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let doc = a.doc().document.clone();
+    assert_eq!(geo(a)["rear_triangle"]["dropouts"]["slider_position_mm"], 10.16);
+    assert!(a.load(doc, None, "test", false));
+    a.open_command("rear_triangle");
+    a.form_select("slide.view", "shell".into());
+    assert_eq!(geo(a)["rear_triangle"]["dropouts"]["slider_max_mm"], 10.16);
+    assert!(a.form().unwrap().field("slide.details").is_some());
+}
+
+fn mount_slider(a: &mut BikeCraftApp, id: &str) {
+    a.open_command("from_catalog");
+    a.form_select("slot", "rear_dropout".into());
+    a.form_select("slide.pair", id.into());
+    a.form_action("slide.seed");
+    a.form_select("slide.wheel.12", "true".into());
+    a.form_action("slide.apply");
+    assert_eq!(a.doc().document["component_presets"]["rear_dropout"]["id"], id, "{:?}", a.panel().unwrap().error);
+}
+
+#[test]
+fn slider_sources_follow_spacing_in_the_picker_and_offline_snapshot() {
+    use bikecraft_egui::i18n::Lang;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    mount_slider(a, "alternator-fm-142-geared");
+    for picker in [true, false] {
+        if !picker {
+            a.form_action("slide.edit");
+        }
+        a.form_select("slide.view", "shell".into());
+        a.form_action("slide.details");
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            a.settings.lang = lang;
+            a.reset_draft();
+            assert_eq!(a.panel().unwrap().cmd, if picker { "from_catalog" } else { "rear_triangle" });
+            let f = a.form().unwrap();
+            assert!(f.field("slide.oldPair").is_none());
+            let k = f.field("hub_old_mm").unwrap();
+            assert!(k.value.starts_with("142"));
+            assert_eq!(k.hint.as_deref(), Some(lang.t("slide.maker")));
+            assert!(f.notes.iter().any(|note| note.contains(&format!("K {}", lang.t("slide.maker")))));
+            let Kind::Table { columns, rows } = &f.field("slide.sources").unwrap().kind else { panic!() };
+            assert_eq!(columns[0], lang.t("slide.field"));
+            let mount = rows.iter().filter(|r| r[0] == lang.t("slide.derailleur_mount")).collect::<Vec<_>>();
+            assert_eq!(mount.len(), 1);
+            assert_eq!(mount[0][1], lang.t("slide.hanger"));
+            assert_eq!(mount[0][2].lines().count(), 2);
+            assert!(rows.iter().all(|r| r[..2].iter().all(|v| !v.contains('_') && !v.starts_with("slide."))));
+        }
+    }
+    a.form_action("slide.detach");
+    assert!(a.form().unwrap().field("slide.custom").is_some());
+    a.form_action("slide.detach");
+    assert!(a.form().unwrap().field("slide.custom").is_none());
+}
+
+#[test]
+fn slider_rejects_bad_position_inline_and_a_post_mount_brake_on_a_flat_insert() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    mount_slider(a, "alternator-fm-142-ss");
+    a.form_action("slide.edit");
+    for (bad, stop) in [("25", "7,5"), ("-25", "-7,5")] {
+        let before = a.doc().document.clone();
+        set(a, "slider_position_mm", bad);
+        assert!(!a.apply_panel());
+        let form = a.form().unwrap();
+        let i = a.panel().unwrap().focus.unwrap();
+        assert_eq!(form.fields[i].key, "slider_position_mm");
+        assert!(form.fields[i].error.as_ref().unwrap().contains(stop));
+        assert_eq!(a.doc().document, before);
+        set(a, "slider_position_mm", stop);
+        assert!(a.apply_panel());
+    }
+    a.open_command("brakes");
+    a.form_select("side", "rear".into());
+    a.form_action("add");
+    assert_eq!(a.form().unwrap().field("mount_family").unwrap().value, "flat_mount");
+    let before = a.doc().document.clone();
+    set(a, "mount_family", "post_mount");
+    assert!(!a.apply_panel());
+    let reason = a.panel().unwrap().error.as_deref().unwrap();
+    assert!(reason.contains("flat_mount") && reason.contains("post_mount"), "{reason}");
+    assert_eq!(a.doc().document, before);
+}
+
+#[test]
+fn slider_configure_chain_reports_single_speed_fit_and_geared_status() {
+    use bikecraft_core::drive_config::Rear;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    mount_slider(a, "alternator-fm-142-geared");
+    for rear in [Rear::Cog, Rear::Cassette] {
+        a.open_command("drive_wizard");
+        let drive = a.panel_mut().unwrap().drive.as_mut().unwrap();
+        drive.set_rear(rear);
+        if rear == Rear::Cassette {
+            drive.set_speeds(10);
+        }
+        assert!(a.apply_panel(), "{:?}", a.panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()));
+        a.open_command("rear_triangle");
+        let f = a.form().unwrap();
+        let sizing = &a.doc().drawing.scene["drivetrain"]["metrics"]["sizing"];
+        if rear == Rear::Cog {
+            assert_eq!(sizing["mode"], "single_speed");
+            assert!(sizing["fixed_chain_fit"]["center_distance_mm"].is_number(), "{sizing}");
+            for key in ["slide.target", "slide.delta", "slide.range", "slide.reserve"] {
+                assert!(f.field(key).is_some_and(|field| !field.value.is_empty()), "{key}");
+            }
+        } else {
+            assert_eq!(f.field("slide.target").unwrap().value, a.lang().t("slide.derailleur"), "{sizing}");
+            assert!(f.field("derailleur_mount").unwrap().value.contains(a.lang().t("slide.mounted")));
+        }
+    }
+}
+
+#[test]
+fn slider_picker_localizes_every_variant_and_keeps_fixture_spacing_distinct() {
+    use bikecraft_egui::i18n::Lang;
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("from_catalog");
+    a.form_select("slot", "rear_dropout".into());
+    a.form_select("slide.view", "shell".into());
+    a.form_action("slide.details");
+    let picker = a.form().unwrap();
+    let Kind::Choice(options) = &picker.field("slide.pair").unwrap().kind else { panic!() };
+    assert_eq!(options.len(), 19);
+    for (id, _) in options {
+        a.form_select("slide.pair", id.clone());
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            a.settings.lang = lang;
+            let f = a.form().unwrap();
+            let Kind::Table { rows, .. } = &f.field("slide.sources").unwrap().kind else { panic!() };
+            for row in rows {
+                assert!(row[..2].iter().all(|v| !v.is_empty() && !v.contains('_') && !v.starts_with("slide.")), "{id} {lang:?} {row:?}");
+                assert!(!row[2].is_empty(), "{id} {lang:?} {row:?}");
+            }
+            if id == "pmw-ds1004-dr4009-dr4006" {
+                assert_eq!(f.field("hub_old_mm").unwrap().hint.as_deref(), Some(lang.t("slide.fixture")));
+                assert!(f.notes.iter().any(|note| note.contains(&format!("K {}", lang.t("slide.fixture")))));
+            }
+        }
+    }
 }

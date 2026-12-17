@@ -1,0 +1,2113 @@
+{
+  "sources": [
+    {
+      "id": "slider-p1",
+      "title": "Adjustable Dropouts pp. 1–2",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Paragon Machine Works",
+      "url": "https://www.paragonmachineworks.com/files/public-docs/FAQAdjustableDropouts.pdf",
+      "page_numbering": "PDF pages 1–2",
+      "official": true
+    },
+    {
+      "id": "slider-p2",
+      "title": "2020 Product List pp. 23–24",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Paragon Machine Works",
+      "url": "https://paragonmachineworks.com/files/public-docs/ParagonProductList2020.pdf#page=23",
+      "page_numbering": "PDF pages 23–24",
+      "official": true
+    },
+    {
+      "id": "slider-p3",
+      "title": "DR4041 flat A1",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Paragon Machine Works",
+      "url": "https://www.paragonmachineworks.com/files/public-docs/DR4041_Flat.PDF",
+      "page_numbering": "DR4041 flat drawing, A1",
+      "official": true
+    },
+    {
+      "id": "slider-p4",
+      "title": "Dummy Axle Reference p. 3",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Paragon Machine Works",
+      "url": "https://paragonmachineworks.com/files/public-docs/Dummy%20Axle%20Reference_Website.pdf#page=3",
+      "page_numbering": "PDF page 3",
+      "official": true
+    },
+    {
+      "id": "slider-sb1",
+      "title": "Rear dropout slots",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Sheldon Brown",
+      "url": "https://www.sheldonbrown.com/raleigh26.html",
+      "page_numbering": "Web article, unpaginated, rear dropout slots",
+      "official": false
+    },
+    {
+      "id": "slider-f1",
+      "title": "slider insert non drive side select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/slider-insert-non-drive-side-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f2",
+      "title": "slider insert drive side select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/slider-insert-drive-side-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f3",
+      "title": "dropout stainless conventional slider plate select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/dropout-stainless-conventional-slider-plate-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f4",
+      "title": "skewer combohead rear m12x1 5 for dedicated sliding dropout select hub width",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/skewer-combohead-rear-m12x1-5-for-dedicated-sliding-dropout-select-hub-width",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f5",
+      "title": "dedicated slider insert non drive side select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/dedicated-slider-insert-non-drive-side-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f6",
+      "title": "dedicated slider insert drive side select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/dedicated-slider-insert-drive-side-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-f7",
+      "title": "dropout stainless dedicated slider select version",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Firsthand Framebuilding",
+      "url": "https://firsthand.bike/products/dropout-stainless-dedicated-slider-select-version",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-a1",
+      "title": "Alternator Flat Mount",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Salsa",
+      "url": "https://www.salsacycles.com/products/alternator_flat_mount_driveside_single_speed_dropout_plate",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-a2",
+      "title": "2020 Stormchaser",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Salsa",
+      "url": "https://www.salsacycles.com/products/2020_stormchaser_frameset",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-s1",
+      "title": "BT-DH variants",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Seido",
+      "url": "https://www.seido-components.com/products/derailleur-hanger",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-s2",
+      "title": "Arise Tour",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Bombtrack",
+      "url": "https://bombtrack.com/products/bombtrack-arise-tour",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-s3",
+      "title": "Sliding dropouts",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Seido",
+      "url": "https://www.seido-components.com/blogs/lifestyle/sliding-dropouts",
+      "page_numbering": "Web article, unpaginated, sliding dropouts",
+      "official": true
+    },
+    {
+      "id": "slider-s4",
+      "title": "Bombtrack MY22 p. 7",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Amsler",
+      "url": "https://www.amslershop.ch/shop/resources/downloads/H9049R/Bombtrack_MY22_Spare%2B_Part_Code_Overview_Public_20211105.pdf#page=7",
+      "page_numbering": "PDF page 7",
+      "official": false
+    },
+    {
+      "id": "slider-q1",
+      "title": "17 4 stainless slider dropout pair hardware kit included",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Q’s Frame Bits",
+      "url": "https://qsframebits.com/product/17-4-stainless-slider-dropout-pair-hardware-kit-included/",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-q2",
+      "title": "6 4 titanium slider dropout pair hardware kit included",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Q’s Frame Bits",
+      "url": "https://qsframebits.com/product/6-4-titanium-slider-dropout-pair-hardware-kit-included/",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-q3",
+      "title": "slider insert non drive side is mount",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Q’s Frame Bits",
+      "url": "https://qsframebits.com/product/slider-insert-non-drive-side-is-mount/",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-q4",
+      "title": "slider insert drive side with derailleur hanger m12 x 1 5",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Q’s Frame Bits",
+      "url": "https://qsframebits.com/product/slider-insert-drive-side-with-derailleur-hanger-m12-x-1-5/",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-q5",
+      "title": "slider insert drive side without derailleur hanger m12 x 1 5",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Q’s Frame Bits",
+      "url": "https://qsframebits.com/product/slider-insert-drive-side-without-derailleur-hanger-m12-x-1-5/",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-r1",
+      "title": "sliding modular dropout steel receivers only",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Framebuilder Supply",
+      "url": "https://framebuildersupply.com/products/sliding-modular-dropout-steel-receivers-only",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-r2",
+      "title": "slider dropouts only thru axle 12x1 5 with flat mount tab",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Framebuilder Supply",
+      "url": "https://framebuildersupply.com/products/slider-dropouts-only-thru-axle-12x1-5-with-flat-mount-tab",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-r3",
+      "title": "udh thru axle modular slider dropouts only with without eyelets 12mm x 1 5 thread pitch",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Framebuilder Supply",
+      "url": "https://framebuildersupply.com/products/udh-thru-axle-modular-slider-dropouts-only-with-without-eyelets-12mm-x-1-5-thread-pitch",
+      "page_numbering": "Web product page, unpaginated",
+      "official": false
+    },
+    {
+      "id": "slider-i1",
+      "title": "94851 tange ird sliding dropout insert set 135mm qr 3900",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Interloc Racing",
+      "url": "https://www.interlocracing.com/shop/94851-tange-ird-sliding-dropout-insert-set-135mm-qr-3900",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-i2",
+      "title": "ls sp 012 ird sliding dropout insert 142mm thru axle left side flat mount 6497",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Interloc Racing",
+      "url": "https://www.interlocracing.com/shop/ls-sp-012-ird-sliding-dropout-insert-142mm-thru-axle-left-side-flat-mount-6497",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-i3",
+      "title": "94849 ird sliding dropout insert shimano e thru right side 2434",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Interloc Racing",
+      "url": "https://www.interlocracing.com/shop/94849-ird-sliding-dropout-insert-shimano-e-thru-right-side-2434",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    },
+    {
+      "id": "slider-i4",
+      "title": "94850 tange ird sliding dropouts full set 3899",
+      "reviewed_on": "2026-12-17",
+      "publisher": "Interloc Racing",
+      "url": "https://www.interlocracing.com/shop/94850-tange-ird-sliding-dropouts-full-set-3899",
+      "page_numbering": "Web product page, unpaginated",
+      "official": true
+    }
+  ],
+  "components": [
+    {
+      "id": "alternator-fm-142-geared",
+      "kind": "dropout",
+      "brand": "Salsa",
+      "name": "Alternator Flat Mount 142 geared",
+      "model": "Alternator Flat Mount 142 geared",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 15,
+        "thread_pitch": 1.5,
+        "axle_diameter": 12,
+        "hub_spacing": 142
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "hanger",
+        "spacing": "fixed"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-a1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-a1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-a1"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-a1",
+          "slider-a2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-a1"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-a1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-a1"
+        ],
+        "dimensions_mm.hub_spacing": [
+          "slider-a2"
+        ],
+        "interfaces.spacing": [
+          "slider-a2"
+        ]
+      },
+      "source_ids": [
+        "slider-a1",
+        "slider-a2"
+      ]
+    },
+    {
+      "id": "pmw-ds1004-dr4041-dr4137",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DS1004 DR4041 DR4137",
+      "model": "DS1004 DR4041 DR4137",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.32,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "rotor_diameter": 160,
+        "tab_thickness": 5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "hanger",
+        "spacing": "fixture",
+        "fixture_applications": "142 / 148"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-p1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-p1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-p2"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-p2"
+        ],
+        "sku": [
+          "slider-p2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-p1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-p2"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-p1"
+        ],
+        "dimensions_mm.rotor_diameter": [
+          "slider-p2",
+          "slider-p3"
+        ],
+        "interfaces.spacing": [
+          "slider-p1"
+        ],
+        "interfaces.fixture_applications": [
+          "slider-p4"
+        ],
+        "dimensions_mm.tab_thickness": [
+          "slider-f3"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DS1004 + DR4041 + DR4137",
+      "unofficial_values": {
+        "dimensions_mm.tab_thickness": {
+          "value": 5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f3",
+              "printed": "5"
+            }
+          ]
+        }
+      },
+      "material": "17-4 / 6061",
+      "mass_g": 188,
+      "mass_conditions": "DS1004 × 2 + hardware (2020)",
+      "source_ids": [
+        "slider-f3",
+        "slider-p1",
+        "slider-p2",
+        "slider-p3",
+        "slider-p4"
+      ]
+    },
+    {
+      "id": "pmw-ds1004-dr4009-dr4006",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DS1004 DR4009 DR4006",
+      "model": "DS1004 DR4009 DR4006",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.32,
+        "axle_diameter": 10,
+        "tab_thickness": 5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "qr",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "hanger",
+        "spacing": "fixture"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-p1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-f1",
+          "slider-f2"
+        ],
+        "interfaces.brake_mount": [
+          "slider-p2"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-p2"
+        ],
+        "sku": [
+          "slider-p2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-p1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-p2"
+        ],
+        "interfaces.spacing": [
+          "slider-p1"
+        ],
+        "dimensions_mm.tab_thickness": [
+          "slider-f3"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DS1004 + DR4009 + DR4006",
+      "unofficial_values": {
+        "dimensions_mm.tab_thickness": {
+          "value": 5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f3",
+              "printed": "5"
+            }
+          ]
+        },
+        "dimensions_mm.axle_diameter": {
+          "value": 10,
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "slider-sb1",
+              "printed": "10 mm"
+            }
+          ]
+        }
+      },
+      "material": "17-4 / 6061",
+      "mass_g": 188,
+      "mass_conditions": "DS1004 × 2 + hardware (2020)",
+      "source_ids": [
+        "slider-f1",
+        "slider-f2",
+        "slider-f3",
+        "slider-p1",
+        "slider-p2",
+        "slider-sb1"
+      ]
+    },
+    {
+      "id": "qfb-slider-ss17-geared",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "17-4 geared",
+      "model": "17-4 geared",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.4,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "guide_length": 51.4,
+        "guide_height": 9,
+        "guide_width": 9
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "hanger",
+        "spacing": "fixture",
+        "adapted_rotors": "140 / 160",
+        "insert_material": "6061-T6",
+        "left_insert": "DR-UNI-IS",
+        "right_insert": "DR-WH-1.5"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-q1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-q3"
+        ],
+        "interfaces.brake_mount": [
+          "slider-q3"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-q4"
+        ],
+        "dimensions_mm.travel": [
+          "slider-q1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-q3"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-q4"
+        ],
+        "interfaces.spacing": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_height": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-q1"
+        ],
+        "interfaces.adapted_rotors": [
+          "slider-q3"
+        ],
+        "material": [
+          "slider-q1"
+        ],
+        "mass_g": [
+          "slider-q1"
+        ],
+        "mass_conditions": [
+          "slider-q1"
+        ],
+        "interfaces.insert_material": [
+          "slider-q3",
+          "slider-q4"
+        ],
+        "interfaces.left_insert": [
+          "slider-q3"
+        ],
+        "interfaces.right_insert": [
+          "slider-q4"
+        ]
+      },
+      "material": "17-4",
+      "mass_g": 246,
+      "mass_conditions": "2 × receiver + hardware",
+      "source_ids": [
+        "slider-q1",
+        "slider-q3",
+        "slider-q4"
+      ]
+    },
+    {
+      "id": "qfb-slider-ti-geared",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "6/4 geared",
+      "model": "6/4 geared",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.4,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "guide_length": 51.4,
+        "guide_height": 9,
+        "guide_width": 9
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "hanger",
+        "spacing": "fixture",
+        "adapted_rotors": "140 / 160",
+        "insert_material": "6061-T6",
+        "left_insert": "DR-UNI-IS",
+        "right_insert": "DR-WH-1.5"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-q2"
+        ],
+        "interfaces.axle_standard": [
+          "slider-q3"
+        ],
+        "interfaces.brake_mount": [
+          "slider-q3"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-q4"
+        ],
+        "dimensions_mm.travel": [
+          "slider-q2"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-q3"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-q4"
+        ],
+        "interfaces.spacing": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_height": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-q2"
+        ],
+        "interfaces.adapted_rotors": [
+          "slider-q3"
+        ],
+        "material": [
+          "slider-q2"
+        ],
+        "mass_g": [
+          "slider-q2"
+        ],
+        "mass_conditions": [
+          "slider-q2"
+        ],
+        "interfaces.insert_material": [
+          "slider-q3",
+          "slider-q4"
+        ],
+        "interfaces.left_insert": [
+          "slider-q3"
+        ],
+        "interfaces.right_insert": [
+          "slider-q4"
+        ]
+      },
+      "material": "Ti 6/4",
+      "mass_g": 164,
+      "mass_conditions": "2 × receiver + hardware",
+      "source_ids": [
+        "slider-q2",
+        "slider-q3",
+        "slider-q4"
+      ]
+    },
+    {
+      "id": "alternator-fm-142-ss",
+      "kind": "dropout",
+      "brand": "Salsa",
+      "name": "Alternator Flat Mount 142 ss",
+      "model": "Alternator Flat Mount 142 ss",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 15,
+        "thread_pitch": 1.5,
+        "axle_diameter": 12,
+        "hub_spacing": 142
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "none",
+        "spacing": "fixed"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-a1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-a1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-a1"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-a1",
+          "slider-a2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-a1"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-a1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-a1"
+        ],
+        "dimensions_mm.hub_spacing": [
+          "slider-a2"
+        ],
+        "interfaces.spacing": [
+          "slider-a2"
+        ]
+      },
+      "source_ids": [
+        "slider-a1",
+        "slider-a2"
+      ]
+    },
+    {
+      "id": "pmw-ds1004-dr4041-dr4139",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DS1004 DR4041 DR4139",
+      "model": "DS1004 DR4041 DR4139",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.32,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "rotor_diameter": 160,
+        "tab_thickness": 5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "none",
+        "spacing": "fixture",
+        "fixture_applications": "142 / 148"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-p1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-p1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-p2"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-p2"
+        ],
+        "sku": [
+          "slider-p2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-p1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-p2"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-p1"
+        ],
+        "dimensions_mm.rotor_diameter": [
+          "slider-p2",
+          "slider-p3"
+        ],
+        "interfaces.spacing": [
+          "slider-p1"
+        ],
+        "interfaces.fixture_applications": [
+          "slider-p4"
+        ],
+        "dimensions_mm.tab_thickness": [
+          "slider-f3"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DS1004 + DR4041 + DR4139",
+      "unofficial_values": {
+        "dimensions_mm.tab_thickness": {
+          "value": 5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f3",
+              "printed": "5"
+            }
+          ]
+        }
+      },
+      "material": "17-4 / 6061",
+      "mass_g": 188,
+      "mass_conditions": "DS1004 × 2 + hardware (2020)",
+      "source_ids": [
+        "slider-f3",
+        "slider-p1",
+        "slider-p2",
+        "slider-p3",
+        "slider-p4"
+      ]
+    },
+    {
+      "id": "pmw-ds1004-dr4009-dr4005",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DS1004 DR4009 DR4005",
+      "model": "DS1004 DR4009 DR4005",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.32,
+        "axle_diameter": 10,
+        "tab_thickness": 5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "qr",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "none",
+        "spacing": "fixture"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-p1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-f1",
+          "slider-f2"
+        ],
+        "interfaces.brake_mount": [
+          "slider-p2"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-p2"
+        ],
+        "sku": [
+          "slider-p2"
+        ],
+        "dimensions_mm.travel": [
+          "slider-p1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-p2"
+        ],
+        "interfaces.spacing": [
+          "slider-p1"
+        ],
+        "dimensions_mm.tab_thickness": [
+          "slider-f3"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DS1004 + DR4009 + DR4005",
+      "unofficial_values": {
+        "dimensions_mm.tab_thickness": {
+          "value": 5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f3",
+              "printed": "5"
+            }
+          ]
+        },
+        "dimensions_mm.axle_diameter": {
+          "value": 10,
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "slider-sb1",
+              "printed": "10 mm"
+            }
+          ]
+        }
+      },
+      "material": "17-4 / 6061",
+      "mass_g": 188,
+      "mass_conditions": "DS1004 × 2 + hardware (2020)",
+      "source_ids": [
+        "slider-f1",
+        "slider-f2",
+        "slider-f3",
+        "slider-p1",
+        "slider-p2",
+        "slider-sb1"
+      ]
+    },
+    {
+      "id": "qfb-slider-ss17-ss",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "17-4 ss",
+      "model": "17-4 ss",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.4,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "guide_length": 51.4,
+        "guide_height": 9,
+        "guide_width": 9
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "none",
+        "spacing": "fixture",
+        "adapted_rotors": "140 / 160",
+        "insert_material": "6061-T6",
+        "left_insert": "DR-UNI-IS",
+        "right_insert": "DR-WOH-1.5"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-q1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-q3"
+        ],
+        "interfaces.brake_mount": [
+          "slider-q3"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-q5"
+        ],
+        "dimensions_mm.travel": [
+          "slider-q1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-q3"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-q5"
+        ],
+        "interfaces.spacing": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_height": [
+          "slider-q1"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-q1"
+        ],
+        "interfaces.adapted_rotors": [
+          "slider-q3"
+        ],
+        "material": [
+          "slider-q1"
+        ],
+        "mass_g": [
+          "slider-q1"
+        ],
+        "mass_conditions": [
+          "slider-q1"
+        ],
+        "interfaces.insert_material": [
+          "slider-q3",
+          "slider-q5"
+        ],
+        "interfaces.left_insert": [
+          "slider-q3"
+        ],
+        "interfaces.right_insert": [
+          "slider-q5"
+        ]
+      },
+      "material": "17-4",
+      "mass_g": 246,
+      "mass_conditions": "2 × receiver + hardware",
+      "source_ids": [
+        "slider-q1",
+        "slider-q3",
+        "slider-q5"
+      ]
+    },
+    {
+      "id": "qfb-slider-ti-ss",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "6/4 ss",
+      "model": "6/4 ss",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "travel": 20.4,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "guide_length": 51.4,
+        "guide_height": 9,
+        "guide_width": 9
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "none",
+        "spacing": "fixture",
+        "adapted_rotors": "140 / 160",
+        "insert_material": "6061-T6",
+        "left_insert": "DR-UNI-IS",
+        "right_insert": "DR-WOH-1.5"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-q2"
+        ],
+        "interfaces.axle_standard": [
+          "slider-q3"
+        ],
+        "interfaces.brake_mount": [
+          "slider-q3"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-q5"
+        ],
+        "dimensions_mm.travel": [
+          "slider-q2"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-q3"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-q5"
+        ],
+        "interfaces.spacing": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_height": [
+          "slider-q2"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-q2"
+        ],
+        "interfaces.adapted_rotors": [
+          "slider-q3"
+        ],
+        "material": [
+          "slider-q2"
+        ],
+        "mass_g": [
+          "slider-q2"
+        ],
+        "mass_conditions": [
+          "slider-q2"
+        ],
+        "interfaces.insert_material": [
+          "slider-q3",
+          "slider-q5"
+        ],
+        "interfaces.left_insert": [
+          "slider-q3"
+        ],
+        "interfaces.right_insert": [
+          "slider-q5"
+        ]
+      },
+      "material": "Ti 6/4",
+      "mass_g": 164,
+      "mass_conditions": "2 × receiver + hardware",
+      "source_ids": [
+        "slider-q2",
+        "slider-q3",
+        "slider-q5"
+      ]
+    },
+    {
+      "id": "pmw-ds1005",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DS1005 DR4060 DR4066",
+      "model": "DS1005 DR4060 DR4066",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "axle_diameter": 12,
+        "travel": 16.002,
+        "thread_pitch": 1.5,
+        "rotor_diameter": 140,
+        "tab_thickness": 5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "none",
+        "revision_status": "conflict",
+        "hub_options": "148 / 157 / 177 / 197"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-p1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-p1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-f5"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-f6"
+        ],
+        "interfaces.revision_status": [
+          "slider-p2",
+          "slider-f5"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-p1"
+        ],
+        "dimensions_mm.travel": [
+          "slider-p1"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-f4"
+        ],
+        "interfaces.hub_options": [
+          "slider-f4"
+        ],
+        "dimensions_mm.rotor_diameter": [
+          "slider-f5"
+        ],
+        "dimensions_mm.tab_thickness": [
+          "slider-f7"
+        ],
+        "material": [
+          "slider-f7"
+        ]
+      },
+      "unofficial_values": {
+        "dimensions_mm.thread_pitch": {
+          "value": 1.5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f4",
+              "printed": "1.5"
+            }
+          ]
+        },
+        "dimensions_mm.rotor_diameter": {
+          "value": 140,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f5",
+              "printed": "140"
+            }
+          ]
+        },
+        "dimensions_mm.tab_thickness": {
+          "value": 5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-f7",
+              "printed": "5"
+            }
+          ]
+        }
+      },
+      "material": "17-4",
+      "source_ids": [
+        "slider-f4",
+        "slider-f5",
+        "slider-f6",
+        "slider-f7",
+        "slider-p1",
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "seido-bt-dh-022",
+      "kind": "dropout",
+      "brand": "Seido",
+      "name": "BT-DH-022",
+      "model": "BT-DH-022",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "axle_diameter": 12,
+        "hub_spacing": 142,
+        "thread_pitch": 1.5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "post_mount",
+        "derailleur_mount": "hanger",
+        "insert_family_material": "Al"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-s1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-s1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-s1"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-s2"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-s2"
+        ],
+        "dimensions_mm.hub_spacing": [
+          "slider-s2"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-s2"
+        ],
+        "interfaces.insert_family_material": [
+          "slider-s3"
+        ]
+      },
+      "source_ids": [
+        "slider-s1",
+        "slider-s2",
+        "slider-s3"
+      ]
+    },
+    {
+      "id": "seido-bt-dh-010",
+      "kind": "dropout",
+      "brand": "Seido",
+      "name": "BT-DH-010",
+      "model": "BT-DH-010",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "qr",
+        "brake_mount": "post_mount",
+        "derailleur_mount": "hanger"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-s1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-s1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-s1"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-s4"
+        ]
+      },
+      "source_ids": [
+        "slider-s1",
+        "slider-s4"
+      ]
+    },
+    {
+      "id": "seido-bt-dh-002",
+      "kind": "dropout",
+      "brand": "Seido",
+      "name": "BT-DH-002",
+      "model": "BT-DH-002",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "qr",
+        "brake_mount": "none"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-s1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-s1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-s1"
+        ]
+      },
+      "source_ids": [
+        "slider-s1"
+      ]
+    },
+    {
+      "id": "rd-c25-rd-c97",
+      "kind": "dropout",
+      "brand": "Framebuilder Supply",
+      "name": "RD-C25 RD-C97",
+      "model": "RD-C25 RD-C97",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "guide_length": 62,
+        "guide_width": 9.2,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "none",
+        "insert_material": "Al"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-r2"
+        ],
+        "interfaces.axle_standard": [
+          "slider-r2"
+        ],
+        "interfaces.brake_mount": [
+          "slider-r2"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-r2"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-r1"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-r1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-r2"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-r2"
+        ],
+        "material": [
+          "slider-r1"
+        ],
+        "interfaces.insert_material": [
+          "slider-r2"
+        ],
+        "mass_g": [
+          "slider-r1"
+        ],
+        "mass_conditions": [
+          "slider-r1"
+        ]
+      },
+      "unofficial_values": {
+        "dimensions_mm.guide_length": {
+          "value": 62,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r1",
+              "printed": "62"
+            }
+          ]
+        },
+        "dimensions_mm.guide_width": {
+          "value": 9.2,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r1",
+              "printed": "9.2"
+            }
+          ]
+        },
+        "dimensions_mm.axle_diameter": {
+          "value": 12,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r2",
+              "printed": "12"
+            }
+          ]
+        },
+        "dimensions_mm.thread_pitch": {
+          "value": 1.5,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r2",
+              "printed": "1.5"
+            }
+          ]
+        }
+      },
+      "material": "steel",
+      "mass_g": 267,
+      "mass_conditions": "2 × RD-C25",
+      "source_ids": [
+        "slider-r1",
+        "slider-r2"
+      ]
+    },
+    {
+      "id": "rd-c25-rd-c152",
+      "kind": "dropout",
+      "brand": "Framebuilder Supply",
+      "name": "RD-C25 RD-C152",
+      "model": "RD-C25 RD-C152",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "guide_length": 62,
+        "guide_width": 9.2
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount",
+        "derailleur_mount": "udh",
+        "insert_material": "Al"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-r3"
+        ],
+        "interfaces.axle_standard": [
+          "slider-r3"
+        ],
+        "interfaces.brake_mount": [
+          "slider-r3"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-r3"
+        ],
+        "dimensions_mm.guide_length": [
+          "slider-r1"
+        ],
+        "dimensions_mm.guide_width": [
+          "slider-r1"
+        ],
+        "material": [
+          "slider-r1"
+        ],
+        "interfaces.insert_material": [
+          "slider-r3"
+        ],
+        "mass_g": [
+          "slider-r1"
+        ],
+        "mass_conditions": [
+          "slider-r1"
+        ]
+      },
+      "unofficial_values": {
+        "dimensions_mm.guide_length": {
+          "value": 62,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r1",
+              "printed": "62"
+            }
+          ]
+        },
+        "dimensions_mm.guide_width": {
+          "value": 9.2,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "slider-r1",
+              "printed": "9.2"
+            }
+          ]
+        }
+      },
+      "material": "steel",
+      "mass_g": 267,
+      "mass_conditions": "2 × RD-C25",
+      "source_ids": [
+        "slider-r1",
+        "slider-r3"
+      ]
+    },
+    {
+      "id": "ird-94851",
+      "kind": "dropout",
+      "brand": "Interloc Racing",
+      "name": "94851",
+      "model": "94851",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 135
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "qr",
+        "brake_mount": "is_mount",
+        "derailleur_mount": "hanger"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-i1"
+        ],
+        "interfaces.axle_standard": [
+          "slider-i1"
+        ],
+        "interfaces.brake_mount": [
+          "slider-i1"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-i1"
+        ],
+        "dimensions_mm.hub_spacing": [
+          "slider-i1"
+        ],
+        "material": [
+          "slider-i1"
+        ]
+      },
+      "material": "Al",
+      "source_ids": [
+        "slider-i1"
+      ]
+    },
+    {
+      "id": "ird-ls-sp-012",
+      "kind": "dropout",
+      "brand": "Interloc Racing",
+      "name": "LS-SP-012 + 94849",
+      "model": "LS-SP-012 + 94849",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "hub_spacing": 142,
+        "axle_diameter": 12,
+        "thread_pitch": 1.5,
+        "rotor_diameter": 140,
+        "adapted_rotor_diameter": 160
+      },
+      "interfaces": {
+        "motion": "horizontal",
+        "axle_standard": "ta",
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-i2"
+        ],
+        "interfaces.axle_standard": [
+          "slider-i2"
+        ],
+        "interfaces.brake_mount": [
+          "slider-i2"
+        ],
+        "dimensions_mm.hub_spacing": [
+          "slider-i2"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "slider-i2"
+        ],
+        "dimensions_mm.thread_pitch": [
+          "slider-i3"
+        ],
+        "dimensions_mm.rotor_diameter": [
+          "slider-i2"
+        ],
+        "dimensions_mm.adapted_rotor_diameter": [
+          "slider-i2"
+        ]
+      },
+      "source_ids": [
+        "slider-i2",
+        "slider-i3"
+      ]
+    },
+    {
+      "id": "ird-94850",
+      "kind": "dropout",
+      "brand": "Interloc Racing",
+      "name": "94850",
+      "model": "94850",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "motion": "horizontal",
+        "derailleur_mount": "hanger"
+      },
+      "field_sources": {
+        "interfaces.motion": [
+          "slider-i4"
+        ],
+        "interfaces.derailleur_mount": [
+          "slider-i4"
+        ],
+        "material": [
+          "slider-i4"
+        ]
+      },
+      "material": "stainless steel / Al 7075-T6",
+      "source_ids": [
+        "slider-i4"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4041",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4041",
+      "model": "DR4041",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4041",
+      "mass_g": 55,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4009",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4009",
+      "model": "DR4009",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4009",
+      "mass_g": 57,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4013",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4013",
+      "model": "DR4013",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4013",
+      "mass_g": 32,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4137",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4137",
+      "model": "DR4137",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4137",
+      "mass_g": 44,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4139",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4139",
+      "model": "DR4139",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4139",
+      "mass_g": 41,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4006",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4006",
+      "model": "DR4006",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4006",
+      "mass_g": 39,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr4005",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "DR4005",
+      "model": "DR4005",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-p2"
+        ],
+        "mass_g": [
+          "slider-p2"
+        ],
+        "mass_conditions": [
+          "slider-p2"
+        ],
+        "material": [
+          "slider-p2"
+        ],
+        "interfaces.component": [
+          "slider-p2"
+        ]
+      },
+      "sku": "DR4005",
+      "mass_g": 32,
+      "mass_conditions": "1 × insert (2020)",
+      "material": "6061",
+      "source_ids": [
+        "slider-p2"
+      ]
+    },
+    {
+      "id": "slider-insert-dr-uni-is",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "DR-UNI-IS",
+      "model": "DR-UNI-IS",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-q3"
+        ],
+        "mass_g": [
+          "slider-q3"
+        ],
+        "mass_conditions": [
+          "slider-q3"
+        ],
+        "material": [
+          "slider-q3"
+        ],
+        "interfaces.component": [
+          "slider-q3"
+        ]
+      },
+      "sku": "DR-UNI-IS",
+      "mass_g": 56,
+      "mass_conditions": "1 × insert",
+      "material": "6061-T6",
+      "source_ids": [
+        "slider-q3"
+      ]
+    },
+    {
+      "id": "slider-insert-dr-wh-1-5",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "DR-WH-1.5",
+      "model": "DR-WH-1.5",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-q4"
+        ],
+        "mass_g": [
+          "slider-q4"
+        ],
+        "mass_conditions": [
+          "slider-q4"
+        ],
+        "material": [
+          "slider-q4"
+        ],
+        "interfaces.component": [
+          "slider-q4"
+        ]
+      },
+      "sku": "DR-WH-1.5",
+      "mass_g": 44,
+      "mass_conditions": "1 × insert",
+      "material": "6061-T6",
+      "source_ids": [
+        "slider-q4"
+      ]
+    },
+    {
+      "id": "slider-insert-dr-woh-1-5",
+      "kind": "dropout",
+      "brand": "Q’s Frame Bits",
+      "name": "DR-WOH-1.5",
+      "model": "DR-WOH-1.5",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-q5"
+        ],
+        "mass_g": [
+          "slider-q5"
+        ],
+        "mass_conditions": [
+          "slider-q5"
+        ],
+        "material": [
+          "slider-q5"
+        ],
+        "interfaces.component": [
+          "slider-q5"
+        ]
+      },
+      "sku": "DR-WOH-1.5",
+      "mass_g": 37,
+      "mass_conditions": "1 × insert",
+      "material": "6061-T6",
+      "source_ids": [
+        "slider-q5"
+      ]
+    },
+    {
+      "id": "slider-insert-rd-c97",
+      "kind": "dropout",
+      "brand": "Framebuilder Supply",
+      "name": "RD-C97",
+      "model": "RD-C97",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-r2"
+        ],
+        "mass_g": [
+          "slider-r2"
+        ],
+        "mass_conditions": [
+          "slider-r2"
+        ],
+        "material": [
+          "slider-r2"
+        ],
+        "interfaces.component": [
+          "slider-r2"
+        ]
+      },
+      "sku": "RD-C97",
+      "mass_g": 107,
+      "mass_conditions": "2 × insert + bolts",
+      "material": "Al",
+      "source_ids": [
+        "slider-r2"
+      ]
+    },
+    {
+      "id": "slider-insert-rd-c152",
+      "kind": "dropout",
+      "brand": "Framebuilder Supply",
+      "name": "RD-C152",
+      "model": "RD-C152",
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {},
+      "interfaces": {
+        "component": "insert"
+      },
+      "field_sources": {
+        "sku": [
+          "slider-r3"
+        ],
+        "mass_g": [
+          "slider-r3"
+        ],
+        "mass_conditions": [
+          "slider-r3"
+        ],
+        "material": [
+          "slider-r3"
+        ],
+        "interfaces.component": [
+          "slider-r3"
+        ]
+      },
+      "sku": "RD-C152",
+      "mass_g": 148,
+      "mass_conditions": "2 × insert + bolts",
+      "material": "Al",
+      "source_ids": [
+        "slider-r3"
+      ]
+    }
+  ]
+}

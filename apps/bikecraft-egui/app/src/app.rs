@@ -181,6 +181,8 @@ pub struct ParamPanel {
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
+    /// Return from the dimension row to the slider badge that opened it.
+    pub slider_badge: Option<egui::Id>,
     /// Selector values of a [`crate::forms`] panel (which tube, which side).
     pub sel: std::collections::BTreeMap<String, String>,
     /// The suspension kinematics window's draft (K1), when [`KINEMATICS`] is open.
@@ -714,7 +716,11 @@ impl BikeCraftApp {
             }
             // The panel's view: Parts → My parts with `view=mine`.
             if let Some(view) = env("view") {
-                app.form_select("view", view);
+                if cmd == "from_catalog" && view == "rear_dropout" {
+                    app.form_select("slot", view);
+                } else {
+                    app.form_select("view", view);
+                }
             }
         }
         app.sync_style(ctx);
@@ -1412,7 +1418,13 @@ impl BikeCraftApp {
         self.cancel_pick();
         // The highlight belongs to the panel that set it (the stays panels set it again).
         self.doc_mut().selected = None;
-        self.doc_mut().panel = Some(ParamPanel::new(cmd, None, self.workspace));
+        let mut panel = ParamPanel::new(cmd, None, self.workspace);
+        if cmd == "rear_triangle" {
+            if let Some(base) = self.doc().drawing.scene["metrics"]["wheelbase_mm"].as_f64() {
+                panel.sel.insert("slide.opening".into(), base.to_string());
+            }
+        }
+        self.doc_mut().panel = Some(panel);
         self.reset_draft();
         self.set_params_collapsed(false);
     }
@@ -1711,24 +1723,33 @@ impl BikeCraftApp {
             self.reset_draft();
             return true;
         }
+        if let Some((index, field)) = form.fields.iter().enumerate().find(|(_, f)| f.key == "slider_position_mm" && f.error.is_some()) {
+            if let Some(p) = self.panel_mut() {
+                p.focus = Some(index);
+                p.error.clone_from(&field.error);
+            }
+            return false;
+        }
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
-                if matches!(
-                    cmd,
-                    "stem"
-                        | "handlebar"
-                        | "routing"
-                        | "saddle"
-                        | "seatpost"
-                        | "wheels"
-                        | "chainrings"
-                        | "cranks"
-                        | "chain"
-                        | "pedals"
-                        | "profile"
-                        | "posture"
-                        | "shoes"
-                ) {
+                if (cmd == "rear_triangle" && form.field("slide.state").is_some())
+                    || matches!(
+                        cmd,
+                        "stem"
+                            | "handlebar"
+                            | "routing"
+                            | "saddle"
+                            | "seatpost"
+                            | "wheels"
+                            | "chainrings"
+                            | "cranks"
+                            | "chain"
+                            | "pedals"
+                            | "profile"
+                            | "posture"
+                            | "shoes"
+                    )
+                {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
                     self.commit(next, cmd, &detail);
@@ -1804,7 +1825,7 @@ impl BikeCraftApp {
             p.sel.insert(key.to_owned(), value);
         }
         // A supplier only filters the list: the other tube's pick stays.
-        if key.ends_with(".supplier") {
+        if key.ends_with(".supplier") || key.starts_with("slide.") {
             self.refresh_draft();
         } else {
             self.reset_draft();
@@ -1919,21 +1940,23 @@ impl BikeCraftApp {
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if matches!(
-                    cmd,
-                    "stem"
-                        | "handlebar"
-                        | "routing"
-                        | "saddle"
-                        | "seatpost"
-                        | "chainrings"
-                        | "cranks"
-                        | "chain"
-                        | "pedals"
-                        | "profile"
-                        | "posture"
-                        | "shoes"
-                ) {
+                if key.starts_with("slide.")
+                    || matches!(
+                        cmd,
+                        "stem"
+                            | "handlebar"
+                            | "routing"
+                            | "saddle"
+                            | "seatpost"
+                            | "chainrings"
+                            | "cranks"
+                            | "chain"
+                            | "pedals"
+                            | "profile"
+                            | "posture"
+                            | "shoes"
+                    )
+                {
                     if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);
                     }
@@ -2780,6 +2803,9 @@ impl BikeCraftApp {
                 if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
+                } else if let Some(badge) = self.panel_mut().and_then(|p| p.slider_badge.take()) {
+                    ctx.memory_mut(|m| m.request_focus(badge));
+                    ctx.request_repaint();
                 } else if self.panel_shown() && crate::workspace::card_owns_escape(self, ctx) {
                     self.dismiss_panel();
                 } else if typing {

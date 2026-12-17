@@ -369,6 +369,67 @@ impl Assembly {
         Ok(assembly)
     }
 
+    fn slider(&self) -> Option<&Value> {
+        self.component_presets
+            .get("rear_dropout")
+            .filter(|binding| crate::component_catalog::is_snapshot(binding))
+    }
+
+    /// Check the saved interface on every assembly edit, including later wheel,
+    /// brake and drivetrain changes. The rear wheel defines weld-on spacing.
+    fn validate_slider(&self, binding: &Value, spec: &FrameSpec) -> CoreResult<()> {
+        crate::parts::validate_slider(binding)?;
+        let parameters = &binding["parameters"];
+        let interfaces = &binding["interfaces"];
+        let d = &spec
+            .rear_triangle
+            .as_ref()
+            .ok_or_else(|| {
+                CoreError::geometry("Configure a rear triangle for the sliding dropout")
+            })?
+            .dropouts;
+        if d.mode != "slider"
+            || d.hub_seat_diameter_mm.is_some()
+            || !d.hoods.is_empty()
+            || parameters["slider_min_mm"].as_f64() != Some(d.slider_min_mm)
+            || parameters["slider_max_mm"].as_f64() != Some(d.slider_max_mm)
+            || parameters["axle_diameter_mm"].as_f64() != Some(d.axle_diameter_mm)
+        {
+            return Err(CoreError::geometry(
+                "Convert the sliding dropout to custom before changing the interface or limits",
+            ));
+        }
+        let hub = &self.wheels.rear;
+        if d.axle_diameter_mm != hub.axle_diameter_mm {
+            return Err(CoreError::geometry(format!(
+                "Choose a rear wheel with a {} mm axle for this slider (current {} mm)",
+                d.axle_diameter_mm, hub.axle_diameter_mm
+            )));
+        }
+        if interfaces["spacing"] == "fixed"
+            && parameters["hub_old_mm"].as_f64() != Some(hub.hub_old_mm)
+        {
+            return Err(CoreError::geometry(format!(
+                "Choose a rear wheel with {} mm OLD for this slider (current {} mm)",
+                parameters["hub_old_mm"], hub.hub_old_mm
+            )));
+        }
+        if interfaces["derailleur_mount"] == "none"
+            && self
+                .drivetrain
+                .as_ref()
+                .is_some_and(Drivetrain::has_rear_derailleur)
+        {
+            return Err(CoreError::geometry(
+                "Choose a slider with a hanger or remove the rear derailleur",
+            ));
+        }
+        if let Some(brakes) = &self.brakes {
+            brakes.validate_slider(binding)?;
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> CoreResult<()> {
         if self.frame["special_frame"].is_object() {
             return Err(CoreError::geometry(
@@ -444,6 +505,9 @@ impl Assembly {
             brakes.validate_hubs(self.wheels.front.hub_old_mm, self.wheels.rear.hub_old_mm)?;
         }
         let spec = frame_spec(&self.frame["geometry"])?;
+        if let Some(binding) = self.slider() {
+            self.validate_slider(binding, &spec)?;
+        }
         if self.wheels.rear.hub_old_mm != spec.rear_old {
             return Err(CoreError::validation(
                 "Rear hub OLD differs from the frame rear OLD",
@@ -497,7 +561,8 @@ pub fn normalize(document: &Value) -> CoreResult<Value> {
     Ok(json!(Assembly::parse(document)?))
 }
 
-pub(crate) fn promote_document(document: &Value) -> CoreResult<Value> {
+/// Prepare a frame with its default wheels for an explicit component proposal.
+pub fn promote_document(document: &Value) -> CoreResult<Value> {
     let assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
     } else {
@@ -741,6 +806,19 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         "contacts_xz_mm".into(),
         json!({"front": [front_contact[0], front_ground], "rear": [rear_contact[0], 0.]}),
     );
+    if let Some(binding) = assembly.slider() {
+        let d = &mut geometry["rear_triangle"]["dropouts"];
+        d["binding"] = binding.clone();
+        let mut evidence = json!({
+            "plate_length_mm": "assumed", "plate_height_mm": "assumed", "plate_thickness_mm": "assumed",
+            "left_reference_y_mm": "assumed", "drive_reference_y_mm": "assumed",
+            "brake_placement": "schematic", "hanger_placement": "schematic",
+            "old_mm": "rear_wheel", "slider_position_mm": "declared",
+            "slider_min_mm": "derived", "slider_max_mm": "derived",
+        });
+        evidence["field_sources"] = binding["field_sources"].clone();
+        d["evidence"] = evidence;
+    }
     let rear_wheel = assembly.wheels.rear.resolve("rear", rear_axle);
     let drivetrain = if let Some(d) = &assembly.drivetrain {
         ground["pedal_axle_height_mm"] =
@@ -1198,6 +1276,7 @@ fn apply_assembly_changes(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    let bound_slider = assembly.slider().is_some();
     let original_constraints = assembly.frame["constraints"].clone();
     let wheel_changes = optional_edits(payload, "wheel_changes")?;
     let front_end_changes = optional_edits(payload, "front_end_changes")?;
@@ -1351,6 +1430,7 @@ fn apply_assembly_changes(
         old_front.as_ref().zip(assembly.front_end.as_ref()),
         saddle_references,
         assembly.seating.as_mut(),
+        bound_slider,
     )?;
     // Preserve the standalone frame values and evidence even when its mounted tires change.
     for field in WHEEL_DRIVEN {
@@ -1456,6 +1536,7 @@ fn apply_assembly_changes(
                         assembly.front_end.as_ref().zip(assembly.front_end.as_ref()),
                         None,
                         None,
+                        bound_slider,
                     )?;
                     adjusted["constraints"] = desired_constraints;
                     for field in WHEEL_DRIVEN {
@@ -1494,6 +1575,131 @@ fn apply_assembly_changes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn mounted_slider(id: &str) -> (Value, Resources) {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let res = Resources::from_catalog(&catalog).unwrap();
+        let mut frame = projects::new("gravel", None, &res).unwrap();
+        let spec = frame_spec(&frame["geometry"]).unwrap();
+        let mut rear = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear["bridges"] = json!({"seat_bridge": {
+            "axle_to_center_xz_mm":290., "diameter_mm":14., "wall_mm":1.
+        }});
+        frame["geometry"]["rear_triangle"] = rear;
+        let mut doc = promote_document(&frame).unwrap();
+        let shard = crate::parts::slider_catalog();
+        let rows = shard["components"].as_array().unwrap();
+        let row = rows.iter().find(|r| r["id"] == id).unwrap();
+        let sources = shard["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| (s["id"].as_str().unwrap(), s))
+            .collect();
+        let snapshot = crate::parts::reference_snapshots(row, &sources).remove(0);
+        doc["wheels"]["rear"]["axle_diameter_mm"] =
+            snapshot["parameters"]["axle_diameter_mm"].clone();
+        let mut result =
+            crate::component_catalog::apply(&doc, "rear_dropout", &snapshot, &Value::Null, &res)
+                .unwrap();
+        (result["document"].take(), res)
+    }
+
+    fn slide(doc: &Value, position: f64, res: &Resources) -> CoreResult<Value> {
+        let mut rear = doc["frame"]["geometry"]["rear_triangle"].clone();
+        rear["dropouts"]["slider_position_mm"] = json!(position);
+        apply_geometry(doc, &json!({"changes":{"rear_triangle":rear}}), res)
+    }
+
+    #[test]
+    fn bound_slider_moves_wheel_and_insert_with_stationary_stays_and_bridge() {
+        let (doc, res) = mounted_slider("alternator-fm-142-ss");
+        let doc = add_brakes(&doc, &json!({}), &res).unwrap();
+        let before = solve(&doc, &res).unwrap();
+        let moved = slide(&doc, 7.5, &res).unwrap();
+        let after = solve(&moved, &res).unwrap();
+        let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-7, "{a} vs {b}");
+        let at = |v: &Value, path: &str| v.pointer(path).unwrap().as_f64().unwrap();
+        for path in [
+            "/geometry/rear_triangle/dropouts/carrier_origin_mm/0",
+            "/geometry/rear_triangle/bridges/seat_bridge/center_mm/0",
+            "/geometry/rear_triangle/stays/chain_drive/end_mm/0",
+            "/geometry/rear_triangle/stays/seat_left/end_mm/0",
+        ] {
+            close(at(&before, path), at(&after, path));
+        }
+        for path in [
+            "/geometry/points/rear_axle/0",
+            "/brakes/sides/rear/rotor_center_mm/0",
+            "/brakes/sides/rear/host_center_mm/0",
+        ] {
+            close(at(&before, path) - 7.5, at(&after, path));
+        }
+        close(
+            at(&before, "/ground/wheelbase_mm") + 7.5,
+            at(&after, "/ground/wheelbase_mm"),
+        );
+        let brake = &after["brakes"]["sides"]["rear"];
+        assert_eq!(brake["mount_host"], "slider_insert_left");
+        assert_eq!(brake["mount_axis"], json!([1., 0., 0.]));
+        assert!(brake.get("bolt_centers_mm").is_none());
+        assert!(brake.get("mount_center_mm").is_none());
+        assert_eq!(
+            before["brakes"]["sides"]["front"],
+            after["brakes"]["sides"]["front"]
+        );
+
+        let redesigned =
+            apply_geometry(&moved, &json!({"changes":{"chainstay":450.}}), &res).unwrap();
+        assert_eq!(
+            redesigned["frame"]["geometry"]["rear_triangle"]["bridges"]["seat_bridge"]
+                ["locked_slider_reference_mm"],
+            7.5
+        );
+        let back = slide(&redesigned, -7.5, &res).unwrap();
+        let bridge = "/geometry/rear_triangle/bridges/seat_bridge/center_mm/0";
+        close(
+            at(&solve(&redesigned, &res).unwrap(), bridge),
+            at(&solve(&back, &res).unwrap(), bridge),
+        );
+    }
+
+    #[test]
+    fn bound_slider_refuses_conflicting_equipment_and_locks() {
+        let (mut doc, res) = mounted_slider("alternator-fm-142-ss");
+        assert!(add_drivetrain(&doc, &json!({"rear_derailleur":{}}), &res).is_err());
+        assert!(add_brakes(&doc, &json!({"rear":{"mount_family":"post_mount"}}), &res).is_err());
+        assert!(apply_geometry(
+            &doc,
+            &json!({"wheel_changes":{"rear":{"axle_diameter_mm":10.}}}),
+            &res
+        )
+        .is_err());
+        assert!(slide(&doc, 7.51, &res).is_err());
+        doc["frame"]["constraints"]["frame_locked"] = json!(true);
+        let locked = slide(&doc, 3., &res).unwrap();
+        assert_eq!(locked["frame"]["constraints"]["frame_locked"], true);
+        doc["frame"]["constraints"]["locked_fields"] = json!(["chainstay"]);
+        assert!(slide(&doc, 3., &res).is_err());
+    }
+
+    #[test]
+    fn qr_slider_preserves_fractional_limits_and_fixture_spacing() {
+        let (doc, res) = mounted_slider("pmw-ds1004-dr4009-dr4006");
+        let moved = slide(&doc, 10.16, &res).unwrap();
+        let loaded =
+            normalize(&serde_json::from_slice(&serde_json::to_vec(&moved).unwrap()).unwrap())
+                .unwrap();
+        let back = slide(&loaded, -10.16, &res).unwrap();
+        let solved = solve(&back, &res).unwrap();
+        let d = &solved["geometry"]["rear_triangle"]["dropouts"];
+        assert_eq!(d["slider_position_mm"], -10.16);
+        assert_eq!(d["slider_max_mm"], 10.16);
+        assert_eq!(d["old_mm"], doc["wheels"]["rear"]["hub_old_mm"]);
+        assert_eq!(d["binding"]["interfaces"]["axle_standard"], "qr");
+        assert_eq!(d["evidence"]["plate_length_mm"], "assumed");
+    }
 
     #[test]
     fn assembly_aliases_and_legacy_numeric_fields_normalize_canonically() {

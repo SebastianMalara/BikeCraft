@@ -1041,6 +1041,27 @@ fn rear_projection(
             String::new()
         };
         write!(markup, "<g data-rear-part=\"{role}\"{rotation}>").unwrap();
+        if d["binding"]["interfaces"]["motion"] == "horizontal" {
+            let (key, copy) = drawing_copy(
+                style,
+                [
+                    "D corsa asse · K ruota · G–I, L–M ipotesi",
+                    "D axle travel · K wheel · G–I, L–M assumed",
+                    "D Achsweg · K Rad · G–I, L–M angenommen",
+                    "D recorrido eje · K rueda · G–I, L–M supuestos",
+                    "D course axe · K roue · G–I, L–M supposés",
+                    "D curso do eixo · K roda · G–I, L–M estimados",
+                ],
+                "text",
+            );
+            let axle =
+                if d["binding"]["unofficial_values"]["dimensions_mm.axle_diameter"].is_object() {
+                    "secondary"
+                } else {
+                    "maker"
+                };
+            write!(markup, r#"<title{copy}>{key}</title><desc data-slider-seat="{axle}">D {} · J {} ({axle})</desc>"#, draw_length(style, n(&d["slider_max_mm"])-n(&d["slider_min_mm"])),draw_length(style,2.*radius)).unwrap();
+        }
         let surface = if style.technical {
             TUBE_OUTLINE.to_owned()
         } else {
