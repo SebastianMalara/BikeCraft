@@ -58,6 +58,10 @@ pub(crate) struct Slot<'a> {
     /// the frame: its caption then says so (`diagram.<id>.frame`).
     pub framed: bool,
     pub enabled: bool,
+    /// True when any form row mapped to this slot holds focus (supports reused letters).
+    pub focused: bool,
+    /// True when the pointer is over any form row mapped to this slot.
+    pub hovered: bool,
 }
 
 /// How a diagram is drawn.
@@ -87,6 +91,7 @@ pub(crate) struct Spec<'a> {
 }
 
 /// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
+/// Beam study rows reuse letters across members, plates and connections.
 pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
     if id == "cable_route" {
         if key.ends_with(".x") {
@@ -102,6 +107,23 @@ pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
             return "route_channel";
         }
         return key;
+    }
+    if id.starts_with("beam") {
+        return match key {
+            "beam.head" => "beam_head",
+            "beam.bb" => "beam_bb",
+            "beam.od" => "beam_tube_od",
+            "beam.wall" => "beam_tube_wall",
+            "beam.seat" => "beam_seat",
+            "beam.axle" => "beam_rear_datum",
+            "beam.axle_od" => "beam_axle_od",
+            "beam.axle_len" => "beam_axle_len",
+            _ if key.starts_with("beam.member.") && key.ends_with(".od") => "beam_tube_od",
+            _ if key.starts_with("beam.member.") && key.ends_with(".wall") => "beam_tube_wall",
+            _ if key.starts_with("beam.plate.") => "beam_plates",
+            _ if key.starts_with("beam.conn.") => "beam_connections",
+            _ => key,
+        };
     }
     match key.strip_prefix("rec.").unwrap_or(key) {
         "dimensions_mm.axle_to_crown" if id == "own_fork_axial" => "axial_span",

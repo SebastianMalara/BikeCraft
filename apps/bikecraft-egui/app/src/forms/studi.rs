@@ -154,88 +154,198 @@ fn beam_number(lang: crate::i18n::Lang, v: &Value) -> String {
     }
 }
 
+/// Proven structural blockers consistent with `beam.rs` and `assembly::normalize`.
+/// Does not claim readiness before core validation runs.
+fn beam_blocker(doc: &Value) -> Option<&'static str> {
+    if doc.get("assembly_version").is_none() {
+        return Some("study.beamNeedAssembly");
+    }
+    if doc["seating"]["independent_fit_datum"].is_null() {
+        return Some("study.beamNeedSaddle");
+    }
+    const MOUNTED: [&str; 12] = [
+        "front_end",
+        "drivetrain",
+        "rider",
+        "brakes",
+        "mass_properties",
+        "cargo",
+        "cables",
+        "rack",
+        "pump",
+        "fenders",
+        "accessories",
+        "component_presets",
+    ];
+    if MOUNTED.iter().any(|field| {
+        let value = &doc[*field];
+        !value.is_null() && !value.as_object().is_some_and(Map::is_empty) && !value.as_array().is_some_and(Vec::is_empty)
+    }) {
+        return Some("study.beamNoMounted");
+    }
+    let topo = &engine::geometry(doc)["topology"];
+    if topo["omit_top_tube"] != true || topo["omit_down_tube"] != true || !topo["extra_tubes"].as_array().is_some_and(|a| a.len() >= 2) {
+        return Some("study.beamNeedTopology");
+    }
+    None
+}
+
+/// Map core beam errors to localized text, with a localized fallback for unfamiliar errors.
+fn beam_create_error(lang: crate::i18n::Lang, error: &str) -> String {
+    let key = if error.contains("reference assembly") {
+        "study.beamNeedAssembly"
+    } else if error.contains("independent saddle reference") {
+        "study.beamNeedSaddle"
+    } else if error.contains("mounted components") {
+        "study.beamNoMounted"
+    } else if error.contains("omitted standard") {
+        "study.beamNeedTopology"
+    } else if error.contains("nominal path") {
+        "study.beamNeedPath"
+    } else {
+        "study.beamCreateFailed"
+    };
+    lang.t(key).to_owned()
+}
+
 fn beam(ctx: &Ctx) -> Form {
-    let mut form = Form { window: true, ..Form::default() };
     let lang = ctx.lang;
-    form.notes.push(ctx.t("beam.help"));
-    form.push(Field::new(BEAM_OPEN, ctx.t("beam.open"), Kind::Button, ""));
-    form.push(Field::new(BEAM_CREATE, ctx.t("study.beamCreate"), Kind::Button, ""));
     let held = |key: &str| ctx.sel.get(key).and_then(|s| serde_json::from_str::<Value>(s).ok());
-    let (Some(study), Some(beam)) = (held(BEAM_STUDY), held(BEAM_RESULT)) else { return form };
+    let loaded = held(BEAM_STUDY).zip(held(BEAM_RESULT));
+    let rear = loaded.as_ref().and_then(|(_, b)| b["rear_support"].is_object().then_some(&b["rear_support"]));
+    let mut form =
+        Form { window: true, read_only: true, diagram: Some(if rear.is_some() { "beam-rear" } else { "beam" }), ..Form::default() };
+    let blocker = beam_blocker(&ctx.app.doc().document);
+    form.push(Field::new(BEAM_OPEN, ctx.t("beam.open"), Kind::Button, ""));
+    form.push(
+        Field::new(BEAM_CREATE, ctx.t("study.beamCreate"), Kind::Button, "")
+            .enabled(blocker.is_none())
+            .hint(ctx.t(blocker.unwrap_or("beam.help"))),
+    );
+    let Some((study, beam)) = loaded.as_ref() else {
+        form.heading(&ctx.t("study.beamExampleHeading"));
+        for (letter, key, label, value) in [
+            ('A', "beam.head", "beam.head", "study.beamBody"),
+            ('B', "beam.bb", "beam.bb", "study.beamOrigin"),
+            ('C', "beam.od", "study.beamOd", "study.beamSectionValue"),
+            ('D', "beam.wall", "study.beamWall", "study.beamSectionValue"),
+            ('E', "beam.seat", "study.beamSeat", "study.beamDatumOnly"),
+            ('F', "beam.axle", "beam.axle", "study.beamOffsetsValue"),
+        ] {
+            form.push(Field::new(key, ctx.t(label), Kind::Info, ctx.t(value)).letter(letter));
+        }
+        return form;
+    };
     let name = study["reference_assembly"]["frame"]["geometry"]["name"].as_str().unwrap_or("");
+    form.heading(&ctx.t("study.beamLoadedHeading"));
     form.info("beam.status", &ctx.t("study.state"), lang.f("beam.loaded", &[("name", name)]));
-    let rear = beam["rear_support"].is_object().then_some(&beam["rear_support"]);
-    form.notes.push(ctx.t(if rear.is_some() { "beam.rearScope" } else { "beam.scope" }));
-    // The modeled bodies, named as beam-study.js render() names them.
+    form.heading(&ctx.t("beam.inventory"));
     let members = beam["members"].as_array().cloned().unwrap_or_default();
-    let rows = beam["modeled_bodies"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(|id| {
-            let text = match id {
-                "Head_tube_PROXY" => ctx.t("beam.head"),
-                "BB_shell_PROXY" => ctx.t("beam.bb"),
-                "rear_dropout_left" => ctx.t("beam.rearPlateLeft"),
-                "rear_dropout_drive" => ctx.t("beam.rearPlateDrive"),
-                "beam_rear_axle" => {
-                    let axle = rear.map_or(&Value::Null, |r| &r["axle"]);
-                    lang.f(
-                        "beam.rearAxleBody",
-                        &[("diameter", &beam_number(lang, &axle["diameter_mm"])), ("length", &beam_number(lang, &axle["length_mm"]))],
+    for id in beam["modeled_bodies"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        match id {
+            "Head_tube_PROXY" => form.push(Field::new("beam.head", ctx.t("beam.head"), Kind::Info, ctx.t("study.beamBody")).letter('A')),
+            "BB_shell_PROXY" => form.push(Field::new("beam.bb", ctx.t("beam.bb"), Kind::Info, ctx.t("study.beamOrigin")).letter('B')),
+            "rear_dropout_left" => {
+                form.push(Field::new("beam.plate.left", ctx.t("beam.rearPlateLeft"), Kind::Info, ctx.t("study.beamSideLeft")).letter('G'));
+            }
+            "rear_dropout_drive" => {
+                form.push(
+                    Field::new("beam.plate.drive", ctx.t("beam.rearPlateDrive"), Kind::Info, ctx.t("study.beamSideDrive")).letter('G'),
+                );
+            }
+            "beam_rear_axle" => {
+                let axle = rear.map_or(&Value::Null, |r| &r["axle"]);
+                form.push(
+                    Field::new(
+                        "beam.axle_od",
+                        ctx.t("study.beamAxleOd"),
+                        Kind::Info,
+                        format!("{} mm", beam_number(lang, &axle["diameter_mm"])),
                     )
-                }
-                _ => members
+                    .letter('H'),
+                );
+                form.push(
+                    Field::new(
+                        "beam.axle_len",
+                        ctx.t("study.beamAxleLen"),
+                        Kind::Info,
+                        format!("{} mm", beam_number(lang, &axle["length_mm"])),
+                    )
+                    .letter('I'),
+                );
+            }
+            _ => {
+                if let Some((idx, m)) = members
                     .iter()
-                    .find(|m| m["id"].as_str().is_some_and(|m| format!("extra_tube_{}", m.replace('-', "_")) == id))
-                    .map_or_else(
-                        || id.to_owned(),
-                        |m| {
-                            lang.f(
-                                "beam.member",
-                                &[
-                                    ("id", m["id"].as_str().unwrap_or("")),
-                                    ("diameter", &beam_number(lang, &m["diameter_mm"])),
-                                    ("wall", &beam_number(lang, &m["wall_mm"])),
-                                ],
-                            )
-                        },
-                    ),
-            };
-            vec![text]
-        })
-        .collect();
-    form.push(Field::new("beam.bodies", ctx.t("beam.inventory"), Kind::Table { columns: vec![ctx.t("beam.inventory")], rows }, ""));
+                    .enumerate()
+                    .find(|(_, m)| m["id"].as_str().is_some_and(|m| format!("extra_tube_{}", m.replace('-', "_")) == id))
+                {
+                    let member_id = m["id"].as_str().unwrap_or("");
+                    form.push(
+                        Field::new(
+                            format!("beam.member.{idx}.od"),
+                            lang.f("study.beamMemberOd", &[("id", member_id)]),
+                            Kind::Info,
+                            format!("{} mm", beam_number(lang, &m["diameter_mm"])),
+                        )
+                        .letter('C'),
+                    );
+                    form.push(
+                        Field::new(
+                            format!("beam.member.{idx}.wall"),
+                            lang.f("study.beamMemberWall", &[("id", member_id)]),
+                            Kind::Info,
+                            format!("{} mm", beam_number(lang, &m["wall_mm"])),
+                        )
+                        .letter('D'),
+                    );
+                } else {
+                    form.info(&format!("beam.other.{id}"), id, ctx.t("study.beamBody"));
+                }
+            }
+        }
+    }
+    form.heading(&ctx.t("study.beamDatumsHeading"));
+    form.push(Field::new("beam.seat", ctx.t("study.beamSeat"), Kind::Info, ctx.t("study.beamDatumOnly")).letter('E'));
     let datum = &beam["rear_axle_datum_mm"];
     let coordinates = lang.f(
         "beam.coordinates",
         &[("x", &beam_number(lang, &datum[0])), ("y", &beam_number(lang, &datum[1])), ("z", &beam_number(lang, &datum[2]))],
     );
-    form.info("beam.axle", &ctx.t(if rear.is_some() { "beam.rearAxle" } else { "beam.axle" }), coordinates);
-    form.notes.push(ctx.t(if rear.is_some() { "beam.rearAxleHelp" } else { "beam.axleHelp" }));
+    form.push(
+        Field::new("beam.axle", ctx.t(if rear.is_some() { "beam.rearAxle" } else { "beam.axle" }), Kind::Info, coordinates)
+            .letter('F')
+            .hint(ctx.t(if rear.is_some() { "beam.rearAxleHelp" } else { "beam.axleHelp" })),
+    );
     if let Some(rear) = rear {
-        let rows = rear["connections"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|c| {
-                let endpoint = ctx.t(&format!("beam.endpoint.{}", c["endpoint"].as_str().unwrap_or("")));
-                let side = ctx.t(&format!("beam.side.{}", c["side"].as_str().unwrap_or("")));
-                vec![lang.f("beam.rearConnection", &[("id", c["member"].as_str().unwrap_or("")), ("endpoint", &endpoint), ("side", &side)])]
-            })
-            .collect();
-        let columns = vec![ctx.t("beam.rearConnections")];
-        form.push(Field::new("beam.connections", ctx.t("beam.rearConnections"), Kind::Table { columns, rows }, ""));
-        form.notes.push(ctx.t("beam.rearConnectionsHelp"));
+        form.heading(&ctx.t("beam.rearConnections"));
+        let connections = rear["connections"].as_array().map(Vec::as_slice).unwrap_or_default();
+        for (idx, c) in connections.iter().enumerate() {
+            let endpoint = ctx.t(&format!("beam.endpoint.{}", c["endpoint"].as_str().unwrap_or("")));
+            let side = ctx.t(&format!("beam.side.{}", c["side"].as_str().unwrap_or("")));
+            let mut row = Field::new(
+                format!("beam.conn.{idx}"),
+                lang.f("study.beamConnLabel", &[("id", c["member"].as_str().unwrap_or("")), ("endpoint", &endpoint)]),
+                Kind::Info,
+                lang.f("study.beamConnSide", &[("side", &side)]),
+            )
+            .letter('J');
+            if idx + 1 == connections.len() {
+                row = row.hint(ctx.t("beam.rearConnectionsHelp"));
+            }
+            form.push(row);
+        }
     }
+    form.heading(&ctx.t("study.beamSaveHeading"));
     form.push(Field::new(BEAM_SAVE_STUDY, ctx.t("study.beamSaveStudy"), Kind::Button, ""));
-    form.push(Field::new(BEAM_SAVE_PLAN, ctx.t("study.beamSavePlan"), Kind::Button, ""));
+    let mut save_plan = Field::new(BEAM_SAVE_PLAN, ctx.t("study.beamSavePlan"), Kind::Button, "");
     if let Some(plan) = held(BEAM_PLAN) {
         let count = plan["commands"].to_string();
         let bodies = plan["bodies"].to_string();
-        form.notes.push(lang.f("study.beamPlanReady", &[("count", &count), ("bodies", &bodies)]));
+        save_plan = save_plan.hint(lang.f("study.beamPlanReady", &[("count", &count), ("bodies", &bodies)]));
     }
+    form.push(save_plan);
+    form.notes.push(ctx.t(if rear.is_some() { "beam.rearScope" } else { "beam.scope" }));
     form
 }
 
@@ -256,6 +366,7 @@ fn beam_study(app: &BikeCraftApp) -> Option<Value> {
 /// The Beam window's buttons. None of them edits the project.
 fn beam_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let invalid = |app: &BikeCraftApp| app.lang().t("beam.invalid").to_owned();
+    let compile_failed = |app: &BikeCraftApp| app.lang().t("study.beamCompileFailed").to_owned();
     match key {
         BEAM_OPEN => {
             let Some((_, bytes)) = app.take_panel_file() else {
@@ -270,20 +381,24 @@ fn beam_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             beam_hold(app, &loaded);
         }
         BEAM_CREATE => {
-            let study = app.engine.query("beam.document.create", json!({"document": app.doc().document}))?;
-            let loaded = app.engine.query("beam.document.load", json!({"study": study}))?;
+            let lang = app.lang();
+            let study = app
+                .engine
+                .query("beam.document.create", json!({"document": app.doc().document}))
+                .map_err(|e| beam_create_error(lang, &e))?;
+            let loaded = app.engine.query("beam.document.load", json!({"study": study})).map_err(|e| beam_create_error(lang, &e))?;
             beam_hold(app, &loaded);
         }
         BEAM_SAVE_STUDY => {
             let study = beam_study(app).ok_or_else(|| invalid(app))?;
-            let bytes = serde_json::to_vec_pretty(&study).map_err(|e| e.to_string())?;
-            crate::io::export_file("beam-study.json", &bytes)?;
+            let bytes = serde_json::to_vec_pretty(&study).map_err(|_| compile_failed(app))?;
+            crate::io::export_file("beam-study.json", &bytes).map_err(|_| compile_failed(app))?;
         }
         BEAM_SAVE_PLAN => {
             let study = beam_study(app).ok_or_else(|| invalid(app))?;
-            let plan = app.engine.query("beam.compile", json!({"study": study}))?;
-            let bytes = serde_json::to_vec_pretty(&plan).map_err(|e| e.to_string())?;
-            crate::io::export_file("beam-study-solidcraft-plan.json", &bytes)?;
+            let plan = app.engine.query("beam.compile", json!({"study": study})).map_err(|_| compile_failed(app))?;
+            let bytes = serde_json::to_vec_pretty(&plan).map_err(|_| compile_failed(app))?;
+            crate::io::export_file("beam-study-solidcraft-plan.json", &bytes).map_err(|_| compile_failed(app))?;
             let counts = json!({
                 "commands": plan["commands"].as_array().map_or(0, Vec::len),
                 "bodies": plan["beam"]["modeled_bodies"].as_array().map_or(0, Vec::len),
