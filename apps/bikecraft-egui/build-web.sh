@@ -105,6 +105,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
+  # wasm-split moves named functions only. Include their private callees,
+  # including specializations whose symbols have no panel or picker name.
+  if ! awk -f tools/parts-helpers.awk "$out/parts.txt" "$graph" > "$out/split.txt"; then
+    echo "build-web.sh: cannot identify exports and indirect targets in the WASM call graph" >&2
+    exit 1
+  fi
+  mv "$out/split.txt" "$out/parts.txt"
   mkdir -p "$out/parts"
   # shellcheck disable=SC2086
   wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \
