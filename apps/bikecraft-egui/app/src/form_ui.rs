@@ -42,6 +42,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
             TUBE_DIAGRAM_OPEN
         }
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
+        "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
         _ => "diagram_open_own_fork",
     }
 }
@@ -85,7 +86,7 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        if p.cmd == "special" {
+        if matches!(p.cmd, "special" | "routing") {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
         matches!(
@@ -659,6 +660,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         context: None,
         tube_ends: None,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
+        state: "",
     };
     let drawn = ui.cursor().top();
     let shown = diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots);
@@ -836,6 +838,49 @@ struct FormDiagram {
     clicked: Option<usize>,
 }
 
+/// Current value of `key` in `draft` (before Apply) or its committed field value.
+fn draft_value<'a>(form: &'a crate::forms::Form, draft: &'a [String], key: &str) -> Option<&'a str> {
+    let i = form.fields.iter().position(|f| f.key == key)?;
+    if draft.len() == form.fields.len() {
+        Some(draft[i].as_str())
+    } else {
+        Some(form.fields[i].value.as_str())
+    }
+}
+
+/// Waypoint key prefix (`w0`, `nw1`, …) for route waypoint fields (`{wp}.x`, `{wp}.channel`, …).
+fn route_waypoint_prefix(key: &str) -> Option<&str> {
+    let (prefix, _) = key.split_once('.')?;
+    prefix
+        .strip_prefix("nw")
+        .or_else(|| prefix.strip_prefix('w'))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(prefix)
+}
+
+fn route_field_visible(key: &str, guide: bool) -> bool {
+    let suffix = key.rsplit('.').next().unwrap_or("");
+    !((guide && matches!(suffix, "x" | "y" | "z")) || (!guide && matches!(suffix, "guide" | "channel")))
+}
+
+/// Effective diagram letter for a field: on `cable_route`, links `C/D/E` strictly to free
+/// waypoints and `F` (`Canale`) strictly to guide waypoints by each waypoint's live draft type.
+fn effective_field_letter(form: &crate::forms::Form, draft: &[String], f: &crate::forms::Field) -> Option<char> {
+    let letter = f.letter?;
+    if form.diagram != Some("cable_route") {
+        return Some(letter);
+    }
+    let Some(wp) = route_waypoint_prefix(&f.key) else {
+        return Some(letter);
+    };
+    let is_guide = draft_value(form, draft, &format!("{wp}.type")) == Some("guide");
+    if f.key.ends_with(".channel") {
+        is_guide.then_some(letter)
+    } else {
+        (!is_guide).then_some(letter)
+    }
+}
+
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
 /// the shared door folds the drawing if even that space is too short.
 fn form_diagram(
@@ -850,45 +895,120 @@ fn form_diagram(
         Some(id) => (id, 0),
         None => active_measurement_group(app, ui, &form.fields, opened)?,
     };
+    let draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    let cable_state = if id.starts_with("cable_guide") {
+        let tube = draft_value(form, &draft, "g.tube").unwrap_or("down_tube");
+        let mode = if id == "cable_guide-placed" {
+            "placed"
+        } else if draft_value(form, &draft, "g.reference") == Some("end") {
+            "end"
+        } else {
+            "start"
+        };
+        format!("{tube}:{mode}")
+    } else {
+        String::new()
+    };
     let grouped = start != 0;
     let driving = id == "solve_modes";
-    let (indices, slots): (Vec<_>, Vec<_>) = form.fields[start..]
-        .iter()
-        .take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_)))
-        .enumerate()
-        .filter_map(|(i, f)| {
-            Some((
-                start + i,
-                Slot {
-                    letter: f.letter?,
-                    name: &f.label,
-                    key: if driving {
-                        match f.value.as_str() {
-                            "rear_wheel_gap"
-                                if app.doc().drawing.scene["controls"]["rear_wheel_gap_detail"]["limiting_body"] == "bb_shell" =>
-                            {
-                                "rear_wheel_gap_bb"
+    let (indices, slots): (Vec<_>, Vec<_>) = if id == "cable_route" {
+        let item = app.panel().and_then(|p| p.sel.get("item")).cloned().unwrap_or_default();
+        let active_free_id = Id::NULL.with(("cable-route-free", opened, &item));
+        let active_guide_id = Id::NULL.with(("cable-route-guide", opened, &item));
+        let mut active_free = ui.data(|d| d.get_temp::<String>(active_free_id));
+        let mut active_guide = ui.data(|d| d.get_temp::<String>(active_guide_id));
+        let field_active = |ui: &Ui, f: &crate::forms::Field| {
+            let fid = if matches!(f.kind, Kind::Choice(_)) {
+                ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
+            } else {
+                Id::NULL.with(("form-field", &f.key))
+            };
+            fid != Id::NULL && (ui.memory(|m| m.has_focus(fid)) || ui.ctx().read_response(fid).is_some_and(|r| r.contains_pointer()))
+        };
+        for f in &form.fields {
+            if let Some(wp) = route_waypoint_prefix(&f.key) {
+                if field_active(ui, f) {
+                    if draft_value(form, &draft, &format!("{wp}.type")) == Some("guide") {
+                        active_guide = Some(wp.to_owned());
+                    } else {
+                        active_free = Some(wp.to_owned());
+                    }
+                }
+            }
+        }
+        if let Some(wp) = &active_free {
+            ui.data_mut(|d| d.insert_temp(active_free_id, wp.clone()));
+        }
+        if let Some(wp) = &active_guide {
+            ui.data_mut(|d| d.insert_temp(active_guide_id, wp.clone()));
+        }
+        let mut out_indices = Vec::new();
+        let mut out_slots = Vec::new();
+        for letter in ['A', 'B', 'C', 'D', 'E', 'F'] {
+            let candidates: Vec<(usize, &crate::forms::Field)> =
+                form.fields.iter().enumerate().filter(|(_, f)| effective_field_letter(form, &draft, f) == Some(letter)).collect();
+            if candidates.is_empty() {
+                continue;
+            }
+            let preferred_wp = if letter == 'F' { active_guide.as_deref() } else { active_free.as_deref() };
+            let (idx, f) = candidates
+                .iter()
+                .copied()
+                .find(|(_, f)| field_active(ui, f))
+                .or_else(|| preferred_wp.and_then(|wp| candidates.iter().copied().find(|(_, f)| route_waypoint_prefix(&f.key) == Some(wp))))
+                .unwrap_or(candidates[0]);
+            out_indices.push(idx);
+            out_slots.push(Slot {
+                letter,
+                name: &f.label,
+                key: diagram::field_key(id, &f.key),
+                field: Id::NULL.with(("form-field", &f.key)),
+                framed: false,
+                enabled: f.enabled,
+            });
+        }
+        (out_indices, out_slots)
+    } else {
+        form.fields[start..]
+            .iter()
+            .take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_)))
+            .enumerate()
+            .filter_map(|(i, f)| {
+                Some((
+                    start + i,
+                    Slot {
+                        letter: f.letter?,
+                        name: &f.label,
+                        key: if driving {
+                            match f.value.as_str() {
+                                "rear_wheel_gap"
+                                    if app.doc().drawing.scene["controls"]["rear_wheel_gap_detail"]["limiting_body"] == "bb_shell" =>
+                                {
+                                    "rear_wheel_gap_bb"
+                                }
+                                "bb_drop" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_drop_pedal",
+                                "bb_height" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => {
+                                    "bb_height_pedal"
+                                }
+                                mode => mode,
                             }
-                            "bb_drop" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_drop_pedal",
-                            "bb_height" if app.doc().drawing.scene["ground_controls"]["pedal_axle_height"].is_number() => "bb_height_pedal",
-                            mode => mode,
-                        }
-                    } else if grouped {
-                        f.key.rsplit(':').next().unwrap_or(&f.key)
-                    } else {
-                        diagram::field_key(id, &f.key)
+                        } else if grouped {
+                            f.key.rsplit(':').next().unwrap_or(&f.key)
+                        } else {
+                            diagram::field_key(id, &f.key)
+                        },
+                        field: if matches!(f.kind, Kind::Choice(_)) {
+                            ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
+                        } else {
+                            Id::NULL.with(("form-field", &f.key))
+                        },
+                        framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
+                        enabled: !grouped || f.enabled,
                     },
-                    field: if matches!(f.kind, Kind::Choice(_)) {
-                        ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
-                    } else {
-                        Id::NULL.with(("form-field", &f.key))
-                    },
-                    framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
-                    enabled: !grouped || f.enabled,
-                },
-            ))
-        })
-        .unzip();
+                ))
+            })
+            .unzip()
+    };
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
         _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
@@ -899,6 +1019,7 @@ fn form_diagram(
         "add_tube" => (0.60, 170.0, 114.0),
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
+        "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
         "references" => (0.63, 180.0, 124.0),
         "solve_modes" => (0.68, 153.0, 114.0),
         "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
@@ -914,6 +1035,7 @@ fn form_diagram(
     let phone_floor = match id {
         "stem" => 104.0,
         "handlebar-flat" | "handlebar-drop" => 180.0,
+        "cable_guide" | "cable_guide-placed" | "cable_route" => 180.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -949,6 +1071,7 @@ fn form_diagram(
         },
         tube_ends,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
+        state: &cable_state,
     };
     let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
     let shown = if grouped {
@@ -1035,6 +1158,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             skip_to = i + assisted::COUNT;
             continue;
         }
+        let row_letter = effective_field_letter(form, &draft, f);
+        if form.diagram == Some("cable_route") {
+            if let Some(wp) = route_waypoint_prefix(&f.key) {
+                let guide = draft_value(form, &draft, &format!("{wp}.type")) == Some("guide");
+                if !route_field_visible(&f.key, guide) {
+                    continue;
+                }
+            }
+        }
         let text = &mut draft[i];
         if matches!(f.kind, Kind::Hidden | Kind::PanelDiagram(_)) || form.window && f.key == WINDOW_APPLY {
             continue;
@@ -1042,13 +1174,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if f.key == crate::forms::trasmissione::GRID_FIELD {
             continue;
         }
-        let label_w = if lettered && f.letter.is_none() { label_w + 24.0 } else { label_w };
+        let label_w = if lettered && row_letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
         let top = ui.cursor().top();
         if focus == Some(i) && form.diagram.is_none() {
             ui.memory_mut(|m| m.request_focus(id));
         }
-        let letter = f.letter.filter(|_| lettered).map(|l| l.to_string());
+        let letter = row_letter.filter(|_| lettered).map(|l| l.to_string());
         let result_letter =
             letter.as_deref().filter(|_| form.diagram.is_some() && (matches!(f.kind, Kind::Info) || !f.enabled && !driving));
         let mut input_id = id;
@@ -1159,7 +1291,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             crate::a11y::option(&option, chosen == *v);
                         }
                     });
-                    if form.diagram.is_some() && f.letter.is_some() {
+                    if form.diagram.is_some()
+                        && (f.letter.is_some() || (form.diagram == Some("cable_route") && route_waypoint_prefix(&f.key).is_some()))
+                    {
                         input_id = result.response.id;
                         input_rect = Some(result.response.rect);
                         ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
@@ -1863,6 +1997,19 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cable_route_fields_follow_draft_type() {
+        for axis in ["w0.x", "w0.y", "nw0.z"] {
+            assert!(super::route_field_visible(axis, false));
+            assert!(!super::route_field_visible(axis, true));
+        }
+        for field in ["w0.guide", "nw0.channel"] {
+            assert!(!super::route_field_visible(field, false));
+            assert!(super::route_field_visible(field, true));
+        }
+        assert!(super::route_field_visible("w0.type", false));
+        assert!(super::route_field_visible("w0.type", true));
+    }
     use super::*;
 
     #[test]

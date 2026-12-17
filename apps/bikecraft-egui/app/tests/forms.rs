@@ -1659,3 +1659,156 @@ fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
     a.go_to(step);
     assert_eq!(a.doc().document, before);
 }
+
+#[test]
+fn cable_guide_diagram_tracks_live_draft_tube_and_end_before_apply() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness();
+    let lang = app(&mut h).lang();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    app(&mut h).open_command("routing");
+    settle(&mut h);
+    // Empty cables: no unlettered drawing reserved.
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert_eq!(app(&mut h).form().unwrap().diagram, None);
+
+    // Adding a guide opens the diagram immediately and gives the item selector its own label.
+    app(&mut h).form_action("add_guide");
+    settle(&mut h);
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, Some("cable_guide"));
+    assert_eq!(form.field("item").unwrap().label, lang.t("cables.itemLabel"));
+    assert_ne!(form.field("item").unwrap().label, lang.t("cables.heading"));
+
+    // Focus B (distance): default down_tube + start names Bottom bracket.
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "g.distance_mm"))));
+    settle(&mut h);
+    let dist_bb = lang.f(
+        "diagram.cable_guide.g.distance_mm",
+        &[("from", lang.t("cables.guide.start")), ("joint", lang.t("diagram.cable_guide.joint_bb"))],
+    );
+    assert!(h.query_by_label(&dist_bb).is_some(), "missing start BB caption: {dist_bb}");
+
+    // Change draft tube to top_tube and reference to end BEFORE Apply: caption updates immediately!
+    set(app(&mut h), "g.tube", "top_tube");
+    set(app(&mut h), "g.reference", "end");
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "g.distance_mm"))));
+    settle(&mut h);
+    let dist_end = lang.f(
+        "diagram.cable_guide.g.distance_mm",
+        &[("from", lang.t("cables.guide.end")), ("joint", lang.t("diagram.cable_guide.joint_head"))],
+    );
+    assert!(h.query_by_label(&dist_end).is_some(), "live draft end caption missing before Apply: {dist_end}");
+    // Still unapplied in document.
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["tube"], "down_tube");
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["reference"], "start");
+
+    // Boss and steering views keep no diagram in Fix 10.
+    app(&mut h).form_select("view", "boss".into());
+    settle(&mut h);
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    app(&mut h).form_select("view", "steering".into());
+    settle(&mut h);
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+}
+
+#[test]
+fn cable_route_diagram_links_free_and_guide_waypoints_by_draft_type() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness();
+    let lang = app(&mut h).lang();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    app(&mut h).open_command("routing");
+    app(&mut h).form_action("add_guide");
+    app(&mut h).form_action("add_route");
+    settle(&mut h);
+    assert_eq!(app(&mut h).form().unwrap().diagram, Some("cable_route"));
+    // Plain-text BB origin is shown right at the first waypoint heading.
+    assert!(h.query_by_label(lang.t("cables.route.origin")).is_some());
+
+    // Default route has two free points (w0, w1) and no guide points: F badge must not exist.
+    let route_id = egui::Id::NULL.with(("diagram", "cable_route"));
+    assert!(
+        h.ctx.accesskit_node_builder(route_id.with('C'), |_| {}).is_some()
+            || h.query_by_label(lang.t("diagram.cable_route.idle")).is_some()
+    );
+    // Focusing w0.channel on a free point must NOT light F / channel caption.
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "w0.channel"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_channel")).is_none(), "free point channel must not light F");
+
+    // Guide-first draft: switch w0.type to "guide", keep w1 free.
+    set(app(&mut h), "w0.type", "guide");
+    settle(&mut h);
+    // Focusing w0.x (now a guide point) must NOT light C (route_x).
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "w0.x"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_x")).is_none(), "guide point x must not light C");
+    // Focusing w0.channel (now a guide point) MUST light F (route_channel).
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "w0.channel"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_channel")).is_some(), "guide point channel must light F");
+    // Focusing w1.z (free point) MUST light E (route_z).
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "w1.z"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_z")).is_some(), "free point z must light E");
+
+    // Reorder: move w1 above w0 and add a new point nw0 (starts free in draft).
+    app(&mut h).form_action("w1.up");
+    app(&mut h).form_action("add_point");
+    settle(&mut h);
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "nw0.y"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_y")).is_some(), "new free point nw0.y must light D");
+
+    // All-guide draft: switch w1 and nw0 to guide too -> C/D/E no longer link, F stays active.
+    set(app(&mut h), "w1.type", "guide");
+    set(app(&mut h), "nw0.type", "guide");
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "w1.x"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_x")).is_none(), "all-guide route must not light C");
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", "nw0.channel"))));
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.cable_route.route_channel")).is_some(), "all-guide route must light F");
+}
+
+#[test]
+fn cable_guide_placed_and_phone_fold_behave_predictably() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness_of(Vec2::new(390.0, 844.0));
+    let lang = app(&mut h).lang();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    app(&mut h).open_command("routing");
+    settle(&mut h);
+    // Adding a guide on phone opens the diagram immediately.
+    app(&mut h).form_action("add_guide");
+    settle(&mut h);
+    assert_eq!(app(&mut h).settings.flags.get("diagram_open_routing"), Some(&true));
+    assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).is_some());
+    // Folding hides it and persists.
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).settings.flags.get("diagram_open_routing"), Some(&false));
+    assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some());
+
+    // Feature-placed guide (#225) uses cable_guide-placed variant without legacy clock/distance.
+    let mut doc = app(&mut h).doc().document.clone();
+    doc["cables"]["guides"] = serde_json::json!([{
+        "id": "guida-p",
+        "kind": "port",
+        "tube": "down_tube",
+        "placement": {"reference": "start", "offset_mm": 95.0, "around": "angle", "angle_deg": 0.0},
+        "length_mm": 12.0,
+        "width_mm": 5.0,
+        "channels": 1,
+        "stand_off_mm": 0.0
+    }]);
+    assert!(app(&mut h).load(doc, None, "test", false));
+    app(&mut h).open_command("routing");
+    settle(&mut h);
+    assert_eq!(app(&mut h).form().unwrap().diagram, Some("cable_guide-placed"));
+}

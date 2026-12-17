@@ -558,8 +558,10 @@ fn step_through_layout_applies_as_studio() {
 fn cable_routing_applies() {
     let mut h = with_sample();
     let a = app(&mut h);
+    let initial = doc(a);
+    let start_steps = steps(a);
     a.open_command("routing");
-    // Add a guide (Studio's defaults) and a line, each one step.
+    // Add a guide (Studio's defaults) and edit it within one panel session: folded into one undo step.
     press_one(a, "add_guide");
     let guides = doc(a)["cables"]["guides"].clone();
     assert_eq!(guides[0]["id"], "guida-1");
@@ -569,14 +571,16 @@ fn cable_routing_applies() {
     let before = doc(a);
     set(a, "g.distance_mm", "180");
     set(a, "g.channels", "2");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), start_steps + 1, "guide add and edit fold into one session step");
     let mut g = guides[0].clone();
     g["distance_mm"] = json!(180.0);
     g["channels"] = json!(2);
     let expected = a.engine.operation("assembly.cables", json!({"document": before, "changes": {"guides": [g]}})).unwrap();
     assert_eq!(bytes(&doc(a)), bytes(&expected));
 
-    press_one(a, "add_route");
+    a.form_action("add_route");
+    assert_eq!(steps(a), start_steps + 1, "still one session step");
     assert_eq!(shown(a, "item"), "r:percorso-1");
     // Route through the guide's second channel, external.
     a.form_action("add_point");
@@ -587,7 +591,9 @@ fn cable_routing_applies() {
     set(a, "w1.guide", "guida-1");
     set(a, "w1.channel", "2");
     set(a, "r.routing", "external");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), start_steps + 1, "route edit stays in the same session step");
+    check_undo(a, &initial);
     let route = doc(a)["cables"]["routes"][0].clone();
     assert_eq!(route["routing"], "external");
     assert_eq!(route["waypoints"][1], json!({"guide": "guida-1", "channel": 2}));
@@ -597,6 +603,9 @@ fn cable_routing_applies() {
     let Kind::Table { rows, .. } = &form.field("lines").unwrap().kind else { panic!() };
     assert_eq!(rows.len(), 2);
 
+    // Reopening starts a new session step.
+    a.close_panel();
+    a.open_command("routing");
     // A guide in use cannot go; a refused edit leaves the document.
     a.form_select("item", "g:guida-1".into());
     let before = doc(a);
@@ -619,13 +628,15 @@ fn cable_routing_applies() {
     assert_eq!(steps(a), n);
     assert!(!a.panel_pending(), "the run's settings are the shown ones");
 
-    // Remove the line, then the guide.
+    // Remove the line, then the guide (folded into one step in the reopened session).
     a.form_select("view", "lines".into());
     a.form_select("item", "r:percorso-1".into());
     press_one(a, "remove_item");
     a.form_select("item", "g:guida-1".into());
-    press_one(a, "remove_item");
+    a.form_action("remove_item");
+    assert_eq!(steps(a), n + 1, "removals in the reopened session fold into one step");
     assert!(doc(a)["cables"]["guides"].as_array().unwrap().is_empty());
+    check_undo(a, &before);
 }
 
 /// Studio's Move up / Move down on a line's points: the order changes in the panel
@@ -634,6 +645,8 @@ fn cable_routing_applies() {
 fn cable_points_move_up_and_down_before_apply() {
     let mut h = with_sample();
     let a = app(&mut h);
+    let initial = doc(a);
+    let start_steps = steps(a);
     a.open_command("routing");
     press_one(a, "add_route");
     // Saved points [0,0,0], [100,0,0]; add a third and type into the first.
@@ -654,7 +667,9 @@ fn cable_points_move_up_and_down_before_apply() {
         a.panel().unwrap().draft[i].clone()
     };
     assert_eq!((typed(a, "nw0.x"), typed(a, "w0.z")), ("300".to_string(), "15".to_string()), "typed values follow their point");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), start_steps + 1, "add and reorder fold into one session step");
+    check_undo(a, &initial);
     let route = doc(a)["cables"]["routes"][0].clone();
     assert_eq!(route["waypoints"], json!([[300.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 0.0, 15.0]]));
 }

@@ -1695,7 +1695,7 @@ impl BikeCraftApp {
         }
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
-                if matches!(cmd, "stem" | "handlebar") {
+                if matches!(cmd, "stem" | "handlebar" | "routing") {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
                     self.commit(next, cmd, &detail);
@@ -1874,8 +1874,8 @@ impl BikeCraftApp {
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if matches!(cmd, "stem" | "handlebar") {
-                    if key == "mount_front" {
+                if matches!(cmd, "stem" | "handlebar" | "routing") {
+                    if key == "mount_front" || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);
                     }
                     self.commit_form_session(next, cmd, &name);

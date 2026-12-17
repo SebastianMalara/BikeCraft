@@ -222,5 +222,21 @@
     "es": "Material no indicado: sin estimación de masa",
     "fr": "Matériau non indiqué : pas d'estimation de masse",
     "pt": "Material não indicado: sem estimativa de massa"
+  },
+  "cables.itemLabel": {
+    "it": "Elemento",
+    "en": "Item",
+    "de": "Element",
+    "es": "Elemento",
+    "fr": "Élément",
+    "pt": "Elemento"
+  },
+  "cables.route.origin": {
+    "it": "Origine dei punti liberi: movimento centrale (0, 0, 0) · X avanti, Y a sinistra, Z in alto.",
+    "en": "Free-point origin: bottom bracket (0, 0, 0) · X forward, Y left, Z up.",
+    "de": "Ursprung freier Punkte: Tretlager (0, 0, 0) · X nach vorn, Y nach links, Z nach oben.",
+    "es": "Origen de puntos libres: pedalier (0, 0, 0) · X delante, Y izquierda, Z arriba.",
+    "fr": "Origine des points libres : pédalier (0, 0, 0) · X avant, Y gauche, Z haut.",
+    "pt": "Origem dos pontos livres: movimento central (0, 0, 0) · X frente, Y esquerda, Z cima."
   }
 }
