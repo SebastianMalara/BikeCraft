@@ -1787,7 +1787,7 @@ fn lines_view(c: &Ctx, f: &mut Form) {
     let chosen = c.sel("item", items.first().map_or("", |(k, _)| k.as_str()));
     let chosen = if items.iter().any(|(k, _)| *k == chosen) { chosen } else { items.first().map(|(k, _)| k.clone()).unwrap_or_default() };
     if !items.is_empty() {
-        f.push(c.choice("item", "cables.heading", items, &chosen).behaviour(Behaviour::Selector));
+        f.push(c.choice("item", "cables.itemLabel", items, &chosen).behaviour(Behaviour::Selector));
     }
     f.push(Field::new("add_guide", c.t("cables.guide.add"), Kind::Button, "").enabled(guides.len() < 32));
     f.push(Field::new("add_route", c.t("cables.route.add"), Kind::Button, "").enabled(routes.len() < 12));
@@ -1805,6 +1805,8 @@ fn lines_view(c: &Ctx, f: &mut Form) {
 
 fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
     let n = |k: &str| g[k].as_f64();
+    let placed = g["placement"].is_object();
+    f.diagram = Some(if placed { "cable_guide-placed" } else { "cable_guide" });
     f.heading(&c.t("cables.guide.title"));
     f.push(c.choice("g.kind", "cables.guide.type", opts(c, "cables.kind.", GUIDE_KINDS), g["kind"].as_str().unwrap_or("guide")));
     let mut tubes = opts(c, "cables.tube.", &guide_tubes(c));
@@ -1812,36 +1814,46 @@ fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
     if !tubes.iter().any(|(k, _)| k == tube) {
         tubes.push((tube.to_string(), c.t(&format!("cables.tube.{tube}"))));
     }
-    f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube));
+    f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube).letter('T'));
     // A feature placement (#225) is edited in the Features panel; the legacy
     // distance and clock stay for the guides that still use them.
-    let placed = g["placement"].is_object();
     if placed {
         f.info("g.placement", &c.t("features.placement"), super::features::summary(c, &g["placement"]));
     } else {
-        f.push(c.choice(
-            "g.reference",
-            "cables.guide.reference",
-            vec![("start".into(), c.t("cables.guide.start")), ("end".into(), c.t("cables.guide.end"))],
-            g["reference"].as_str().unwrap_or("start"),
-        ));
-        f.push(number_field(c, "g.distance_mm", &c.t("cables.guide.distance"), Unit::Mm, n("distance_mm")));
+        f.push(
+            c.choice(
+                "g.reference",
+                "cables.guide.reference",
+                vec![("start".into(), c.t("cables.guide.start")), ("end".into(), c.t("cables.guide.end"))],
+                g["reference"].as_str().unwrap_or("start"),
+            )
+            .letter('A'),
+        );
+        f.push(number_field(c, "g.distance_mm", &c.t("cables.guide.distance"), Unit::Mm, n("distance_mm")).letter('B'));
     }
     f.heading(&c.t("cables.guide.dimensions"));
     if !placed {
-        f.push(number_field(c, "g.clock_deg", &c.t("cables.guide.clock"), Unit::Deg, n("clock_deg")).hint(c.t("cables.guide.orientation")));
+        f.push(
+            number_field(c, "g.clock_deg", &c.t("cables.guide.clock"), Unit::Deg, n("clock_deg"))
+                .hint(c.t("cables.guide.orientation"))
+                .letter('C'),
+        );
     }
-    f.push(number_field(c, "g.length_mm", &c.t("cables.guide.length"), Unit::Mm, n("length_mm")));
+    f.push(number_field(c, "g.length_mm", &c.t("cables.guide.length"), Unit::Mm, n("length_mm")).letter('D'));
     let clip = g["kind"] == "clip";
-    f.push(number_field(c, "g.width_mm", &c.t(if clip { "cables.clip.bore" } else { "cables.guide.width" }), Unit::Mm, n("width_mm")));
-    f.push(number_field(c, "g.opening_mm", &c.t("cables.clip.opening"), Unit::Mm, Some(n("opening_mm").unwrap_or(2.0))));
-    f.push(number_field(c, "g.channels", &c.t("cables.guide.channels"), Unit::Plain, n("channels")));
-    f.push(number_field(c, "g.stand_off_mm", &c.t("cables.guide.standoff"), Unit::Mm, n("stand_off_mm")));
+    f.push(
+        number_field(c, "g.width_mm", &c.t(if clip { "cables.clip.bore" } else { "cables.guide.width" }), Unit::Mm, n("width_mm"))
+            .letter('E'),
+    );
+    f.push(number_field(c, "g.opening_mm", &c.t("cables.clip.opening"), Unit::Mm, Some(n("opening_mm").unwrap_or(2.0))).letter('F'));
+    f.push(number_field(c, "g.channels", &c.t("cables.guide.channels"), Unit::Plain, n("channels")).letter('G'));
+    f.push(number_field(c, "g.stand_off_mm", &c.t("cables.guide.standoff"), Unit::Mm, n("stand_off_mm")).letter('H'));
     f.push(Field::new("remove_item", c.t("cables.guide.remove"), Kind::Button, ""));
 }
 
 fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     let n = |k: &str| r[k].as_f64();
+    f.diagram = Some("cable_route");
     f.heading(&c.t("cables.route.title"));
     f.push(c.choice("r.purpose", "cables.route.purpose", opts(c, "cables.purpose.", PURPOSES), r["purpose"].as_str().unwrap_or("other")));
     f.push(c.choice(
@@ -1850,8 +1862,8 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
         opts(c, "cables.routing.", ROUTING_MODES),
         r["routing"].as_str().unwrap_or("unspecified"),
     ));
-    f.push(number_field(c, "r.diameter_mm", &c.t("cables.route.diameter"), Unit::Mm, n("diameter_mm")));
-    f.push(number_field(c, "r.bend_radius_mm", &c.t("cables.route.radius"), Unit::Mm, n("bend_radius_mm")));
+    f.push(number_field(c, "r.diameter_mm", &c.t("cables.route.diameter"), Unit::Mm, n("diameter_mm")).letter('A'));
+    f.push(number_field(c, "r.bend_radius_mm", &c.t("cables.route.radius"), Unit::Mm, n("bend_radius_mm")).letter('B'));
     let mut hosts: Vec<(String, String)> = vec![(String::new(), "—".into())];
     hosts.extend(guides.iter().map(|g| {
         let id = g["id"].as_str().unwrap_or("");
@@ -1872,6 +1884,11 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     let mut point = |f: &mut Form, key: String, p: Option<&Value>| {
         index += 1;
         f.heading(&c.lang.f("cables.point.number", &[("index", &index.to_string())]));
+        if index == 1 {
+            if let Some(head) = f.fields.last_mut() {
+                head.hint = Some(c.t("cables.route.origin").to_string());
+            }
+        }
         let free = p.is_none_or(Value::is_array);
         f.push(c.choice(
             &format!("{key}.type"),
@@ -1886,25 +1903,31 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
             },
         ));
         let xyz = |i: usize| p.and_then(|p| p[i].as_f64()).filter(|_| free);
-        for (i, axis) in ["x", "y", "z"].iter().enumerate() {
-            f.push(number_field(
-                c,
-                &format!("{key}.{axis}"),
-                &c.t(&format!("cables.point.{axis}")),
-                Unit::Mm,
-                if p.is_none() { None } else { Some(xyz(i).unwrap_or(0.0)) },
-            ));
+        for (i, (axis, letter)) in [("x", 'C'), ("y", 'D'), ("z", 'E')].iter().enumerate() {
+            f.push(
+                number_field(
+                    c,
+                    &format!("{key}.{axis}"),
+                    &c.t(&format!("cables.point.{axis}")),
+                    Unit::Mm,
+                    if p.is_none() { None } else { Some(xyz(i).unwrap_or(0.0)) },
+                )
+                .letter(*letter),
+            );
         }
         let host = p.filter(|_| !free).and_then(|p| p["guide"].as_str()).unwrap_or("");
         f.push(c.choice(&format!("{key}.guide"), "cables.point.guide", hosts.clone(), host));
         let channel = p.filter(|_| !free).map(|p| p["channel"].as_f64().unwrap_or(1.0));
-        f.push(number_field(
-            c,
-            &format!("{key}.channel"),
-            &c.t("cables.point.channel"),
-            Unit::Plain,
-            if p.is_none() { None } else { Some(channel.unwrap_or(1.0)) },
-        ));
+        f.push(
+            number_field(
+                c,
+                &format!("{key}.channel"),
+                &c.t("cables.point.channel"),
+                Unit::Plain,
+                if p.is_none() { None } else { Some(channel.unwrap_or(1.0)) },
+            )
+            .letter('F'),
+        );
         f.push(c.check(&format!("{key}.remove"), "cables.point.remove", false));
     };
     let order = point_order(c.sel, &base, points.len(), added("route.points"));

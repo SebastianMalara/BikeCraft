@@ -82,10 +82,27 @@ pub(crate) struct Spec<'a> {
     /// The strip is open: only asked when `room` is too small for the drawing next to the
     /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
     pub open: bool,
+    /// Optional live draft state (e.g., `"down_tube:end"` for cable guide diagrams).
+    pub state: &'a str,
 }
 
 /// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
 pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
+    if id == "cable_route" {
+        if key.ends_with(".x") {
+            return "route_x";
+        }
+        if key.ends_with(".y") {
+            return "route_y";
+        }
+        if key.ends_with(".z") {
+            return "route_z";
+        }
+        if key.ends_with(".channel") {
+            return "route_channel";
+        }
+        return key;
+    }
     match key.strip_prefix("rec.").unwrap_or(key) {
         "dimensions_mm.axle_to_crown" if id == "own_fork_axial" => "axial_span",
         "dimensions_mm.axle_to_crown" | "mine.direct" => "fork_length",

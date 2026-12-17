@@ -108,8 +108,111 @@ fn reference_svg(lang: Lang, slots: &[Slot], frame: bool, lit: Option<usize>) ->
     svg.replace("{frame}", text(lang, "references", "frame")).replace("{ground}", text(lang, "references", "ground"))
 }
 
+/// Start and end joint keys (`short` for SVG labels, `full` for captions) of a cable host tube.
+fn cable_tube_joints(tube: &str) -> (&'static str, &'static str, &'static str, &'static str) {
+    match tube {
+        "down_tube" => ("joint_bb_short", "joint_head", "joint_bb", "joint_head"),
+        "top_tube" => ("joint_seat", "joint_head", "joint_seat", "joint_head"),
+        "seat_tube" => ("joint_bb_short", "joint_top", "joint_bb", "joint_top"),
+        "head_tube" => ("joint_bottom", "joint_top", "joint_bottom", "joint_top"),
+        "chain_left" | "chain_drive" => ("joint_bb_short", "joint_dropout", "joint_bb", "joint_dropout"),
+        "seat_left" | "seat_drive" => ("joint_seat", "joint_dropout", "joint_seat", "joint_dropout"),
+        _ => ("", "", "", ""),
+    }
+}
+
+fn cable_guide_state<'a>(spec: &Spec<'a>) -> (&'a str, &'a str) {
+    let default_mode = if spec.id == "cable_guide-placed" { "placed" } else { "start" };
+    match spec.state.split_once(':') {
+        Some((tube, mode)) if !tube.is_empty() && !mode.is_empty() => (tube, mode),
+        _ => ("down_tube", default_mode),
+    }
+}
+
+fn cable_tube_name(lang: Lang, tube: &str) -> String {
+    let key = format!("cables.tube.{tube}");
+    if lang.has(&key) {
+        lang.t(&key).to_owned()
+    } else {
+        tube.to_owned()
+    }
+}
+
+fn cable_guide_svg(lang: Lang, spec: &Spec) -> String {
+    let (tube, mode) = cable_guide_state(spec);
+    let (start_short, end_short, _, _) = cable_tube_joints(tube);
+    let start_word = lang.t("section.start");
+    let end_word = lang.t("section.end");
+    let start_end =
+        if start_short.is_empty() { start_word.to_owned() } else { format!("{start_word} · {}", text(lang, "cable_guide", start_short)) };
+    let end_end =
+        if end_short.is_empty() { end_word.to_owned() } else { format!("{end_word} · {}", text(lang, "cable_guide", end_short)) };
+    let filtered: String = text(lang, "cable_guide", "svg")
+        .lines()
+        .filter(|line| {
+            let Some((_, tail)) = line.split_once(r#"data-when=""#) else { return true };
+            let Some((when, _)) = tail.split_once('"') else { return true };
+            match mode {
+                "placed" => when == "placed",
+                "end" => matches!(when, "end" | "legacy"),
+                _ => matches!(when, "start" | "legacy"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::i18n::fill(
+        &filtered,
+        &[
+            ("tube", &cable_tube_name(lang, tube)),
+            ("start_end", &start_end),
+            ("end_end", &end_end),
+            ("drive", text(lang, "cable_guide", "drive")),
+            ("up", text(lang, "cable_guide", "up")),
+            ("example_tag", text(lang, "cable_guide", "example")),
+            ("clip_only", text(lang, "cable_guide", "clip_only")),
+            ("placed_note", text(lang, "cable_guide", "placed_note")),
+        ],
+    )
+}
+
+fn cable_route_svg(lang: Lang) -> String {
+    crate::i18n::fill(
+        text(lang, "cable_route", "svg"),
+        &[
+            ("bb", text(lang, "cable_route", "bb")),
+            ("bb_short", text(lang, "cable_route", "bb_short")),
+            ("left", text(lang, "cable_route", "left")),
+            ("drive", text(lang, "cable_guide", "drive")),
+            ("channel_title", lang.t("cables.point.channel")),
+            ("example_tag", text(lang, "cable_guide", "example")),
+        ],
+    )
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id.starts_with("cable_guide") {
+        let Some(slot) = slot else { return Cow::Borrowed(text(lang, "cable_guide", "idle")) };
+        let (tube, mode) = cable_guide_state(spec);
+        let (_, _, start_full, end_full) = cable_tube_joints(tube);
+        let start_joint = if start_full.is_empty() { lang.t("section.start") } else { text(lang, "cable_guide", start_full) };
+        let end_joint = if end_full.is_empty() { lang.t("section.end") } else { text(lang, "cable_guide", end_full) };
+        return match slot.key {
+            "g.tube" => Cow::Owned(
+                lang.f("diagram.cable_guide.g.tube", &[("tube", &cable_tube_name(lang, tube)), ("start", start_joint), ("end", end_joint)]),
+            ),
+            "g.reference" | "g.distance_mm" => {
+                let (from, joint) =
+                    if mode == "end" { (lang.t("cables.guide.end"), end_joint) } else { (lang.t("cables.guide.start"), start_joint) };
+                Cow::Owned(lang.f(&format!("diagram.cable_guide.{}", slot.key), &[("from", from), ("joint", joint)]))
+            }
+            _ => Cow::Borrowed(text(lang, "cable_guide", slot.key)),
+        };
+    }
+    if spec.id == "cable_route" {
+        let Some(slot) = slot else { return Cow::Borrowed(text(lang, "cable_route", "idle")) };
+        return Cow::Borrowed(text(lang, "cable_route", slot.key));
+    }
     if spec.id == "solve_modes" {
         return Cow::Owned(format!("{}\n{}", solve_modes::caption(lang, slot.map_or("reach_stack", |s| s.key)), solve_modes::note(lang)));
     }
@@ -234,7 +337,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (id, width) = (spec.id, ui.available_width());
     let driving = id == "solve_modes";
     let handlebar = id.starts_with("handlebar-");
-    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar;
+    let cable = id.starts_with("cable_");
+    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -304,6 +408,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
                     ("drops", text(lang, id, "drops")),
                 ],
             ))
+        } else if id.starts_with("cable_guide") {
+            Cow::Owned(cable_guide_svg(lang, spec))
+        } else if id == "cable_route" {
+            Cow::Owned(cable_route_svg(lang))
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
@@ -321,7 +429,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         }
     };
     let img = form_svg(ui, options, "", &svg, height, false);
-    let marks = text(lang, id, "marks");
+    let marks_id = if id.starts_with("cable_guide") && cable_guide_state(spec).1 == "end" { "cable_guide-end" } else { id };
+    let marks = text(lang, marks_id, "marks");
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns)
     } else {
@@ -341,7 +450,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" { hover.or_else(hovered_field) } else { hover };
+    let hover = if driving || handlebar || id == "add_tube" || cable { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -622,6 +731,135 @@ mod tests {
                     assert!(!target.intersects(*other), "{key} overlaps {other_key} at {size:?}");
                 }
                 placed.push((key, target));
+            }
+        }
+    }
+
+    #[test]
+    fn bundled_diagram_annotations_have_no_explicit_stroke() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(assets).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            let data: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            for (key, translations) in data.as_object().unwrap() {
+                if !key.starts_with("diagram.") || !key.ends_with(".svg") {
+                    continue;
+                }
+                for svg in translations.as_object().unwrap().values().filter_map(|v| v.as_str()) {
+                    for tag in svg.split('<').filter_map(|part| part.split_once('>').map(|(tag, _)| tag)) {
+                        if tag.contains("data-d=\"") {
+                            checked += 1;
+                            assert!(!tag.contains(" stroke=\"") && !tag.contains(" stroke-width=\""), "{}: {key}: {tag}", path.display());
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 0, "no bundled diagram annotations found");
+    }
+
+    #[test]
+    fn cable_diagrams_have_six_languages_valid_svgs_and_separate_targets() {
+        let guide_keys = [
+            "g.tube",
+            "g.reference",
+            "g.distance_mm",
+            "g.clock_deg",
+            "g.length_mm",
+            "g.width_mm",
+            "g.opening_mm",
+            "g.channels",
+            "g.stand_off_mm",
+        ];
+        let placed_keys = ["g.tube", "g.length_mm", "g.width_mm", "g.opening_mm", "g.channels", "g.stand_off_mm"];
+        let route_keys = ["r.diameter_mm", "r.bend_radius_mm", "route_x", "route_y", "route_z", "route_channel"];
+        fn make_spec<'a>(id: &'a str, state: &'a str) -> Spec<'a> {
+            Spec {
+                id,
+                height: 240.0,
+                aspect: 274.0 / 340.0,
+                min_height: None,
+                chips: false,
+                room: 400.0,
+                frame: false,
+                context: None,
+                tube_ends: None,
+                open: true,
+                state,
+            }
+        }
+        for l in Lang::ALL {
+            for (tube, mode, keys) in [
+                ("down_tube", "start", guide_keys.as_slice()),
+                ("top_tube", "end", guide_keys.as_slice()),
+                ("chain_drive", "placed", placed_keys.as_slice()),
+            ] {
+                let id = if mode == "placed" { "cable_guide-placed" } else { "cable_guide" };
+                let state = format!("{tube}:{mode}");
+                let spec = make_spec(id, &state);
+                let svg = cable_guide_svg(l, &spec);
+                assert!(!svg.contains('{'), "{id} {tube}:{mode} in {} has unfilled placeholder", l.code());
+                let guides = annotated(&svg);
+                if mode != "placed" {
+                    let highlighted = lit_svg(&svg, "g.reference", 2.0);
+                    for dark in [false, true] {
+                        let tokens = Tokens::new(dark, Accent::Blue);
+                        let themed = crate::preview::themed_svg(&highlighted, &tokens, false, false).unwrap();
+                        usvg::roxmltree::Document::parse(&themed).unwrap();
+                    }
+                }
+                for &key in keys {
+                    assert!(guides.iter().any(|(g, _)| g == key), "{id} {mode}: {key} drawn");
+                    let slot = Slot { letter: 'A', key, name: key, field: Id::NULL, framed: false, enabled: true };
+                    let cap = caption(l, &spec, Some(&slot));
+                    assert!(!cap.starts_with("diagram.") && !cap.contains('{'), "{key} caption in {}: {cap}", l.code());
+                }
+                if mode == "placed" {
+                    assert!(!svg.contains("+90°"), "placed guide omits legacy 0°=drive dial");
+                }
+            }
+            let rsvg = cable_route_svg(l);
+            assert!(!rsvg.contains('{'), "cable_route in {} has unfilled placeholder", l.code());
+            let rguides = annotated(&rsvg);
+            let rspec = make_spec("cable_route", "");
+            assert!(!caption(l, &rspec, None).starts_with("diagram."));
+            for &key in &route_keys {
+                assert!(rguides.iter().any(|(g, _)| g == key), "cable_route: {key} drawn");
+                assert!(l.has(&format!("diagram.cable_route.{key}")), "cable_route.{key} in {}", l.code());
+            }
+        }
+        for (marks_id, keys) in
+            [("cable_guide", guide_keys.as_slice()), ("cable_guide-end", guide_keys.as_slice()), ("cable_route", route_keys.as_slice())]
+        {
+            let marks = text(Lang::It, marks_id, "marks");
+            for width in [224.0, 256.0, 294.0, 342.0] {
+                let size = vec2(width, width * 274.0 / 340.0);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.0);
+                let mut placed = Vec::new();
+                for &key in keys {
+                    let [x, y] = mark(marks, key).unwrap_or_else(|| panic!("{marks_id}: no mark for {key}"));
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24.0, 24.0));
+                    if marks_id.starts_with("cable_guide") {
+                        let arrow = match key {
+                            "g.width_mm" => Some(Rect::from_min_max(pos2(219.0, 242.0), pos2(241.0, 248.0))),
+                            "g.opening_mm" => Some(Rect::from_min_max(pos2(219.0, 183.0), pos2(241.0, 189.0))),
+                            _ => None,
+                        };
+                        if let Some(arrow) = arrow {
+                            let scaled = Rect::from_min_max(arrow.min * (width / 340.0), arrow.max * (width / 340.0));
+                            assert!(!target.intersects(scaled), "{marks_id}: {key} covers its arrow at width {width}");
+                        }
+                    }
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{marks_id}: {key} overlaps {other_key} at width {width}");
+                    }
+                    placed.push((key, target));
+                }
             }
         }
     }
