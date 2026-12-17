@@ -157,10 +157,12 @@ fn station_editor_starts_from_the_trimmed_stock_walls() {
     let expected = studio_overrides(a, &before, json!({"down_tube": o}));
     assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as the core's geometry edit");
 
-    // Editing one station of an existing profile changes only that station.
+    // Editing one station of an existing profile changes only that station and folds into the open session step.
     let before = override_of(a, "down_tube");
+    let before_steps = steps(a);
     set(a, "s2.wall_mm", "1.1");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     let after = override_of(a, "down_tube");
     let (b, n) = (stations_of(&before), stations_of(&after));
     assert_eq!(b.len(), n.len());
@@ -214,7 +216,9 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     // From the shown positions, rounded to 0.1 %.
     assert!((pos.parse::<f64>().unwrap() - middle * 100.0).abs() < 0.11, "the widest gap's midpoint: {pos}");
     set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
-    apply_one(a);
+    let before_steps = steps(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     let o = override_of(a, "top_tube");
     let st = stations_of(&o);
     assert_eq!(st.len(), count + 1);
@@ -222,9 +226,10 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     let added = st.iter().position(|s| (s["at"].as_f64().unwrap() - middle).abs() < 1e-3).expect("the added station");
     assert!(a.form().unwrap().field("n0.pos").is_none(), "added rows go once applied");
 
-    // Remove it again: the ends are still the same.
+    // Remove it again: the ends are still the same (still folded into the open session step).
     set(a, &format!("s{added}.remove"), "true");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     let o = override_of(a, "top_tube");
     assert_eq!(stations_of(&o).len(), count);
     assert_eq!(ends(&o), (first.clone(), last.clone()));
@@ -232,10 +237,12 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     // A bend in the draft, then the stock reference (the start and end sections stay).
     a.form_action("add_bend");
     assert!(a.form().unwrap().field("nb0.fraction").is_some());
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     assert_eq!(override_of(a, "top_tube")["bends"].as_array().unwrap().len(), 1);
     set(a, "reference", "stock");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     let o = override_of(a, "top_tube");
     let st = o["stations"].as_array().unwrap();
     assert_eq!(st.first().unwrap()["s_mm"], 0.0);
@@ -243,8 +250,9 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
         assert_eq!(st.first().unwrap()[k], first[k], "start {k}");
         assert_eq!(st.last().unwrap()[k], last[k], "end {k}");
     }
-    // The reset goes back to the catalogue tube in one step.
-    press_one(a, "reset");
+    // The reset goes back to the catalogue tube, still folded into the open session step.
+    a.form_action("reset");
+    assert_eq!(steps(a), before_steps, "folded into one session undo step");
     assert!(override_of(a, "top_tube").is_null());
 }
 
@@ -815,15 +823,20 @@ fn reversed_stock_orders_the_chips_and_preserves_the_trimmed_station() {
     let a = app(&mut h);
     a.new_from_starter("road");
     a.open_command("profile");
+    let initial = doc(a);
+    let start_steps = steps(a);
     a.form_select("member", "down_tube".into());
     set(a, "reference", "stock");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), start_steps + 1, "first apply starts the profile session step");
     a.form_action("add_station");
     set(a, "n0.pos", "600");
     set(a, "n0.wall_mm", "1.2");
     set(a, "reverse", "true");
     set(a, "trim_start_mm", "50");
-    apply_one(a);
+    assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), start_steps + 1, "second apply in the same session folds into one undo step");
+    check_undo(a, &initial);
     a.open_tube("down_tube");
     let f = a.form().unwrap();
     let Kind::Chips(opts) = &f.field("station").unwrap().kind else { panic!() };

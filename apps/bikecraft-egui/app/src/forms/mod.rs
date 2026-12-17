@@ -206,7 +206,7 @@ impl Field {
 
 /// Studio labels sometimes carry their unit ("Lunghezza (mm)"); the field's unit
 /// column already shows it.
-fn clean(label: &str) -> String {
+pub(crate) fn clean(label: &str) -> String {
     for unit in [" (mm)", " (°)", " (%)"] {
         if let Some(stripped) = label.strip_suffix(unit) {
             return stripped.to_string();
