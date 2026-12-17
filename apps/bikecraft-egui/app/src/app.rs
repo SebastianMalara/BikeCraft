@@ -1695,7 +1695,7 @@ impl BikeCraftApp {
         }
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
-                if matches!(cmd, "stem" | "handlebar" | "routing") {
+                if matches!(cmd, "stem" | "handlebar" | "routing" | "saddle" | "seatpost") {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
                     self.commit(next, cmd, &detail);
@@ -1778,6 +1778,12 @@ impl BikeCraftApp {
         self.cancel_drag();
         if cmd == "chainstays" && key == "per_side" && self.panel_pending() {
             self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            return;
+        }
+        if cmd == "saddle" && key == "position_control" && self.panel_pending() {
+            let lang = self.lang();
+            let msg = if lang.has("diagram.saddle.pending_mode") { lang.t("diagram.saddle.pending_mode") } else { lang.t("plan.pending") };
+            self.set_panel_error(Some(msg.into()));
             return;
         }
         let old = self.form().and_then(|f| f.field(key).map(|f| f.value.clone())).unwrap_or_default();
@@ -1874,8 +1880,8 @@ impl BikeCraftApp {
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if matches!(cmd, "stem" | "handlebar" | "routing") {
-                    if key == "mount_front" || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
+                if matches!(cmd, "stem" | "handlebar" | "routing" | "saddle" | "seatpost") {
+                    if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);
                     }
                     self.commit_form_session(next, cmd, &name);

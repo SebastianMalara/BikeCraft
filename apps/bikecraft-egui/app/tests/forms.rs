@@ -1812,3 +1812,208 @@ fn cable_guide_placed_and_phone_fold_behave_predictably() {
     settle(&mut h);
     assert_eq!(app(&mut h).form().unwrap().diagram, Some("cable_guide-placed"));
 }
+
+#[test]
+fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    settle(&mut h);
+
+    // Unmounted: neither Sella nor Reggisella reserves drawing space or exposes letters.
+    for cmd in ["saddle", "seatpost"] {
+        let a = app(&mut h);
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, None, "{cmd} unmounted has no diagram");
+        assert!(!form.schematic, "{cmd} unmounted has no thumbnail");
+        assert!(!bikecraft_egui::form_ui::panel_has_drawing(a), "{cmd} unmounted panel_has_drawing");
+        assert!(form.fields.iter().all(|f| f.letter.is_none()), "{cmd} unmounted has no letters");
+    }
+
+    // Mount inside Sella -> opens diagram immediately, folds mount + mode switch + repeated Apply into 1 Undo.
+    let a = app(&mut h);
+    a.open_command("saddle");
+    let before_mount = a.doc().document.clone();
+    let before_idx = a.doc().history.current();
+    let base_steps = steps(a);
+    a.form_action("mount_seat");
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(a));
+    assert_eq!(a.settings.flags.get("diagram_open_saddle"), Some(&true));
+    assert_eq!(steps(a), base_steps + 1);
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("saddle"));
+    assert!(!form.schematic);
+    assert_eq!(form.field("position_control").and_then(|f| f.letter), Some('M'));
+
+    // Pending edit blocks instant position_control switch without discarding draft.
+    set(a, "saddle_fore_aft_mm", "12");
+    assert!(a.panel_pending());
+    a.form_instant("position_control", "height");
+    assert_eq!(a.doc().document["seating"]["position_control"], Value::Null);
+    assert!(a.panel().and_then(|p| p.error.as_deref()).is_some());
+    assert!(a.panel_pending());
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), base_steps + 1, "mount + Apply stay in one session step");
+
+    // Switch position_control to height, edit height, Apply -> still one Undo step.
+    a.form_instant("position_control", "height");
+    assert_eq!(a.form().unwrap().diagram, Some("saddle-height"));
+    assert_eq!(a.form().unwrap().field("height_mm").and_then(|f| f.letter), Some('I'));
+    set(a, "height_mm", "745");
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), base_steps + 1, "mount + Apply + mode + Apply fold into one Undo step");
+
+    // Undo once restores unmounted state.
+    a.go_to(before_idx);
+    assert_eq!(a.doc().document, before_mount);
+
+    // Reopen starts a fresh step after mount.
+    a.close_panel();
+    a.open_command("seatpost");
+    a.form_action("mount_seat");
+    assert_eq!(a.settings.flags.get("diagram_open_seatpost"), Some(&true));
+    let mounted_step = steps(a);
+    // Rigid by default, unknown free depth note present.
+    let post_form = a.form().unwrap();
+    assert_eq!(post_form.diagram, Some("seatpost-rigid"));
+    assert_eq!(post_form.field("post_kind").and_then(|f| f.letter), Some('T'));
+    assert!(post_form.notes.iter().any(|n| n == a.lang().t("seat.unknown")));
+
+    // Draft switch to dropper keeps rigid diagram until Apply; commits cleanly with 0 travel / 0 compression.
+    set(a, "post_kind", "dropper");
+    assert_eq!(a.form().unwrap().diagram, Some("seatpost-rigid"));
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), mounted_step, "mount + dropper switch fold into one session step");
+    let dropper_form = a.form().unwrap();
+    assert_eq!(dropper_form.diagram, Some("seatpost-dropper"));
+    assert_eq!(dropper_form.field("dropper_travel_mm").and_then(|f| f.letter), Some('G'));
+    assert_eq!(dropper_form.field("dropper_compression_mm").and_then(|f| f.letter), Some('H'));
+
+    // Reopening starts a fresh history step.
+    a.close_panel();
+    a.open_command("seatpost");
+    set(a, "dropper_travel_mm", "125");
+    set(a, "dropper_compression_mm", "125");
+    assert!(a.apply_panel(), "full compression (compression == travel) is valid");
+    assert_eq!(steps(a), mounted_step + 1, "reopened panel creates a fresh undo step");
+
+    // Validation errors are localized; exceeded free depth warns without blocking.
+    set(a, "dropper_compression_mm", "140");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().and_then(|p| p.error.as_deref()), Some(a.lang().t("diagram.seating.err_dropper_compression")));
+    a.reset_draft();
+    set(a, "insertion_mm", "50");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().and_then(|p| p.error.as_deref()), Some(a.lang().t("diagram.seating.err_min_insertion")));
+    a.reset_draft();
+    set(a, "free_insertion_depth_mm", "100");
+    assert!(a.apply_panel(), "exceeding free depth warns rather than blocking");
+    assert!(a.form().unwrap().notes.iter().any(|n| n == a.lang().t("seat.exceeds")));
+    set(a, "free_insertion_depth_mm", "180");
+    assert!(a.apply_panel());
+    assert!(a.form().unwrap().notes.iter().any(|n| n == a.lang().t("seat.fits")));
+
+    // Target mode marks Reggisella A as calculated and disabled.
+    a.open_command("saddle");
+    a.form_instant("position_control", "saddle_xy");
+    assert_eq!(a.form().unwrap().diagram, Some("saddle-xy"));
+    a.open_command("seatpost");
+    let calc_form = a.form().unwrap();
+    assert_eq!(calc_form.diagram, Some("seatpost-dropper-calc"));
+    assert!(!calc_form.field("exposed_length_mm").unwrap().enabled);
+
+    // Pitched bike: saddle_xy and clamp_xy display and apply ground_controls X/Z consistently.
+    let mut pitched: Value = serde_json::from_str(include_str!("../../../../examples/mixte-mounted-assembly-study.json")).unwrap();
+    pitched["frame"]["geometry"]["stack"] = serde_json::json!(595.0);
+    assert!(a.load(pitched, None, "pitched", false));
+    for (mode, prefix, diag, datum) in
+        [("saddle_xy", "saddle", "saddle-xy", "extended_saddle_reference"), ("clamp_xy", "clamp", "saddle-clamp", "extended_clamp")]
+    {
+        a.open_command("saddle");
+        a.form_instant("position_control", mode);
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some(diag));
+        let gx = a.doc().drawing.scene["ground_controls"][format!("{prefix}_x")].as_f64().unwrap();
+        let gz = a.doc().drawing.scene["ground_controls"][format!("{prefix}_z")].as_f64().unwrap();
+        let lx = a.doc().drawing.scene["seating_setup_datums"][datum][0].as_f64().unwrap();
+        assert!((gx - lx).abs() > 1.0, "{mode}: pitched bike ground X ({gx}) differs from local setup X ({lx})");
+        let shown_x: f64 = form.field("x_mm").unwrap().value.replace(',', ".").parse().unwrap();
+        let shown_z: f64 = form.field("z_mm").unwrap().value.replace(',', ".").parse().unwrap();
+        assert!((shown_x - gx).abs() < 0.15, "{mode}: shown {shown_x} vs ground {gx}");
+        assert!((shown_z - gz).abs() < 0.15, "{mode}: shown {shown_z} vs ground {gz}");
+        // Edit only Z by +5 mm; X must stay at its ground coordinate, not jump to local setup datum.
+        set(a, "z_mm", &format!("{:.1}", gz + 5.0));
+        assert!(a.apply_panel(), "{mode} single-axis ground edit applies");
+        let after_x = a.doc().drawing.scene["ground_controls"][format!("{prefix}_x")].as_f64().unwrap();
+        let after_z = a.doc().drawing.scene["ground_controls"][format!("{prefix}_z")].as_f64().unwrap();
+        assert!((after_x - gx).abs() < 0.2, "{mode}: X drifted {gx} -> {after_x}");
+        assert!((after_z - (gz + 5.0)).abs() < 0.2, "{mode}: Z {after_z} vs {}", gz + 5.0);
+    }
+
+    // Independent fit datum study: explicit detached state on both panels, no BB targets.
+    let detached: Value = serde_json::from_str(include_str!("../../../../examples/independent-seat-fit-study.json")).unwrap();
+    assert!(a.load(detached, None, "independent", false));
+    a.open_command("saddle");
+    let sf = a.form().unwrap();
+    assert_eq!(sf.diagram, Some("saddle-detached"));
+    assert!(!sf.field("position_control").unwrap().enabled);
+    assert!(sf.field("height_mm").is_none() && sf.field("x_mm").is_none());
+    a.open_command("seatpost");
+    let pf = a.form().unwrap();
+    assert_eq!(pf.diagram, Some("seatpost-rigid-detached"));
+    assert!(pf.notes.iter().any(|n| n == a.lang().t("seat.unavailable")));
+}
+
+#[test]
+fn seating_phone_sheet_keeps_badges_on_drawing_and_persists_fold() {
+    use egui_kittest::kittest::Queryable as _;
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+
+    for (cmd, key_flag) in [("saddle", "diagram_open_saddle"), ("seatpost", "diagram_open_seatpost")] {
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        if app(&mut h).doc().document["seating"].is_null() {
+            app(&mut h).form_action("mount_seat");
+            settle(&mut h);
+        } else {
+            // Already mounted on phone starts folded; open via toggle.
+            assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some(), "{cmd} starts folded");
+            h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+            settle(&mut h);
+        }
+        assert_eq!(app(&mut h).settings.flags.get(key_flag), Some(&true));
+        let form = app(&mut h).form().unwrap();
+        let mut rects = Vec::new();
+        for f in form.fields.iter().filter(|f| f.letter.is_some()) {
+            let letter = f.letter.unwrap();
+            let badge = format!("{letter} — {}", f.label);
+            let rect = h.get_by_role_and_label(egui::Role::Button, &badge).rect();
+            assert!(rect.width() >= 23.9 && rect.height() >= 23.9, "{cmd} {letter}: {rect:?}");
+            for (other, orect) in &rects {
+                assert!(!rect.intersects(*orect), "{cmd}: {letter} overlaps {other}: {rect:?} vs {orect:?}");
+            }
+            rects.push((letter, rect));
+        }
+        let min_y = rects.iter().map(|(_, r)| r.center().y).fold(f32::INFINITY, f32::min);
+        let max_y = rects.iter().map(|(_, r)| r.center().y).fold(f32::NEG_INFINITY, f32::max);
+        assert!(max_y - min_y > 60.0, "{cmd}: badges stay on drawing, not one chip row");
+
+        h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
+        settle(&mut h);
+        app(&mut h).close_panel();
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some(), "{cmd} fold persists");
+    }
+}

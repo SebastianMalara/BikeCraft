@@ -395,6 +395,45 @@ const SEATING_MODES: &[(&str, &str)] = &[
     ("clamp_xy", "equipment.clampXY"),
 ];
 
+/// Whether Sella and Reggisella show their diagrams (shared by form and layout).
+pub fn mounted_seating(doc: &Value) -> bool {
+    doc["special_frame"].is_null() && !doc["seating"].is_null()
+}
+
+fn seating_xy_value(scene: &Value, mode: &str, axis: char) -> Value {
+    let (prefix, datum, index) = match (mode == "clamp_xy", axis) {
+        (true, 'x') => ("clamp", "extended_clamp", 0),
+        (true, _) => ("clamp", "extended_clamp", 2),
+        (false, 'x') => ("saddle", "extended_saddle_reference", 0),
+        (false, _) => ("saddle", "extended_saddle_reference", 2),
+    };
+    let key = format!("{prefix}_{axis}");
+    if scene["ground_controls"][&key].is_number() {
+        scene["ground_controls"][&key].clone()
+    } else {
+        scene["seating_setup_datums"][datum][index].clone()
+    }
+}
+
+fn localize_seating_error(lang: crate::i18n::Lang, err: String) -> String {
+    let key = if err.contains("Insertion is less than the minimum insertion") {
+        "diagram.seating.err_min_insertion"
+    } else if err.contains("Dropper compression exceeds travel") {
+        "diagram.seating.err_dropper_compression"
+    } else if err.contains("Dropper travel leaves less than 10 mm above the collar") {
+        "diagram.seating.err_dropper_collar"
+    } else if err.contains("Saddle position has no unique valid solution") || err.contains("Invalid ground dimension") {
+        "diagram.seating.err_no_solution"
+    } else {
+        return err;
+    };
+    if lang.has(key) {
+        lang.t(key).to_owned()
+    } else {
+        err
+    }
+}
+
 fn saddle(c: &Ctx) -> Form {
     seating(c, true)
 }
@@ -407,14 +446,26 @@ fn seating(c: &Ctx, saddle: bool) -> Form {
     if !supported(c, &mut form) {
         return form;
     }
-    let seat = &c.app.doc().document["seating"];
-    if seat.is_null() {
+    let doc = &c.app.doc().document;
+    if !mounted_seating(doc) {
         action(c, &mut form, "mount_seat", "equipment.attachSeating");
         return form;
     }
+    let seat = &doc["seating"];
+    let detached = !seat["independent_fit_datum"].is_null();
     let control = &seat["position_control"];
-    let mode = control["mode"].as_str().unwrap_or("manual");
+    let mode = if detached { "manual" } else { control["mode"].as_str().unwrap_or("manual") };
     if saddle {
+        form.diagram = Some(if detached {
+            "saddle-detached"
+        } else {
+            match mode {
+                "height" => "saddle-height",
+                "saddle_xy" => "saddle-xy",
+                "clamp_xy" => "saddle-clamp",
+                _ => "saddle",
+            }
+        });
         labelled_numbers(
             c,
             &mut form,
@@ -431,37 +482,49 @@ fn seating(c: &Ctx, saddle: bool) -> Form {
                 "saddle_reference_offset_z_mm",
             ],
         );
-        mark(&mut form, "saddle_fore_aft_mm", Anchor::Point("seat_top"));
+        for (field, letter) in form.fields.iter_mut().zip('A'..) {
+            field.letter = Some(letter);
+        }
         form.push(
             choice(c, "position_control", "equipment.saddleControl", SEATING_MODES, mode)
-                .enabled(seat["independent_fit_datum"].is_null())
+                .letter('M')
+                .enabled(!detached)
                 .behaviour(Behaviour::Instant),
         );
         match mode {
-            "height" => numbers(c, &mut form, control, &[("height_mm", "equipment.saddleHeight")]),
+            "height" => {
+                form.push(c.num("height_mm", "equipment.saddleHeight", Unit::Mm, control["height_mm"].as_f64()).letter('I'));
+            }
             "saddle_xy" | "clamp_xy" => {
-                let key = if mode == "clamp_xy" { "extended_clamp" } else { "extended_saddle_reference" };
-                let point = &c.scene()["seating_setup_datums"][key];
-                numbers(
-                    c,
-                    &mut form,
-                    &json!({"x_mm":point[0],"z_mm":point[2]}),
-                    &[("x_mm", "mounted.positionX"), ("z_mm", "mounted.positionZ")],
-                );
+                let x = seating_xy_value(c.scene(), mode, 'x').as_f64();
+                let z = seating_xy_value(c.scene(), mode, 'z').as_f64();
+                form.push(c.num("x_mm", "mounted.positionX", Unit::Mm, x).letter('I'));
+                form.push(c.num("z_mm", "mounted.positionZ", Unit::Mm, z).letter('J'));
             }
             _ => {}
         }
     } else {
         let kind = seat["post_kind"].as_str().unwrap_or("rigid");
-        form.push(choice(c, "post_kind", "seat.post_kind", &[("rigid", "seat.rigid"), ("dropper", "seat.dropper")], kind));
+        let dropper = kind == "dropper";
+        let derived = !detached && mode != "manual";
+        form.diagram = Some(match (dropper, detached, derived) {
+            (false, false, false) => "seatpost-rigid",
+            (false, false, true) => "seatpost-rigid-calc",
+            (false, true, _) => "seatpost-rigid-detached",
+            (true, false, false) => "seatpost-dropper",
+            (true, false, true) => "seatpost-dropper-calc",
+            (true, true, _) => "seatpost-dropper-detached",
+        });
+        form.push(choice(c, "post_kind", "seat.post_kind", &[("rigid", "seat.rigid"), ("dropper", "seat.dropper")], kind).letter('T'));
         form.push(
             c.num(
                 "exposed_length_mm",
-                if mode == "manual" { "seat.exposed_length_mm" } else { "seat.exposureDerived" },
+                if derived { "seat.exposureDerived" } else { "seat.exposed_length_mm" },
                 Unit::Mm,
                 seat["exposed_length_mm"].as_f64(),
             )
-            .enabled(mode == "manual"),
+            .letter('A')
+            .enabled(!derived),
         );
         labelled_numbers(
             c,
@@ -470,10 +533,23 @@ fn seating(c: &Ctx, saddle: bool) -> Form {
             "seat",
             &["post_setback_mm", "post_diameter_mm", "insertion_mm", "minimum_insertion_mm", "free_insertion_depth_mm"],
         );
-        if kind == "dropper" {
+        if dropper {
             labelled_numbers(c, &mut form, seat, "seat", &["dropper_travel_mm", "dropper_compression_mm"]);
         }
-        mark(&mut form, "exposed_length_mm", Anchor::Point("seat_top"));
+        for (field, letter) in form.fields[2..].iter_mut().zip('B'..) {
+            field.letter = Some(letter);
+        }
+        if detached {
+            form.notes.push(c.t("seat.independentPostHelp"));
+            form.notes.push(c.t("seat.unavailable"));
+        } else {
+            let status = match (seat["free_insertion_depth_mm"].as_f64(), seat["insertion_mm"].as_f64()) {
+                (None, _) => "seat.unknown",
+                (Some(depth), Some(insertion)) if insertion <= depth => "seat.fits",
+                _ => "seat.exceeds",
+            };
+            form.notes.push(c.t(status));
+        }
     }
     inspector(c, &mut form, &[if saddle { "saddle" } else { "seatpost" }]);
     form
@@ -493,7 +569,9 @@ fn seating_mode(app: &mut BikeCraftApp, key: &str, mode: &str) -> Outcome {
         }
         _ => json!({"mode":mode,"x_mm":point[0],"z_mm":point[2]}),
     };
+    let lang = app.lang();
     geometry(app, &[], Map::from_iter([("seating_changes".into(), json!({"position_control":position}))]))
+        .map_err(|err| localize_seating_error(lang, err))
 }
 
 fn apply_seating(d: &Draft<'_>) -> Outcome {
@@ -509,16 +587,17 @@ fn apply_seating(d: &Draft<'_>) -> Outcome {
     if let Some(height) = d.get("height_mm") {
         changes.insert("position_control".into(), json!({"mode":"height","height_mm":height}));
     } else if d.get("x_mm").is_some() || d.get("z_mm").is_some() {
-        let (prefix, datum) =
-            if control["mode"] == "clamp_xy" { ("clamp", "extended_clamp") } else { ("saddle", "extended_saddle_reference") };
-        let point = &d.scene()["seating_setup_datums"][datum];
-        let x = d.get("x_mm").unwrap_or(&point[0]);
-        let z = d.get("z_mm").unwrap_or(&point[2]);
+        let mode = control["mode"].as_str().unwrap_or("saddle_xy");
+        let prefix = if mode == "clamp_xy" { "clamp" } else { "saddle" };
+        let fallback_x = seating_xy_value(d.scene(), mode, 'x');
+        let fallback_z = seating_xy_value(d.scene(), mode, 'z');
+        let x = d.get("x_mm").unwrap_or(&fallback_x);
+        let z = d.get("z_mm").unwrap_or(&fallback_z);
         changes.insert("position_control".into(), control.clone());
         extra.insert("ground_targets".into(), json!({(format!("{prefix}_x")):x,(format!("{prefix}_z")):z}));
     }
     extra.insert("seating_changes".into(), json!(changes));
-    geometry(d.app, &[], extra)
+    geometry(d.app, &[], extra).map_err(|err| localize_seating_error(d.app.lang(), err))
 }
 
 const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "650b / 27.5″"), (559, "26″"), (406, "20″"), (451, "20″")];

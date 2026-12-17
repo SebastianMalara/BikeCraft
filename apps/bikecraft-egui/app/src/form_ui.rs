@@ -35,6 +35,14 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "headset" => "diagram_open_headset",
         "stem" => "diagram_open_stem",
         "handlebar" | "handlebar-flat" | "handlebar-drop" => "diagram_open_handlebar",
+        "saddle" | "saddle-detached" | "saddle-height" | "saddle-xy" | "saddle-clamp" => "diagram_open_saddle",
+        "seatpost"
+        | "seatpost-rigid"
+        | "seatpost-rigid-calc"
+        | "seatpost-rigid-detached"
+        | "seatpost-dropper"
+        | "seatpost-dropper-calc"
+        | "seatpost-dropper-detached" => "diagram_open_seatpost",
         "references" => "diagram_open_references",
         "solve_modes" => "diagram_open_solve_modes",
         "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => "diagram_open_special",
@@ -103,6 +111,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "power_unit"
                 | "add_tube"
         ) || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
+            || matches!(p.cmd, "saddle" | "seatpost") && crate::forms::componenti::mounted_seating(&app.doc().document)
     })
 }
 
@@ -228,7 +237,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let footer_status = match cmd_id {
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" => error.map(|message| (message, t.error)),
+        "handlebar" | "add_tube" | "saddle" | "seatpost" => error.map(|message| (message, t.error)),
         _ => None,
     };
     if let Some((message, ink)) = footer_status {
@@ -997,13 +1006,17 @@ fn form_diagram(
                         } else {
                             diagram::field_key(id, &f.key)
                         },
-                        field: if matches!(f.kind, Kind::Choice(_)) {
+                        field: if matches!(f.kind, Kind::Choice(_)) && f.enabled {
                             ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
                         } else {
                             Id::NULL.with(("form-field", &f.key))
                         },
                         framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
-                        enabled: !grouped || f.enabled,
+                        enabled: if id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") {
+                            f.enabled
+                        } else {
+                            !grouped || f.enabled
+                        },
                     },
                 ))
             })
@@ -1017,6 +1030,17 @@ fn form_diagram(
         "stem" => (0.65, 184.0, 136.0),
         "handlebar-flat" | "handlebar-drop" => (0.83, 240.0, 180.0),
         "add_tube" => (0.60, 170.0, 114.0),
+        "saddle"
+        | "saddle-detached"
+        | "saddle-height"
+        | "saddle-xy"
+        | "saddle-clamp"
+        | "seatpost-rigid"
+        | "seatpost-rigid-calc"
+        | "seatpost-rigid-detached"
+        | "seatpost-dropper"
+        | "seatpost-dropper-calc"
+        | "seatpost-dropper-detached" => (0.82, 240.0, 180.0),
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
@@ -1036,6 +1060,17 @@ fn form_diagram(
         "stem" => 104.0,
         "handlebar-flat" | "handlebar-drop" => 180.0,
         "cable_guide" | "cable_guide-placed" | "cable_route" => 180.0,
+        "saddle"
+        | "saddle-detached"
+        | "saddle-height"
+        | "saddle-xy"
+        | "saddle-clamp"
+        | "seatpost-rigid"
+        | "seatpost-rigid-calc"
+        | "seatpost-rigid-detached"
+        | "seatpost-dropper"
+        | "seatpost-dropper-calc"
+        | "seatpost-dropper-detached" => 156.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -1187,8 +1222,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let mut input_rect = None;
         ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {
             _ if result_letter.is_some() => {
-                let value =
-                    f.unit().map_or_else(|| f.value.clone(), |unit| format!("{} {}", f.value, crate::forms::unit_text(units, unit)));
+                let value = match &f.kind {
+                    Kind::Choice(options) => {
+                        options.iter().find(|(v, _)| v == &f.value).map(|(_, l)| l.clone()).unwrap_or_else(|| f.value.clone())
+                    }
+                    _ => f.unit().map_or_else(|| f.value.clone(), |unit| format!("{} {}", f.value, crate::forms::unit_text(units, unit))),
+                };
                 widgets::lettered_value_row(ui, id, result_letter.unwrap(), &f.label, &value, label_w);
             }
             Kind::Hidden => (),
@@ -1412,6 +1451,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));
         }
+        if f.key == "post_kind" && *text != f.value && lang.has("diagram.seatpost.pending") {
+            ui.label(egui::RichText::new(lang.t("diagram.seatpost.pending")).size(size::FONT_SMALL).color(t.text));
+        }
         if let Some((_, caption)) = datum.filter(|(index, _)| *index == i) {
             if ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
@@ -1482,7 +1524,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if !form.window
         && form.field("download_pdf").is_none()
-        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube"))
+        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost"))
     {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
@@ -1737,6 +1779,9 @@ pub(crate) fn badge_with(
     let p = ui.painter();
     let (fill, ink) = if enabled { t.badge_colors(on) } else { (t.field, t.text_dim) };
     p.circle_filled(c, 9.0, fill);
+    if !enabled {
+        p.circle_stroke(c, 9.0, Stroke::new(if on { 1.5 } else { 1.0 }, if on { t.text_dim } else { t.control_border }));
+    }
     p.text(c, Align2::CENTER_CENTER, label, theme::font_semibold(size::FONT_SMALL), ink);
     if resp.has_focus() {
         p.circle_stroke(c, 11.0, Stroke::new(2.0, t.accent));

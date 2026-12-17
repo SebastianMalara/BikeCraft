@@ -1,0 +1,436 @@
+{
+ "diagram.saddle.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"13\" stroke=\"none\" fill=\"#24392d\"><text x=\"8\" y=\"16\" font-weight=\"bold\">{side}</text><text x=\"303\" y=\"16\" text-anchor=\"end\">{ahead}</text><text x=\"8\" y=\"182\" font-weight=\"bold\">{top}</text></g>\n<path d=\"M308 12h22l-5-3m5 3l-5 3\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<path d=\"M8 164H332M180 170V268\" stroke=\"#a5b6a8\" stroke-width=\"1.3\"/>\n<path d=\"M122.8 130.6L129.4 153.7L119.8 156.4L113.2 133.4Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"1.8\"/>\n<path d=\"M94.4 109.2Q80.4 137.6 92.3 135.8L151.6 127.0Q167.5 124.6 206.2 86.0\" stroke=\"#54735e\" stroke-width=\"2.4\"/>\n<path d=\"M65.9 94.3L77.4 90.0L95.4 88.9L121.7 89.0L149.7 86.8L183.4 82.3L214.9 76.6L234.9 75.1L235.3 78.1L216.0 84.0L184.8 91.7L151.4 98.7L124.1 105.3L98.5 109.6L80.1 108.3L67.0 102.2Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M78.4 137.9L284.2 107.2\" stroke=\"#54735e\" stroke-width=\"1.4\" stroke-dasharray=\"6 4\"/>\n<path d=\"M118.0 132.0L288.0 132.0\" stroke=\"#963a00\" stroke-width=\"2.0\" stroke-dasharray=\"5 3.5\"/>\n<rect x=\"114.0\" y=\"128.0\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<circle cx=\"149.7\" cy=\"86.8\" r=\"4.0\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M183.8 60.8h9M188.3 56.3v9\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<text x=\"294\" y=\"137.0\" font-family=\"DejaVu Sans\" font-size=\"16\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"3\" paint-order=\"stroke\">0°</text>\n<path d=\"M54 202.0C56 189.0 66 185.0 78 185.0C94 185.0 108 197.0 126 203.0C144 206.0 162 207.0 166 214.0C162 221.0 144 222.0 126 225.0C108 231.0 94 243.0 78 243.0C66 243.0 56 239.0 54 226.0Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M50 214.0H170\" stroke=\"#54735e\" stroke-width=\"1.3\" stroke-dasharray=\"5 3.5\"/>\n<circle cx=\"110\" cy=\"214.0\" r=\"3.6\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<path d=\"M130 214.0h8M134 210.0v8\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<circle cx=\"14\" cy=\"260\" r=\"3.2\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path d=\"M92 260h7M95.5 256.5v7\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" stroke=\"none\" fill=\"#24392d\"><text x=\"21\" y=\"264\">{top_center}</text><text x=\"103\" y=\"264\">{fit_ref}</text></g>\n<path data-d=\"saddle_fore_aft_mm\" d=\"M118.0 132.0L120.8 150.8M155.6 126.4L158.4 145.2\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_fore_aft_mm\" d=\"M120.2 146.8L157.8 141.2M125.5 143.0L120.2 146.8L126.4 148.9M152.5 145.0L157.8 141.2L151.6 139.1\"/>\n<path data-d=\"saddle_tilt_deg\" d=\"M250.0 132.0A132 132 0 0 0 248.6 112.5M252.0 117.2L248.6 112.5L246.6 118.0\"/>\n<path data-d=\"saddle_length_mm\" d=\"M65.9 94.3L59.2 49.8M234.9 75.1L227.3 24.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_length_mm\" d=\"M59.8 53.7L227.9 28.6M65.1 49.9L59.8 53.7L66.0 55.9M222.6 32.4L227.9 28.6L221.7 26.5\"/>\n<path data-d=\"saddle_width_mm\" d=\"M78 185.0H32M78 243.0H32\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_width_mm\" d=\"M36 185.0V243.0M39.0 190.8L36.0 185.0L33.0 190.8M33.0 237.2L36.0 243.0L39.0 237.2\"/>\n<path data-d=\"saddle_thickness_mm\" d=\"M95.4 88.9L43.9 96.6M98.5 109.6L47.1 117.3\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_thickness_mm\" d=\"M47.9 96.0L51.0 116.7M51.7 101.3L47.9 96.0L45.8 102.1M47.2 111.4L51.0 116.7L53.1 110.6\"/>\n<path data-d=\"rail_to_top_mm\" d=\"M155.6 126.4L179.3 122.8M149.7 86.8L173.4 83.3\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"rail_to_top_mm\" d=\"M175.4 123.4L169.5 83.9M171.5 118.1L175.4 123.4L177.5 117.2M173.3 89.2L169.5 83.9L167.3 90.0\"/>\n<path data-d=\"saddle_reference_offset_x_mm\" d=\"M149.7 86.8L146.1 63.1\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_reference_offset_x_mm\" d=\"M146.7 67.0L188.3 60.8M183.0 64.7L188.3 60.8L182.1 58.7\"/>\n<path data-d=\"saddle_reference_offset_z_mm\" d=\"M149.7 86.8L195.2 80.0\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"saddle_reference_offset_z_mm\" d=\"M191.2 80.6L188.3 60.8M192.1 66.1L188.3 60.8L186.1 67.0\"/>\n<path data-d=\"position_control\" d=\"M214 191H326\"/>\n<g data-mode=\"manual\"><text x=\"214\" y=\"186\" font-family=\"DejaVu Sans\" font-size=\"12\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{mode_manual}</text><rect x=\"194\" y=\"210\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/><text x=\"208\" y=\"218\" font-family=\"DejaVu Sans\" font-size=\"11.5\" stroke=\"none\" fill=\"#24392d\">{clamp}</text><text x=\"194\" y=\"242\" font-family=\"DejaVu Sans\" font-size=\"11\" stroke=\"none\" fill=\"#24392d\">{illustrative}</text></g>\n<g data-mode=\"detached\"><text x=\"214\" y=\"186\" font-family=\"DejaVu Sans\" font-size=\"12\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{independent}</text><rect x=\"194\" y=\"210\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/><text x=\"208\" y=\"218\" font-family=\"DejaVu Sans\" font-size=\"11.5\" stroke=\"none\" fill=\"#24392d\">{clamp}</text><text x=\"194\" y=\"242\" font-family=\"DejaVu Sans\" font-size=\"11\" stroke=\"none\" fill=\"#24392d\">{no_targets}</text></g>\n<g data-mode=\"height\"><text x=\"214\" y=\"186\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{side_ext}</text><path d=\"M291.5 246.0H314M309.2 248.5L314.0 246.0L309.2 243.5M286.0 240.5V216M288.5 220.8L286.0 216.0L283.5 220.8\" stroke=\"#54735e\" stroke-width=\"1.4\"/><circle cx=\"286\" cy=\"246\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/><text x=\"278\" y=\"264\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">BB</text><text x=\"316\" y=\"250\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+X</text><text x=\"292\" y=\"220\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+Z</text><path d=\"M219.5 206.0h9M224.0 201.5v9\" stroke=\"#24392d\" stroke-width=\"2.2\"/><path data-d=\"height_mm\" d=\"M280.5 242.5L229.0 209.3M235.5 209.9L229.0 209.3L232.3 214.9\"/></g>\n<g data-mode=\"saddle_xy\"><text x=\"214\" y=\"186\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{side_ext}</text><path d=\"M291.5 246.0H314M309.2 248.5L314.0 246.0L309.2 243.5M286.0 240.5V216M288.5 220.8L286.0 216.0L283.5 220.8\" stroke=\"#54735e\" stroke-width=\"1.4\"/><circle cx=\"286\" cy=\"246\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/><text x=\"278\" y=\"264\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">BB</text><text x=\"316\" y=\"250\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+X</text><text x=\"292\" y=\"220\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+Z</text><path d=\"M219.5 206.0h9M224.0 201.5v9\" stroke=\"#24392d\" stroke-width=\"2.2\"/><path data-d=\"x_mm\" d=\"M224.0 212.0V252\" stroke-dasharray=\"4 3\"/><path data-d=\"x_mm\" d=\"M280.0 246.0H224.0M229.8 243.0L224.0 246.0L229.8 249.0\"/><path data-d=\"z_mm\" d=\"M280.0 246.0H219.0\" stroke-dasharray=\"4 3\"/><path data-d=\"z_mm\" d=\"M224.0 246.0V212.0M227.0 217.8L224.0 212.0L221.0 217.8\"/></g>\n<g data-mode=\"clamp_xy\"><text x=\"214\" y=\"186\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{side_ext}</text><path d=\"M291.5 246.0H314M309.2 248.5L314.0 246.0L309.2 243.5M286.0 240.5V216M288.5 220.8L286.0 216.0L283.5 220.8\" stroke=\"#54735e\" stroke-width=\"1.4\"/><circle cx=\"286\" cy=\"246\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/><text x=\"278\" y=\"264\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">BB</text><text x=\"316\" y=\"250\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+X</text><text x=\"292\" y=\"220\" font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\">+Z</text><rect x=\"220.0\" y=\"202.0\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.0\"/><path data-d=\"x_mm\" d=\"M224.0 212.0V252\" stroke-dasharray=\"4 3\"/><path data-d=\"x_mm\" d=\"M280.0 246.0H224.0M229.8 243.0L224.0 246.0L229.8 249.0\"/><path data-d=\"z_mm\" d=\"M280.0 246.0H219.0\" stroke-dasharray=\"4 3\"/><path data-d=\"z_mm\" d=\"M224.0 246.0V212.0M227.0 217.8L224.0 212.0L221.0 217.8\"/></g>\n</svg>"
+ },
+ "diagram.saddle.marks": {
+  "*": "saddle_fore_aft_mm 0.4294 0.5547;saddle_tilt_deg 0.8000 0.4307;saddle_length_mm 0.2824 0.0803;saddle_width_mm 0.0529 0.7810;saddle_thickness_mm 0.0765 0.3942;rail_to_top_mm 0.5765 0.4161;saddle_reference_offset_x_mm 0.4765 0.2044;saddle_reference_offset_z_mm 0.6529 0.2263;position_control 0.5824 0.6715;height_mm 0.7176 0.8759;x_mm 0.7529 0.9416;z_mm 0.5882 0.8467"
+ },
+ "diagram.saddle.side": {
+  "it": "Lato",
+  "en": "Side",
+  "de": "Seite",
+  "es": "Lado",
+  "fr": "Profil",
+  "pt": "Lado"
+ },
+ "diagram.saddle.top": {
+  "it": "Pianta",
+  "en": "Plan",
+  "de": "Draufsicht",
+  "es": "Planta",
+  "fr": "Vue de dessus",
+  "pt": "Planta"
+ },
+ "diagram.saddle.ahead": {
+  "it": "Avanti",
+  "en": "Forward",
+  "de": "Vorn",
+  "es": "Adelante",
+  "fr": "Avant",
+  "pt": "Frente"
+ },
+ "diagram.saddle.top_center": {
+  "it": "Centro sup.",
+  "en": "Top centre",
+  "de": "Obermitte",
+  "es": "Centro sup.",
+  "fr": "Centre sup.",
+  "pt": "Centro sup."
+ },
+ "diagram.saddle.fit_ref": {
+  "it": "Riferimento",
+  "en": "Fit ref.",
+  "de": "Referenz",
+  "es": "Referencia",
+  "fr": "Référence",
+  "pt": "Referência"
+ },
+ "diagram.saddle.clamp": {
+  "it": "Morsetto",
+  "en": "Rail clamp",
+  "de": "Klemme",
+  "es": "Nuez",
+  "fr": "Chariot",
+  "pt": "Grampo"
+ },
+ "diagram.saddle.mode_manual": {
+  "it": "Manuale",
+  "en": "Manual",
+  "de": "Manuell",
+  "es": "Manual",
+  "fr": "Manuel",
+  "pt": "Manual"
+ },
+ "diagram.saddle.illustrative": {
+  "it": "Schema illustrativo",
+  "en": "Illustrative sketch",
+  "de": "Schemazeichnung",
+  "es": "Esquema ilustrativo",
+  "fr": "Schéma illustratif",
+  "pt": "Esquema ilustrativo"
+ },
+ "diagram.saddle.independent": {
+  "it": "Rif. indip.",
+  "en": "Indep. datum",
+  "de": "Eig. Referenz",
+  "es": "Ref. indep.",
+  "fr": "Réf. indép.",
+  "pt": "Ref. indep."
+ },
+ "diagram.saddle.no_targets": {
+  "it": "Senza target BB",
+  "en": "No BB targets",
+  "de": "Ohne BB-Ziele",
+  "es": "Sin metas BB",
+  "fr": "Sans cibles BB",
+  "pt": "Sem alvos BB"
+ },
+ "diagram.saddle.side_ext": {
+  "it": "Lato · esteso",
+  "en": "Side · full ext.",
+  "de": "Seite · ausgef.",
+  "es": "Lado · extendido",
+  "fr": "Profil · étendu",
+  "pt": "Lado · estendido"
+ },
+ "diagram.saddle.saddle_fore_aft_mm": {
+  "it": "Distanza lungo l’asse della sella dal centro del morsetto (□) al centro superiore (○): positivo verso la punta (schema illustrativo).",
+  "en": "Distance along the saddle axis from the rail clamp centre (□) to the top centre (○): positive toward the nose (illustrative sketch).",
+  "de": "Abstand entlang der Sattelachse von der Klemmenmitte (□) zur Obermitte (○): positiv zur Nase (schematisch).",
+  "es": "Distancia a lo largo del eje del sillín desde el centro de la nuez (□) al centro superior (○): positivo hacia la punta (ilustrativo).",
+  "fr": "Distance le long de l’axe de la selle du centre du chariot (□) au centre supérieur (○) : positif vers le bec (illustratif).",
+  "pt": "Distância ao longo do eixo do selim do centro do grampo (□) ao centro superior (○): positivo para a ponta (ilustrativo)."
+ },
+ "diagram.saddle.saddle_tilt_deg": {
+  "it": "Angolo dalla linea orizzontale 0° all’asse della sella: positivo alza la punta, negativo la abbassa (inclinazione illustrativa).",
+  "en": "Angle from the horizontal 0° datum ray to the saddle axis: positive raises the nose, negative lowers it (tilt shown is illustrative).",
+  "de": "Winkel von der waagerechten 0°-Linie zur Sattelachse: positiv hebt die Nase, negativ senkt sie (Neigung schematisch).",
+  "es": "Ángulo desde la línea horizontal 0° al eje del sillín: positivo eleva la punta, negativo la baja (inclinación ilustrativa).",
+  "fr": "Angle de l’horizontale 0° à l’axe de la selle : positif relève le bec, négatif l’abaisse (inclinaison illustrative).",
+  "pt": "Ângulo da linha horizontal 0° ao eixo do selim: positivo levanta a ponta, negativo baixa-a (inclinação ilustrativa)."
+ },
+ "diagram.saddle.saddle_length_mm": {
+  "it": "Lunghezza totale dello scafo lungo l’asse della sella, dall’estremità posteriore alla punta.",
+  "en": "Overall saddle shell length along the saddle axis from rear tail tip to nose tip.",
+  "de": "Gesamtlänge der Sattelschale entlang der Sattelachse vom hinteren Ende bis zur Nase.",
+  "es": "Longitud total de la carcasa a lo largo del eje del sillín, del extremo trasero a la punta.",
+  "fr": "Longueur totale de la coque le long de l’axe de la selle, de l’arrière au bec.",
+  "pt": "Comprimento total da carcaça ao longo do eixo do selim, da traseira à ponta."
+ },
+ "diagram.saddle.saddle_width_mm": {
+  "it": "Larghezza trasversale massima dello scafo vista in pianta, tra i bordi esterni posteriori.",
+  "en": "Maximum lateral shell width in plan view across the widest rear edges.",
+  "de": "Maximale Querbreite der Sattelschale in der Draufsicht an der breitesten hinteren Stelle.",
+  "es": "Anchura transversal máxima de la carcasa en planta, entre los bordes traseros más anchos.",
+  "fr": "Largeur transversale maximale de la coque en vue de dessus, aux bords arrière les plus larges.",
+  "pt": "Largura transversal máxima da carcaça em planta, entre as bordas traseiras mais largas."
+ },
+ "diagram.saddle.saddle_thickness_mm": {
+  "it": "Spessore massimo di scafo e imbottitura perpendicolare all’asse della sella, distinto dalla distanza dalle rotaie (F).",
+  "en": "Maximum shell and padding thickness perpendicular to the saddle axis, distinct from rail-to-top clearance (F).",
+  "de": "Maximale Dicke von Schale und Polsterung senkrecht zur Sattelachse, getrennt vom Gestellabstand (F).",
+  "es": "Espesor máximo de carcasa y acolchado perpendicular al eje del sillín, distinto de la distancia desde los raíles (F).",
+  "fr": "Épaisseur maximale de la coque et du rembourrage perpendiculaire à l’axe de la selle, distincte de la hauteur rails–sommet (F).",
+  "pt": "Espessura máxima da carcaça e enchimento perpendicular ao eixo do selim, distinta da distância dos carris ao topo (F)."
+ },
+ "diagram.saddle.rail_to_top_mm": {
+  "it": "Distanza perpendicolare all’asse della sella dall’asse delle rotaie nel morsetto (□) alla superficie del centro superiore (○).",
+  "en": "Perpendicular distance from the rail axis at the clamp (□) up to the saddle top-centre surface (○).",
+  "de": "Senkrechter Abstand von der Gestellachse in der Klemme (□) bis zur Oberfläche in der Sattelobermitte (○).",
+  "es": "Distancia perpendicular al eje del sillín desde el eje de los raíles en la nuez (□) hasta la superficie del centro superior (○).",
+  "fr": "Distance perpendiculaire à l’axe de la selle de l’axe des rails au chariot (□) à la surface du centre supérieur (○).",
+  "pt": "Distância perpendicular ao eixo do selim do eixo dos carris no grampo (□) até à superfície do centro superior (○)."
+ },
+ "diagram.saddle.saddle_reference_offset_x_mm": {
+  "it": "Spostamento lungo l’asse locale della sella dal centro superiore (○) al punto di riferimento (+): positivo verso la punta.",
+  "en": "Shift along the local saddle axis from the top centre (○) to the custom fit reference (+): positive toward the nose.",
+  "de": "Versatz entlang der lokalen Sattelachse von der Obermitte (○) zur Referenz (+): positiv zur Nase.",
+  "es": "Desplazamiento a lo largo del eje local del sillín del centro superior (○) a la referencia (+): positivo hacia la punta.",
+  "fr": "Décalage le long de l’axe local de la selle du centre supérieur (○) au point de référence (+) : positif vers le bec.",
+  "pt": "Deslocamento ao longo do eixo local do selim do centro superior (○) ao ponto de referência (+): positivo para a ponta."
+ },
+ "diagram.saddle.saddle_reference_offset_z_mm": {
+  "it": "Spostamento perpendicolare all’asse della sella dal centro superiore (○) al punto di riferimento (+): positivo verso l’alto.",
+  "en": "Shift perpendicular to the saddle axis from the top centre (○) to the custom fit reference (+): positive upward.",
+  "de": "Versatz senkrecht zur Sattelachse von der Obermitte (○) zur Referenz (+): positiv nach oben.",
+  "es": "Desplazamiento perpendicular al eje del sillín del centro superior (○) a la referencia (+): positivo hacia arriba.",
+  "fr": "Décalage perpendiculaire à l’axe de la selle du centre supérieur (○) au point de référence (+) : positif vers le haut.",
+  "pt": "Deslocamento perpendicular ao eixo do selim do centro superior (○) ao ponto de referência (+): positivo para cima."
+ },
+ "diagram.saddle.position_control": {
+  "it": "Sceglie se impostare la lunghezza esposta a mano o calcolarla da un bersaglio dal movimento centrale (BB) a piena estensione.",
+  "en": "Chooses manual post exposure or solves exposure (and seat angle for X/Z) from a bottom-bracket (BB) target at full extension.",
+  "de": "Wählt manuellen Auszug oder berechnet ihn (bei X/Z samt Sitzwinkel) aus einem Tretlager-Ziel (BB) bei vollem Auszug.",
+  "es": "Elige longitud expuesta manual o la calcula (y el ángulo del tubo en X/Z) desde un objetivo respecto al pedalier (BB) totalmente extendido.",
+  "fr": "Choisit une sortie manuelle ou la calcule (avec l’angle de selle en X/Z) depuis une cible par rapport au boîtier (BB) à pleine extension.",
+  "pt": "Escolhe comprimento exposto manual ou calcula-o (e o ângulo em X/Z) a partir de um alvo ao eixo pedaleiro (BB) totalmente estendido."
+ },
+ "diagram.saddle-detached.position_control": {
+  "it": "Non disponibile con un riferimento sella indipendente: i bersagli dal movimento centrale (BB) sono disattivati.",
+  "en": "Unavailable with an independent saddle fit datum: bottom-bracket (BB) position targets are disabled.",
+  "de": "Mit unabhängiger Sattelreferenz nicht verfügbar: Tretlager-Positionsziele (BB) sind deaktiviert.",
+  "es": "No disponible con una referencia de sillín independiente: los objetivos desde el pedalier (BB) están desactivados.",
+  "fr": "Indisponible avec une référence de selle indépendante : les cibles depuis le boîtier (BB) sont désactivées.",
+  "pt": "Indisponível com uma referência de selim independente: os alvos a partir do eixo pedaleiro (BB) estão desativados."
+ },
+ "diagram.saddle-height.height_mm": {
+  "it": "Vista laterale a piena estensione: distanza radiale in linea retta dal movimento centrale (BB) al riferimento sella (+).",
+  "en": "Side view at full extension: straight radial distance from the bottom bracket (BB) to the extended saddle fit reference (+).",
+  "de": "Seitenansicht bei vollem Auszug: gerader Radialabstand vom Tretlager (BB) zur Sattelreferenz (+).",
+  "es": "Vista lateral totalmente extendido: distancia radial recta del pedalier (BB) a la referencia del sillín (+).",
+  "fr": "Vue de profil à pleine extension : distance radiale directe du boîtier (BB) au point de référence de selle (+).",
+  "pt": "Vista lateral totalmente estendido: distância radial reta do eixo pedaleiro (BB) à referência do selim (+)."
+ },
+ "diagram.saddle-xy.x_mm": {
+  "it": "Vista laterale a piena estensione: coordinata orizzontale sul piano suolo dal BB al riferimento sella (+), positivo in avanti.",
+  "en": "Side view at full extension: horizontal ground coordinate from BB to the extended saddle fit reference (+), positive forward.",
+  "de": "Seitenansicht bei vollem Auszug: waagerechte Bodenkoordinate vom BB zur Sattelreferenz (+), positiv nach vorn.",
+  "es": "Vista lateral totalmente extendido: coordenada horizontal sobre el suelo desde BB a la referencia del sillín (+), positivo adelante.",
+  "fr": "Vue de profil à pleine extension : coordonnée horizontale au sol du BB au point de référence de selle (+), positif vers l’avant.",
+  "pt": "Vista lateral totalmente estendido: coordenada horizontal no plano do solo do BB à referência do selim (+), positivo para a frente."
+ },
+ "diagram.saddle-xy.z_mm": {
+  "it": "Vista laterale a piena estensione: quota verticale sul piano suolo dal BB al riferimento sella (+), positivo verso l’alto.",
+  "en": "Side view at full extension: vertical ground height from BB to the extended saddle fit reference (+), positive upward.",
+  "de": "Seitenansicht bei vollem Auszug: vertikale Bodenhöhe vom BB zur Sattelreferenz (+), positiv nach oben.",
+  "es": "Vista lateral totalmente extendido: cota vertical sobre el suelo desde BB a la referencia del sillín (+), positivo hacia arriba.",
+  "fr": "Vue de profil à pleine extension : hauteur verticale au sol du BB au point de référence de selle (+), positif vers le haut.",
+  "pt": "Vista lateral totalmente estendido: cota vertical no plano do solo do BB à referência do selim (+), positivo para cima."
+ },
+ "diagram.saddle-clamp.x_mm": {
+  "it": "Vista laterale a piena estensione: coordinata orizzontale sul piano suolo dal BB al centro del morsetto (□), positivo in avanti.",
+  "en": "Side view at full extension: horizontal ground coordinate from BB to the extended rail clamp centre (□), positive forward.",
+  "de": "Seitenansicht bei vollem Auszug: waagerechte Bodenkoordinate vom BB zur Klemmenmitte (□), positiv nach vorn.",
+  "es": "Vista lateral totalmente extendido: coordenada horizontal sobre el suelo desde BB al centro de la nuez (□), positivo adelante.",
+  "fr": "Vue de profil à pleine extension : coordonnée horizontale au sol du BB au centre du chariot (□), positif vers l’avant.",
+  "pt": "Vista lateral totalmente estendido: coordenada horizontal no plano do solo do BB ao centro do grampo (□), positivo para a frente."
+ },
+ "diagram.saddle-clamp.z_mm": {
+  "it": "Vista laterale a piena estensione: quota verticale sul piano suolo dal BB al centro del morsetto (□), positivo verso l’alto.",
+  "en": "Side view at full extension: vertical ground height from BB to the extended rail clamp centre (□), positive upward.",
+  "de": "Seitenansicht bei vollem Auszug: vertikale Bodenhöhe vom BB zur Klemmenmitte (□), positiv nach oben.",
+  "es": "Vista lateral totalmente extendido: cota vertical sobre el suelo desde BB al centro de la nuez (□), positivo hacia arriba.",
+  "fr": "Vue de profil à pleine extension : hauteur verticale au sol du BB au centre du chariot (□), positif vers le haut.",
+  "pt": "Vista lateral totalmente estendido: cota vertical no plano do solo do BB ao centro do grampo (□), positivo para cima."
+ },
+ "diagram.saddle.pending_mode": {
+  "it": "Applica o annulla le modifiche in sospeso prima di cambiare la modalità di posizione.",
+  "en": "Apply or discard pending edits before changing the position mode.",
+  "de": "Offene Änderungen erst anwenden oder verwerfen, bevor der Positionsmodus gewechselt wird.",
+  "es": "Aplica o descarta los cambios pendientes antes de cambiar el modo de posición.",
+  "fr": "Appliquez ou annulez les modifications en attente avant de changer le mode de position.",
+  "pt": "Aplique ou descarte as alterações pendentes antes de mudar o modo de posição."
+ },
+ "diagram.seatpost-rigid.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"13\" stroke=\"none\" fill=\"#24392d\"><text x=\"36\" y=\"21\" font-weight=\"bold\">{post}</text><text x=\"303\" y=\"18\" text-anchor=\"end\">{ahead}</text></g>\n<path data-d=\"post_kind\" d=\"M36 26H100\"/>\n<path d=\"M308 14h22l-5-3m5 3l-5 3\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<g data-mounted=\"1\"><path d=\"M193.9 244.9L164.7 143.0L168.5 141.9L197.8 243.8ZM224.7 236.0L195.5 134.1L199.3 133.0L228.5 234.9ZM163.7 150.5L161.8 143.8L202.2 132.2L204.1 138.9Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"1.9\"/><path d=\"M135.9 151.2L251.2 118.2\" stroke=\"#963a00\" stroke-width=\"1.9\" stroke-dasharray=\"5 3.5\"/></g>\n<g data-detached=\"1\"><path d=\"M195.8 244.3L166.6 142.4M226.6 235.5L197.4 133.6\" stroke=\"#54735e\" stroke-width=\"1.6\" stroke-dasharray=\"5 4\"/><path d=\"M141.6 149.6L228.1 124.8\" stroke=\"#963a00\" stroke-width=\"1.9\" stroke-dasharray=\"5 3.5\"/></g>\n<path d=\"M192.4 214.1L145.5 50.7L166.7 44.6L213.5 208.0Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M156.1 47.6H114.1\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path d=\"M100.1 47.6H128.1\" stroke=\"#54735e\" stroke-width=\"2.0\" stroke-dasharray=\"4 3\"/>\n<rect x=\"110.1\" y=\"43.6\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M210.7 238.0L153.9 40.0\" stroke=\"#54735e\" stroke-width=\"1.4\" stroke-dasharray=\"6 4\"/>\n<path d=\"M178.6 166.0L199.7 160.0\" stroke=\"#963a00\" stroke-width=\"2.4\"/>\n<path d=\"M195.6 236.1L222.5 228.3\" stroke=\"#54735e\" stroke-width=\"2.0\" stroke-dasharray=\"4 3\"/>\n<path d=\"M197.5 235.5L206.1 240.3M207.1 232.8L215.7 237.6M216.7 230.0L222.9 233.4\" stroke=\"#54735e\" stroke-width=\"1.4\"/>\n<g data-detached=\"1\"><circle cx=\"182.0\" cy=\"138.0\" r=\"4.5\" fill=\"white\" stroke=\"#963a00\" stroke-width=\"2.4\"/><path d=\"M62 152L134 152\" stroke=\"#963a00\" stroke-width=\"1.3\" stroke-dasharray=\"3 2\"/><text x=\"10\" y=\"156\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"white\" fill=\"#963a00\" stroke-width=\"3\" paint-order=\"stroke\">{origin}</text><text x=\"10\" y=\"265\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{independent}</text></g>\n<text x=\"190.1\" y=\"264.5\" font-family=\"DejaVu Sans\" font-size=\"15\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">Ø</text>\n<g data-calc=\"1\"><text x=\"10\" y=\"114\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" data-theme=\"mode-calculated\" fill=\"#657568\" stroke=\"white\" stroke-width=\"3\" paint-order=\"stroke\">{calculated}</text></g>\n<path data-d=\"exposed_length_mm\" d=\"M164.7 143.0L143.5 149.0M156.1 47.6L117.6 58.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"exposed_length_mm\" d=\"M147.4 147.9L121.5 57.6M142.9 143.2L147.4 147.9L148.7 141.5M126.0 62.3L121.5 57.6L120.2 64.0\"/>\n<path data-d=\"post_setback_mm\" d=\"M156.1 47.6V24.0M114.1 47.6V24.0\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"post_setback_mm\" d=\"M114.1 28.0H156.1M119.9 25.0L114.1 28.0L119.9 31.0M150.3 31.0L156.1 28.0L150.3 25.0\"/>\n<path data-d=\"post_diameter_mm\" d=\"M192.4 214.1L205.6 260.2M213.5 208.0L226.8 254.2\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"post_diameter_mm\" d=\"M204.5 256.4L225.7 250.3M209.3 251.9L204.5 256.4L210.9 257.7M220.9 254.8L225.7 250.3L219.2 249.0\"/>\n<path data-d=\"insertion_mm\" d=\"M164.7 143.0L137.8 150.7M192.4 214.1L158.7 223.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"insertion_mm\" d=\"M141.6 149.6L162.6 222.6M146.1 154.3L141.6 149.6L140.3 156.0M158.1 217.9L162.6 222.6L163.9 216.2\"/>\n<path data-d=\"minimum_insertion_mm\" d=\"M213.5 208.0L239.5 200.6M199.7 160.0L225.7 152.5\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"minimum_insertion_mm\" d=\"M235.6 201.7L221.8 153.6M231.1 196.9L235.6 201.7L236.9 195.3M226.3 158.4L221.8 153.6L220.6 160.0\"/>\n<path data-d=\"free_insertion_depth_mm\" d=\"M199.3 133.0L257.0 116.5M222.5 228.3L284.0 210.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"free_insertion_depth_mm\" d=\"M253.1 117.6L280.1 211.8M257.6 122.4L253.1 117.6L251.8 124.0M275.7 207.1L280.1 211.8L281.4 205.4\"/>\n</svg>"
+ },
+ "diagram.seatpost-rigid.marks": {
+  "*": "post_kind 0.0529 0.0657;exposed_length_mm 0.3176 0.3650;post_setback_mm 0.5176 0.0949;post_diameter_mm 0.7471 0.9270;insertion_mm 0.3647 0.6934;minimum_insertion_mm 0.7353 0.6934;free_insertion_depth_mm 0.8706 0.6496"
+ },
+ "diagram.seatpost-dropper.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"13\" stroke=\"none\" fill=\"#24392d\"><text x=\"36\" y=\"21\" font-weight=\"bold\">{post}</text><text x=\"303\" y=\"18\" text-anchor=\"end\">{ahead}</text></g>\n<path data-d=\"post_kind\" d=\"M36 26H100\"/>\n<path d=\"M308 14h22l-5-3m5 3l-5 3\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<g data-mounted=\"1\"><path d=\"M193.9 244.9L164.7 143.0L168.5 141.9L197.8 243.8ZM224.7 236.0L195.5 134.1L199.3 133.0L228.5 234.9ZM163.7 150.5L161.8 143.8L202.2 132.2L204.1 138.9Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"1.9\"/><path d=\"M135.9 151.2L251.2 118.2\" stroke=\"#963a00\" stroke-width=\"1.9\" stroke-dasharray=\"5 3.5\"/></g>\n<g data-detached=\"1\"><path d=\"M195.8 244.3L166.6 142.4M226.6 235.5L197.4 133.6\" stroke=\"#54735e\" stroke-width=\"1.6\" stroke-dasharray=\"5 4\"/><path d=\"M141.6 149.6L228.1 124.8\" stroke=\"#963a00\" stroke-width=\"1.9\" stroke-dasharray=\"5 3.5\"/></g>\n<path d=\"M192.4 214.1L166.5 123.7L187.6 117.7L213.5 208.0Z\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M157.7 80.5L148.9 49.7L163.3 45.6L172.1 76.3Z\" fill=\"#edf3ef\" stroke=\"#54735e\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M169.8 122.8L157.7 80.5L172.1 76.3L184.2 118.6Z\" fill=\"#d9e4dd\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M165.4 129.2L163.2 121.5L189.2 114.1L191.4 121.8Z\" fill=\"#edf3ef\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M156.1 47.6H114.1\" stroke=\"#54735e\" stroke-width=\"2.0\" stroke-dasharray=\"4 3\"/>\n<rect x=\"110.1\" y=\"43.6\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#54735e\" stroke-width=\"1.8\" stroke-dasharray=\"3 2\"/>\n<text x=\"16\" y=\"51.6\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"3\" paint-order=\"stroke\">{extended}</text>\n<text x=\"10\" y=\"82.4\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"3\" paint-order=\"stroke\">{compressed}</text>\n<path d=\"M164.9 78.4H122.9\" stroke=\"#24392d\" stroke-width=\"2.8\"/>\n<path d=\"M108.9 78.4H136.9\" stroke=\"#54735e\" stroke-width=\"2.0\" stroke-dasharray=\"4 3\"/>\n<rect x=\"118.9\" y=\"74.4\" width=\"8\" height=\"8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M210.7 238.0L153.9 40.0\" stroke=\"#54735e\" stroke-width=\"1.4\" stroke-dasharray=\"6 4\"/>\n<path d=\"M178.6 166.0L199.7 160.0\" stroke=\"#963a00\" stroke-width=\"2.4\"/>\n<path d=\"M195.6 236.1L222.5 228.3\" stroke=\"#54735e\" stroke-width=\"2.0\" stroke-dasharray=\"4 3\"/>\n<path d=\"M197.5 235.5L206.1 240.3M207.1 232.8L215.7 237.6M216.7 230.0L222.9 233.4\" stroke=\"#54735e\" stroke-width=\"1.4\"/>\n<g data-detached=\"1\"><circle cx=\"182.0\" cy=\"138.0\" r=\"4.5\" fill=\"white\" stroke=\"#963a00\" stroke-width=\"2.4\"/><path d=\"M62 152L134 152\" stroke=\"#963a00\" stroke-width=\"1.3\" stroke-dasharray=\"3 2\"/><text x=\"10\" y=\"156\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"white\" fill=\"#963a00\" stroke-width=\"3\" paint-order=\"stroke\">{origin}</text><text x=\"10\" y=\"265\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">{independent}</text></g>\n<text x=\"190.1\" y=\"264.5\" font-family=\"DejaVu Sans\" font-size=\"15\" font-weight=\"bold\" stroke=\"none\" fill=\"#24392d\">Ø</text>\n<g data-calc=\"1\"><text x=\"10\" y=\"114\" font-family=\"DejaVu Sans\" font-size=\"11.5\" font-weight=\"bold\" data-theme=\"mode-calculated\" fill=\"#657568\" stroke=\"white\" stroke-width=\"3\" paint-order=\"stroke\">{calculated}</text></g>\n<path data-d=\"exposed_length_mm\" d=\"M164.7 143.0L143.5 149.0M156.1 47.6L117.6 58.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"exposed_length_mm\" d=\"M147.4 147.9L121.5 57.6M142.9 143.2L147.4 147.9L148.7 141.5M126.0 62.3L121.5 57.6L120.2 64.0\"/>\n<path data-d=\"post_setback_mm\" d=\"M156.1 47.6V24.0M114.1 47.6V24.0\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"post_setback_mm\" d=\"M114.1 28.0H156.1M119.9 25.0L114.1 28.0L119.9 31.0M150.3 31.0L156.1 28.0L150.3 25.0\"/>\n<path data-d=\"post_diameter_mm\" d=\"M192.4 214.1L205.6 260.2M213.5 208.0L226.8 254.2\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"post_diameter_mm\" d=\"M204.5 256.4L225.7 250.3M209.3 251.9L204.5 256.4L210.9 257.7M220.9 254.8L225.7 250.3L219.2 249.0\"/>\n<path data-d=\"insertion_mm\" d=\"M164.7 143.0L137.8 150.7M192.4 214.1L158.7 223.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"insertion_mm\" d=\"M141.6 149.6L162.6 222.6M146.1 154.3L141.6 149.6L140.3 156.0M158.1 217.9L162.6 222.6L163.9 216.2\"/>\n<path data-d=\"minimum_insertion_mm\" d=\"M213.5 208.0L239.5 200.6M199.7 160.0L225.7 152.5\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"minimum_insertion_mm\" d=\"M235.6 201.7L221.8 153.6M231.1 196.9L235.6 201.7L236.9 195.3M226.3 158.4L221.8 153.6L220.6 160.0\"/>\n<path data-d=\"free_insertion_depth_mm\" d=\"M199.3 133.0L257.0 116.5M222.5 228.3L284.0 210.7\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"free_insertion_depth_mm\" d=\"M253.1 117.6L280.1 211.8M257.6 122.4L253.1 117.6L251.8 124.0M275.7 207.1L280.1 211.8L281.4 205.4\"/>\n<path data-d=\"dropper_travel_mm\" d=\"M190.0 117.0L257.8 97.5M163.3 45.6L236.8 24.5\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"dropper_travel_mm\" d=\"M253.9 98.6L233.0 25.6M249.5 93.9L253.9 98.6L255.2 92.2M237.5 30.3L233.0 25.6L231.7 32.0\"/>\n<path data-d=\"dropper_compression_mm\" d=\"M163.3 45.6L184.9 39.4M172.1 76.3L193.7 70.1\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"dropper_compression_mm\" d=\"M181.1 40.5L189.9 71.2M185.4 66.5L189.9 71.2L191.2 64.8\"/>\n</svg>"
+ },
+ "diagram.seatpost-dropper.marks": {
+  "*": "post_kind 0.0529 0.0657;exposed_length_mm 0.3176 0.3650;post_setback_mm 0.5176 0.0949;post_diameter_mm 0.7471 0.9270;insertion_mm 0.3647 0.6934;minimum_insertion_mm 0.7353 0.6934;free_insertion_depth_mm 0.8706 0.6496;dropper_travel_mm 0.8235 0.2993;dropper_compression_mm 0.6412 0.2628"
+ },
+ "diagram.seatpost.ahead": {
+  "it": "Avanti",
+  "en": "Forward",
+  "de": "Vorn",
+  "es": "Adelante",
+  "fr": "Avant",
+  "pt": "Frente"
+ },
+ "diagram.seatpost.rigid_short": {
+  "it": "Rigido",
+  "en": "Rigid",
+  "de": "Starr",
+  "es": "Rígida",
+  "fr": "Rigide",
+  "pt": "Rígido"
+ },
+ "diagram.seatpost.dropper_short": {
+  "it": "Telescopico",
+  "en": "Dropper",
+  "de": "Absenkbar",
+  "es": "Telescópica",
+  "fr": "Télescopique",
+  "pt": "Telescópico"
+ },
+ "diagram.seatpost.extended": {
+  "it": "Esteso",
+  "en": "Full ext.",
+  "de": "Ausgef.",
+  "es": "Extendido",
+  "fr": "Étendu",
+  "pt": "Estendido"
+ },
+ "diagram.seatpost.compressed": {
+  "it": "Compresso",
+  "en": "Compressed",
+  "de": "Eingef.",
+  "es": "Comprimido",
+  "fr": "Comprimé",
+  "pt": "Comprimido"
+ },
+ "diagram.seatpost.calculated": {
+  "it": "Calcolata",
+  "en": "Calculated",
+  "de": "Berechnet",
+  "es": "Calculada",
+  "fr": "Calculée",
+  "pt": "Calculada"
+ },
+ "diagram.seatpost.origin": {
+  "it": "Origine",
+  "en": "Origin",
+  "de": "Ursprung",
+  "es": "Origen",
+  "fr": "Origine",
+  "pt": "Origem"
+ },
+ "diagram.seatpost.independent": {
+  "it": "Rif. indip. · schema",
+  "en": "Indep. datum · study",
+  "de": "Eig. Ref. · Schema",
+  "es": "Ref. indep. · esquema",
+  "fr": "Réf. indép. · schéma",
+  "pt": "Ref. indep. · esquema"
+ },
+ "diagram.seatpost.detached_note": {
+  "it": "Riferimento indipendente: quota schematica conservata, nessun montaggio o inserimento nel piantone.",
+  "en": "Independent fit datum: retained schematic dimension; seatpost mounting and insertion are not modeled.",
+  "de": "Unabhängige Referenz: gespeichertes Schemamaß, keine Montage oder Einstecktiefe im Sitzrohr.",
+  "es": "Referencia independiente: cota esquemática conservada, sin montaje ni inserción en el tubo del sillín.",
+  "fr": "Référence indépendante : cote schématique conservée, aucun montage ni insertion dans le tube de selle.",
+  "pt": "Referência independente: cota esquemática mantida, sem montagem nem inserção no tubo de selim."
+ },
+ "diagram.seatpost.pending": {
+  "it": "Applica per aggiornare lo schema e le quote del telescopico.",
+  "en": "Apply to update the drawing and dropper dimensions.",
+  "de": "Anwenden aktualisiert Zeichnung und Dropper-Maße.",
+  "es": "Aplica para actualizar el dibujo y las cotas telescópicas.",
+  "fr": "Appliquez pour actualiser le dessin et les cotes télescopiques.",
+  "pt": "Aplique para atualizar o desenho e as cotas telescópicas."
+ },
+ "diagram.seatpost.post_kind": {
+  "it": "Tipo di reggisella montato. Schema e quote del telescopico cambiano con Applica.",
+  "en": "Mounted seatpost type. Apply updates the drawing and dropper dimensions.",
+  "de": "Montierter Sattelstützentyp. Anwenden aktualisiert Zeichnung und Dropper-Maße.",
+  "es": "Tipo de tija montada. Aplica para actualizar el dibujo y las cotas telescópicas.",
+  "fr": "Type de tige montée. Appliquez pour actualiser le dessin et les cotes télescopiques.",
+  "pt": "Tipo de espigão montado. Aplique para atualizar o desenho e as cotas telescópicas."
+ },
+ "diagram.seatpost.exposed_length_mm": {
+  "it": "Lunghezza lungo l’asse dalla bocca del piantone al livello delle rotaie a piena estensione.",
+  "en": "Length along the seatpost axis from the top mouth of the seat tube to the rail level at full extension.",
+  "de": "Länge entlang der Stützenachse von der Sitzrohrmündung bis zur Gestellhöhe bei vollem Auszug.",
+  "es": "Longitud a lo largo del eje desde la boca del tubo de sillín al nivel de los raíles totalmente extendido.",
+  "fr": "Longueur le long de l’axe du bord supérieur du tube de selle au niveau des rails à pleine extension.",
+  "pt": "Comprimento ao longo do eixo da boca do tubo de selim ao nível dos carris totalmente estendido."
+ },
+ "diagram.seatpost.exposed_calc": {
+  "it": "Calcolata dalla modalità posizione in Sella: lunghezza lungo l’asse dalla bocca del piantone alle rotaie a piena estensione.",
+  "en": "Calculated from the Saddle position mode: axial length from the seat-tube mouth to the rails at full extension.",
+  "de": "Aus dem Sattel-Positionsmodus berechnet: Länge entlang der Achse von der Mündung bis zu den Streben bei vollem Auszug.",
+  "es": "Calculada según el modo de posición en Sillín: longitud axial desde la boca del tubo a los raíles totalmente extendido.",
+  "fr": "Calculée par le mode de position de Selle : longueur axiale du bord du tube aux rails à pleine extension.",
+  "pt": "Calculada pelo modo de posição em Selim: comprimento axial da boca do tubo aos carris totalmente estendido."
+ },
+ "diagram.seatpost.exposed_detached": {
+  "it": "Lunghezza di studio lungo l’asse indipendente dall’origine al livello delle rotaie a piena estensione.",
+  "en": "Study length along the independent fit axis from its origin to the rail level at full extension.",
+  "de": "Studienlänge entlang der unabhängigen Achse vom Ursprung bis zur Gestellhöhe bei vollem Auszug.",
+  "es": "Longitud de estudio a lo largo del eje independiente desde el origen hasta el nivel de los raíles totalmente extendido.",
+  "fr": "Longueur d’étude le long de l’axe indépendant de son origine au niveau des rails à pleine extension.",
+  "pt": "Comprimento de estudo ao longo do eixo independente da origem ao nível dos carris totalmente estendido."
+ },
+ "diagram.seatpost.post_setback_mm": {
+  "it": "Arretramento orizzontale dall’asse del reggisella al centro del morsetto (□), distinto dall’inclinazione del piantone.",
+  "en": "Horizontal rearward offset from the seatpost axis to the rail clamp centre (□), distinct from the tilted seat-tube axis.",
+  "de": "Waagerechter Versatz nach hinten von der Stützenachse zur Klemmenmitte (□), nicht senkrecht zum geneigten Rohr.",
+  "es": "Retroceso horizontal desde el eje de la tija al centro de la nuez (□), distinto de la inclinación del tubo.",
+  "fr": "Recul horizontal de l’axe de la tige au centre du chariot (□), distinct de l’inclinaison du tube de selle.",
+  "pt": "Recuo horizontal do eixo do espigão ao centro do grampo (□), distinto da inclinação do tubo de selim."
+ },
+ "diagram.seatpost.post_diameter_mm": {
+  "it": "Diametro esterno del corpo inferiore del reggisella; deve adattarsi al diametro interno del piantone (Sezioni).",
+  "en": "Outside diameter of the main lower seatpost shaft; must fit the nominal seat-tube inside bore (Sections).",
+  "de": "Außendurchmesser des unteren Stützenkörpers; muss zum Innendurchmesser des Sitzrohrs (Querschnitte) passen.",
+  "es": "Diámetro exterior del cuerpo inferior de la tija; debe ajustarse al diámetro interior del tubo de sillín (Secciones).",
+  "fr": "Diamètre extérieur du corps inférieur de la tige ; doit correspondre au diamètre intérieur du tube de selle (Sections).",
+  "pt": "Diâmetro externo do corpo inferior do espigão; deve ajustar-se ao diâmetro interno do tubo de selim (Secções)."
+ },
+ "diagram.seatpost.insertion_mm": {
+  "it": "Profondità inserita lungo l’asse dalla bocca del piantone all’estremità inferiore del reggisella (deve essere ≥ E; verifica ≤ F).",
+  "en": "Axial depth inside the seat tube from the tube mouth to the post’s lower end (enforced ≥ E; checked against F when set).",
+  "de": "Einstecktiefe entlang der Achse von der Sitzrohrmündung bis zum unteren Stützenende (erzwungen ≥ E; geprüft gegen F).",
+  "es": "Profundidad insertada a lo largo del eje desde la boca del tubo al extremo inferior de la tija (exigido ≥ E; comprobado con F).",
+  "fr": "Profondeur insérée le long de l’axe du bord du tube au bas de la tige (imposé ≥ E ; vérifié par rapport à F si renseigné).",
+  "pt": "Profundidade inserida ao longo do eixo da boca do tubo à extremidade inferior do espigão (exigido ≥ E; verificado face a F)."
+ },
+ "diagram.seatpost.minimum_insertion_mm": {
+  "it": "Lunghezza dall’estremità inferiore del reggisella al segno di inserimento minimo: con D ≥ E il segno resta sotto la bocca.",
+  "en": "Length from the post’s lower end up to its minimum-insertion mark: enforced D ≥ E keeps that mark inside the seat tube.",
+  "de": "Länge vom unteren Stützenende bis zur Mindesteinsteckmarke: D ≥ E hält diese Marke sicher im Sitzrohr.",
+  "es": "Longitud desde el extremo inferior de la tija hasta la marca de inserción mínima: D ≥ E mantiene la marca dentro del tubo.",
+  "fr": "Longueur du bas de la tige au repère d’insertion minimale : D ≥ E impose que ce repère reste sous le bord du tube.",
+  "pt": "Comprimento da extremidade inferior do espigão até à marca de inserção mínima: D ≥ E mantém a marca dentro do tubo."
+ },
+ "diagram.seatpost.free_insertion_depth_mm": {
+  "it": "Profondità rettilinea libera dalla bocca del piantone a curve o ostacoli interni; lascia vuoto se sconosciuta (superarla segnala avviso, non blocca come E).",
+  "en": "Unobstructed straight depth from the seat-tube mouth to an internal bend or boss; leave blank if unknown (exceeding F warns without blocking like E).",
+  "de": "Freie gerade Tiefe von der Sitzrohrmündung bis zu Biegung oder Hindernis; leer lassen wenn unbekannt (Überschreiten warnt, blockiert nicht wie E).",
+  "es": "Profundidad recta libre desde la boca del tubo hasta una curva u obstáculo; deja vacío si se desconoce (superarla avisa sin bloquear como E).",
+  "fr": "Profondeur droite libre du bord du tube jusqu’à un coude ou obstacle ; laisser vide si inconnue (la dépasser avertit sans bloquer comme E).",
+  "pt": "Profundidade reta livre da boca do tubo até uma curva ou obstáculo; deixe vazio se desconhecida (excedê-la avisa sem bloquear como E)."
+ },
+ "diagram.seatpost.dropper_travel_mm": {
+  "it": "Corsa dello stelo superiore dal collarino di tenuta alla posizione Esteso (almeno 10 mm sopra la bocca; un telescopico nuovo può partire da 0 mm).",
+  "en": "Upper stanchion travel from the seal collar to the Full-extension position (leaves ≥ 10 mm above mouth; a newly switched dropper can start at 0 mm).",
+  "de": "Hub des oberen Standrohrs vom Dichtkragen bis Ausgef. (mind. 10 mm über Mündung; ein neuer Dropper kann bei 0 mm starten).",
+  "es": "Recorrido del vástago superior desde el retén hasta Extendido (deja ≥ 10 mm sobre la boca; al cambiar a telescópica puede iniciar en 0 mm).",
+  "fr": "Débattement du plongeur du joint racleur à la position Étendu (laisse ≥ 10 mm au-dessus du tube ; peut démarrer à 0 mm après changement).",
+  "pt": "Curso da haste superior do retentor até Estendido (deixa ≥ 10 mm acima da boca; um telescópico novo pode começar em 0 mm)."
+ },
+ "diagram.seatpost.dropper_compression_mm": {
+  "it": "Abbassamento lungo l’asse dalla posizione Esteso (tratteggiata) alla posizione Compresso (piena), tra 0 e la corsa G (schema illustrativo).",
+  "en": "Drop along the post axis from Full extension (dashed) to Compressed (solid), between 0 and travel G (illustrative sketch).",
+  "de": "Absenkung entlang der Achse von Ausgef. (gestrichelt) bis Eingef. (durchgezogen), zwischen 0 und Hub G (schematisch).",
+  "es": "Descenso a lo largo del eje desde Extendido (discontinuo) hasta Comprimido (continuo), entre 0 y el recorrido G (ilustrativo).",
+  "fr": "Abaissement le long de l’axe d’Étendu (pointillé) à Comprimé (plein), entre 0 et le débattement G (illustratif).",
+  "pt": "Descida ao longo do eixo de Estendido (tracejado) até Comprimido (contínuo), entre 0 e o curso G (ilustrativo)."
+ },
+ "diagram.seating.err_min_insertion": {
+  "it": "L’inserimento (D) non può essere inferiore all’inserimento minimo (E).",
+  "en": "Insertion (D) cannot be less than the minimum insertion (E).",
+  "de": "Die Einstecktiefe (D) darf nicht kleiner als die Mindesteinstecktiefe (E) sein.",
+  "es": "La inserción (D) no puede ser menor que la inserción mínima (E).",
+  "fr": "L’insertion (D) ne peut pas être inférieure à l’insertion minimale (E).",
+  "pt": "A inserção (D) não pode ser inferior à inserção mínima (E)."
+ },
+ "diagram.seating.err_dropper_compression": {
+  "it": "La compressione (H) non può superare la corsa (G).",
+  "en": "Dropper compression (H) cannot exceed travel (G).",
+  "de": "Die Kompression (H) darf den Hub (G) nicht überschreiten.",
+  "es": "La compresión (H) no puede superar el recorrido (G).",
+  "fr": "La compression (H) ne peut pas dépasser le débattement (G).",
+  "pt": "A compressão (H) não pode exceder o curso (G)."
+ },
+ "diagram.seating.err_dropper_collar": {
+  "it": "La corsa (G) deve lasciare almeno 10 mm di corpo fisso sopra la bocca del piantone.",
+  "en": "Dropper travel (G) must leave at least 10 mm of fixed body above the seat-tube collar.",
+  "de": "Der Hub (G) muss mindestens 10 mm festen Körper über der Sitzrohrmündung lassen.",
+  "es": "El recorrido (G) debe dejar al menos 10 mm de cuerpo fijo sobre la boca del tubo.",
+  "fr": "Le débattement (G) doit laisser au moins 10 mm de corps fixe au-dessus du bord du tube.",
+  "pt": "O curso (G) deve deixar pelo menos 10 mm de corpo fixo acima da boca do tubo."
+ },
+ "diagram.seating.err_no_solution": {
+  "it": "Le quote richieste non individuano una posizione valida univoca. Prova un valore più vicino all’ultimo valido.",
+  "en": "These dimensions do not produce a unique valid position. Try a value closer to the last valid setting.",
+  "de": "Diese Maße ergeben keine eindeutige gültige Position. Versuche einen Wert näher am letzten gültigen Stand.",
+  "es": "Estas cotas no producen una posición válida única. Prueba un valor más cercano al último válido.",
+  "fr": "Ces cotes ne donnent pas de position valide unique. Essayez une valeur plus proche du dernier réglage valide.",
+  "pt": "Estas cotas não produzem uma posição válida única. Tente um valor mais próximo do último ajuste válido."
+ }
+}
