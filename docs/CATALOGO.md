@@ -12,7 +12,7 @@ I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizio
 | Record di componente `exact_asset` | 1 |
 | Record di componente `unspecified` | 1 |
 | Conflitti dichiarati | 1 |
-| Tubi dritti (vedi `tube_counts_by_source`) | 197 |
+| Tubi dritti (vedi `tube_counts_by_source`) | 203 |
 | Foderi piegati (vedi `bent_stay_counts_by_source`) | 29 |
 | Fonti | 59 |
 
@@ -61,7 +61,7 @@ and a 40 mm transition. These zone lengths are nominal modelling choices.
 
 | Manufacturer document | PDF pages with records | Total rows | Added here |
 |---|---|---:|---:|
-| [Columbus Steel Catalogue 2021](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=13) | 13–14 | 32 | 0 |
+| [Columbus Steel Catalogue 2021](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=13) | 13–14, 18 | 36 | 4 |
 | [Dedacciai Steel Tubing, 01.2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf) | 3, 5–8 | 6 | 1 |
 | [Dedacciai ZERO / ZERO UNO, 03/2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf) | 4–5, 7, 11–13 | 14 | 3 |
 | [Dedacciai K-19 Titanium, 01.2024](https://dedacciai.com/media/wysiwyg/download/Manuals/Manuale_tubi_titanio_min.pdf) | 3, 5–6 | 9 | 9 |
@@ -475,3 +475,5 @@ The snapshot stores the model, variant, applied measurements and source links.
 Editing a measurement changes the project geometry and marks the binding as
 modified. Restore uses the saved snapshot, including when the live catalog no
 longer includes the variant.
+
+The Columbus Spirit HSS externally butted seat tubes SLFM13520001, SLFM13580001, SLFM13635001 and SLFM13710001 have OD 31.7 mm and OD2 32.5 mm. The straight tube model stores only the 31.7 mm OD, so it does not represent their external butt geometry; the wall profile is retained. The catalogue lists 27.2 mm reduction sleeves. Tube mass and geometry computed using a constant OD are approximations. Columbus does not specify mass or the exact external transition shape. [Source: Columbus Steel Catalogue 2021, PDF page 18](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=18).
