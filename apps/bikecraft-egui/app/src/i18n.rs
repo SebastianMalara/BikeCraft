@@ -105,6 +105,7 @@ shell_files!(
     "shell-diagram-solve-modes.json",
     "shell-diagram-special.json",
     "shell-diagram-add-tube.json",
+    "shell-diagram-seating.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

@@ -189,6 +189,64 @@ fn cable_route_svg(lang: Lang) -> String {
     )
 }
 
+fn saddle_svg(lang: Lang, id: &str) -> String {
+    let mode = match id {
+        "saddle-detached" => "detached",
+        "saddle-height" => "height",
+        "saddle-xy" => "saddle_xy",
+        "saddle-clamp" => "clamp_xy",
+        _ => "manual",
+    };
+    let filtered: String = text(lang, "saddle", "svg")
+        .lines()
+        .filter(|line| line.split_once(r#"data-mode=""#).and_then(|(_, tail)| tail.split('"').next()).is_none_or(|wanted| wanted == mode))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut out = filtered;
+    for key in
+        ["side", "top", "ahead", "top_center", "fit_ref", "clamp", "mode_manual", "illustrative", "independent", "no_targets", "side_ext"]
+    {
+        out = out.replace(&format!("{{{key}}}"), text(lang, "saddle", key));
+    }
+    out
+}
+
+fn seatpost_base(id: &str) -> &'static str {
+    if id.starts_with("seatpost-dropper") {
+        "seatpost-dropper"
+    } else {
+        "seatpost-rigid"
+    }
+}
+
+fn seatpost_svg(lang: Lang, id: &str) -> String {
+    let base = seatpost_base(id);
+    let detached = id.ends_with("-detached");
+    let calc = id.ends_with("-calc");
+    let filtered: String = text(lang, base, "svg")
+        .lines()
+        .filter(|line| {
+            if line.contains(r#"data-mounted="1""#) {
+                return !detached;
+            }
+            if line.contains(r#"data-detached="1""#) {
+                return detached;
+            }
+            if line.contains(r#"data-calc="1""#) {
+                return calc;
+            }
+            true
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut out =
+        filtered.replace("{post}", text(lang, "seatpost", if base == "seatpost-dropper" { "dropper_short" } else { "rigid_short" }));
+    for key in ["ahead", "extended", "compressed", "calculated", "origin", "independent"] {
+        out = out.replace(&format!("{{{key}}}"), text(lang, "seatpost", key));
+    }
+    out
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id.starts_with("cable_guide") {
@@ -230,6 +288,21 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
 
     if let Some(ends) = spec.tube_ends {
         return add_tube::caption(lang, ends, slot);
+    }
+    if spec.id.starts_with("seatpost-") {
+        if let Some(slot) = slot {
+            if slot.key == "exposed_length_mm" && spec.id.ends_with("-calc") {
+                return Cow::Borrowed(text(lang, "seatpost", "exposed_calc"));
+            }
+            if slot.key == "exposed_length_mm" && spec.id.ends_with("-detached") {
+                return Cow::Borrowed(text(lang, "seatpost", "exposed_detached"));
+            }
+            if spec.id.ends_with("-detached")
+                && matches!(slot.key, "post_diameter_mm" | "insertion_mm" | "minimum_insertion_mm" | "free_insertion_depth_mm")
+            {
+                return Cow::Owned(format!("{}\n{}", text(lang, "seatpost", slot.key), text(lang, "seatpost", "detached_note")));
+            }
+        }
     }
     let datum = slot.map_or_else(|| lang.t("letter_hint"), |slot| text(lang, spec.id, slot.key));
     if let Some(side) = spec.context {
@@ -300,6 +373,7 @@ fn letters(
     state: Id,
     slots: &[Slot],
     lit: Option<usize>,
+    hover_disabled: bool,
     place: impl Fn(usize) -> Option<(Rect, Pos2)>,
 ) -> (Option<usize>, Option<usize>) {
     let (mut hover, mut clicked) = (None, None);
@@ -311,8 +385,8 @@ fn letters(
         let letter = s.letter.to_string();
         let response =
             badge_with(ui, state.with(s.letter), bounds, at, (&letter, s.name, s.enabled), lit == Some(i), false, slots.len() <= 6);
-        hover = hover.or((s.enabled && response.hovered()).then_some(i));
-        clicked = clicked.or(response.clicked().then_some(i));
+        hover = hover.or(((s.enabled || hover_disabled) && response.hovered()).then_some(i));
+        clicked = clicked.or((s.enabled && response.clicked()).then_some(i));
     }
     (hover, clicked)
 }
@@ -326,7 +400,7 @@ fn chips_per_row(ui: &Ui) -> usize {
 fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns: usize) -> (Option<usize>, Option<usize>) {
     let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
     let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
-    letters(ui, state, slots, lit, |i| {
+    letters(ui, state, slots, lit, false, |i| {
         Some((row, row.min + vec2(14.0 + (i % columns) as f32 * 30.0, (0.5 + (i / columns) as f32) * CHIP_ROW)))
     })
 }
@@ -338,7 +412,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let driving = id == "solve_modes";
     let handlebar = id.starts_with("handlebar-");
     let cable = id.starts_with("cable_");
-    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable;
+    let saddle = id == "saddle" || id.starts_with("saddle-");
+    let seatpost = id.starts_with("seatpost-");
+    let seating = saddle || seatpost;
+    let on_drawing = matches!(id, "stem" | "add_tube") || handlebar || cable || seating;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -365,7 +442,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
     let focused = ui.memory(|mem| {
         slots.iter().position(|s| {
-            s.enabled && (s.field != Id::NULL && mem.has_focus(s.field) || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
+            (s.enabled || seating)
+                && (s.field != Id::NULL && mem.has_focus(s.field) || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
         })
     });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
@@ -377,7 +455,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled)).or(focused).or(selected);
+    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled || seating)).or(focused).or(selected);
     let svg = if driving {
         let slot = &slots[lit.unwrap_or_default()];
         Cow::Owned(solve_modes::svg(lang, slot.key, slot.letter == 'A'))
@@ -412,12 +490,18 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(cable_guide_svg(lang, spec))
         } else if id == "cable_route" {
             Cow::Owned(cable_route_svg(lang))
+        } else if saddle {
+            Cow::Owned(saddle_svg(lang, id))
+        } else if seatpost {
+            Cow::Owned(seatpost_svg(lang, id))
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
         if let Some(i) = lit {
             let weight = if handlebar {
                 3.6
+            } else if seating {
+                3.2
             } else if on_drawing {
                 2.8
             } else {
@@ -429,18 +513,24 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         }
     };
     let img = form_svg(ui, options, "", &svg, height, false);
-    let marks_id = if id.starts_with("cable_guide") && cable_guide_state(spec).1 == "end" { "cable_guide-end" } else { id };
+    let marks_id = if id.starts_with("cable_guide") && cable_guide_state(spec).1 == "end" {
+        "cable_guide-end"
+    } else if seatpost {
+        seatpost_base(id)
+    } else {
+        id
+    };
     let marks = text(lang, marks_id, "marks");
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns)
     } else {
-        letters(ui, state, slots, lit, |i| {
+        letters(ui, state, slots, lit, seating, |i| {
             let img = img?;
             let [x, y] = mark(marks, slots[i].key)?;
             Some((img, img.min + vec2(x * img.width(), y * img.height())))
         })
     };
-    let dim = theme::tokens(ui.ctx()).text_dim;
+    let dim = theme::tokens(ui.ctx()).text;
     let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, spec, slots)), Sense::hover());
     let datum = caption(lang, spec, lit.map(|i| &slots[i]));
     let caption = ui
@@ -450,7 +540,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable { hover.or_else(hovered_field) } else { hover };
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating { hover.or_else(hovered_field) } else { hover };
     let hot = hover.filter(|h| moved_now || moved_before || stored_hot == Some(*h) && !focus_moved);
     if let Some(i) = clicked.or(lit).filter(|i| driving && Some(*i) != selected) {
         ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -861,6 +951,153 @@ mod tests {
                     placed.push((key, target));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn seating_schematics_have_six_captions_and_separate_targets() {
+        let base_saddle = [
+            "saddle_fore_aft_mm",
+            "saddle_tilt_deg",
+            "saddle_length_mm",
+            "saddle_width_mm",
+            "saddle_thickness_mm",
+            "rail_to_top_mm",
+            "saddle_reference_offset_x_mm",
+            "saddle_reference_offset_z_mm",
+            "position_control",
+        ];
+        let saddle_height = [
+            "saddle_fore_aft_mm",
+            "saddle_tilt_deg",
+            "saddle_length_mm",
+            "saddle_width_mm",
+            "saddle_thickness_mm",
+            "rail_to_top_mm",
+            "saddle_reference_offset_x_mm",
+            "saddle_reference_offset_z_mm",
+            "position_control",
+            "height_mm",
+        ];
+        let saddle_xy = [
+            "saddle_fore_aft_mm",
+            "saddle_tilt_deg",
+            "saddle_length_mm",
+            "saddle_width_mm",
+            "saddle_thickness_mm",
+            "rail_to_top_mm",
+            "saddle_reference_offset_x_mm",
+            "saddle_reference_offset_z_mm",
+            "position_control",
+            "x_mm",
+            "z_mm",
+        ];
+        for (id, keys) in [
+            ("saddle", base_saddle.as_slice()),
+            ("saddle-detached", base_saddle.as_slice()),
+            ("saddle-height", saddle_height.as_slice()),
+            ("saddle-xy", saddle_xy.as_slice()),
+            ("saddle-clamp", saddle_xy.as_slice()),
+        ] {
+            for lang in Lang::ALL {
+                let svg = saddle_svg(lang, id);
+                assert!(!svg.contains('{'), "{id} has unresolved placeholder in {}", lang.code());
+                let guides = annotated(&svg);
+                for &key in keys {
+                    assert!(usvg::roxmltree::Document::parse(&lit_svg(&svg, key, 3.2)).is_ok(), "{id}: invalid highlighted {key}");
+                    assert!(guides.iter().any(|(guide, _)| guide == key), "{id}: {key} missing in SVG");
+                    assert!(!text(lang, id, key).starts_with("diagram.") && text(lang, id, key) != "?", "{id}.{key} in {}", lang.code());
+                }
+            }
+            let marks = text(Lang::It, id, "marks");
+            for width in [192., 216., 236., 268.] {
+                let size = vec2(width, width * 274. / 340.);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for &key in keys {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let at = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(at, vec2(24., 24.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {width}");
+                    }
+                    placed.push((key, target));
+                }
+            }
+        }
+
+        let rigid_keys = [
+            "post_kind",
+            "exposed_length_mm",
+            "post_setback_mm",
+            "post_diameter_mm",
+            "insertion_mm",
+            "minimum_insertion_mm",
+            "free_insertion_depth_mm",
+        ];
+        let dropper_keys = [
+            "post_kind",
+            "exposed_length_mm",
+            "post_setback_mm",
+            "post_diameter_mm",
+            "insertion_mm",
+            "minimum_insertion_mm",
+            "free_insertion_depth_mm",
+            "dropper_travel_mm",
+            "dropper_compression_mm",
+        ];
+        for (id, keys) in [
+            ("seatpost-rigid", rigid_keys.as_slice()),
+            ("seatpost-rigid-calc", rigid_keys.as_slice()),
+            ("seatpost-rigid-detached", rigid_keys.as_slice()),
+            ("seatpost-dropper", dropper_keys.as_slice()),
+            ("seatpost-dropper-calc", dropper_keys.as_slice()),
+            ("seatpost-dropper-detached", dropper_keys.as_slice()),
+        ] {
+            for lang in Lang::ALL {
+                let svg = seatpost_svg(lang, id);
+                assert!(!svg.contains('{'), "{id} has unresolved placeholder in {}", lang.code());
+                assert_eq!(svg.contains(text(lang, "seatpost", "calculated")), id.ends_with("-calc"), "{id} calc label");
+                assert_eq!(svg.contains(text(lang, "seatpost", "origin")), id.ends_with("-detached"), "{id} origin label");
+                if id.starts_with("seatpost-dropper") {
+                    assert!(svg.contains(text(lang, "seatpost", "extended")), "{id} extended label");
+                    assert!(svg.contains(text(lang, "seatpost", "compressed")), "{id} compressed label");
+                }
+                let guides = annotated(&svg);
+                for &key in keys {
+                    assert!(usvg::roxmltree::Document::parse(&lit_svg(&svg, key, 3.2)).is_ok(), "{id}: invalid highlighted {key}");
+                    assert!(guides.iter().any(|(guide, _)| guide == key), "{id}: {key} missing in SVG");
+                    assert!(!text(lang, id, key).starts_with("diagram.") && text(lang, id, key) != "?", "{id}.{key} in {}", lang.code());
+                }
+            }
+            let marks = text(Lang::It, seatpost_base(id), "marks");
+            for width in [192., 216., 236., 268.] {
+                let size = vec2(width, width * 274. / 340.);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for &key in keys {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let at = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(at, vec2(24., 24.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {width}");
+                    }
+                    placed.push((key, target));
+                }
+            }
+        }
+        for key in [
+            "diagram.saddle.pending_mode",
+            "diagram.seatpost.pending",
+            "diagram.seatpost.exposed_calc",
+            "diagram.seatpost.exposed_detached",
+            "diagram.seatpost.detached_note",
+            "diagram.seating.err_min_insertion",
+            "diagram.seating.err_dropper_compression",
+            "diagram.seating.err_dropper_collar",
+            "diagram.seating.err_no_solution",
+        ] {
+            assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
         }
     }
 }
