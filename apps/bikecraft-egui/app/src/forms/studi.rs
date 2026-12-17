@@ -324,7 +324,7 @@ fn beam(ctx: &Ctx) -> Form {
             let endpoint = ctx.t(&format!("beam.endpoint.{}", c["endpoint"].as_str().unwrap_or("")));
             let side = ctx.t(&format!("beam.side.{}", c["side"].as_str().unwrap_or("")));
             let mut row = Field::new(
-                format!("beam.conn.{idx}"),
+                format!("beam.conn.{}.{idx}", c["side"].as_str().unwrap_or("")),
                 lang.f("study.beamConnLabel", &[("id", c["member"].as_str().unwrap_or("")), ("endpoint", &endpoint)]),
                 Kind::Info,
                 lang.f("study.beamConnSide", &[("side", &side)]),

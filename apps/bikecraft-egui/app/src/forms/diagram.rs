@@ -120,8 +120,10 @@ pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
             "beam.axle_len" => "beam_axle_len",
             _ if key.starts_with("beam.member.") && key.ends_with(".od") => "beam_tube_od",
             _ if key.starts_with("beam.member.") && key.ends_with(".wall") => "beam_tube_wall",
-            _ if key.starts_with("beam.plate.") => "beam_plates",
-            _ if key.starts_with("beam.conn.") => "beam_connections",
+            "beam.plate.left" => "beam_plates_left",
+            "beam.plate.drive" => "beam_plates_drive",
+            _ if key.starts_with("beam.conn.left.") => "beam_connections_left",
+            _ if key.starts_with("beam.conn.drive.") => "beam_connections_drive",
             _ => key,
         };
     }

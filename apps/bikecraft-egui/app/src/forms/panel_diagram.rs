@@ -1155,10 +1155,12 @@ mod tests {
             "beam_tube_wall",
             "beam_seat",
             "beam_rear_datum",
-            "beam_plates",
+            "beam_plates_left",
+            "beam_plates_drive",
             "beam_axle_od",
             "beam_axle_len",
-            "beam_connections",
+            "beam_connections_left",
+            "beam_connections_drive",
         ];
         for (id, keys) in [("beam", plain.as_slice()), ("beam-rear", rear.as_slice())] {
             for lang in Lang::ALL {
@@ -1187,10 +1189,10 @@ mod tests {
             }
             let marks = text(Lang::It, id, "marks");
             assert_eq!(marks.split(';').count(), keys.len(), "{id}: marks count");
-            for size in [vec2(280., 125.), vec2(346., 154.), vec2(470., 210.)] {
+            for size in [vec2(256., 115.), vec2(286., 129.), vec2(470., 210.)] {
                 let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
                 let mut placed = Vec::new();
-                for key in keys {
+                for key in keys.iter().filter(|key| !key.ends_with("_drive")) {
                     let [x, y] = mark(marks, key).unwrap();
                     let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
                     let target = Rect::from_center_size(centre, vec2(24., 24.));
@@ -1198,6 +1200,19 @@ mod tests {
                         assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {size:?}");
                     }
                     placed.push((key, target));
+                }
+                // Include the selected badge's outer ring and both dimension arrow endpoints.
+                for (key, endpoints) in [
+                    ("beam_tube_od", [(360., 78.), (420., 78.)]),
+                    ("beam_tube_wall", [(410., 164.), (420., 164.)]),
+                    ("beam_axle_od", [(28., 146.), (28., 162.)]),
+                ] {
+                    let Some([x, y]) = mark(marks, key) else { continue };
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let ring = Rect::from_center_size(centre, vec2(28., 28.));
+                    for (x, y) in endpoints {
+                        assert!(!ring.contains(pos2(x / 560. * size.x, y / 250. * size.y)), "{id}: {key} covers an arrow at {size:?}");
+                    }
                 }
             }
         }

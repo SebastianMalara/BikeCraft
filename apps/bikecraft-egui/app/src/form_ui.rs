@@ -1013,7 +1013,11 @@ fn form_diagram(
             let is_hovered = field != Id::NULL && ui.ctx().read_response(field).is_some_and(|r| r.contains_pointer());
             let enabled =
                 if id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") { f.enabled } else { !grouped || f.enabled };
-            if let Some(existing) = slots.iter_mut().find(|s| beam && s.letter == letter && s.key == key) {
+            if let Some(existing) = slots.iter_mut().find(|s| beam && s.letter == letter && (s.key == key || id == "beam-rear")) {
+                if is_focused || is_hovered {
+                    existing.key = key;
+                    existing.name = &f.label;
+                }
                 existing.focused |= is_focused;
                 existing.hovered |= is_hovered;
                 existing.enabled |= enabled;

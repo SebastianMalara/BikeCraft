@@ -109,7 +109,8 @@ fn beam_window_opens_documents_without_touching_the_project() {
     assert_eq!(form.field("beam.axle_len").unwrap().letter, Some('I'));
     let connections = rear["study"]["rear_support"]["connections"].as_array().unwrap().len();
     for i in 0..connections {
-        assert_eq!(form.field(&format!("beam.conn.{i}")).unwrap().letter, Some('J'));
+        let side = rear["study"]["rear_support"]["connections"][i]["side"].as_str().unwrap();
+        assert_eq!(form.field(&format!("beam.conn.{side}.{i}")).unwrap().letter, Some('J'));
     }
     let save_study = form.field("beam_save_study").expect("save study");
     assert!(!save_study.label.to_lowercase().contains("beam"), "no mixed English in IT save: {}", save_study.label);
@@ -119,16 +120,17 @@ fn beam_window_opens_documents_without_touching_the_project() {
     h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "beam.member.1.wall"))));
     settle(&mut h);
     assert!(h.query_by_label(lang.t("diagram.beam.beam_tube_wall")).is_some());
-    h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "beam.conn.0"))));
+    let side = rear["study"]["rear_support"]["connections"][0]["side"].as_str().unwrap();
+    h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", format!("beam.conn.{side}.0")))));
     settle(&mut h);
-    assert!(h.query_by_label(lang.t("diagram.beam-rear.beam_connections")).is_some());
+    assert!(h.query_by_label(lang.t(&format!("diagram.beam-rear.beam_connections_{side}"))).is_some());
 
     // A broken replacement file is refused in Italian; the held rear-support study stays intact.
     pick(&mut h, b"{not json".to_vec());
     let a = app(&mut h);
     assert_eq!(a.panel().unwrap().error.as_deref(), Some(lang.t("beam.invalid")));
     assert_eq!(a.form().unwrap().diagram, Some("beam-rear"));
-    assert!(a.form().unwrap().field("beam.conn.0").is_some());
+    assert!(a.form().unwrap().field(&format!("beam.conn.{side}.0")).is_some());
 
     // Opening a plain study clears error and all rear-only guides (G–J).
     let plain = fixture("explicit-beam-study");
@@ -140,7 +142,7 @@ fn beam_window_opens_documents_without_touching_the_project() {
     assert!(form.field("beam.plate.left").is_none());
     assert!(form.field("beam.axle_od").is_none());
     assert!(form.field("beam.axle_len").is_none());
-    assert!(form.field("beam.conn.0").is_none());
+    assert!(form.field(&format!("beam.conn.{side}.0")).is_none());
     let member_count = plain["plan"]["beam"]["members"].as_array().unwrap().len();
     for i in 0..member_count {
         assert_eq!(form.field(&format!("beam.member.{i}.od")).unwrap().letter, Some('C'));
