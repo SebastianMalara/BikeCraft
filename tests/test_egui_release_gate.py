@@ -61,3 +61,26 @@ def test_release_gate_runs_the_egui_workspace():
     for step in ('cd apps/bikecraft-egui', 'cargo test --workspace --locked', '--target wasm32-unknown-unknown -- -D warnings',
                  'scripts/release_online.py', '--no-deploy --expect-commit'):
         assert step in gate, step
+
+
+def test_parts_split_only_follows_private_calls(tmp_path):
+    roots = tmp_path / 'parts.txt'
+    graph = tmp_path / 'calls.dot'
+    roots.write_text('picker\ndiagram\n')
+    names = ['private', 'helper', 'shared', 'indirect', 'exported', 'startup']
+    nodes = ''.join(f'  "{name}" [style="filled", fillcolor="white"];\n' for name in names)
+    calls = """  "picker" -> "private"; // call
+  "diagram" -> "private"; // call
+  "private" -> "helper"; // call
+  "private" -> "shared"; // call
+  "startup" -> "shared"; // call
+  "picker" -> "indirect"; // call
+  "picker" -> "exported"; // call
+  "indirect" [style="filled, rounded"];
+  "exported" [style="filled", fillcolor="gray"];
+"""
+    command = ['awk', '-f', EGUI / 'tools' / 'parts-helpers.awk', roots, graph]
+    graph.write_text(nodes + calls)
+    assert subprocess.check_output(command, text=True).splitlines() == ['picker', 'diagram', 'private', 'helper']
+    graph.write_text(nodes + calls.replace('filled, rounded', 'unknown'))
+    assert subprocess.run(command, capture_output=True).returncode != 0
