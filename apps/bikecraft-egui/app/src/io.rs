@@ -134,6 +134,7 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::Share => ("BikeCraft share", &["bikecraft-share"]),
         Purpose::Template | Purpose::TemplateStart => ("BikeCraft template", &["json"]),
         Purpose::Panel("inventory.import") => ("CSV", &["csv"]),
+        Purpose::Panel("confronta.photo") => ("JPEG or PNG", &["jpg", "jpeg", "png"]),
         Purpose::Panel(_) => ("JSON", &["json"]),
         Purpose::Rider => ("BikeCraft rider", &["bcrider", "json"]),
     }
