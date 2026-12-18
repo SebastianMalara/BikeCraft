@@ -78,13 +78,22 @@ then
   exit 2
 fi
 
-if ! cargo build --release --locked -p bikecraft-core-cli > "$logs/rust.log" 2>&1; then
+packages=(-p bikecraft-core-cli)
+if [[ "$mode" == full ]]; then
+  packages+=(-p bikecraft-cli)
+fi
+if ! cargo build --release --locked "${packages[@]}" > "$logs/rust.log" 2>&1; then
   tail -50 "$logs/rust.log" >&2
   echo "Exact native build failed. See $logs." >&2
   exit 1
 fi
 check_checkout
 native_hash=$(hash_file "$BIKECRAFT_CORE_BINARY")
+if [[ "$mode" == full ]]; then
+  cli="$CARGO_TARGET_DIR/release/bikecraft"
+  cli_hash=$(hash_file "$cli")
+  printf 'cli_path=%s\ncli_sha256=%s\n' "$cli" "$cli_hash" >> "$logs/environment.txt"
+fi
 printf 'native_path=%s\nnative_sha256=%s\n' "$BIKECRAFT_CORE_BINARY" "$native_hash" >> "$logs/environment.txt"
 "$BIKECRAFT_CORE_BINARY" --capabilities > "$logs/native-capabilities.json"
 
@@ -104,7 +113,8 @@ test_status=0
 tail -12 "$logs/pytest.log"
 
 check_checkout
-if [[ "$(hash_file "$BIKECRAFT_CORE_BINARY")" != "$native_hash" ||
+if [[ ( "$mode" == full && "$(hash_file "$cli")" != "$cli_hash" ) ||
+      "$(hash_file "$BIKECRAFT_CORE_BINARY")" != "$native_hash" ||
       "$(hash_file "$solidcraft")" != "$solidcraft_hash" ]]; then
   echo "A verified executable changed during the run. See $logs." >&2
   exit 2
