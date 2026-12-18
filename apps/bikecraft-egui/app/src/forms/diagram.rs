@@ -173,6 +173,9 @@ pub(crate) struct Shown {
     pub clicked: Option<usize>,
     /// The caption, to describe the lit field's input by.
     pub caption: Id,
+    /// When hover and focus diverge (or the diagram is folded), the focused slot and an
+    /// off-screen caption node so the focused input keeps its own `aria-describedby`.
+    pub focused_caption: Option<(usize, Id)>,
     /// The strip was toggled: the new state.
     pub toggled: Option<bool>,
     /// What stands there is a closed strip or a note, not the drawing: the panel is to stay
@@ -265,7 +268,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         return panel_diagram::show(ui, options, lang, spec, slots);
     }
     waiting(ui, lang, status);
-    Shown { lit: None, clicked: None, caption: Id::NULL, toggled: None, stand_in: true }
+    Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
 }
 
 // The form and its preview can use the same second module as the sketch.

@@ -58,6 +58,8 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "cranks" => "diagram_open_cranks",
         "chain" => "diagram_open_chain",
         "pedals" => "diagram_open_pedals",
+        "posture" => "diagram_open_posture",
+        "shoes" | "shoes-platform" | "shoes-clipless" => "diagram_open_shoes",
         _ => "diagram_open_own_fork",
     }
 }
@@ -101,7 +103,7 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        if matches!(p.cmd, "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals") {
+        if matches!(p.cmd, "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals" | "posture" | "shoes") {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
         matches!(
@@ -247,7 +249,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let footer_status = match cmd_id {
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" => error.map(|message| (message, t.error)),
+        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" => error.map(|message| (message, t.error)),
         _ => None,
     };
     if let Some((message, ink)) = footer_status {
@@ -285,7 +287,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         if is_primary {
             primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
         } else if let Some(form) = &form {
-            form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing.and_then(|d| d.datum));
+            form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
         } else if let Some(id) = target {
             reading_form(app, ui, id, mode == ParamsMode::Sheet);
         } else {
@@ -448,7 +450,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let drawing = form_diagram(app, &mut child, form, opened, body.height(), layout.is_some_and(|l| l.forced_sheet));
         let pinned_height = child.cursor().top() - pinned_top;
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, rect.width() >= 460.0, drawing.and_then(|d| d.datum));
+            form_panel(app, ui, form, rect.width() >= 460.0, drawing);
         });
         if let Some(index) = drawing.and_then(|d| d.clicked) {
             focus_next_frame(app, &child, index);
@@ -856,6 +858,7 @@ fn active_measurement_group(app: &BikeCraftApp, ui: &Ui, fields: &[crate::forms:
 #[derive(Clone, Copy)]
 struct FormDiagram {
     datum: Option<(usize, Id)>,
+    focused_datum: Option<(usize, Id)>,
     clicked: Option<usize>,
 }
 
@@ -962,6 +965,14 @@ fn form_diagram(
         format!("{tube}:{mode}")
     } else if id == "wheels" && form.field("rim_bsd_mm").is_none() {
         "tyre_only".into()
+    } else if id == "posture" {
+        let pitch = if draft_value(form, &draft, "vary_pitch") == Some("true") { "vary" } else { "fixed" };
+        let gap = crate::forms::ciclista::posture_gap_contact(app).state_key();
+        format!("{pitch}:{gap}")
+    } else if id.starts_with("shoes-") {
+        let side = app.panel().and_then(|p| p.sel.get("side")).map(String::as_str).unwrap_or("left");
+        let reference = draft_value(form, &draft, "fore_aft_reference").unwrap_or("toe");
+        format!("{side}:{reference}")
     } else {
         String::new()
     };
@@ -1306,6 +1317,8 @@ fn form_diagram(
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
         "tube_profile-section" => (0.70, 196.0, 151.0),
         "tube_profile-path" => (0.75, 210.0, 162.0),
+        "posture" => (310.0 / 360.0, 248.0, 184.0),
+        "shoes-platform" | "shoes-clipless" => (316.0 / 340.0, 256.0, 188.0),
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "chainrings" | "chainrings-cassette" if chips => (0.58, 104.0, 104.0),
         "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => (0.58, 158.0, 112.0),
@@ -1341,6 +1354,8 @@ fn form_diagram(
         | "seatpost-dropper"
         | "seatpost-dropper-calc"
         | "seatpost-dropper-detached" => 156.0,
+        "posture" => 168.0,
+        "shoes-platform" | "shoes-clipless" => 164.0,
         "beam" | "beam-rear" | "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => 112.0,
         _ => 72.0,
     };
@@ -1385,6 +1400,9 @@ fn form_diagram(
             form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
         } else if id == "chain" && draft_value(form, &draft, "mode") != form.field("mode").map(|field| field.value.as_str()) {
             Some(app.lang().t("diagram.chain.pending"))
+        } else if id.starts_with("shoes-") {
+            let side = app.panel().and_then(|p| p.sel.get("side")).map(String::as_str).unwrap_or("left");
+            Some(app.lang().t(if side == "right" { "drive.rightShoe" } else { "drive.leftShoe" }))
         } else if id == "beam" && form.field("beam.status").is_none() {
             Some(app.lang().t("study.beamExampleTag"))
         } else {
@@ -1412,12 +1430,16 @@ fn form_diagram(
         let missing = (height + 44.0 - (ui.cursor().top() - at)).max(0.0);
         ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
     }
-    Some(FormDiagram { datum: shown.lit.and_then(|i| Some((indices[i]?, shown.caption))), clicked: shown.clicked.and_then(|i| indices[i]) })
+    Some(FormDiagram {
+        datum: shown.lit.and_then(|i| Some((indices[i]?, shown.caption))),
+        focused_datum: shown.focused_caption.and_then(|(i, caption)| Some((indices[i]?, caption))),
+        clicked: shown.clicked.and_then(|i| indices[i]),
+    })
 }
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
 /// (when the form has one), its rows, notes and error.
-fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, datum: Option<(usize, Id)>) {
+fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wide: bool, drawing: Option<FormDiagram>) {
     let t = app.tokens;
     let lang = app.lang();
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
@@ -1451,6 +1473,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let mut resize = None;
     let mut events = Vec::new();
     let mut photo_point = None;
+    let mut shoe_ref_change = None;
     let gear_grid = form.field(crate::forms::trasmissione::GRID_FIELD).is_some();
     // In a short window the pinned diagram and both rulers would hide all dimensions.
     let dimensions_first = !wide || ui.ctx().content_rect().height() <= 850.0;
@@ -1642,7 +1665,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     match f.behaviour {
                         Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), chosen)),
                         Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), chosen)),
-                        Behaviour::Draft => *text = chosen,
+                        Behaviour::Draft => {
+                            if f.key == "fore_aft_reference" && app.panel().is_some_and(|p| p.cmd == "shoes") {
+                                shoe_ref_change = Some((text.clone(), chosen.clone()));
+                            }
+                            *text = chosen;
+                        }
                     }
                 }
             }
@@ -1775,14 +1803,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         {
             ui.label(egui::RichText::new(lang.t("diagram.tube_profile.pending_reference")).size(size::FONT_SMALL).color(t.text));
         }
-        if let Some((_, caption)) = datum.filter(|(index, _)| {
-            if form.diagram.is_some_and(|id| id.starts_with("beam")) {
-                f.letter == form.fields[*index].letter
-            } else {
-                *index == i
-            }
-        }) {
-            if ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
+        for (index, caption) in drawing.into_iter().flat_map(|d| d.datum.into_iter().chain(d.focused_datum)) {
+            let matches =
+                if form.diagram.is_some_and(|id| id.starts_with("beam")) { f.letter == form.fields[index].letter } else { index == i };
+            if matches && ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
             }
         }
@@ -1846,12 +1870,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         p.draft = draft;
     }
+    if let Some((old_ref, new_ref)) = shoe_ref_change {
+        crate::forms::ciclista::on_shoe_reference_change(app, form, &old_ref, &new_ref);
+    }
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
     if !form.window
         && form.field("download_pdf").is_none()
-        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost"))
+        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes"))
     {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));

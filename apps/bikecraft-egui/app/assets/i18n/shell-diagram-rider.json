@@ -1,0 +1,537 @@
+{
+ "diagram.posture.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 310\" fill=\"none\" stroke=\"#516257\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"12.5\" stroke=\"none\" fill=\"#24392d\"><text x=\"4\" y=\"14\" font-weight=\"bold\">{rider}</text><text x=\"198\" y=\"14\" text-anchor=\"end\" font-size=\"11\">{ahead}</text><text x=\"228\" y=\"14\" font-weight=\"bold\">{hip}</text><text x=\"228\" y=\"131\" font-weight=\"bold\" font-size=\"11.5\">{readouts}</text><text x=\"4\" y=\"195\" font-weight=\"bold\">{foot}</text><text x=\"204\" y=\"195\" font-weight=\"bold\">{pitch}</text><text x=\"356\" y=\"195\" text-anchor=\"end\" font-size=\"10.5\">{pitch_state}</text></g>\n<path d=\"M202 10h14l-3.5-2.2m3.5 2.2l-3.5 2.2\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path d=\"M222 4V176M226 116H356M4 180H356M198 184V306\" stroke=\"#a5b6a8\" stroke-width=\"1.1\"/>\n<g stroke=\"#a5b6a8\" stroke-width=\"1.3\"><path d=\"M14 162A27 27 0 0 1 68 162M150 162A27 27 0 0 1 204 162\"/><path d=\"M41 160L102 160L74 106L41 160M76 109L158 97L163 112L102 160M157 93L164 114L177 160M158 95L186 86\"/><path d=\"M58 103H84\" stroke=\"#54735e\" stroke-width=\"2.4\"/><circle cx=\"102\" cy=\"160\" r=\"20\" stroke-dasharray=\"3.5 2.5\"/></g>\n<path d=\"M102 160H134\" stroke=\"#963a00\" stroke-width=\"1.5\" stroke-dasharray=\"3.5 2.5\"/>\n<path d=\"M102 160L119 148\" stroke=\"#24392d\" stroke-width=\"2.4\"/>\n<circle cx=\"102\" cy=\"160\" r=\"3.5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<text x=\"136\" y=\"163\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"2.5\" paint-order=\"stroke\">0°</text>\n<path d=\"M68 86H118\" stroke=\"#963a00\" stroke-width=\"1.5\" stroke-dasharray=\"3.5 2.5\"/>\n<text x=\"120\" y=\"89\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"2.5\" paint-order=\"stroke\">0°</text>\n<path d=\"M68 86L118 52L146 76L174 86M68 86L112 118L110 147L119 148\" stroke=\"#24392d\" stroke-width=\"2.4\"/>\n<circle cx=\"128\" cy=\"39\" r=\"6.5\" fill=\"#edf3ef\" fill-opacity=\".6\" stroke=\"#54735e\" stroke-width=\"1.4\"/>\n<g fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.5\"><circle cx=\"68\" cy=\"86\" r=\"3.2\"/><circle cx=\"118\" cy=\"52\" r=\"3.2\"/><circle cx=\"146\" cy=\"76\" r=\"2.9\"/><circle cx=\"174\" cy=\"86\" r=\"2.7\"/><circle cx=\"112\" cy=\"118\" r=\"3.2\"/><circle cx=\"110\" cy=\"147\" r=\"2.9\"/></g>\n<path data-d=\"phase_deg\" d=\"M128 160A26 26 0 0 0 123.3 145.1M127 147.2L123.3 145.1L123.9 149.2\"/>\n<path data-d=\"torso_deg\" d=\"M100 86A32 32 0 0 0 95.1 69.1M98.5 71.2L95.1 69.1L95.7 73.1\"/>\n<path data-d=\"thigh_mm\" d=\"M68 86L60.5 96.5M112 118L104.5 128.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"thigh_mm\" d=\"M60.5 96.5L104.5 128.5M99.3 127.6L104.5 128.5L102.0 124.0M65.7 97.4L60.5 96.5L63.0 101.0\"/>\n<path data-d=\"shank_mm\" d=\"M112 118L125 118.8M110 147L123 147.8\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"shank_mm\" d=\"M125 118.8L123 147.8M121 143.1L123 147.8L125.4 143.3M127 123.5L125 118.8L122.6 123.3\"/>\n<path data-d=\"torso_mm\" d=\"M68 86L61.0 75.5M118 52L111.0 41.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"torso_mm\" d=\"M61.0 75.5L111.0 41.5M108.1 46.0L111.0 41.5L105.7 42.2M63.9 71.0L61.0 75.5L66.3 74.8\"/>\n<path data-d=\"upper_arm_mm\" d=\"M118 52L126.0 42.5M146 76L154.0 66.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"upper_arm_mm\" d=\"M126.0 42.5L154.0 66.5M149.1 65.1L154.0 66.5L152.0 61.8M130.9 43.9L126.0 42.5L128.0 47.2\"/>\n<path data-d=\"forearm_mm\" d=\"M146 76L149.8 64.5M174 86L177.8 74.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"forearm_mm\" d=\"M149.8 64.5L177.8 74.5M172.6 75.2L177.8 74.5L174.0 71.0M155.0 63.8L149.8 64.5L153.6 68.0\"/>\n<path data-d=\"pose_knee\" d=\"M98.5 108.4A16.5 16.5 0 0 1 110.9 134.5M234 142L242 135L241 144M236.5 140A6 6 0 0 1 241.5 141\"/>\n<path data-d=\"pose_elbow\" d=\"M136.5 68.0A12.5 12.5 0 0 0 157.8 80.2M281 136L289 142L297 137M285 139A5 5 0 0 1 293 139.5\"/>\n<path data-d=\"pose_gap\" data-gap=\"bar\" d=\"M174 86H186M174 81.5V90.5M186 81.5V90.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"pose_gap\" data-gap=\"pedal\" d=\"M108 147H121M108 142.5V151.5M121 142.5V151.5\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"pose_gap\" d=\"M328 140H344M328 136.5V143.5M344 136.5V143.5\" stroke-dasharray=\"2.5 2\"/>\n<path d=\"M234 92L248 86H288L314 88L312 94L284 96L246 98Z\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path d=\"M280 86H318M314 84L318 86L314 88M280 86V26M278 30L280 26L282 30\" stroke=\"#54735e\" stroke-width=\"1.1\" stroke-dasharray=\"2.5 2\"/>\n<path d=\"M276.5 86h7M280 82.5v7\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<circle cx=\"258\" cy=\"52\" r=\"3.8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.7\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"10.5\" stroke=\"none\" fill=\"#24392d\"><text x=\"320\" y=\"89\">+X</text><text x=\"284\" y=\"31\">+Z</text></g>\n<path data-d=\"hip_x_mm\" d=\"M258 56V110M280 90V110\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"hip_x_mm\" d=\"M280 106H258M262.5 103.8L258 106L262.5 108.2\"/>\n<path data-d=\"hip_z_mm\" d=\"M262 52H306M284 86H306\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"hip_z_mm\" d=\"M302 86V52M304.2 56.5L302 52L299.8 56.5\"/>\n<path d=\"M64 216L67 236Q57 244 46 250Q42 256 44 262H170Q171 253 154 249Q130 244 102 232L82 226L79 216\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"1.7\"/>\n<rect x=\"109\" y=\"262\" width=\"34\" height=\"10\" rx=\"2\" fill=\"#edf3ef\" fill-opacity=\".6\" stroke=\"#54735e\" stroke-width=\"1.4\"/>\n<circle cx=\"126\" cy=\"267\" r=\"2.8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.4\"/>\n<circle cx=\"74\" cy=\"234\" r=\"3.4\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path data-d=\"ankle_from_heel_mm\" d=\"M44 260V212M74 230V212\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"ankle_from_heel_mm\" d=\"M44 216H74M69.5 218.2L74 216L69.5 213.8M48.5 213.8L44 216L48.5 218.2\"/>\n<path data-d=\"ankle_above_sole_mm\" d=\"M70 234H34M42 262H34\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"ankle_above_sole_mm\" d=\"M37 262V234M39.2 238.5L37 234L34.8 238.5M34.8 257.5L37 262L39.2 257.5\"/>\n<path data-d=\"nominal_foot_mm\" d=\"M44 260V202M170 260V202\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"nominal_foot_mm\" d=\"M44 205H170M165.5 207.2L170 205L165.5 202.8M48.5 202.8L44 205L48.5 207.2\"/>\n<path data-d=\"nominal_heel_to_pedal_mm\" d=\"M44 264V280M126 271V280\" stroke-dasharray=\"2.5 2\"/>\n<path data-d=\"nominal_heel_to_pedal_mm\" d=\"M44 277H126M121.5 279.2L126 277L121.5 274.8M48.5 274.8L44 277L48.5 279.2\"/>\n<circle cx=\"256\" cy=\"252\" r=\"21\" stroke=\"#a5b6a8\" stroke-width=\"1.4\"/>\n<path d=\"M256 252H284\" stroke=\"#963a00\" stroke-width=\"1.4\" stroke-dasharray=\"2.5 2\"/>\n<circle cx=\"256\" cy=\"252\" r=\"2.8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.4\"/>\n<path d=\"M284 222H316M284 282H316\" stroke=\"#963a00\" stroke-width=\"1.2\" stroke-dasharray=\"2.5 2\"/>\n<path d=\"M287 224L312 216M287 280L312 288\" stroke=\"#24392d\" stroke-width=\"2.1\"/>\n<path data-d=\"phase_a_deg\" d=\"M277 252A21 21 0 0 0 256 231M260.2 228.8L256 231L260.2 233.2\"/>\n<path data-d=\"pitch_a_deg\" d=\"M311 222A19 19 0 0 0 308.5 216.6\"/>\n<path data-d=\"phase_b_deg\" d=\"M281 252A25 25 0 1 0 256 277M251.8 279.2L256 277L251.8 274.8\"/>\n<path data-d=\"pitch_b_deg\" d=\"M311 282A19 19 0 0 1 308.5 287.4\"/>\n</svg>"
+ },
+ "diagram.posture.marks": {
+  "*": "phase_deg 0.4889 0.5032;torso_deg 0.2500 0.1806;thigh_mm 0.1833 0.3806;shank_mm 0.4333 0.3484;torso_mm 0.1000 0.1806;upper_arm_mm 0.3944 0.1290;forearm_mm 0.5667 0.2065;hip_x_mm 0.7444 0.3097;hip_z_mm 0.9333 0.1742;ankle_from_heel_mm 0.2000 0.7161;ankle_above_sole_mm 0.0667 0.8839;nominal_foot_mm 0.4000 0.7161;nominal_heel_to_pedal_mm 0.2944 0.9161;phase_a_deg 0.6222 0.7161;pitch_a_deg 0.9278 0.7161;phase_b_deg 0.6222 0.9097;pitch_b_deg 0.9278 0.9097;pose_knee 0.6722 0.5032;pose_elbow 0.8028 0.5032;pose_gap 0.9333 0.5032"
+ },
+ "diagram.posture.readouts": {
+  "it": "Posa (R·S·T)",
+  "en": "Pose (R·S·T)",
+  "de": "Haltung (R·S·T)",
+  "es": "Posa (R·S·T)",
+  "fr": "Pose (R·S·T)",
+  "pt": "Pose (R·S·T)"
+ },
+ "diagram.posture.knee_row": {
+  "it": "Angolo ginocchio (D / S)",
+  "en": "Knee angle (R / L)",
+  "de": "Kniewinkel (R / L)",
+  "es": "Ángulo rodilla (D / I)",
+  "fr": "Angle genou (D / G)",
+  "pt": "Ângulo joelho (D / E)"
+ },
+ "diagram.posture.pose_knee": {
+  "it": "Angolo interno del ginocchio fra coscia e gamba riportato nella tabella per gamba destra e sinistra.",
+  "en": "Interior knee angle between thigh and shank shown in the pose table for right and left legs.",
+  "de": "Innenwinkel am Knie zwischen Oberschenkel und Unterschenkel in der Haltungstabelle für rechts und links.",
+  "es": "Ángulo interior de la rodilla entre muslo y pantorrilla mostrado en la tabla para pierna derecha e izquierda.",
+  "fr": "Angle intérieur du genou entre cuisse et jambe affiché dans le tableau pour les jambes droite et gauche.",
+  "pt": "Ângulo interno do joelho entre coxa e perna apresentado na tabela para a perna direita e esquerda."
+ },
+ "diagram.posture.pose_elbow": {
+  "it": "Angolo interno del gomito fra braccio e avambraccio riportato nella tabella della posa.",
+  "en": "Interior elbow angle between upper arm and forearm shown in the pose table.",
+  "de": "Innenwinkel am Ellbogen zwischen Oberarm und Unterarm in der Haltungstabelle.",
+  "es": "Ángulo interior del codo entre brazo y antebrazo mostrado en la tabla de postura.",
+  "fr": "Angle intérieur du coude entre bras et avant-bras affiché dans le tableau de posture.",
+  "pt": "Ângulo interno do cotovelo entre braço e antebraço apresentado na tabela de postura."
+ },
+ "diagram.posture.gap_row_both": {
+  "it": "Distanza mancante (max · manubrio/pedali)",
+  "en": "Missing reach (max · bar/pedals)",
+  "de": "Fehlende Reichweite (max · Lenker/Pedale)",
+  "es": "Distancia faltante (máx · manillar/pedales)",
+  "fr": "Distance manquante (max · cintre/pédales)",
+  "pt": "Distância em falta (máx · guiador/pedais)"
+ },
+ "diagram.posture.gap_row_bar": {
+  "it": "Distanza mancante (max · manubrio)",
+  "en": "Missing reach (max · handlebar)",
+  "de": "Fehlende Reichweite (max · Lenker)",
+  "es": "Distancia faltante (máx · manillar)",
+  "fr": "Distance manquante (max · cintre)",
+  "pt": "Distância em falta (máx · guiador)"
+ },
+ "diagram.posture.gap_row_pedal_right": {
+  "it": "Distanza mancante (max · pedale D)",
+  "en": "Missing reach (max · right pedal)",
+  "de": "Fehlende Reichweite (max · rechtes Pedal)",
+  "es": "Distancia faltante (máx · pedal D)",
+  "fr": "Distance manquante (max · pédale D)",
+  "pt": "Distância em falta (máx · pedal D)"
+ },
+ "diagram.posture.gap_row_pedal_left": {
+  "it": "Distanza mancante (max · pedale S)",
+  "en": "Missing reach (max · left pedal)",
+  "de": "Fehlende Reichweite (max · linkes Pedal)",
+  "es": "Distancia faltante (máx · pedal I)",
+  "fr": "Distance manquante (max · pédale G)",
+  "pt": "Distância em falta (máx · pedal E)"
+ },
+ "diagram.posture.gap_row_pedal": {
+  "it": "Distanza mancante (max · pedali)",
+  "en": "Missing reach (max · pedals)",
+  "de": "Fehlende Reichweite (max · Pedale)",
+  "es": "Distancia faltante (máx · pedales)",
+  "fr": "Distance manquante (max · pédales)",
+  "pt": "Distância em falta (máx · pedais)"
+ },
+ "diagram.posture.pose_gap": {
+  "it": "Distanza mancante massima tra manubrio e pedali (0 mm quando tutti i contatti sono raggiungibili).",
+  "en": "Largest missing reach across handlebar and pedals (0 mm when every contact is reachable).",
+  "de": "Größte fehlende Reichweite an Lenker und Pedalen (0 mm, wenn alle Kontakte erreichbar sind).",
+  "es": "Mayor distancia faltante entre manillar y pedales (0 mm cuando todos los apoyos son alcanzables).",
+  "fr": "Plus grande distance manquante entre cintre et pédales (0 mm lorsque tous les appuis sont atteignables).",
+  "pt": "Maior distância em falta entre guiador e pedais (0 mm quando todos os contactos são alcançáveis)."
+ },
+ "diagram.posture.pose_gap_bar": {
+  "it": "Distanza mancante massima al manubrio (riga Gomito in tabella: distanza fra mano e presa).",
+  "en": "Largest missing reach at the handlebar (Elbow row in the table: gap between hand and grip).",
+  "de": "Größte fehlende Reichweite am Lenker (Zeile Ellbogen in der Tabelle: Abstand Hand zu Griff).",
+  "es": "Mayor distancia faltante en el manillar (fila Codo en la tabla: separación entre mano y agarre).",
+  "fr": "Plus grande distance manquante au cintre (ligne Coude du tableau : écart entre main et prise).",
+  "pt": "Maior distância em falta no guiador (linha Cotovelo na tabela: folga entre mão e pega)."
+ },
+ "diagram.posture.pose_gap_pedal_right": {
+  "it": "Distanza mancante massima al pedale destro (riga Ginocchio destro in tabella: distanza fra piede e pedale).",
+  "en": "Largest missing reach at the right pedal (Right knee row in the table: gap between foot and pedal).",
+  "de": "Größte fehlende Reichweite am rechten Pedal (Zeile Rechtes Knie in der Tabelle: Abstand Fuß zu Pedal).",
+  "es": "Mayor distancia faltante en el pedal derecho (fila Rodilla derecha en la tabla: separación pie–pedal).",
+  "fr": "Plus grande distance manquante à la pédale droite (ligne Genou droit du tableau : écart pied–pédale).",
+  "pt": "Maior distância em falta no pedal direito (linha Joelho direito na tabela: folga pé–pedal)."
+ },
+ "diagram.posture.pose_gap_pedal_left": {
+  "it": "Distanza mancante massima al pedale sinistro (riga Ginocchio sinistro in tabella: distanza fra piede e pedale).",
+  "en": "Largest missing reach at the left pedal (Left knee row in the table: gap between foot and pedal).",
+  "de": "Größte fehlende Reichweite am linken Pedal (Zeile Linkes Knie in der Tabelle: Abstand Fuß zu Pedal).",
+  "es": "Mayor distancia faltante en el pedal izquierdo (fila Rodilla izquierda en la tabla: separación pie–pedal).",
+  "fr": "Plus grande distance manquante à la pédale gauche (ligne Genou gauche du tableau : écart pied–pédale).",
+  "pt": "Maior distância em falta no pedal esquerdo (linha Joelho esquerdo na tabela: folga pé–pedal)."
+ },
+ "diagram.posture.pose_gap_pedal": {
+  "it": "Distanza mancante massima ai pedali (righe Ginocchio destro e sinistro in tabella: distanza fra piede e pedale).",
+  "en": "Largest missing reach at the pedals (Right and left knee rows in the table: gap between foot and pedal).",
+  "de": "Größte fehlende Reichweite an den Pedalen (Zeilen Rechtes/Linkes Knie in der Tabelle: Abstand Fuß zu Pedal).",
+  "es": "Mayor distancia faltante en los pedales (filas Rodilla derecha e izquierda: separación pie–pedal).",
+  "fr": "Plus grande distance manquante aux pédales (lignes Genou droit et gauche : écart pied–pédale).",
+  "pt": "Maior distância em falta nos pedais (linhas Joelho direito e esquerdo: folga pé–pedal)."
+ },
+ "diagram.posture.rider": {
+  "it": "Ciclista",
+  "en": "Rider",
+  "de": "Fahrer",
+  "es": "Ciclista",
+  "fr": "Cycliste",
+  "pt": "Ciclista"
+ },
+ "diagram.posture.ahead": {
+  "it": "Avanti",
+  "en": "Forward",
+  "de": "Vorn",
+  "es": "Adelante",
+  "fr": "Avant",
+  "pt": "Frente"
+ },
+ "diagram.posture.hip": {
+  "it": "Sella → anca",
+  "en": "Saddle → hip",
+  "de": "Sattel → Hüfte",
+  "es": "Sillín → cadera",
+  "fr": "Selle → hanche",
+  "pt": "Selim → anca"
+ },
+ "diagram.posture.pitch": {
+  "it": "Piede nel giro",
+  "en": "Foot pitch",
+  "de": "Fußneigung",
+  "es": "Giro del pie",
+  "fr": "Pied au tour",
+  "pt": "Pé no ciclo"
+ },
+ "diagram.posture.foot": {
+  "it": "Piede e caviglia",
+  "en": "Foot · ankle",
+  "de": "Fuß · Knöchel",
+  "es": "Pie y tobillo",
+  "fr": "Pied et cheville",
+  "pt": "Pé e tornozelo"
+ },
+ "diagram.posture.active": {
+  "it": "Attiva",
+  "en": "On",
+  "de": "Ein",
+  "es": "Activa",
+  "fr": "Actif",
+  "pt": "Ativa"
+ },
+ "diagram.posture.off": {
+  "it": "Fissa",
+  "en": "Fixed",
+  "de": "Fest",
+  "es": "Fija",
+  "fr": "Fixe",
+  "pt": "Fixa"
+ },
+ "diagram.posture.phase_deg": {
+  "it": "Angolo della pedivella destra dal raggio orizzontale 0° in avanti (90° in alto, 180° indietro, 270° in basso): anteprima posa tramite Calcola posa.",
+  "en": "Right crank angle from the horizontal 0° forward ray (90° top, 180° back, 270° bottom) for the pose preview; updated with Calculate pose.",
+  "de": "Rechter Kurbelwinkel ab der waagerechten 0°-Linie nach vorn (90° oben, 180° hinten, 270° unten) für die Positionsvorschau; per Position berechnen aktualisiert.",
+  "es": "Ángulo de la biela derecha desde la horizontal 0° hacia delante (90° arriba, 180° atrás, 270° abajo) para la vista previa; se actualiza con Calcular posición.",
+  "fr": "Angle de la manivelle droite depuis l’horizontale 0° vers l’avant (90° haut, 180° arrière, 270° bas) pour l’aperçu ; mis à jour via Calculer la position.",
+  "pt": "Ângulo do pedivela direito desde a horizontal 0° para a frente (90° topo, 180° trás, 270° fundo) para a pré-visualização; atualizado em Calcular posição."
+ },
+ "diagram.posture.torso_deg": {
+  "it": "Inclinazione del busto sopra l’orizzontale 0° passante per l’anca (0° orizzontale, 90° verticale).",
+  "en": "Torso inclination upward from the horizontal 0° ray through the hip joint (0° horizontal, 90° upright).",
+  "de": "Oberkörperwinkel über der waagerechten 0°-Linie durch die Hüfte (0° waagerecht, 90° aufrecht).",
+  "es": "Inclinación del torso por encima de la horizontal 0° en la cadera (0° horizontal, 90° vertical).",
+  "fr": "Inclinaison du buste au-dessus de l’horizontale 0° passant par la hanche (0° horizontal, 90° vertical).",
+  "pt": "Inclinação do tronco acima da horizontal 0° pela anca (0° horizontal, 90° vertical)."
+ },
+ "diagram.posture.thigh_mm": {
+  "it": "Lunghezza in linea retta del segmento coscia tra centro articolare dell’anca e del ginocchio.",
+  "en": "Straight joint-centre length of the thigh segment from the hip joint to the knee joint.",
+  "de": "Gerade Gelenkabstandslänge des Oberschenkels zwischen Hüft- und Kniegelenk.",
+  "es": "Longitud en línea recta del muslo entre los centros articulares de cadera y rodilla.",
+  "fr": "Longueur droite du segment cuisse entre les centres articulaires de la hanche et du genou.",
+  "pt": "Comprimento reto do segmento coxa entre os centros articulares da anca e do joelho."
+ },
+ "diagram.posture.shank_mm": {
+  "it": "Lunghezza in linea retta della gamba inferiore tra centro articolare del ginocchio e della caviglia.",
+  "en": "Straight joint-centre length of the lower leg from the knee joint to the ankle joint.",
+  "de": "Gerade Gelenkabstandslänge des Unterschenkels zwischen Knie- und Sprunggelenk.",
+  "es": "Longitud en línea recta de la pierna inferior entre los centros de rodilla y tobillo.",
+  "fr": "Longueur droite de la jambe inférieure entre les centres du genou et de la cheville.",
+  "pt": "Comprimento reto da perna inferior entre os centros do joelho e do tornozelo."
+ },
+ "diagram.posture.torso_mm": {
+  "it": "Lunghezza in linea retta del busto tra centro articolare dell’anca e della spalla.",
+  "en": "Straight joint-centre length of the torso from the hip joint to the shoulder joint.",
+  "de": "Gerade Gelenkabstandslänge des Oberkörpers zwischen Hüft- und Schultergelenk.",
+  "es": "Longitud en línea recta del torso entre los centros articulares de cadera y hombro.",
+  "fr": "Longueur droite du buste entre les centres articulaires de la hanche et de l’épaule.",
+  "pt": "Comprimento reto do tronco entre os centros articulares da anca e do ombro."
+ },
+ "diagram.posture.upper_arm_mm": {
+  "it": "Lunghezza in linea retta del braccio superiore tra centro articolare della spalla e del gomito.",
+  "en": "Straight joint-centre length of the upper arm from the shoulder joint to the elbow joint.",
+  "de": "Gerade Gelenkabstandslänge des Oberarms zwischen Schulter- und Ellbogengelenk.",
+  "es": "Longitud en línea recta del brazo superior entre los centros de hombro y codo.",
+  "fr": "Longueur droite du bras entre les centres articulaires de l’épaule et du coude.",
+  "pt": "Comprimento reto do braço superior entre os centros do ombro e do cotovelo."
+ },
+ "diagram.posture.forearm_mm": {
+  "it": "Lunghezza in linea retta dell’avambraccio tra centro del gomito e punto di presa sul manubrio.",
+  "en": "Straight length of the forearm from the elbow joint to the handlebar grip point.",
+  "de": "Gerade Länge des Unterarms vom Ellbogengelenk bis zum Griffpunkt am Lenker.",
+  "es": "Longitud en línea recta del antebrazo entre el centro del codo y el punto de agarre.",
+  "fr": "Longueur droite de l’avant-bras du centre du coude au point de prise sur le cintre.",
+  "pt": "Comprimento reto do antebraço entre o centro do cotovelo e o ponto de pega no guiador."
+ },
+ "diagram.posture.hip_x_mm": {
+  "it": "Spostamento orizzontale (X) dal riferimento sella (+) al centro dell’anca: positivo in avanti, negativo indietro.",
+  "en": "Horizontal (X) offset from the saddle fit reference (+) to the hip joint: positive forward, negative rearward.",
+  "de": "Waagerechter Versatz (X) vom Sattelreferenzpunkt (+) zum Hüftgelenk: positiv nach vorn, negativ nach hinten.",
+  "es": "Desplazamiento horizontal (X) desde la referencia del sillín (+) a la cadera: positivo adelante, negativo atrás.",
+  "fr": "Décalage horizontal (X) du repère de selle (+) au centre de hanche : positif vers l’avant, négatif vers l’arrière.",
+  "pt": "Desvio horizontal (X) da referência do selim (+) ao centro da anca: positivo para a frente, negativo para trás."
+ },
+ "diagram.posture.hip_z_mm": {
+  "it": "Altezza verticale (Z) dal riferimento sella (+) al centro dell’anca: positivo verso l’alto.",
+  "en": "Vertical (Z) height from the saddle fit reference (+) up to the hip joint: positive upward.",
+  "de": "Senkrechte Höhe (Z) vom Sattelreferenzpunkt (+) zum Hüftgelenk: positiv nach oben.",
+  "es": "Altura vertical (Z) desde la referencia del sillín (+) hasta la cadera: positivo hacia arriba.",
+  "fr": "Hauteur verticale (Z) du repère de selle (+) au centre de hanche : positif vers le haut.",
+  "pt": "Altura vertical (Z) da referência do selim (+) ao centro da anca: positivo para cima."
+ },
+ "diagram.posture.ankle_from_heel_mm": {
+  "it": "Distanza in avanti lungo la suola dall’estremità del tallone alla proiezione della caviglia.",
+  "en": "Distance forward along the sole axis from the heel tip to the ankle joint projection.",
+  "de": "Abstand entlang der Sohle nach vorn von der Fersenkante bis zur Projektion des Knöchels.",
+  "es": "Distancia hacia delante a lo largo de la suela desde el talón hasta la proyección del tobillo.",
+  "fr": "Distance vers l’avant le long de la semelle du talon à la projection de la cheville.",
+  "pt": "Distância para a frente ao longo da sola desde o calcanhar até à projeção do tornozelo."
+ },
+ "diagram.posture.ankle_above_sole_mm": {
+  "it": "Altezza perpendicolare dalla faccia inferiore della suola fino al centro articolare della caviglia.",
+  "en": "Perpendicular height from the underside of the sole up to the ankle joint centre.",
+  "de": "Senkrechte Höhe von der Sohlenunterseite bis zum Mittelpunkt des Sprunggelenks.",
+  "es": "Altura perpendicular desde la parte inferior de la suela hasta el centro del tobillo.",
+  "fr": "Hauteur perpendiculaire du dessous de la semelle au centre articulaire de la cheville.",
+  "pt": "Altura perpendicular desde a face inferior da sola até ao centro do tornozelo."
+ },
+ "diagram.posture.nominal_foot_mm": {
+  "it": "Lunghezza totale tallone–punta usata su ogni lato privo di scarpa montata in Scarpe e tacchette.",
+  "en": "Overall heel-to-toe length used on any side without a fitted shoe in Shoes and cleats.",
+  "de": "Gesamtlänge Ferse–Spitze für jede Seite ohne montierten Schuh unter Schuhe und Cleats.",
+  "es": "Longitud total talón–punta usada en cualquier lado sin zapatilla montada en Zapatillas y calas.",
+  "fr": "Longueur totale talon–pointe utilisée sur chaque côté sans chaussure montée dans Chaussures et cales.",
+  "pt": "Comprimento total calcanhar–ponta usado em cada lado sem sapato montado em Sapatos e encaixes."
+ },
+ "diagram.posture.nominal_heel_to_pedal_mm": {
+  "it": "Distanza lungo la suola dal tallone alla proiezione dell’asse del pedale quando manca la scarpa montata.",
+  "en": "Distance along the sole from the heel tip to the pedal axle projection when no shoe is fitted on that side.",
+  "de": "Abstand entlang der Sohle von der Ferse zur Pedalachse, wenn auf dieser Seite kein Schuh montiert ist.",
+  "es": "Distancia a lo largo de la suela del talón al eje del pedal cuando no hay zapatilla montada en ese lado.",
+  "fr": "Distance le long de la semelle du talon à l’axe de pédale lorsqu’aucune chaussure n’est montée de ce côté.",
+  "pt": "Distância ao longo da sola do calcanhar ao eixo do pedal quando não há sapato montado desse lado."
+ },
+ "diagram.posture.phase_a_deg": {
+  "it": "Prima fase della pedivella (0° avanti, 90° alto) in cui il piede raggiunge l’inclinazione O (attiva con Varia l’inclinazione del piede).",
+  "en": "First crank phase (0° forward, 90° top) where foot pitch reaches O (active when Vary foot pitch is checked).",
+  "de": "Erste Kurbelphase (0° vorn, 90° oben) für die Fußneigung O (aktiv bei Fußneigung variieren).",
+  "es": "Primera fase de biela (0° delante, 90° arriba) donde el pie alcanza la inclinación O (activa al variar inclinación).",
+  "fr": "Première phase de manivelle (0° avant, 90° haut) où le pied atteint l’inclinaison O (actif si la variation est cochée).",
+  "pt": "Primeira fase do pedivela (0° frente, 90° topo) em que o pé atinge a inclinação O (ativa com variação ligada)."
+ },
+ "diagram.posture.pitch_a_deg": {
+  "it": "Inclinazione del piede rispetto all’orizzontale 0° nella fase N: positivo punta verso l’alto, negativo verso il basso.",
+  "en": "Foot pitch angle from horizontal 0° at phase N: positive tilts the toe up, negative tilts it down.",
+  "de": "Fußneigung gegenüber 0° waagerecht in Phase N: positiv hebt die Spitze, negativ senkt sie.",
+  "es": "Inclinación del pie respecto a la horizontal 0° en la fase N: positivo sube la punta, negativo la baja.",
+  "fr": "Inclinaison du pied par rapport à l’horizontale 0° à la phase N : positif lève la pointe, négatif l’abaisse.",
+  "pt": "Inclinação do pé face à horizontal 0° na fase N: positivo levanta a ponta, negativo baixa-a."
+ },
+ "diagram.posture.phase_b_deg": {
+  "it": "Seconda fase della pedivella (distinta da N, es. 270° in basso) in cui il piede raggiunge l’inclinazione Q.",
+  "en": "Second crank phase (distinct from N, e.g. 270° bottom) where foot pitch reaches Q (active when Vary foot pitch is checked).",
+  "de": "Zweite Kurbelphase (verschieden von N, z. B. 270° unten) für die Fußneigung Q (aktiv bei Fußneigung variieren).",
+  "es": "Segunda fase de biela (distinta de N, p. ej. 270° abajo) donde el pie alcanza la inclinación Q.",
+  "fr": "Seconde phase de manivelle (distincte de N, ex. 270° bas) où le pied atteint l’inclinaison Q.",
+  "pt": "Segunda fase do pedivela (distinta de N, ex. 270° fundo) em que o pé atinge a inclinação Q."
+ },
+ "diagram.posture.pitch_b_deg": {
+  "it": "Inclinazione del piede rispetto all’orizzontale 0° nella fase P: positivo punta verso l’alto, negativo verso il basso.",
+  "en": "Foot pitch angle from horizontal 0° at phase P: positive tilts the toe up, negative tilts it down.",
+  "de": "Fußneigung gegenüber 0° waagerecht in Phase P: positiv hebt die Spitze, negativ senkt sie.",
+  "es": "Inclinación del pie respecto a la horizontal 0° en la fase P: positivo sube la punta, negativo la baja.",
+  "fr": "Inclinaison du pied par rapport à l’horizontale 0° à la phase P : positif lève la pointe, négatif l’abaisse.",
+  "pt": "Inclinação do pé face à horizontal 0° na fase P: positivo levanta a ponta, negativo baixa-a."
+ },
+ "diagram.posture.err_config": {
+  "it": "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
+  "en": "Check avatar segment lengths, torso angle and foot references.",
+  "de": "Prüfe Avatarlängen, Oberkörperwinkel und Fußreferenzen.",
+  "es": "Comprueba las medidas del maniquí, la inclinación del torso y las referencias del pie.",
+  "fr": "Vérifiez les longueurs de l’avatar, l’inclinaison du buste et les repères du pied.",
+  "pt": "Verifique os comprimentos do avatar, a inclinação do tronco e as referências do pé."
+ },
+ "diagram.posture.err_foot_motion": {
+  "it": "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°.",
+  "en": "Choose two distinct phases from 0° to under 360°, with pitches between −45° and 45°.",
+  "de": "Wähle zwei unterschiedliche Phasen von 0° bis unter 360° mit Neigungen zwischen −45° und 45°.",
+  "es": "Elige dos fases distintas de 0° a menos de 360°, con inclinaciones entre −45° y 45°.",
+  "fr": "Choisissez deux phases distinctes de 0° à moins de 360°, avec des inclinaisons entre −45° et 45°.",
+  "pt": "Escolha duas fases distintas de 0° a menos de 360°, com inclinações entre −45° e 45°."
+ },
+ "diagram.posture.err_ankle_shoe": {
+  "it": "La caviglia supera la lunghezza di una scarpa montata.",
+  "en": "Ankle distance from heel exceeds the length of a fitted shoe.",
+  "de": "Der Knöchelabstand ab Ferse überschreitet die Länge eines montierten Schuhs.",
+  "es": "La distancia del tobillo supera la longitud de una zapatilla montada.",
+  "fr": "La distance talon–cheville dépasse la longueur d’une chaussure montée.",
+  "pt": "A distância do tornozelo excede o comprimento de um sapato montado."
+ },
+ "diagram.posture.err_phase": {
+  "it": "La fase deve essere fra 0° e 360°.",
+  "en": "Crank phase must be between 0° and 360°.",
+  "de": "Die Kurbelphase muss zwischen 0° und 360° liegen.",
+  "es": "La fase debe estar entre 0° y 360°.",
+  "fr": "La phase doit être comprise entre 0° et 360°.",
+  "pt": "A fase deve estar entre 0° e 360°."
+ },
+ "diagram.shoes.svg": {
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 316\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.0\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"12\" stroke=\"none\" fill=\"#24392d\"><text x=\"8\" y=\"15\" font-weight=\"bold\">{side} · {side_tag}</text><text x=\"303\" y=\"15\" text-anchor=\"end\">{ahead}</text><text x=\"8\" y=\"192\" font-weight=\"bold\">{top}</text><text x=\"274\" y=\"192\" text-anchor=\"end\" font-size=\"11\">{outward}</text><text x=\"8\" y=\"280\" font-weight=\"bold\" font-size=\"11.5\">{stance}</text></g>\n<path d=\"M308 11h22l-5-3m5 3l-5 3M282 196V183m-3 4l3-4l3 4\" stroke=\"#24392d\" stroke-width=\"1.7\"/>\n<path d=\"M8 176H332M8 266H332\" stroke=\"#a5b6a8\" stroke-width=\"1.3\"/>\n<path d=\"M82.7 124.5L78.2 106.9L85.6 87.7L106.0 88.9L126.9 94.0L144.8 77.4L167.4 80.3L206.7 86.9L245.2 87.5L258.2 93.8L257.3 102.0L83.0 126.5Z\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M79.1 127.0L296.9 96.4\" stroke=\"#54735e\" stroke-width=\"1.3\" stroke-dasharray=\"5 3\"/>\n<path d=\"M108 112H302\" stroke=\"#963a00\" stroke-width=\"1.8\" stroke-dasharray=\"5 3.5\"/>\n<text x=\"307\" y=\"116\" font-family=\"DejaVu Sans\" font-size=\"13\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"3\" paint-order=\"stroke\">0°</text>\n<g data-mode=\"clipless\"><path d=\"M170 112H202L199 124H173Z\" fill=\"#54735e\" fill-opacity=\".35\" stroke=\"#24392d\" stroke-width=\"1.8\"/><rect x=\"160\" y=\"124\" width=\"52\" height=\"12\" rx=\"2\" fill=\"#edf3ef\" fill-opacity=\".6\" stroke=\"#54735e\" stroke-width=\"1.8\"/><circle cx=\"186\" cy=\"130\" r=\"3.5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/></g>\n<g data-mode=\"platform\"><rect x=\"150\" y=\"112\" width=\"72\" height=\"13\" rx=\"2\" fill=\"#edf3ef\" fill-opacity=\".6\" stroke=\"#54735e\" stroke-width=\"1.8\"/><circle cx=\"186\" cy=\"118.5\" r=\"3.5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/></g>\n<path d=\"M58 248H286\" stroke=\"#54735e\" stroke-width=\"1.5\" stroke-dasharray=\"5 3.5\"/>\n<path d=\"M192 230H294\" stroke=\"#963a00\" stroke-width=\"1.8\" stroke-dasharray=\"5 3.5\"/>\n<text x=\"298\" y=\"242\" font-family=\"DejaVu Sans\" font-size=\"13\" font-weight=\"bold\" stroke=\"white\" fill=\"#24392d\" stroke-width=\"3\" paint-order=\"stroke\">0°</text>\n<path d=\"M97.5 246.7L99.1 233.2L122.3 226.1L153.9 221.5L188.0 207.3L223.6 202.1L250.6 205.4L259.0 218.2L255.5 233.0L231.3 245.4L196.0 252.7L159.2 251.0L127.8 257.6L103.7 258.8Z\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.0\"/>\n<path d=\"M89.6 248.1L288.5 213.0\" stroke=\"#54735e\" stroke-width=\"1.3\" stroke-dasharray=\"5 3\"/>\n<circle cx=\"192\" cy=\"230\" r=\"3.2\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<path data-mode=\"clipless\" d=\"M180.1 243.3L207.7 238.4L203.9 216.7L176.3 221.6Z\" fill=\"#54735e\" fill-opacity=\".30\" stroke=\"#24392d\" stroke-width=\"1.7\"/>\n<path data-ref=\"toe\" data-d=\"fore_aft_mm\" d=\"M186.0 112.0L182.0 82.0M256.7 98.0L253.5 71.9\" stroke-dasharray=\"4 3\"/>\n<path data-ref=\"toe\" data-d=\"fore_aft_mm\" d=\"M182.0 82.0L253.5 71.9M248.4 75.4L253.5 71.9L247.7 70.0M187.1 78.5L182.0 82.0L187.8 83.9\"/>\n<path data-ref=\"heel\" data-d=\"fore_aft_mm\" d=\"M83.0 126.5L85.5 141.0M186.0 112.0L188.5 126.5\" stroke-dasharray=\"4 3\"/>\n<path data-ref=\"heel\" data-d=\"fore_aft_mm\" d=\"M85.5 141.0L188.5 126.5M183.4 130.0L188.5 126.5L182.7 124.6M90.6 137.6L85.5 141.0L91.3 142.9\"/>\n<path data-d=\"length_mm\" d=\"M82.7 124.5L75.5 62.0M257.0 100.0L249.8 37.5\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"length_mm\" d=\"M75.5 62.0L249.8 37.5M244.7 40.9L249.8 37.5L244.0 35.6M80.6 58.6L75.5 62.0L81.3 63.9\"/>\n<path data-d=\"height_mm\" d=\"M83.0 126.5L63.2 129.3M85.4 85.7L57.6 89.6\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"height_mm\" d=\"M63.2 129.3L57.6 89.6M61.1 94.7L57.6 89.6L55.7 95.5M59.8 124.2L63.2 129.3L65.1 123.4\"/>\n<path data-d=\"pitch_deg\" d=\"M290.0 112.0A104.0 104.0 0 0 0 289.0 97.5M292.1 101.8L289.0 97.5L287.8 102.7\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_stack_mm\" d=\"M204 112H240M214 124H240\" stroke-dasharray=\"4 3\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_stack_mm\" d=\"M236 112V124M236 112V103M236 124V133M233.5 107.5L236 112L238.5 107.5M233.5 128.5L236 124L238.5 128.5\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_length_mm\" d=\"M170 116V142M202 116V142\" stroke-dasharray=\"4 3\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_length_mm\" d=\"M170.0 139.0L202.0 139.0M196.5 141.7L202.0 139.0L196.5 136.3M175.5 136.3L170.0 139.0L175.5 141.7\"/>\n<path data-d=\"lateral_offset_mm\" d=\"M192 230H60\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"lateral_offset_mm\" d=\"M64.0 248.0L64.0 230.0M66.7 235.5L64.0 230.0L61.3 235.5\"/>\n<path data-d=\"width_mm\" d=\"M211.6 203.2L265.0 193.8M219.6 248.5L273.0 239.1\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"width_mm\" d=\"M263.0 194.1L271.0 239.5M266.7 199.1L263.0 194.1L261.3 200.0M267.4 234.5L271.0 239.5L272.7 233.6\"/>\n<path data-d=\"yaw_deg\" d=\"M282.0 230.0A90.0 90.0 0 0 0 280.6 214.4M283.7 218.6L280.6 214.4L279.4 219.5\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_width_mm\" d=\"M180.1 243.3L166.3 245.7M176.3 221.6L162.5 224.0\" stroke-dasharray=\"4 3\"/>\n<path data-mode=\"clipless\" data-d=\"cleat_width_mm\" d=\"M166.3 245.7L162.5 224.0M166.1 229.0L162.5 224.0L160.8 229.9M162.7 240.7L166.3 245.7L168.0 239.8\"/>\n<path d=\"M172 270V312\" stroke=\"#54735e\" stroke-width=\"1.2\" stroke-dasharray=\"4 3\"/>\n<rect x=\"122\" y=\"278\" width=\"24\" height=\"30\" rx=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<rect x=\"198\" y=\"278\" width=\"24\" height=\"30\" rx=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<circle cx=\"134\" cy=\"293\" r=\"2.8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<circle cx=\"210\" cy=\"293\" r=\"2.8\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path data-d=\"stance_width_mm\" d=\"M134 293H210M204.5 295.7L210 293L204.5 290.3M139.5 290.3L134 293L139.5 295.7\"/>\n</svg>"
+ },
+ "diagram.shoes.marks": {
+  "*": "fore_aft_mm 0.8176 0.2089;lateral_offset_mm 0.0824 0.7532;cleat_stack_mm 0.7882 0.4494;length_mm 0.4412 0.0728;width_mm 0.7059 0.7975;height_mm 0.0706 0.3038;pitch_deg 0.9353 0.4557;yaw_deg 0.9235 0.6519;cleat_length_mm 0.5471 0.5190;cleat_width_mm 0.3941 0.7975;stance_width_mm 0.9000 0.9304"
+ },
+ "diagram.shoes-heel.marks": {
+  "*": "fore_aft_mm 0.3706 0.5190;lateral_offset_mm 0.0824 0.7532;cleat_stack_mm 0.7882 0.4494;length_mm 0.4412 0.0728;width_mm 0.7059 0.7975;height_mm 0.0706 0.3038;pitch_deg 0.9353 0.4557;yaw_deg 0.9235 0.6519;cleat_length_mm 0.5471 0.5190;cleat_width_mm 0.3941 0.7975;stance_width_mm 0.9000 0.9304"
+ },
+ "diagram.shoes.stance": {
+  "it": "Due piedi",
+  "en": "Both feet",
+  "de": "Beide Füße",
+  "es": "Ambos pies",
+  "fr": "Deux pieds",
+  "pt": "Ambos os pés"
+ },
+ "diagram.shoes.stance_row": {
+  "it": "Distanza tra i piedi",
+  "en": "Stance width (both feet)",
+  "de": "Standbreite (beide Füße)",
+  "es": "Distancia entre pies",
+  "fr": "Largeur d’appui (deux pieds)",
+  "pt": "Distância entre pés"
+ },
+ "diagram.shoes.stance_width_mm": {
+  "it": "Distanza laterale fra i centri dei due pedali/piedi (fattore Q + larghezza pedali + offset B sinistro e destro).",
+  "en": "Lateral distance between left and right foot centres (Q-factor + pedal width + left and right outward offset B).",
+  "de": "Seitlicher Abstand zwischen linkem und rechtem Fußzentrum (Q-Faktor + Pedalbreite + seitlicher Versatz B links und rechts).",
+  "es": "Distancia lateral entre los centros de ambos pies (factor Q + anchura de pedales + desplazamiento B izquierdo y derecho).",
+  "fr": "Distance latérale entre les centres des deux pieds (facteur Q + largeur de pédales + déport B gauche et droit).",
+  "pt": "Distância lateral entre os centros dos dois pés (fator Q + largura dos pedais + desvio B esquerdo e direito)."
+ },
+ "diagram.shoes.side": {
+  "it": "Lato",
+  "en": "Side",
+  "de": "Seite",
+  "es": "Lado",
+  "fr": "Profil",
+  "pt": "Lado"
+ },
+ "diagram.shoes.top": {
+  "it": "Pianta",
+  "en": "Plan",
+  "de": "Draufsicht",
+  "es": "Planta",
+  "fr": "Dessus",
+  "pt": "Planta"
+ },
+ "diagram.shoes.ahead": {
+  "it": "Avanti",
+  "en": "Forward",
+  "de": "Vorn",
+  "es": "Adelante",
+  "fr": "Avant",
+  "pt": "Frente"
+ },
+ "diagram.shoes.outward": {
+  "it": "Esterno",
+  "en": "Outward",
+  "de": "Außen",
+  "es": "Fuera",
+  "fr": "Extérieur",
+  "pt": "Fora"
+ },
+ "diagram.shoes.left_short": {
+  "it": "Sinistra",
+  "en": "Left",
+  "de": "Links",
+  "es": "Izquierda",
+  "fr": "Gauche",
+  "pt": "Esquerda"
+ },
+ "diagram.shoes.right_short": {
+  "it": "Destra",
+  "en": "Right",
+  "de": "Rechts",
+  "es": "Derecha",
+  "fr": "Droite",
+  "pt": "Direita"
+ },
+ "diagram.shoes.pending_side": {
+  "it": "Applica o annulla le modifiche prima di cambiare piede.",
+  "en": "Apply or cancel your edits before switching feet.",
+  "de": "Änderungen zuerst anwenden oder verwerfen, bevor die Seite gewechselt wird.",
+  "es": "Aplica o cancela los cambios antes de cambiar de pie.",
+  "fr": "Appliquez ou annulez vos modifications avant de changer de pied.",
+  "pt": "Aplique ou cancele as alterações antes de mudar de pé."
+ },
+ "diagram.shoes.fore_aft_mm": {
+  "it": "Distanza lungo la suola dalla punta della scarpa alla proiezione dell’asse del pedale.",
+  "en": "Distance along the sole from the toe tip to the pedal axle projection.",
+  "de": "Abstand entlang der Sohle von der Schuhspitze zur Projektion der Pedalachse.",
+  "es": "Distancia a lo largo de la suela desde la punta hasta la proyección del eje del pedal.",
+  "fr": "Distance le long de la semelle de la pointe à la projection de l’axe de pédale.",
+  "pt": "Distância ao longo da sola da ponta do sapato à projeção do eixo do pedal."
+ },
+ "diagram.shoes.fore_aft_mm_heel": {
+  "it": "Distanza lungo la suola dal tallone della scarpa alla proiezione dell’asse del pedale.",
+  "en": "Distance along the sole from the heel tip to the pedal axle projection.",
+  "de": "Abstand entlang der Sohle von der Ferse zur Projektion der Pedalachse.",
+  "es": "Distancia a lo largo de la suela desde el talón hasta la proyección del eje del pedal.",
+  "fr": "Distance le long de la semelle du talon à la projection de l’axe de pédale.",
+  "pt": "Distância ao longo da sola do calcanhar à projeção do eixo do pedal."
+ },
+ "diagram.shoes.lateral_offset_mm": {
+  "it": "Spostamento laterale del centro scarpa rispetto al centro del pedale: positivo verso l’esterno (aumenta la distanza tra i piedi).",
+  "en": "Lateral shift of the shoe centreline from the pedal-body centre: positive moves outward away from the crank.",
+  "de": "Seitlicher Versatz der Schuhmitte zur Pedalmitte: positiv nach außen (vergrößert die Standbreite).",
+  "es": "Desplazamiento lateral del centro de la zapatilla desde el centro del pedal: positivo hacia fuera.",
+  "fr": "Décalage latéral du centre de chaussure par rapport au centre de pédale : positif vers l’extérieur.",
+  "pt": "Desvio lateral do centro do sapato face ao centro do pedal: positivo para fora (aumenta a distância entre pés)."
+ },
+ "diagram.shoes.cleat_stack_mm": {
+  "it": "Spessore perpendicolare tra la superficie superiore di appoggio del pedale e il fondo della suola.",
+  "en": "Perpendicular stack height from the top pedal contact face to the underside of the shoe sole.",
+  "de": "Senkrechte Bauhöhe von der oberen Pedalauflage bis zur Sohlenunterseite.",
+  "es": "Espesor perpendicular desde la cara superior de apoyo del pedal hasta la parte inferior de la suela.",
+  "fr": "Hauteur perpendiculaire de la face supérieure d’appui de la pédale au dessous de la semelle.",
+  "pt": "Espessura perpendicular da face superior de apoio do pedal até ao fundo da sola."
+ },
+ "diagram.shoes.length_mm": {
+  "it": "Lunghezza totale dell’ingombro scarpa lungo l’asse della suola, dal tallone alla punta.",
+  "en": "Overall shoe envelope length along the sole axis from heel tip to toe tip.",
+  "de": "Gesamtlänge der Schuhhülle entlang der Sohlenachse von der Ferse bis zur Spitze.",
+  "es": "Longitud total del contorno de la zapatilla a lo largo de la suela, del talón a la punta.",
+  "fr": "Longueur totale de l’enveloppe de chaussure le long de la semelle, du talon à la pointe.",
+  "pt": "Comprimento total do contorno do sapato ao longo da sola, do calcanhar à ponta."
+ },
+ "diagram.shoes.width_mm": {
+  "it": "Larghezza massima trasversale dell’ingombro scarpa nell’avampiede.",
+  "en": "Overall lateral width of the shoe envelope across the widest forefoot section.",
+  "de": "Größte Breite der Schuhhülle quer im Vorfußbereich.",
+  "es": "Anchura transversal máxima del contorno de la zapatilla en el antepié.",
+  "fr": "Largeur transversale maximale de l’enveloppe de chaussure à l’avant-pied.",
+  "pt": "Largura transversal máxima do contorno do sapato no antepé."
+ },
+ "diagram.shoes.height_mm": {
+  "it": "Altezza perpendicolare dell’ingombro scarpa dalla faccia inferiore della suola alla sommità.",
+  "en": "Perpendicular height of the shoe envelope from the sole underside to the top of the upper.",
+  "de": "Senkrechte Höhe der Schuhhülle von der Sohlenunterseite bis zur Oberkante.",
+  "es": "Altura perpendicular del contorno de la zapatilla desde la suela hasta la parte superior.",
+  "fr": "Hauteur perpendiculaire de l’enveloppe de chaussure du dessous de la semelle au sommet.",
+  "pt": "Altura perpendicular do contorno do sapato do fundo da sola até ao topo."
+ },
+ "diagram.shoes.pitch_deg": {
+  "it": "Inclinazione della suola rispetto all’orizzontale 0°: positivo alza la punta, negativo la abbassa (inclinazione illustrativa).",
+  "en": "Angle from the horizontal 0° datum ray to the shoe sole: positive raises the toe, negative lowers it (illustrative tilt).",
+  "de": "Neigung der Sohle gegenüber 0° waagerecht: positiv hebt die Spitze, negativ senkt sie (schematisch).",
+  "es": "Inclinación de la suela desde la horizontal 0°: positivo sube la punta, negativo la baja (ilustrativo).",
+  "fr": "Inclinaison de la semelle par rapport à l’horizontale 0° : positif relève la pointe, négatif l’abaisse (illustratif).",
+  "pt": "Inclinação da sola face à horizontal 0°: positivo levanta a ponta, negativo baixa-a (ilustrativo)."
+ },
+ "diagram.shoes.yaw_deg": {
+  "it": "Rotazione in pianta rispetto all’asse diritto 0°: positivo ruota la punta verso l’esterno (rotazione illustrativa).",
+  "en": "Plan rotation from the straight-ahead 0° axis to the shoe centreline: positive turns the toe outward (illustrative yaw).",
+  "de": "Drehung in der Draufsicht gegenüber 0° geradeaus: positiv dreht die Spitze nach außen (schematisch).",
+  "es": "Rotación en planta desde el eje recto 0°: positivo gira la punta hacia fuera (ilustrativo).",
+  "fr": "Rotation en vue de dessus depuis l’axe droit 0° : positif oriente la pointe vers l’extérieur (illustratif).",
+  "pt": "Rotação em planta face ao eixo reto 0°: positivo roda a ponta para fora (ilustrativo)."
+ },
+ "diagram.shoes.cleat_length_mm": {
+  "it": "Lunghezza longitudinale del corpo tacchetta lungo la suola, centrata sul contatto del pedale.",
+  "en": "Longitudinal length of the cleat body along the sole axis, centred on the pedal contact point.",
+  "de": "Länge des Cleats entlang der Sohlenachse, zentriert über dem Pedalkontakt.",
+  "es": "Longitud longitudinal de la cala a lo largo de la suela, centrada sobre el apoyo del pedal.",
+  "fr": "Longueur longitudinale de la cale le long de la semelle, centrée sur le contact de pédale.",
+  "pt": "Comprimento longitudinal do encaixe ao longo da sola, centrado no apoio do pedal."
+ },
+ "diagram.shoes.cleat_width_mm": {
+  "it": "Larghezza trasversale del corpo tacchetta sotto la suola, centrata sul contatto del pedale.",
+  "en": "Lateral width of the cleat body across the sole, centred on the pedal contact point.",
+  "de": "Breite des Cleats quer unter der Sohle, zentriert über dem Pedalkontakt.",
+  "es": "Anchura transversal de la cala bajo la suela, centrada sobre el apoyo del pedal.",
+  "fr": "Largeur transversale de la cale sous la semelle, centrée sur le contact de pédale.",
+  "pt": "Largura transversal do encaixe sob a sola, centrada no apoio do pedal."
+ },
+ "diagram.shoes.err_bounds": {
+  "it": "Le dimensioni della scarpa o della tacchetta sono fuori intervallo.",
+  "en": "Shoe or cleat dimensions are out of bounds.",
+  "de": "Schuh- oder Cleatmaße liegen außerhalb des zulässigen Bereichs.",
+  "es": "Las dimensiones de la zapatilla o de la cala están fuera de rango.",
+  "fr": "Les dimensions de la chaussure ou de la cale sont hors limites.",
+  "pt": "As dimensões do sapato ou do encaixe estão fora dos limites."
+ },
+ "diagram.shoes.err_reference": {
+  "it": "La distanza dell’asse deve essere compresa fra tallone e punta (0 e lunghezza scarpa).",
+  "en": "Axle distance must be strictly between heel and toe (0 and shoe length).",
+  "de": "Der Achsabstand muss zwischen Ferse und Spitze (0 und Schuhlänge) liegen.",
+  "es": "La distancia al eje debe estar entre el talón y la punta (0 y longitud de la zapatilla).",
+  "fr": "La distance à l’axe doit être comprise entre le talon et la pointe (0 et longueur de chaussure).",
+  "pt": "A distância ao eixo deve estar entre o calcanhar e a ponta (0 e comprimento do sapato)."
+ }
+}
