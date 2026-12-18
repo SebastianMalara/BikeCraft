@@ -1,0 +1,931 @@
+{
+  "diagram.check_mass.side": {
+    "it": "Lato",
+    "en": "Side",
+    "de": "Seite",
+    "es": "Lado",
+    "fr": "Côté",
+    "pt": "Lado"
+  },
+  "diagram.check_mass.rear": {
+    "it": "Dietro",
+    "en": "Rear",
+    "de": "Hinten",
+    "es": "Atrás",
+    "fr": "Arrière",
+    "pt": "Atrás"
+  },
+  "diagram.check_mass.tab_cog": {
+    "it": "Baricentro e reazioni",
+    "en": "CoG and reactions",
+    "de": "Schwerpunkt & Lasten",
+    "es": "CdG y reacciones",
+    "fr": "CdG et réactions",
+    "pt": "CdG e reações"
+  },
+  "diagram.check_mass.tab_item": {
+    "it": "Volume, densità e quantità",
+    "en": "Volume, density & quantity",
+    "de": "Volumen, Dichte & Menge",
+    "es": "Volumen, densidad y cant.",
+    "fr": "Volume, densité et qté",
+    "pt": "Volume, densidade e qtd."
+  },
+  "diagram.check_steering.plan": {
+    "it": "Pianta",
+    "en": "Plan",
+    "de": "Draufsicht",
+    "es": "Planta",
+    "fr": "Vue dessus",
+    "pt": "Planta"
+  },
+  "diagram.check_steering.grip": {
+    "it": "Presa",
+    "en": "Grip",
+    "de": "Griff",
+    "es": "Agarre",
+    "fr": "Prise",
+    "pt": "Pega"
+  },
+  "diagram.check_lean.front": {
+    "it": "Fronte",
+    "en": "Front",
+    "de": "Vorne",
+    "es": "Frente",
+    "fr": "Face",
+    "pt": "Frente"
+  },
+  "diagram.check_lean.ground": {
+    "it": "Suolo",
+    "en": "Ground",
+    "de": "Boden",
+    "es": "Suelo",
+    "fr": "Sol",
+    "pt": "Solo"
+  },
+  "diagram.check_fork.side": {
+    "it": "Lato",
+    "en": "Side",
+    "de": "Seite",
+    "es": "Lado",
+    "fr": "Côté",
+    "pt": "Lado"
+  },
+  "diagram.check_fork.plan": {
+    "it": "Pianta",
+    "en": "Plan",
+    "de": "Draufsicht",
+    "es": "Planta",
+    "fr": "Dessus",
+    "pt": "Planta"
+  },
+  "diagram.check_fork.travel": {
+    "it": "Corsa",
+    "en": "Travel",
+    "de": "Federweg",
+    "es": "Recorrido",
+    "fr": "Débatt.",
+    "pt": "Curso"
+  },
+  "diagram.check_uci.side": {
+    "it": "Lato",
+    "en": "Side",
+    "de": "Seite",
+    "es": "Lado",
+    "fr": "Côté",
+    "pt": "Lado"
+  },
+  "diagram.check_uci.front_rear": {
+    "it": "Larghezze",
+    "en": "Widths",
+    "de": "Breiten",
+    "es": "Anchos",
+    "fr": "Largeurs",
+    "pt": "Larguras"
+  },
+  "diagram.check_uci.rear_short": {
+    "it": "Post.",
+    "en": "Rear",
+    "de": "Hinten",
+    "es": "Tras.",
+    "fr": "Arr.",
+    "pt": "Tras."
+  },
+  "diagram.check_uci.front_short": {
+    "it": "Ant.",
+    "en": "Front",
+    "de": "Vorne",
+    "es": "Del.",
+    "fr": "Av.",
+    "pt": "Diant."
+  },
+  "diagram.check_uci.section": {
+    "it": "Sez.",
+    "en": "Sect.",
+    "de": "Schnitt",
+    "es": "Secc.",
+    "fr": "Sect.",
+    "pt": "Seç."
+  },
+  "diagram.check_uci.saddle": {
+    "it": "Sella",
+    "en": "Saddle",
+    "de": "Sattel",
+    "es": "Sillín",
+    "fr": "Selle",
+    "pt": "Selim"
+  },
+  "diagram.check_uci.cockpit": {
+    "it": "Manubrio",
+    "en": "Cockpit",
+    "de": "Cockpit",
+    "es": "Manillar",
+    "fr": "Poste",
+    "pt": "Guiador"
+  },
+  "diagram.check_inspection.side": {
+    "it": "Telaio",
+    "en": "Frame",
+    "de": "Rahmen",
+    "es": "Cuadro",
+    "fr": "Cadre",
+    "pt": "Quadro"
+  },
+  "diagram.check_inspection.symmetry": {
+    "it": "Simmetria",
+    "en": "Symmetry",
+    "de": "Symmetrie",
+    "es": "Simetría",
+    "fr": "Symétrie",
+    "pt": "Simetria"
+  },
+  "diagram.check_tolerances.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"14\" y=\"24\">+X →</text><text x=\"14\" y=\"48\">+Z ↑</text><text x=\"148\" y=\"214\">±</text></g>\n<g stroke=\"#24392d\" stroke-width=\"2.2\"><circle cx=\"92\" cy=\"128\" r=\"54\"/><circle cx=\"268\" cy=\"128\" r=\"54\"/><path d=\"M92 128L168 142L144 68L92 128M144 68L236 62L168 142M236 62L268 128\"/><circle cx=\"92\" cy=\"128\" r=\"3\" fill=\"#24392d\"/><circle cx=\"268\" cy=\"128\" r=\"3\" fill=\"#24392d\"/><path d=\"M24 182H336\" stroke-dasharray=\"6 4\"/></g>\n<path d=\"M92 182V196M268 182V196M92 192H268\" stroke-dasharray=\"3 3\"/>\n<path data-d=\"front_x\" d=\"M250 116v24M286 116v24M244 128H292m-6-4 6 4-6 4m-36-8-6 4 6 4\"/>\n<path data-d=\"front_z\" d=\"M256 108h24M256 148h24M268 102V154m-4-46 4-6 4 6m-8 40 4 6 4-6\"/>\n<path data-d=\"rear_x\" d=\"M74 116v24M110 116v24M68 128H116m-6-4 6 4-6 4m-36-8-6 4 6 4\"/>\n<path data-d=\"rear_z\" d=\"M80 108h24M80 148h24M92 102V154m-4-46 4-6 4 6m-8 40 4 6 4-6\"/>\n<path data-d=\"front_radius\" d=\"M268 128l44-32M306 90a59 59 0 0 1 12 18M298 101a49 49 0 0 1 10 15\"/>\n<path data-d=\"rear_radius\" d=\"M92 128l-44-32M42 108a59 59 0 0 1 12-18M52 116a49 49 0 0 1 10-15\"/>\n</svg>"
+  },
+  "diagram.check_tolerances.marks": {
+    "*": "front_x 0.87778 0.67556;front_z 0.64444 0.46222;rear_x 0.36667 0.69333;rear_z 0.35556 0.40889;front_radius 0.90000 0.32000;rear_radius 0.10000 0.33778"
+  },
+  "diagram.check_tolerances.idle": {
+    "it": "Ogni campo è la semiampiezza ± attorno all’asse o al raggio nominale (+X avanti, +Z in alto; 0 = fisso). Scegli una lettera per la quota.",
+    "en": "Each field is the symmetric ± half-width around the nominal axle or radius (+X forward, +Z up; 0 = fixed). Pick a letter for its datum.",
+    "de": "Jedes Feld ist die symmetrische ±-Halbbreite um Achse oder Radius (+X vorn, +Z oben; 0 = fest). Buchstaben für den Bezug wählen.",
+    "es": "Cada campo es la semiamplitud ± respecto al eje o radio nominal (+X delante, +Z arriba; 0 = fijo). Elige una letra para su referencia.",
+    "fr": "Chaque champ est la demi-largeur ± autour de l’axe ou du rayon nominal (+X avant, +Z haut ; 0 = fixe). Choisissez une lettre.",
+    "pt": "Cada campo é a semiamplitude ± em torno do eixo ou raio nominal (+X frente, +Z cima; 0 = fixo). Escolha uma letra."
+  },
+  "diagram.check_tolerances.front_x": {
+    "it": "Tolleranza longitudinale ±X attorno all’asse anteriore lungo +X (avanti).",
+    "en": "Longitudinal ±X tolerance around the front axle along +X (forward).",
+    "de": "Längstoleranz ±X um die Vorderachse entlang +X (nach vorn).",
+    "es": "Tolerancia longitudinal ±X en torno al eje delantero según +X (adelante).",
+    "fr": "Tolérance longitudinale ±X autour de l’axe avant selon +X (vers l’avant).",
+    "pt": "Tolerância longitudinal ±X em torno do eixo dianteiro segundo +X (frente)."
+  },
+  "diagram.check_tolerances.front_z": {
+    "it": "Tolleranza verticale ±Z attorno all’asse anteriore lungo +Z (verso l’alto).",
+    "en": "Vertical ±Z tolerance around the front axle along +Z (upward).",
+    "de": "Vertikaltoleranz ±Z um die Vorderachse entlang +Z (nach oben).",
+    "es": "Tolerancia vertical ±Z en torno al eje delantero según +Z (hacia arriba).",
+    "fr": "Tolérance verticale ±Z autour de l’axe avant selon +Z (vers le haut).",
+    "pt": "Tolerância vertical ±Z em torno do eixo dianteiro segundo +Z (para cima)."
+  },
+  "diagram.check_tolerances.rear_x": {
+    "it": "Tolleranza longitudinale ±X attorno all’asse posteriore lungo +X (avanti).",
+    "en": "Longitudinal ±X tolerance around the rear axle along +X (forward).",
+    "de": "Längstoleranz ±X um die Hinterachse entlang +X (nach vorn).",
+    "es": "Tolerancia longitudinal ±X en torno al eje trasero según +X (adelante).",
+    "fr": "Tolérance longitudinale ±X autour de l’axe arrière selon +X (vers l’avant).",
+    "pt": "Tolerância longitudinal ±X em torno do eixo traseiro segundo +X (frente)."
+  },
+  "diagram.check_tolerances.rear_z": {
+    "it": "Tolleranza verticale ±Z attorno all’asse posteriore lungo +Z (verso l’alto).",
+    "en": "Vertical ±Z tolerance around the rear axle along +Z (upward).",
+    "de": "Vertikaltoleranz ±Z um die Hinterachse entlang +Z (nach oben).",
+    "es": "Tolerancia vertical ±Z en torno al eje trasero según +Z (hacia arriba).",
+    "fr": "Tolérance verticale ±Z autour de l’axe arrière selon +Z (vers le haut).",
+    "pt": "Tolerância vertical ±Z em torno do eixo traseiro segundo +Z (para cima)."
+  },
+  "diagram.check_tolerances.front_radius": {
+    "it": "Tolleranza ±R sul raggio esterno della gomma anteriore che definisce la tangente a terra.",
+    "en": "±R tolerance on the front tyre outer radius used for the ground tangent.",
+    "de": "±R-Toleranz am Außenradius des Vorderreifens für die Bodentangente.",
+    "es": "Tolerancia ±R en el radio exterior del neumático delantero para la tangente al suelo.",
+    "fr": "Tolérance ±R sur le rayon extérieur du pneu avant pour la tangente au sol.",
+    "pt": "Tolerância ±R no raio exterior do pneu dianteiro para a tangente ao solo."
+  },
+  "diagram.check_tolerances.rear_radius": {
+    "it": "Tolleranza ±R sul raggio esterno della gomma posteriore che definisce la tangente a terra.",
+    "en": "±R tolerance on the rear tyre outer radius used for the ground tangent.",
+    "de": "±R-Toleranz am Außenradius des Hinterreifens für die Bodentangente.",
+    "es": "Tolerancia ±R en el radio exterior del neumático trasero para la tangente al suelo.",
+    "fr": "Tolérance ±R sur le rayon extérieur du pneu arrière pour la tangente au sol.",
+    "pt": "Tolerância ±R no raio exterior do pneu traseiro para a tangente ao solo."
+  },
+  "diagram.check_mass-cog.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"254\" y=\"22\">{rear}</text><text x=\"10\" y=\"198\">R1</text><text x=\"210\" y=\"198\">R2</text><text x=\"130\" y=\"176\">BB</text><text x=\"262\" y=\"198\">+Y ←</text></g>\n<path d=\"M246 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><circle cx=\"52\" cy=\"144\" r=\"34\"/><circle cx=\"204\" cy=\"144\" r=\"34\"/><path d=\"M52 144L118 152L96 92L52 144M96 92L178 88L118 152M178 88L204 144\"/><path d=\"M12 178H238\"/><path d=\"M52 208V182m-5 7 5-7 5 7M204 208V182m-5 7 5-7 5 7\"/><circle cx=\"118\" cy=\"152\" r=\"4\" fill=\"#24392d\"/><circle cx=\"128\" cy=\"112\" r=\"6\"/><path d=\"M128 118v18m-4-5 4 5 4-5\"/><path d=\"M304 42V178\" stroke-dasharray=\"5 4\"/><path d=\"M262 178H348\"/><rect x=\"298\" y=\"114\" width=\"12\" height=\"64\" rx=\"5\"/></g>\n<g stroke=\"#24392d\" stroke-width=\"1.8\"><rect x=\"164\" y=\"64\" width=\"14\" height=\"14\" rx=\"2\"/><circle cx=\"282\" cy=\"86\" r=\"5\"/></g>\n<path data-d=\"mass_g\" d=\"M171 78v28m-5-7 5 7 5-7\"/>\n<path data-d=\"mass_uncertainty_g\" d=\"M188 80v24M183 80h10M183 104h10\"/>\n<path data-d=\"center_x\" d=\"M118 152v-16M171 78v64M118 140h53m-6-4 6 4-6 4\"/>\n<path data-d=\"uncertainty_x\" d=\"M154 54h34M154 48v12M188 48v12\"/>\n<path data-d=\"center_y\" d=\"M304 86H282m6-4-6 4 6 4\"/>\n<path data-d=\"uncertainty_y\" d=\"M270 108h24M270 102v12M294 102v12\"/>\n<path data-d=\"center_z\" d=\"M118 152H88M164 71H88M94 152V71m-4 6 4-6 4 6\"/>\n<path data-d=\"uncertainty_z\" d=\"M206 58v26M200 58h12M200 84h12\"/>\n</svg>"
+  },
+  "diagram.check_mass-cog.marks": {
+    "*": "mass_g 0.41667 0.52444;mass_uncertainty_g 0.59444 0.51556;center_x 0.42778 0.88000;uncertainty_x 0.47500 0.12444;center_y 0.91111 0.32000;uncertainty_y 0.76111 0.62222;center_z 0.18333 0.32889;uncertainty_z 0.62222 0.25778"
+  },
+  "diagram.check_mass-item.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"12\" y=\"24\">m[g] = V[mm³]×d / 1000</text><text x=\"166\" y=\"114\">×</text><text x=\"242\" y=\"114\">→</text><text x=\"272\" y=\"196\">N·m → G</text></g>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M36 92l24-14h54l-24 14zM36 92v52h54V92M90 144l24-14V78\"/><rect x=\"184\" y=\"88\" width=\"46\" height=\"44\" rx=\"4\"/><path d=\"M192 98l30 24M192 122l30-24\" stroke-width=\"1.3\"/><rect x=\"276\" y=\"82\" width=\"52\" height=\"16\" rx=\"3\"/><rect x=\"276\" y=\"104\" width=\"52\" height=\"16\" rx=\"3\"/><rect x=\"276\" y=\"126\" width=\"52\" height=\"16\" rx=\"3\"/></g>\n<path data-optional=\"1\" data-d=\"quantity\" d=\"M336 82v60M330 82h12M330 142h12\"/>\n<path data-d=\"volume_mm3\" d=\"M36 154h54m-54-5v10m54-10v10M24 92v52m-5-52h10m-10 52h10\"/>\n<path data-d=\"volume_uncertainty_mm3\" d=\"M30 86l28-16h64v64l-26 16\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"density_g_cm3\" d=\"M184 146h46M184 141v10M230 141v10\"/>\n<path data-d=\"density_uncertainty_g_cm3\" d=\"M184 74h46M184 69v10M230 69v10\"/>\n</svg>"
+  },
+  "diagram.check_mass-item.marks": {
+    "*": "quantity 0.85000 0.24889;volume_mm3 0.17222 0.81778;volume_uncertainty_mm3 0.36667 0.27556;density_g_cm3 0.57222 0.81778;density_uncertainty_g_cm3 0.57222 0.24889"
+  },
+  "diagram.check_mass.disabled_idle": {
+    "it": "Schema illustrativo: attivando l’analisi si calcolano baricentro combinato G (origine al MC: +X avanti, +Y a sinistra, +Z in alto) e reazioni verticali R1/R2 a terra.",
+    "en": "Illustrative schematic: enabling analysis computes the combined CoG G (BB origin: +X forward, +Y left, +Z up) and vertical ground reactions R1/R2.",
+    "de": "Übersicht: Nach Aktivierung werden Gesamtschwerpunkt G (Ursprung Tretlager: +X vorn, +Y links, +Z oben) und vertikale Bodenkräfte R1/R2 berechnet.",
+    "es": "Esquema ilustrativo: al activar el análisis se calculan el CdG combinado G (origen en pedalier: +X delante, +Y izquierda, +Z arriba) y las reacciones R1/R2.",
+    "fr": "Schéma illustratif : activer l’analyse calcule le CdG combiné G (origine boîtier : +X avant, +Y gauche, +Z haut) et les réactions au sol R1/R2.",
+    "pt": "Esquema ilustrativo: ativar a análise calcula o CdG combinado G (origem pedaleiro: +X frente, +Y esquerda, +Z cima) e as reações verticais R1/R2."
+  },
+  "diagram.check_mass.idle_cog": {
+    "it": "Quadrato = baricentro dell’elemento selezionato; cerchio = baricentro combinato G che determina le reazioni R1/R2. Scegli una lettera.",
+    "en": "Square = selected item CoG; circle = combined CoG G driving ground reactions R1/R2. Pick a letter for its datum.",
+    "de": "Quadrat = Schwerpunkt des gewählten Elements; Kreis = Gesamtschwerpunkt G für die Bodenkräfte R1/R2. Buchstaben wählen.",
+    "es": "Cuadrado = CdG del elemento seleccionado; círculo = CdG combinado G que reparte R1/R2. Elige una letra.",
+    "fr": "Carré = CdG de l’élément sélectionné ; cercle = CdG combiné G donnant les réactions R1/R2. Choisissez une lettre.",
+    "pt": "Quadrado = CdG do elemento selecionado; círculo = CdG combinado G que define R1/R2. Escolha uma letra."
+  },
+  "diagram.check_mass.idle_item": {
+    "it": "In modalità Calcolata la massa unitaria è m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), poi moltiplicata per la quantità N verso G e R1/R2.",
+    "en": "In Calculated mode unit mass is m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), then multiplied by quantity N into G and R1/R2.",
+    "de": "Im Modus Berechnet gilt m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), multipliziert mit der Menge N für G und R1/R2.",
+    "es": "En modo Calculada la masa unitaria es m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), multiplicada por la cantidad N hacia G y R1/R2.",
+    "fr": "En mode Calculée la masse unitaire vaut m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), puis multipliée par la quantité N vers G et R1/R2.",
+    "pt": "No modo Calculada a massa unitária é m [g] = V [mm³] × d [g/cm³] / 1000 (1 cm³ = 1000 mm³), multiplicada pela quantidade N para G e R1/R2."
+  },
+  "diagram.check_mass.note_calculated_mass": {
+    "it": "Base = Calcolata: questo campo è ignorato; la massa deriva da V × d / 1000 nella scheda Volume, densità e quantità.",
+    "en": "Basis = Calculated: this field is ignored; mass comes from V × d / 1000 on the Volume, density & quantity tab.",
+    "de": "Basis = Berechnet: Feld wird ignoriert; Masse stammt aus V × d / 1000 im Tab Volumen, Dichte & Menge.",
+    "es": "Base = Calculada: este campo se ignora; la masa proviene de V × d / 1000 en la pestaña Volumen, densidad y cant.",
+    "fr": "Base = Calculée : ce champ est ignoré ; la masse vient de V × d / 1000 dans l’onglet Volume, densité et qté.",
+    "pt": "Base = Calculada: este campo é ignorado; a massa vem de V × d / 1000 no separador Volume, densidade e qtd."
+  },
+  "diagram.check_mass.note_direct_vol": {
+    "it": "Base != Calcolata: volume e densità sono ignorati finché non scegli Calcolata.",
+    "en": "Basis != Calculated: volume and density are ignored until Calculated is selected.",
+    "de": "Basis != Berechnet: Volumen und Dichte werden ignoriert, bis Berechnet gewählt ist.",
+    "es": "Base != Calculada: volumen y densidad se ignoran hasta elegir Calculada.",
+    "fr": "Base != Calculée : volume et densité sont ignorés tant que Calculée n’est pas choisi.",
+    "pt": "Base != Calculada: volume e densidade são ignorados até escolher Calculada."
+  },
+  "diagram.check_mass.note_need_qualify": {
+    "it": "Spunta «Il volume è un dato fisico qualificato» prima di applicare la massa calcolata.",
+    "en": "Check “Volume is qualified physical data” before applying a calculated mass.",
+    "de": "Bestätige das qualifizierte physische Volumen, bevor du die berechnete Masse anwendest.",
+    "es": "Marca que el volumen es un dato físico cualificado antes de aplicar la masa calculada.",
+    "fr": "Cochez la qualification du volume physique avant d’appliquer une masse calculée.",
+    "pt": "Confirme que o volume é um dado físico qualificado antes de aplicar a massa calculada."
+  },
+  "diagram.check_mass.note_no_center": {
+    "it": "Base del baricentro = Sconosciuta: le coordinate X/Y/Z non vengono salvate finché non imposti una base.",
+    "en": "Center basis = Missing: X/Y/Z coordinates are omitted until a center basis is selected.",
+    "de": "Schwerpunktbasis = Unbekannt: X/Y/Z-Koordinaten werden erst mit gewählter Basis gespeichert.",
+    "es": "Base del CdG = Desconocida: las coordenadas X/Y/Z no se guardan hasta elegir una base.",
+    "fr": "Base du CdG = Inconnue : les coordonnées X/Y/Z sont omises tant qu’aucune base n’est choisie.",
+    "pt": "Base do CdG = Desconhecida: as coordenadas X/Y/Z não são guardadas até escolher uma base."
+  },
+  "diagram.check_mass.mass_g": {
+    "it": "Massa unitaria m (g) dell’elemento selezionato, moltiplicata per N nel peso complessivo e nelle reazioni R1/R2.",
+    "en": "Unit mass m (g) of the selected item, multiplied by N into combined weight and reactions R1/R2.",
+    "de": "Einzelmasse m (g) des gewählten Elements, mal N für Gesamtgewicht und Bodenkräfte R1/R2.",
+    "es": "Masa unitaria m (g) del elemento seleccionado, multiplicada por N en el peso total y R1/R2.",
+    "fr": "Masse unitaire m (g) de l’élément sélectionné, multipliée par N dans le poids total et R1/R2.",
+    "pt": "Massa unitária m (g) do elemento selecionado, multiplicada por N no peso total e em R1/R2."
+  },
+  "diagram.check_mass.mass_uncertainty_g": {
+    "it": "Incertezza ±m (g) sulla massa unitaria che amplia gli intervalli delle reazioni R1/R2.",
+    "en": "±m (g) uncertainty on unit mass, widening the static reaction intervals R1/R2.",
+    "de": "Unsicherheit ±m (g) der Einzelmasse; verbreitert die Kraftintervalle R1/R2.",
+    "es": "Incertidumbre ±m (g) en la masa unitaria que amplía los intervalos de R1/R2.",
+    "fr": "Incertitude ±m (g) sur la masse unitaire élargissant les intervalles de R1/R2.",
+    "pt": "Incerteza ±m (g) na massa unitária que amplia os intervalos de R1/R2."
+  },
+  "diagram.check_mass.center_x": {
+    "it": "Coordinata longitudinale X del baricentro dell’elemento dal centro del MC (+X avanti verso la ruota anteriore).",
+    "en": "Longitudinal CoG coordinate X of the selected item from BB centre (+X forward toward front wheel).",
+    "de": "Längskoordinate X des Element-Schwerpunkts ab Tretlagermitte (+X nach vorn).",
+    "es": "Coordenada longitudinal X del CdG del elemento desde el pedalier (+X adelante).",
+    "fr": "Coordonnée longitudinale X du CdG de l’élément depuis le boîtier (+X vers l’avant).",
+    "pt": "Coordenada longitudinal X do CdG do elemento a partir do pedaleiro (+X frente)."
+  },
+  "diagram.check_mass.uncertainty_x": {
+    "it": "Incertezza longitudinale ±X sul baricentro dell’elemento lungo +X.",
+    "en": "Longitudinal ±X uncertainty on the selected item’s CoG along +X.",
+    "de": "Längsunsicherheit ±X des Element-Schwerpunkts entlang +X.",
+    "es": "Incertidumbre longitudinal ±X del CdG del elemento según +X.",
+    "fr": "Incertitude longitudinale ±X du CdG de l’élément selon +X.",
+    "pt": "Incerteza longitudinal ±X do CdG do elemento segundo +X."
+  },
+  "diagram.check_mass.center_y": {
+    "it": "Coordinata laterale Y del baricentro dell’elemento dal piano mediano Y = 0 (+Y verso sinistra).",
+    "en": "Lateral CoG coordinate Y of the selected item from the centre plane Y = 0 (+Y to the left).",
+    "de": "Seitenkoordinate Y des Element-Schwerpunkts ab Mittelebene Y = 0 (+Y nach links).",
+    "es": "Coordenada lateral Y del CdG del elemento desde el plano medio Y = 0 (+Y a la izquierda).",
+    "fr": "Coordonnée latérale Y du CdG de l’élément depuis le plan médian Y = 0 (+Y à gauche).",
+    "pt": "Coordenada lateral Y do CdG do elemento desde o plano médio Y = 0 (+Y à esquerda)."
+  },
+  "diagram.check_mass.uncertainty_y": {
+    "it": "Incertezza laterale ±Y sul baricentro dell’elemento rispetto al piano mediano.",
+    "en": "Lateral ±Y uncertainty on the selected item’s CoG across the centre plane.",
+    "de": "Seitenunsicherheit ±Y des Element-Schwerpunkts quer zur Mittelebene.",
+    "es": "Incertidumbre lateral ±Y del CdG del elemento respecto al plano medio.",
+    "fr": "Incertitude latérale ±Y du CdG de l’élément par rapport au plan médian.",
+    "pt": "Incerteza lateral ±Y do CdG do elemento face ao plano médio."
+  },
+  "diagram.check_mass.center_z": {
+    "it": "Coordinata verticale Z del baricentro dell’elemento sopra il centro del MC (+Z verso l’alto).",
+    "en": "Vertical CoG coordinate Z of the selected item above BB centre (+Z upward).",
+    "de": "Höhenkoordinate Z des Element-Schwerpunkts über Tretlagermitte (+Z nach oben).",
+    "es": "Coordenada vertical Z del CdG del elemento sobre el pedalier (+Z hacia arriba).",
+    "fr": "Coordonnée verticale Z du CdG de l’élément au-dessus du boîtier (+Z vers le haut).",
+    "pt": "Coordenada vertical Z do CdG do elemento acima do pedaleiro (+Z para cima)."
+  },
+  "diagram.check_mass.uncertainty_z": {
+    "it": "Incertezza verticale ±Z sul baricentro dell’elemento lungo +Z.",
+    "en": "Vertical ±Z uncertainty on the selected item’s CoG along +Z.",
+    "de": "Höhenunsicherheit ±Z des Element-Schwerpunkts entlang +Z.",
+    "es": "Incertidumbre vertical ±Z del CdG del elemento según +Z.",
+    "fr": "Incertitude verticale ±Z du CdG de l’élément selon +Z.",
+    "pt": "Incerteza vertical ±Z do CdG do elemento segundo +Z."
+  },
+  "diagram.check_mass.quantity": {
+    "it": "Quantità N (solo carichi/extra): moltiplica la massa unitaria m nel contributo N · m verso G e R1/R2.",
+    "en": "Quantity N (loads/extras only): multiplies unit mass m into N · m feeding combined CoG G and R1/R2.",
+    "de": "Menge N (nur Lasten/Extras): multipliziert die Einzelmasse m zu N · m für G und R1/R2.",
+    "es": "Cantidad N (solo cargas/extras): multiplica la masa unitaria m en N · m hacia G y R1/R2.",
+    "fr": "Quantité N (charges/extras uniquement) : multiplie la masse unitaire m en N · m vers G et R1/R2.",
+    "pt": "Quantidade N (só cargas/extras): multiplica a massa unitária m em N · m para G e R1/R2."
+  },
+  "diagram.check_mass.volume_mm3": {
+    "it": "Volume fisico qualificato V (mm³): diviso per 1000 (cm³) e moltiplicato per d dà la massa unitaria m [g] = V × d / 1000.",
+    "en": "Qualified physical volume V (mm³): divided by 1000 (cm³) and multiplied by d gives unit mass m [g] = V × d / 1000.",
+    "de": "Qualifiziertes Volumen V (mm³): geteilt durch 1000 (cm³) mal d ergibt die Einzelmasse m [g] = V × d / 1000.",
+    "es": "Volumen físico cualificado V (mm³): dividido por 1000 (cm³) y multiplicado por d da m [g] = V × d / 1000.",
+    "fr": "Volume physique qualifié V (mm³) : divisé par 1000 (cm³) puis multiplié par d donne m [g] = V × d / 1000.",
+    "pt": "Volume físico qualificado V (mm³): dividido por 1000 (cm³) e multiplicado por d dá m [g] = V × d / 1000."
+  },
+  "diagram.check_mass.volume_uncertainty_mm3": {
+    "it": "Incertezza ±V (mm³) sul volume fisico, propagata nella massa calcolata m = V × d / 1000.",
+    "en": "±V (mm³) uncertainty on physical volume, propagated into calculated mass m = V × d / 1000.",
+    "de": "Unsicherheit ±V (mm³) des Volumens, fortgepflanzt in m = V × d / 1000.",
+    "es": "Incertidumbre ±V (mm³) del volumen físico, propagada en m = V × d / 1000.",
+    "fr": "Incertitude ±V (mm³) sur le volume physique, propagée dans m = V × d / 1000.",
+    "pt": "Incerteza ±V (mm³) no volume físico, propagada em m = V × d / 1000."
+  },
+  "diagram.check_mass.density_g_cm3": {
+    "it": "Densità del materiale d (g/cm³): moltiplicata per V [mm³] / 1000 fornisce la massa unitaria m (g).",
+    "en": "Material density d (g/cm³): multiplied by V [mm³] / 1000 gives unit mass m (g).",
+    "de": "Materialdichte d (g/cm³): mal V [mm³] / 1000 ergibt die Einzelmasse m (g).",
+    "es": "Densidad del material d (g/cm³): multiplicada por V [mm³] / 1000 da la masa unitaria m (g).",
+    "fr": "Densité du matériau d (g/cm³) : multipliée par V [mm³] / 1000 donne la masse unitaire m (g).",
+    "pt": "Densidade do material d (g/cm³): multiplicada por V [mm³] / 1000 dá a massa unitária m (g)."
+  },
+  "diagram.check_mass.density_uncertainty_g_cm3": {
+    "it": "Incertezza ±d (g/cm³) sulla densità, propagata nell’intervallo della massa calcolata.",
+    "en": "±d (g/cm³) uncertainty on density, propagated into the calculated mass interval.",
+    "de": "Unsicherheit ±d (g/cm³) der Dichte, fortgepflanzt ins berechnete Masseintervall.",
+    "es": "Incertidumbre ±d (g/cm³) en la densidad, propagada al intervalo de masa calculada.",
+    "fr": "Incertitude ±d (g/cm³) sur la densité, propagée dans l’intervalle de masse calculée.",
+    "pt": "Incerteza ±d (g/cm³) na densidade, propagada no intervalo da massa calculada."
+  },
+  "diagram.check_steering-toe.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"12\" y=\"24\">{plan}</text><text x=\"316\" y=\"106\">0°</text></g>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M24 112H334\" stroke-dasharray=\"6 4\"/><path d=\"M72 106H216v12H72z\"/><circle cx=\"216\" cy=\"112\" r=\"9\" fill=\"white\"/><g transform=\"rotate(34 216 112)\"><rect x=\"196\" y=\"101\" width=\"128\" height=\"22\" rx=\"11\"/></g></g>\n<g data-equip=\"shoes\" stroke=\"#24392d\" stroke-width=\"2\"><rect x=\"116\" y=\"148\" width=\"66\" height=\"24\" rx=\"10\"/><rect x=\"108\" y=\"54\" width=\"66\" height=\"24\" rx=\"10\"/></g>\n<path d=\"M182 160l28-6m-6-4 6 4-5 5m-17-3-6 4 6 3\" stroke-dasharray=\"3 3\"/>\n<path data-d=\"angle_deg\" d=\"M216 112l92 62M276 112a60 60 0 0 1-10 34m-3-8 3 8 7-4\"/>\n<path data-d=\"step_deg\" d=\"M274 52a84 84 0 0 1 26 60M282 62l12-8M291 82l14-4M298 102h14\"/>\n</svg>"
+  },
+  "diagram.check_steering-toe.marks": {
+    "*": "angle_deg 0.80556 0.81778;step_deg 0.88333 0.24889"
+  },
+  "diagram.check_steering-front.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"12\" y=\"24\">{plan}</text><text x=\"302\" y=\"106\">0°</text></g>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M24 112H334\" stroke-dasharray=\"6 4\"/><rect x=\"52\" y=\"100\" width=\"152\" height=\"24\" rx=\"6\"/><circle cx=\"204\" cy=\"112\" r=\"10\" fill=\"white\"/><g transform=\"rotate(62 204 112)\"><rect x=\"192\" y=\"84\" width=\"24\" height=\"56\" rx=\"6\"/><rect x=\"180\" y=\"102\" width=\"132\" height=\"20\" rx=\"10\"/></g></g>\n<path d=\"M148 124v26m-4-6 4 6 4-6M184 124l-10 18\" stroke-dasharray=\"3 3\"/>\n<path data-d=\"angle_deg\" d=\"M204 112l44 82M264 112a60 60 0 0 1-31 52m1-8-1 8 8-1\"/>\n<path data-d=\"step_deg\" d=\"M262 46a88 88 0 0 1 30 66M272 58l12-8M282 80l14-5M290 102h14\"/>\n</svg>"
+  },
+  "diagram.check_steering-front.marks": {
+    "*": "angle_deg 0.78333 0.80889;step_deg 0.87222 0.24889"
+  },
+  "diagram.check_steering-mounted.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{plan}</text><text x=\"194\" y=\"22\">{grip}</text><text x=\"200\" y=\"210\">+X → +Y ↓ +Z ↑</text></g>\n<path d=\"M184 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M22 118H168\" stroke-dasharray=\"5 4\"/><rect x=\"34\" y=\"110\" width=\"96\" height=\"16\" rx=\"5\"/><circle cx=\"130\" cy=\"118\" r=\"7\" fill=\"white\"/><g transform=\"rotate(38 130 118)\"><path d=\"M130 64V172\" stroke-width=\"3.2\"/><circle cx=\"130\" cy=\"166\" r=\"10\"/></g></g>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><circle cx=\"248\" cy=\"116\" r=\"4\" fill=\"#24392d\"/><circle cx=\"248\" cy=\"116\" r=\"24\" stroke-dasharray=\"4 3\"/><rect x=\"272\" y=\"88\" width=\"54\" height=\"16\" rx=\"8\"/><path d=\"M272 96H326\" stroke-dasharray=\"3 3\"/></g>\n<path data-d=\"angle_deg\" d=\"M130 118l-36 46M96 118a34 34 0 0 0 11 25\"/>\n<path data-d=\"step_deg\" d=\"M150 64a58 58 0 0 1 18 54M156 76l10-6M164 96l11-2\"/>\n<path data-d=\"hand\" d=\"M248 116l-18 16m1-7-1 7 7-1\"/>\n<path data-d=\"radius\" d=\"M312 96V88m-4 4 4-4 4 4\"/>\n<path data-d=\"offset_x\" d=\"M248 116v42M326 104v54M248 152h78m-6-4 6 4-6 4\"/>\n<path data-d=\"offset_y\" d=\"M248 116H212M248 116l-16-24\"/>\n<path data-d=\"offset_z\" d=\"M248 116V70M272 96H240M244 76l4-6 4 6\"/>\n</svg>"
+  },
+  "diagram.check_steering-mounted.marks": {
+    "*": "angle_deg 0.16111 0.77333;step_deg 0.42222 0.22222;hand 0.58889 0.72000;radius 0.92222 0.27556;offset_x 0.82778 0.77333;offset_y 0.58889 0.33778;offset_z 0.74444 0.23111"
+  },
+  "diagram.check_steering.no_shoes_idle": {
+    "it": "Schema illustrativo: nessuna scarpa configurata. Apri «Scarpe e tacchette» per aggiungere gli ingombri dei piedi e calcolare l’interferenza punta–pneumatico.",
+    "en": "Illustrative schematic: no shoes configured. Open “Shoes & cleats” to add foot envelopes and evaluate toe-to-tyre clearance.",
+    "de": "Übersicht: Keine Schuhe konfiguriert. Öffne «Schuhe & Cleats», um Fußhüllkurven hinzuzufügen und Zehenfreiheit zu prüfen.",
+    "es": "Esquema ilustrativo: sin zapatillas configuradas. Abre «Zapatillas y calas» para añadir los pies y calcular el roce punta–neumático.",
+    "fr": "Schéma illustratif : aucune chaussure configurée. Ouvrez « Chaussures et cales » pour ajouter les pieds et vérifier le jeu pointe–pneu.",
+    "pt": "Esquema ilustrativo: sem sapatos configurados. Abra «Sapatos e travessas» para adicionar os pés e verificar a folga ponta–pneu."
+  },
+  "diagram.check_steering.no_shoes_cta": {
+    "it": "Nessuna scarpa nel progetto: apri «Scarpe e tacchette» per montarle, poi torna in Verifiche → Sterzo.",
+    "en": "No shoes in this project: open “Shoes & cleats” to add them, then return to Checks → Steering.",
+    "de": "Keine Schuhe im Projekt: Öffne «Schuhe & Cleats» zum Hinzufügen und kehre dann zu Prüfungen → Lenkung zurück.",
+    "es": "No hay zapatillas en el proyecto: abre «Zapatillas y calas» para añadirlas y vuelve a Verificaciones → Dirección.",
+    "fr": "Aucune chaussure dans le projet : ouvrez « Chaussures et cales » pour les ajouter, puis revenez dans Vérifications → Direction.",
+    "pt": "Sem sapatos no projeto: abra «Sapatos e travessas» para os adicionar e volte a Verificações → Direção."
+  },
+  "diagram.check_steering.no_drive_idle": {
+    "it": "Schema illustrativo: nessuna trasmissione configurata. Configura prima la trasmissione, poi aggiungi le scarpe in «Scarpe e tacchette».",
+    "en": "Illustrative view: no drivetrain configured yet. Configure the drivetrain first, then add shoes in “Shoes & cleats”.",
+    "de": "Beispielschema: noch kein Antrieb eingerichtet. Richte zuerst den Antrieb ein und füge dann Schuhe in «Schuhe & Cleats» hinzu.",
+    "es": "Esquema ilustrativo: aún no hay transmisión configurada. Configura primero la transmisión y añade después las zapatillas en «Zapatillas y calas».",
+    "fr": "Schéma illustratif : aucune transmission configurée. Configurez d’abord la transmission, puis ajoutez les chaussures dans « Chaussures et cales ».",
+    "pt": "Esquema ilustrativo: ainda sem transmissão configurada. Configure primeiro a transmissão e adicione depois os sapatos em «Sapatos e travessas»."
+  },
+  "diagram.check_steering.no_drive_cta": {
+    "it": "Per verificare l’interferenza punta–pneu serve prima una trasmissione: apri «Configura trasmissione», poi aggiungi le scarpe in «Scarpe e tacchette» e torna in Verifiche → Sterzo.",
+    "en": "Toe overlap requires a drivetrain before fitting shoes: open “Configure drivetrain”, then add shoes in “Shoes & cleats” and return to Checks → Steering.",
+    "de": "Für die Fußspitzen-Prüfung braucht es zuerst einen Antrieb: Öffne «Antrieb konfigurieren», füge dann Schuhe in «Schuhe & Cleats» hinzu und kehre zu Prüfungen → Lenkung zurück.",
+    "es": "Para comprobar la holgura puntera–neumático hace falta antes una transmisión: abre «Configurar transmisión», añade las zapatillas en «Zapatillas y calas» y vuelve a Verificaciones → Dirección.",
+    "fr": "Le contrôle pointe–pneu nécessite d’abord une transmission : ouvrez « Configurer la transmission », ajoutez les chaussures dans « Chaussures et cales » et revenez dans Vérifications → Direction.",
+    "pt": "A folga ponta–pneu exige primeiro uma transmissão: abra «Configurar transmissão», adicione os sapatos em «Sapatos e travessas» e volte a Verificações → Direção."
+  },
+  "diagram.check_steering.angle_deg": {
+    "it": "Angolo di rotazione dell’avantreno attorno all’asse di sterzo rispetto allo 0° dritto.",
+    "en": "Steering rotation angle of the front end about the head-tube axis from 0° straight ahead.",
+    "de": "Lenkwinkel des Vorderbaus um die Lenkachse gegenüber 0° Geradeausstellung.",
+    "es": "Ángulo de giro del tren delantero alrededor del eje de dirección desde 0° recto.",
+    "fr": "Angle de braquage du train avant autour de l’axe de direction depuis 0° droit.",
+    "pt": "Ângulo de direção da frente em torno do eixo da direção a partir de 0° a direito."
+  },
+  "diagram.check_steering.step_deg": {
+    "it": "Passo angolare massimo tra due campioni della scansione per garantire i limiti fra pose.",
+    "en": "Maximum angular spacing between sweep samples used to bound clearance between poses.",
+    "de": "Maximaler Winkelschritt zwischen zwei Abtastposen für konservative Schranken.",
+    "es": "Paso angular máximo entre muestras del barrido para acotar la holgura entre poses.",
+    "fr": "Pas angulaire maximal entre échantillons du balayage pour encadrer le jeu entre poses.",
+    "pt": "Passo angular máximo entre amostras da varredura para limitar a folga entre poses."
+  },
+  "diagram.check_steering.hand": {
+    "it": "Raggio della sfera mano centrata sul punto di presa del cockpit ({side}).",
+    "en": "Radius of the hand clearance sphere centred on the cockpit grip datum ({side}).",
+    "de": "Radius der Hand-Hüllkugel am Griffbezugspunkt des Cockpits ({side}).",
+    "es": "Radio de la esfera de mano centrada en el punto de agarre del cockpit ({side}).",
+    "fr": "Rayon de la sphère main centrée sur le point de prise du poste ({side}).",
+    "pt": "Raio da esfera da mão centrada no ponto de pega do guiador ({side})."
+  },
+  "diagram.check_steering.radius": {
+    "it": "Raggio della capsula che avvolge la linea centrale della leva ({side}).",
+    "en": "Radius of the study capsule around the brake/shift lever centreline ({side}).",
+    "de": "Radius der Hüllkapsel um die Hebelmittellinie ({side}).",
+    "es": "Radio de la cápsula alrededor de la línea central de la maneta ({side}).",
+    "fr": "Rayon de la capsule autour de l’axe central du levier ({side}).",
+    "pt": "Raio da cápsula em torno da linha central da manete ({side})."
+  },
+  "diagram.check_steering.offset_x": {
+    "it": "Offset longitudinale X dell’estremo leva ({end}) dal punto di presa a sterzo dritto (+X avanti, {side}).",
+    "en": "Longitudinal X offset of lever {end} from the grip datum at straight steering (+X forward, {side}).",
+    "de": "Längsversatz X des Hebelendes ({end}) ab Griffpunkt geradeaus (+X vorn, {side}).",
+    "es": "Desplazamiento longitudinal X del extremo ({end}) desde el agarre recto (+X delante, {side}).",
+    "fr": "Décalage longitudinal X de l’extrémité ({end}) depuis la prise droite (+X avant, {side}).",
+    "pt": "Desvio longitudinal X da extremidade ({end}) a partir da pega a direito (+X frente, {side})."
+  },
+  "diagram.check_steering.offset_y": {
+    "it": "Offset laterale Y dell’estremo leva ({end}) dal punto di presa a sterzo dritto (+Y a sinistra, {side}).",
+    "en": "Lateral Y offset of lever {end} from the grip datum at straight steering (+Y left, {side}).",
+    "de": "Seitenversatz Y des Hebelendes ({end}) ab Griffpunkt geradeaus (+Y links, {side}).",
+    "es": "Desplazamiento lateral Y del extremo ({end}) desde el agarre recto (+Y izquierda, {side}).",
+    "fr": "Décalage latéral Y de l’extrémité ({end}) depuis la prise droite (+Y gauche, {side}).",
+    "pt": "Desvio lateral Y da extremidade ({end}) a partir da pega a direito (+Y esquerda, {side})."
+  },
+  "diagram.check_steering.offset_z": {
+    "it": "Offset verticale Z dell’estremo leva ({end}) dal punto di presa a sterzo dritto (+Z in alto, {side}).",
+    "en": "Vertical Z offset of lever {end} from the grip datum at straight steering (+Z up, {side}).",
+    "de": "Höhenversatz Z des Hebelendes ({end}) ab Griffpunkt geradeaus (+Z oben, {side}).",
+    "es": "Desplazamiento vertical Z del extremo ({end}) desde el agarre recto (+Z arriba, {side}).",
+    "fr": "Décalage vertical Z de l’extrémité ({end}) depuis la prise droite (+Z haut, {side}).",
+    "pt": "Desvio vertical Z da extremidade ({end}) a partir da pega a direito (+Z cima, {side})."
+  },
+  "diagram.check_steering.end_start": {
+    "it": "inizio",
+    "en": "start",
+    "de": "Anfang",
+    "es": "inicio",
+    "fr": "début",
+    "pt": "início"
+  },
+  "diagram.check_steering.end_end": {
+    "it": "fine",
+    "en": "end",
+    "de": "Ende",
+    "es": "fin",
+    "fr": "fin",
+    "pt": "fim"
+  },
+  "diagram.check_steering.note_lever_off": {
+    "it": "Leva disattivata su questo lato: attiva «Includi la leva» per includerla nel controllo.",
+    "en": "Lever unchecked on this side: enable “Include lever” to evaluate it.",
+    "de": "Hebel auf dieser Seite deaktiviert: «Hebel einschließen» aktivieren.",
+    "es": "Maneta desactivada en este lado: activa «Incluir maneta» para evaluarla.",
+    "fr": "Levier désactivé de ce côté : activez « Inclure le levier » pour l’évaluer.",
+    "pt": "Manete desativada deste lado: ative «Incluir manete» para a avaliar."
+  },
+  "diagram.check_lean.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"12\" y=\"24\">{front}</text><text x=\"166\" y=\"34\">0°</text><text x=\"12\" y=\"198\">{ground}</text></g>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M20 184H340\"/><path d=\"M180 42V184\" stroke-dasharray=\"5 4\"/></g>\n<g {flip}><g stroke=\"#24392d\" stroke-width=\"2.2\"><g transform=\"rotate(34 180 184)\"><rect x=\"171\" y=\"76\" width=\"18\" height=\"108\" rx=\"9\"/><path d=\"M180 44V128M152 54H208\"/><circle cx=\"180\" cy=\"126\" r=\"5\" fill=\"#24392d\"/></g></g><g data-equip=\"drive\" stroke=\"#24392d\" stroke-width=\"2.2\"><g transform=\"rotate(34 180 184)\"><path d=\"M180 126l14 40M194 166h24\"/><rect x=\"196\" y=\"161\" width=\"22\" height=\"10\" rx=\"3\"/></g></g><path d=\"M234 156V184m-4-22 4-6 4 6m-8 16 4 6 4-6\" stroke-dasharray=\"3 3\"/><path data-d=\"side\" d=\"M196 198h68m-7-5 7 5-7 5\"/><path data-d=\"phase\" d=\"M214 114a26 26 0 0 1 22 36m-7-3 7 3 2-8\"/><path data-d=\"angle_deg\" d=\"M180 86a98 98 0 0 1 54 16m-9-7 9 7-10 3\"/></g>\n</svg>"
+  },
+  "diagram.check_lean.marks": {
+    "*": "side 0.79444 0.88000;phase 0.81111 0.56889;angle_deg 0.67778 0.26667"
+  },
+  "diagram.check_lean-left.marks": {
+    "*": "side 0.20556 0.88000;phase 0.18889 0.56889;angle_deg 0.32222 0.26667"
+  },
+  "diagram.check_lean.no_drive_idle": {
+    "it": "Schema illustrativo: senza trasmissione viene valutata solo l’altezza del MC. Apri «Configura trasmissione» per controllare pedivelle e pedali.",
+    "en": "Illustrative schematic: without a drivetrain only BB height is evaluated. Open “Configure drivetrain” to check cranks and pedals.",
+    "de": "Übersicht: Ohne Antrieb wird nur die Tretlagerhöhe geprüft. Öffne «Antrieb konfigurieren» für Kurbeln und Pedale.",
+    "es": "Esquema ilustrativo: sin transmisión solo se evalúa la altura del pedalier. Abre «Configurar transmisión» para bielas y pedales.",
+    "fr": "Schéma illustratif : sans transmission seule la hauteur du boîtier est évaluée. Ouvrez « Configurer la transmission » pour manivelles et pédales.",
+    "pt": "Esquema ilustrativo: sem transmissão só se avalia a altura do pedaleiro. Abra «Configurar transmissão» para cranques e pedais."
+  },
+  "diagram.check_lean.side": {
+    "it": "Lato interno della curva verso cui si inclina la bicicletta rispetto alla verticale 0°.",
+    "en": "Inside cornering side toward which the bicycle leans from vertical 0°.",
+    "de": "Kurveninnenseite, zu der das Fahrrad aus der 0°-Senkrechten geneigt wird.",
+    "es": "Lado interior de la curva hacia el que se inclina la bicicleta desde la vertical 0°.",
+    "fr": "Côté intérieur du virage vers lequel le vélo s’incline depuis la verticale 0°.",
+    "pt": "Lado interior da curva para o qual a bicicleta inclina a partir da vertical 0°."
+  },
+  "diagram.check_lean.phase": {
+    "it": "Posizione delle pedivelle valutata: interna in basso (caso peggiore) oppure fase salvata nel progetto.",
+    "en": "Evaluated crank position: inside crank lowest (worst case) or the saved project crank phase.",
+    "de": "Geprüfte Kurbelstellung: innere Kurbel unten (Grenzfall) oder gespeicherte Projektphase.",
+    "es": "Posición de bielas evaluada: interior abajo (peor caso) o fase guardada en el proyecto.",
+    "fr": "Position de manivelle évaluée : intérieure en bas (cas critique) ou phase du projet.",
+    "pt": "Posição dos cranques avaliada: interno em baixo (pior caso) ou fase do projeto."
+  },
+  "diagram.check_lean.angle_deg": {
+    "it": "Angolo di piega dalla verticale (0°–80°) con entrambi gli pneumatici tangenti al piano del suolo.",
+    "en": "Roll angle from vertical (0°–80°) with both tyres tangent to the ground plane.",
+    "de": "Schräglagenwinkel aus der Senkrechten (0°–80°) mit beiden Reifen am Boden.",
+    "es": "Ángulo de inclinación desde la vertical (0°–80°) con ambos neumáticos tangentes al suelo.",
+    "fr": "Angle d’inclinaison depuis la verticale (0°–80°), les deux pneus tangents au sol.",
+    "pt": "Ângulo de inclinação a partir da vertical (0°–80°) com ambos os pneus tangentes ao solo."
+  },
+  "diagram.check_fork_travel.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"256\" y=\"22\">{plan}</text><text x=\"256\" y=\"206\">{travel}</text></g>\n<path d=\"M248 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M36 164L124 62L138 74L50 176z\"/><path d=\"M114 38L142 96\" stroke-width=\"4.5\"/><g data-equip=\"suspension\" stroke-dasharray=\"5 4\"><path d=\"M142 96L194 186\"/><circle cx=\"194\" cy=\"186\" r=\"32\"/></g><g data-equip=\"suspension\"><path d=\"M142 96L170 144\"/><circle cx=\"170\" cy=\"144\" r=\"32\"/></g><path d=\"M262 114H344\" stroke-dasharray=\"5 4\"/><circle cx=\"294\" cy=\"114\" r=\"6\" fill=\"white\"/><g transform=\"rotate(28 294 114)\"><rect x=\"284\" y=\"106\" width=\"52\" height=\"16\" rx=\"8\"/></g></g>\n<path d=\"M168 78L222 170m-10-86 14-8m26 98 14-8\" stroke-dasharray=\"3 3\"/>\n<path data-d=\"steering_angle_deg\" d=\"M294 114l42 22M328 114a34 34 0 0 1-5 18\"/>\n<path data-d=\"max_step_mm\" d=\"M180 98L194 122M174 102l12-8M188 126l12-8\"/>\n<path data-d=\"tolerance_mm\" d=\"M104 126l26 14M106 118l-4 14M132 132l-4 14M148 104l10 14\"/>\n</svg>"
+  },
+  "diagram.check_fork_travel.marks": {
+    "*": "steering_angle_deg 0.87222 0.74667;max_step_mm 0.60000 0.38222;tolerance_mm 0.26111 0.68444"
+  },
+  "diagram.check_fork_domain.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"196\" y=\"22\">{plan}</text><text x=\"306\" y=\"118\">0°</text></g>\n<path d=\"M186 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M24 156L92 66L106 76L38 166z\"/><path d=\"M84 44L108 94\" stroke-width=\"4\"/><g data-equip=\"suspension\" stroke-dasharray=\"5 4\"><path d=\"M108 94L150 176\"/><circle cx=\"150\" cy=\"176\" r=\"28\"/></g><g data-equip=\"suspension\"><path d=\"M108 94L130 136\"/><circle cx=\"130\" cy=\"136\" r=\"28\"/></g><path d=\"M204 114H342\" stroke-dasharray=\"5 4\"/><circle cx=\"242\" cy=\"114\" r=\"7\" fill=\"white\"/><g transform=\"rotate(-32 242 114)\"><rect x=\"234\" y=\"107\" width=\"66\" height=\"14\" rx=\"7\"/></g><g transform=\"rotate(32 242 114)\"><rect x=\"234\" y=\"107\" width=\"66\" height=\"14\" rx=\"7\" stroke-dasharray=\"4 3\"/></g></g>\n<path d=\"M132 76L174 158\" stroke-dasharray=\"3 3\"/>\n<path data-d=\"from_deg\" d=\"M242 114l74-46M296 114a54 54 0 0 0-8-29\"/>\n<path data-d=\"to_deg\" d=\"M242 114l74 46M296 114a54 54 0 0 1-8 29\"/>\n<path data-d=\"max_step_deg\" d=\"M312 72a82 82 0 0 1 12 24M306 76l12-6M317 98l13-4\"/>\n<path data-d=\"max_step_mm\" d=\"M140 92l12 24M134 96l12-6M146 120l12-6\"/>\n<path data-d=\"tolerance_mm\" d=\"M84 126l20 10M86 119l-4 13M106 129l-4 13\"/>\n</svg>"
+  },
+  "diagram.check_fork_domain.marks": {
+    "*": "from_deg 0.67778 0.25778;to_deg 0.67778 0.77333;max_step_deg 0.92778 0.27556;max_step_mm 0.45000 0.30222;tolerance_mm 0.17222 0.74667"
+  },
+  "diagram.check_fork.no_suspension_idle": {
+    "it": "Schema illustrativo: la forcella attuale è rigida. Monta una forcella ammortizzata in Forcella per verificare la corsa lungo l’asse di sterzo.",
+    "en": "Illustrative schematic: the current fork is rigid. Mount a telescopic fork in Fork to evaluate compression along the steering axis.",
+    "de": "Übersicht: Aktuelle Gabel ist starr. Montiere eine Federgabel unter Gabel, um den Federweg entlang der Lenkachse zu prüfen.",
+    "es": "Esquema ilustrativo: la horquilla actual es rígida. Monta una horquilla telescópica en Horquilla para evaluar la compresión.",
+    "fr": "Schéma illustratif : la fourche actuelle est rigide. Montez une fourche télescopique dans Fourche pour évaluer la course.",
+    "pt": "Esquema ilustrativo: a forqueta atual é rígida. Monte uma forqueta telescópica em Forqueta para avaliar o curso."
+  },
+  "diagram.check_fork_travel.steering_angle_deg": {
+    "it": "Angolo di sterzo fisso attorno all’asse di sterzo durante l’intera compressione della forcella.",
+    "en": "Fixed steering angle about the steering axis held across the fork’s full compression travel.",
+    "de": "Fester Lenkwinkel um die Lenkachse während des gesamten Einfederwegs.",
+    "es": "Ángulo de dirección fijo alrededor del eje de dirección durante toda la compresión.",
+    "fr": "Angle de direction fixe autour de l’axe pendant toute la compression de la fourche.",
+    "pt": "Ângulo de direção fixo em torno do eixo durante toda a compressão da forqueta."
+  },
+  "diagram.check_fork_travel.max_step_mm": {
+    "it": "Intervallo massimo ds tra due campioni lungo la corsa totale (mostrato separatamente dall’escursione intera).",
+    "en": "Maximum single sample interval ds along full fork travel (shown separately from total travel).",
+    "de": "Maximaler einzelner Abtastschritt ds entlang des Gesamtfederwegs (getrennt vom Gesamthub).",
+    "es": "Intervalo máximo ds entre dos muestras a lo largo del recorrido total (separado de la carrera completa).",
+    "fr": "Pas maximal ds entre deux échantillons le long du débattement total (distinct de la course entière).",
+    "pt": "Intervalo máximo ds entre amostras ao longo do curso total (separado do curso completo)."
+  },
+  "diagram.check_fork_travel.tolerance_mm": {
+    "it": "Ampiezza massima accettabile (massimo − minimo) dell’intervallo di calcolo delle luci pneumatico–obliquo e corona–pneumatico.",
+    "en": "Maximum acceptable width (upper − lower) of the clearance enclosure bounds for tyre-to-down-tube and crown-to-tyre.",
+    "de": "Maximal zulässige Breite (oberer − unterer Wert) der Schranken für Reifen–Unterrohr und Krone–Reifen.",
+    "es": "Anchura máxima aceptable (superior − inferior) de las cotas de holgura neumático–diagonal y corona–neumático.",
+    "fr": "Largeur maximale acceptable (supérieur − inférieur) de l’encadrement des jeux pneu–diagonal et té–pneu.",
+    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo inferior e coroa–pneu."
+  },
+  "diagram.check_fork_domain.from_deg": {
+    "it": "Estremo inferiore dell’intervallo di angoli di sterzo analizzati nella griglia.",
+    "en": "Lower steering-angle bound of the evaluated steering-and-compression domain.",
+    "de": "Untere Lenkwinkelgrenze des untersuchten Lenk- und Einfederbereichs.",
+    "es": "Límite inferior del intervalo de ángulos de dirección analizados.",
+    "fr": "Borne inférieure de la plage d’angles de direction analysée.",
+    "pt": "Limite inferior do intervalo de ângulos de direção analisado."
+  },
+  "diagram.check_fork_domain.to_deg": {
+    "it": "Estremo superiore dell’intervallo di angoli di sterzo analizzati nella griglia.",
+    "en": "Upper steering-angle bound of the evaluated steering-and-compression domain.",
+    "de": "Obere Lenkwinkelgrenze des untersuchten Lenk- und Einfederbereichs.",
+    "es": "Límite superior del intervalo de ángulos de dirección analizados.",
+    "fr": "Borne supérieure de la plage d’angles de direction analysée.",
+    "pt": "Limite superior do intervalo de ângulos de direção analisado."
+  },
+  "diagram.check_fork_domain.max_step_deg": {
+    "it": "Singolo passo angolare massimo tra campioni di sterzo nell’intervallo da A a B.",
+    "en": "Single maximum angular sample step between steering poses across A to B.",
+    "de": "Einzelner maximaler Winkelschritt zwischen Lenkposen von A bis B.",
+    "es": "Paso angular máximo entre muestras de dirección dentro del rango de A a B.",
+    "fr": "Pas angulaire maximal entre échantillons de direction entre A et B.",
+    "pt": "Passo angular máximo entre amostras de direção entre A e B."
+  },
+  "diagram.check_fork_domain.max_step_mm": {
+    "it": "Singolo passo massimo di compressione ds lungo la corsa totale della forcella (separato dall’intera corsa).",
+    "en": "Single maximum compression step ds along full fork travel (shown separately from full travel).",
+    "de": "Einzelner maximaler Einfederschritt ds entlang des Gesamtfederwegs (getrennt vom Gesamthub).",
+    "es": "Paso máximo de compresión ds a lo largo del recorrido total (separado de la carrera completa).",
+    "fr": "Pas maximal de compression ds le long du débattement total (distinct de la course entière).",
+    "pt": "Passo máximo de compressão ds ao longo do curso total (separado do curso completo)."
+  },
+  "diagram.check_fork_domain.tolerance_mm": {
+    "it": "Ampiezza massima accettabile (massimo − minimo) delle bande di luce pneumatico–obliquo e corona–pneumatico.",
+    "en": "Maximum acceptable width (upper − lower) of the clearance bounds for tyre-to-down-tube and crown-to-tyre.",
+    "de": "Maximal zulässige Breite (oberer − unterer Wert) der Schranken für Reifen–Unterrohr und Krone–Reifen.",
+    "es": "Anchura máxima aceptable (superior − inferior) de las bandas de holgura neumático–diagonal y corona–neumático.",
+    "fr": "Largeur maximale acceptable (supérieur − inférieur) de l’encadrement des jeux pneu–diagonal et té–pneu.",
+    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo inferior e coroa–pneu."
+  },
+  "diagram.check_uci-frame.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"252\" y=\"22\">{front_rear}</text></g>\n<path d=\"M244 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><circle cx=\"64\" cy=\"138\" r=\"36\"/><circle cx=\"192\" cy=\"138\" r=\"36\"/><path d=\"M64 138L118 146L98 92L64 138M98 92L170 88L118 146M170 88L192 138\"/><circle cx=\"118\" cy=\"146\" r=\"3.5\" fill=\"#24392d\"/><path d=\"M16 174H236\"/><path d=\"M266 56H342M304 56v36M282 92l-6 44M326 92l6 44\"/><path d=\"M276 164l28-14 28 14v36M276 164v36\"/></g>\n<path data-d=\"bb_height\" d=\"M118 146v28m-4-22 4-6 4 6m-8 16 4 6 4-6\"/>\n<path data-d=\"front_center\" d=\"M118 146v-36M192 138v-28M118 118h74m-6-4 6 4-6 4m-62-8-6 4 6 4\"/>\n<path data-d=\"rear_center\" d=\"M64 138v-28M118 146v-36M64 118h54m-6-4 6 4-6 4m-42-8-6 4 6 4\"/>\n<path data-d=\"overall_length\" d=\"M28 138v64M228 138v64M28 196H228m-7-4 7 4-7 4m-186-8-7 4 7 4\"/>\n<path data-d=\"overall_width\" d=\"M266 44H342M266 38v14M342 38v14\"/>\n<path data-d=\"fork_inside\" d=\"M279 124H329m-6-4 6 4-6 4m-38-8-6 4 6 4\"/>\n<path data-d=\"rear_triangle_inside\" d=\"M276 186H332m-6-4 6 4-6 4m-44-8-6 4 6 4\"/>\n</svg>"
+  },
+  "diagram.check_uci-frame.marks": {
+    "*": "bb_height 0.32778 0.85333;front_center 0.45000 0.27556;rear_center 0.21111 0.27556;overall_length 0.12222 0.88000;overall_width 0.92778 0.24444;fork_inside 0.84444 0.48000;rear_triangle_inside 0.84444 0.88000"
+  },
+  "diagram.check_uci-wheels.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{rear_short}</text><text x=\"132\" y=\"22\">{front_short}</text><text x=\"256\" y=\"22\">{section}</text></g>\n<path d=\"M248 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><circle cx=\"68\" cy=\"118\" r=\"50\"/><circle cx=\"68\" cy=\"118\" r=\"36\"/><circle cx=\"68\" cy=\"118\" r=\"6\"/><path d=\"M68 82v30M68 124v30M32 118h30M74 118h30\" stroke-width=\"1.3\"/><circle cx=\"188\" cy=\"118\" r=\"50\"/><circle cx=\"188\" cy=\"118\" r=\"36\"/><circle cx=\"188\" cy=\"118\" r=\"6\"/><path d=\"M188 82v30M188 124v30M152 118h30M194 118h30\" stroke-width=\"1.3\"/><path d=\"M276 58c0-10 30-10 30 0v32l-15 16-15-16z\"/><ellipse cx=\"304\" cy=\"158\" rx=\"18\" ry=\"8\"/></g>\n<path data-d=\"front_diameter\" d=\"M138 118H238M138 64v108M238 64v108\"/>\n<path data-d=\"rear_diameter\" d=\"M18 118H118M18 64v108M118 64v108\"/>\n<path data-d=\"front_rim_height\" d=\"M188 68v14m-4-9 4-5 4 5M318 58v48m-5-48h10m-10 48h10\"/>\n<path data-d=\"rear_rim_height\" d=\"M68 68v14m-4-9 4-5 4 5\"/>\n<path data-optional=\"1\" data-d=\"front_spoke_count\" d=\"M164 94l18 18M212 94l-18 18M164 142l18-18M212 142l-18-18\"/>\n<path data-optional=\"1\" data-d=\"rear_spoke_count\" d=\"M44 94l18 18M92 94l-18 18M44 142l18-18M92 142l-18-18\"/>\n<path data-optional=\"1\" data-d=\"front_spoke_section_max\" d=\"M286 140h36m-36-5v10m36-10v10\"/>\n<path data-optional=\"1\" data-d=\"rear_spoke_section_max\" d=\"M286 178h36m-36-5v10m36-10v10\"/>\n</svg>"
+  },
+  "diagram.check_uci-wheels.marks": {
+    "*": "front_diameter 0.59444 0.82667;rear_diameter 0.11667 0.82667;front_rim_height 0.92778 0.34667;rear_rim_height 0.18889 0.21333;front_spoke_count 0.52222 0.23111;rear_spoke_count 0.29444 0.67556;front_spoke_section_max 0.76111 0.56889;rear_spoke_section_max 0.88333 0.88000"
+  },
+  "diagram.check_uci-fit.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{saddle}</text><text x=\"188\" y=\"22\">{cockpit}</text><text x=\"128\" y=\"206\">BB</text></g>\n<path d=\"M178 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M138 48V194\" stroke-dasharray=\"5 4\"/><circle cx=\"138\" cy=\"186\" r=\"5\" fill=\"#24392d\"/><path d=\"M36 96c22-10 56-6 78 2c-10 8-30 10-48 8L58 148M48 148h20\"/><path d=\"M214 78h112c10 0 14 10 14 26v48c0 12-8 18-18 18M214 78c-10 0-14 10-14 26v48c0 12 8 18 18 18\"/><path d=\"M216 78l10-28h10l-8 28zM324 78l-10-28h-10l8 28z\"/></g>\n<path data-d=\"saddle_tip_x\" d=\"M114 98v44M114 134h24m-6-4 6 4-6 4m-12-8-6 4 6 4\"/>\n<path data-d=\"saddle_angle\" d=\"M36 90l78 8M36 90h86M94 90a48 48 0 0 1-1 7\"/>\n<path data-d=\"bar_width\" d=\"M200 170v26M340 170v26M200 190H340m-6-4 6 4-6 4m-128-8-6 4 6 4\"/>\n<path data-d=\"hood_inner_gap\" d=\"M236 50v24M304 50v24M236 62h68m-6-4 6 4-6 4m-56-8-6 4 6 4\"/>\n<path data-d=\"lever_angle\" d=\"M324 78V38M324 78l-10-34M324 46a32 32 0 0 0-9 2\"/>\n</svg>"
+  },
+  "diagram.check_uci-fit.marks": {
+    "*": "saddle_tip_x 0.32778 0.72000;saddle_angle 0.18333 0.27556;bar_width 0.75000 0.88000;hood_inner_gap 0.75000 0.46222;lever_angle 0.93333 0.18667"
+  },
+  "diagram.check_uci.idle": {
+    "it": "Le lettere corrispondono alle righe della tabella e ai campi sottostanti; limiti e stato dipendono dall’edizione UCI attiva.",
+    "en": "Letters match the result table rows and inputs below; numerical limits and pass/fail come from the active UCI edition.",
+    "de": "Buchstaben entsprechen den Tabellenzeilen und Eingaben unten; Grenzwerte und Status stammen aus der gewählten UCI-Ausgabe.",
+    "es": "Las letras coinciden con las filas de la tabla y los campos; los límites y el estado proceden de la edición UCI activa.",
+    "fr": "Les lettres correspondent aux lignes du tableau et aux champs ; les limites et statuts viennent de l’édition UCI active.",
+    "pt": "As letras correspondem às linhas da tabela e aos campos; limites e estado vêm da edição UCI ativa."
+  },
+  "diagram.check_uci.bb_height": {
+    "it": "Altezza verticale dal piano del suolo al centro dell’asse del movimento centrale.",
+    "en": "Vertical height from the ground plane to the bottom-bracket spindle centre.",
+    "de": "Vertikale Höhe vom Boden bis zur Mitte der Tretlagerachse.",
+    "es": "Altura vertical desde el plano del suelo hasta el centro del eje de pedalier.",
+    "fr": "Hauteur verticale du plan du sol au centre de l’axe de pédalier.",
+    "pt": "Altura vertical do plano do solo ao centro do eixo pedaleiro."
+  },
+  "diagram.check_uci.front_center": {
+    "it": "Distanza orizzontale dalla verticale del movimento centrale all’asse della ruota anteriore.",
+    "en": "Horizontal distance from the bottom-bracket vertical to the front wheel axle.",
+    "de": "Waagerechter Abstand von der Tretlager-Senkrechten zur Vorderachse.",
+    "es": "Distancia horizontal desde la vertical del pedalier hasta el eje delantero.",
+    "fr": "Distance horizontale de la verticale du pédalier à l’axe de roue avant.",
+    "pt": "Distância horizontal da vertical do pedaleiro ao eixo dianteiro."
+  },
+  "diagram.check_uci.rear_center": {
+    "it": "Distanza orizzontale dalla verticale del movimento centrale all’asse della ruota posteriore.",
+    "en": "Horizontal distance from the bottom-bracket vertical to the rear wheel axle.",
+    "de": "Waagerechter Abstand von der Tretlager-Senkrechten zur Hinterachse.",
+    "es": "Distancia horizontal desde la vertical del pedalier hasta el eje trasero.",
+    "fr": "Distance horizontale de la verticale du pédalier à l’axe de roue arrière.",
+    "pt": "Distância horizontal da vertical do pedaleiro ao eixo traseiro."
+  },
+  "diagram.check_uci.overall_length": {
+    "it": "Ingombro orizzontale complessivo della bici tra i bordi esterni delle due ruote.",
+    "en": "Overall horizontal length of the bicycle between the outer edges of both tyres.",
+    "de": "Gesamtlänge des Fahrrads zwischen den Außenkanten beider Reifen.",
+    "es": "Longitud horizontal total de la bicicleta entre los bordes exteriores de ambas ruedas.",
+    "fr": "Longueur horizontale totale du vélo entre les bords extérieurs des deux pneus.",
+    "pt": "Comprimento horizontal total da bicicleta entre os bordos exteriores dos pneus."
+  },
+  "diagram.check_uci.overall_width": {
+    "it": "Massima larghezza trasversale complessiva della bicicletta completa.",
+    "en": "Maximum overall transverse width of the complete bicycle.",
+    "de": "Maximale Gesamtbreite des vollständigen Fahrrads.",
+    "es": "Anchura transversal máxima total de la bicicleta completa.",
+    "fr": "Largeur transversale maximale totale du vélo complet.",
+    "pt": "Largura transversal máxima total da bicicleta completa."
+  },
+  "diagram.check_uci.fork_inside": {
+    "it": "Massima luce interna trasversale fra gli steli della forcella.",
+    "en": "Maximum internal width between the fork blades.",
+    "de": "Maximaler lichter Innenabstand zwischen den Gabelscheiden.",
+    "es": "Distancia interna máxima entre las barras de la horquilla.",
+    "fr": "Largeur interne maximale entre les fourreaux de la fourche.",
+    "pt": "Distância interna máxima entre as pernas da forqueta."
+  },
+  "diagram.check_uci.rear_triangle_inside": {
+    "it": "Massima luce interna trasversale fra i foderi del carro posteriore.",
+    "en": "Maximum internal width between the stays of the rear triangle.",
+    "de": "Maximaler lichter Innenabstand im Hinterbau.",
+    "es": "Distancia interna máxima entre los tubos del triángulo trasero.",
+    "fr": "Largeur interne maximale entre les haubans ou bases du triangle arrière.",
+    "pt": "Distância interna máxima no triângulo traseiro."
+  },
+  "diagram.check_uci.front_diameter": {
+    "it": "Diametro esterno complessivo della ruota anteriore con pneumatico gonfio.",
+    "en": "Overall outer diameter of the front wheel including inflated tyre.",
+    "de": "Gesamtaußendurchmesser des Vorderrads inklusive Reifen.",
+    "es": "Diámetro exterior total de la rueda delantera con neumático.",
+    "fr": "Diamètre extérieur total de la roue avant pneu monté.",
+    "pt": "Diâmetro exterior total da roda dianteira com pneu."
+  },
+  "diagram.check_uci.rear_diameter": {
+    "it": "Diametro esterno complessivo della ruota posteriore con pneumatico gonfio.",
+    "en": "Overall outer diameter of the rear wheel including inflated tyre.",
+    "de": "Gesamtaußendurchmesser des Hinterrads inklusive Reifen.",
+    "es": "Diámetro exterior total de la rueda trasera con neumático.",
+    "fr": "Diamètre extérieur total de la roue arrière pneu monté.",
+    "pt": "Diâmetro exterior total da roda traseira com pneu."
+  },
+  "diagram.check_uci.front_rim_height": {
+    "it": "Altezza radiale esterna del profilo del cerchio anteriore (senza pneumatico).",
+    "en": "Radial profile height of the front rim (excluding tyre).",
+    "de": "Radiale Profilhöhe der Vorderfelge (ohne Reifen).",
+    "es": "Altura radial exterior del perfil de la llanta delantera.",
+    "fr": "Hauteur radiale externe du profil de jante avant.",
+    "pt": "Altura radial exterior do perfil do aro dianteiro."
+  },
+  "diagram.check_uci.rear_rim_height": {
+    "it": "Altezza radiale esterna del profilo del cerchio posteriore (senza pneumatico).",
+    "en": "Radial profile height of the rear rim (excluding tyre).",
+    "de": "Radiale Profilhöhe der Hinterfelge (ohne Reifen).",
+    "es": "Altura radial exterior del perfil de la llanta trasera.",
+    "fr": "Hauteur radiale externe du profil de jante arrière.",
+    "pt": "Altura radial exterior do perfil do aro traseiro."
+  },
+  "diagram.check_uci.front_spoke_count": {
+    "it": "Numero totale di raggi montati sulla ruota anteriore.",
+    "en": "Total number of spokes laced into the front wheel.",
+    "de": "Gesamtanzahl der Speichen im Vorderrad.",
+    "es": "Número total de radios de la rueda delantera.",
+    "fr": "Nombre total de rayons de la roue avant.",
+    "pt": "Número total de raios da roda dianteira."
+  },
+  "diagram.check_uci.rear_spoke_count": {
+    "it": "Numero totale di raggi montati sulla ruota posteriore.",
+    "en": "Total number of spokes laced into the rear wheel.",
+    "de": "Gesamtanzahl der Speichen im Hinterrad.",
+    "es": "Número total de radios de la rueda trasera.",
+    "fr": "Nombre total de rayons de la roue arrière.",
+    "pt": "Número total de raios da roda traseira."
+  },
+  "diagram.check_uci.front_spoke_section_max": {
+    "it": "Dimensione massima della sezione trasversale del raggio anteriore più largo.",
+    "en": "Largest cross-sectional dimension of the widest front spoke.",
+    "de": "Größte Querschnittsabmessung der breitesten Vorderspeiche.",
+    "es": "Mayor dimensión de la sección transversal del radio delantero más ancho.",
+    "fr": "Plus grande dimension de section du rayon avant le plus large.",
+    "pt": "Maior dimensão da secção transversal do raio dianteiro mais largo."
+  },
+  "diagram.check_uci.rear_spoke_section_max": {
+    "it": "Dimensione massima della sezione trasversale del raggio posteriore più largo.",
+    "en": "Largest cross-sectional dimension of the widest rear spoke.",
+    "de": "Größte Querschnittsabmessung der breitesten Hinterspeiche.",
+    "es": "Mayor dimensión de la sección transversal del radio trasero más ancho.",
+    "fr": "Plus grande dimension de section du rayon arrière le plus large.",
+    "pt": "Maior dimensão da secção transversal do raio traseiro mais largo."
+  },
+  "diagram.check_uci.saddle_tip_x": {
+    "it": "Posizione orizzontale della punta sella rispetto alla verticale del MC (+ verso l’anteriore).",
+    "en": "Horizontal position of the saddle nose relative to the BB vertical (+ forward).",
+    "de": "Waagerechte Position der Sattelspitze zur Tretlager-Senkrechten (+ nach vorn).",
+    "es": "Posición horizontal de la punta del sillín respecto a la vertical del pedalier (+ delante).",
+    "fr": "Position horizontale du bec de selle par rapport à la verticale du boîtier (+ vers l’avant).",
+    "pt": "Posição horizontal da ponta do selim face à vertical do pedaleiro (+ para a frente)."
+  },
+  "diagram.check_uci.saddle_angle": {
+    "it": "Inclinazione rispetto all’orizzontale del piano passante per i punti alti anteriore e posteriore della sella.",
+    "en": "Angle to horizontal of the plane across the high points of the saddle.",
+    "de": "Neigung der Ebene über die Hochpunkte des Sattels zur Waagerechten.",
+    "es": "Inclinación respecto a la horizontal del plano entre los puntos altos del sillín.",
+    "fr": "Inclinaison par rapport à l’horizontale du plan passant par les points hauts de la selle.",
+    "pt": "Inclinação face à horizontal do plano pelos pontos altos do selim."
+  },
+  "diagram.check_uci.bar_width": {
+    "it": "Larghezza esterna totale del manubrio misurata da esterno a esterno.",
+    "en": "Overall outside-to-outside handlebar width.",
+    "de": "Gesamt-Außenbreite des Lenkers von außen nach außen.",
+    "es": "Anchura exterior total del manillar medida de fuera a fuera.",
+    "fr": "Largeur extérieure totale du cintre mesurée d’extérieur à extérieur.",
+    "pt": "Largura exterior total do guiador medida de fora a fora."
+  },
+  "diagram.check_uci.hood_inner_gap": {
+    "it": "Distanza interna netta fra le estremità dei comandi freno/cambio.",
+    "en": "Clear inner distance between the brake/shift hood tips.",
+    "de": "Lichter Innenabstand zwischen den Enden der Brems-/Schaltgriffe.",
+    "es": "Distancia interna libre entre los extremos de las manetas de freno.",
+    "fr": "Distance interne libre entre les extrémités des cocottes de frein.",
+    "pt": "Distância interna livre entre as extremidades das manetes de travão."
+  },
+  "diagram.check_uci.lever_angle": {
+    "it": "Massima inclinazione assoluta verso l’interno o l’esterno delle leve freno rispetto alla verticale.",
+    "en": "Maximum absolute inward or outward tilt angle of the brake levers from vertical.",
+    "de": "Maximaler Betrag der Einwärts- oder Auswärtsneigung der Bremshebel zur Senkrechten.",
+    "es": "Inclinación absoluta máxima hacia dentro o fuera de las manetas respecto a la vertical.",
+    "fr": "Inclinaison absolue maximale des leviers de frein par rapport à la verticale.",
+    "pt": "Inclinação absoluta máxima das manetes de travão face à vertical."
+  },
+  "diagram.check_inspection.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"256\" y=\"22\">{symmetry}</text><text x=\"12\" y=\"212\">M − P · ±Tol</text><text x=\"274\" y=\"212\">Y = 0</text></g>\n<path d=\"M246 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><path d=\"M34 150L128 164L104 72L34 150M104 72L204 64L128 164\"/><path d=\"M198 48L216 98\" stroke-width=\"4\"/><circle cx=\"128\" cy=\"164\" r=\"4\" fill=\"#24392d\"/><circle cx=\"34\" cy=\"150\" r=\"3.5\" fill=\"#24392d\"/><path d=\"M304 42V188\" stroke-dasharray=\"5 4\"/><path d=\"M304 54l-36 104M304 54l36 104\"/><path d=\"M268 144v26M340 144v26\" stroke-width=\"3.5\"/></g>\n<path data-d=\"head_angle\" d=\"M174 98h58M216 98l-14-38M194 98a22 22 0 0 1 11-19\"/>\n<path data-d=\"seat_angle\" d=\"M84 164h44M128 164L104 72M102 164a26 26 0 0 1 18-24\"/>\n<path data-d=\"reach\" d=\"M128 164V44M204 64V44M128 48h76m-6-4 6 4-6 4m-64-8-6 4 6 4\"/>\n<path data-d=\"stack\" d=\"M128 164h46M204 64h-30M168 164V64m-4 6 4-6 4 6m-8 88 4 6 4-6\"/>\n<path data-d=\"chainstay\" d=\"M34 150l94 14M32 164l94 14m-7-5 7 5-8 3m-79-14-7-1 6-6\"/>\n<path data-d=\"bb_drop\" d=\"M34 150H18M128 164H18M24 142v30\"/>\n<path data-d=\"rear_left\" d=\"M304 128H268m6-4-6 4 6 4\"/>\n<path data-d=\"rear_right\" d=\"M304 128H340m-6-4 6 4-6 4\"/>\n</svg>"
+  },
+  "diagram.check_inspection.marks": {
+    "*": "head_angle 0.63333 0.56000;seat_angle 0.24444 0.52444;reach 0.46111 0.11556;stack 0.46111 0.51556;chainstay 0.22778 0.81778;bb_drop 0.07222 0.50667;rear_left 0.75556 0.44444;rear_right 0.93333 0.44444"
+  },
+  "diagram.check_inspection.idle": {
+    "it": "Origine nel MC (+X avanti, +Z in alto). Scarto Misurato − Progetto confrontato con la tolleranza simmetrica ±Tol. Scegli una lettera.",
+    "en": "Origin at BB (+X forward, +Z up). Signed deviation Measured − Design checked against symmetric ±Tol. Pick a letter.",
+    "de": "Ursprung im Tretlager (+X vorn, +Z oben). Abweichung Gemessen − Konstruktion gegen symmetrische ±Tol. Buchstaben wählen.",
+    "es": "Origen en pedalier (+X delante, +Z arriba). Desviación Medido − Diseño comparada con ±Tol simétrica. Elige una letra.",
+    "fr": "Origine au boîtier (+X avant, +Z haut). Écart Mesuré − Conception comparé à ±Tol symétrique. Choisissez une lettre.",
+    "pt": "Origem no pedaleiro (+X frente, +Z cima). Desvio Medido − Projeto comparado com ±Tol simétrica. Escolha uma letra."
+  },
+  "diagram.check_inspection.note_tolerance": {
+    "it": "Tolleranza simmetrica ±Tol: la misura è entro i limiti quando |Misurato − Progetto| <= Tol.",
+    "en": "Symmetric ±Tol acceptance band: the reading passes when |Measured − Design| <= Tol.",
+    "de": "Symmetrisches Toleranzband ±Tol: bestanden bei |Gemessen − Konstruktion| <= Tol.",
+    "es": "Banda de tolerancia simétrica ±Tol: pasa cuando |Medido − Diseño| <= Tol.",
+    "fr": "Tolérance symétrique ±Tol : conforme lorsque |Mesuré − Conception| <= Tol.",
+    "pt": "Tolerância simétrica ±Tol: passa quando |Medido − Projeto| <= Tol."
+  },
+  "diagram.check_inspection.note_earlier": {
+    "it": "Revisione precedente: questa quota non era presente nel rilievo salvato e resta bloccata.",
+    "en": "Earlier revision: this reading was not recorded in the saved revision and stays locked.",
+    "de": "Frühere Revision: Dieser Messwert fehlt in der gespeicherten Messung und bleibt gesperrt.",
+    "es": "Revisión anterior: esta lectura no figuraba en el registro guardado y permanece bloqueada.",
+    "fr": "Révision antérieure : cette mesure ne figurait pas dans le relevé enregistré et reste verrouillée.",
+    "pt": "Revisão anterior: esta leitura não constava no registo guardado e permanece bloqueada."
+  },
+  "diagram.check_inspection.head_angle": {
+    "it": "Angolo dell’asse del tubo sterzo rispetto all’orizzontale del telaio; Scarto = Misurato − Progetto.",
+    "en": "Steering-axis angle to frame horizontal; Deviation = Measured − Design.",
+    "de": "Winkel der Lenkachse zur Rahmenwaagerechten; Abweichung = Gemessen − Konstruktion.",
+    "es": "Ángulo del eje de dirección respecto a la horizontal del cuadro; Desviación = Medido − Diseño.",
+    "fr": "Angle de l’axe de direction par rapport à l’horizontale du cadre ; Écart = Mesuré − Conception.",
+    "pt": "Ângulo do eixo de direção face à horizontal do quadro; Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.seat_angle": {
+    "it": "Angolo sulla corda centro MC–sommità piantone rispetto all’orizzontale; Scarto = Misurato − Progetto.",
+    "en": "Angle of the BB-to-seat-top chord to frame horizontal; Deviation = Measured − Design.",
+    "de": "Winkel der Sehne Tretlager–Sitzrohroberkante zur Waagerechten; Abweichung = Gemessen − Konstruktion.",
+    "es": "Ángulo de la cuerda pedalier–extremo del tubo de sillín; Desviación = Medido − Diseño.",
+    "fr": "Angle de la corde boîtier–sommet du tube de selle ; Écart = Mesuré − Conception.",
+    "pt": "Ângulo da corda pedaleiro–topo do tubo do selim; Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.reach": {
+    "it": "Distanza orizzontale X dal centro del MC alla sommità del tubo sterzo; Scarto = Misurato − Progetto.",
+    "en": "Horizontal X distance from BB centre to head-tube top; Deviation = Measured − Design.",
+    "de": "Waagerechter X-Abstand vom Tretlager zur Steuerrohroberkante; Abweichung = Gemessen − Konstruktion.",
+    "es": "Distancia horizontal X del pedalier al extremo superior de la pipa; Desviación = Medido − Diseño.",
+    "fr": "Distance horizontale X du boîtier au sommet de la douille ; Écart = Mesuré − Conception.",
+    "pt": "Distância horizontal X do pedaleiro ao topo da testa; Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.stack": {
+    "it": "Distanza verticale Z dal centro del MC alla sommità del tubo sterzo; Scarto = Misurato − Progetto.",
+    "en": "Vertical Z distance from BB centre to head-tube top; Deviation = Measured − Design.",
+    "de": "Vertikaler Z-Abstand vom Tretlager zur Steuerrohroberkante; Abweichung = Gemessen − Konstruktion.",
+    "es": "Distancia vertical Z del pedalier al extremo superior de la pipa; Desviación = Medido − Diseño.",
+    "fr": "Distance verticale Z du boîtier au sommet de la douille ; Écart = Mesuré − Conception.",
+    "pt": "Distância vertical Z do pedaleiro ao topo da testa; Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.chainstay": {
+    "it": "Distanza diretta centro–centro dal movimento centrale all’asse posteriore; Scarto = Misurato − Progetto.",
+    "en": "Direct centre-to-centre distance from BB to rear axle; Deviation = Measured − Design.",
+    "de": "Direkter Achsabstand von Tretlager zu Hinterachse; Abweichung = Gemessen − Konstruktion.",
+    "es": "Distancia directa centro a centro del pedalier al eje trasero; Desviación = Medido − Diseño.",
+    "fr": "Distance directe centre à centre du boîtier à l’axe arrière ; Écart = Mesuré − Conception.",
+    "pt": "Distância direta centro a centro do pedaleiro ao eixo traseiro; Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.bb_drop": {
+    "it": "Differenza verticale Z (asse posteriore − centro MC); Scarto = Misurato − Progetto.",
+    "en": "Vertical Z difference (rear axle − BB centre); Deviation = Measured − Design.",
+    "de": "Vertikale Z-Differenz (Hinterachse − Tretlager); Abweichung = Gemessen − Konstruktion.",
+    "es": "Diferencia vertical Z (eje trasero − pedalier); Desviación = Medido − Diseño.",
+    "fr": "Différence verticale Z (axe arrière − boîtier) ; Écart = Mesuré − Conception.",
+    "pt": "Diferença vertical Z (eixo traseiro − pedaleiro); Desvio = Medido − Projeto."
+  },
+  "diagram.check_inspection.rear_left": {
+    "it": "Distanza indipendente dal piano mediano Y = 0 alla faccia interna del forcellino sinistro (valore nominale di progetto = OLD / 2).",
+    "en": "Independent distance from the frame centre plane Y = 0 to the left dropout inner face (nominal design value = OLD / 2).",
+    "de": "Unabhängiger Abstand von der Mittelebene Y = 0 zur Innenfläche des linken Ausfallendes (Sollwert = OLD / 2).",
+    "es": "Distancia independiente desde el plano medio Y = 0 a la cara interna de la puntera izquierda (valor nominal = OLD / 2).",
+    "fr": "Distance indépendante du plan médian Y = 0 à la face interne de la patte gauche (valeur nominale = OLD / 2).",
+    "pt": "Distância independente do plano médio Y = 0 à face interna da ponteira esquerda (valor nominal = OLD / 2)."
+  },
+  "diagram.check_inspection.rear_right": {
+    "it": "Distanza indipendente dal piano mediano Y = 0 alla faccia interna del forcellino destro (valore nominale di progetto = OLD / 2).",
+    "en": "Independent distance from the frame centre plane Y = 0 to the right dropout inner face (nominal design value = OLD / 2).",
+    "de": "Unabhängiger Abstand von der Mittelebene Y = 0 zur Innenfläche des rechten Ausfallendes (Sollwert = OLD / 2).",
+    "es": "Distancia independiente desde el plano medio Y = 0 a la cara interna de la puntera derecha (valor nominal = OLD / 2).",
+    "fr": "Distance indépendante du plan médian Y = 0 à la face interne de la patte droite (valeur nominale = OLD / 2).",
+    "pt": "Distância independente do plano médio Y = 0 à face interna da ponteira direita (valor nominal = OLD / 2)."
+  }
+}

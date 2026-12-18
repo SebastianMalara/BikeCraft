@@ -74,6 +74,7 @@ const AXES: [(&str, &str, &str); 3] =
 
 fn mass(ctx: &Ctx) -> Form {
     let mut form = window();
+    form.diagram = Some("check_mass");
     let report = &ctx.scene()["mass_properties"];
     if report.is_null() {
         form.push(button(ctx, "enable", "mass.enable"));
@@ -171,9 +172,11 @@ fn mass(ctx: &Ctx) -> Form {
         choices(ctx, &[("measured", "mass.basis.measured"), ("declared", "mass.basis.declared"), ("calculated", "mass.basis.calculated")]),
         record["basis"].as_str().unwrap_or("declared"),
     ));
-    for (key, label) in [("mass_g", "mass.mass"), ("mass_uncertainty_g", "mass.massUncertainty"), ("quantity", "mass.quantity")] {
+    for (key, label, letter) in
+        [("mass_g", "mass.mass", 'A'), ("mass_uncertainty_g", "mass.massUncertainty", 'B'), ("quantity", "mass.quantity", 'I')]
+    {
         if key != "quantity" || is_load {
-            form.push(ctx.num(key, label, Unit::Plain, record[key].as_f64().or((key == "quantity").then_some(1.))));
+            form.push(ctx.num(key, label, Unit::Plain, record[key].as_f64().or((key == "quantity").then_some(1.))).letter(letter));
         }
     }
     form.push(text_input(ctx, "source", "mass.source", &record["source"]));
@@ -193,22 +196,22 @@ fn mass(ctx: &Ctx) -> Form {
         ),
         record["center_basis"].as_str().unwrap_or(""),
     ));
-    for (i, (key, center, uncertainty)) in AXES.into_iter().enumerate() {
-        form.push(ctx.num(&format!("center_{key}"), center, Unit::Mm, record["center_mm"][i].as_f64()));
-        form.push(ctx.num(&format!("uncertainty_{key}"), uncertainty, Unit::Mm, record["center_uncertainty_mm"][i].as_f64()));
+    for (i, ((key, center, uncertainty), (cl, ul))) in AXES.into_iter().zip([('C', 'D'), ('E', 'F'), ('G', 'H')]).enumerate() {
+        form.push(ctx.num(&format!("center_{key}"), center, Unit::Mm, record["center_mm"][i].as_f64()).letter(cl));
+        form.push(ctx.num(&format!("uncertainty_{key}"), uncertainty, Unit::Mm, record["center_uncertainty_mm"][i].as_f64()).letter(ul));
     }
     form.push(text_input(ctx, "center_source", "mass.centerSource", &record["center_source"]));
     form.heading(&ctx.t("mass.materialDetails"));
     let material = &record["material"];
     form.push(ctx.check("qualified", "mass.qualify", record["volume_basis"] == "qualified_physical"));
-    for (key, label) in [("volume_mm3", "mass.volume"), ("volume_uncertainty_mm3", "mass.volumeUncertainty")] {
-        form.push(ctx.num(key, label, Unit::Plain, record[key].as_f64()));
+    for (key, label, letter) in [("volume_mm3", "mass.volume", 'J'), ("volume_uncertainty_mm3", "mass.volumeUncertainty", 'K')] {
+        form.push(ctx.num(key, label, Unit::Plain, record[key].as_f64()).letter(letter));
     }
     form.push(text_input(ctx, "volume_source", "mass.volumeSource", &record["volume_source"]));
     form.push(text_input(ctx, "material_name", "mass.material", &material["name"]));
     form.push(text_input(ctx, "material_source", "mass.densitySource", &material["source"]));
-    for (key, label) in [("density_g_cm3", "mass.density"), ("density_uncertainty_g_cm3", "mass.densityUncertainty")] {
-        form.push(ctx.num(key, label, Unit::Plain, material[key].as_f64()));
+    for (key, label, letter) in [("density_g_cm3", "mass.density", 'L'), ("density_uncertainty_g_cm3", "mass.densityUncertainty", 'M')] {
+        form.push(ctx.num(key, label, Unit::Plain, material[key].as_f64()).letter(letter));
     }
     if selected != "new" && is_load {
         form.push(button(ctx, "remove", "mass.remove"));
@@ -357,11 +360,11 @@ fn support_value<'a>(uncertainty: &'a Value, key: &str, index: Option<usize>) ->
 }
 
 fn tolerances(ctx: &Ctx) -> Form {
-    let mut form = Form::default();
+    let mut form = Form { diagram: Some("check_tolerances"), ..Form::default() };
     let support = &ctx.scene()["mass_properties"]["ground_support"];
     let uncertainty = &ctx.app.doc().document["mass_properties"]["ground_uncertainty"];
-    for (field, label, key, index) in SUPPORT {
-        form.push(ctx.num(field, label, Unit::Mm, support_value(uncertainty, key, index).as_f64()));
+    for (letter, (field, label, key, index)) in ('A'..='F').zip(SUPPORT) {
+        form.push(ctx.num(field, label, Unit::Mm, support_value(uncertainty, key, index).as_f64()).letter(letter));
     }
     form.push(text_input(ctx, "source", "massSupport.source", &uncertainty["source"]));
     form.push(button(ctx, "remove", "massSupport.remove").enabled(uncertainty.is_object()));
@@ -404,8 +407,9 @@ fn clear_tolerances(app: &mut BikeCraftApp, _: &str) -> Outcome {
     mass_edit(app, json!({"ground_uncertainty":null}))
 }
 
-fn study_num(ctx: &Ctx, form: &mut Form, args: &Value, key: &str, label: &str, unit: Unit, default: Option<f64>) {
-    form.push(ctx.num(key, label, unit, args[key].as_f64().or(default)));
+#[allow(clippy::too_many_arguments)]
+fn study_num(ctx: &Ctx, form: &mut Form, args: &Value, key: &str, label: &str, unit: Unit, default: Option<f64>, letter: char) {
+    form.push(ctx.num(key, label, unit, args[key].as_f64().or(default)).letter(letter));
 }
 
 fn clearance_rows(ctx: &Ctx, results: &Value) -> Vec<Vec<String>> {
@@ -446,6 +450,11 @@ fn clearances(ctx: &Ctx, form: &mut Form, name: &str, data: &Value) {
 fn steering(ctx: &Ctx) -> Form {
     let mut form = window();
     let mode = ctx.sel("analysis", "toe");
+    form.diagram = Some(match mode.as_str() {
+        "front" => "check_steering-front",
+        "mounted" => "check_steering-mounted",
+        _ => "check_steering-toe",
+    });
     let args = setting(ctx, &format!("steering_{mode}"));
     form.push(
         ctx.choice(
@@ -456,23 +465,30 @@ fn steering(ctx: &Ctx) -> Form {
         )
         .behaviour(Behaviour::Selector),
     );
-    study_num(ctx, &mut form, &args, "angle_deg", "steering.angle", Unit::Deg, Some(0.));
-    study_num(ctx, &mut form, &args, "step_deg", "steering.step", Unit::Deg, Some(5.));
+    study_num(ctx, &mut form, &args, "angle_deg", "steering.angle", Unit::Deg, Some(0.), 'A');
+    study_num(ctx, &mut form, &args, "step_deg", "steering.step", Unit::Deg, Some(5.), 'B');
     if mode == "mounted" {
         for side in ["left", "right"] {
+            let primary = side == "left";
             form.heading(&ctx.t(&format!("steering.mounted.{side}")));
             let model = &args["mounted_clearance"][side];
-            form.push(ctx.num(&format!("{side}:hand"), "steering.handRadius", Unit::Mm, model["hand_radius_mm"].as_f64()));
+            let mut f = ctx.num(&format!("{side}:hand"), "steering.handRadius", Unit::Mm, model["hand_radius_mm"].as_f64());
+            f.letter = primary.then_some('C');
+            form.push(f);
             let lever = &model["lever"];
             form.push(ctx.check(&format!("{side}:lever"), "steering.includeLever", lever.is_object()));
-            form.push(ctx.num(&format!("{side}:radius"), "steering.leverRadius", Unit::Mm, lever["radius_mm"].as_f64()));
+            let mut f = ctx.num(&format!("{side}:radius"), "steering.leverRadius", Unit::Mm, lever["radius_mm"].as_f64());
+            f.letter = primary.then_some('D');
+            form.push(f);
             for (end, labels) in [
                 ("start", ["steering.startX", "steering.startY", "steering.startZ"]),
                 ("end", ["steering.endX", "steering.endY", "steering.endZ"]),
             ] {
-                for (i, label) in labels.into_iter().enumerate() {
+                for (i, (label, letter)) in labels.into_iter().zip(['E', 'F', 'G']).enumerate() {
                     let v = lever[format!("{end}_offset_mm")][i].as_f64();
-                    form.push(ctx.num(&format!("{side}:{end}{i}"), label, Unit::Mm, v));
+                    let mut f = ctx.num(&format!("{side}:{end}{i}"), label, Unit::Mm, v);
+                    f.letter = (primary && end == "start").then_some(letter);
+                    form.push(f);
                 }
             }
         }
@@ -488,7 +504,13 @@ fn steering(ctx: &Ctx) -> Form {
         Ok(result) => {
             let rows = steering_pairs(&result);
             if rows.as_object().is_some_and(Map::is_empty) && mode == "toe" {
-                form.notes.push(ctx.t("steering.noShoes"));
+                let (action, label, hint_key, fallback) = if ctx.app.doc().document["drivetrain"].is_null() {
+                    ("open_drivetrain", "lean.drivetrain", "diagram.check_steering.no_drive_cta", "rider.shoesSetup")
+                } else {
+                    ("open_shoes", "steering.configureShoes", "diagram.check_steering.no_shoes_cta", "steering.noShoes")
+                };
+                let hint = if ctx.lang.has(hint_key) { ctx.t(hint_key) } else { ctx.t(fallback) };
+                form.push(button(ctx, action, label).hint(hint));
             }
             clearances(ctx, &mut form, "pose_results", rows);
             clearances(ctx, &mut form, "sweep_results", steering_pairs(&result["sweep"]));
@@ -504,21 +526,28 @@ fn steering_pairs(result: &Value) -> &Value {
 
 fn lean(ctx: &Ctx) -> Form {
     let mut form = window();
+    form.diagram = Some("check_lean");
     let args = setting(ctx, "lean");
     let args = if args.is_null() { json!({"side":"right","phase":"lowest","angle_deg":0}) } else { args };
-    form.push(ctx.choice(
-        "side",
-        "lean.side",
-        choices(ctx, &[("left", "lean.left"), ("right", "lean.right")]),
-        args["side"].as_str().unwrap_or("right"),
-    ));
-    form.push(ctx.choice(
-        "phase",
-        "lean.phase",
-        choices(ctx, &[("lowest", "lean.lowest"), ("current", "lean.current")]),
-        args["phase"].as_str().unwrap_or("lowest"),
-    ));
-    study_num(ctx, &mut form, &args, "angle_deg", "lean.angle", Unit::Deg, Some(0.));
+    form.push(
+        ctx.choice(
+            "side",
+            "lean.side",
+            choices(ctx, &[("left", "lean.left"), ("right", "lean.right")]),
+            args["side"].as_str().unwrap_or("right"),
+        )
+        .letter('A'),
+    );
+    form.push(
+        ctx.choice(
+            "phase",
+            "lean.phase",
+            choices(ctx, &[("lowest", "lean.lowest"), ("current", "lean.current")]),
+            args["phase"].as_str().unwrap_or("lowest"),
+        )
+        .letter('B'),
+    );
+    study_num(ctx, &mut form, &args, "angle_deg", "lean.angle", Unit::Deg, Some(0.), 'C');
     form.push(button(ctx, "pose", "p4.calculatePose"));
     match cached(ctx, "lean", "project.lean", args) {
         Ok(result) => {
@@ -542,8 +571,8 @@ fn lean(ctx: &Ctx) -> Form {
                     .push(ctx.lang.f("lean.first", &[("part", &localized(ctx, "lean.", part)), ("angle", &ctx.lang.number(angle, 1))]));
             } else if result["has_drivetrain"] == true {
                 form.notes.push(ctx.lang.f("lean.noContact", &[("limit", &display(ctx, &result["limit_deg"], ""))]));
-            } else {
-                form.notes.push(ctx.t("lean.missing"));
+            } else if result["has_drivetrain"] == false {
+                form.push(button(ctx, "open_drivetrain", "lean.drivetrain").hint(ctx.t("lean.missing")));
             }
         }
         Err(e) => form.notes.push(e),
@@ -568,6 +597,7 @@ fn fork(ctx: &Ctx) -> Form {
     let mut form = window();
     let mode = ctx.sel("domain", "travel");
     let domain = mode == "domain";
+    form.diagram = Some(if domain { "check_fork_domain" } else { "check_fork_travel" });
     let args = setting(ctx, &format!("fork_{mode}"));
     form.push(
         ctx.choice(
@@ -579,8 +609,8 @@ fn fork(ctx: &Ctx) -> Form {
         .behaviour(Behaviour::Selector),
     );
     let fields = if domain { FORK_DOMAIN.as_slice() } else { FORK_DEFAULT.as_slice() };
-    for &(key, label, unit, default) in fields {
-        study_num(ctx, &mut form, &args, key, label, unit, Some(default));
+    for (letter, &(key, label, unit, default)) in ('A'..='Z').zip(fields) {
+        study_num(ctx, &mut form, &args, key, label, unit, Some(default), letter);
     }
     form.push(button(ctx, "run", if domain { "forkDomain.run" } else { "fork-travel.run" }));
     if args.is_null() && (domain || ctx.scene()["front_end"]["suspension"].is_null()) {
@@ -611,6 +641,7 @@ const UCI: [(&str, &str); 2] = [("uci-road-mass-2026-02", "uci.february"), ("uci
 
 fn uci(ctx: &Ctx) -> Form {
     let mut form = window();
+    form.diagram = Some("check_uci");
     let profile = ctx.sel("profile", UCI[0].0);
     let args = setting(ctx, &profile);
     form.push(ctx.choice("profile", "uci.profile", choices(ctx, &UCI), &profile).behaviour(Behaviour::Selector));
@@ -646,17 +677,24 @@ fn uci(ctx: &Ctx) -> Form {
                     ]
                 })
                 .collect();
-            form.push(table(ctx, "rules", &["uci.rules", "p4.status", "p4.current", "p4.range", "mass.basis", "p4.article"], rows));
-            for group in ["frame", "wheels", "fit"] {
+            form.push(table(
+                ctx,
+                "rules",
+                &["uci.rules", "p4.status", "p4.current", "p4.range", "frameEvidence.basis", "p4.article"],
+                rows,
+            ));
+            for (group, base) in [("frame", b'A'), ("wheels", b'H'), ("fit", b'P')] {
                 form.heading(&ctx.t(&format!("uci.group.{group}")));
-                for row in entries.clone().filter(|row| row["group"] == group) {
+                for (i, row) in entries.clone().filter(|row| row["group"] == group).enumerate() {
                     let id = row["id"].as_str().unwrap_or_default();
                     let unit = match row["unit"].as_str() {
                         Some("deg") => Unit::Deg,
                         Some("mm") => Unit::Mm,
                         _ => Unit::Plain,
                     };
-                    form.push(ctx.num(id, &format!("uci.field.{id}"), unit, args["measurements"][id].as_f64()));
+                    form.push(
+                        ctx.num(id, &format!("uci.field.{id}"), unit, args["measurements"][id].as_f64()).letter((base + i as u8) as char),
+                    );
                 }
             }
             form.notes.push(ctx.t("uci.intro"));
@@ -667,6 +705,14 @@ fn uci(ctx: &Ctx) -> Form {
 }
 
 fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if action == "open_shoes" {
+        app.open_command("shoes");
+        return Ok(None);
+    }
+    if action == "open_drivetrain" {
+        app.open_command(crate::app::DRIVE_CONFIG);
+        return Ok(None);
+    }
     let ctx = context(app);
     let cmd = app.panel().expect("active form").cmd;
     let form = app.form().expect("registered form");

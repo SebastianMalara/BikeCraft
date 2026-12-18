@@ -12,8 +12,11 @@ use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
 pub(super) mod add_tube;
+mod checks;
 mod slider;
 mod solve_modes;
+
+pub(super) use checks::{show_form as show_check, stacked_table};
 
 const CHIP_ROW: f32 = 28.0;
 /// Below this panel width the letters leave the drawing for the chip row.
@@ -681,6 +684,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (id, width) = (spec.id, ui.available_width());
     if matches!(id, "slider_fit" | "slider_shell") {
         return slider::show(ui, options, lang, spec, slots);
+    }
+    if id.starts_with("check_") {
+        return checks::show(ui, options, lang, spec, slots);
     }
     let driving = id == "solve_modes";
     let handlebar = id.starts_with("handlebar-");

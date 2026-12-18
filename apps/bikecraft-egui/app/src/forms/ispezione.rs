@@ -69,7 +69,7 @@ fn design_now(ctx: &Ctx) -> Value {
 }
 
 pub fn build(ctx: &Ctx) -> Form {
-    let mut form = Form { window: true, ..Form::default() };
+    let mut form = Form { window: true, diagram: Some("check_inspection"), ..Form::default() };
     let document = &ctx.app.doc().document;
     let records = records(document);
     let fresh = next_id(&records);
@@ -127,7 +127,7 @@ pub fn build(ctx: &Ctx) -> Form {
     let text = |key: &str| record.and_then(|r| r[key].as_str()).unwrap_or_default().to_string();
     form.push(Field::new("measured_on", ctx.t("inspection.date"), Kind::Text, text("measured_on")));
     form.push(Field::new("note", ctx.t("inspection.note"), Kind::Text, text("note")));
-    for (id, unit, default) in READINGS {
+    for (letter, (id, unit, default)) in ('A'..='H').zip(READINGS) {
         let stored = reading(record, id);
         // An earlier revision's design value for a reading it lacks is unknown.
         let open = !earlier || stored.is_some();
@@ -136,7 +136,7 @@ pub fn build(ctx: &Ctx) -> Form {
         };
         let num = |key: String, label: String, v: String| Field::new(key, label, Kind::Number { unit, min: None, max: None }, v);
         let label = ctx.t(&format!("inspection.reading.{id}"));
-        form.push(num(format!("m:{id}"), label.clone(), value("measured", None)).enabled(open));
+        form.push(num(format!("m:{id}"), label.clone(), value("measured", None)).letter(letter).enabled(open));
         let tolerance = ctx.lang.f("inspection.toleranceOf", &[("reading", &label)]);
         form.push(num(format!("t:{id}"), tolerance, value("tolerance", Some(default))).enabled(open));
     }
