@@ -1098,6 +1098,13 @@ impl BikeCraftApp {
             edits.push((kind.into(), String::new(), detail.into()));
         }
         let named = if edits.is_empty() { detail.into() } else { edits.iter().map(|e| e.2.as_str()).collect::<Vec<_>>().join(" · ") };
+        if kind == "profile" {
+            if let Some(p) = self.panel_mut() {
+                p.sel.remove("rows.base");
+                p.sel.remove("rows.stations");
+                p.sel.remove("rows.bends");
+            }
+        }
         let changed = self.record_step(document, kind, &named, folding);
         let d = self.doc();
         let active = if folding { d.history.steps().len() >= len } else { changed };
@@ -1697,7 +1704,17 @@ impl BikeCraftApp {
             Ok(Some((next, detail))) => {
                 if matches!(
                     cmd,
-                    "stem" | "handlebar" | "routing" | "saddle" | "seatpost" | "wheels" | "chainrings" | "cranks" | "chain" | "pedals"
+                    "stem"
+                        | "handlebar"
+                        | "routing"
+                        | "saddle"
+                        | "seatpost"
+                        | "wheels"
+                        | "chainrings"
+                        | "cranks"
+                        | "chain"
+                        | "pedals"
+                        | "profile"
                 ) {
                     self.commit_form_session(next, cmd, &detail);
                 } else {
@@ -1883,7 +1900,10 @@ impl BikeCraftApp {
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if matches!(cmd, "stem" | "handlebar" | "routing" | "saddle" | "seatpost" | "chainrings" | "cranks" | "chain" | "pedals") {
+                if matches!(
+                    cmd,
+                    "stem" | "handlebar" | "routing" | "saddle" | "seatpost" | "chainrings" | "cranks" | "chain" | "pedals" | "profile"
+                ) {
                     if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);
                     }

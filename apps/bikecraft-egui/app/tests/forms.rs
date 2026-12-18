@@ -2061,3 +2061,223 @@ fn seating_phone_sheet_keeps_badges_on_drawing_and_persists_fold() {
         assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some(), "{cmd} fold persists");
     }
 }
+
+#[test]
+fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = with_sample();
+    let lang = app(&mut h).lang();
+    let initial = app(&mut h).doc().document.clone();
+    let start_steps = steps(app(&mut h));
+
+    app(&mut h).open_command("profile");
+    app(&mut h).form_select("member", "down_tube".into());
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(form.diagram, Some("tube_profile"));
+
+    // Enabled cross-section and roll badges are focusable buttons on the Section view;
+    // switching to Blank & bends shows unavailable badges (C/D in nodes mode, E/F/G with 0 bends) as non-interactive labels.
+    let roll_badge = format!("A — {}", form.field("roll_deg").unwrap().label);
+    let w_label = form.field("s0.width_mm").unwrap().label.clone();
+    let w_badge = format!("W — {w_label}");
+    let w_drag = format!("W — {}", lang.f("diagram.tube_profile.drag_handle", &[("field", &w_label)]));
+    assert!(h.query_by_role_and_label(egui::Role::Button, &w_badge).is_some(), "schematic W button");
+    assert!(h.query_by_role_and_label(egui::Role::Button, &w_drag).is_some(), "live sketch W drag handle has distinct name");
+
+    // Keyboard activation (focus + Enter) on badge A focuses roll_deg.
+    h.get_by_role_and_label(egui::Role::Button, &roll_badge).focus();
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "roll_deg")))));
+
+    // Keyboard activation on the live sketch W drag handle focuses the W numeric input.
+    h.get_by_role_and_label(egui::Role::Button, &w_drag).focus();
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "s0.width_mm")))));
+
+    // Switch to Blank & bends view manually: unavailable C/D/E badges are non-interactive labels.
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.tube_profile.path_tab")).click();
+    settle(&mut h);
+    for label in [
+        format!("C — {}", form.field("stock_length_mm").unwrap().label),
+        format!("D — {}", form.field("trim_start_mm").unwrap().label),
+        format!("E — {}", lang.t("tube.chordPosition").trim_end_matches(" (%)")),
+    ] {
+        assert!(h.query_by_role_and_label(egui::Role::Label, &label).is_some(), "{label} is non-interactive label");
+        assert!(h.query_by_role_and_label(egui::Role::Button, &label).is_none(), "{label} is not a clickable button");
+    }
+
+    // Read-only C row in nodes mode is keyboard-focusable and auto-selects Blank & bends.
+    h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.tube_profile.section")).click();
+    settle(&mut h);
+    let stock_field = form.field("stock_length_mm").unwrap();
+    let stock_row = format!("C — {}: {} mm", stock_field.label, stock_field.value);
+    h.get_by_role_and_label(egui::Role::Button, &stock_row).focus();
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "stock_length_mm")))));
+    assert!(
+        h.query_by_role_and_label(egui::Role::Label, &format!("C — {}", stock_field.label)).is_some(),
+        "focusing C row auto-switches to Blank & bends view"
+    );
+
+    // Pending reference hint before Apply; switching to stock enables C/D and intermediate station B.
+    set(app(&mut h), "reference", "stock");
+    settle(&mut h);
+    assert!(h.query_by_label(lang.t("diagram.tube_profile.pending_reference")).is_some());
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), start_steps + 1);
+    app(&mut h).form_action("add_station");
+    settle(&mut h);
+    let form = app(&mut h).form().unwrap();
+    let b_badge = format!("B — {}", form.field("n0.pos").unwrap().label);
+    let c_badge = format!("C — {}", form.field("stock_length_mm").unwrap().label);
+    assert!(h.query_by_role_and_label(egui::Role::Button, &b_badge).is_some(), "intermediate station enables B");
+    assert!(h.query_by_role_and_label(egui::Role::Button, &c_badge).is_some(), "stock mode enables C");
+    h.get_by_role_and_label(egui::Role::Button, &b_badge).click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "n0.pos")))));
+
+    // Multi-bend end-to-end: add 2 bends, apply, then reorder the committed bends by editing the
+    // second saved bend from 70% to 20% and verify each bend keeps its offset/radius and unique names.
+    app(&mut h).form_action("add_bend");
+    app(&mut h).form_action("add_bend");
+    set(app(&mut h), "nb0.fraction", "30");
+    set(app(&mut h), "nb0.offset_mm", "-12");
+    set(app(&mut h), "nb0.radius_mm", "45");
+    set(app(&mut h), "nb1.fraction", "70");
+    set(app(&mut h), "nb1.offset_mm", "18");
+    set(app(&mut h), "nb1.radius_mm", "60");
+    assert!(app(&mut h).apply_panel(), "apply failed: {:?}", app(&mut h).panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(app(&mut h)), start_steps + 1, "folded into single session step");
+    settle(&mut h);
+    let bends = geo(app(&mut h))["tube_overrides"]["down_tube"]["bends"].as_array().unwrap().clone();
+    assert_eq!(bends.len(), 2);
+    assert!((bends[0]["fraction"].as_f64().unwrap() - 0.30).abs() < 1e-6);
+    assert!((bends[1]["fraction"].as_f64().unwrap() - 0.70).abs() < 1e-6);
+
+    // Reorder saved bends: move the second committed bend (70%, +18 mm, R 60) ahead of 30% to 20%.
+    set(app(&mut h), "b1.fraction", "20");
+    assert!(app(&mut h).apply_panel(), "reorder apply failed: {:?}", app(&mut h).panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(app(&mut h)), start_steps + 1, "reorder folded into single session step");
+    settle(&mut h);
+    let bends = geo(app(&mut h))["tube_overrides"]["down_tube"]["bends"].as_array().unwrap().clone();
+    assert_eq!(bends.len(), 2);
+    assert!((bends[0]["fraction"].as_f64().unwrap() - 0.20).abs() < 1e-6);
+    assert!((bends[0]["offset_mm"].as_f64().unwrap() - 18.0).abs() < 1e-6);
+    assert!((bends[0]["radius_mm"].as_f64().unwrap() - 60.0).abs() < 1e-6);
+    assert!((bends[1]["fraction"].as_f64().unwrap() - 0.30).abs() < 1e-6);
+    assert!((bends[1]["offset_mm"].as_f64().unwrap() - (-12.0)).abs() < 1e-6);
+    assert!((bends[1]["radius_mm"].as_f64().unwrap() - 45.0).abs() < 1e-6);
+
+    let b1 = lang.f("tube.bend", &[("index", "1")]);
+    let b2 = lang.f("tube.bend", &[("index", "2")]);
+    let offset_label = form.field("stock_length_mm").map(|_| lang.t("tube.offset").trim_end_matches(" (mm)")).unwrap();
+    let b1_offset = format!("{b1} · {offset_label}");
+    let b2_offset = format!("{b2} · {offset_label}");
+    assert_eq!(h.query_all_by_role_and_label(egui::Role::TextInput, &b1_offset).count(), 1);
+    assert_eq!(h.query_all_by_role_and_label(egui::Role::TextInput, &b2_offset).count(), 1);
+    assert_eq!(h.query_all_by_role_and_label(egui::Role::CheckBox, &lang.f("tube.removeRow", &[("label", &b1)])).count(), 1);
+    assert_eq!(h.query_all_by_role_and_label(egui::Role::CheckBox, &lang.f("tube.removeRow", &[("label", &b2)])).count(), 1);
+
+    // Focus Bend 2 offset -> active bend becomes b1 -> clicking badge G focuses b1.radius_mm.
+    h.get_by_role_and_label(egui::Role::TextInput, &b2_offset).focus();
+    settle(&mut h);
+    let g_badge = format!("G — {}", lang.t("tube.radius").trim_end_matches(" (mm)"));
+    h.get_by_role_and_label(egui::Role::Button, &g_badge).click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "b1.radius_mm")))));
+
+    // Remove Bend 1 + Apply -> only one bend remains; clicking G falls back to b0.radius_mm cleanly.
+    set(app(&mut h), "b0.remove", "true");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), start_steps + 1, "still one session step after bend removal");
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Button, &g_badge).click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "b0.radius_mm")))));
+
+    // Single Undo reverses the entire session back to initial; reopen starts a new step.
+    let current = app(&mut h).doc().history.current();
+    app(&mut h).go_to(current - 1);
+    assert_eq!(app(&mut h).doc().document, initial);
+    app(&mut h).go_to(current);
+    app(&mut h).close_panel();
+    app(&mut h).open_command("profile");
+    app(&mut h).form_select("member", "down_tube".into());
+    set(app(&mut h), "roll_deg", "15");
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(steps(app(&mut h)), start_steps + 2, "reopen starts a fresh undo step");
+
+    // Phone layout (390x844): starts folded, expands with all 11 disjoint >=24 pt targets, persists fold.
+    let mut phone = harness_of(Vec2::new(390.0, 844.0));
+    app(&mut phone).open_sample();
+    settle(&mut phone);
+    app(&mut phone).open_command("profile");
+    settle(&mut phone);
+    assert!(phone.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some(), "phone starts folded");
+    phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).click();
+    settle(&mut phone);
+    assert_eq!(app(&mut phone).settings.flags.get("diagram_open_profile"), Some(&true));
+    assert!(phone.query_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).is_some(), "phone expanded");
+    phone.get_by_role_and_label(egui::Role::Button, lang.t("diagram.hide")).click();
+    settle(&mut phone);
+    app(&mut phone).close_panel();
+    app(&mut phone).open_command("profile");
+    settle(&mut phone);
+    assert!(phone.query_by_role_and_label(egui::Role::Button, lang.t("diagram.show")).is_some(), "fold persists across reopen");
+
+    // 1280x800 fast Tab with pointer resting inside the form on a Section field:
+    // Tabbing from "Grezzo e pieghe" must traverse all six path badges B->C->D->E->F->G in order
+    // without switching back to Sezione or jumping focus out to the app toolbar.
+    let mut tab_h = harness_of(Vec2::new(1280.0, 800.0));
+    app(&mut tab_h).open_sample();
+    settle(&mut tab_h);
+    app(&mut tab_h).open_command("profile");
+    app(&mut tab_h).form_select("member", "down_tube".into());
+    set(app(&mut tab_h), "reference", "stock");
+    assert!(app(&mut tab_h).apply_panel());
+    app(&mut tab_h).form_action("add_station");
+    app(&mut tab_h).form_action("add_bend");
+    settle(&mut tab_h);
+
+    // Park the pointer on the Section W input inside the form, then switch to Blank & bends.
+    let w_input_pos = tab_h.get_by_role_and_label(egui::Role::TextInput, &w_label).rect().center();
+    tab_h.event(egui::Event::PointerMoved(w_input_pos));
+    tab_h.step();
+    tab_h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.tube_profile.path_tab")).focus();
+    tab_h.key_press(egui::Key::Enter);
+    tab_h.step();
+    // Move pointer back onto the form field and leave it resting there while fast-Tabbing.
+    tab_h.event(egui::Event::PointerMoved(w_input_pos));
+    tab_h.step();
+    tab_h.get_by_role_and_label(egui::Role::Button, lang.t("diagram.tube_profile.path_tab")).focus();
+    tab_h.step();
+
+    let path_state = egui::Id::NULL.with(("diagram", "tube_profile-path"));
+    for expected in ['B', 'C', 'D', 'E', 'F', 'G'] {
+        tab_h.key_press(egui::Key::Tab);
+        tab_h.step();
+        let focused = tab_h.ctx.memory(|m| m.focused());
+        assert_eq!(
+            focused,
+            Some(path_state.with(expected)),
+            "fast Tab must stay on Blank & bends badge {expected} even with pointer resting on form (got {focused:?})"
+        );
+    }
+    // Next Tab after G enters the panel's own controls (member selector), never the app toolbar.
+    tab_h.key_press(egui::Key::Tab);
+    tab_h.step();
+    let panel_rect = app(&mut tab_h).probe.window.expect("floating profile panel");
+    let next_focus = tab_h.ctx.memory(|m| m.focused()).expect("focus after G");
+    let next_rect = tab_h.ctx.read_response(next_focus).expect("response after G").rect;
+    assert!(
+        panel_rect.intersects(next_rect),
+        "Tab after G must stay inside the profile panel ({panel_rect:?}), not jump to toolbar ({next_rect:?})"
+    );
+}

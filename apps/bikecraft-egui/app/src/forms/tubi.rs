@@ -1064,7 +1064,7 @@ fn width_label(preset: &str) -> &'static str {
 
 fn profile(c: &Ctx) -> Form {
     let p = profile_model(c);
-    let mut f = Form { window: true, ..Default::default() };
+    let mut f = Form { window: true, diagram: Some("tube_profile"), ..Default::default() };
     let members: Vec<(String, String)> =
         PROFILE_MEMBERS.iter().filter(|m| !omitted(c, m)).map(|m| (m.to_string(), c.t(&format!("tube.role.{m}")))).collect();
     f.push(c.choice("member", "tube.member", members, &p.member).behaviour(Behaviour::Selector));
@@ -1118,10 +1118,12 @@ fn profile(c: &Ctx) -> Form {
         .hint(c.t(if p.nodes { "tube.authored.referenceHelpNodes" } else { "tube.authored.referenceHelpStock" })),
     );
     let n = |k: &str, d: f64| Some(p.draft[k].as_f64().unwrap_or(d));
-    f.push(number_field(c, "stock_length_mm", &c.t("tube.stockLength"), Unit::Mm, n("stock_length_mm", 1000.0)).enabled(!p.nodes));
-    f.push(number_field(c, "trim_start_mm", &c.t("tube.trim"), Unit::Mm, n("trim_start_mm", 0.0)).enabled(!p.nodes));
+    f.push(
+        number_field(c, "stock_length_mm", &c.t("tube.stockLength"), Unit::Mm, n("stock_length_mm", 1000.0)).enabled(!p.nodes).letter('C'),
+    );
+    f.push(number_field(c, "trim_start_mm", &c.t("tube.trim"), Unit::Mm, n("trim_start_mm", 0.0)).enabled(!p.nodes).letter('D'));
     f.push(c.check("reverse", "tube.reverse", p.draft["reverse"] == true).enabled(!p.nodes));
-    f.push(number_field(c, "roll_deg", &c.t("tube.roll"), Unit::Deg, n("roll_deg", 0.0)));
+    f.push(number_field(c, "roll_deg", &c.t("tube.roll"), Unit::Deg, n("roll_deg", 0.0)).letter('A'));
     f.push(Field::new("source", c.t("tube.source"), Kind::Text, p.draft["source"].as_str().unwrap_or("")));
 
     f.heading(&c.t("tube.bends"));
@@ -1129,9 +1131,12 @@ fn profile(c: &Ctx) -> Form {
         let k = &b.key;
         let shown = |v: f64| if b.new { None } else { Some(v) };
         f.heading(&c.lang.f("tube.bend", &[("index", &(i + 1).to_string())]));
-        f.push(number_field(c, &format!("{k}.fraction"), &c.t("tube.chordPosition"), Unit::Pct, shown(b.fraction)));
-        f.push(number_field(c, &format!("{k}.offset_mm"), &c.t("tube.offset"), Unit::Mm, shown(b.offset)));
-        f.push(number_field(c, &format!("{k}.radius_mm"), &c.t("tube.radius"), Unit::Mm, shown(b.radius)));
+        let frac = number_field(c, &format!("{k}.fraction"), &c.t("tube.chordPosition"), Unit::Pct, shown(b.fraction));
+        let off = number_field(c, &format!("{k}.offset_mm"), &c.t("tube.offset"), Unit::Mm, shown(b.offset));
+        let rad = number_field(c, &format!("{k}.radius_mm"), &c.t("tube.radius"), Unit::Mm, shown(b.radius));
+        f.push(if i == 0 { frac.letter('E') } else { frac });
+        f.push(if i == 0 { off.letter('F') } else { off });
+        f.push(if i == 0 { rad.letter('G') } else { rad });
         f.push(c.check(&format!("{k}.remove"), "tube.remove", false));
     }
     let add = Field::new("add_bend", c.t("tube.addBend"), Kind::Button, "").enabled(p.bends.len() < MAX_BENDS);
@@ -1234,15 +1239,10 @@ fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
         let fraction = read_number(d, &format!("{}.fraction", b.key), exact(b.fraction), (0.0, 1.0))?;
         let offset = read_number(d, &format!("{}.offset_mm", b.key), exact(b.offset), (-200.0, 200.0))?;
         let radius = read_number(d, &format!("{}.radius_mm", b.key), exact(b.radius), (0.0, 2000.0))?;
-        let bend = json!({"fraction": fraction, "offset_mm": offset, "radius_mm": radius});
-        if b.new {
-            // A new bend goes where Studio's widest-interval insert puts it: in fraction order.
-            let at = bends.iter().position(|x: &Value| x["fraction"].as_f64().unwrap_or(0.0) > fraction).unwrap_or(bends.len());
-            bends.insert(at, bend);
-        } else {
-            bends.push(bend);
-        }
+        bends.push(json!({"fraction": fraction, "offset_mm": offset, "radius_mm": radius}));
     }
+    // Order both saved and newly added bends by fraction, keeping each bend's offset and radius with it.
+    bends.sort_by(|a, b| a["fraction"].as_f64().unwrap_or(0.0).total_cmp(&b["fraction"].as_f64().unwrap_or(0.0)));
     let mut common = Map::new();
     common.insert("roll_deg".into(), json!(read_number(d, "roll_deg", p.draft["roll_deg"].as_f64(), (-180.0, 180.0))?));
     common.insert("source".into(), json!(source));

@@ -263,6 +263,36 @@ fn wheels_svg(lang: Lang, side: &str, slots: &[Slot]) -> String {
     art.replace("{side}", side)
 }
 
+/// Parse `"member:mode:rev:station_kind:bend_num"` from `Spec::state`.
+fn tube_profile_state<'a>(spec: &Spec<'a>) -> (&'a str, &'a str, bool, bool, &'a str) {
+    let mut parts = spec.state.split(':');
+    let member = parts.next().filter(|s| !s.is_empty()).unwrap_or("top_tube");
+    let mode = parts.next().filter(|s| !s.is_empty()).unwrap_or("nodes");
+    let rev = parts.next() == Some("1");
+    let fixed_station = parts.next() == Some("fixed");
+    let bend_num = parts.next().filter(|s| !s.is_empty()).unwrap_or("0");
+    (member, mode, rev, fixed_station, bend_num)
+}
+
+fn tube_profile_svg(lang: Lang, spec: &Spec) -> String {
+    let (_, mode, ..) = tube_profile_state(spec);
+    let filtered: String = text(lang, spec.id, "svg")
+        .lines()
+        .filter(|line| line.split_once(r#"data-when=""#).and_then(|(_, tail)| tail.split('"').next()).is_none_or(|when| when == mode))
+        .collect::<Vec<_>>()
+        .join("\n");
+    crate::i18n::fill(
+        &filtered,
+        &[
+            ("section", text(lang, "tube_profile", "section")),
+            ("blank", text(lang, "tube_profile", "blank")),
+            ("bends", text(lang, "tube_profile", "bends")),
+            ("example", text(lang, "tube_profile", "example")),
+            ("angle_calc", text(lang, "tube_profile", "angle_calc")),
+        ],
+    )
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id == "wheels" {
@@ -290,6 +320,50 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id == "cable_route" {
         let Some(slot) = slot else { return Cow::Borrowed(text(lang, "cable_route", "idle")) };
         return Cow::Borrowed(text(lang, "cable_route", slot.key));
+    }
+    if spec.id.starts_with("tube_profile-") {
+        let (member, mode, rev, fixed_station, bend_num) = tube_profile_state(spec);
+        let tube = lang.t(&format!("tube.role.{member}"));
+        let endpoints = lang.t(&format!("tube.endpoints.{member}"));
+        let Some(slot) = slot else {
+            return Cow::Owned(lang.f("diagram.tube_profile.idle", &[("tube", tube), ("endpoints", endpoints)]));
+        };
+        return match slot.key {
+            "width_mm" => Cow::Owned(lang.f("diagram.tube_profile.width_mm", &[("label", slot.name)])),
+            "height_mm" => Cow::Owned(lang.f("diagram.tube_profile.height_mm", &[("label", slot.name)])),
+            "station_pos" => {
+                if fixed_station {
+                    Cow::Borrowed(text(lang, "tube_profile", "station_pos_fixed"))
+                } else if mode == "stock" {
+                    Cow::Borrowed(text(lang, "tube_profile", "station_pos_stock"))
+                } else {
+                    Cow::Owned(lang.f("diagram.tube_profile.station_pos_nodes", &[("endpoints", endpoints)]))
+                }
+            }
+            "stock_length_mm" | "trim_start_mm" => {
+                let base = text(lang, "tube_profile", slot.key);
+                if mode != "stock" {
+                    Cow::Owned(format!("{base}\n{}", text(lang, "tube_profile", "stock_disabled_note")))
+                } else if rev && slot.key == "trim_start_mm" {
+                    Cow::Owned(format!("{base}\n{}", text(lang, "tube_profile", "stock_reversed_note")))
+                } else {
+                    Cow::Borrowed(base)
+                }
+            }
+            "bend_fraction" | "bend_offset_mm" | "bend_radius_mm" => {
+                let base = if slot.key == "bend_fraction" {
+                    lang.f("diagram.tube_profile.bend_fraction", &[("endpoints", endpoints)])
+                } else {
+                    text(lang, "tube_profile", slot.key).to_owned()
+                };
+                if bend_num == "0" {
+                    Cow::Owned(format!("{base}\n{}", text(lang, "tube_profile", "bends_empty_note")))
+                } else {
+                    Cow::Owned(format!("{} · {base}", lang.f("tube.bend", &[("index", bend_num)])))
+                }
+            }
+            _ => Cow::Borrowed(text(lang, "tube_profile", slot.key)),
+        };
     }
     if spec.id == "solve_modes" {
         return Cow::Owned(format!("{}\n{}", solve_modes::caption(lang, slot.map_or("reach_stack", |s| s.key)), solve_modes::note(lang)));
@@ -351,12 +425,14 @@ fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool, columns:
 
 /// One letter per slot at `place`'s spot (inside its bounds): the slot whose letter the
 /// pointer is on and the one that was clicked.
+#[allow(clippy::too_many_arguments)]
 fn letters(
     ui: &mut Ui,
     state: Id,
     slots: &[Slot],
     lit: Option<usize>,
     hover_disabled: bool,
+    disabled_as_label: bool,
     tab: bool,
     place: impl Fn(usize) -> Option<(Rect, Pos2)>,
 ) -> (Option<usize>, Option<usize>) {
@@ -368,6 +444,15 @@ fn letters(
         // rows), unless the diagram explicitly keeps them keyboard-reachable.
         let letter = s.letter.to_string();
         let response = badge_with(ui, state.with(s.letter), bounds, at, (&letter, s.name, s.enabled), lit == Some(i), false, tab);
+        if disabled_as_label && !s.enabled {
+            let text = format!("{letter} — {}", s.name);
+            ui.ctx().accesskit_node_builder(response.id, |n| {
+                n.set_role(egui::Role::Label);
+                n.clear_disabled();
+                n.clear_label();
+                n.set_value(text);
+            });
+        }
         hover = hover.or(((s.enabled || hover_disabled) && response.hovered()).then_some(i));
         clicked = clicked.or((s.enabled && response.clicked()).then_some(i));
     }
@@ -380,10 +465,18 @@ fn chips_per_row(ui: &Ui) -> usize {
 }
 
 /// Letter targets under the drawing, wrapping when the form has more than one row can hold.
-fn chip_row(ui: &mut Ui, state: Id, slots: &[Slot], lit: Option<usize>, columns: usize, tab: bool) -> (Option<usize>, Option<usize>) {
+fn chip_row(
+    ui: &mut Ui,
+    state: Id,
+    slots: &[Slot],
+    lit: Option<usize>,
+    columns: usize,
+    disabled_as_label: bool,
+    tab: bool,
+) -> (Option<usize>, Option<usize>) {
     let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
     let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
-    letters(ui, state, slots, lit, false, tab, |i| {
+    letters(ui, state, slots, lit, false, disabled_as_label, tab, |i| {
         Some((row, row.min + vec2(14.0 + (i % columns) as f32 * 30.0, (0.5 + (i / columns) as f32) * CHIP_ROW)))
     })
 }
@@ -400,8 +493,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let seating = saddle || seatpost;
     let beam = id.starts_with("beam");
     let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
-    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam || drive;
-    let tab_badges = slots.len() <= 6 || beam || id == "wheels";
+    let tube_profile = id.starts_with("tube_profile-");
+    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels") || handlebar || cable || seating || beam || drive || tube_profile;
+    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -424,7 +518,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             toggled = Some(!spec.open);
         }
         if !spec.open {
-            let (_, clicked) = chip_row(ui, state, slots, selected, columns, tab_badges);
+            let (_, clicked) = chip_row(ui, state, slots, selected, columns, tube_profile, tab_badges);
             if let Some(i) = clicked {
                 if driving {
                     ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -438,10 +532,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
     let focused = ui.memory(|mem| {
         slots.iter().position(|s| {
-            (s.enabled || seating || drive)
+            (s.enabled || seating || drive || tube_profile)
                 && (s.focused
                     || s.field != Id::NULL && mem.has_focus(s.field)
-                    || (driving || on_drawing) && mem.has_focus(state.with(s.letter)))
+                    || (driving || on_drawing) && s.enabled && mem.has_focus(state.with(s.letter)))
         })
     });
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
@@ -453,7 +547,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     // letter); a move counts for one more frame, because the hit test lags the pointer by one.
     let moved_now = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
     let focus_moved = focused != stored_focus && !(moved_now || moved_before);
-    let lit = stored_hot.filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled || seating || drive)).or(focused).or(selected);
+    let lit = stored_hot
+        .filter(|&i| !focus_moved && slots.get(i).is_some_and(|s| s.enabled || seating || drive || tube_profile))
+        .or(focused)
+        .or(selected);
     let svg = if driving {
         let slot = &slots[lit.unwrap_or_default()];
         Cow::Owned(solve_modes::svg(lang, slot.key, slot.letter == 'A'))
@@ -496,6 +593,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(seatpost_svg(lang, id))
         } else if drive {
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
+        } else if tube_profile {
+            Cow::Owned(tube_profile_svg(lang, spec))
         } else if beam {
             Cow::Owned(lang.f(
                 &format!("diagram.{id}.svg"),
@@ -516,6 +615,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
                 3.6
             } else if seating || beam {
                 3.2
+            } else if tube_profile {
+                3.0
             } else if on_drawing {
                 2.8
             } else {
@@ -536,9 +637,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     };
     let marks = text(lang, marks_id, "marks");
     let (hover, clicked) = if chips {
-        chip_row(ui, state, slots, lit, columns, tab_badges)
+        chip_row(ui, state, slots, lit, columns, tube_profile, tab_badges)
     } else {
-        letters(ui, state, slots, lit, seating || drive, tab_badges, |i| {
+        letters(ui, state, slots, lit, seating || drive || tube_profile, tube_profile, tab_badges, |i| {
             let img = img?;
             let [x, mut y] = mark(marks, slots[i].key)?;
             if id == "wheels" && spec.state == "tyre_only" {
@@ -557,7 +658,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
-    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" || drive {
+    let hover = if driving || handlebar || id == "add_tube" || cable || seating || beam || id == "wheels" || drive || tube_profile {
         hover.or_else(hovered_field)
     } else {
         hover
@@ -1311,6 +1412,105 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn tube_profile_diagram_has_six_captions_clean_guides_and_separate_targets() {
+        let views: [(&str, f32, f32, f32, &[&str]); 2] = [
+            ("tube_profile-section", 240., 0.70, 196., &["width_mm", "height_mm", "wall_mm", "corner_radius_mm", "roll_deg"]),
+            (
+                "tube_profile-path",
+                240.,
+                0.75,
+                210.,
+                &["station_pos", "stock_length_mm", "trim_start_mm", "bend_fraction", "bend_offset_mm", "bend_radius_mm"],
+            ),
+        ];
+        for (id, vb_w, aspect, max_h, keys) in views {
+            for (state, mode) in
+                [("top_tube:nodes:0:fixed:0", "nodes"), ("down_tube:stock:0:station:1", "stock"), ("seat_tube:stock:1:station:2", "stock")]
+            {
+                let spec = Spec {
+                    id,
+                    height: max_h,
+                    aspect,
+                    min_height: Some(151.),
+                    chips: false,
+                    room: 400.,
+                    frame: false,
+                    context: None,
+                    tube_ends: None,
+                    open: true,
+                    state,
+                };
+                for lang in Lang::ALL {
+                    let svg = tube_profile_svg(lang, &spec);
+                    assert!(!svg.contains('{'), "{id} ({mode}) unresolved placeholder in {}", lang.code());
+                    let guides = annotated(&svg);
+                    assert!(guides.iter().all(|(key, _)| keys.contains(&key.as_str())), "unexpected guide in {id}");
+                    for tag in svg.split('<').filter(|e| e.contains("data-d=")) {
+                        let tag = tag.split('>').next().unwrap();
+                        assert!(!tag.contains(" stroke=") && !tag.contains(" stroke-width="), "inline stroke on {tag}");
+                    }
+                    // Every in-SVG font-size must render at >= 11.0 pt even at the 216 pt narrowest panel width.
+                    for chunk in svg.split(r#"font-size=""#).skip(1) {
+                        let raw = chunk.split('"').next().unwrap();
+                        let px: f32 = raw.parse().unwrap();
+                        let rendered = px * (216.0 / vb_w);
+                        assert!(rendered >= 11.0, "{id}: font-size={px} renders at {rendered:.2} pt < 11.0 pt at 216 pt width");
+                    }
+                    let idle = caption(lang, &spec, None);
+                    assert!(!idle.contains('{') && idle != "?", "idle caption in {}", lang.code());
+                    for &key in keys {
+                        let lit = lit_svg(&svg, key, 3.0);
+                        assert!(usvg::roxmltree::Document::parse(&lit).is_ok(), "invalid lit SVG for {id}.{key} ({mode})");
+                        assert!(guides.iter().any(|(guide, _)| guide == key), "{id}.{key} missing guide ({mode})");
+                        let slot = Slot {
+                            letter: 'A',
+                            name: "Diameter",
+                            key,
+                            field: Id::NULL,
+                            framed: false,
+                            enabled: true,
+                            focused: false,
+                            hovered: false,
+                        };
+                        let cap = caption(lang, &spec, Some(&slot));
+                        assert!(!cap.contains('{') && !cap.starts_with("diagram.") && cap != "?", "{key} caption in {}", lang.code());
+                    }
+                }
+            }
+            let marks = text(Lang::It, id, "marks");
+            assert_eq!(marks.split(';').count(), keys.len());
+            for width in [216.0, 232.0, 260.0, 320.0, 342.0] {
+                let size = vec2(width, (width * aspect).min(max_h));
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.0);
+                let mut placed = Vec::new();
+                for &key in keys {
+                    let [x, y] = mark(marks, key).unwrap();
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24.0, 24.0));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {width} ({size:?})");
+                    }
+                    placed.push((key, target));
+                }
+            }
+        }
+        for extra in [
+            "diagram.tube_profile.section",
+            "diagram.tube_profile.path_tab",
+            "diagram.tube_profile.pending_reference",
+            "diagram.tube_profile.drag_handle",
+            "diagram.tube_profile.stock_disabled_note",
+            "diagram.tube_profile.stock_reversed_note",
+            "diagram.tube_profile.bends_empty_note",
+            "diagram.tube_profile.station_pos_fixed",
+            "diagram.tube_profile.station_pos_nodes",
+            "diagram.tube_profile.station_pos_stock",
+        ] {
+            assert!(Lang::ALL.iter().all(|l| l.has(extra)), "{extra} missing in a language");
         }
     }
 }

@@ -52,6 +52,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         }
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
         "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
+        "profile" | "tube_profile" | "tube_profile-section" | "tube_profile-path" => "diagram_open_profile",
         "beam" | "beam-rear" => "diagram_open_beam",
         "chainrings" | "chainrings-cassette" => "diagram_open_chainrings",
         "cranks" => "diagram_open_cranks",
@@ -118,6 +119,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "power_unit"
                 | "add_tube"
                 | "beam"
+                | "profile"
         ) || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
             || matches!(p.cmd, "saddle" | "seatpost") && crate::forms::componenti::mounted_seating(&app.doc().document)
     })
@@ -883,8 +885,17 @@ fn route_field_visible(key: &str, guide: bool) -> bool {
 }
 
 /// Effective diagram letter for a field: on `cable_route`, links `C/D/E` strictly to free
-/// waypoints and `F` (`Canale`) strictly to guide waypoints by each waypoint's live draft type.
+/// waypoints and `F` (`Canale`) strictly to guide waypoints by each waypoint's live draft type;
+/// on `tube_profile`, shows `E/F/G` on every repeated bend row while keeping `Form` letters unique.
 fn effective_field_letter(form: &crate::forms::Form, draft: &[String], f: &crate::forms::Field) -> Option<char> {
+    if form.diagram == Some("tube_profile") && profile_bend_prefix(&f.key).is_some() {
+        return match f.key.rsplit('.').next() {
+            Some("fraction") => Some('E'),
+            Some("offset_mm") => Some('F'),
+            Some("radius_mm") => Some('G'),
+            _ => f.letter,
+        };
+    }
     let letter = f.letter?;
     if form.diagram != Some("cable_route") {
         return Some(letter);
@@ -900,6 +911,25 @@ fn effective_field_letter(form: &crate::forms::Form, draft: &[String], f: &crate
     }
 }
 
+/// Bend key prefix (`b0`, `nb0`, …) for profile bend fields (`{b}.fraction`, …).
+fn profile_bend_prefix(key: &str) -> Option<&str> {
+    let (prefix, _) = key.split_once('.')?;
+    prefix
+        .strip_prefix("nb")
+        .or_else(|| prefix.strip_prefix('b'))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(prefix)
+}
+
+/// 1-based bend index for `prefix` in `form.fields` order.
+fn profile_bend_index(form: &crate::forms::Form, prefix: &str) -> Option<usize> {
+    form.fields
+        .iter()
+        .filter_map(|f| f.key.strip_suffix(".fraction").filter(|k| profile_bend_prefix(&f.key) == Some(*k)))
+        .position(|k| k == prefix)
+        .map(|i| i + 1)
+}
+
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
 /// the shared door folds the drawing if even that space is too short.
 fn form_diagram(
@@ -910,12 +940,17 @@ fn form_diagram(
     body_h: f32,
     chips: bool,
 ) -> Option<FormDiagram> {
-    let (id, start) = match form.diagram {
+    let (mut id, start) = match form.diagram {
         Some(id) => (id, 0),
         None => active_measurement_group(app, ui, &form.fields, opened)?,
     };
-    let draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
-    let cable_state = if id.starts_with("cable_guide") {
+    let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    if draft.len() != form.fields.len() {
+        app.refresh_draft();
+        draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    }
+    let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
+    let mut state_text = if id.starts_with("cable_guide") {
         let tube = draft_value(form, &draft, "g.tube").unwrap_or("down_tube");
         let mode = if id == "cable_guide-placed" {
             "placed"
@@ -941,7 +976,197 @@ fn form_diagram(
     }
     let grouped = start != 0;
     let driving = id == "solve_modes";
-    let (indices, slots): (Vec<_>, Vec<_>) = if id == "cable_route" {
+    struct ProfileSlot {
+        letter: char,
+        key: &'static str,
+        label_index: usize,
+        field: Id,
+        enabled: bool,
+        focused: bool,
+        hovered: bool,
+    }
+    // Dynamic labels kept alive while building `Slot<'_>` references for `tube_profile`.
+    let mut dynamic_labels: Vec<String> = Vec::new();
+    let mut tube_profile_plan: Option<(Vec<Option<usize>>, Vec<ProfileSlot>)> = None;
+    if id == "tube_profile" {
+        let lang = app.lang();
+        let ps = section::profile_state(app, form, &draft);
+        let member = ps.as_ref().map_or("top_tube", |s| s.member.as_str());
+        let station_key = ps.as_ref().map_or("s0", |s| s.station_key.as_str());
+        let nodes = ps.as_ref().is_none_or(|s| s.nodes);
+        let reverse = ps.as_ref().is_some_and(|s| s.reverse);
+        let w_key = ps.as_ref().map_or("tube.diameter", |s| s.width_key);
+        let h_key = ps.as_ref().map_or("tube.height", |s| s.height_key);
+        let focused_id = ui.memory(|m| m.focused());
+        let field_status = |key: &str| {
+            let fid = Id::NULL.with(("form-field", key));
+            let focused = focused_id == Some(fid);
+            let hovered = ui.ctx().read_response(fid).is_some_and(|r| r.contains_pointer());
+            (fid, focused, hovered)
+        };
+        let all_bends: Vec<String> = form
+            .fields
+            .iter()
+            .filter_map(|f| f.key.strip_suffix(".fraction").filter(|k| profile_bend_prefix(&f.key) == Some(*k)).map(str::to_owned))
+            .collect();
+        let live_bends: Vec<String> =
+            all_bends.iter().filter(|bk| draft_value(form, &draft, &format!("{bk}.remove")) != Some("true")).cloned().collect();
+        let bend_pool = if live_bends.is_empty() { &all_bends } else { &live_bends };
+        let active_bend_id = Id::NULL.with(("tube-profile-bend", opened, member));
+        let mut active_bend = ui.data(|d| d.get_temp::<String>(active_bend_id)).filter(|bk| bend_pool.iter().any(|k| k == bk));
+        for bk in bend_pool {
+            if ["fraction", "offset_mm", "radius_mm"].iter().any(|suffix| {
+                let (_, focused, hovered) = field_status(&format!("{bk}.{suffix}"));
+                focused || hovered
+            }) {
+                active_bend = Some(bk.clone());
+                break;
+            }
+        }
+        let active_bend = active_bend.or_else(|| bend_pool.first().cloned());
+        if let Some(bk) = &active_bend {
+            ui.data_mut(|d| d.insert_temp(active_bend_id, bk.clone()));
+        } else {
+            ui.data_mut(|d| d.remove_temp::<String>(active_bend_id));
+        }
+        let bend_num = active_bend.as_deref().and_then(|bk| profile_bend_index(form, bk)).unwrap_or(0);
+        let pos_key = format!("{station_key}.pos");
+        let fixed_station = !form.fields.iter().any(|f| f.key == pos_key);
+        state_text = format!(
+            "{member}:{}:{}:{}:{bend_num}",
+            if nodes { "nodes" } else { "stock" },
+            usize::from(reverse),
+            if fixed_station { "fixed" } else { "station" }
+        );
+        let mut out_indices = Vec::new();
+        let mut plan = Vec::new();
+        let mut push_field = |letter: char, key: &'static str, form_key: Option<String>, fallback_label: String| {
+            if let Some((idx, f)) = form_key.as_deref().and_then(|fk| form.fields.iter().enumerate().find(|(_, f)| f.key == fk)) {
+                let (fid, focused, hovered) = field_status(&f.key);
+                let label = if key == "width_mm" {
+                    crate::forms::clean(lang.t(w_key))
+                } else if key == "height_mm" {
+                    crate::forms::clean(lang.t(h_key))
+                } else {
+                    f.label.clone()
+                };
+                let li = dynamic_labels.len();
+                dynamic_labels.push(label);
+                out_indices.push(Some(idx));
+                plan.push(ProfileSlot { letter, key, label_index: li, field: fid, enabled: f.enabled, focused, hovered });
+            } else {
+                let li = dynamic_labels.len();
+                dynamic_labels.push(fallback_label);
+                out_indices.push(None);
+                plan.push(ProfileSlot { letter, key, label_index: li, field: Id::NULL, enabled: false, focused: false, hovered: false });
+            }
+        };
+        push_field('W', "width_mm", Some(format!("{station_key}.width_mm")), crate::forms::clean(lang.t(w_key)));
+        push_field('H', "height_mm", Some(format!("{station_key}.height_mm")), crate::forms::clean(lang.t(h_key)));
+        push_field('t', "wall_mm", Some(format!("{station_key}.wall_mm")), crate::forms::clean(lang.t("tube.wall")));
+        push_field(
+            'r',
+            "corner_radius_mm",
+            Some(format!("{station_key}.corner_radius_mm")),
+            crate::forms::clean(lang.t("tube.cornerRadius")),
+        );
+        push_field('A', "roll_deg", Some("roll_deg".into()), crate::forms::clean(lang.t("tube.roll")));
+        push_field(
+            'B',
+            "station_pos",
+            (!fixed_station).then_some(pos_key),
+            crate::forms::clean(lang.t(if nodes { "tube.authored.position" } else { "tube.stockPosition" })),
+        );
+        push_field('C', "stock_length_mm", Some("stock_length_mm".into()), crate::forms::clean(lang.t("tube.stockLength")));
+        push_field('D', "trim_start_mm", Some("trim_start_mm".into()), crate::forms::clean(lang.t("tube.trim")));
+        push_field(
+            'E',
+            "bend_fraction",
+            active_bend.as_ref().map(|bk| format!("{bk}.fraction")),
+            crate::forms::clean(lang.t("tube.chordPosition")),
+        );
+        push_field(
+            'F',
+            "bend_offset_mm",
+            active_bend.as_ref().map(|bk| format!("{bk}.offset_mm")),
+            crate::forms::clean(lang.t("tube.offset")),
+        );
+        push_field(
+            'G',
+            "bend_radius_mm",
+            active_bend.as_ref().map(|bk| format!("{bk}.radius_mm")),
+            crate::forms::clean(lang.t("tube.radius")),
+        );
+        // Split into two full-width views so every in-SVG annotation stays >= 11 pt even at 248 pt width.
+        // Lock the view while keyboard focus is on a diagram badge or view tab, and ignore a stationary
+        // pointer resting in the form so fast Tab traversal never drops focus out of the drawing.
+        let view_id = Id::NULL.with(("tube-profile-view", opened, member));
+        let focus_mem_id = Id::NULL.with(("tube-profile-focus", opened, member));
+        let mut path_view = ui.data(|d| d.get_temp::<bool>(view_id)).unwrap_or(false);
+        let prev_focus = ui.data(|d| d.get_temp::<Option<Id>>(focus_mem_id)).flatten();
+        let focused_slot = plan.iter().position(|p| p.focused);
+        let hovered_slot = plan.iter().position(|p| p.hovered);
+        let current_focus = focused_slot.map(|i| plan[i].field);
+        let sec_state = Id::NULL.with(("diagram", "tube_profile-section"));
+        let path_state = Id::NULL.with(("diagram", "tube_profile-path"));
+        let badge_in_section = ['W', 'H', 't', 'r', 'A'].iter().any(|l| focused_id == Some(sec_state.with(*l)));
+        let badge_in_path = ['B', 'C', 'D', 'E', 'F', 'G'].iter().any(|l| focused_id == Some(path_state.with(*l)));
+        let tab_focused = [view_id.with("sec-tab"), view_id.with("path-tab")]
+            .into_iter()
+            .any(|k| ui.data(|d| d.get_temp::<Id>(k)).is_some_and(|tid| focused_id == Some(tid)));
+        let pointer_hover = ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO && !i.key_pressed(egui::Key::Tab));
+        if badge_in_path {
+            path_view = true;
+        } else if badge_in_section {
+            path_view = false;
+        } else if !tab_focused {
+            if let Some(idx) = focused_slot.filter(|_| current_focus != prev_focus).or(hovered_slot.filter(|_| pointer_hover)) {
+                path_view = idx >= 5;
+            }
+        }
+        ui.data_mut(|d| d.insert_temp(focus_mem_id, current_focus));
+        if lang.has("diagram.tube_profile.section") && lang.has("diagram.tube_profile.path_tab") {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (is_path, slot_key, label) in [
+                    (false, "sec-tab", lang.t("diagram.tube_profile.section")),
+                    (true, "path-tab", lang.t("diagram.tube_profile.path_tab")),
+                ] {
+                    let tab = ui.selectable_label(path_view == is_path, label);
+                    ui.data_mut(|d| d.insert_temp(view_id.with(slot_key), tab.id));
+                    ui.ctx().accesskit_node_builder(tab.id, |n| n.set_role(egui::Role::Button));
+                    if tab.clicked() {
+                        tab.request_focus();
+                        if path_view != is_path {
+                            path_view = is_path;
+                            ui.ctx().request_repaint();
+                        }
+                    }
+                }
+            });
+            ui.add_space(4.0);
+        }
+        ui.data_mut(|d| d.insert_temp(view_id, path_view));
+        id = if path_view { "tube_profile-path" } else { "tube_profile-section" };
+        let range = if path_view { 5..plan.len() } else { 0..5 };
+        tube_profile_plan = Some((out_indices[range.clone()].to_vec(), plan.drain(range).collect()));
+    }
+    let (indices, slots): (Vec<Option<usize>>, Vec<Slot>) = if let Some((out_indices, plan)) = tube_profile_plan {
+        let out_slots = plan
+            .into_iter()
+            .map(|p| Slot {
+                letter: p.letter,
+                name: &dynamic_labels[p.label_index],
+                key: p.key,
+                field: p.field,
+                framed: false,
+                enabled: p.enabled,
+                focused: p.focused,
+                hovered: p.hovered,
+            })
+            .collect();
+        (out_indices, out_slots)
+    } else if id == "cable_route" {
         let item = app.panel().and_then(|p| p.sel.get("item")).cloned().unwrap_or_default();
         let active_free_id = Id::NULL.with(("cable-route-free", opened, &item));
         let active_guide_id = Id::NULL.with(("cable-route-guide", opened, &item));
@@ -987,7 +1212,7 @@ fn form_diagram(
                 .find(|(_, f)| field_active(ui, f))
                 .or_else(|| preferred_wp.and_then(|wp| candidates.iter().copied().find(|(_, f)| route_waypoint_prefix(&f.key) == Some(wp))))
                 .unwrap_or(candidates[0]);
-            out_indices.push(idx);
+            out_indices.push(Some(idx));
             out_slots.push(Slot {
                 letter,
                 name: &f.label,
@@ -1042,7 +1267,7 @@ fn form_diagram(
                 existing.hovered |= is_hovered;
                 existing.enabled |= enabled;
             } else {
-                indices.push(start + i);
+                indices.push(Some(start + i));
                 slots.push(Slot {
                     letter,
                     name: &f.label,
@@ -1079,11 +1304,13 @@ fn form_diagram(
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
+        "tube_profile-section" => (0.70, 196.0, 151.0),
+        "tube_profile-path" => (0.75, 210.0, 162.0),
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "chainrings" | "chainrings-cassette" if chips => (0.58, 104.0, 104.0),
         "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => (0.58, 158.0, 112.0),
         "references" => (0.63, 180.0, 124.0),
-        "wheels" if cable_state == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
+        "wheels" if state_text == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
         "wheels" => (200.0 / 224.0, 174.0, 168.0),
         "solve_modes" => (0.68, 153.0, 114.0),
         "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
@@ -1097,10 +1324,12 @@ fn form_diagram(
     let at = ui.cursor().top();
     let phone_floor = match id {
         "stem" => 104.0,
-        "wheels" if cable_state == "tyre_only" => 104.0,
+        "wheels" if state_text == "tyre_only" => 104.0,
         "wheels" => 168.0,
         "handlebar-flat" | "handlebar-drop" => 180.0,
         "cable_guide" | "cable_guide-placed" | "cable_route" => 180.0,
+        "tube_profile-section" => 151.0,
+        "tube_profile-path" => 162.0,
         "saddle"
         | "saddle-detached"
         | "saddle-height"
@@ -1163,7 +1392,7 @@ fn form_diagram(
         },
         tube_ends,
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
-        state: &cable_state,
+        state: &state_text,
     };
     let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
     let shown = if grouped {
@@ -1183,7 +1412,7 @@ fn form_diagram(
         let missing = (height + 44.0 - (ui.cursor().top() - at)).max(0.0);
         ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
     }
-    Some(FormDiagram { datum: shown.lit.map(|i| (indices[i], shown.caption)), clicked: shown.clicked.map(|i| indices[i]) })
+    Some(FormDiagram { datum: shown.lit.and_then(|i| Some((indices[i]?, shown.caption))), clicked: shown.clicked.and_then(|i| indices[i]) })
 }
 
 /// The body of a [`crate::forms`] panel: the lettered schematic of the real frame
@@ -1304,6 +1533,16 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     invalid,
                 };
                 let out = widgets::number_row(ui, id, row, text);
+                if form.diagram == Some("tube_profile") {
+                    if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
+                        let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
+                        let a11y_label = format!("{bend_label} · {}", f.label);
+                        ui.ctx().accesskit_node_builder(out.response.id, |n| {
+                            n.clear_labelled_by();
+                            n.set_label(a11y_label);
+                        });
+                    }
+                }
                 if invalid && f.error.is_none() {
                     ui.ctx().accesskit_node_builder(out.response.id, |n| {
                         n.set_description(lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]));
@@ -1413,7 +1652,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 // A lone checkbox needs little room: the label takes the rest of the row.
                 form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.checkbox(&mut on, "").labelled_by(label);
+                        let cb = ui.checkbox(&mut on, "").labelled_by(label);
+                        if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
+                            if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
+                                let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
+                                let a11y_label = lang.f("tube.removeRow", &[("label", &bend_label)]);
+                                ui.ctx().accesskit_node_builder(cb.id, |n| {
+                                    n.clear_labelled_by();
+                                    n.set_label(a11y_label);
+                                });
+                            }
+                        }
                     });
                 });
                 if on != before {
@@ -1463,12 +1712,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         let target = Id::NULL.with(("form-field", &form.fields[index].key));
                         let center = img.min + vec2(x * img.width(), y * img.height());
                         let draggable = f.key == "sketch" && matches!(letter, 'W' | 'H');
+                        let handle_name = if draggable && lang.has("diagram.tube_profile.drag_handle") {
+                            lang.f("diagram.tube_profile.drag_handle", &[("field", &form.fields[index].label)])
+                        } else {
+                            form.fields[index].label.clone()
+                        };
                         let response = badge(
                             ui,
                             id.with(letter),
                             img,
                             center,
-                            (&letter.to_string(), &form.fields[index].label, true),
+                            (&letter.to_string(), &handle_name, true),
                             ui.memory(|m| m.has_focus(target)),
                             draggable,
                         );
@@ -1513,6 +1767,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         if f.key == "post_kind" && *text != f.value && lang.has("diagram.seatpost.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.seatpost.pending")).size(size::FONT_SMALL).color(t.text));
+        }
+        if form.diagram == Some("tube_profile")
+            && f.key == "reference"
+            && *text != f.value
+            && lang.has("diagram.tube_profile.pending_reference")
+        {
+            ui.label(egui::RichText::new(lang.t("diagram.tube_profile.pending_reference")).size(size::FONT_SMALL).color(t.text));
         }
         if let Some((_, caption)) = datum.filter(|(index, _)| {
             if form.diagram.is_some_and(|id| id.starts_with("beam")) {

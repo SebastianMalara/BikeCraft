@@ -101,6 +101,22 @@ pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
             _ => key,
         };
     }
+    if id.starts_with("tube_profile") {
+        if let Some((_, field)) = key.split_once('.') {
+            return match field {
+                "width_mm" => "width_mm",
+                "height_mm" => "height_mm",
+                "wall_mm" => "wall_mm",
+                "corner_radius_mm" => "corner_radius_mm",
+                "pos" => "station_pos",
+                "fraction" => "bend_fraction",
+                "offset_mm" => "bend_offset_mm",
+                "radius_mm" => "bend_radius_mm",
+                _ => key,
+            };
+        }
+        return key;
+    }
     if id == "cable_route" {
         if key.ends_with(".x") {
             return "route_x";

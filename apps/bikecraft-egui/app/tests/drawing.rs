@@ -508,7 +508,10 @@ fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
     settle(&mut h);
     let count = steps(&mut h).len();
     let width = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().label.clone();
-    let at = h.get_by_label(&format!("W — {width}")).rect().center();
+    let handle = format!("W — {}", app(&mut h).lang().f("diagram.tube_profile.drag_handle", &[("field", &width)]));
+    h.get_by_label(&handle).focus();
+    settle(&mut h);
+    let at = h.get_by_label(&handle).rect().center();
     let before = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().value.clone();
     drag(&mut h, at, at + egui::vec2(-16., 0.));
     assert_eq!(steps(&mut h).len(), count + 1);

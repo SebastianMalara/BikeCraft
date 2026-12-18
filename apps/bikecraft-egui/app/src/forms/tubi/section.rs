@@ -245,12 +245,18 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     f
 }
 
-/// Keep all station fields in the draft for Apply, while presenting one set.
-/// The preview is built only by the UI, never while checking for pending edits.
-pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[String]) -> Form {
-    let c = super::super::ciclista::context(app);
-    let p = profile_model(&c);
-    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+/// Active station metadata for the shared `tube_profile` diagram so pinned
+/// badges, captions and `sketch` always agree on the selected station and mode.
+pub(crate) struct ProfileViewState {
+    pub member: String,
+    pub station_key: String,
+    pub nodes: bool,
+    pub reverse: bool,
+    pub width_key: &'static str,
+    pub height_key: &'static str,
+}
+
+fn sorted_positions<'a>(c: &Ctx, p: &'a Profile, d: &Draft) -> (Vec<(f64, &'a StationRow)>, usize, f64, f64, f64) {
     let stock = d.num("stock_length_mm", Unit::Mm).filter(|v| *v > 0.).unwrap_or(1.);
     let reverse = !p.nodes && d.text("reverse").as_deref() == Some("true");
     let trim = d.num("trim_start_mm", Unit::Mm).unwrap_or_default();
@@ -282,6 +288,30 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
             positions.iter().enumerate().min_by(|(_, a), (_, b)| (a.0 - target).abs().total_cmp(&(b.0 - target).abs())).map(|(i, _)| i)
         })
         .unwrap_or_default();
+    (positions, selected, stock, trim, length)
+}
+
+pub(crate) fn profile_state(app: &BikeCraftApp, form: &Form, draft: &[String]) -> Option<ProfileViewState> {
+    let c = super::super::ciclista::context(app);
+    let p = profile_model(&c);
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let (positions, selected, ..) = sorted_positions(&c, &p, &d);
+    let (_, row) = positions.get(selected)?;
+    let station_key = row.key.clone();
+    let preset = d.text(&format!("{station_key}.shape")).filter(|s| !s.is_empty()).unwrap_or_else(|| row.section.preset.clone());
+    let width_key = width_label(&preset);
+    let height_key = if preset == "aero" { "tube.chord" } else { "tube.height" };
+    let reverse = !p.nodes && d.text("reverse").as_deref() == Some("true");
+    Some(ProfileViewState { member: p.member, station_key, nodes: p.nodes, reverse, width_key, height_key })
+}
+
+/// Keep all station fields in the draft for Apply, while presenting one set.
+/// The preview is built only by the UI, never while checking for pending edits.
+pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[String]) -> Form {
+    let c = super::super::ciclista::context(app);
+    let p = profile_model(&c);
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let (positions, selected, stock, trim, length) = sorted_positions(&c, &p, &d);
     let Some((_, row)) = positions.get(selected) else { return form.clone() };
     let key = &row.key;
     let mut view = form.clone();
@@ -339,7 +369,9 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
                 }
             }
             "sketch" => {
-                let marks = vec![('W', [0.85, 0.46]), ('H', [0.5, 0.07]), ('t', [0.13, 0.74]), ('r', [0.85, 0.12])];
+                // Keep only the draggable W/H resize handles on the live preview;
+                // static t/r and all other dimension badges live on the shared diagram.
+                let marks = vec![('W', [0.85, 0.46]), ('H', [0.5, 0.07])];
                 f.kind = Kind::Diagram { svg: drawing(&c, s, &plane, roll), height: 218., marks };
                 f.hint = Some(c.t("section.resize"));
                 if error.is_some() {
@@ -361,6 +393,7 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
                     f.label = super::super::clean(&c.t(if preset == "aero" { "tube.chord" } else { "tube.height" }));
                 }
                 f.letter = match field {
+                    "pos" => Some('B'),
                     "width_mm" => Some('W'),
                     "height_mm" => Some('H'),
                     "wall_mm" => Some('t'),
