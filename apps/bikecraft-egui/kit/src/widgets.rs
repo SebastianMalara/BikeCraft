@@ -36,7 +36,17 @@ pub fn icon_button_id(ui: &Ui, id: egui::Id, rect: Rect, icon: &str, tooltip: &s
     }
     let s = (rect.height() * 0.56).round();
     icons::paint(ui, Rect::from_center_size(rect.center(), vec2(s, s)), icon, ink);
-    focus_ring(ui, &resp, &theme::tokens(ui.ctx()));
+    let t = theme::tokens(ui.ctx());
+    if resp.has_focus() {
+        // Dark chrome surfaces (app bar, file rail) need a high-contrast light focus ring.
+        let ring = if ink == t.app_bar_text || ink == t.app_bar_dim || ink == t.file_rail_ink { ink } else { t.accent };
+        ui.painter().rect_stroke(
+            resp.rect.expand(2.0),
+            CornerRadius::same(size::RADIUS_MD + 2),
+            Stroke::new(2.0, ring),
+            StrokeKind::Inside,
+        );
+    }
     resp
 }
 

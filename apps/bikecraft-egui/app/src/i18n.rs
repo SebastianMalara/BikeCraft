@@ -113,6 +113,7 @@ shell_files!(
     "shell-diagram-rider.json",
     "shell-diagram-slider.json",
     "shell-diagram-slide-fields.json",
+    "shell-diagram-import.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

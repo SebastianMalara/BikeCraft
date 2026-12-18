@@ -89,6 +89,8 @@ pub struct CsvModel {
     pub document: Value,
     /// (label, value) of the imported dimensions.
     pub rows: Vec<(String, String)>,
+    /// Raw geometry field key corresponding to each entry in `rows`.
+    pub row_keys: Vec<Option<String>>,
 }
 
 impl CsvModel {
@@ -155,6 +157,8 @@ pub struct Imported {
     pub name: String,
     /// (label, value) of the dimensions read from the source.
     pub rows: Vec<(String, String)>,
+    /// Raw geometry field key corresponding to each entry in `rows`.
+    pub row_keys: Vec<Option<String>>,
     pub notes: Vec<String>,
 }
 
@@ -403,6 +407,14 @@ pub struct Probe {
     pub window: Option<Rect>,
     /// Disegno: where the side view sits on the paper (its view box on screen).
     pub sheet_view: Option<Rect>,
+    /// Bottom bar rect (collapsed strip or expanded history/measurements tables).
+    pub bottom_bar: Option<Rect>,
+    /// Actual rendered rectangles of active modal / overlay windows (Settings, Templates, Share, Archive, Import review, etc.).
+    pub overlays: Vec<Rect>,
+    /// Final painted rectangles of active floating toasts.
+    pub toasts: Vec<Rect>,
+    /// Inline bottom-bar toast fallback rectangle when no floating canvas zone was clear.
+    pub toast_fallback: Option<Rect>,
 }
 
 static NEXT_DOC_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -2045,6 +2057,20 @@ impl BikeCraftApp {
         }
     }
 
+    /// Whether Progetto currently uses the compact 6-label phone preset (default on phone,
+    /// reversible without mutating saved desktop `hidden_readings`).
+    pub fn phone_compact_readings(&self, width: f32) -> bool {
+        width < crate::chrome::PHONE_BAR && !self.settings.flags.get("phone_all_readings").copied().unwrap_or(false)
+    }
+
+    pub fn set_phone_all_readings(&mut self, all: bool) {
+        if all {
+            self.settings.flags.insert("phone_all_readings".to_owned(), true);
+        } else {
+            self.settings.flags.remove("phone_all_readings");
+        }
+    }
+
     // ----- layout memory ------------------------------------------------------------------
 
     /// The window size class of the last frame (§3.7 rule 5: memory per size class).
@@ -2567,18 +2593,15 @@ impl BikeCraftApp {
         let lang = self.lang();
         let result = bcad::import(&text, &preset, None, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
             let report = &import.report;
-            let rows = report["mapped_fields"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|m| {
-                    let label = lang.f(
-                        "import.pair",
-                        &[("label", &self.import_field(m["field"].as_str().unwrap_or(""))), ("value", m["key"].as_str().unwrap_or(""))],
-                    );
-                    (label, self.quantity(&m["value"], m["unit"].as_str().unwrap_or("")))
-                })
-                .collect();
+            let mapped = report["mapped_fields"].as_array().into_iter().flatten();
+            let mut rows = Vec::new();
+            let mut row_keys = Vec::new();
+            for m in mapped {
+                let field = m["field"].as_str().unwrap_or("");
+                let label = lang.f("import.pair", &[("label", &self.import_field(field)), ("value", m["key"].as_str().unwrap_or(""))]);
+                rows.push((label, self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
+                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+            }
             let preset_name = self.starters.iter().find(|s| s.0 == preset).map_or(preset.clone(), |s| s.1.clone());
             let mut notes = vec![lang.f(
                 "import.presetNotes",
@@ -2597,6 +2620,7 @@ impl BikeCraftApp {
                 name: lang.f("import.projectBCAD", &[("version", &version), ("name", &name)]),
                 document: import.document,
                 rows,
+                row_keys,
                 notes,
             }
         });
@@ -2606,20 +2630,20 @@ impl BikeCraftApp {
     /// Import a geometry-calculator file or link and show the review.
     pub fn review_bikegeocalc(&mut self, source: bikegeocalc::Source, file: String, text: &str) {
         let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
-            let rows: Vec<(String, String)> = ["read", "derived"]
-                .iter()
-                .flat_map(|k| r[*k].as_array().cloned().unwrap_or_default())
-                .map(|m| {
-                    (self.import_field(m["field"].as_str().unwrap_or("")), self.quantity(&m["value"], m["unit"].as_str().unwrap_or("")))
-                })
-                .collect();
+            let mut rows = Vec::new();
+            let mut row_keys = Vec::new();
+            for m in ["read", "derived"].iter().flat_map(|k| r[*k].as_array().cloned().unwrap_or_default()) {
+                let field = m["field"].as_str().unwrap_or("");
+                rows.push((self.import_field(field), self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
+                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+            }
             let lang = self.lang();
             let mut notes = Vec::new();
             if let Some(bsd) = r["assumed_bsd_mm"].as_f64() {
                 notes.push(lang.f("bikegeocalc.defaultRim", &[("diameter", &format!("{bsd:.0}"))]));
             }
             let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
-            Imported { document: r["document"].clone(), name, rows, notes }
+            Imported { document: r["document"].clone(), name, rows, row_keys, notes }
         });
         self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result });
     }
@@ -2650,6 +2674,7 @@ impl BikeCraftApp {
                             .iter()
                             .map(|f| (self.import_field(f), self.quantity(&geometry[f.as_str()], if angle(f) { "deg" } else { "mm" })))
                             .collect(),
+                        row_keys: fields.iter().map(|f| Some(f.clone())).collect(),
                     }
                 })
                 .collect();
@@ -2688,9 +2713,15 @@ impl BikeCraftApp {
     fn csv_imported(&self, csv: &CsvImport, notes: Vec<String>) -> Imported {
         let lang = self.lang();
         let Some(model) = csv.models.get(csv.shown) else {
-            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), notes };
+            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), row_keys: Vec::new(), notes };
         };
-        Imported { name: model.label(lang), document: model.document.clone(), rows: model.rows.clone(), notes }
+        Imported {
+            name: model.label(lang),
+            document: model.document.clone(),
+            rows: model.rows.clone(),
+            row_keys: model.row_keys.clone(),
+            notes,
+        }
     }
 
     /// Show another row of the CSV import under review.
@@ -2856,6 +2887,8 @@ impl BikeCraftApp {
                             m.surrender_focus(id);
                         }
                     });
+                } else if self.screen == Screen::Home && crate::home::close_drawer_if_open(ctx) {
+                    // Closed the expanded phone Home drawer and returned focus to its toggle.
                 } else if self.screen == Screen::Home && self.has_doc() {
                     self.screen = Screen::Work;
                 }
@@ -2986,6 +3019,7 @@ impl BikeCraftApp {
             };
             let mut query = std::mem::take(&mut self.settings_query);
             let outs = settings::window(ui, &mut self.settings, &mut page, &mut query, &info, &mut win);
+            self.probe.overlays.push(bikecraft_ui_kit::panels::window_rect(screen, &win, 600.0));
             self.settings_query = query;
             if win != before {
                 self.set_prefs(win);

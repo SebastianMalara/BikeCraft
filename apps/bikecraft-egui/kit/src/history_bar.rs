@@ -14,6 +14,8 @@ use egui::{pos2, vec2, Align2, CornerRadius, CursorIcon, Rect, Sense, Stroke, St
 pub const HEIGHT: f32 = 32.0;
 /// The widest a history chip grows; longer names end in an ellipsis.
 const MAX_CHIP: f32 = 240.0;
+/// Below this bar width (phones), omit the "History" word so the active chip fits.
+const COMPACT_BAR: f32 = 520.0;
 pub const MAX_OPEN_SHARE: f32 = 0.35;
 
 pub struct Chip {
@@ -92,28 +94,50 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
 
     // Left: the history strip.
     let mut x = rect.left() + 8.0;
-    icons::paint(ui, Rect::from_center_size(pos2(x + 7.0, cy), vec2(14.0, 14.0)), "history", t.text_dim);
-    x += 18.0;
-    let gl = ui.painter().layout_no_wrap(bar.history_label.to_owned(), theme::font_semibold(size::FONT_SMALL), t.text_dim);
-    p.galley(pos2(x, cy - gl.size().y / 2.0), gl.clone(), t.text_dim);
-    x += gl.size().x + 10.0;
+    let icon_rect = Rect::from_center_size(pos2(x + 8.0, cy), vec2(24.0, 24.0));
+    let hist_resp = ui.interact(icon_rect, ui.scope_id().with("bar-history-icon"), Sense::hover()).on_hover_text(bar.history_label);
+    hist_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, bar.history_label));
+    icons::paint(ui, Rect::from_center_size(icon_rect.center(), vec2(14.0, 14.0)), "history", t.text_dim);
+    x += 20.0;
+    if rect.width() >= COMPACT_BAR {
+        let gl = ui.painter().layout_no_wrap(bar.history_label.to_owned(), theme::font_semibold(size::FONT_SMALL), t.text_dim);
+        p.galley(pos2(x, cy - gl.size().y / 2.0), gl.clone(), t.text_dim);
+        x += gl.size().x + 10.0;
+    } else {
+        x += 4.0;
+    }
     let strip = Rect::from_min_max(pos2(x, rect.top() + 4.0), pos2(measures_left - 4.0, rect.top() + HEIGHT - 4.0));
-    // Show the newest chips that fit (the strip scrolls in later phases).
-    let widths: Vec<f32> = bar
+    // Show a window of chips that always includes `bar.current` (newest first when room allows).
+    let mut widths: Vec<f32> = bar
         .chips
         .iter()
         .map(|c| {
             (ui.painter().layout_no_wrap(c.label.clone(), theme::font_medium(size::FONT_CAPTION), t.text).size().x + 30.0).min(MAX_CHIP)
         })
         .collect();
-    let mut first = 0;
-    let total = |from: usize| widths[from..].iter().map(|w| w + 4.0).sum::<f32>();
-    while first < widths.len() && total(first) > strip.width() {
-        first += 1;
+    let current = bar.current.min(widths.len().saturating_sub(1));
+    let mut range = 0..widths.len();
+    let span =
+        |r: &std::ops::Range<usize>, ws: &[f32]| ws[r.clone()].iter().map(|w| w + 4.0).sum::<f32>() - if r.is_empty() { 0.0 } else { 4.0 };
+    // Drop oldest chips first (up to current), then redo chips past current.
+    while range.start < current && span(&range, &widths) > strip.width() {
+        range.start += 1;
     }
+    while range.end > current + 1 && span(&range, &widths) > strip.width() {
+        range.end -= 1;
+    }
+    if range.len() == 1 && !widths.is_empty() && widths[current] > strip.width() {
+        if strip.width() >= 48.0 {
+            widths[current] = strip.width();
+        } else {
+            range = 0..0;
+        }
+    }
+    let first = range.start;
     let mut cx = strip.left();
-    for (i, (chip, w)) in bar.chips.iter().zip(&widths).enumerate().skip(first) {
-        let r = Rect::from_min_size(pos2(cx, strip.top()), vec2(*w, strip.height()));
+    for i in range.clone() {
+        let (chip, w) = (&bar.chips[i], widths[i]);
+        let r = Rect::from_min_size(pos2(cx, strip.top()), vec2(w, strip.height()));
         let resp = ui.interact(r, ui.scope_id().with(("history-chip", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, i == bar.current, &chip.label));
         let undone = i > bar.current;
@@ -141,7 +165,8 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
         );
         // A long name ends in an ellipsis; its full text is on hover.
         let mut job = egui::text::LayoutJob::simple_singleline(chip.label.clone(), theme::font_medium(size::FONT_CAPTION), ink);
-        job.wrap = egui::text::TextWrapping { max_width: *w - 30.0, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+        job.wrap =
+            egui::text::TextWrapping { max_width: (w - 30.0).max(8.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let galley = ui.painter().layout_job(job);
         p.galley(pos2(r.left() + 23.0, r.center().y - galley.size().y / 2.0), galley, ink);
         let resp = resp.on_hover_text(&chip.label);
@@ -151,7 +176,7 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
         cx += w + 4.0;
     }
     // The rollback marker after the current step.
-    if bar.current + 1 < bar.chips.len() && bar.current >= first {
+    if bar.current + 1 < bar.chips.len() && range.contains(&bar.current) {
         let mx = strip.left() + widths[first..=bar.current].iter().map(|w| w + 4.0).sum::<f32>() - 2.0;
         p.vline(mx, strip.top() - 2.0..=strip.bottom() + 2.0, Stroke::new(2.0, t.accent));
     }
