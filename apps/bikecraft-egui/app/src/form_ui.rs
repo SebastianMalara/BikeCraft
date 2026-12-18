@@ -47,9 +47,8 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "solve_modes" => "diagram_open_solve_modes",
         "wheels" => "diagram_open_wheels",
         "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => "diagram_open_special",
-        "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" => {
-            TUBE_DIAGRAM_OPEN
-        }
+        "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend"
+        | "stay_bend-seat" => TUBE_DIAGRAM_OPEN,
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
         "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
         "profile" | "tube_profile" | "tube_profile-section" | "tube_profile-path" => "diagram_open_profile",
@@ -292,28 +291,30 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     });
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
-    let out = egui::ScrollArea::vertical().id_salt(("params-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-        if is_primary {
-            primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
-        } else if let Some(form) = &form {
-            form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
-        } else if let Some(id) = target {
-            reading_form(app, ui, id, mode == ParamsMode::Sheet);
-        } else {
-            let phase = cmd.map_or("", |c| c.phase());
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new(format!("{} {phase}", lang.t("phase")))
-                        .font(theme::font_semibold(size::FONT_SMALL))
-                        .color(t.accent)
-                        .background_color(t.accent_soft),
-                );
-            });
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
-        }
-    });
+    let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
+    let out =
+        egui::ScrollArea::vertical().id_salt(("params-scroll", opened, seat_plan)).auto_shrink([false, false]).show(&mut child, |ui| {
+            if is_primary {
+                primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
+            } else if let Some(form) = &form {
+                form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
+            } else if let Some(id) = target {
+                reading_form(app, ui, id, mode == ParamsMode::Sheet);
+            } else {
+                let phase = cmd.map_or("", |c| c.phase());
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!("{} {phase}", lang.t("phase")))
+                            .font(theme::font_semibold(size::FONT_SMALL))
+                            .color(t.accent)
+                            .background_color(t.accent_soft),
+                    );
+                });
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
+            }
+        });
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
@@ -1493,7 +1494,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     } else {
         false
     };
-    let bend_drag = app.plan_bend_dragging() && app.panel().is_some_and(|p| p.cmd == "chainstays");
+    let bend_drag = app.plan_bend_dragging();
     if bend_drag {
         for (text, field) in draft.iter_mut().zip(&form.fields) {
             *text = field.value.clone();
@@ -1526,8 +1527,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         ui.spacing_mut().item_spacing.y = 0.0;
     }
     let opened = app.panel().map(|p| p.opened).unwrap_or_default();
+    let compact_stay_switch = wide && app.panel().is_some_and(|p| p.cmd == "seatstays");
+    let row_spacing = ui.spacing().item_spacing.y;
+    if compact_stay_switch {
+        // Keep the side and view choices together with Add bend in the phone sheet.
+        ui.spacing_mut().item_spacing.y = 0.0;
+    }
     let mut skip_to = 0;
     for (i, f) in form.fields.iter().enumerate() {
+        if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
+            ui.spacing_mut().item_spacing.y = row_spacing;
+        }
         if i < skip_to {
             continue;
         }
@@ -1618,20 +1628,26 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 ui.add_space(ROW_STEP - size::ROW_HEIGHT);
             }
             Kind::Switch(options) => {
-                let label = ui.label(&f.label);
                 let mut selected = text.as_str();
-                let group = ui.scope(|ui| {
-                    ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
-                        n.set_role(egui::Role::RadioGroup);
-                        n.push_labelled_by(label.id.accesskit_id());
-                    });
-                    widgets::segmented(ui, id, &mut selected, options)
-                });
-                if group.inner {
+                let mut draw = |ui: &mut Ui| {
+                    let label = ui.label(&f.label);
+                    ui.scope(|ui| {
+                        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+                            n.set_role(egui::Role::RadioGroup);
+                            n.push_labelled_by(label.id.accesskit_id());
+                        });
+                        widgets::segmented(ui, id, &mut selected, options)
+                    })
+                    .inner
+                };
+                let changed = if compact_stay_switch { ui.horizontal_wrapped(draw).inner } else { draw(ui) };
+                if changed {
                     let event = if f.behaviour == Behaviour::Instant { FormEvent::Instant } else { FormEvent::Select };
                     events.push(event(f.key.clone(), selected.to_owned()));
                 }
-                ui.add_space(4.0);
+                if !compact_stay_switch {
+                    ui.add_space(4.0);
+                }
             }
             Kind::Chips(options) => {
                 ui.horizontal_wrapped(|ui| {
@@ -1910,8 +1926,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
         }
     }
-    // Tab moved the keyboard focus to a control out of sight: bring it into view.
-    if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| r.gained_focus()) {
+    // Bring a newly focused form control into view, without following a canvas bend handle.
+    if let Some(r) = ui
+        .memory(|m| m.focused())
+        .and_then(|id| ui.ctx().read_response(id))
+        .filter(|r| r.gained_focus() && (!compact_stay_switch || r.layer_id == ui.layer_id()))
+    {
         r.scroll_to_me(None);
     }
     if bend_drag {

@@ -19,8 +19,8 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "profile", frame_lock: true, build: profile, apply: apply_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "sections", frame_lock: true, build: sections, apply: apply_fields, instant: no_instant, action: no_action },
     Panel { cmd: "sleeves", frame_lock: true, build: sleeves, apply: apply_sleeves, instant: no_instant, action: no_action },
-    Panel { cmd: "seatstays", frame_lock: true, build: seatstays, apply: apply_stays, instant: stays_instant, action: no_action },
-    Panel { cmd: "chainstays", frame_lock: true, build: chainstays, apply: apply_stays, instant: stays_instant, action: chainstay_action },
+    Panel { cmd: "seatstays", frame_lock: true, build: seatstays, apply: apply_stays, instant: stays_instant, action: stay_action },
+    Panel { cmd: "chainstays", frame_lock: true, build: chainstays, apply: apply_stays, instant: stays_instant, action: stay_action },
     Panel {
         cmd: "rear_triangle",
         frame_lock: true,
@@ -341,11 +341,7 @@ fn seat_slot(c: &Ctx, f: &mut Form) {
 
 fn stays(c: &Ctx, chain: bool) -> Form {
     let family = if chain { "chain" } else { "seat" };
-    let per_side = if chain {
-        plan::independent(c.app)
-    } else {
-        c.scene()["rear_triangle"]["seat_stays_per_side"] == true || c.geometry()["rear_triangle"]["seat_stays_per_side"] == true
-    };
+    let per_side = plan::independent(c.app, family);
     let side = if per_side { c.sel("side", "drive") } else { "drive".into() };
     let member = format!("{family}stay_{side}");
     let axis = if chain { ("rear_axle", "bb") } else { ("rear_axle", "seat_top") };
@@ -356,8 +352,17 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         let sides = [("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
         f.push(Field::new("side", c.t("rear.editSide"), Kind::Switch(sides), &side).behaviour(Behaviour::Selector));
     }
+    let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular");
+    let stay = &c.scene()["effective_geometry"]["rear_triangle"]["stays"][format!("{family}_{side}")];
+    if !chain {
+        plan::view(c, &mut f);
+        if layout != "legacy_yoke" && c.sel("diagram_view", "side") == "plan" {
+            if let Some(action) = bend_action_field(c, stay) {
+                f.push(action);
+            }
+        }
+    }
     f.dimension_view(if chain { "chainstay_section" } else { "seatstay_section" });
-    let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular").to_string();
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
     f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
@@ -378,15 +383,23 @@ fn stays(c: &Ctx, chain: bool) -> Form {
             "chainstay_layout",
             "geometry.field.chainstay_layout",
             vec![("tubular".into(), c.t("geometry.tubular")), ("legacy_yoke".into(), c.t("geometry.yoke"))],
-            &layout,
+            layout,
         ));
+        plan::view(c, &mut f);
     } else {
         let drop = c.geometry()["seat_stay_drop"].as_f64().or(Some(0.0));
         f.push(c.num("seat_stay_drop", "geometry.field.seat_stay_drop", Unit::Mm, drop).letter('C'));
     }
-    plan::view(c, &mut f, chain, &side);
-    if chain && layout != "legacy_yoke" {
-        chainstay_bends(c, &mut f, &side);
+    if layout != "legacy_yoke" {
+        stay_bends(c, &mut f, stay, family, &side);
+        if chain {
+            if let Some(action) = bend_action_field(c, stay) {
+                f.push(action);
+            }
+        }
+        if f.schematic {
+            f.notes.push(plan::clearances(c.lang, c.units, c.scene(), &format!("{family}_{side}")).join(" · "));
+        }
     }
     f
 }
@@ -398,26 +411,33 @@ const BEND_FIELDS: [(&str, &str, Unit); 4] = [
     ("fraction", "plan.fraction", Unit::Pct),
 ];
 
-fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
-    let role = format!("chain_{side}");
-    let stay = &c.scene()["effective_geometry"]["rear_triangle"]["stays"][&role];
+fn bend_action_field(c: &Ctx, stay: &Value) -> Option<Field> {
     let locked = plan::locked(c.scene());
-    if let Some(code) = stay["catalog_tube"]["code"].as_str() {
-        f.notes.push(c.lang.f("plan.catalogue", &[("code", code)]));
-        f.push(
+    if stay["catalog_tube"]["code"].is_string() {
+        Some(
             Field::new("unlock_catalog", c.t("rear.catalog.unlock"), Kind::Button, "")
                 .enabled(!locked)
                 .hint(c.t("rear.catalog.unlockHelp")),
-        );
+        )
+    } else {
+        (stay["bends"].as_array().map_or(0, Vec::len) < MAX_BENDS)
+            .then(|| Field::new("add_bend", c.t("plan.add"), Kind::Button, "").enabled(!locked))
+    }
+}
+
+fn stay_bends(c: &Ctx, f: &mut Form, stay: &Value, family: &str, side: &str) {
+    let locked = plan::locked(c.scene());
+    if let Some(code) = stay["catalog_tube"]["code"].as_str() {
+        f.notes.push(c.lang.f("plan.catalogue", &[("code", code)]));
     } else {
         for (i, bend) in stay["bends"].as_array().into_iter().flatten().enumerate() {
-            let id = format!("bend:chainstay_{side}:{i}");
+            let id = format!("bend:{family}stay_{side}:{i}");
             let focused = matches!(&c.app.drag, Some(crate::app::Drag { target: crate::app::DragTarget::PlanBend { id: active, .. }, .. }) if active == &id);
             f.heading(&format!("B{}", i + 1));
             if focused {
                 f.fields.last_mut().expect("bend heading").icon = Some("circle-dot");
             }
-            f.dimension_view("stay_bend");
+            f.dimension_view(if family == "chain" { "stay_bend" } else { "stay_bend-seat" });
             for ((key, label, unit), letter) in BEND_FIELDS.into_iter().zip('D'..='G') {
                 let value = bend[key].as_f64().or_else(|| matches!(key, "offset_y_mm" | "offset_z_mm").then_some(0.0));
                 let value = if key == "offset_z_mm" { value.map(plan::vertical_offset) } else { value };
@@ -432,19 +452,14 @@ fn chainstay_bends(c: &Ctx, f: &mut Form, side: &str) {
             let label = c.lang.f("rear.stay.removeBend", &[("index", &(i + 1).to_string())]);
             f.push(Field::new(format!("remove_bend:{i}"), label, Kind::Button, "").enabled(!locked));
         }
-        let count = stay["bends"].as_array().map_or(0, Vec::len);
-        if count < 3 {
-            f.push(Field::new("add_bend", c.t("plan.add"), Kind::Button, "").enabled(!locked));
-        }
-    }
-    if f.schematic {
-        f.notes.push(plan::clearances(c.lang, c.units, c.scene(), &role).join(" · "));
     }
 }
 
-fn chainstay_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+fn stay_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    let Some(family) = app.panel().and_then(|p| plan::family(p.cmd)) else { return Ok(None) };
+    let view = if family == "chain" { "top" } else { "seat_plan" };
     let edit = match key {
-        "add_bend" => json!({"view":"top"}),
+        "add_bend" => json!({"view":view}),
         "unlock_catalog" => json!({"unlock_catalog":true}),
         key => match key.strip_prefix("remove_bend:").and_then(|index| index.parse::<usize>().ok()) {
             Some(index) => json!({"remove":index}),
@@ -454,9 +469,9 @@ fn chainstay_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if app.panel_pending() {
         return Err(app.lang().t("plan.pending").into());
     }
-    let side = plan::selected_side(app);
+    let side = plan::selected_side(app, family);
     let doc = app.doc();
-    app.engine.stay_edit(&doc.document, &doc.drawing.scene, &format!("chainstay_{side}"), edit).map(Some)
+    app.engine.stay_edit(&doc.document, &doc.drawing.scene, &format!("{family}stay_{side}"), edit).map(Some)
 }
 
 fn rear_triangle(c: &Ctx) -> Form {
@@ -682,7 +697,7 @@ fn apply_stays(d: &Draft) -> Outcome {
         edit["set_section"] = json!({"diameter_mm": d.num("diameter_mm", Unit::Mm), "wall_mm": d.num("wall_mm", Unit::Mm)});
     }
     if d.touched("bend:") {
-        let role = format!("chain_{side}");
+        let role = format!("{family}_{side}");
         let mut bends = d.scene()["effective_geometry"]["rear_triangle"]["stays"][&role]["bends"].clone();
         for (field, value) in &d.edits {
             let Some((index, key)) = field.key.strip_prefix("bend:").and_then(|path| path.split_once(':')) else { continue };

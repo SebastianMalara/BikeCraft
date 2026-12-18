@@ -608,7 +608,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
-    let state = if driving || beam || id == "stay_bend" { ui.make_persistent_id(("diagram", id)) } else { Id::NULL.with(("diagram", id)) };
+    let state = if driving || beam || matches!(id, "stay_bend" | "stay_bend-seat") {
+        ui.make_persistent_id(("diagram", id))
+    } else {
+        Id::NULL.with(("diagram", id))
+    };
     let selected_id = state.with("selected");
     let selected = if driving {
         Some(ui.data(|d| d.get_temp::<usize>(selected_id)).unwrap_or_default())

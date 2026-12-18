@@ -166,19 +166,24 @@ pub fn plan(
         ));
     }
     // A bare frame can declare the same nominal tyre that this view draws.
-    // Evaluate that study envelope only when the stay path and width are known.
-    let nominal = (chain && resolved.is_none() && geometry["rear_triangle"].is_object())
-        .then(|| {
-            bikecraft_core::rear_clearance::nominal_tyre(
-                &geometry["rear_triangle"],
-                p(&geometry["points"]["rear_axle"]),
-                &spec,
-            )
-        })
-        .flatten();
+    let nominal = if resolved.is_some() {
+        None
+    } else if geometry["rear_triangle"].is_object() {
+        bikecraft_core::rear_clearance::nominal_tyre(
+            &geometry["rear_triangle"],
+            p(&geometry["points"]["rear_axle"]),
+            &spec,
+        )
+        .map(|clearance| ("rear_triangle", clearance))
+    } else if !chain {
+        bikecraft_core::rear_clearance::nominal_proxy_seat_tyre(&geometry, &spec)
+            .map(|clearance| ("proxy_seat_stays", clearance))
+    } else {
+        None
+    };
     let nominal_tyre = nominal.is_some();
-    if let Some(clearance) = nominal {
-        geometry["rear_triangle"]["clearance"] = clearance;
+    if let Some((section, clearance)) = nominal {
+        geometry[section]["clearance"] = clearance;
     }
     let plane = pose(&geometry, family);
     let mut gaps = Vec::new();
@@ -404,8 +409,9 @@ mod tests {
         add["document"]["frame"]["constraints"]["frame_locked"] = json!(true);
         assert!(tube_bend::change(&add, &res).is_err());
     }
-    #[test]
-    fn exact_chainstay_plan_offset_preserves_the_other_bend_parameters() {
+    fn check_exact_plan_offset(view: &str, family: &str) {
+        let drive = format!("{family}_drive");
+        let left = format!("{family}_left");
         let res = Resources::from_catalog(
             &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
                 .unwrap(),
@@ -417,43 +423,52 @@ mod tests {
         .unwrap();
         let rear = "/frame/geometry/rear_triangle";
         let stays = doc.pointer_mut(rear).unwrap();
-        stays["stays"]["chain_drive"]["bends"] = json!([{
+        stays["stays"][&drive]["bends"] = json!([{
             "offset_y_mm": -10.0, "offset_z_mm": 4.0, "fraction": 0.53, "radius_mm": 100.0,
         }]);
-        mirror(stays, "chain_drive");
-        let start = preview(&doc, "top", &res).unwrap();
+        mirror(stays, &drive);
+        let start = preview(&doc, view, &res).unwrap();
         let c = &start["controls"];
         let values = json!({"reach":c["reach"], "stack":c["stack"], "chainstay":c["chainstay"], "bb_drop":c["bb_drop"]});
         let make_input = |doc: &Value, offset: f64| {
-            json!({"document":doc,"view":"top","node":"bend:chainstay_drive:0",
+            json!({"document":doc,"view":view,"node":format!("bend:{family}stay_drive:0"),
                 "values":values,"target":[500., 500.],"lateral_offset_mm":offset})
         };
         let moved = direct_edit::preview(&make_input(&doc, -12.1), &res).unwrap();
         let updated = moved["document"].pointer(rear).unwrap();
         let before = doc.pointer(rear).unwrap();
-        let drive = &updated["stays"]["chain_drive"]["bends"][0];
-        let untouched = &before["stays"]["chain_drive"]["bends"][0];
+        let updated_drive = &updated["stays"][&drive]["bends"][0];
+        let untouched = &before["stays"][&drive]["bends"][0];
         for field in ["fraction", "radius_mm", "offset_z_mm"] {
-            assert_eq!(drive[field], untouched[field]);
+            assert_eq!(updated_drive[field], untouched[field]);
         }
-        assert_eq!(drive["offset_y_mm"], -12.1);
-        assert_eq!(
-            updated["stays"]["chain_left"]["bends"][0]["offset_y_mm"],
-            12.1
-        );
-        assert_eq!(moved["chain_out_of_plane"], true);
+        assert_eq!(updated_drive["offset_y_mm"], -12.1);
+        assert_eq!(updated["stays"][&left]["bends"][0]["offset_y_mm"], 12.1);
+        assert_eq!(moved[format!("{family}_out_of_plane")], true);
 
-        doc.pointer_mut(rear).unwrap()["chain_stays_per_side"] = json!(true);
+        doc.pointer_mut(rear).unwrap()[format!("{family}_stays_per_side")] = json!(true);
         let solo = direct_edit::preview(&make_input(&doc, -11.5), &res).unwrap();
         let updated = solo["document"].pointer(rear).unwrap();
         assert_eq!(
-            updated["stays"]["chain_left"],
-            doc.pointer(rear).unwrap()["stays"]["chain_left"]
+            updated["stays"][&left]["bends"],
+            doc.pointer(rear).unwrap()["stays"][&left]["bends"]
         );
         assert!(direct_edit::preview(&make_input(&doc, -201.0), &res).is_err());
         let mut side = make_input(&doc, -11.5);
         side["view"] = json!("side");
         assert!(direct_edit::preview(&side, &res).is_err());
+        let mut locked = make_input(&doc, -11.5);
+        locked["document"]["frame"]["constraints"]["frame_locked"] = json!(true);
+        assert!(direct_edit::preview(&locked, &res).is_err());
+        let mut yoke = make_input(&doc, -11.5);
+        yoke["document"]["frame"]["geometry"]["chainstay_layout"] = json!("legacy_yoke");
+        assert!(direct_edit::preview(&yoke, &res).is_err());
+    }
+
+    #[test]
+    fn exact_stay_plan_offset_preserves_the_other_bend_parameters() {
+        check_exact_plan_offset("top", "chain");
+        check_exact_plan_offset("seat_plan", "seat");
     }
 
     #[test]

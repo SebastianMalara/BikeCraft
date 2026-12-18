@@ -562,14 +562,15 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
     // The Project plan handle edits an exact signed lateral offset. The
     // existing free-position operation still uses both projection drivers.
     let lateral = if let Some(value) = input.get("lateral_offset_mm") {
-        if view != "top"
+        let stay_bend = (view == "top" && id.starts_with("bend:chainstay_"))
+            || (view == "seat_plan" && id.starts_with("bend:seatstay_"));
+        if !stay_bend
             || base.spec.chainstay_layout == "legacy_yoke"
-            || !id.starts_with("bend:chainstay_")
             || drivers.len() != 2
             || !drivers[1].ends_with("/offset_y_mm")
         {
             return Err(CoreError::validation(
-                "Expected an editable chainstay bend in plan view",
+                "Expected an editable stay bend in plan view",
             ));
         }
         Some(

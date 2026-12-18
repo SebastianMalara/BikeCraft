@@ -1505,13 +1505,13 @@ fn cancelling_the_pending_question_keeps_the_open_panels_highlight() {
 }
 
 #[test]
-fn stay_plans_keep_drafts_and_use_sheet_clearances() {
+fn stay_plans_keep_drafts_and_lettered_dimensions() {
     let mut h = harness();
     let a = app(&mut h);
     let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
     doc["wheels"]["rear"]["tire_width_mm"] = 50.into();
     assert!(a.load(doc, None, "test", false));
-    for (cmd, role) in [("chainstays", "chain_drive"), ("seatstays", "seat_drive")] {
+    for cmd in ["chainstays", "seatstays"] {
         a.open_command(cmd);
         assert!(a.form().unwrap().schematic);
         set(a, "wall_mm", "1.23");
@@ -1519,23 +1519,12 @@ fn stay_plans_keep_drafts_and_use_sheet_clearances() {
         let form = a.form().unwrap();
         assert!(!form.schematic);
         assert_eq!(a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "wall_mm").unwrap()], "1.23");
-        let rows = a.doc().drawing.scene["rear_triangle"]["clearance"]["rows"].as_array().unwrap();
-        let gap = rows.iter().find(|r| r["stay_id"] == role && r["target_id"] == "rear_tire").unwrap();
-        let reading = format!("{:.2}", gap["lower_mm"].as_f64().unwrap());
         let (drawing, third) = if cmd == "chainstays" { ("chainstay_section", "rear_old") } else { ("seatstay_section", "seat_stay_drop") };
         assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(id) if id == drawing)));
         for (key, letter) in [("diameter_mm", 'A'), ("wall_mm", 'B'), (third, 'C')] {
             assert_eq!(form.field(key).unwrap().letter, Some(letter), "{cmd} keeps {key} lettered in plan view");
         }
-        if cmd == "chainstays" {
-            assert!(form.field("stay_plan").is_none(), "Project hosts the only chainstay plan");
-        } else {
-            let field = form.field("stay_plan").unwrap();
-            let Kind::Svg { svg, .. } = &field.kind else { panic!() };
-            assert!(svg.contains(&format!("data-rear-part=\"{role}\"")));
-            assert!(!svg.contains("data-chainring-envelope"));
-            assert!(svg.contains(&format!("{reading} mm")));
-        }
+        assert!(form.field("stay_plan").is_none(), "{cmd} uses the Project canvas");
         a.close_panel();
     }
 }

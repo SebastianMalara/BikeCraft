@@ -423,6 +423,7 @@ pub struct Doc {
     /// Per workspace (Progetto, Disegno); `None` fits on the next frame.
     pub views: [Option<ViewXf>; 2],
     pub plan_view: Option<ViewXf>,
+    plan_family: Option<&'static str>,
     pub panel: Option<ParamPanel>,
     pub paused_run: Option<Box<crate::size_run::Editor>>,
     /// The selected tube (an `editable_parts` id), highlighted on the drawing.
@@ -917,6 +918,7 @@ impl BikeCraftApp {
             drawing,
             views: [None; 2],
             plan_view: None,
+            plan_family: None,
             panel: None,
             paused_run: None,
             selected: None,
@@ -1095,7 +1097,7 @@ impl BikeCraftApp {
 
     /// Fold mount-then-edit and repeated Apply commits from one opening of a panel
     /// into a single undo step while the panel stays open on that revision.
-    fn commit_form_session(&mut self, document: Value, kind: &str, detail: &str) {
+    pub(crate) fn commit_form_session(&mut self, document: Value, kind: &str, detail: &str) -> bool {
         let d = self.doc();
         let live = self.panel().and_then(|p| p.session.clone()).filter(|s| s.rev == d.history.revision() && d.history.dirty());
         let (len, folding) = (d.history.steps().len(), live.is_some());
@@ -1118,6 +1120,7 @@ impl BikeCraftApp {
         if let Some(p) = self.panel_mut() {
             p.session = session;
         }
+        changed
     }
 
     fn recorded(&mut self, changed: bool) {
@@ -1379,7 +1382,7 @@ impl BikeCraftApp {
     /// The panel has typed values that differ from the document (or the
     /// kinematics window has edits it has not applied).
     pub fn panel_pending(&self) -> bool {
-        if self.plan_bend_dragging() && self.panel().is_some_and(|p| p.cmd == "chainstays") {
+        if self.plan_bend_dragging() {
             return false; // The drag starts with a clean form and displays a temporary value.
         }
         if let Some(study) = self.panel().and_then(|p| p.study.as_ref()) {
@@ -1748,6 +1751,7 @@ impl BikeCraftApp {
                             | "profile"
                             | "posture"
                             | "shoes"
+                            | "seatstays"
                     )
                 {
                     self.commit_form_session(next, cmd, &detail);
@@ -1784,13 +1788,24 @@ impl BikeCraftApp {
             }
             return;
         }
-        if key == "diagram_view" && self.panel().is_some_and(|p| p.cmd == "chainstays") {
+        let stay_family = self.panel().and_then(|p| crate::forms::tubi::plan::family(p.cmd));
+        if let Some(family) = stay_family.filter(|_| key == "diagram_view") {
             self.cancel_drag();
             if value == "plan" {
                 self.view3d = false;
+                let doc = self.doc_mut();
+                if doc.plan_family != Some(family) {
+                    doc.plan_family = Some(family);
+                    doc.plan_view = None;
+                }
             }
+            if let Some(p) = self.panel_mut() {
+                p.sel.insert(key.into(), value);
+            }
+            self.refresh_draft();
+            return;
         }
-        if key == "side" && self.panel().is_some_and(|p| matches!(p.cmd, "chainstays" | "shoes")) && self.panel_pending() {
+        if key == "side" && (stay_family.is_some() || self.panel().is_some_and(|p| p.cmd == "shoes")) && self.panel_pending() {
             let lang = self.lang();
             let msg = if self.panel().is_some_and(|p| p.cmd == "shoes") && lang.has("diagram.shoes.pending_side") {
                 lang.t("diagram.shoes.pending_side")
@@ -1836,7 +1851,7 @@ impl BikeCraftApp {
     pub fn form_instant(&mut self, key: &str, value: &str) {
         let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
         self.cancel_drag();
-        if cmd == "chainstays" && key == "per_side" && self.panel_pending() {
+        if key == "per_side" && crate::forms::tubi::plan::family(cmd).is_some() && self.panel_pending() {
             self.set_panel_error(Some(self.lang().t("plan.pending").into()));
             return;
         }
@@ -1955,6 +1970,7 @@ impl BikeCraftApp {
                             | "profile"
                             | "posture"
                             | "shoes"
+                            | "seatstays"
                     )
                 {
                     if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
