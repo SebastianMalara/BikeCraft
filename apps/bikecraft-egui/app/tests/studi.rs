@@ -42,7 +42,7 @@ fn set(app: &mut BikeCraftApp, field: &str, value: &str) {
 fn number(app: &BikeCraftApp, row: usize) -> f64 {
     let form = app.form().unwrap();
     let Kind::Table { rows, .. } = &form.field("study.results").expect("study results").kind else { panic!("table") };
-    rows[row][1].split_whitespace().next().unwrap().trim_end_matches('°').parse().unwrap()
+    rows[row][1].split_whitespace().next().unwrap().trim_end_matches('°').replace(',', ".").parse().unwrap()
 }
 
 fn check_number(app: &BikeCraftApp, row: usize, expected: &Value, tolerance: f64) {
@@ -359,7 +359,7 @@ fn window_apply_updates_the_preview_and_cancel_discards_the_draft() {
     assert!(a.panel().is_none());
     assert_eq!(a.doc().history.steps().len(), 1);
     a.open_command("long_john");
-    assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "0.0");
+    assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "0");
 }
 
 /// The motor study's drawing: each of the 14 numbers has a letter, a datum in every

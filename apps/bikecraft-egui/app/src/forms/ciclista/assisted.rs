@@ -24,10 +24,10 @@ fn label(i: usize) -> String {
     format!("body.{}", NUMBERS[i])
 }
 
-pub fn load(body: &Value, units: Units) -> Texts {
+pub fn load(body: &Value, units: Units, lang: Lang) -> Texts {
     std::array::from_fn(|i| {
         if i < NUMBERS.len() {
-            body[NUMBERS[i]].as_f64().map(|mm| units.format(mm)).unwrap_or_default()
+            body[NUMBERS[i]].as_f64().map(|mm| units.format(mm, lang)).unwrap_or_default()
         } else {
             body[SOURCES[i - NUMBERS.len()]].as_str().unwrap_or("").into()
         }
@@ -37,7 +37,7 @@ pub fn load(body: &Value, units: Units) -> Texts {
 pub fn fields(ctx: &Ctx, form: &mut Form, body: &Value) {
     // Keep the entire optional draft as text. Only the active input method
     // (segments or heights) participates in validation.
-    for (key, value) in NUMBERS.into_iter().chain(SOURCES).zip(load(body, ctx.units)) {
+    for (key, value) in NUMBERS.into_iter().chain(SOURCES).zip(load(body, ctx.units, ctx.lang)) {
         let title = if SOURCES.contains(&key) { "riderProfile.provenance".into() } else { format!("body.{key}") };
         form.push(super::Field::new(key, ctx.t(&title), super::Kind::Text, value));
     }
@@ -52,7 +52,7 @@ fn number(text: &Texts, before: &Value, units: Units, lang: Lang, i: usize) -> R
     if v.is_empty() {
         return Ok(None);
     }
-    if let Some(mm) = before[NUMBERS[i]].as_f64().filter(|mm| units.format(*mm) == v) {
+    if let Some(mm) = before[NUMBERS[i]].as_f64().filter(|mm| units.format(*mm, Lang::En) == v.replace(',', ".")) {
         return Ok(Some(mm));
     }
     parse(units, Unit::Mm, v)
@@ -62,7 +62,7 @@ fn number(text: &Texts, before: &Value, units: Units, lang: Lang, i: usize) -> R
 }
 
 pub fn range(lang: Lang, field: &str, units: Units, lo: f64, hi: f64) -> String {
-    let dim = |v| format!("{} {}", units.format(v), units.suffix());
+    let dim = |v| format!("{} {}", units.format(v, lang), units.suffix());
     lang.f("geometry.range.closed", &[("field", field), ("min", &dim(lo)), ("max", &dim(hi))])
 }
 
@@ -180,7 +180,7 @@ pub fn show(ui: &mut Ui, app: &BikeCraftApp, text: &mut Texts, inputs: Inputs<'_
     let lang = app.lang();
     let units = app.settings.units;
     let body = &inputs.rider["body_measurements"];
-    let dim = |mm| format!("{} {}", units.format(mm), units.suffix());
+    let dim = |mm| format!("{} {}", units.format(mm, lang), units.suffix());
     let warning = |ui: &mut Ui, e: &str| {
         ui.colored_label(app.tokens.error, e);
     };
@@ -313,6 +313,7 @@ pub fn profile(ui: &mut Ui, app: &BikeCraftApp, form: &Form, draft: &mut [String
     };
     let i = at("inseam_mm");
     let estimated = super::estimated_reading(
+        app.lang(),
         app.settings.units,
         &body["estimated_fields"],
         &super::setting(&super::context(app), "prefill_values"),

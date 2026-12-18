@@ -568,7 +568,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
         body_scroll_style(&mut child);
         egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
-            study.window.body(ui, &tr, tyre);
+            study.window.body(ui, lang, &tr, tyre);
         });
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
@@ -768,7 +768,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     widgets::section(ui, lang.t("results"));
     let drawing = &app.doc().drawing;
     let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
-    let len = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{} {}", units.format(v), units.suffix()));
+    let len = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{} {}", units.format(v, lang), units.suffix()));
     let tt = drawing.parts.iter().find(|p| p.id == "top_tube").and_then(|p| p.length);
     widgets::value_row(ui, lang.t("top_tube"), &len(tt), 140.0);
     widgets::value_row(ui, lang.t("wheelbase"), &len(m("wheelbase_mm")), 140.0);
@@ -1791,7 +1791,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
                 }
             }
-            Kind::Plot { x, y, series } => form_plot(ui, &f.label, x, y, series),
+            Kind::Plot { x, y, series } => form_plot(ui, lang, &f.label, x, y, series),
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
                 photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
@@ -2122,17 +2122,6 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
 
 const PLOT_HEIGHT: f32 = 150.0;
 
-/// A short number for chart labels: two decimals at most, no trailing zeros.
-fn short(v: f64) -> String {
-    let s = format!("{v:.2}");
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" {
-        "0".to_owned()
-    } else {
-        s.to_owned()
-    }
-}
-
 /// A read-only SVG preview in the active theme, across the panel width (Kind::Svg);
 /// returns where the drawing landed.
 pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, svg: &str, height: f32, appearance: bool) -> Option<Rect> {
@@ -2255,7 +2244,7 @@ pub(crate) fn badge_with_size(
 /// A read-only line chart in the panel's width: a framed plot, one line per
 /// series in its own colour, the ranges at the axis ends with the axis titles,
 /// the series names below, and the nearest point's values on hover.
-fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
+fn form_plot(ui: &mut Ui, lang: crate::i18n::Lang, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
     let t = theme::tokens(ui.ctx());
     let colours = [t.accent, t.warning, t.success, t.error, t.text_dim];
     let finite = |p: &&[f64; 2]| p[0].is_finite() && p[1].is_finite();
@@ -2311,16 +2300,16 @@ fn form_plot(ui: &mut Ui, title: &str, x: &str, y: &str, series: &[(String, Vec<
             }
         }
     }
-    painter.text(pos2(plot.left(), plot.bottom() + 3.0), Align2::LEFT_TOP, short(x0), small.clone(), t.text_dim);
+    painter.text(pos2(plot.left(), plot.bottom() + 3.0), Align2::LEFT_TOP, lang.number(x0, 2), small.clone(), t.text_dim);
     painter.text(pos2(plot.center().x, plot.bottom() + 3.0), Align2::CENTER_TOP, x, small.clone(), t.text_dim);
-    painter.text(pos2(plot.right(), plot.bottom() + 3.0), Align2::RIGHT_TOP, short(x1), small.clone(), t.text_dim);
-    painter.text(plot.left_top() + vec2(4.0, 3.0), Align2::LEFT_TOP, format!("{} {y}", short(y1)), small.clone(), t.text_dim);
-    painter.text(plot.left_bottom() + vec2(4.0, -3.0), Align2::LEFT_BOTTOM, short(y0), small, t.text_dim);
+    painter.text(pos2(plot.right(), plot.bottom() + 3.0), Align2::RIGHT_TOP, lang.number(x1, 2), small.clone(), t.text_dim);
+    painter.text(plot.left_top() + vec2(4.0, 3.0), Align2::LEFT_TOP, format!("{} {y}", lang.number(y1, 2)), small.clone(), t.text_dim);
+    painter.text(plot.left_bottom() + vec2(4.0, -3.0), Align2::LEFT_BOTTOM, lang.number(y0, 2), small, t.text_dim);
     if let Some((_, i, p)) = nearest {
         painter.circle_stroke(at(&p), 4.0, Stroke::new(1.5, colours[i % colours.len()]));
         let name = &series[i].0;
         let lead = if name.is_empty() { String::new() } else { format!("{name} · ") };
-        resp.on_hover_text(format!("{lead}{x} {} · {y} {}", short(p[0]), short(p[1])));
+        resp.on_hover_text(format!("{lead}{x} {} · {y} {}", lang.number(p[0], 2), lang.number(p[1], 2)));
     }
     if series.iter().any(|(name, _)| !name.is_empty()) {
         ui.horizontal_wrapped(|ui| {
@@ -2541,7 +2530,7 @@ mod tests {
                 ready = true;
                 return;
             }
-            form_plot(ui, &title, "x", "y", &series);
+            form_plot(ui, crate::i18n::Lang::En, &title, "x", "y", &series);
         });
         h.run();
         h
@@ -2607,8 +2596,5 @@ mod tests {
         assert!(h.query_by_label("Flat: y / x").is_some());
         let h = plot("Empty", Vec::new());
         assert!(h.query_by_label("—").is_some());
-        assert_eq!(short(-0.001), "0");
-        assert_eq!(short(11.8), "11.8");
-        assert_eq!(short(162.0), "162");
     }
 }

@@ -55,7 +55,7 @@ fn known(lang: crate::i18n::Lang, key: &str) -> bool {
 }
 
 fn num(v: f64) -> String {
-    crate::forms::format(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, v)
+    crate::forms::format(crate::i18n::Lang::En, crate::settings::Units::Millimetres, crate::forms::Unit::Plain, v)
 }
 
 fn today() -> String {

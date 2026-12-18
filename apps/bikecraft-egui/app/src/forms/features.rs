@@ -210,7 +210,7 @@ fn number(c: &Ctx, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field 
     match bounds(key) {
         Some((lo, hi)) => {
             let u = super::unit_text(c.units, unit);
-            field.hint(format!("{}{u} … {}{u}", super::format(c.units, unit, lo), super::format(c.units, unit, hi)))
+            field.hint(format!("{}{u} … {}{u}", super::format(c.lang, c.units, unit, lo), super::format(c.lang, c.units, unit, hi)))
         }
         None => field,
     }
@@ -226,13 +226,13 @@ pub fn summary(c: &Ctx, p: &Value) -> String {
     let mut at = c.t(&format!("features.ref.{reference}"));
     match reference {
         "joint" => at = format!("{at} {}", p["joint"].as_str().unwrap_or("")),
-        "percent" => at = format!("{at} {} %", super::format(c.units, Unit::Plain, p["percent"].as_f64().unwrap_or(0.0))),
+        "percent" => at = format!("{at} {} %", super::format(c.lang, c.units, Unit::Plain, p["percent"].as_f64().unwrap_or(0.0))),
         _ => {}
     }
     let around = match p["around"].as_str().unwrap_or("angle") {
         "perimeter" => mm(c, &p["perimeter_mm"]),
         "face" => format!("{} {}", c.t(&format!("features.face.{}", p["face"].as_str().unwrap_or("top"))), mm(c, &p["face_offset_mm"])),
-        _ => format!("{}°", super::format(c.units, Unit::Deg, p["angle_deg"].as_f64().unwrap_or(0.0))),
+        _ => format!("{}°", super::format(c.lang, c.units, Unit::Deg, p["angle_deg"].as_f64().unwrap_or(0.0))),
     };
     let offset = p["offset_mm"].as_f64().unwrap_or(0.0);
     format!("{at} {}{} · {around}", if offset < 0.0 { "" } else { "+" }, c.mm(Some(offset)))
@@ -254,7 +254,7 @@ fn build(c: &Ctx) -> Form {
                 i.id().into(),
                 c.t(&format!("features.type.{}", i.kind())),
                 mm(c, &p["station_mm"]),
-                p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{a:.1}°")),
+                p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))),
             ]
         })
         .collect();
@@ -372,7 +372,11 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
         }
         for run in m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number()) {
             let id = run["fittings"][0].as_str().unwrap_or_default();
-            f.info(&format!("r.{id}"), &c.t("pair.entry"), format!("{id} · {:.1}° → BB", run["entry_deg"].as_f64().unwrap()));
+            f.info(
+                &format!("r.{id}"),
+                &c.t("pair.entry"),
+                format!("{id} · {}° → BB", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+            );
         }
     }
     if m["spacing_mm"].is_number() {
@@ -399,7 +403,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
             let label = if check["contact"] == true { c.t("pair.contact") } else { c.t("pair.gap") };
             f.info("r.limit", &label, format!("{side} · {obstacle} · {}", mm(c, &check["gap_mm"])));
             for (key, label) in [("lever_deg", "pair.lever"), ("steering_deg", "pair.steer")] {
-                f.info(key, &c.t(label), format!("{:+.1}°", check[key].as_f64().unwrap_or_default()));
+                f.info(key, &c.t(label), format!("{}°", c.lang.signed_number(check[key].as_f64().unwrap_or_default(), 1)));
             }
         }
     }
@@ -505,15 +509,16 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
     if r.is_object() {
         f.heading(&c.t("features.resolved"));
         f.info("r.station", &c.t("features.station"), mm(c, &r["station_mm"]));
-        let xyz: Vec<String> = (0..3).map(|i| super::format(c.units, Unit::Mm, r["surface_mm"][i].as_f64().unwrap_or(f64::NAN))).collect();
+        let xyz: Vec<String> =
+            (0..3).map(|i| super::format(c.lang, c.units, Unit::Mm, r["surface_mm"][i].as_f64().unwrap_or(f64::NAN))).collect();
         f.info("r.surface", &c.t("features.surface"), format!("{} {}", xyz.join(" · "), c.units.suffix()));
-        f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{a:.1}°")));
+        f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))));
         if let Some(status) = r["reference"]["miter_status"].as_str() {
             f.info("r.miter", &c.t("features.miter"), status.replace('_', " "));
         }
         let tool = &item.report["tool"];
         if let Some(angle) = tool["tool_angle_deg"].as_f64() {
-            f.info("r.tool", &c.t("features.toolAngle"), format!("{angle:.1}°"));
+            f.info("r.tool", &c.t("features.toolAngle"), format!("{}°", c.lang.number(angle, 1)));
             let opening = &tool["opening"];
             f.info("r.opening", &c.t("features.opening"), format!("{} × {}", mm(c, &opening["along_mm"]), mm(c, &opening["around_mm"])));
             let limits: Vec<String> = tool["cut_limits"]
@@ -668,7 +673,8 @@ fn apply(d: &Draft) -> Outcome {
             if v < lo - 1e-9 || v > hi + 1e-9 {
                 let units = d.app.settings.units;
                 let u = super::unit_text(units, unit);
-                let (a, b) = (format!("{}{u}", super::format(units, unit, lo)), format!("{}{u}", super::format(units, unit, hi)));
+                let (a, b) =
+                    (format!("{}{u}", super::format(lang, units, unit, lo)), format!("{}{u}", super::format(lang, units, unit, hi)));
                 return Err(lang.f("geometry.range.closed", &[("field", &field.label), ("min", &a), ("max", &b)]));
             }
         }
@@ -1096,7 +1102,7 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
     painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
     painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
     let units = app.settings.units;
-    let mut text = format!("{} · {} {}", item.id(), units.format(station), units.suffix());
+    let mut text = format!("{} · {} {}", item.id(), units.format(station, app.lang()), units.suffix());
     if !item.cuts_wall() {
         text.push_str(" · ");
         text.push_str(app.lang().t("section.marker"));

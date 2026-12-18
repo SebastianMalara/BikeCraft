@@ -66,7 +66,7 @@ fn assert_clearance(app: &BikeCraftApp, key: &str, source: &Value) {
     assert_eq!(table.len(), source.values().filter(|v| v.is_object()).count());
     let mut expected = Vec::new();
     for row in source.values().filter(|v| v.is_object()) {
-        let fmt = |field: &str| format!("{} mm", app.settings.units.format(row[field].as_f64().unwrap()));
+        let fmt = |field: &str| format!("{} mm", app.settings.units.format(row[field].as_f64().unwrap(), app.lang()));
         let status = app.lang().t(&format!("steering.state.{}", row["status"].as_str().unwrap())).to_string();
         expected.push(vec![status, fmt("lower_mm"), fmt("upper_mm")]);
     }
@@ -110,7 +110,7 @@ fn study_tables_match_the_core_on_two_examples() {
             };
             assert!(lean_rows.iter().any(|row| row[0] == app.lang().t(&format!("lean.{part}"))
                 && row[1] == app.lang().t(status)
-                && row[2] == format!("{} mm", app.settings.units.format(d))));
+                && row[2] == format!("{} mm", app.settings.units.format(d, app.lang()))));
         }
 
         app.open_command("fork_travel");
@@ -255,7 +255,9 @@ fn mass_loads_and_tolerances_match_the_studio_edit_and_undo() {
     edit_roundtrip(&mut app, &before, &expected, 1);
     let support = &app.doc().drawing.scene["mass_properties"]["ground_support"];
     assert_eq!(support["status"], "bounded");
-    assert!(rows(&app, "support")[0][1].contains(&app.settings.units.format(support["wheelbase_interval_mm"][0].as_f64().unwrap())));
+    assert!(
+        rows(&app, "support")[0][1].contains(&app.settings.units.format(support["wheelbase_interval_mm"][0].as_f64().unwrap(), app.lang()))
+    );
 }
 
 #[test]

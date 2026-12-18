@@ -1,5 +1,6 @@
 //! Rider profile, posture, pedal fit and assisted fit.
 
+use crate::i18n::Lang;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use bikecraft_core::anthropometry::{self, BodyInputs, ReferenceGroup};
@@ -38,7 +39,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let lang = app.lang();
     let height = rider["body_measurements"]["height_mm"].as_f64();
     let units = app.settings.units;
-    let value = height.map_or_else(String::new, |v| format!("{} {}", units.format(v), units.suffix()));
+    let value = height.map_or_else(String::new, |v| format!("{} {}", units.format(v, lang), units.suffix()));
     vec![TreeGroup {
         icon: "user",
         label: lang.t("panel.rider").into(),
@@ -135,9 +136,9 @@ pub(super) fn store(app: &mut BikeCraftApp, key: &str, value: &Value) {
 }
 
 // A saved or pending estimate becomes a measurement as soon as the rider edits it.
-fn estimated_reading(units: crate::settings::Units, saved: &Value, prefill: &Value, field: &Field, text: &str) -> bool {
+fn estimated_reading(lang: Lang, units: crate::settings::Units, saved: &Value, prefill: &Value, field: &Field, text: &str) -> bool {
     (text == field.value && saved.as_array().is_some_and(|keys| keys.iter().any(|k| k == &field.key)))
-        || prefill[&field.key].as_f64().is_some_and(|v| text == units.format(v))
+        || prefill[&field.key].as_f64().is_some_and(|v| text == units.format(v, lang))
 }
 
 fn profile(ctx: &Ctx) -> Form {
@@ -167,7 +168,7 @@ fn profile(ctx: &Ctx) -> Form {
         let value = parse(ctx.units, Unit::Mm, text);
         let mut line = format!("{letter}  {} · {}", field.label, ctx.mm(value));
         if value.is_some() {
-            let estimated = estimated_reading(ctx.units, &body["estimated_fields"], &prefill, &field, text);
+            let estimated = estimated_reading(ctx.lang, ctx.units, &body["estimated_fields"], &prefill, &field, text);
             line.push_str(" · ");
             line.push_str(ctx.lang.t(if estimated { "riderGuide.estimate" } else { "library.basis.measured" }));
         }
@@ -287,14 +288,16 @@ fn save_profile(d: &Draft) -> Outcome {
     let mut estimated = Vec::new();
     let same_height = prefill["stature"].as_f64().is_some_and(|height| {
         d.num("height_mm", Unit::Mm) == Some(height)
-            || d.text("height_mm").is_some_and(|s| s == format(d.app.settings.units, Unit::Mm, height))
+            || d.text("height_mm").is_some_and(|s| s == format(d.app.lang(), d.app.settings.units, Unit::Mm, height))
     });
     let prefilled_group =
         same_height && prefill["reference_group"].as_str().is_some_and(|g| d.text("reference_group").as_deref() == Some(g));
     for (key, lo, hi) in BODY {
         let draft = d.get(key).unwrap_or(&previous[key]);
         let from_prefill = prefilled_group
-            && prefill[key].as_f64().is_some_and(|v| d.text(key).is_some_and(|s| s == format(d.app.settings.units, Unit::Mm, v)));
+            && prefill[key]
+                .as_f64()
+                .is_some_and(|v| d.text(key).is_some_and(|s| s == format(d.app.lang(), d.app.settings.units, Unit::Mm, v)));
         let old_estimate = d.get(key).is_none()
             && d.get("height_mm").is_none()
             && d.get("reference_group").is_none()
@@ -359,16 +362,16 @@ fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     };
     let estimate = anthropometry::estimate_body_from_height(height, group).map_err(|e| e.message)?;
     let mut prefill = json!(estimate);
-    let units = app.settings.units;
+    let (lang, units) = (app.lang(), app.settings.units);
     let saved = rider["body_measurements"]["estimated_fields"].clone();
     let pending_estimates = setting(&context(app), "prefill_values");
     let replace = values["replace_manual"] == true;
     let panel = app.panel_mut().expect("active form");
     for (key, _, _) in BODY.into_iter().skip(1) {
         let i = form.fields.iter().position(|f| f.key == key).expect("body field");
-        let previously_estimated = estimated_reading(units, &saved, &pending_estimates, &form.fields[i], &panel.draft[i]);
+        let previously_estimated = estimated_reading(lang, units, &saved, &pending_estimates, &form.fields[i], &panel.draft[i]);
         if replace || values[key].is_null() || previously_estimated {
-            panel.draft[i] = format(units, Unit::Mm, prefill[key].as_f64().expect("body estimate"));
+            panel.draft[i] = format(lang, units, Unit::Mm, prefill[key].as_f64().expect("body estimate"));
         } else {
             prefill.as_object_mut().expect("body estimate").remove(key);
         }
@@ -535,7 +538,7 @@ fn posture(ctx: &Ctx) -> Form {
     };
     form.push(ctx.num("phase_deg", "rider.phase", Unit::Deg, data["phase_deg"].as_f64()).letter('A'));
     form.push(button(ctx, "phase", "p4.calculatePose"));
-    let angle = |n: &Value| n.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}°"));
+    let angle = |n: &Value| n.as_f64().map_or_else(|| "—".into(), |v| format!("{}°", ctx.lang.number(v, 1)));
     let rows: Vec<Vec<String>> = [
         ("rider.kneeRight", &preview["pose"]["right"]["knee"]),
         ("rider.kneeLeft", &preview["pose"]["left"]["knee"]),
@@ -696,13 +699,13 @@ fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
     let result = cached(&ctx, "posture_preview", "project.rider", args.clone()).map_err(|e| localize_rider_error(app.lang(), e))?;
     // Change the view's phase and pose while retaining unsaved avatar edits.
     let i = form.fields.iter().position(|f| f.key == "phase_deg").expect("phase");
-    let units = app.settings.units;
+    let (lang, units) = (app.lang(), app.settings.units);
     let phase = &result["phase_deg"];
     let preview = json!({"params":args,"revision":app.doc().history.revision()});
     let panel = app.panel_mut().expect("active form");
     panel.sel.insert("phase_deg".into(), phase.to_string());
     panel.sel.insert("pose_preview".into(), preview.to_string());
-    panel.draft[i] = format(units, Unit::Deg, phase.as_f64().expect("phase"));
+    panel.draft[i] = format(lang, units, Unit::Deg, phase.as_f64().expect("phase"));
     panel.error = None;
     Ok(None)
 }
@@ -731,13 +734,13 @@ pub fn on_shoe_reference_change(app: &mut BikeCraftApp, form: &Form, old_ref: &s
     else {
         return;
     };
-    let units = app.settings.units;
+    let (lang, units) = (app.lang(), app.settings.units);
     let Some(panel) = app.panel_mut() else { return };
     if panel.draft.len() != form.fields.len() {
         return;
     }
     if let (Some(length), Some(distance)) = (parse(units, Unit::Mm, &panel.draft[len_i]), parse(units, Unit::Mm, &panel.draft[dist_i])) {
-        panel.draft[dist_i] = format(units, Unit::Mm, length - distance);
+        panel.draft[dist_i] = format(lang, units, Unit::Mm, length - distance);
         panel.sel.insert("fore_aft_ref_synced".into(), new_ref.to_owned());
     }
 }
@@ -1047,12 +1050,10 @@ fn fit(ctx: &Ctx) -> Form {
         for id in row["estimated"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             let reading = &last["readings"][id];
             if let (Some(value), Some(from)) = (reading["value_mm"].as_f64(), reading["from"].as_str()) {
-                form.notes.push(
-                    ctx.lang.f(
-                        "fit.estimate",
-                        &[("label", &input_label(id)), ("value", &format!("{value:.1}")), ("source", &input_label(from))],
-                    ),
-                );
+                form.notes.push(ctx.lang.f(
+                    "fit.estimate",
+                    &[("label", &input_label(id)), ("value", &ctx.lang.number(value, 1)), ("source", &input_label(from))],
+                ));
             }
         }
         form.push(
@@ -1109,7 +1110,7 @@ fn fit_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             if value.is_number() {
                 if !measurements.get(id).and_then(Value::as_f64).is_some_and(|v| {
                     form.field(&field).is_some_and(|f| {
-                        f.value == format(ctx.units, Unit::Mm, v) && value.as_f64() == parse(ctx.units, Unit::Mm, &f.value)
+                        f.value == format(ctx.lang, ctx.units, Unit::Mm, v) && value.as_f64() == parse(ctx.units, Unit::Mm, &f.value)
                     })
                 }) {
                     measurements.insert(id.into(), value);

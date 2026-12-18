@@ -621,17 +621,18 @@ mod tests {
             let xml = roxmltree::Document::parse(svg).unwrap();
             let plan = crate::stay_plane::plan(&doc, &resources, view == "top", true).unwrap();
             assert_eq!(plan.gaps.len(), if view == "top" { 4 } else { 2 });
+            let mm = |value| format!("{} mm", crate::standard_dimensions::number(value, 2, "en"));
             if view == "top" {
                 let sheet = crate::sheet::from_payload(
-                    &json!({"document":doc,"view":"top","show_components":true}),
+                    &json!({"document":doc,"view":"top","show_components":true,"settings":{"language":"en"}}),
                     &resources,
                 )
                 .unwrap();
                 let svg = sheet["svg"].as_str().unwrap();
                 let key = svg.split_once("data-stay-key").unwrap().1;
-                assert!(key.contains("BB 68.0 mm"));
+                assert!(key.contains("BB 68 mm"));
                 for gap in &plan.gaps {
-                    assert!(key.contains(&format!("{:.2} mm", gap.lower)));
+                    assert!(key.contains(&mm(gap.lower)));
                 }
             }
             for gap in plan.gaps {
@@ -642,7 +643,7 @@ mod tests {
                     .descendants()
                     .find(|n| n.attribute("data-builder-reading") == Some(reading.as_str()))
                     .unwrap();
-                let bounds = format!("{:.2} mm … {:.2} mm", gap.lower, gap.upper);
+                let bounds = format!("{} … {}", mm(gap.lower), mm(gap.upper));
                 assert!(
                     group
                         .descendants()

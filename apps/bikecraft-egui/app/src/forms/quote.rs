@@ -783,8 +783,9 @@ fn annotation(c: &Ctx) -> Form {
             let saved = e.item.map(|row| &row["anchors"][i]).filter(|anchor| anchor["kind"] == "point");
             for (axis, key) in [("x", "x_mm"), ("z", "z_mm")] {
                 let field = format!("{axis}{i}");
-                let shown = typed(c.sel, &e.id, &field)
-                    .unwrap_or_else(|| super::format(c.units, Unit::Mm, saved.and_then(|anchor| anchor[key].as_f64()).unwrap_or(0.0)));
+                let shown = typed(c.sel, &e.id, &field).unwrap_or_else(|| {
+                    super::format(c.lang, c.units, Unit::Mm, saved.and_then(|anchor| anchor[key].as_f64()).unwrap_or(0.0))
+                });
                 f.push(Field::new(
                     field,
                     format!("{} (mm)", axis.to_uppercase()),
@@ -797,7 +798,7 @@ fn annotation(c: &Ctx) -> Form {
     }
     let offset_label = if angular(&e.kind) { "annotation.arcRadius" } else { "annotation.offset" };
     let offset = typed(c.sel, &e.id, "offset")
-        .unwrap_or_else(|| super::format(c.units, Unit::Mm, e.item.and_then(|row| row["offset_mm"].as_f64()).unwrap_or(55.0)));
+        .unwrap_or_else(|| super::format(c.lang, c.units, Unit::Mm, e.item.and_then(|row| row["offset_mm"].as_f64()).unwrap_or(55.0)));
     f.push(Field::new("offset", c.t(offset_label), Kind::Number { unit: Unit::Mm, min: None, max: None }, offset));
     if let Some(item) = e.item {
         let measured = c.scene()["drawing"]["annotations"].as_array().and_then(|rows| rows.iter().find(|row| row["id"] == item["id"]));
@@ -989,8 +990,8 @@ fn pick(app: &mut BikeCraftApp, i: usize) {
     let mut updates: Vec<(String, String)> = Vec::new();
     let hint = if source == POINT {
         if let Some([x, z]) = point {
-            updates.push((format!("t:x{i}"), super::format(units, Unit::Mm, x)));
-            updates.push((format!("t:z{i}"), super::format(units, Unit::Mm, z)));
+            updates.push((format!("t:x{i}"), super::format(app.lang(), units, Unit::Mm, x)));
+            updates.push((format!("t:z{i}"), super::format(app.lang(), units, Unit::Mm, z)));
             lang.t("annotation.fixedUpdated").to_owned()
         } else {
             lang.f("annotation.nearPoint", &[("datum", "")])

@@ -14,6 +14,8 @@ use bikecraft_ui_kit::{theme, widgets};
 use egui::{Response, Slider, Ui};
 use serde_json::Value;
 
+use crate::i18n::Lang;
+
 pub const TITLE: &str = "cmd.kinematics";
 type Text<'a> = dyn Fn(&str) -> &'static str + 'a;
 const SAMPLES: usize = 101;
@@ -121,7 +123,7 @@ impl StudyWindow {
         self.apply_error = Some(error);
     }
 
-    pub fn body(&mut self, ui: &mut Ui, tr: &Text, tyre_radius_mm: Option<f64>) {
+    pub fn body(&mut self, ui: &mut Ui, lang: Lang, tr: &Text, tyre_radius_mm: Option<f64>) {
         ui.horizontal_wrapped(|ui| {
             let label = ui.label(tr("kinematics.preset"));
             let selected = self.preset;
@@ -148,7 +150,7 @@ impl StudyWindow {
         let width = ui.available_width();
         let wide = width >= 660.0;
         if let Ok(sweep) = &self.solution {
-            let index = self.slider(ui, sweep, tr);
+            let index = self.slider(ui, sweep, lang, tr);
             if index != self.index {
                 self.index = index;
                 ui.ctx().request_repaint();
@@ -168,7 +170,7 @@ impl StudyWindow {
                 });
                 ui.allocate_ui_with_layout(egui::vec2(280.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(280.0);
-                    changed = editor::show(ui, &mut self.draft, tr);
+                    changed = editor::show(ui, &mut self.draft, lang, tr);
                 });
             });
         } else {
@@ -193,11 +195,11 @@ impl StudyWindow {
             let pose = &sweep.poses[self.index];
             drawing::paint(ui, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
             for panel in &panels {
-                panel.paint(ui, sweep, self.index, tr);
+                panel.paint(ui, sweep, self.index, lang, tr);
             }
-            readings(ui, pose, sweep, self.draft.drive.is_some(), tr);
+            readings(ui, pose, sweep, self.draft.drive.is_some(), lang, tr);
         }
-        if !wide && editor::show(ui, &mut self.draft, tr) {
+        if !wide && editor::show(ui, &mut self.draft, lang, tr) {
             self.preset = None;
             self.resolve();
             ui.ctx().request_repaint();
@@ -245,7 +247,7 @@ impl StudyWindow {
         }
     }
 
-    fn slider(&self, ui: &mut Ui, sweep: &Sweep, tr: &Text) -> usize {
+    fn slider(&self, ui: &mut Ui, sweep: &Sweep, lang: Lang, tr: &Text) -> usize {
         let wheel = sweep.sampled_wheel_travel_increasing;
         let label = ui.strong(tr(if wheel { "kinematics.wheel_travel" } else { "kinematics.sweep_position" }));
         let values = |pose: &Pose| if wheel { pose.axle_shift_mm.z } else { 100.0 * pose.fraction };
@@ -258,7 +260,7 @@ impl StudyWindow {
             ui.spacing_mut().slider_width = (ui.available_width() - measurement_width).max(0.0);
             let slider = ui.add(Slider::new(&mut position, range).show_value(false).smart_aim(false)).labelled_by(label.id);
             index = slider_index(ui, &slider, sweep, index, position, values);
-            ui.label(format!("{:.1} {}", values(&sweep.poses[index]), if wheel { "mm" } else { "%" }));
+            ui.label(format!("{} {}", lang.number(values(&sweep.poses[index]), 1), if wheel { "mm" } else { "%" }));
         });
         if !wheel {
             ui.small(tr("kinematics.ambiguous"));
@@ -309,12 +311,12 @@ fn as_value(study: &Study) -> Value {
     serde_json::to_value(study).expect("serializable K1 study")
 }
 
-fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, tr: &Text) {
+fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, lang: Lang, tr: &Text) {
     // Each metric keeps its label and value on one line each: the group takes the
     // width of its longer line and moves whole to the next row when it does not fit.
     let metric = |ui: &mut Ui, key: &str, value: Option<f64>, unit: &str| {
         let label = egui::RichText::new(tr(key)).small();
-        let value = egui::RichText::new(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{v:.1}{unit}"))).strong();
+        let value = egui::RichText::new(value.map_or_else(|| "—".to_owned(), |v: f64| format!("{}{unit}", lang.number(v, 1)))).strong();
         let galley = |ui: &Ui, text: &egui::RichText| {
             egui::WidgetText::from(text.clone())
                 .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)

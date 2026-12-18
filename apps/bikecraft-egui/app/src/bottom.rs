@@ -26,7 +26,7 @@ pub fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) 
     let mut measures = Vec::new();
     for (k, label) in [("wheelbase_mm", "wheelbase_short"), ("trail_mm", "trail"), ("bb_height_mm", "bb_height_short")] {
         if let Some(v) = m(k) {
-            measures.push((lang.t(label).to_string(), format!("{} {}", units.format(v), units.suffix())));
+            measures.push((lang.t(label).to_string(), format!("{} {}", units.format(v, lang), units.suffix())));
         }
     }
     let findings = doc.drawing.scene["project_review"]["findings"].as_array();
@@ -38,7 +38,7 @@ pub fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) 
         current: doc.history.current(),
         measures: &measures,
         warnings,
-        warnings_label: lang.t("warnings"),
+        warnings_label: lang.t(if warnings == 1 { "warning_one" } else { "warnings" }),
         open: app.settings.bottom_open,
         open_label: lang.t(if app.settings.bottom_open { "vista_bottom_close" } else { "measures_open" }),
     };
@@ -79,8 +79,11 @@ pub fn bottom_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, open_h: f32) 
         table_column(ui, results, "bottom-results", lang.t("results"), |ui| {
             egui::Grid::new("measurements").num_columns(2).min_row_height(28.0).striped(true).show(ui, |ui| {
                 for (key, v) in &app.doc().drawing.metrics {
-                    let value =
-                        if key.ends_with("_deg") { format!("{v:.1}°") } else { format!("{} {}", units.format(*v), units.suffix()) };
+                    let value = if key.ends_with("_deg") {
+                        format!("{}°", lang.number(*v, 2))
+                    } else {
+                        format!("{} {}", units.format(*v, lang), units.suffix())
+                    };
                     ui.label(RichText::new(metric_label(key, lang)).color(t.text_dim));
                     ui.label(RichText::new(value).font(theme::font_medium(size::FONT_LABEL)));
                     ui.end_row();
@@ -128,7 +131,7 @@ fn metric_label(key: &str, lang: crate::i18n::Lang) -> String {
 pub(crate) fn finding_text(lang: crate::i18n::Lang, units: crate::settings::Units, finding: &serde_json::Value) -> String {
     let subject = finding["subject"].as_str().unwrap_or_default();
     let with_part = |key, part| lang.f(key, &[("part", part)]);
-    let length = |field: &str| finding[field].as_f64().map_or_else(String::new, |mm| units.format(mm));
+    let length = |field: &str| finding[field].as_f64().map_or_else(String::new, |mm| units.format(mm, lang));
     match finding["kind"].as_str().unwrap_or_default() {
         "negative_bb_drop" => lang.f("p4.negativeBbDrop", &[("value", &length("value_mm")), ("unit", units.suffix())]),
         "unusual_trail" => lang.f(
@@ -145,7 +148,9 @@ pub(crate) fn finding_text(lang: crate::i18n::Lang, units: crate::settings::Unit
             if finding["cause"] == "profile" {
                 with_part("projectChecks.fenderSides", part)
             } else {
-                let mm = finding["crown_clearance_mm"].as_f64().map_or_else(String::new, |mm| format!("{mm:+.1}"));
+                let mm = finding["crown_clearance_mm"]
+                    .as_f64()
+                    .map_or_else(String::new, |mm| format!("{}{}", if mm > 0. { "+" } else { "" }, lang.number(mm, 1)));
                 lang.f("projectChecks.fender", &[("part", part), ("mm", &mm)])
             }
         }

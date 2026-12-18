@@ -176,7 +176,7 @@ fn decal_fields(c: &Ctx, form: &mut Form, mark: &Mark, new: bool) {
             mark_key(mark, field),
             c.t(&format!("appearance.{field}")),
             Kind::Number { unit, min: None, max: None },
-            super::format(c.units, unit, value),
+            super::format(c.lang, c.units, unit, value),
         ));
     }
     let (key, label) = if new { ("include", "appearance_include_decal") } else { ("remove", "appearance.remove") };
@@ -984,7 +984,11 @@ fn results_table(c: &Ctx, form: &mut Form, b: &BuiltView) {
                 let difference = if expected.abs() > 0.0 { (volume - expected) / expected * 100.0 } else { f64::NAN };
                 // No "-0.000 %" for differences below the printed precision.
                 let difference = if difference.abs() < 0.0005 { 0.0 } else { difference };
-                vec![body["name"].as_str().unwrap_or_default().to_owned(), format!("{volume:.0}"), format!("{difference:.3} %")]
+                vec![
+                    body["name"].as_str().unwrap_or_default().to_owned(),
+                    c.lang.number(volume, 0),
+                    format!("{} %", c.lang.number(difference, 3)),
+                ]
             })
             .collect(),
         None => b.output.bodies.iter().map(|name| vec![name.clone(), "—".into(), "—".into()]).collect(),
@@ -1062,7 +1066,7 @@ fn bodies_form(c: &Ctx) -> Form {
         }
     };
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
-    let names = mesh.bodies.iter().map(|b| (b.id.clone(), b.id.clone())).collect();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &b.id))).collect();
     form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
@@ -1299,7 +1303,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         ));
         for name in &b.output.bodies {
             let value = if b.output.body_steps.is_empty() { "OBJ" } else { "STEP" };
-            rows.push(row(name.clone(), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
+            rows.push(row(super::modello::body_label(lang, name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
         }
     }
     for (program, cmd) in [(Program::SolidCraft, "open_solidcraft"), (Program::FreeCad, "open_freecad")] {

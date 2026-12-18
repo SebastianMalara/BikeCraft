@@ -193,7 +193,7 @@
  },
  "p4.negativeBbDrop": {
   "en": "Negative BB drop ({value} {unit}). The bottom bracket is above the rear axle.",
-  "it": "Drop del movimento centrale negativo ({value} {unit}). Il movimento è sopra l’asse posteriore.",
+  "it": "Drop movimento negativo ({value} {unit}). Il movimento è sopra l’asse posteriore.",
   "de": "Negative Tretlagerabsenkung ({value} {unit}). Das Tretlager liegt oberhalb der Hinterachse.",
   "es": "Caída del pedalier negativa ({value} {unit}). El pedalier está por encima del eje trasero.",
   "fr": "Abaissement du boîtier de pédalier négatif ({value} {unit}). Le boîtier est au-dessus de l’axe arrière.",

@@ -297,7 +297,7 @@ fn photo_picker_maps_letterboxed_clicks_to_pixels_and_alternates_markers() {
     click(&mut h, picker.center() + vec2(68.0, -68.0));
     let a = app(&mut h);
     let form = a.form().unwrap();
-    for (field, value) in [("ax", "200.00"), ("ay", "600.00"), ("bx", "600.00"), ("by", "200.00"), ("pick_point", "A")] {
+    for (field, value) in [("ax", "200"), ("ay", "600"), ("bx", "600"), ("by", "200"), ("pick_point", "A")] {
         assert_eq!(form.field(field).unwrap().value, value, "{field}");
     }
     let Kind::Svg { svg, .. } = &form.field(confronta::PHOTO_PICKER_FIELD).unwrap().kind else { panic!("photo picker") };

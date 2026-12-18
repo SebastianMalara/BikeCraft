@@ -1144,7 +1144,7 @@ fn paint_measure(app: &BikeCraftApp, painter: &egui::Painter, view: &View, model
     if let (Some(pa), Some(pb), Some(a), Some(b)) = (sa, sb, a, b) {
         painter.line_segment([pa, pb], Stroke::new(1.5, t.accent));
         let (_, d) = distance(a, b);
-        let text = format!("{d:.2} mm");
+        let text = format!("{} mm", app.lang().number(d, 2));
         let g = painter.layout_no_wrap(text, theme::font_semibold(size::FONT_LABEL), t.on_accent);
         let r = Rect::from_center_size(pa.lerp(pb, 0.5), g.size() + vec2(12.0, 6.0));
         painter.rect_filled(r, CornerRadius::same(size::RADIUS_MD), t.accent);
@@ -1260,7 +1260,15 @@ fn slider(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, model: &Model) {
     let label = lang.t("cadPreview.section.title");
     let r1 = child.add_enabled(lo < hi, egui::Slider::new(&mut v, lo..=hi).show_value(false));
     r1.widget_info(|| egui::WidgetInfo::slider(true, f64::from(v), label));
-    child.add(egui::DragValue::new(&mut v).range(lo..=hi).speed(1.0).fixed_decimals(1).suffix(" mm"));
+    child.add(
+        egui::DragValue::new(&mut v)
+            .range(lo..=hi)
+            .speed(1.0)
+            .fixed_decimals(1)
+            .custom_formatter(move |v, _| lang.number(v, 1))
+            .custom_parser(|text| text.replace(',', ".").parse().ok())
+            .suffix(" mm"),
+    );
     if (v - s.position).abs() > f32::EPSILON {
         app.doc_mut().model.set_position(v);
     }

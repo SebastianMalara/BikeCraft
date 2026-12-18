@@ -724,7 +724,7 @@ fn builder_readings_are_opt_in_and_follow_the_export_override() {
         }
         assert!(svg.contains("Direct front-centre · 623.75 mm"), "{scope}");
         if scope == "sheet" {
-            assert!(svg.contains("Horizontal front-centre · 618.98 mm"));
+            assert!(svg.contains("Horizontal front-centre · 619 mm"));
         }
         select(app, "standards", "false");
         assert!(!esporta::preview_svg(app).unwrap().contains("data-builder-reading"));

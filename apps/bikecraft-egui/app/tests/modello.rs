@@ -251,7 +251,7 @@ fn the_measure_panel_gives_studios_extremes_and_distance() {
         }
         assert!((dist - pair["distance"].as_f64().unwrap()).abs() < 1e-9);
         let text = form_text(a);
-        let want = a.lang().f("cadPreview.measure.distance", &[("distance", &format!("{dist:.2}"))]);
+        let want = a.lang().f("cadPreview.measure.distance", &[("distance", &a.lang().number(dist, 2))]);
         assert!(text.contains(&want), "{want} in\n{text}");
     }
 }
@@ -290,7 +290,7 @@ fn a_measurement_between_two_picked_vertices_equals_their_distance() {
     let want = ((0..3).map(|i| (f64::from(picked[1][i]) - f64::from(picked[0][i])).powi(2)).sum::<f64>()).sqrt();
     let (_, dist) = model3d::distance(pa.unwrap(), pb.unwrap());
     assert!((dist - want).abs() < 1e-9);
-    assert!(form_text(a).contains(&format!("{dist:.2}")));
+    assert!(form_text(a).contains(&a.lang().number(dist, 2)));
     // Esc in the canvas clears the measurement and leaves its card available.
     h.key_press(egui::Key::Escape);
     settle(&mut h);
@@ -776,4 +776,41 @@ fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
     settle(&mut h);
     assert!(model(app(&mut h)).omitted.is_empty());
     assert!(h.query_by_label(note).is_none());
+}
+
+#[test]
+fn mounted_preview_body_labels_use_each_language() {
+    use bikecraft_egui::{forms::modello::body_label, i18n::Lang};
+
+    let ids = [
+        "front_wheel_tire",
+        "front_wheel_rim",
+        "front_wheel_hub",
+        "rear_wheel_tire",
+        "rear_wheel_rim",
+        "rear_wheel_hub",
+        "front_end_fork_steerer",
+        "front_end_fork_crown",
+        "front_end_fork_blade_left",
+        "front_end_fork_blade_right",
+        "front_end_headset_lower",
+        "front_end_headset_upper",
+        "front_end_spacers",
+        "front_end_stem_steerer_clamp",
+        "front_end_stem_extension",
+        "front_end_stem_bar_clamp",
+        "front_end_handlebar_left",
+        "front_end_handlebar_right",
+    ];
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        for id in ids {
+            let key = format!("m3d.body.{id}");
+            assert!(lang.has(&key), "{lang:?}: {id}");
+            assert_eq!(body_label(lang, id), lang.t(&key));
+            assert_eq!(body_label(lang, &format!("{id}#2")), lang.t(&key));
+            if id.contains("_handlebar_") {
+                assert_eq!(body_label(lang, &format!("{id}_03")), format!("{} · 03", lang.t(&key)));
+            }
+        }
+    }
 }

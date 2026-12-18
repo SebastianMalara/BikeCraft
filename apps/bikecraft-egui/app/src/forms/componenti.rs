@@ -972,7 +972,7 @@ const TUBES: &[(&str, &str)] = &[
     ("fork_right", "attachment.tube.fork_right"),
 ];
 const REFERENCE: &[(&str, &str)] = &[("start", "attachment.start"), ("end", "attachment.end")];
-const FENDER: &[(&str, &str)] = &[
+pub(crate) const FENDER: &[(&str, &str)] = &[
     ("gap_mm", "fender.gap"),
     ("inner_width_mm", "fender.width"),
     ("start_deg", "fender.start"),
@@ -988,7 +988,7 @@ const FENDER_STAY: &[(&str, &str)] = &[
     ("eyelet_z_mm", "fender.eyeletZ"),
     ("eyelet_outboard_mm", "fender.eyeletY"),
 ];
-const PUMP: &[(&str, &str)] = &[
+pub(crate) const PUMP: &[(&str, &str)] = &[
     ("distance_mm", "pump.distance"),
     ("offset_mm", "pump.offset"),
     ("extended_length_mm", "pump.length"),
@@ -999,7 +999,7 @@ const PUMP: &[(&str, &str)] = &[
     ("tilt_deg", "pump.tilt"),
     ("head_roll_deg", "pump.headRoll"),
 ];
-const RACK: &[(&str, &str)] = &[
+pub(crate) const RACK: &[(&str, &str)] = &[
     ("deck_height_mm", "rack.height"),
     ("deck_offset_mm", "rack.offset"),
     ("deck_length_mm", "rack.length"),
@@ -1012,7 +1012,7 @@ const RACK: &[(&str, &str)] = &[
     ("deck_thickness_mm", "rack.deckThickness"),
     ("deck_pitch_deg", "rack.tilt"),
 ];
-const BOTTLE: &[(&str, &str)] = &[
+pub(crate) const BOTTLE: &[(&str, &str)] = &[
     ("distance_mm", "attachment.distance"),
     ("clock_deg", "attachment.clock"),
     ("spacing_mm", "attachment.spacing"),
@@ -1203,7 +1203,7 @@ fn fenders(c: &Ctx) -> Form {
             state = "overlapSides";
         }
         let value = if state == "overlap" { crown } else { clearance["minimum_mm"].as_f64().unwrap_or(crown) };
-        let shown = super::format(c.units, Unit::Mm, value);
+        let shown = super::format(c.lang, c.units, Unit::Mm, value);
         form.notes.push(c.lang.f(&format!("fender.state.{state}"), &[("mm", &shown)]));
     }
     accessory_controls(c, &mut form, "fenders", side, saved);
@@ -1226,7 +1226,7 @@ fn pump(c: &Ctx) -> Form {
     form.push(c.check("head_at_anchor", "pump.headAtAnchor", row["head_at_anchor"] == true));
     mark(&mut form, "extended_length_mm", Anchor::Between("seat_top", "head_top"));
     if let Some(length) = c.scene()["pump"]["installed_length_mm"].as_f64() {
-        form.notes.push(c.lang.f("pump.installedLength", &[("mm", &super::format(c.units, Unit::Mm, length))]));
+        form.notes.push(c.lang.f("pump.installedLength", &[("mm", &super::format(c.lang, c.units, Unit::Mm, length))]));
     }
     accessory_controls(c, &mut form, "pump", "", saved);
     clearance_table(c, &mut form, &c.scene()["pump"]["clearance"], "pump.stage.", "attachment.clearance.");
@@ -1285,7 +1285,7 @@ fn front_deck(c: &Ctx, form: &mut Form) {
         form.info(key, &c.t(&format!("cargo.field.{key}")), c.mm(value));
     }
     if let Some(angle) = geo["head_angle"].as_f64() {
-        form.info("head_angle", &c.t("cargo.field.head_angle"), format!("{}°", super::format(c.units, Unit::Deg, angle)));
+        form.info("head_angle", &c.t("cargo.field.head_angle"), format!("{}°", super::format(c.lang, c.units, Unit::Deg, angle)));
     }
 }
 
@@ -1415,7 +1415,7 @@ fn clearance_table(c: &Ctx, form: &mut Form, report: &Value, targets: &str, stat
                 label
             };
             let lower = result["lower_mm"].as_f64();
-            let shown = lower.map_or_else(String::new, |v| super::format(c.units, Unit::Mm, (v * 100.0).floor() / 100.0));
+            let shown = lower.map_or_else(String::new, |v| super::format(c.lang, c.units, Unit::Mm, (v * 100.0).floor() / 100.0));
             let state = result["status"].as_str().unwrap_or("");
             let key = format!("{statuses}{state}");
             let text = c.lang.f(&key, &[("distance", &shown), ("mm", &shown)]);
@@ -1486,7 +1486,7 @@ fn accessory_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let mut copied = p.draft.clone();
             for (field, text) in form.fields.iter().zip(&mut copied) {
                 if let (Some(unit), Some(value)) = (field.unit(), source[&field.key].as_f64()) {
-                    *text = super::format(app.settings.units, unit, value);
+                    *text = super::format(app.lang(), app.settings.units, unit, value);
                 }
             }
             // Studio fills the editor from the opposite pannier for review.
@@ -2474,7 +2474,7 @@ fn placement_form(c: &Ctx, form: &mut Form) {
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_array)
-                .map(|r| r.iter().map(|value| super::format(c.units, Unit::Plain, value.as_f64().unwrap_or_default())).collect())
+                .map(|r| r.iter().map(|value| super::format(c.lang, c.units, Unit::Plain, value.as_f64().unwrap_or_default())).collect())
                 .collect();
             table(
                 c,
@@ -2524,7 +2524,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             label: selector
                 .filter(|(key, _)| *key == "mount")
                 .map_or_else(|| lang.t(label).into(), |(_, id)| format!("{} · {id}", lang.t(label))),
-            value: value.map_or_else(String::new, |v| format!("{} {}", units.format(v), units.suffix())),
+            value: value.map_or_else(String::new, |v| format!("{} {}", units.format(v, lang), units.suffix())),
             sel: selector.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
             eye: None,
         });

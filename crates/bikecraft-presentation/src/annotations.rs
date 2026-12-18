@@ -340,20 +340,33 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
     };
     let value_label = value.map(|n| {
         if units == "mm" {
-            layer.style.length(n, 2)
-        } else if layer.style.technical {
-            let value = super::standard_dimensions::number(n, 2, layer.style.language.code());
-            format!("{value}{units}")
-        } else {
-            let value = format!("{n:.2} {units}");
+            layer.style.length(
+                n,
+                if !layer.style.legacy_dxf_text && row.id.starts_with("standard-") {
+                    1
+                } else {
+                    2
+                },
+            )
+        } else if layer.style.legacy_dxf_text {
+            let text = format!("{n:.2} {units}");
             if matches!(
                 layer.style.language,
                 super::Language::De | super::Language::Es
             ) {
-                value.replace('.', ",")
+                text.replace('.', ",")
             } else {
-                value
+                text
             }
+        } else {
+            let decimals = if row.id == "standard-seat-angle" {
+                1
+            } else {
+                2
+            };
+            let value =
+                super::standard_dimensions::number(n, decimals, layer.style.language.code());
+            format!("{value}{units}")
         }
     });
     let label = if layer.style.technical && row.id == "standard-front-center" {

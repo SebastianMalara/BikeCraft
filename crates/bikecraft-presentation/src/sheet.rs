@@ -197,6 +197,7 @@ pub(crate) struct Style {
     pub switchable_labels: bool,
     pub centerlines: bool,
     pub technical: bool,
+    pub(crate) legacy_dxf_text: bool,
     pub builder_readings: super::builder_readings::Selection,
     units: Units,
     grid: bool,
@@ -234,18 +235,27 @@ impl Style {
     }
 
     pub fn length(self, mm: f64, precision: usize) -> String {
-        let result = match self.units {
-            Units::Mm => format!("{mm:.precision$} mm"),
-            Units::In => format!("{:.3} in", mm / 25.4),
-        };
-        if matches!(
-            self.language,
-            Language::De | Language::Es | Language::Fr | Language::Pt
-        ) {
-            result.replace('.', ",")
-        } else {
-            result
+        // The legacy DXF source keeps its original dimension text.
+        if self.legacy_dxf_text {
+            let text = match self.units {
+                Units::Mm => format!("{mm:.precision$} mm"),
+                Units::In => format!("{:.3} in", mm / 25.4),
+            };
+            return if matches!(
+                self.language,
+                Language::De | Language::Es | Language::Fr | Language::Pt
+            ) {
+                text.replace('.', ",")
+            } else {
+                text
+            };
         }
+        let (value, decimals) = match self.units {
+            Units::Mm => (mm, precision),
+            Units::In => (mm / 25.4, 2),
+        };
+        let value = super::standard_dimensions::number(value, decimals, self.language.code());
+        format!("{value} {}", self.unit())
     }
 }
 
@@ -439,6 +449,7 @@ pub(crate) fn compose(
             switchable_labels: false,
             centerlines: settings.centerlines,
             technical: true,
+            legacy_dxf_text: false,
             builder_readings: settings.builder_readings,
             units: settings.units,
             grid: settings.grid,

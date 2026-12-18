@@ -224,7 +224,7 @@ fn bom_form(c: &Ctx) -> Form {
     form.push(button(c, "download_bom", "mass.downloadCsv", enabled).hint(c.t(hint)));
     // Tube procurement (#208): the cut list's members with their sizes and stock.
     form.heading(&c.t("tubeBom.heading"));
-    let allowance = c.sel(TUBE_ALLOWANCE, &super::format(c.units, Unit::Mm, DEFAULT_ALLOWANCE_MM));
+    let allowance = c.sel(TUBE_ALLOWANCE, &super::format(c.lang, c.units, Unit::Mm, DEFAULT_ALLOWANCE_MM));
     form.push(
         Field::new(TUBE_ALLOWANCE, c.t("tubeBom.allowance"), Kind::Number { unit: Unit::Mm, min: Some(0.0), max: Some(200.0) }, allowance)
             .behaviour(Behaviour::Selector)
@@ -452,7 +452,7 @@ fn filler_lines(out: &mut String, workshop: &Value) {
 /// The tube procurement file of the open project.
 fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let lang = app.lang();
-    let default = super::format(app.settings.units, Unit::Mm, DEFAULT_ALLOWANCE_MM);
+    let default = super::format(app.lang(), app.settings.units, Unit::Mm, DEFAULT_ALLOWANCE_MM);
     let typed = typed_number(app, TUBE_ALLOWANCE, &default);
     // The untouched field keeps the exact default: in inches its rounded text reads back as 9.906 mm.
     let parsed = if typed == default { Some(DEFAULT_ALLOWANCE_MM) } else { super::parse(app.settings.units, Unit::Mm, &typed) };
@@ -720,7 +720,12 @@ fn component_visibility(app: &BikeCraftApp, svg: String) -> Result<String, Strin
 }
 
 fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
-    let scene = scene(app)?;
+    let text = |error: String| match error.as_str() {
+        "Cockpit view requires a mounted front end" => app.lang().t("tavola.cockpitDxfMissing").to_owned(),
+        "Cockpit view requires stem and handlebar geometry" => app.lang().t("tavola.cockpitDxfIncomplete").to_owned(),
+        _ => error,
+    };
+    let scene = scene(app).map_err(&text)?;
     let export = draw_variant(app, &scene, false)?;
     let doc = app.doc();
     let view = doc.sheet.view.id();
@@ -734,7 +739,7 @@ fn dxf_drawing(app: &BikeCraftApp) -> Result<Value, String> {
     // The copy may carry the readings; the DXF names the project's revision (#256).
     let payload = json!({"document": document, "view": view, "language": app.lang().code(),
         "builder_readings": export_builder_readings(app), "revision": doc.history.revision()});
-    let mut source = technical_dxf_source(&payload, app.engine.resources(), doc.sheet.centerlines).map_err(|error| error.message)?;
+    let mut source = technical_dxf_source(&payload, app.engine.resources(), doc.sheet.centerlines).map_err(|error| text(error.message))?;
     let mut svg = source["svg"].as_str().unwrap_or_default().to_owned();
     super::quote::Look::for_doc(&app.settings, doc).apply_visibility(&mut svg);
     source["svg"] = json!(component_visibility(app, svg)?);

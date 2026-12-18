@@ -313,7 +313,7 @@ fn a_port_takes_a_tilted_tool_and_shows_its_opening() {
     assert_eq!(tool["cut_limits"], json!([]));
     let form = a.form().unwrap();
     let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
-    assert_eq!(info("r.tool"), "30.0°");
+    assert_eq!(info("r.tool"), "30°");
     assert!(form.field("r.axis").is_some());
     assert_eq!(info("r.cut"), "Planned CAD cut");
     // Out of range: refused before solving.

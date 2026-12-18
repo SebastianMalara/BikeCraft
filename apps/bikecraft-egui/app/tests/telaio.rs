@@ -214,7 +214,7 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     assert_eq!(a.panel().unwrap().draft[i], "1.0");
     let pos = a.panel().unwrap().draft[form.fields.iter().position(|f| f.key == "n0.pos").unwrap()].clone();
     // From the shown positions, rounded to 0.1 %.
-    assert!((pos.parse::<f64>().unwrap() - middle * 100.0).abs() < 0.11, "the widest gap's midpoint: {pos}");
+    assert!((pos.replace(',', ".").parse::<f64>().unwrap() - middle * 100.0).abs() < 0.11, "the widest gap's midpoint: {pos}");
     set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
     let before_steps = steps(a);
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
@@ -491,7 +491,7 @@ fn special_cargo_custom_configuration_can_return_to_preset_zero() {
     set(a, "cfg.deck_length_mm", "900");
     assert!(a.apply_panel());
     assert_eq!(shown(a, "cargo"), "custom");
-    assert_eq!(shown(a, "cfg.deck_length_mm"), "900.0");
+    assert_eq!(shown(a, "cfg.deck_length_mm"), "900");
     a.close_panel();
     a.open_command("special");
     assert_eq!(shown(a, "variant"), "mixte");
@@ -500,7 +500,7 @@ fn special_cargo_custom_configuration_can_return_to_preset_zero() {
     assert!(a.panel_pending());
     assert!(a.apply_panel());
     assert_eq!(shown(a, "cargo"), "0");
-    assert_eq!(shown(a, "cfg.deck_length_mm"), "710.0");
+    assert_eq!(shown(a, "cfg.deck_length_mm"), "710");
 }
 
 #[test]
@@ -785,14 +785,15 @@ fn tube_inspector_follows_trimmed_stock_and_keeps_the_reading_edit() {
     a.open_tube("down_tube");
     let d = &a.doc().drawing.scene["tube_details"]["down_tube"];
     let profile = d["profile"].as_array().unwrap().clone();
-    let mm = |v: &Value| format!("{:.1} mm", v.as_f64().unwrap());
+    let lang = a.lang();
+    let mm = |v: &Value| format!("{} mm", lang.number(v.as_f64().unwrap(), 1));
     assert_eq!(shown(a, "wall"), mm(&profile[0][1]));
     let start = a.form().unwrap();
     let Kind::Chips(opts) = &start.field("station").unwrap().kind else { panic!() };
     assert!(opts.iter().any(|(_, label)| label == "Middle"));
     assert!(shown(a, "mass").contains("estimate"));
     assert_eq!(shown(a, "finished_mm"), "622.2 mm");
-    assert_eq!(shown(a, "rough_cut_mm"), "633.0 mm");
+    assert_eq!(shown(a, "rough_cut_mm"), "633 mm");
     a.form_select("station", opts.last().unwrap().0.clone());
     assert_eq!(shown(a, "wall"), mm(&profile.last().unwrap()[1]));
     assert_ne!(a.form().unwrap().field("longitudinal").unwrap().kind, start.field("longitudinal").unwrap().kind);
@@ -842,10 +843,10 @@ fn reversed_stock_orders_the_chips_and_preserves_the_trimmed_station() {
     let Kind::Chips(opts) = &f.field("station").unwrap().kind else { panic!() };
     let selected = opts.iter().find(|(k, _)| {
         a.form_select("station", k.clone());
-        shown(a, "s") == "350.0 mm"
+        shown(a, "s") == "350 mm"
     });
     assert!(selected.is_some(), "{opts:?}");
-    assert_eq!(shown(a, "wall"), "1.2 mm");
+    assert_eq!(shown(a, "wall"), "1,2 mm");
     a.form_action("edit_profile");
     let start = a.lang().t("section.start");
     let end = a.lang().t("section.end");

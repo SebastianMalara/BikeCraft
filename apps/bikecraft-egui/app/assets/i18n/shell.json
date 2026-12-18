@@ -1,4 +1,12 @@
 {
+  "warning_one": {
+    "it": "avviso",
+    "en": "warning",
+    "de": "Warnung",
+    "es": "aviso",
+    "fr": "avertissement",
+    "pt": "aviso"
+  },
   "about": {
     "it": "Informazioni su BikeCraft",
     "en": "About BikeCraft",

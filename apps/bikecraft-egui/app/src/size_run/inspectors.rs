@@ -36,7 +36,7 @@ impl Link {
                 if let Some(form) = app.form() {
                     for (i, f) in form.fields.iter().enumerate() {
                         if let Some(n) = f.key.strip_prefix("measurement:").and_then(|k| measurements[k].as_f64()) {
-                            let text = app.settings.units.format(n);
+                            let text = app.settings.units.format(n, app.lang());
                             app.panel_mut().unwrap().draft[i] = text;
                         }
                     }
@@ -94,7 +94,7 @@ fn description(l: Lang, code: &str, w: &Value) -> String {
     let key = format!("joints.note.{code}");
     if l.has(&key) {
         let joint = w["path"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default();
-        return l.f(&key, &[("joint", l.t(&format!("shop.jointLabels.{joint}"))), ("value", &mm(&detail["value"]))]);
+        return l.f(&key, &[("joint", l.t(&format!("shop.jointLabels.{joint}"))), ("value", &mm(l, &detail["value"]))]);
     }
     match code {
         "butt_short" | "sockets_overlap" => crate::forms::officina::cut_diagnostic(l, detail),
@@ -115,7 +115,7 @@ fn description(l: Lang, code: &str, w: &Value) -> String {
             let mut s = if l.has(&key) { l.t(&key).to_owned() } else { code.replace('_', " ") };
             for field in ["gap_mm", "rear_wheel_gap_mm", "shortfall_mm"] {
                 if detail[field].is_number() {
-                    s.push_str(&format!(" · {} mm", mm(&detail[field])));
+                    s.push_str(&format!(" · {} mm", mm(l, &detail[field])));
                 }
             }
             s
@@ -144,19 +144,24 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, row: &Value, cell: &mut Value, link: &mu
             ui.label(format!(
                 "{} {} · {}–{}",
                 l.t("seat.insertion_mm"),
-                mm(&post["insertion_mm"]),
-                mm(&post["min_insertion_mm"]),
-                mm(&post["max_insertion_mm"])
+                mm(l, &post["insertion_mm"]),
+                mm(l, &post["min_insertion_mm"]),
+                mm(l, &post["max_insertion_mm"])
             ));
-            ui.label(format!("{} {}–{}", l.t("seat.exposed_length_mm"), mm(&post["min_extension_mm"]), mm(&post["max_extension_mm"])));
+            ui.label(format!(
+                "{} {}–{}",
+                l.t("seat.exposed_length_mm"),
+                mm(l, &post["min_extension_mm"]),
+                mm(l, &post["max_extension_mm"])
+            ));
             ui.label(format!(
                 "{} {}–{} mm",
                 l.t("fit.target.saddle_height"),
-                mm(&post["saddle_range_mm"][0]),
-                mm(&post["saddle_range_mm"][1])
+                mm(l, &post["saddle_range_mm"][0]),
+                mm(l, &post["saddle_range_mm"][1])
             ));
-            ui.label(format!("{} {} mm", l.t("run.setback"), mm(&post["saddle_setback_mm"])));
-            ui.label(format!("{} {} mm", l.t("run.effective"), mm(&row["solved"]["effective_reach"])));
+            ui.label(format!("{} {} mm", l.t("run.setback"), mm(l, &post["saddle_setback_mm"])));
+            ui.label(format!("{} {} mm", l.t("run.effective"), mm(l, &row["solved"]["effective_reach"])));
         });
     }
     ui.collapsing(l.t("run.contacts"), |ui| {
@@ -169,21 +174,21 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, row: &Value, cell: &mut Value, link: &mu
                 for (i, k) in target["inputs"].as_array().unwrap().iter().enumerate() {
                     let k = k.as_str().unwrap();
                     let at = &target["current_mm"][i];
-                    let label = format!("{} · {}", l.t(&format!("fit.input.{k}")), mm(at));
-                    input(ui, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
+                    let label = format!("{} · {}", l.t(&format!("fit.input.{k}")), mm(l, at));
+                    input(ui, l, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
                 }
             });
             let s = &target["suggestion"];
             if s.is_object() && target["status"] == "proposal" {
                 let message = if name.starts_with("saddle") {
-                    format!("{} {}", l.t("seat.exposed_length_mm"), mm(&s["exposed_length_mm"]))
+                    format!("{} {}", l.t("seat.exposed_length_mm"), mm(l, &s["exposed_length_mm"]))
                 } else {
                     format!(
                         "{} {} mm · {} {}°",
                         l.t("library.field.stem_length_mm"),
-                        mm(&s["stem_length_mm"]),
+                        mm(l, &s["stem_length_mm"]),
                         l.t("library.field.stem_angle_deg"),
-                        mm(&s["stem_angle_deg"])
+                        mm(l, &s["stem_angle_deg"])
                     )
                 };
                 ui.label(format!("{} · {message}", l.t("run.proposed")));

@@ -134,12 +134,12 @@ fn clicking_a_reading_opens_its_field() {
     let a = app(&mut h);
     let p = a.panel().expect("panel");
     assert_eq!((p.cmd, p.target), ("dimension", Some("head_length")));
-    assert_eq!(p.draft, ["155.0"]);
+    assert_eq!(p.draft, ["155"]);
     a.panel_mut().unwrap().draft[0] = "160".into();
     assert!(a.panel_pending());
     assert!(a.apply_panel());
     assert!((a.reading_value("head_length").unwrap() - 160.0).abs() < 0.01);
-    assert_eq!(steps(&mut h).last().unwrap(), &("dimension".to_string(), "HT 160.0".to_string()));
+    assert_eq!(steps(&mut h).last().unwrap(), &("dimension".to_string(), "HT 160".to_string()));
     // A result (wheelbase) opens read-only and cannot be applied.
     settle(&mut h);
     let r = reading(&mut h, "wheelbase");

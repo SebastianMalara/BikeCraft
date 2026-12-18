@@ -948,6 +948,10 @@ fn source_line(lang: Lang, f: &Finding) -> Option<String> {
 
 // ----- key data shown under a pick -----------------------------------------------
 
+fn teeth_label(lang: Lang, count: &str) -> String {
+    lang.f("drive.gearTeeth", &[("count", count)])
+}
+
 pub(super) fn key_data(lang: Lang, r: &Value) -> String {
     let d = &r["drivetrain"];
     let mut parts = Vec::new();
@@ -957,7 +961,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
             let teeth = dc::cassette_teeth(r);
             if let (Some(a), Some(b)) = (teeth.first(), teeth.last()) {
                 parts.push(n("driveConfig.data.speeds", teeth.len().to_string()));
-                parts.push(format!("{a}–{b} T"));
+                parts.push(teeth_label(lang, &format!("{a}–{b}")));
                 parts.push(format!("{:.0}%", f64::from(*b) / f64::from(*a) * 100.0));
             }
             if let Some(body) = dc::cassette_bodies(r).first() {
@@ -966,7 +970,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
         }
         Some("crankset") => {
             let teeth = dc::chainring_teeth(r);
-            parts.push(format!("{} T", teeth.iter().map(u32::to_string).collect::<Vec<_>>().join("/")));
+            parts.push(teeth_label(lang, &teeth.iter().map(u32::to_string).collect::<Vec<_>>().join("/")));
             if let Some(s) = dc::speeds(r).last() {
                 parts.push(n("driveConfig.data.speeds", s.to_string()));
             }
@@ -1001,7 +1005,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
                 parts.push(format!("{p:.0}%"));
             }
             if let Some(m) = dc::limits(r).and_then(|l| l["min_ratio"].as_f64()) {
-                parts.push(n("driveConfig.data.minRatio", format!("{m:.2}")));
+                parts.push(n("driveConfig.data.minRatio", lang.number(m, 2)));
             }
         }
         Some("internal_drive") => {
@@ -1012,7 +1016,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
                 parts.push(format!("{:.0}%", hi / lo * 100.0));
             }
             if let Some(m) = d["fit"]["minimum_primary_ratio"].as_f64().or(dc::limits(r).and_then(|l| l["min_ratio"].as_f64())) {
-                parts.push(n("driveConfig.data.minRatio", format!("{m:.2}")));
+                parts.push(n("driveConfig.data.minRatio", lang.number(m, 2)));
             }
             if let Some(m) = d["fit"]["min_chainring_teeth"].as_u64() {
                 parts.push(n("driveConfig.data.minRing", m.to_string()));
@@ -1263,15 +1267,25 @@ fn teeth_field(ui: &mut Ui, id: &'static str, text: &mut String, enabled: bool) 
 
 /// A number field whose typed text survives frames while it has focus; the
 /// value applies when it loses focus and is inside `range`.
-fn number_field(ui: &mut Ui, id: Id, value: f64, digits: usize, width: f32, range: std::ops::RangeInclusive<f64>) -> Option<f64> {
-    let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| format!("{value:.digits$}"));
+fn number_field(
+    ui: &mut Ui,
+    lang: Lang,
+    id: Id,
+    value: f64,
+    digits: usize,
+    width: f32,
+    range: std::ops::RangeInclusive<f64>,
+) -> Option<f64> {
+    let shown = lang.number(value, digits);
+    let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
     let resp = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(width));
     if resp.lost_focus() || !resp.has_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
     } else {
         ui.data_mut(|d| d.insert_temp(id, text.clone()));
     }
-    resp.lost_focus().then(|| text.trim().replace(',', ".").parse::<f64>().ok()).flatten().filter(|v| range.contains(v))
+    let parse = |text: &str| text.trim().replace(',', ".").parse::<f64>().ok();
+    resp.lost_focus().then(|| parse(&text)).flatten().filter(|v| Some(*v) != parse(&shown) && range.contains(v))
 }
 
 /// The left column: system, parts, belt, verdict.
@@ -1360,7 +1374,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         }
     }
     row(ui, &tr("driveConfig.crankLength"), |ui| {
-        if let Some(v) = number_field(ui, Id::unique("drive-crank"), c.state.crank_length, 1, 80.0, 100.0..=220.0) {
+        if let Some(v) = number_field(ui, lang, Id::unique("drive-crank"), c.state.crank_length, 1, 80.0, 100.0..=220.0) {
             c.state.crank_length = v;
         }
         ui.label(RichText::new("mm").size(size::FONT_SMALL).color(t.text_dim));
@@ -1517,8 +1531,10 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     }
     for (key, position, label) in [("belt_front", "front", "driveConfig.beltFront"), ("belt_rear", "rear", "driveConfig.beltRear")] {
         let list = sprockets(&c.state.belt_line, position);
-        let items: Vec<(String, String, String)> =
-            list.iter().map(|r| (s(&r["id"]), format!("{} T · {}", gates_teeth(r), s(&r["sku"])), key_data(lang, r))).collect();
+        let items: Vec<(String, String, String)> = list
+            .iter()
+            .map(|r| (s(&r["id"]), format!("{} · {}", teeth_label(lang, &gates_teeth(r).to_string()), s(&r["sku"])), key_data(lang, r)))
+            .collect();
         let current = if key == "belt_front" { c.state.belt_front.clone() } else { c.state.belt_rear.clone() };
         row(ui, &tr(label), |ui| {
             if let Some(id) = picker(ui, lang, key, &mut c.filters, &items, &current, None) {
@@ -1541,12 +1557,12 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     if c.state.tensioner != Tensioner::None {
         row(ui, &tr("driveConfig.travel"), |ui| {
             ui.label(RichText::new("−").color(t.text_dim)).on_hover_text(tr("driveConfig.shorter"));
-            if let Some(v) = number_field(ui, Id::unique("drive-shorter"), c.state.shorter_mm, 0, 48.0, 0.0..=200.0) {
+            if let Some(v) = number_field(ui, lang, Id::unique("drive-shorter"), c.state.shorter_mm, 0, 48.0, 0.0..=200.0) {
                 c.state.shorter_mm = v;
                 c.sync();
             }
             ui.label(RichText::new("+").color(t.text_dim)).on_hover_text(tr("driveConfig.longer"));
-            if let Some(v) = number_field(ui, Id::unique("drive-longer"), c.state.longer_mm, 0, 48.0, 0.0..=200.0) {
+            if let Some(v) = number_field(ui, lang, Id::unique("drive-longer"), c.state.longer_mm, 0, 48.0, 0.0..=200.0) {
                 c.state.longer_mm = v;
                 c.sync();
             }
@@ -1557,7 +1573,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     if ui.checkbox(&mut split, tr("driveConfig.split")).changed() {
         c.state.split = split;
     }
-    note(ui, &lang.f("driveConfig.centre", &[("mm", format!("{:.1}", c.centre_mm).as_str())]), t.text_dim);
+    note(ui, &lang.f("driveConfig.centre", &[("mm", lang.number(c.centre_mm, 1).as_str())]), t.text_dim);
     // The belts around the frame's centre distance: the ones that fit and their neighbours.
     let fits = c.belt_fits();
     let shortlist = dc::belt_shortlist(&fits, c.centre_mm);
@@ -1569,13 +1585,13 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         for b in &shortlist {
             let chosen = b.id == c.state.belt;
             let ink = if b.fits == Some(true) { t.text } else { t.text_dim };
-            let label = format!("{} {} T · {:.0} mm", c.state.belt_line, b.teeth, b.length_mm);
+            let label = format!("{} {} · {} mm", c.state.belt_line, teeth_label(lang, &b.teeth.to_string()), lang.number(b.length_mm, 0));
             let resp = ui.selectable_label(chosen, RichText::new(label).size(size::FONT_SMALL).color(ink));
             if resp.clicked() {
                 c.pick("belt", &b.id.clone());
             }
-            ui.label(RichText::new(b.centre_mm.map_or("—".into(), |v| format!("{v:.1}"))).size(size::FONT_SMALL).color(ink));
-            ui.label(RichText::new(b.delta_mm.map_or("—".into(), |v| format!("{v:+.1}"))).size(size::FONT_SMALL).color(ink));
+            ui.label(RichText::new(b.centre_mm.map_or("—".into(), |v| lang.number(v, 1))).size(size::FONT_SMALL).color(ink));
+            ui.label(RichText::new(b.delta_mm.map_or("—".into(), |v| lang.signed_number(v, 1))).size(size::FONT_SMALL).color(ink));
             let (mark, color) = match b.fits {
                 Some(true) => ("✓", t.success),
                 Some(false) => ("✕", t.error),
@@ -1613,7 +1629,7 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
-                if let Some(v) = number_field(ui, Id::unique("drive-cadence"), c.state.cadence, 0, 40.0, 20.0..=200.0) {
+                if let Some(v) = number_field(ui, lang, Id::unique("drive-cadence"), c.state.cadence, 0, 40.0, 20.0..=200.0) {
                     c.state.cadence = v;
                 }
                 ui.label(RichText::new(tr("driveConfig.cadence")).size(size::FONT_LABEL).color(t.text));
@@ -1624,14 +1640,10 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     let table = c.table();
     chart(ui, t, lang, c, &table);
     let circ = c.wheel_mm * std::f64::consts::PI;
-    note(
-        ui,
-        &lang.f("driveConfig.wheel", &[("d", format!("{:.0}", c.wheel_mm).as_str()), ("c", format!("{circ:.0}").as_str())]),
-        t.text_dim,
-    );
+    note(ui, &lang.f("driveConfig.wheel", &[("d", lang.number(c.wheel_mm, 0).as_str()), ("c", lang.number(circ, 0).as_str())]), t.text_dim);
     if c.scale == Scale::GainRatio {
-        let radius = format!("{:.0}", c.wheel_mm / 2.0);
-        let crank = format!("{:.1}", c.state.crank_length);
+        let radius = lang.number(c.wheel_mm / 2.0, 0);
+        let crank = lang.number(c.state.crank_length, 1);
         ui.label(
             RichText::new(lang.f("driveConfig.gainBasis", &[("r", radius.as_str()), ("crank", crank.as_str())]))
                 .size(size::FONT_SMALL)
@@ -1645,10 +1657,13 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let w = (ui.available_width() - 16.0) / 3.0;
         for (label, value) in [
             (tr("driveConfig.range"), format!("{:.0}%", table.range_pct)),
-            (tr("driveConfig.step"), if c.stepless() { tr("driveConfig.data.stepless") } else { format!("{:.1}%", table.mean_step_pct) }),
+            (
+                tr("driveConfig.step"),
+                if c.stepless() { tr("driveConfig.data.stepless") } else { format!("{}%", lang.number(table.mean_step_pct, 1)) },
+            ),
             (
                 lang.f("driveConfig.speedAt", &[("rpm", format!("{:.0}", c.state.cadence).as_str())]),
-                format!("{:.1}–{:.1} km/h", speed(table.lowest), speed(table.highest)),
+                format!("{}–{} km/h", lang.number(speed(table.lowest), 1), lang.number(speed(table.highest), 1)),
             ),
         ] {
             let (r, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
@@ -1668,14 +1683,14 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
 }
 
 fn row_label(lang: Lang, c: &DriveConfig, r: &dc::GearRow) -> String {
-    let mut label = format!("{} T", r.ring);
+    let mut label = teeth_label(lang, &r.ring.to_string());
     if let Some(g) = r.front_gear {
         let ratios = c.front_record().map_or_else(|| vec![1.0], dc::internal_ratios);
-        label = format!("{label} ×{:.2}", ratios.get(g).copied().unwrap_or(1.0));
+        label = format!("{label} ×{}", lang.number(ratios.get(g).copied().unwrap_or(1.0), 2));
     }
     if let Some(g) = r.rear_gear {
         let ratios = c.rear_record().map_or_else(|| vec![1.0], dc::internal_ratios);
-        label = format!("{label} ×{:.2}", ratios.get(g).copied().unwrap_or(1.0));
+        label = format!("{label} ×{}", lang.number(ratios.get(g).copied().unwrap_or(1.0), 2));
     }
     let _ = lang;
     label
@@ -1697,14 +1712,8 @@ fn unit(scale: Scale) -> &'static str {
     }
 }
 
-fn format_value(scale: Scale, v: f64) -> String {
-    match scale {
-        Scale::Ratio => format!("{v:.2}"),
-        Scale::GearInches => format!("{v:.1}"),
-        Scale::Development => format!("{v:.2}"),
-        Scale::Speed => format!("{v:.1}"),
-        Scale::GainRatio => format!("{v:.2}"),
-    }
+fn format_value(lang: Lang, scale: Scale, v: f64) -> String {
+    lang.number(v, if matches!(scale, Scale::GearInches | Scale::Speed) { 1 } else { 2 })
 }
 
 /// Each gear a mark on one horizontal scale, one row per chainring (and
@@ -1735,7 +1744,13 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
     while tick <= end + step * 0.01 {
         let px = x(tick);
         p.vline(px, plot.y_range(), Stroke::new(1.0, t.border));
-        p.text(pos2(px, plot.bottom() + 4.0), Align2::CENTER_TOP, format_value(c.scale, tick), theme::font(size::FONT_SMALL), t.text_dim);
+        p.text(
+            pos2(px, plot.bottom() + 4.0),
+            Align2::CENTER_TOP,
+            format_value(lang, c.scale, tick),
+            theme::font(size::FONT_SMALL),
+            t.text_dim,
+        );
         tick += step;
     }
     p.text(pos2(rect.left() + 10.0, plot.bottom() + 4.0), Align2::LEFT_TOP, unit(c.scale), theme::font(size::FONT_SMALL), t.text_dim);
@@ -1763,8 +1778,13 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
         }
         let speed = c.value(g.ratio, Scale::Speed);
         let dev = c.value(g.ratio, Scale::Development);
-        let gain = lang.f("driveConfig.gainValue", &[("g", format!("{:.2}", c.value(g.ratio, Scale::GainRatio)).as_str())]);
-        resp.on_hover_text_at_pointer(format!("{text} · {:.2} · {dev:.2} m · {speed:.1} km/h · {gain}", g.ratio));
+        let gain = lang.f("driveConfig.gainValue", &[("g", lang.number(c.value(g.ratio, Scale::GainRatio), 2).as_str())]);
+        resp.on_hover_text_at_pointer(format!(
+            "{text} · {} · {} m · {} km/h · {gain}",
+            lang.number(g.ratio, 2),
+            lang.number(dev, 2),
+            lang.number(speed, 1)
+        ));
     } else if c.scale == Scale::GainRatio {
         resp.on_hover_text(lang.t("driveConfig.gainHelp"));
     }
@@ -1775,7 +1795,7 @@ fn chart(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearT
 fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc::GearTable) {
     let tr = |k: &str| lang.t(k).to_string();
     let speed = |r: f64| c.value(r, Scale::Speed);
-    let gain = |r: f64| format!("{:.2}", c.value(r, Scale::GainRatio));
+    let gain = |r: f64| lang.number(c.value(r, Scale::GainRatio), 2);
     let small = |s: String, ink| RichText::new(s).size(size::FONT_SMALL).color(ink);
     let plain = c.state.plan.rear == Rear::Cassette && c.state.plan.front == Front::Rings;
     if plain {
@@ -1786,15 +1806,15 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
         if plain {
             ui.label(small(tr("driveConfig.col.cog"), t.text_dim));
             for r in &table.rows {
-                ui.label(small(format!("{} T", r.ring), t.text_dim));
+                ui.label(small(teeth_label(lang, &r.ring.to_string()), t.text_dim));
                 ui.label(small(tr("driveConfig.col.gain"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
             }
             ui.end_row();
             for &cog in &c.state.plan.cogs {
-                ui.label(small(format!("{cog} T"), t.text_dim));
+                ui.label(small(teeth_label(lang, &cog.to_string()), t.text_dim));
                 for r in &table.rows {
                     let g = r.gears.iter().find(|g| g.cog == cog);
-                    ui.label(small(g.map_or("—".into(), |g| format!("{:.1}", speed(g.ratio))), t.text));
+                    ui.label(small(g.map_or("—".into(), |g| lang.number(speed(g.ratio), 1)), t.text));
                     ui.label(small(g.map_or("—".into(), |g| gain(g.ratio)), t.text_dim));
                 }
                 ui.end_row();
@@ -1826,9 +1846,9 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
                         _ => format!("{}×{}", g.ring, g.cog),
                     };
                     ui.label(small(gear, t.text));
-                    ui.label(small(format!("{:.2}", g.ratio), t.text));
-                    ui.label(small(format!("{:.2} m", c.value(g.ratio, Scale::Development)), t.text));
-                    ui.label(small(format!("{:.1}", speed(g.ratio)), t.text));
+                    ui.label(small(lang.number(g.ratio, 2), t.text));
+                    ui.label(small(format!("{} m", lang.number(c.value(g.ratio, Scale::Development), 2)), t.text));
+                    ui.label(small(lang.number(speed(g.ratio), 1), t.text));
                     ui.label(small(gain(g.ratio), t.text));
                     let step = if i == 0 || c.stepless() { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) };
                     ui.label(small(step, t.text_dim));

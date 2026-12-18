@@ -269,18 +269,15 @@ impl Form {
 
 // ----- formatting -----------------------------------------------------------------
 
-pub fn format(units: Units, unit: Unit, v: f64) -> String {
+pub fn format(lang: Lang, units: Units, unit: Unit, v: f64) -> String {
     if !v.is_finite() {
         return String::new();
     }
     match unit {
-        Unit::Mm => units.format(v),
-        Unit::Deg => format!("{v:.1}"),
-        Unit::Pct => format!("{:.1}", v * 100.0),
-        Unit::Plain => {
-            let s = format!("{v:.3}");
-            s.trim_end_matches('0').trim_end_matches('.').to_string()
-        }
+        Unit::Mm => units.format(v, lang),
+        Unit::Deg => lang.number(v, 2),
+        Unit::Pct => lang.number(v * 100.0, 1),
+        Unit::Plain => lang.number(v, 3),
     }
 }
 
@@ -331,10 +328,12 @@ impl Ctx<'_> {
     pub fn num(&self, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
         let (min, max) = limits(key);
         let value = v.map_or_else(String::new, |v| {
-            if key == "head_angle" && unit == Unit::Deg {
+            if unit == Unit::Mm && key == "chain_pitch_mm" {
+                self.lang.number(self.units.show(v), 2)
+            } else if unit == Unit::Deg && key == "seat_angle" {
                 self.app.value_text(key, v)
             } else {
-                format(self.units, unit, v)
+                format(self.lang, self.units, unit, v)
             }
         });
         Field::new(key, self.t(label), Kind::Number { unit, min, max }, value)
@@ -358,7 +357,7 @@ impl Ctx<'_> {
         self.scene()["constraints"]["frame_locked"] == true
     }
     pub fn mm(&self, v: Option<f64>) -> String {
-        v.filter(|v| v.is_finite()).map_or("—".into(), |v| format!("{} {}", self.units.format(v), self.units.suffix()))
+        v.filter(|v| v.is_finite()).map_or("—".into(), |v| format!("{} {}", self.units.format(v, self.lang), self.units.suffix()))
     }
 }
 
@@ -553,7 +552,13 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let u = unit_text(units, *unit);
-                            let read = |v| if f.key == "slider_position_mm" { units.show(v).to_string() } else { format(units, *unit, v) };
+                            let read = |v| {
+                                if f.key == "slider_position_mm" {
+                                    lang.number(units.show(v), 6)
+                                } else {
+                                    format(lang, units, *unit, v)
+                                }
+                            };
                             let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
                             return Err(lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)]));
@@ -644,7 +649,7 @@ fn describe(app: &BikeCraftApp, form: &Form, draft: &[String], edits: &[(&Field,
             match &f.kind {
                 Kind::Number { unit, .. } => {
                     // The typed value shown like the old one, not as typed.
-                    let shown = parse(units, *unit, new).map_or_else(|| new.to_string(), |v| format(units, *unit, v));
+                    let shown = parse(units, *unit, new).map_or_else(|| new.to_string(), |v| format(lang, units, *unit, v));
                     format!("{} {}", f.label, change_text(&f.value, &shown, unit_text(units, *unit)))
                 }
                 Kind::Choice(options) | Kind::Chips(options) => {

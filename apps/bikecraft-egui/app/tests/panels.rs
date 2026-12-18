@@ -279,17 +279,15 @@ fn hover_for_tooltip(h: &mut Harness<'static, State>, at: Pos2) {
 fn shortened_tree_labels_show_in_full_on_hover() {
     let mut h = project(Vec2::new(1440.0, 900.0), "road");
     let tree = app(&mut h).probe.layout.and_then(|l| l.tree).expect("project tree");
-    for full in ["Horizontal front-centre", "Direct chainstay length"] {
-        let row = h
-            .query_all(By::new().predicate(move |n| n.label().is_some_and(|l| l.starts_with(full))))
-            .map(|n| n.rect())
-            .find(|r| tree.contains_rect(*r))
-            .unwrap_or_else(|| panic!("tree row {full}"));
-        assert!(h.query_by_label(full).is_none(), "no tooltip before hovering {full}");
-        hover_for_tooltip(&mut h, row.left_center() + Vec2::new(60.0, 0.0));
-        assert!(h.query_by_label(full).is_some(), "the shortened row {full} shows its full label on hover");
-        hover_for_tooltip(&mut h, Pos2::new(800.0, 500.0));
-    }
+    let full = "Horizontal front-centre";
+    let row = h
+        .query_all(By::new().predicate(move |n| n.label().is_some_and(|l| l.starts_with(full))))
+        .map(|n| n.rect())
+        .find(|r| tree.contains_rect(*r))
+        .unwrap_or_else(|| panic!("tree row {full}"));
+    assert!(h.query_by_label(full).is_none(), "no tooltip before hovering {full}");
+    hover_for_tooltip(&mut h, row.left_center() + Vec2::new(60.0, 0.0));
+    assert!(h.query_by_label(full).is_some(), "the shortened row {full} shows its full label on hover");
 }
 
 #[test]
@@ -1007,10 +1005,10 @@ fn plan_vertical_offset_ignores_catalogue_residue_and_warns_for_real_3d_bends() 
     doc["frame"]["geometry"]["rear_triangle"]["stays"]["chain_drive"]["bends"][0]["offset_z_mm"] = (-7.1e-15).into();
     a.commit(doc, "test", "");
     settle(&mut h);
-    assert_eq!(app(&mut h).form().unwrap().field("bend:0:offset_z_mm").unwrap().value, "0.0");
+    assert_eq!(app(&mut h).form().unwrap().field("bend:0:offset_z_mm").unwrap().value, "0");
     assert!(plan_text(&h, |s| s.contains("3D bend")).is_none());
     edit_plan_bend(&mut h, "bend:0:offset_z_mm", "6");
-    assert!(plan_text(&h, |s| s.starts_with("⚠ B1") && s.contains("3D bend") && s.contains("6.0 mm")).is_some());
+    assert!(plan_text(&h, |s| s.starts_with("⚠ B1") && s.contains("3D bend") && s.contains("6 mm")).is_some());
 }
 
 #[test]
@@ -1105,7 +1103,7 @@ fn plan_lateral_field_follows_the_live_drag_without_changing_the_draft() {
     assert!(has_field(&h, "-22.5"));
     h.key_press(egui::Key::Escape);
     settle(&mut h);
-    assert!(has_field(&h, "-10.0"));
+    assert!(has_field(&h, "-10"));
 }
 
 #[test]
