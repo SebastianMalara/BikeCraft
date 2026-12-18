@@ -24,7 +24,7 @@ def test_tube_scope_counts_cover_every_source():
     actual = Counter(row['source_id'] for row in catalog['tubes'])
     assert catalog['tube_counts_by_source'] == actual
     assert actual == {
-        'columbus-2021': 32,
+        'columbus-2021': 36,
         'columbus-2024': 1,
         'dedacciai-steel-2025': 6,
         'dedacciai-zero-2017': 14,
@@ -125,3 +125,19 @@ def test_dedacciai_asymmetric_butting_and_source():
     assert trimmed_profile(tube, 260, reverse=True) == [(0, 1), (200, 1), (260, .6)]
     sources = {row['id']:row for row in load_catalog()['sources']}
     assert sources[tube.source_id]['sha256'] == 'fa027ffd6b35edb083bc1b9f49d59e116f961ab69300cce5e115c04505b0640e'
+
+
+def test_spirit_hss_external_butt_seat_tubes():
+    for code, length, middle, end in [
+        ('SLFM13520001', 520, 170, 110),
+        ('SLFM13580001', 580, 240, 100),
+        ('SLFM13635001', 635, 315, 80),
+        ('SLFM13710001', 710, 240, 230),
+    ]:
+        tube = get_tube(code).model_dump(mode="json")
+        assert tube['family'] == 'Spirit HSS'
+        assert tube['od'] == 31.7
+        assert tube['length'] == length
+        assert tube['thickness'] == [0.7, 0.5, 0.9]
+        assert tube['lengths'] == [160, 40, middle, 40, end]
+        assert (tube['source_id'], tube['source_page']) == ('columbus-2021', 18)

@@ -7318,6 +7318,90 @@
       "transition_model": "linear_assumption"
     },
     {
+      "code": "SLFM13520001",
+      "family": "Spirit HSS",
+      "od": 31.7,
+      "length": 520.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        160,
+        40,
+        170,
+        40,
+        110
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 18,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFM13580001",
+      "family": "Spirit HSS",
+      "od": 31.7,
+      "length": 580.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        160,
+        40,
+        240,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 18,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFM13635001",
+      "family": "Spirit HSS",
+      "od": 31.7,
+      "length": 635.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        160,
+        40,
+        315,
+        40,
+        80
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 18,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFM13710001",
+      "family": "Spirit HSS",
+      "od": 31.7,
+      "length": 710.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        160,
+        40,
+        240,
+        40,
+        230
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 18,
+      "transition_model": "linear_assumption"
+    },
+    {
       "code": "SLFM11600",
       "family": "Life",
       "od": 28.6,
@@ -108369,13 +108453,13 @@
     ]
   },
   "curation": {
-    "tube_scope": "Straight round, constant outside diameter; counts in tube_counts_by_source",
+    "tube_scope": "Straight round, nominal constant outside diameter; externally butted exceptions documented in docs/CATALOGO.md; counts in tube_counts_by_source",
     "verification": "Source transcription and numerical consistency, not manufacturer endorsement",
     "unknown_dimensions": "Absent; never inferred from product photographs"
   },
   "tube_counts_by_source": {
     "columbus-2024": 1,
-    "columbus-2021": 32,
+    "columbus-2021": 36,
     "dedacciai-steel-2025": 6,
     "dedacciai-zero-2017": 14,
     "tubes-133-dedacciai-aluminium-2017": 17,
