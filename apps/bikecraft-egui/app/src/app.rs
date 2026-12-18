@@ -1979,7 +1979,8 @@ impl BikeCraftApp {
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if key.starts_with("slide.")
+                if key == crate::form_ui::WINDOW_APPLY
+                    || key.starts_with("slide.")
                     || matches!(
                         cmd,
                         "stem"

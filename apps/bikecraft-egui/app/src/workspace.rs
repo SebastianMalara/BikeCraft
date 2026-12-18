@@ -110,6 +110,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_wide: content.wide,
         params_content: content.height,
         params_drawing: content.drawing,
+        params_tall: content.tall,
         params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app),
     });
     app.probe.canvas = Some(work);
@@ -165,7 +166,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         crate::tree::tree_panel(app, ui, tree, layout.tree_mode, layout.forced_rail);
     }
     if let Some(p) = layout.params {
-        let hit = if layout.forced_sheet { p } else { p.expand(panels::CARD_RESIZE_TARGET / 2.0) };
+        let hit = if layout.forced_sheet { p } else { p.expand(16.0).intersect(work) };
         let id = card_id(app);
         egui::Area::new(id).order(egui::Order::Middle).fixed_pos(hit.min).default_size(hit.size()).constrain(false).fade_in(false).show(
             ui.ctx(),
