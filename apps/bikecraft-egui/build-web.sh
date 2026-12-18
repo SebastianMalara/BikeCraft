@@ -34,10 +34,30 @@ RUSTC_WRAPPER="$(CDPATH= cd ../.. && pwd -P)/scripts/wasm-release-rustc.sh"
 export CARGO_ENCODED_RUSTFLAGS BIKECRAFT_RUSTC_WRAPPER RUSTC_WRAPPER
 : "${CARGO_TARGET_DIR:=target}"
 out="$CARGO_TARGET_DIR/web-dist"
+# Keep the locked eframe release for native builds. Apply its web input fixes
+# to a private source copy with Python 3 and patch until upstream provides them.
+eframe_src=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown |
+  python3 -c 'import json, pathlib, sys
+p, = (p for p in json.load(sys.stdin)["packages"] if p["name"] == "eframe" and p["version"] == "0.38.0")
+print(pathlib.Path(p["manifest_path"]).parent)')
+mkdir -p "$CARGO_TARGET_DIR"
+eframe_patch="$(cd "$CARGO_TARGET_DIR" && pwd -P)/eframe-0.38-web-input"
+patched=$(mktemp)
+trap 'rm -f "$patched"' EXIT
+patch -s -o "$patched" "$eframe_src/src/web/events.rs" tools/eframe-0.38-web-input.patch
+if [ ! -d "$eframe_patch" ]; then
+  cp -R "$eframe_src" "$eframe_patch"
+  chmod u+w "$eframe_patch/src/web/events.rs"
+fi
+if ! cmp -s "$patched" "$eframe_patch/src/web/events.rs"; then
+  cp "$patched" "$eframe_patch/src/web/events.rs"
+fi
+CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--remap-path-prefix=$eframe_patch=/cargo/eframe-0.38.0"
+
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
-cargo build --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+cargo build --config "paths = ['$eframe_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"

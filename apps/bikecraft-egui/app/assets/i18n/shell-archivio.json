@@ -143,6 +143,14 @@
     "fr": "Clé copiée dans le presse-papiers. Envoyez-la séparément du fichier.",
     "pt": "Chave copiada para a área de transferência. Envie-a separadamente do ficheiro."
   },
+  "share_key_copy_failed": {
+    "it": "Impossibile copiare la chiave. Selezionala e copiala manualmente.",
+    "en": "Could not copy the key. Select and copy it manually.",
+    "de": "Der Schlüssel konnte nicht kopiert werden. Markieren und kopieren Sie ihn manuell.",
+    "es": "No se pudo copiar la clave. Selecciónala y cópiala manualmente.",
+    "fr": "Impossible de copier la clé. Sélectionnez-la et copiez-la manuellement.",
+    "pt": "Não foi possível copiar a chave. Selecione-a e copie-a manualmente."
+  },
   "share_choose_file": {
     "it": "Scegli il file cifrato…",
     "en": "Choose encrypted file…",

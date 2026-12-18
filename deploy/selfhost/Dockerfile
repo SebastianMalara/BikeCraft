@@ -3,7 +3,7 @@ FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea25
 ARG TARGETARCH
 ARG CARGO_BUILD_JOBS=3
 ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
-RUN apt-get update && apt-get install -y --no-install-recommends brotli ca-certificates curl \
+RUN apt-get update && apt-get install -y --no-install-recommends brotli ca-certificates curl patch python3 \
     && rm -rf /var/lib/apt/lists/* \
     && rustup target add wasm32-unknown-unknown \
     && rustup component add clippy rustfmt \

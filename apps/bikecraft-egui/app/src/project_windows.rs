@@ -36,6 +36,8 @@ pub struct ShareWindow {
     pub source: Option<(Value, String, String)>,
     /// The key of the copy just created, to send separately.
     pub key_out: String,
+    #[cfg(target_family = "wasm")]
+    copy_pending: Option<std::sync::mpsc::Receiver<bool>>,
     /// The encrypted file chosen to open: name and bytes.
     pub file: Option<(String, Vec<u8>)>,
     /// The key received separately.
@@ -289,6 +291,10 @@ impl BikeCraftApp {
             crate::io::export_bytes(share::FILE_NAME, &sealed.file, "application/octet-stream").map(|saved| saved.then_some(sealed))
         });
         let w = self.share.get_or_insert_with(ShareWindow::default);
+        #[cfg(target_family = "wasm")]
+        {
+            w.copy_pending = None;
+        }
         match result {
             Ok(Some(sealed)) => {
                 w.error = None;
@@ -641,6 +647,15 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
 fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let Some(mut w) = app.share.take() else { return };
     let lang = app.lang();
+    #[cfg(target_family = "wasm")]
+    if let Some(ok) = w.copy_pending.as_ref().and_then(|pending| pending.try_recv().ok()) {
+        w.copy_pending = None;
+        w.status = lang.t(if ok { "share_key_copied" } else { "share_key_copy_failed" }).to_owned();
+    }
+    #[cfg(target_family = "wasm")]
+    let copying = w.copy_pending.is_some();
+    #[cfg(not(target_family = "wasm"))]
+    let copying = false;
     let t = app.tokens;
     let ctx = ui.ctx().clone();
     let can_export = w.source.is_some() || app.has_doc();
@@ -669,7 +684,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         if !w.key_out.is_empty() {
             let label = ui.label(RichText::new(lang.t("share.exportKey")).size(size::FONT_SMALL));
             ui.horizontal(|ui| {
-                let mut shown = w.key_out.clone();
+                let mut shown = w.key_out.as_str();
                 ui.add(
                     egui::TextEdit::singleline(&mut shown)
                         .id(Id::NULL.with("share-key-out"))
@@ -677,9 +692,17 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                         .desired_width((width - 120.0).max(160.0)),
                 )
                 .labelled_by(label.id);
-                if widgets::button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, true).clicked() {
-                    ui.ctx().copy_text(w.key_out.clone());
-                    w.status = lang.t("share_key_copied").to_string();
+                if widgets::button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, !copying).clicked() {
+                    #[cfg(target_family = "wasm")]
+                    {
+                        w.copy_pending = copy_share_key(&ctx, &w.key_out);
+                        w.status = if w.copy_pending.is_some() { String::new() } else { lang.t("share_key_copy_failed").to_owned() };
+                    }
+                    #[cfg(not(target_family = "wasm"))]
+                    {
+                        ui.ctx().copy_text(w.key_out.clone());
+                        w.status = lang.t("share_key_copied").to_owned();
+                    }
                 }
             });
         }
@@ -736,6 +759,24 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     } else if pick {
         app.send_pick_share(&ctx);
     }
+}
+
+#[cfg(target_family = "wasm")]
+fn copy_share_key(ctx: &egui::Context, key: &str) -> Option<std::sync::mpsc::Receiver<bool>> {
+    let window = web_sys::window().filter(|w| w.is_secure_context())?;
+    let clipboard = window.navigator().clipboard();
+    if clipboard.is_undefined() {
+        return None;
+    }
+    // Start the write in the browser's input callback. Only the result can wait.
+    let write = clipboard.write_text(key);
+    let ctx = ctx.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = tx.send(wasm_bindgen_futures::JsFuture::from(write).await.is_ok());
+        ctx.request_repaint();
+    });
+    Some(rx)
 }
 
 fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
