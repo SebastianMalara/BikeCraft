@@ -6,7 +6,7 @@ use bikecraft_egui::forms::trasmissione::configurator::DriveConfig;
 use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 
@@ -1224,17 +1224,30 @@ fn narrow_chainline_badges_focus_selected_sprockets_in_order() {
 fn drivetrain_diagram_letters_and_unmounted_gate_follow_the_form() {
     let mut h = harness();
     let a = app(&mut h);
-    for (cmd, count) in [("chainrings", 9), ("cranks", 7), ("chain", 4), ("pedals", 3)] {
+    for (cmd, diagram, count) in [
+        ("chainrings", "chainrings", 9),
+        ("cranks", "cranks", 7),
+        ("chain", "chain", 4),
+        ("pedals", "pedals", 3),
+        ("derailleurs", "derailleur_front", 7),
+    ] {
         a.open_command(cmd);
         if cmd == "chainrings" {
             a.form_instant("part", "chainrings");
         }
         let form = a.form().unwrap();
-        assert_eq!(form.diagram, Some(cmd));
+        assert_eq!(form.diagram, Some(diagram));
         assert!(!form.schematic);
         assert!(bikecraft_egui::form_ui::panel_has_drawing(a));
         assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<Vec<_>>(), ('A'..='Z').take(count).collect::<Vec<_>>());
     }
+    a.open_command("derailleurs");
+    a.form_select("side", "rear_derailleur".into());
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("derailleur_rear"));
+    assert!(!form.schematic);
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(a));
+    assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEF");
     a.open_command("chainrings");
     a.form_instant("part", "cassette");
     let form = a.form().unwrap();
@@ -1255,7 +1268,7 @@ fn drivetrain_diagram_letters_and_unmounted_gate_follow_the_form() {
     }
 
     a.new_from_starter("road");
-    for cmd in ["chainrings", "cranks", "chain", "pedals"] {
+    for cmd in ["chainrings", "cranks", "chain", "pedals", "derailleurs"] {
         a.open_command(cmd);
         let form = a.form().unwrap();
         assert!(form.diagram.is_none() && !form.schematic);
@@ -1281,4 +1294,230 @@ fn repeated_crank_applies_undo_to_the_panel_opening() {
     assert_eq!(a.doc().document, before);
     a.go_to(steps);
     assert_eq!(a.doc().document, after);
+}
+
+const FD_CLAMP: &str = "campagnolo-athena-11s-front-derailleur-double-2013";
+
+#[test]
+fn derailleurs_front_clamp_keeps_stable_letters_and_explicit_states() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let clamp_model = FD_CLAMP.to_owned();
+    let lang = a.lang();
+
+    // Absent by default: all study fields A-G carry the absent-state hint.
+    a.open_command("derailleurs");
+    let form = a.form().unwrap();
+    assert_eq!(form.field("mount_height_mm").unwrap().letter, Some('A'));
+    assert_eq!(form.field("mount_height_mm").unwrap().hint.as_deref(), Some(lang.t("diagram.derailleurs.state_absent_row")));
+
+    // Pick a clamp-band catalogue model: clamp_diameter_mm gets stable H without shifting A-G.
+    set(a, "model", &clamp_model);
+    assert!(a.apply_panel());
+    set(a, "mount", "clamp_band");
+    assert!(a.apply_panel());
+    let form = a.form().unwrap();
+    assert_eq!(form.field("clamp_diameter_mm").unwrap().letter, Some('H'));
+    assert!(form.field("clamp_diameter_mm").unwrap().hint.is_none(), "catalogue clamp stays independent");
+    for (letter, key) in ('A'..='G').zip([
+        "mount_height_mm",
+        "direct_spacing_mm",
+        "pitch_gap_mm",
+        "cage_length_mm",
+        "cage_width_mm",
+        "cage_angle_deg",
+        "cage_yaw_deg",
+    ]) {
+        assert_eq!(form.field(key).unwrap().letter, Some(letter), "{key} must keep stable letter {letter}");
+    }
+
+    // Braze-on with cage shown on 2x gravel: only direct_spacing_mm (B) carries the direct-only hint.
+    set(a, "family", "braze_on");
+    set(a, "show_cage", "true");
+    assert!(a.apply_panel());
+    let form = a.form().unwrap();
+    assert!(form.field("mount_height_mm").unwrap().hint.is_none());
+    assert_eq!(form.field("direct_spacing_mm").unwrap().hint.as_deref(), Some(lang.t("diagram.derailleurs.state_direct_only")));
+    assert!(form.field("pitch_gap_mm").unwrap().hint.is_none());
+
+    // Direct mount with show_cage off: direct_spacing_mm active, C-G carry cage-hidden hint.
+    set(a, "family", "direct");
+    set(a, "show_cage", "false");
+    assert!(a.apply_panel());
+    let form = a.form().unwrap();
+    assert!(form.field("direct_spacing_mm").unwrap().hint.is_none());
+    for key in ["pitch_gap_mm", "cage_length_mm", "cage_width_mm", "cage_angle_deg", "cage_yaw_deg"] {
+        assert_eq!(form.field(key).unwrap().hint.as_deref(), Some(lang.t("diagram.derailleurs.state_cage_hidden")), "{key}");
+    }
+
+    // Single chainring with direct mount + show_cage on: C-G carry illustrative single-ring hint.
+    let mut one_by: Value = serde_json::from_str(GRAVEL).unwrap();
+    one_by["drivetrain"]["chainrings"] = json!([{"teeth":40,"chainline_mm":47.5,"thickness_mm":3}]);
+    one_by["drivetrain"]["selected_chainring"] = json!(0);
+    assert!(a.load(one_by, None, "opened", true));
+    a.open_command("derailleurs");
+    set(a, "family", "direct");
+    set(a, "show_cage", "true");
+    assert!(a.apply_panel());
+    let form = a.form().unwrap();
+    assert!(form.field("mount_height_mm").unwrap().hint.is_none());
+    assert!(form.field("direct_spacing_mm").unwrap().hint.is_none());
+    for key in ["pitch_gap_mm", "cage_length_mm", "cage_width_mm", "cage_angle_deg", "cage_yaw_deg"] {
+        assert_eq!(form.field(key).unwrap().hint.as_deref(), Some(lang.t("diagram.derailleurs.state_single_ring")), "{key}");
+    }
+
+    // Live draft updates before Apply: switching show_cage off updates the rendered row hint immediately.
+    set(a, "show_cage", "false");
+    h.run_steps(3);
+    let cage_hidden = lang.t("diagram.derailleurs.state_cage_hidden");
+    assert!(h.query_all_by_label(cage_hidden).next().is_some(), "live row hint must update before Apply");
+}
+
+#[test]
+fn derailleurs_builder_flow_pending_guard_and_single_session_undo() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let lang = a.lang();
+
+    // Frame-only starter -> Deragliatori unmounted shortcut -> Configura trasmissione -> Apply default drivetrain.
+    a.new_from_starter("road");
+    a.open_command("derailleurs");
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(a));
+    assert!(a.form().unwrap().field("attach").is_some());
+    a.form_action("attach");
+    assert_eq!(a.panel().unwrap().cmd, "drive_wizard");
+    assert!(a.apply_panel());
+    assert!(a.doc().document["drivetrain"].is_object());
+
+    // Open Deragliatori session: editing a study field while Absent blocks side switch,
+    // and Apply clears the no-op draft & error so switching sides is never trapped.
+    a.open_command("derailleurs");
+    let before_session = a.doc().document.clone();
+    let steps_before = a.doc().history.steps().len();
+    set(a, "mount_height_mm", "110");
+    a.form_select("side", "rear_derailleur".into());
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(lang.t("diagram.derailleurs.pending_side")));
+    assert!(a.apply_panel());
+    assert!(!a.panel_pending(), "no-op Apply while Absent must clear pending draft");
+    assert_eq!(a.doc().history.steps().len(), steps_before, "no-op Apply adds no history step");
+    a.form_select("side", "rear_derailleur".into());
+    assert_eq!(a.panel().unwrap().sel.get("side").map(String::as_str), Some("rear_derailleur"));
+    a.form_select("side", "front_derailleur".into());
+
+    // Edit front mount + cage.
+    set(a, "family", "direct");
+    set(a, "mount_height_mm", "112");
+    set(a, "direct_spacing_mm", "24");
+
+    // Switching side with pending edits is blocked and preserves the draft.
+    a.form_select("side", "rear_derailleur".into());
+    assert_eq!(a.panel().unwrap().sel.get("side").map(String::as_str), Some("front_derailleur"), "side stays on front_derailleur");
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(lang.t("diagram.derailleurs.pending_side")));
+    let height_idx = a.form().unwrap().fields.iter().position(|f| f.key == "mount_height_mm").unwrap();
+    assert_eq!(a.panel().unwrap().draft[height_idx], "112", "pending draft preserved");
+
+    // Apply front, then switch to rear and apply rear: one undo step for the whole open session.
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps_before + 1);
+    a.form_select("side", "rear_derailleur".into());
+    assert_eq!(a.panel().unwrap().sel.get("side").map(String::as_str), Some("rear_derailleur"));
+    set(a, "family", "study");
+    set(a, "pitch_gap_mm", "10");
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps_before + 1, "front+rear in one session collapse to 1 step");
+    let after_session = a.doc().document.clone();
+    assert_eq!(after_session["drivetrain"]["front_derailleur"]["mount_height_mm"], 112.0);
+    assert_eq!(after_session["drivetrain"]["rear_derailleur"]["pitch_gap_mm"], 10.0);
+
+    // Unapplied edit + cancel adds no history step and leaves saved document untouched.
+    set(a, "cage_length_mm", "85");
+    a.close_panel();
+    assert_eq!(a.doc().history.steps().len(), steps_before + 1);
+    assert_eq!(a.doc().document, after_session);
+
+    // Undo restores both sides; Redo restores both sides.
+    a.go_to(steps_before - 1);
+    assert_eq!(a.doc().document, before_session);
+    a.go_to(steps_before);
+    assert_eq!(a.doc().document, after_session);
+
+    // Reopening starts a fresh session (+1 new undo step).
+    a.open_command("derailleurs");
+    set(a, "mount_height_mm", "118");
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps_before + 2, "reopened session creates a fresh step");
+}
+
+#[test]
+fn derailleurs_front_and_rear_badges_support_keyboard_focus_and_activation() {
+    let mut h = harness();
+    let clamp_model = FD_CLAMP;
+    {
+        let a = app(&mut h);
+        let mut prefs = a.prefs();
+        prefs.params_width = bikecraft_ui_kit::panels::PARAMS.min;
+        a.set_prefs(prefs);
+        a.open_command("derailleurs");
+        set(a, "model", clamp_model);
+        assert!(a.apply_panel());
+        set(a, "mount", "clamp_band");
+        set(a, "family", "direct");
+        assert!(a.apply_panel());
+    }
+    h.run_steps(4);
+
+    // Front derailleur: all 8 badges A..H (including optional clamp H) have >= 24x24 targets,
+    // are keyboard-focusable, expose localized names, and activate/focus their matching fields.
+    let front_pairs = [
+        ('A', "mount_height_mm"),
+        ('B', "direct_spacing_mm"),
+        ('C', "pitch_gap_mm"),
+        ('D', "cage_length_mm"),
+        ('E', "cage_width_mm"),
+        ('F', "cage_angle_deg"),
+        ('G', "cage_yaw_deg"),
+        ('H', "clamp_diameter_mm"),
+    ];
+    for (letter, key) in front_pairs {
+        let label = format!("{letter} — {}", app(&mut h).form().unwrap().field(key).unwrap().label);
+        let node = h.get_by_role_and_label(egui::Role::Button, &label);
+        assert!(node.rect().width() >= 24.0 && node.rect().height() >= 24.0, "{label} hit area: {:?}", node.rect());
+        node.focus();
+        h.run_steps(2);
+        assert!(
+            !h.get_by_role_and_label(egui::Role::Button, &label).accesskit_node().data().described_by().is_empty(),
+            "{label} described_by"
+        );
+    }
+    // Keyboard Enter on badge G focuses cage_yaw_deg; Space on badge H focuses clamp_diameter_mm.
+    for (letter, key, trigger) in [('G', "cage_yaw_deg", Key::Enter), ('H', "clamp_diameter_mm", Key::Space)] {
+        let label = format!("{letter} — {}", app(&mut h).form().unwrap().field(key).unwrap().label);
+        h.get_by_role_and_label(egui::Role::Button, &label).focus();
+        h.run_steps(2);
+        h.key_press(trigger);
+        h.run_steps(3);
+        assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", key)))), "{label} did not focus {key}");
+    }
+
+    // Rear derailleur: all 6 badges A..F have >= 24x24 targets and keyboard activation works.
+    app(&mut h).form_select("side", "rear_derailleur".into());
+    h.run_steps(4);
+    for (letter, key) in [
+        ('A', "pitch_gap_mm"),
+        ('B', "cage_length_mm"),
+        ('C', "cage_angle_deg"),
+        ('D', "guide_angle_deg"),
+        ('E', "guide_teeth"),
+        ('F', "tension_teeth"),
+    ] {
+        let label = format!("{letter} — {}", app(&mut h).form().unwrap().field(key).unwrap().label);
+        let node = h.get_by_role_and_label(egui::Role::Button, &label);
+        assert!(node.rect().width() >= 24.0 && node.rect().height() >= 24.0, "{label} hit area: {:?}", node.rect());
+    }
+    let label_d = format!("D — {}", app(&mut h).form().unwrap().field("guide_angle_deg").unwrap().label);
+    h.get_by_role_and_label(egui::Role::Button, &label_d).focus();
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(3);
+    assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "guide_angle_deg")))));
 }

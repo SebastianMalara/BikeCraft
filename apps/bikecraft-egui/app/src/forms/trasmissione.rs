@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
-use super::{no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
+use crate::i18n::Lang;
 
 #[path = "../widgets/drive_grid.rs"]
 mod drive_grid;
@@ -126,10 +127,6 @@ fn geometry_changes_on(d: &Draft, doc: &Value, changes: Value) -> Outcome {
 
 fn geometry(d: &Draft) -> Outcome {
     geometry_changes(d, Value::Object(d.pairs().into_iter().map(|(k, v)| (k.to_string(), v)).collect()))
-}
-
-fn schematic() -> Form {
-    Form { schematic: true, ..Form::default() }
 }
 
 fn dimensions(c: &Ctx, id: &'static str, specs: &[(&str, Unit)]) -> Form {
@@ -879,16 +876,48 @@ pub(crate) const REAR: &[(&str, &str, Unit, f64)] = &[
     ("tension_teeth", "rearShift.lowerTeeth", Unit::Plain, 11.0),
 ];
 
+pub(crate) fn derailleur_row_hint(lang: Lang, front: bool, family: &str, cage_on: bool, single_ring: bool, key: &str) -> Option<String> {
+    if key == "clamp_diameter_mm" {
+        return None;
+    }
+    let hint_key = if family == "none" {
+        "diagram.derailleurs.state_absent_row"
+    } else if front && key == "direct_spacing_mm" && family != "direct" {
+        "diagram.derailleurs.state_direct_only"
+    } else if front && matches!(key, "pitch_gap_mm" | "cage_length_mm" | "cage_width_mm" | "cage_angle_deg" | "cage_yaw_deg") {
+        if !cage_on {
+            "diagram.derailleurs.state_cage_hidden"
+        } else if single_ring {
+            "diagram.derailleurs.state_single_ring"
+        } else {
+            return None;
+        }
+    } else {
+        return None;
+    };
+    lang.has(hint_key).then(|| lang.t(hint_key).to_owned())
+}
+
 fn derailleurs(c: &Ctx) -> Form {
-    let mut f = schematic();
+    let mut f = Form::default();
     if !installed(c, &mut f) {
         return f;
     }
     let side = c.sel("side", "front_derailleur");
     let front = side == "front_derailleur";
+    f.diagram = Some(if front { "derailleur_front" } else { "derailleur_rear" });
     let drive = drive(c);
     let pose = &drive[&side];
     let resolved = &c.scene()["drivetrain"][&side];
+    let family_val = if front {
+        pose["mount_family"].as_str().unwrap_or("none")
+    } else if pose.is_null() {
+        "none"
+    } else {
+        "study"
+    };
+    let cage_on = pose["show_cage"] != false;
+    let single_ring = array(&drive["chainrings"]).len() < 2;
     f.push(
         c.choice(
             "side",
@@ -967,12 +996,12 @@ fn derailleurs(c: &Ctx) -> Form {
             }
         }
     }
-    for &(key, copy, unit, default) in if front { FRONT } else { REAR } {
-        f.push(c.num(key, copy, unit, pose[key].as_f64().or(Some(default))).at(if front {
-            Anchor::Between("bb", "seat_top")
-        } else {
-            Anchor::Point("rear_axle")
-        }));
+    for (letter, &(key, copy, unit, default)) in ('A'..='Z').zip(if front { FRONT } else { REAR }) {
+        let mut field = c.num(key, copy, unit, pose[key].as_f64().or(Some(default))).letter(letter);
+        if let Some(hint) = derailleur_row_hint(c.lang, front, family_val, cage_on, single_ring, key) {
+            field = field.hint(hint);
+        }
+        f.push(field);
     }
     f
 }
@@ -1047,7 +1076,9 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
         let mount = catalog[format!("{side}_mount")].as_str().unwrap_or("");
         f.push(c.choice("mount", "driveWizard.mount", choices, mount));
         if side == "front_derailleur" && mount == "clamp_band" {
-            f.push(c.num("clamp_diameter_mm", "driveWizard.clampDiameter", Unit::Mm, catalog["front_clamp_diameter_mm"].as_f64()));
+            f.push(
+                c.num("clamp_diameter_mm", "driveWizard.clampDiameter", Unit::Mm, catalog["front_clamp_diameter_mm"].as_f64()).letter('H'),
+            );
         }
     }
     let status = c.scene()["drivetrain"]["catalog"][side]["status"].as_str().unwrap_or("unknown");

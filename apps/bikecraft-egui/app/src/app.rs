@@ -1758,6 +1758,7 @@ impl BikeCraftApp {
                             | "cranks"
                             | "chain"
                             | "pedals"
+                            | "derailleurs"
                             | "profile"
                             | "posture"
                             | "shoes"
@@ -1770,7 +1771,12 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Ok(None) => true,
+            Ok(None) => {
+                if cmd == "derailleurs" {
+                    self.reset_draft();
+                }
+                true
+            }
             Err(e) => {
                 self.set_panel_error(Some(e));
                 false
@@ -1815,13 +1821,18 @@ impl BikeCraftApp {
             self.refresh_draft();
             return;
         }
-        if key == "side" && (stay_family.is_some() || self.panel().is_some_and(|p| p.cmd == "shoes")) && self.panel_pending() {
+        if key == "side"
+            && (stay_family.is_some() || self.panel().is_some_and(|p| matches!(p.cmd, "shoes" | "derailleurs")))
+            && self.panel_pending()
+        {
             let lang = self.lang();
-            let msg = if self.panel().is_some_and(|p| p.cmd == "shoes") && lang.has("diagram.shoes.pending_side") {
-                lang.t("diagram.shoes.pending_side")
-            } else {
-                lang.t("plan.pending")
+            let err_key = match self.panel().map(|p| p.cmd) {
+                Some("shoes") => "diagram.shoes.pending_side",
+                Some("derailleurs") => "diagram.derailleurs.pending_side",
+                _ => "plan.pending",
             };
+            let msg = if lang.has(err_key) { lang.t(err_key) } else { lang.t("plan.pending") };
+            self.announcements.retry();
             self.set_panel_error(Some(msg.into()));
             return;
         }
@@ -1977,6 +1988,7 @@ impl BikeCraftApp {
                             | "cranks"
                             | "chain"
                             | "pedals"
+                            | "derailleurs"
                             | "profile"
                             | "posture"
                             | "shoes"
