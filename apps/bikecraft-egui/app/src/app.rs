@@ -1863,7 +1863,7 @@ impl BikeCraftApp {
     /// and [`Self::take_panel_file`] returns the file; when they cancel, nothing
     /// happens. A panel action uses one key for both steps:
     /// `let Some((name, bytes)) = app.take_panel_file() else { app.pick_panel_file(KEY); return Ok(None) };`
-    pub fn pick_panel_file(&self, key: &'static str) {
+    pub fn pick_panel_file(&mut self, key: &'static str) {
         self.send(Action::PickPanelFile(key));
     }
 
@@ -2268,7 +2268,26 @@ impl BikeCraftApp {
         io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Share, None);
     }
 
-    pub fn send(&self, action: Action) {
+    pub fn send(&mut self, action: Action) {
+        // eframe runs pointer releases in the browser's event handler. Open
+        // pickers and start downloads there, before the next frame can lose
+        // the user activation that the browser requires.
+        #[cfg(target_family = "wasm")]
+        if matches!(
+            action,
+            Action::Open
+                | Action::Save
+                | Action::SaveAs
+                | Action::ImportBikegeocalc
+                | Action::ImportBcad
+                | Action::ImportCsv
+                | Action::ImportCsvPreset
+                | Action::PickPanelFile(_)
+                | Action::OpenRider
+        ) {
+            self.run(action, &self.ctx.clone());
+            return;
+        }
         let _ = self.tx.send(Msg::Action(action));
     }
 
