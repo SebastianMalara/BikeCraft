@@ -725,7 +725,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     // on this frame (the labels are placed again as the value changes).
     let released = ui.input(|i| !i.pointer.primary_down());
     if released && app.drag.is_some() {
-        if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
+        // The touch pointer is gone by this point, but its release still has a position.
+        if let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
             drag_to(app, ui.ctx(), pos, scale);
         }
         finish_drag(app, ui.ctx());
@@ -915,7 +916,9 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         if resp.clicked() {
             app.open_reading(p.id);
         }
-        if editable && resp.drag_started() {
+        // egui resolves a long touch as a context click and drops the pending drag.
+        // Keep the reading grabbed so a slow swipe can still scrub its value.
+        if editable && (resp.drag_started() || resp.long_touched()) {
             if let Some(o) = ui.input(|i| i.pointer.press_origin()) {
                 start_drag(app, DragTarget::Reading(p.id), o, p.value, [0.0; 2]);
             }
