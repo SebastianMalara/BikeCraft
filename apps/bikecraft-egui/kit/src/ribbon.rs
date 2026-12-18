@@ -264,6 +264,7 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
     let groups_row = Rect::from_min_max(pos2(tile.right() + 6.0, tabs_row.bottom() + 2.0), pos2(rect.right() - 6.0, rect.bottom() - 2.0));
     let widths: Vec<Vec<f32>> = r.groups.iter().map(|g| g.buttons.iter().map(|b| button_width(ui, &b.label)).collect()).collect();
     let plans = fit(&widths, groups_row.width());
+    let all_collapsed = plans.iter().all(|p| matches!(p.fit, Fit::Collapsed | Fit::More));
     let mut x = groups_row.left();
     let mut overflow: Vec<usize> = Vec::new();
     for (gi, (group, plan)) in r.groups.iter().zip(&plans).enumerate() {
@@ -283,7 +284,8 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
                 }
             }
             Fit::Collapsed => {
-                let br = Rect::from_min_size(pos2(x + 4.0, groups_row.top() + 2.0), vec2(COLLAPSED_WIDTH - 8.0, BUTTON_HEIGHT));
+                let top = if all_collapsed { groups_row.center().y - BUTTON_HEIGHT / 2.0 } else { groups_row.top() + 2.0 };
+                let br = Rect::from_min_size(pos2(x + 4.0, top), vec2(COLLAPSED_WIDTH - 8.0, BUTTON_HEIGHT));
                 let first = group.buttons.first();
                 let fake = Button {
                     id: first.map_or("", |b| b.id),
@@ -297,15 +299,17 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
             }
         }
         let gw = plan.width();
-        // Group caption with its drop-down when some buttons are hidden.
-        let cap = Rect::from_min_max(pos2(x, groups_row.bottom() - 16.0), pos2(x + gw, groups_row.bottom()));
-        let hidden = plan.fit == Fit::Buttons && plan.shown < group.buttons.len();
-        let caption = if hidden { format!("{} ▾", group.label) } else { group.label.clone() };
-        let cap_text = truncate(ui, &caption, gw - 6.0);
-        ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text_dim);
-        if hidden {
-            let resp = ui.interact(cap, ui.scope_id().with(("group-caption", gi)), Sense::click());
-            group_menu(&resp, std::slice::from_ref(group), &mut actions);
+        // Collapsed groups already show "<group> ▾" on their button; avoid a duplicate caption.
+        if plan.fit == Fit::Buttons {
+            let cap = Rect::from_min_max(pos2(x, groups_row.bottom() - 16.0), pos2(x + gw, groups_row.bottom()));
+            let hidden = plan.shown < group.buttons.len();
+            let caption = if hidden { format!("{} ▾", group.label) } else { group.label.clone() };
+            let cap_text = truncate(ui, &caption, gw - 6.0);
+            ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text_dim);
+            if hidden {
+                let resp = ui.interact(cap, ui.scope_id().with(("group-caption", gi)), Sense::click());
+                group_menu(&resp, std::slice::from_ref(group), &mut actions);
+            }
         }
         x += gw;
         ui.painter().vline(x, groups_row.top() + 6.0..=groups_row.bottom() - 6.0, Stroke::new(1.0, t.border));
@@ -349,22 +353,69 @@ fn tab_menu(ui: &Ui, t: &Tokens, r: &Ribbon, row: Rect, accent: TabAccent, actio
 }
 
 fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>) {
-    egui::Popup::menu(resp).show(|ui| {
-        ui.set_min_width(200.0);
-        for g in groups {
-            if groups.len() > 1 {
-                ui.label(egui::RichText::new(g.label.to_uppercase()).size(size::FONT_SMALL - 1.0).color(theme::tokens(ui.ctx()).text_dim));
-            }
-            for b in &g.buttons {
-                let t = theme::tokens(ui.ctx());
-                let r = ui.add_enabled(b.enabled, egui::Button::new(&b.label).frame(false).min_size(vec2(190.0, 26.0)));
-                icons::paint(ui, Rect::from_min_size(r.rect.left_center() - vec2(-4.0, 8.0), vec2(16.0, 16.0)), b.icon, t.icon);
-                if r.clicked() {
-                    actions.push(Action::Command(b.id));
+    let screen = resp.ctx.content_rect();
+    let max_w = (screen.width() - 24.0).clamp(180.0, 280.0);
+    let max_h = (screen.height() - resp.rect.bottom() - 24.0).clamp(160.0, (screen.height() * 0.65).max(160.0));
+    let trigger = resp.id;
+    let popup = egui::Popup::menu(resp).show(|ui| {
+        let t = theme::tokens(ui.ctx());
+        let font = theme::font_medium(size::FONT_BODY);
+        let natural = groups
+            .iter()
+            .flat_map(|g| g.buttons.iter())
+            .map(|b| ui.painter().layout_no_wrap(b.label.clone(), font.clone(), t.text).size().x + 42.0)
+            .fold(196.0_f32, f32::max);
+        let width = natural.min(max_w);
+        ui.set_min_width(width);
+        ui.set_max_width(width);
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            ui.close();
+            ui.memory_mut(|m| m.request_focus(trigger));
+        }
+        egui::ScrollArea::vertical().id_salt(("ribbon-group-menu", trigger)).max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+            let row_w = ui.available_width().max(width - 4.0);
+            for (gi, g) in groups.iter().enumerate() {
+                if groups.len() > 1 {
+                    if gi > 0 {
+                        ui.add_space(4.0);
+                    }
+                    ui.label(egui::RichText::new(g.label.to_uppercase()).size(size::FONT_SMALL - 1.0).color(t.text_dim));
+                }
+                for b in &g.buttons {
+                    let ink = if b.enabled { t.text } else { t.text_dim.gamma_multiply(0.7) };
+                    let icon_ink = if b.enabled { t.icon } else { t.text_dim.gamma_multiply(0.55) };
+                    let galley = ui.painter().layout(b.label.clone(), font.clone(), ink, (row_w - 38.0).max(80.0));
+                    let row_h = (galley.size().y + 12.0).max(32.0);
+                    let sense = if b.enabled { Sense::click() } else { Sense::hover() };
+                    let (r, item) = ui.allocate_exact_size(vec2(row_w, row_h), sense);
+                    item.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, b.enabled, &b.label));
+                    let item = if !b.tooltip.is_empty() && b.tooltip != b.label { item.on_hover_text(&b.tooltip) } else { item };
+                    if b.enabled && (item.hovered() || item.has_focus() || item.is_pointer_button_down_on()) {
+                        let fill = if item.is_pointer_button_down_on() { t.press } else { t.hover };
+                        ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_MD), fill);
+                    }
+                    if item.has_focus() {
+                        ui.painter().rect_stroke(
+                            r.shrink(1.0),
+                            CornerRadius::same(size::RADIUS_MD),
+                            Stroke::new(2.0, t.accent),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    icons::paint(ui, Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(16.0, 16.0)), b.icon, icon_ink);
+                    ui.painter().galley(pos2(r.left() + 30.0, r.center().y - galley.size().y / 2.0), galley, ink);
+                    if item.hovered() && b.enabled {
+                        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                    }
+                    if item.clicked() && b.enabled {
+                        actions.push(Action::Command(b.id));
+                        ui.close();
+                    }
                 }
             }
-        }
+        });
     });
+    resp.ctx.accesskit_node_builder(resp.id, |n| n.set_expanded(popup.is_some()));
 }
 
 /// Focus a command's visible ribbon control, or the menu containing it.

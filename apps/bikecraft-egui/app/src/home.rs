@@ -9,20 +9,162 @@ use egui::{pos2, vec2, Rect, Ui};
 use crate::app::{date, BikeCraftApp, Screen};
 use crate::io::Action;
 
-/// Below this width (phones) the rail keeps only its icons.
+/// Below this width (phones) the rail shows compact icon+caption tiles with an expandable drawer.
 pub const PHONE_WIDTH: f32 = 640.0;
-const PHONE_RAIL: f32 = 52.0;
+const PHONE_RAIL: f32 = 60.0;
+const PHONE_DRAWER: f32 = 220.0;
+const PHONE_ITEM_HEIGHT: f32 = 48.0;
 /// Below this content width the cards stack in one column.
 const ONE_COLUMN: f32 = 520.0;
 /// Starter cards hold a name, a description and the approximate size line.
 const STARTER_HEIGHT: f32 = 92.0;
+
+struct RailEntry {
+    icon: &'static str,
+    short: String,
+    full: String,
+    shortcut: String,
+    selected: bool,
+    action: RailAction,
+}
+
+#[derive(Clone, Copy)]
+enum RailAction {
+    Back,
+    Start,
+    NewBlank,
+    App(Action),
+}
+
+fn build_rail_entries(app: &BikeCraftApp, ui: &Ui) -> Vec<Option<RailEntry>> {
+    let lang = app.lang();
+    let mac = crate::app::mac(ui.ctx());
+    let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
+    let mut entries: Vec<Option<RailEntry>> = Vec::new();
+    if app.has_doc() {
+        let back = format!("{} {}", lang.t("back_to"), app.doc_name());
+        entries.push(Some(RailEntry {
+            icon: "arrow-left",
+            short: lang.t("home.rail.back").to_owned(),
+            full: back,
+            shortcut: "Esc".to_owned(),
+            selected: false,
+            action: RailAction::Back,
+        }));
+        entries.push(None);
+    }
+    let clean = |s: &str| s.trim_end_matches('…').to_owned();
+    entries.push(Some(RailEntry {
+        icon: "house",
+        short: clean(lang.t("start")),
+        full: lang.t("start").to_owned(),
+        shortcut: String::new(),
+        selected: true,
+        action: RailAction::Start,
+    }));
+    entries.push(Some(RailEntry {
+        icon: "file-plus",
+        short: clean(lang.t("new")),
+        full: lang.t("new").to_owned(),
+        shortcut: sc("new"),
+        selected: false,
+        action: RailAction::NewBlank,
+    }));
+    entries.push(Some(RailEntry {
+        icon: "folder-open",
+        short: clean(lang.t("open")),
+        full: lang.t("open").to_owned(),
+        shortcut: sc("open"),
+        selected: false,
+        action: RailAction::App(Action::Open),
+    }));
+    entries.push(Some(RailEntry {
+        icon: "file-input",
+        short: clean(lang.t("import")),
+        full: lang.t("import").to_owned(),
+        shortcut: sc("import"),
+        selected: false,
+        action: RailAction::App(Action::ImportBikegeocalc),
+    }));
+    entries.push(Some(RailEntry {
+        icon: "layout-template",
+        short: lang.t("home.rail.templates").to_owned(),
+        full: lang.t("template.title").to_owned(),
+        shortcut: sc("templates"),
+        selected: false,
+        action: RailAction::App(Action::Templates),
+    }));
+    entries.push(None);
+    if app.has_doc() {
+        entries.push(Some(RailEntry {
+            icon: "save",
+            short: lang.t("home.rail.save").to_owned(),
+            full: lang.t("save").to_owned(),
+            shortcut: sc("save"),
+            selected: false,
+            action: RailAction::App(Action::Save),
+        }));
+        entries.push(Some(RailEntry {
+            icon: "file-down",
+            short: lang.t("home.rail.save_as").to_owned(),
+            full: lang.t("save_as").to_owned(),
+            shortcut: sc("save_as"),
+            selected: false,
+            action: RailAction::App(Action::SaveAs),
+        }));
+    }
+    entries.push(Some(RailEntry {
+        icon: "history",
+        short: clean(lang.t("revisions")),
+        full: lang.t("revisions").to_owned(),
+        shortcut: sc("archive"),
+        selected: false,
+        action: RailAction::App(Action::Archive),
+    }));
+    entries.push(Some(RailEntry {
+        icon: "lock",
+        short: lang.t("home.rail.share").to_owned(),
+        full: lang.t("share.entry").to_owned(),
+        shortcut: sc("share"),
+        selected: false,
+        action: RailAction::App(Action::Share),
+    }));
+    entries.push(None);
+    entries.push(Some(RailEntry {
+        icon: "settings",
+        short: lang.t("home.rail.settings").to_owned(),
+        full: lang.t("settings").to_owned(),
+        shortcut: sc("settings"),
+        selected: false,
+        action: RailAction::App(Action::Settings),
+    }));
+    entries.push(Some(RailEntry {
+        icon: "info",
+        short: lang.t("home.rail.about").to_owned(),
+        full: lang.t("about").to_owned(),
+        shortcut: sc("about"),
+        selected: false,
+        action: RailAction::App(Action::About),
+    }));
+    entries
+}
+
+fn dispatch_rail(app: &mut BikeCraftApp, action: RailAction) {
+    match action {
+        RailAction::Back => app.screen = Screen::Work,
+        RailAction::Start => {}
+        RailAction::NewBlank => app.new_from_starter("blank"),
+        RailAction::App(a) => app.send(a),
+    }
+}
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     let t = app.tokens;
     let lang = app.lang();
     ui.painter().rect_filled(area, 0.0, t.file_background);
 
-    // The rail; narrower on tablets so the content keeps room, icons only on phones.
+    // The rail; narrower on tablets so the content keeps room, compact icon+caption with
+    // expandable full-label drawer on phones.
     let icons_only = area.width() < PHONE_WIDTH;
     let rail_w = if icons_only {
         PHONE_RAIL
@@ -33,76 +175,76 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
     };
     let rail = Rect::from_min_size(area.min, vec2(rail_w, area.height()));
     ui.painter().rect_filled(rail, 0.0, t.file_rail);
-    let mut y = rail.top() + 10.0;
-    let item = |y: f32| Rect::from_min_size(pos2(rail.left() + 8.0, y), vec2(rail.width() - 16.0, size::FILE_NAV_HEIGHT));
-    let rail_item = |ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, selected: bool| {
-        if icons_only {
-            sp::rail_icon(ui, rect, icon, label, selected)
-        } else {
-            sp::rail_item(ui, rect, icon, label, shortcut, selected)
+    let entries = build_rail_entries(app, ui);
+    let drawer_id = egui::Id::NULL.with("home-rail-drawer");
+    let toggle_id = egui::Id::NULL.with("home-rail-toggle");
+    let mut drawer_open = icons_only && ui.data(|d| d.get_temp::<bool>(drawer_id)).unwrap_or(false);
+    let mut clicked_action = None;
+
+    if icons_only {
+        let toggle_rect = Rect::from_min_size(pos2(rail.left() + 3.0, rail.top() + 6.0), vec2(rail.width() - 6.0, 32.0));
+        if !drawer_open {
+            let toggle = bikecraft_ui_kit::widgets::icon_button_id(
+                ui,
+                toggle_id,
+                toggle_rect,
+                "chevrons-right",
+                lang.t("home.rail.expand"),
+                t.file_rail_ink,
+                t.file_rail_hover,
+            );
+            ui.ctx().accesskit_node_builder(toggle.id, |n| n.set_expanded(false));
+            if toggle.clicked() {
+                drawer_open = true;
+                ui.data_mut(|d| d.insert_temp(drawer_id, true));
+            }
+            sp::rail_separator(ui, toggle_rect.bottom() + 4.0, rail.left(), rail.right());
+            let list_rect = Rect::from_min_max(pos2(rail.left(), toggle_rect.bottom() + 8.0), rail.max);
+            let mut rchild = ui.new_child(egui::UiBuilder::new().max_rect(list_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+            egui::ScrollArea::vertical().id_salt("home-rail-scroll").auto_shrink([false, false]).show(&mut rchild, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for entry in &entries {
+                    match entry {
+                        Some(e) => {
+                            let (rect, _) = ui.allocate_exact_size(vec2(rail.width() - 6.0, PHONE_ITEM_HEIGHT), egui::Sense::hover());
+                            let r = Rect::from_min_size(pos2(rail.left() + 3.0, rect.top()), vec2(rail.width() - 6.0, PHONE_ITEM_HEIGHT));
+                            if sp::rail_icon(ui, r, e.icon, &e.short, &e.full, e.selected).clicked() {
+                                clicked_action = Some(e.action);
+                            }
+                        }
+                        None => {
+                            let (sep, _) = ui.allocate_exact_size(vec2(rail.width(), 8.0), egui::Sense::hover());
+                            sp::rail_separator(ui, sep.center().y, rail.left(), rail.right());
+                        }
+                    }
+                }
+            });
         }
-    };
-    if app.has_doc() {
-        let back = format!("{} {}", lang.t("back_to"), app.doc_name());
-        let back_label: String =
-            if back.chars().count() > 26 && !icons_only { format!("{}…", back.chars().take(25).collect::<String>()) } else { back };
-        if rail_item(ui, item(y), "arrow-left", &back_label, "Esc", false).clicked() {
-            app.screen = Screen::Work;
-        }
-        y += size::FILE_NAV_HEIGHT + 8.0;
-        sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
-    }
-    let mac = crate::app::mac(ui.ctx());
-    let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
-    let entries: [(&str, &str, &str, Option<Action>); 4] = [
-        ("house", "start", "", None),
-        ("file-plus", "new", "new", None),
-        ("folder-open", "open", "open", Some(Action::Open)),
-        ("file-input", "import", "import", Some(Action::ImportBikegeocalc)),
-    ];
-    for (icon, key, cmd, action) in entries {
-        if rail_item(ui, item(y), icon, lang.t(key), &sc(cmd), key == "start").clicked() {
-            match (key, action) {
-                ("new", _) => app.new_from_starter("blank"),
-                (_, Some(a)) => app.send(a),
-                _ => {}
+    } else {
+        let mut y = rail.top() + 10.0;
+        let item = |y: f32| Rect::from_min_size(pos2(rail.left() + 8.0, y), vec2(rail.width() - 16.0, size::FILE_NAV_HEIGHT));
+        for entry in &entries {
+            match entry {
+                Some(e) => {
+                    let shown = if e.full.chars().count() > 26 {
+                        format!("{}…", e.full.chars().take(25).collect::<String>())
+                    } else {
+                        e.full.clone()
+                    };
+                    if sp::rail_item(ui, item(y), e.icon, &shown, &e.shortcut, e.selected).clicked() {
+                        clicked_action = Some(e.action);
+                    }
+                    y += size::FILE_NAV_HEIGHT;
+                }
+                None => {
+                    y += 8.0;
+                    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
+                }
             }
         }
-        y += size::FILE_NAV_HEIGHT;
     }
-    // Reusable project templates: start a project from one, or save one.
-    if rail_item(ui, item(y), "layout-template", lang.t("template.title"), &sc("templates"), false).clicked() {
-        app.send(Action::Templates);
-    }
-    y += size::FILE_NAV_HEIGHT;
-    y += 8.0;
-    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
-    let mac = crate::app::mac(ui.ctx());
-    let sc = |id: &str| crate::commands::find(id).and_then(|c| c.shortcut).map(|s| s.text(mac)).unwrap_or_default();
-    if app.has_doc() {
-        for (icon, key, action) in [("save", "save", Action::Save), ("save", "save_as", Action::SaveAs)] {
-            if rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
-                app.send(action);
-            }
-            y += size::FILE_NAV_HEIGHT;
-        }
-    }
-    // The revision archive opens with or without a project (UI plan §3.5 "Revisions").
-    if rail_item(ui, item(y), "history", lang.t("revisions"), &sc("archive"), false).clicked() {
-        app.send(Action::Archive);
-    }
-    y += size::FILE_NAV_HEIGHT;
-    if rail_item(ui, item(y), "lock", lang.t("share.entry"), &sc("share"), false).clicked() {
-        app.send(Action::Share);
-    }
-    y += size::FILE_NAV_HEIGHT;
-    y += 8.0;
-    sp::rail_separator(ui, y - 4.0, rail.left(), rail.right());
-    for (icon, key, action) in [("settings", "settings", Action::Settings), ("info", "about", Action::About)] {
-        if rail_item(ui, item(y), icon, lang.t(key), &sc(key), false).clicked() {
-            app.send(action);
-        }
-        y += size::FILE_NAV_HEIGHT;
+    if let Some(action) = clicked_action {
+        dispatch_rail(app, action);
     }
 
     // The content, scrolling.
@@ -253,4 +395,77 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         y += examples.len().div_ceil(cols) as f32 * (72.0 + gap) + 24.0;
         ui.allocate_rect(Rect::from_min_max(pos2(left, top), pos2(left + width, y)), egui::Sense::hover());
     });
+
+    // Expanded phone rail overlay drawer showing full unabbreviated labels.
+    if drawer_open {
+        let mut close_drawer = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let drawer_w = PHONE_DRAWER.min((area.width() - 32.0).max(180.0));
+        let drawer_rect = Rect::from_min_size(area.min, vec2(drawer_w, area.height()));
+        let scrim_rect = Rect::from_min_max(pos2(drawer_rect.right(), area.top()), area.max);
+        egui::Area::new(egui::Id::NULL.with("home-rail-drawer-area")).order(egui::Order::Foreground).fixed_pos(area.min).show(
+            ui.ctx(),
+            |ui| {
+                let scrim = ui.interact(scrim_rect, egui::Id::NULL.with("home-rail-scrim"), egui::Sense::click());
+                ui.painter().rect_filled(scrim_rect, 0.0, t.modal_scrim());
+                if scrim.clicked() {
+                    close_drawer = true;
+                }
+                ui.painter().rect_filled(drawer_rect, 0.0, t.file_rail);
+                let close_rect = Rect::from_min_size(pos2(drawer_rect.right() - 40.0, drawer_rect.top() + 6.0), vec2(32.0, 32.0));
+                if bikecraft_ui_kit::widgets::icon_button_at(
+                    ui,
+                    close_rect,
+                    "chevrons-left",
+                    lang.t("home.rail.collapse"),
+                    t.file_rail_ink,
+                    t.file_rail_hover,
+                )
+                .clicked()
+                {
+                    close_drawer = true;
+                }
+                sp::rail_separator(ui, close_rect.bottom() + 4.0, drawer_rect.left(), drawer_rect.right());
+                let list_rect = Rect::from_min_max(pos2(drawer_rect.left(), close_rect.bottom() + 8.0), drawer_rect.max);
+                let mut dchild = ui.new_child(egui::UiBuilder::new().max_rect(list_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+                egui::ScrollArea::vertical().id_salt("home-drawer-scroll").auto_shrink([false, false]).show(&mut dchild, |ui| {
+                    for entry in &entries {
+                        match entry {
+                            Some(e) => {
+                                let (row, _) = ui.allocate_exact_size(vec2(drawer_w - 16.0, size::FILE_NAV_HEIGHT), egui::Sense::hover());
+                                let r = Rect::from_min_size(
+                                    pos2(drawer_rect.left() + 8.0, row.top()),
+                                    vec2(drawer_w - 16.0, size::FILE_NAV_HEIGHT),
+                                );
+                                if sp::rail_item(ui, r, e.icon, &e.full, "", e.selected).clicked() {
+                                    dispatch_rail(app, e.action);
+                                    close_drawer = true;
+                                }
+                            }
+                            None => {
+                                let (sep, _) = ui.allocate_exact_size(vec2(drawer_w, 8.0), egui::Sense::hover());
+                                sp::rail_separator(ui, sep.center().y, drawer_rect.left(), drawer_rect.right());
+                            }
+                        }
+                    }
+                });
+            },
+        );
+        app.probe.overlays.push(drawer_rect);
+        if close_drawer {
+            ui.data_mut(|d| d.insert_temp(drawer_id, false));
+            ui.memory_mut(|m| m.request_focus(toggle_id));
+        }
+    }
+}
+
+/// Close the expanded phone Home rail drawer on Escape and return focus to its toggle.
+pub fn close_drawer_if_open(ctx: &egui::Context) -> bool {
+    let drawer_id = egui::Id::NULL.with("home-rail-drawer");
+    let open = ctx.data(|d| d.get_temp::<bool>(drawer_id)).unwrap_or(false);
+    if open {
+        ctx.data_mut(|d| d.insert_temp(drawer_id, false));
+        ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with("home-rail-toggle")));
+        ctx.request_repaint();
+    }
+    open
 }

@@ -271,6 +271,41 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
 }
 
+/// Lazy door for the import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list,
+/// and Rule Zero multi-view diagrams). Stays completely unloaded during cold start and
+/// fetches the deferred module on demand when an import review opens.
+#[inline(never)]
+pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
+    if app.import_review.is_none() {
+        return;
+    }
+    let lang = app.lang();
+    let status = deferred::status_for(lang);
+    if status == Status::Ready {
+        panel_diagram::import_review(app, ui);
+        return;
+    }
+    let ctx = ui.ctx().clone();
+    let mut close = false;
+    let width = (ctx.content_rect().width() - 40.0).clamp(240.0, 480.0);
+    let modal = egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
+        ui.set_width(width);
+        crate::chrome::modal_title(ui, lang.t("import").trim_end_matches('…'));
+        ui.add_space(6.0);
+        waiting(ui, lang, status);
+        ui.add_space(8.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+                close = true;
+            }
+        });
+    });
+    app.probe.overlays.push(modal.response.rect);
+    if close {
+        app.import_review = None;
+    }
+}
+
 // The form and its preview can use the same second module as the sketch.
 #[inline(never)]
 pub(super) fn add_tube(c: &Ctx) -> Form {

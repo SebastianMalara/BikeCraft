@@ -33,8 +33,22 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
         let items: &[(&str, &str)] = &[("ruler", "geometry"), ("layers", "tubes"), ("cog", "components"), ("pencil-ruler", "dimensions")];
         for (i, (icon, key)) in items.iter().enumerate() {
             let r = Rect::from_min_size(rect.min + vec2(8.0, 52.0 + i as f32 * 38.0), vec2(32.0, 32.0));
-            if widgets::icon_button_at(ui, r, icon, lang.t(key), t.icon, t.hover).clicked() && *key == "geometry" && ws == "progetto" {
-                app.open_command("primary");
+            if widgets::icon_button_at(ui, r, icon, lang.t(key), t.icon, t.hover).clicked() && ws == "progetto" {
+                if *key == "geometry" {
+                    app.open_command("primary");
+                } else if *key == "dimensions" {
+                    if forced {
+                        // On phones where the left panel is forced to a rail, open the
+                        // standard-dimensions sheet directly so "Show all dimensions" and
+                        // every per-reading control are immediately usable.
+                        app.open_command("standard_dims");
+                    } else {
+                        let mut p = app.prefs();
+                        p.tree_collapsed = false;
+                        app.set_prefs(p);
+                        app.doc_mut().tree_closed.remove("dimensions");
+                    }
+                }
             }
         }
         return;
@@ -122,8 +136,18 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     }
     let editing = app.panel().and_then(|p| p.target);
     let placed: Vec<&str> = app.probe.readings.iter().map(|(id, _)| *id).collect();
+    let is_phone = app.probe.screen_size.x < crate::chrome::PHONE_BAR;
+    let phone_compact = app.phone_compact_readings(app.probe.screen_size.x);
+    if open && is_phone && on {
+        let toggle_label = lang.t(if phone_compact { "phone_dims.show_all" } else { "phone_dims.compact" });
+        if widgets::wide_button(ui, toggle_label, true).clicked() {
+            app.set_phone_all_readings(phone_compact);
+        }
+        ui.add_space(4.0);
+    }
     for row in bikecraft_presentation::standard_dimensions::readings(&app.doc().drawing.scene).into_iter().filter(|_| open) {
         let hidden = app.settings.hidden_readings.iter().any(|h| h == row.id);
+        let compact_suppressed = phone_compact && !bikecraft_presentation::standard_dimensions::PHONE_KEYS.contains(&row.id);
         let unit =
             if bikecraft_presentation::standard_dimensions::is_angle(row.id) { "°".to_string() } else { format!(" {}", units.suffix()) };
         let value = format!("{}{unit}", app.value_text(row.id, row.value));
@@ -135,9 +159,11 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
             &value,
             editing == Some(row.id),
         );
-        let eye = Rect::from_center_size(pos2(resp.rect.left() + 12.0, resp.rect.center().y), vec2(20.0, 20.0));
-        let shown = on && !hidden;
-        let tip = if !shown {
+        let eye = Rect::from_center_size(pos2(resp.rect.left() + 12.0, resp.rect.center().y), vec2(24.0, 24.0));
+        let shown = on && !hidden && !compact_suppressed;
+        let tip = if compact_suppressed && on && !hidden {
+            lang.t("phone_dims.hidden_compact")
+        } else if !shown {
             lang.t("reading_hidden")
         } else if placed.contains(&row.id) {
             lang.t("reading_show")
@@ -155,7 +181,14 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         )
         .clicked();
         if toggled {
-            app.toggle_reading(row.id);
+            if compact_suppressed {
+                app.set_phone_all_readings(true);
+                if hidden {
+                    app.toggle_reading(row.id);
+                }
+            } else {
+                app.toggle_reading(row.id);
+            }
         } else if resp.clicked() {
             app.open_reading(row.id);
         }

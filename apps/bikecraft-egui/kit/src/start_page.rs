@@ -32,24 +32,41 @@ pub fn rail_item(ui: &Ui, rect: Rect, icon: &str, label: &str, shortcut: &str, s
     if shown != label {
         resp.clone().on_hover_text(label);
     }
+    if resp.has_focus() {
+        p.rect_stroke(rect, CornerRadius::same(size::RADIUS_MD), Stroke::new(2.0, t.file_rail_ink), StrokeKind::Inside);
+    }
     p.text(pos2(rect.left() + 40.0, rect.center().y), Align2::LEFT_CENTER, shown, f, t.file_rail_ink);
     resp
 }
 
-/// A rail entry as its icon alone (the phone rail); the label shows on hover and
-/// names it for accessibility.
-pub fn rail_icon(ui: &Ui, rect: Rect, icon: &str, label: &str, selected: bool) -> Response {
+/// A rail entry for the compact phone rail: icon above a distinct, readable short caption
+/// (1–2 wrapped lines, no hover required); the full label names it for accessibility and hover.
+pub fn rail_icon(ui: &Ui, rect: Rect, icon: &str, short_label: &str, full_label: &str, selected: bool) -> Response {
     let t = theme::tokens(ui.ctx());
-    let resp = ui.interact(rect, ui.scope_id().with(("rail", label)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    let resp = ui.interact(rect, ui.scope_id().with(("rail", full_label)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, full_label));
     let p = ui.painter();
     if selected {
         p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.bar_highlight(38));
     } else if resp.hovered() {
         p.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.file_rail_hover);
     }
-    icons::paint(ui, Rect::from_center_size(rect.center(), vec2(18.0, 18.0)), icon, t.file_rail_ink);
-    resp.on_hover_text(label)
+    if resp.has_focus() {
+        p.rect_stroke(rect, CornerRadius::same(size::RADIUS_MD), Stroke::new(2.0, t.file_rail_ink), StrokeKind::Inside);
+    }
+    icons::paint(ui, Rect::from_center_size(pos2(rect.center().x, rect.top() + 14.0), vec2(16.0, 16.0)), icon, t.file_rail_ink);
+    let mut job = egui::text::LayoutJob::simple(
+        short_label.to_owned(),
+        theme::font_medium(size::FONT_SMALL - 0.5),
+        t.file_rail_ink,
+        (rect.width() - 4.0).max(20.0),
+    );
+    job.halign = egui::Align::Center;
+    job.wrap.max_rows = 2;
+    let galley = ui.painter().layout_job(job);
+    let text_top = (rect.top() + 25.0).min(rect.bottom() - galley.size().y - 2.0);
+    p.galley(pos2(rect.center().x, text_top), galley, t.file_rail_ink);
+    resp.on_hover_text(full_label)
 }
 
 pub fn rail_separator(ui: &Ui, y: f32, left: f32, right: f32) {

@@ -505,7 +505,7 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut close = false;
     let viewport = ctx.content_rect();
     let width = (viewport.width() - 40.0).clamp(160.0, 560.0);
-    egui::Modal::new(Id::NULL.with("project-templates")).show(&ctx, |ui| {
+    let modal = egui::Modal::new(Id::NULL.with("project-templates")).show(&ctx, |ui| {
         ui.set_width(width);
         crate::chrome::modal_title(ui, lang.t("template.title"));
         egui::ScrollArea::vertical().max_height((viewport.height() - 120.0).max(80.0)).auto_shrink([false, true]).show(ui, |ui| {
@@ -606,6 +606,7 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             }
         });
     });
+    app.probe.overlays.push(modal.response.rect);
     if close {
         return;
     }
@@ -648,7 +649,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut import = false;
     let mut close = false;
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 560.0);
-    egui::Modal::new(Id::NULL.with("encrypted-share")).show(&ctx, |ui| {
+    let modal = egui::Modal::new(Id::NULL.with("encrypted-share")).show(&ctx, |ui| {
         ui.set_width(width);
         crate::chrome::modal_title(ui, lang.t("share.entry"));
         ui.label(RichText::new(lang.t("share.help")).size(size::FONT_SMALL).color(t.text_dim));
@@ -724,6 +725,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             }
         });
     });
+    app.probe.overlays.push(modal.response.rect);
     app.share = Some(w);
     if close {
         app.close_share();
@@ -763,7 +765,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     #[cfg(not(target_family = "wasm"))]
     let saving = false;
     let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
-    egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
+    let modal = egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
         ui.set_width(width);
         crate::chrome::modal_title(ui, lang.t("inspector.archive"));
         let retention = if crate::commands::WEB { "archive_retention" } else { "archive_retention_native" };
@@ -856,6 +858,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             }
         });
     });
+    app.probe.overlays.push(modal.response.rect);
     if close {
         return;
     }

@@ -1224,3 +1224,613 @@ fn slider_picker_and_editor_keep_both_letter_sets_on_phone_and_narrow_panels() {
         }
     }
 }
+
+#[test]
+fn phone_toolbar_multi_tab_budget_overflow_and_24px_targets() {
+    let mut h = project(PHONE, "road");
+    app(&mut h).new_from_starter("gravel");
+    settle(&mut h);
+    assert_bar_fits(&h, "phone-2-tabs");
+    // Active tab keeps >= 80 pt even with 2+ projects open and overflow »1 shown.
+    let tabs = app(&mut h).probe.doc_tabs.clone();
+    assert_eq!(tabs.len(), 1, "one active tab visible in phone window");
+    assert!(tabs[0].width() >= 80.0, "active tab must be >= 80 pt with 2+ projects, got {:?}", tabs[0]);
+
+    // Every interactive app-bar control meets WCAG 2.2 AA >= 24x24 pt (including tab close ×).
+    for (label, rect) in bar_controls(&h) {
+        assert!(rect.width() >= 23.5 && rect.height() >= 23.5, "bar control '{label}' smaller than 24x24: {rect:?}");
+    }
+
+    // Save, Undo, Redo, Search, Theme, More actions are directly reachable on phone top bar.
+    let controls = bar_controls(&h);
+    let has = |needle: &str| controls.iter().any(|(l, _)| l.contains(needle));
+    assert!(has("Save"), "Save missing from phone bar: {controls:?}");
+    assert!(has("Undo"), "Undo missing from phone bar: {controls:?}");
+    assert!(has("Redo"), "Redo missing from phone bar: {controls:?}");
+    assert!(has("Light / dark theme"), "Theme missing from phone bar: {controls:?}");
+    assert!(has("More actions"), "Overflow menu missing from phone bar: {controls:?}");
+
+    // Project picker (»1) lists full project names and switches tabs.
+    let before_active = app(&mut h).active;
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Open projects").click();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Road").click();
+    settle(&mut h);
+    assert_ne!(app(&mut h).active, before_active, "switching from project picker changed active tab");
+
+    // Overflow menu exposes Open, Save as template, Language, Settings.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "More actions").click();
+    settle(&mut h);
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Open…").is_some());
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Save as template…").is_some());
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Settings").is_some());
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Italiano").is_some());
+}
+
+#[test]
+fn phone_home_rail_distinct_captions_and_expandable_drawer_in_six_locales() {
+    for lang in Lang::ALL {
+        assert_ne!(
+            lang.t("home.rail.save"),
+            lang.t("home.rail.save_as"),
+            "{lang:?}: Save and Save As phone rail captions must be distinct"
+        );
+        let mut h = harness_in(PHONE, lang, false);
+        app(&mut h).new_from_starter("road");
+        app(&mut h).screen = bikecraft_egui::app::Screen::Home;
+        settle(&mut h);
+        // Collapsed rail stays <= 60 pt wide while cards stay >= 280 pt.
+        let open_label = lang.t("open");
+        let open = h
+            .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l == open_label)))
+            .map(|n| n.rect())
+            .find(|r| r.left() < 60.0 && r.top() > 36.0)
+            .expect("Open on phone rail");
+        assert!(open.right() <= 60.0, "{lang:?}: collapsed rail exceeds 60 pt: {open:?}");
+        // Expand drawer toggle opens full-label drawer and Escape closes it.
+        h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("home.rail.expand")).click();
+        settle(&mut h);
+        let drawer = app(&mut h).probe.overlays.last().copied().expect("expanded phone drawer overlay");
+        assert!(drawer.width() >= 180.0, "{lang:?}: drawer should expand wide: {drawer:?}");
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(app(&mut h).probe.overlays.is_empty(), "{lang:?}: Escape must close phone drawer");
+    }
+}
+
+#[test]
+fn phone_default_six_readings_truthful_controls_and_long_frame_clearance() {
+    let check_clearance = |h: &Harness<'static, State>, tag: &str| {
+        let a = h.state().as_ref().unwrap();
+        let p = &a.probe;
+        let vb = p.view_bar.expect("view_bar");
+        for (i, (id, r)) in p.readings.iter().enumerate() {
+            assert!(!r.intersects(vb), "{tag}: reading {id} intersects view_bar");
+            for handle in &p.handles {
+                assert!(!r.intersects(*handle), "{tag}: reading {id} intersects handle");
+            }
+            for (other, q) in &p.readings[i + 1..] {
+                assert!(!r.intersects(*q), "{tag}: readings {id} and {other} overlap");
+            }
+        }
+    };
+
+    // Normal road starter at 390x844.
+    let mut h = project(PHONE, "road");
+    let road_count = app(&mut h).probe.readings.len();
+    assert!(road_count > 0 && road_count <= 6, "phone default should show <= 6 readings, got {road_count}");
+    for (id, _) in &app(&mut h).probe.readings {
+        assert!(bikecraft_presentation::standard_dimensions::PHONE_KEYS.contains(id), "unexpected phone reading {id}");
+    }
+    check_clearance(&h, "phone-road");
+    assert!(app(&mut h).settings.hidden_readings.is_empty(), "phone default must not mutate hidden_readings");
+
+    // Explicit route via the phone Progetto rail 'Dimensions' button -> opens standard_dims sheet
+    // with 'Show all dimensions' and per-reading toggles, without mutating hidden_readings.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Dimensions").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("standard_dims"), "tapping Dimensions on phone rail must open standard_dims");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show all dimensions").click();
+    settle(&mut h);
+    let all_count = app(&mut h).probe.readings.len();
+    assert!(all_count > road_count, "enabling Show all dimensions should reveal more readings ({all_count} vs {road_count})");
+    assert!(app(&mut h).settings.hidden_readings.is_empty());
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show all dimensions").click();
+    settle(&mut h);
+    assert!(app(&mut h).probe.readings.len() <= 6);
+
+    // Long frame (Longtail 559/406) at 390x844: rail Dimensions button works here too.
+    let mut long_h = harness(PHONE);
+    let longtail: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../examples/longtail-559-406-frame.json")).expect("longtail fixture");
+    app(&mut long_h).load(longtail, None, "example", true);
+    settle(&mut long_h);
+    let long_count = app(&mut long_h).probe.readings.len();
+    assert!(long_count > 0 && long_count <= 6, "longtail phone default should show <= 6 readings, got {long_count}");
+    check_clearance(&long_h, "phone-longtail");
+    long_h.get_by_role_and_label(egui::accesskit::Role::Button, "Dimensions").click();
+    settle(&mut long_h);
+    assert_eq!(app(&mut long_h).panel().map(|p| p.cmd), Some("standard_dims"));
+    long_h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show all dimensions").click();
+    settle(&mut long_h);
+    assert!(app(&mut long_h).probe.readings.len() > long_count);
+}
+
+#[test]
+fn phone_history_chip_visible_before_and_after_undo() {
+    let mut h = project(PHONE, "road");
+    let a = app(&mut h);
+    let next = a.engine.set_geometry(&a.doc().document, &[("reach", 405.0)]).unwrap();
+    a.commit(next, "primary", "Reach 405 mm");
+    settle(&mut h);
+    let bar_top = PHONE.y - bikecraft_ui_kit::history_bar::HEIGHT - 1.0;
+    let chips = |h: &Harness<'static, State>| -> Vec<String> {
+        h.query_all(By::new().role(egui::accesskit::Role::Button))
+            .filter(|n| n.rect().top() >= bar_top && n.rect().left() < PHONE.x * 0.65)
+            .map(|n| n.accesskit_node().label().unwrap_or_default())
+            .collect()
+    };
+    let after_edit = chips(&h);
+    assert!(after_edit.iter().any(|l| l.contains("Reach 405")), "active chip missing on phone: {after_edit:?}");
+    let ctx = h.ctx.clone();
+    app(&mut h).run_command("undo", &ctx);
+    settle(&mut h);
+    let after_undo = chips(&h);
+    assert!(!after_undo.is_empty(), "history chip must remain visible after Undo on phone");
+}
+
+#[test]
+fn toasts_clear_obstacles_and_survive_active_modal_and_fallback() {
+    // 1. Phone Progetto: toast clears 2D|3D switcher and left rail.
+    let mut ph = project(PHONE, "road");
+    app(&mut ph).toast("Created: Road", false);
+    settle(&mut ph);
+    let a = app(&mut ph);
+    assert!(!a.probe.toasts.is_empty(), "toast should render on phone");
+    let vb = a.probe.view_bar.expect("view_bar");
+    let tree = a.probe.layout.and_then(|l| l.tree).expect("tree");
+    for tr in &a.probe.toasts {
+        assert!(!tr.intersects(vb), "phone toast {tr:?} covers 2D|3D bar {vb:?}");
+        assert!(!tr.intersects(tree), "phone toast {tr:?} covers tree rail {tree:?}");
+    }
+
+    // 2. Desktop 1440x900 with open right panel (including moved/resized card):
+    // toast clears panel + handles + view_bar.
+    let mut dh = project(Vec2::new(1440.0, 900.0), "road");
+    run(&mut dh, "primary");
+    app(&mut dh).toast("Created: Road", false);
+    settle(&mut dh);
+    let a = app(&mut dh);
+    assert!(!a.probe.toasts.is_empty());
+    let params_rect = a.probe.layout.and_then(|l| l.params).expect("params");
+    let vb = a.probe.view_bar.expect("view_bar");
+    for tr in &a.probe.toasts {
+        assert!(!tr.intersects(params_rect.expand(panels::CARD_RESIZE_TARGET / 2.0)), "desktop toast {tr:?} covers panel {params_rect:?}");
+        assert!(!tr.intersects(vb), "desktop toast {tr:?} covers view_bar {vb:?}");
+    }
+    // Move and enlarge the card near the bottom-left / centre-right and confirm toasts still clear its actual rect.
+    let class = bikecraft_ui_kit::panels::SizeClass::of(1440.0);
+    let mut prefs = app(&mut dh).settings.layout.get("progetto", class);
+    prefs.card.position = Some([420.0, 440.0]);
+    prefs.card.size = Some([420.0, 340.0]);
+    app(&mut dh).settings.layout.set("progetto", class, prefs);
+    app(&mut dh).toast("Card moved and resized", false);
+    settle(&mut dh);
+    let a = app(&mut dh);
+    let moved_rect = a.probe.layout.and_then(|l| l.params).expect("moved params");
+    assert!(moved_rect.left() < 600.0, "expected moved card rect, got {moved_rect:?}");
+    let vb = a.probe.view_bar.expect("view_bar");
+    for tr in &a.probe.toasts {
+        assert!(!tr.intersects(moved_rect.expand(panels::CARD_RESIZE_TARGET / 2.0)), "toast {tr:?} covers moved card {moved_rect:?}");
+        assert!(!tr.intersects(vb), "toast {tr:?} covers view_bar {vb:?}");
+    }
+
+    // 3. Active modal blocking/inerting bottom strip (Post-check MUST 4):
+    // Queue an Error and an Undo toast together while CSV Import Review modal is open.
+    let mut mh = project(PHONE, "road");
+    app(&mut mh).toasts.clear();
+    let baseline = app(&mut mh).doc().document.clone();
+    let edited = app(&mut mh).engine.set_geometry(&baseline, &[("reach", 412.0)]).unwrap();
+    let doc_id = app(&mut mh).doc().id;
+    app(&mut mh).commit(edited, "primary", "Reach 412 mm");
+    app(&mut mh).toast("Applied geometry", false);
+    app(&mut mh).toasts.last_mut().unwrap().undo = Some(doc_id);
+    app(&mut mh).toast("Import validation warning", true);
+    let csv = include_str!("../../../../examples/geometry-table-multi.csv").to_owned();
+    app(&mut mh).review_csv(
+        "geometry-table-multi.csv".into(),
+        bikecraft_egui::app::CsvImport {
+            text: csv,
+            preset: bikecraft_egui::app::CsvPreset::Builtin("geometry-table-v1"),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: Default::default(),
+            shown: 0,
+        },
+    );
+    settle(&mut mh);
+    assert!(app(&mut mh).probe.toasts.is_empty(), "no floating toast may paint over active modal");
+    assert!(app(&mut mh).probe.toast_fallback.is_none(), "inert bottom strip must not be used under a modal");
+    assert_eq!(
+        mh.query_all_by_role_and_label(egui::accesskit::Role::Alert, "Import validation warning").count(),
+        2,
+        "queued error must appear both in the live Alert region and inline inside CSV Import Review"
+    );
+    let before_at = app(&mut mh).toasts.iter().map(|t| t.at).collect::<Vec<_>>();
+    settle(&mut mh);
+    assert_eq!(app(&mut mh).toasts.len(), 2, "queued error and Undo must survive while modal is open");
+    assert_eq!(app(&mut mh).toasts.iter().map(|t| t.at).collect::<Vec<_>>(), before_at, "timers stay paused while modal is open");
+
+    // Dismiss modal via Cancel: surviving feedback surfaces immediately and Undo restores baseline.
+    mh.get_by_role_and_label(egui::accesskit::Role::Button, "Cancel").click();
+    settle(&mut mh);
+    assert!(app(&mut mh).import_review.is_none());
+    assert!(
+        !app(&mut mh).probe.toasts.is_empty() || app(&mut mh).probe.toast_fallback.is_some(),
+        "queued toasts must surface immediately after modal dismissal"
+    );
+    mh.get_by_role_and_label(egui::accesskit::Role::Button, "Undo").click();
+    settle(&mut mh);
+    assert_eq!(app(&mut mh).doc().document, baseline, "restored Undo action must revert project to baseline");
+
+    // 4. Interactive bottom-bar fallback when canvas zones are completely blocked with no modal.
+    let mut fh = project(Vec2::new(390.0, 420.0), "road");
+    app(&mut fh).settings.bottom_open = true;
+    run(&mut fh, "primary");
+    app(&mut fh).settings.flags.insert("diagram_open".into(), true);
+    let baseline_f = app(&mut fh).doc().document.clone();
+    let edited_f = app(&mut fh).engine.set_geometry(&baseline_f, &[("reach", 418.0)]).unwrap();
+    let doc_id_f = app(&mut fh).doc().id;
+    app(&mut fh).commit(edited_f, "primary", "Reach 418 mm");
+    app(&mut fh).toast("Long status message that cannot fit in tight canvas", false);
+    app(&mut fh).toasts.last_mut().unwrap().undo = Some(doc_id_f);
+    settle(&mut fh);
+    let a = app(&mut fh);
+    if a.probe.toasts.is_empty() {
+        let fb = a.probe.toast_fallback.expect("bottom status fallback must render when canvas is full");
+        assert!(fb.bottom() <= 420.5 && fb.top() >= 420.0 - bikecraft_ui_kit::history_bar::HEIGHT - 1.0);
+        // Bottom status fallback must be interactive: clicking Undo reverts the edit.
+        fh.query_all_by_role_and_label(egui::accesskit::Role::Button, "Undo").last().expect("fallback Undo").click();
+        settle(&mut fh);
+        assert_eq!(app(&mut fh).doc().document, baseline_f, "fallback Undo must revert project");
+    } else {
+        let params_rect = a.probe.layout.and_then(|l| l.params).unwrap_or(Rect::NOTHING);
+        for tr in &a.probe.toasts {
+            assert!(!tr.intersects(params_rect), "toast must not overlap open sheet");
+        }
+    }
+}
+
+#[test]
+fn csv_import_review_fits_phone_and_diagrams_both_wheels_separately() {
+    // 1. DCT-10 fixture on 390x844 phone.
+    let mut h = harness_in(PHONE, Lang::It, false);
+    let csv = include_str!("../../../../examples/geometry-table-multi.csv").to_owned();
+    app(&mut h).review_csv(
+        "geometry-table-multi.csv".into(),
+        bikecraft_egui::app::CsvImport {
+            text: csv,
+            preset: bikecraft_egui::app::CsvPreset::Builtin("geometry-table-v1"),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: Default::default(),
+            shown: 0,
+        },
+    );
+    settle(&mut h);
+    let open_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Apri 2 progetti");
+    let open_rect = open_btn.rect();
+    assert!(
+        open_rect.left() >= 0.0 && open_rect.right() <= PHONE.x && open_rect.bottom() <= PHONE.y,
+        "DCT-10: 'Apri 2 progetti' clipped off phone viewport: {open_rect:?}"
+    );
+    let cancel_rect = h.get_by_role_and_label(egui::accesskit::Role::Button, "Annulla").rect();
+    assert!(cancel_rect.left() >= 0.0 && cancel_rect.right() <= PHONE.x && cancel_rect.bottom() <= PHONE.y);
+
+    // Pressing Enter while a row preview button has focus must NOT accidentally import.
+    let first_row_label = match &app(&mut h).import_review.as_ref().unwrap().source {
+        bikecraft_egui::app::ImportSource::Csv(csv) => csv.models[0].label(Lang::It),
+        _ => panic!("expected csv import"),
+    };
+    let row_btn = h
+        .query_all(
+            By::new().predicate(|n| {
+                n.role() != egui::accesskit::Role::CheckBox && n.label().is_some_and(|l| l.contains(first_row_label.as_str()))
+            }),
+        )
+        .next()
+        .expect("previewed row button");
+    row_btn.focus();
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(app(&mut h).import_review.is_some(), "Enter inside selector must not accidentally import");
+
+    // Zero selection disables Open.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Tutte").click();
+    settle(&mut h);
+    let disabled_open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Usa progetto importato");
+    assert!(disabled_open.accesskit_node().is_disabled(), "zero selection must disable Open");
+
+    // Re-select all, click 'Apri 2 progetti', and verify both distinct projects + Reach 382 & 402 mm.
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Tutte").click();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Apri 2 progetti").click();
+    settle(&mut h);
+    assert!(app(&mut h).import_review.is_none());
+    assert_eq!(app(&mut h).docs.len(), 2, "must open 2 distinct projects");
+    let reaches: Vec<f64> = app(&mut h).docs.iter().filter_map(|d| d.document["geometry"]["reach"].as_f64()).collect();
+    assert_eq!(reaches, vec![382.0, 402.0], "imported Reach values mismatch: {reaches:?}");
+
+    // 2. Post-check MUST 6: Custom CSV preset importing both front and rear wheel BSD + tyre heights
+    // plus rear_old, bb_width, bb_bore, seat_bend_height, lower_headset_stack on 390x844.
+    let preset_json = serde_json::json!({
+        "schema_version": 1,
+        "name": "Custom full bike mapping preset with a deliberately long name for phone layout checks",
+        "delimiter": ",",
+        "decimal_mark": ".",
+        "columns": {
+            "Reach": { "field": "reach", "unit": "mm" },
+            "Stack": { "field": "stack", "unit": "mm" },
+            "HA": { "field": "head_angle", "unit": "deg" },
+            "HT": { "field": "head_length", "unit": "mm" },
+            "SA": { "field": "seat_angle", "unit": "deg" },
+            "ST": { "field": "seat_length", "unit": "mm" },
+            "CS": { "field": "chainstay", "unit": "mm" },
+            "Drop": { "field": "bb_drop", "unit": "mm" },
+            "RearOLD": { "field": "rear_old", "unit": "mm" },
+            "BBWidth": { "field": "bb_width", "unit": "mm" },
+            "BBBore": { "field": "bb_bore", "unit": "mm" },
+            "SeatBendH": { "field": "seat_bend_height", "unit": "mm" },
+            "LHS": { "field": "lower_headset_stack", "unit": "mm" },
+            "FrontBSD": { "field": "front_bsd", "unit": "mm" },
+            "FrontTireH": { "field": "front_tire_height", "unit": "mm" },
+            "RearBSD": { "field": "rear_bsd", "unit": "mm" },
+            "RearTireH": { "field": "rear_tire_height", "unit": "mm" },
+            "RearTireW": { "field": "rear_tire_width", "unit": "mm" }
+        }
+    });
+    let custom_csv =
+        "Reach,Stack,HA,HT,SA,ST,CS,Drop,RearOLD,BBWidth,BBBore,SeatBendH,LHS,FrontBSD,FrontTireH,RearBSD,RearTireH,RearTireW\n\
+390,590,71,150,73.5,490,430,72,142,68,34,180,12,622,40,584,47,48\n";
+    app(&mut h).settings.flags.insert("import_diagram_open".into(), true);
+    app(&mut h).review_csv(
+        "custom-mullet.csv".into(),
+        bikecraft_egui::app::CsvImport {
+            text: custom_csv.to_owned(),
+            preset: bikecraft_egui::app::CsvPreset::File("custom-mullet-preset.json".into(), preset_json),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: Default::default(),
+            shown: 0,
+        },
+    );
+    settle(&mut h);
+    let front_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Ruota anteriore");
+    let rear_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Ruota posteriore");
+    assert!(front_btn.rect().right() <= PHONE.x && rear_btn.rect().right() <= PHONE.x);
+    front_btn.click();
+    settle(&mut h);
+    let front_a = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("A — ") && l.contains("622"))))
+        .next()
+        .expect("Front wheel A row (622 mm)");
+    let front_b = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("B — ") && l.contains("40"))))
+        .next()
+        .expect("Front wheel B row (40 mm)");
+    assert!(!front_a.rect().intersects(front_b.rect()));
+    // Verify disjoint diagram badge targets AND badge->row focus link on Front wheel.
+    let front_badge_a = h
+        .query_all(By::new().predicate(|n| {
+            n.role() == egui::accesskit::Role::Button && n.label().is_some_and(|l| l.starts_with("A") && !l.contains("622"))
+        }))
+        .next()
+        .expect("Front wheel badge A");
+    let front_badge_b =
+        h.query_all(By::new().predicate(|n| {
+            n.role() == egui::accesskit::Role::Button && n.label().is_some_and(|l| l.starts_with("B") && !l.contains("40"))
+        }))
+        .next()
+        .expect("Front wheel badge B");
+    assert!(
+        !front_badge_a.rect().intersects(front_badge_b.rect()),
+        "Front wheel badges A and B must be disjoint: {:?} vs {:?}",
+        front_badge_a.rect(),
+        front_badge_b.rect()
+    );
+    front_badge_b.click();
+    settle(&mut h);
+    let front_b_after = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("B — ") && l.contains("40"))))
+        .next()
+        .expect("Front wheel B row after badge click");
+    assert!(front_b_after.is_focused(), "Clicking Front wheel badge B must focus its row");
+
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Ruota posteriore").click();
+    settle(&mut h);
+    let rear_a = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("A — ") && l.contains("584"))))
+        .next()
+        .expect("Rear wheel A row (584 mm)");
+    let rear_b = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("B — ") && l.contains("47"))))
+        .next()
+        .expect("Rear wheel B row (47 mm)");
+    let rear_c = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("C — ") && l.contains("48"))))
+        .next()
+        .expect("Rear wheel C row (48 mm)");
+    assert!(!rear_a.rect().intersects(rear_b.rect()) && !rear_b.rect().intersects(rear_c.rect()));
+    let rear_badge_a = h
+        .query_all(By::new().predicate(|n| {
+            n.role() == egui::accesskit::Role::Button && n.label().is_some_and(|l| l.starts_with("A") && !l.contains("584"))
+        }))
+        .next()
+        .expect("Rear wheel badge A");
+    let rear_badge_b =
+        h.query_all(By::new().predicate(|n| {
+            n.role() == egui::accesskit::Role::Button && n.label().is_some_and(|l| l.starts_with("B") && !l.contains("47"))
+        }))
+        .next()
+        .expect("Rear wheel badge B");
+    assert!(
+        !rear_badge_a.rect().intersects(rear_badge_b.rect()),
+        "Rear wheel badges A and B must be disjoint: {:?} vs {:?}",
+        rear_badge_a.rect(),
+        rear_badge_b.rect()
+    );
+    rear_badge_b.click();
+    settle(&mut h);
+    let rear_b_after = h
+        .query_all(By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with("B — ") && l.contains("47"))))
+        .next()
+        .expect("Rear wheel B row after badge click");
+    assert!(rear_b_after.is_focused(), "Clicking Rear wheel badge B must focus its row");
+    let apply_rect = h.get_by_role_and_label(egui::accesskit::Role::Button, "Usa progetto importato").rect();
+    assert!(apply_rect.left() >= 0.0 && apply_rect.right() <= PHONE.x && apply_rect.bottom() <= PHONE.y);
+
+    // 3. Full 31-field custom CSV preset at 390x844: every view has localized >=28 px button
+    // (zero '?') and EVERY diagram badge across all 7 views has disjoint >=24x24 hit areas.
+    let all_31_preset = serde_json::json!({
+        "schema_version": 1,
+        "name": "All 31 CSV fields",
+        "delimiter": ",",
+        "decimal_mark": ".",
+        "seat_angle_reference": "bb_to_seat_top_chord",
+        "columns": {
+            "Reach": { "field": "reach", "unit": "mm" },
+            "Stack": { "field": "stack", "unit": "mm" },
+            "HA": { "field": "head_angle", "unit": "deg" },
+            "HT": { "field": "head_length", "unit": "mm" },
+            "SA": { "field": "seat_angle", "unit": "deg" },
+            "ST": { "field": "seat_length", "unit": "mm" },
+            "CS": { "field": "chainstay", "unit": "mm" },
+            "Drop": { "field": "bb_drop", "unit": "mm" },
+            "SBH": { "field": "seat_bend_height", "unit": "mm" },
+            "SBO": { "field": "seat_bend_offset", "unit": "mm" },
+            "SJI": { "field": "seat_joint_inset", "unit": "mm" },
+            "SSD": { "field": "seat_stay_drop", "unit": "mm" },
+            "TJI": { "field": "top_joint_inset", "unit": "mm" },
+            "DJI": { "field": "down_joint_inset", "unit": "mm" },
+            "OLD": { "field": "rear_old", "unit": "mm" },
+            "BBW": { "field": "bb_width", "unit": "mm" },
+            "BBOD": { "field": "bb_od", "unit": "mm" },
+            "BBB": { "field": "bb_bore", "unit": "mm" },
+            "HOD": { "field": "head_od", "unit": "mm" },
+            "HUOD": { "field": "head_upper_od", "unit": "mm" },
+            "HID": { "field": "head_id", "unit": "mm" },
+            "SOD": { "field": "seat_od", "unit": "mm" },
+            "SW": { "field": "seat_wall", "unit": "mm" },
+            "FL": { "field": "fork_length", "unit": "mm" },
+            "FO": { "field": "fork_offset", "unit": "mm" },
+            "LHS": { "field": "lower_headset_stack", "unit": "mm" },
+            "FBSD": { "field": "front_bsd", "unit": "mm" },
+            "FTH": { "field": "front_tire_height", "unit": "mm" },
+            "RBSD": { "field": "rear_bsd", "unit": "mm" },
+            "RTH": { "field": "rear_tire_height", "unit": "mm" },
+            "RTW": { "field": "rear_tire_width", "unit": "mm" }
+        }
+    });
+    let all_31_csv =
+        "Reach,Stack,HA,HT,SA,ST,CS,Drop,SBH,SBO,SJI,SSD,TJI,DJI,OLD,BBW,BBOD,BBB,HOD,HUOD,HID,SOD,SW,FL,FO,LHS,FBSD,FTH,RBSD,RTH,RTW\n\
+390,590,71,150,73.5,490,430,72,180,10,30,40,20,25,142,68,40,34,38,38,34,31.8,0.9,405,45,12,622,40,584,47,48\n";
+    app(&mut h).review_csv(
+        "all-31.csv".into(),
+        bikecraft_egui::app::CsvImport {
+            text: all_31_csv.to_owned(),
+            preset: bikecraft_egui::app::CsvPreset::File("all-31.json".into(), all_31_preset),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: Default::default(),
+            shown: 0,
+        },
+    );
+    settle(&mut h);
+    let view_labels = ["Telaio", "Carro posteriore", "Sezioni", "Forcella", "Serie sterzo", "Ruota anteriore", "Ruota posteriore"];
+    for vl in view_labels {
+        let vbtn = h.get_by_role_and_label(egui::accesskit::Role::Button, vl);
+        assert!(vbtn.rect().width() >= 28.0 && vbtn.rect().height() >= 24.0, "view button {vl} too small: {:?}", vbtn.rect());
+        vbtn.click();
+        settle(&mut h);
+        // Check EVERY letter badge ("A — ...", "B — ...", without ": ") in this view is disjoint and >= 24x24.
+        let badges: Vec<(String, Rect)> = h
+            .query_all(By::new().predicate(|n| {
+                n.role() == egui::accesskit::Role::Button
+                    && n.label().is_some_and(|l| {
+                        let b = l.as_bytes();
+                        b.len() >= 5 && b[0].is_ascii_uppercase() && l[1..].starts_with(" — ") && !l.contains(": ")
+                    })
+            }))
+            .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
+            .collect();
+        assert!(!badges.is_empty(), "view {vl} must render linked diagram badges");
+        for (i, (la, ra)) in badges.iter().enumerate() {
+            assert!(ra.width() >= 23.5 && ra.height() >= 23.5, "view {vl} badge {la} < 24x24: {ra:?}");
+            for (lb, rb) in &badges[i + 1..] {
+                assert!(!ra.intersects(*rb), "view {vl} badges overlap: {la} ({ra:?}) vs {lb} ({rb:?})");
+            }
+        }
+    }
+}
+
+#[test]
+fn drive_configurator_fits_phone_390_without_horizontal_clipping() {
+    let mut h = project(PHONE, "road");
+    run(&mut h, "drive_wizard");
+    settle(&mut h);
+    let win = app(&mut h).probe.window.expect("drive configurator window");
+    assert!(win.left() >= 0.0 && win.right() <= PHONE.x + 0.5, "Configura window overflows phone width: {win:?}");
+    assert!(win.top() >= 0.0 && win.bottom() <= PHONE.y + 0.5, "Configura window overflows phone height: {win:?}");
+    for node in h.query_all(By::new().predicate(|n| {
+        matches!(n.role(), egui::accesskit::Role::Button | egui::accesskit::Role::ComboBox | egui::accesskit::Role::TextInput)
+    })) {
+        let r = node.rect();
+        if r.top() >= win.top() && r.bottom() <= win.bottom() && r.width() > 0.0 {
+            assert!(
+                r.left() >= win.left() - 1.0 && r.right() <= win.right() + 1.0,
+                "Configura control {:?} clips horizontally ({r:?}) vs {win:?}",
+                node.accesskit_node().label()
+            );
+        }
+    }
+    let cancel = h.get_by_role_and_label(egui::accesskit::Role::Button, "Cancel").rect();
+    let apply = h.get_by_role_and_label(egui::accesskit::Role::Button, "Apply").rect();
+    assert!(cancel.right() <= PHONE.x && cancel.bottom() <= PHONE.y && apply.right() <= PHONE.x && apply.bottom() <= PHONE.y);
+}
+
+#[test]
+fn wcag_contrast_ratios_hold_in_light_and_dark_themes() {
+    let lum = |c: egui::Color32| {
+        let ch = |v: u8| {
+            let s = f64::from(v) / 255.0;
+            if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+    };
+    let ratio = |a: egui::Color32, b: egui::Color32| {
+        let (la, lb) = (lum(a), lum(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    };
+    for dark in [false, true] {
+        let t = bikecraft_ui_kit::theme::Tokens::new(dark, bikecraft_ui_kit::theme::Accent::Blue);
+        assert!(ratio(t.text, t.panel) >= 4.5, "dark={dark} text/panel");
+        assert!(ratio(t.text, t.toolbar) >= 4.5, "dark={dark} text/toolbar");
+        assert!(ratio(t.text, t.accent_soft) >= 4.5, "dark={dark} text/accent_soft (selected CSV row)");
+        assert!(ratio(t.app_bar_text, t.app_bar) >= 4.5, "dark={dark} app_bar_text/app_bar");
+        assert!(ratio(t.app_bar_dim, t.app_bar) >= 4.5, "dark={dark} app_bar_dim/app_bar");
+        assert!(ratio(t.file_rail_ink, t.file_rail) >= 4.5, "dark={dark} file_rail_ink/file_rail");
+        assert!(ratio(t.icon, t.panel) >= 3.0, "dark={dark} icon/panel");
+        assert!(ratio(t.accent, t.panel) >= 3.0, "dark={dark} accent/panel");
+        assert!(ratio(t.app_bar_text, t.app_bar) >= 3.0, "dark={dark} focus_ring/app_bar");
+        assert!(ratio(t.file_rail_ink, t.file_rail) >= 3.0, "dark={dark} focus_ring/file_rail");
+    }
+}

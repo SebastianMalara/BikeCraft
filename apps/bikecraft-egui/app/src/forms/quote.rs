@@ -411,12 +411,18 @@ fn readings(c: &Ctx) -> Form {
     let mut f = Form::default();
     let active = c.app.settings.readings;
     f.push(instant(c.check("active", "drawing.standardDimensions", active)));
-    let view = c.app.doc().sheet.view;
+    let view = if c.app.workspace == 0 { View::Side } else { c.app.doc().sheet.view };
+    let is_phone = c.app.probe.screen_size.x < crate::chrome::PHONE_BAR;
+    let phone_compact = c.app.phone_compact_readings(c.app.probe.screen_size.x);
     if view == View::Side {
+        if is_phone {
+            f.push(instant(c.check("phone_all", "phone_dims.show_all", !phone_compact)).enabled(active));
+        }
         for (group, ids) in standards::GROUPS {
             f.heading(&c.t(&format!("drawing.settings.{group}")));
             for id in ids {
-                let shown = !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
+                let compact_suppressed = phone_compact && !standards::PHONE_KEYS.contains(id);
+                let shown = !compact_suppressed && !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
                 let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
                 f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
             }
@@ -442,14 +448,22 @@ fn readings_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let on = value == "true";
     if key == "active" {
         app.settings.readings = on;
+    } else if key == "phone_all" {
+        app.set_phone_all_readings(on);
     } else if key
         .strip_prefix("sheet.reading.")
         .is_some_and(|id| bikecraft_presentation::builder_readings::ids(app.doc().sheet.view.id()).any(|valid| id == valid))
     {
         app.settings.flags.insert(key.into(), on);
     } else if let Some(id) = key.strip_prefix("r:") {
+        let compact_suppressed = app.phone_compact_readings(app.probe.screen_size.x) && !standards::PHONE_KEYS.contains(&id);
         let hidden = app.settings.hidden_readings.iter().any(|h| h == id);
-        if hidden == on {
+        if compact_suppressed && on {
+            app.set_phone_all_readings(true);
+            if hidden {
+                app.toggle_reading(id);
+            }
+        } else if hidden == on {
             app.toggle_reading(id);
         }
     }

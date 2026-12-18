@@ -48,23 +48,73 @@ fn lead_colour(t: &Tokens, lead: Lead) -> egui::Color32 {
     }
 }
 
+/// Result of painting a budgeted toast column.
+#[derive(Debug, Default)]
+pub struct ColumnOut {
+    /// `(index, action_clicked)` if a toast was dismissed or its action triggered.
+    pub closed: Option<(usize, bool)>,
+    /// Final painted rectangles of every displayed toast.
+    pub rects: Vec<Rect>,
+    /// Indices into `items` that were actually painted (others remain queued/paused).
+    pub shown: Vec<usize>,
+}
+
+/// Width a toast column uses inside `free`, clamped so it never leaves `free`.
+pub fn column_width(free: Rect) -> f32 {
+    let avail = free.width().max(0.0);
+    WIDTH.min(avail).max(160.0_f32.min(avail))
+}
+
+/// Measure one toast's height at `width` before painting.
+pub fn measure_height(ui: &Ui, width: f32, item: &Item) -> f32 {
+    let t = theme::tokens(ui.ctx());
+    let font = theme::font_medium(size::FONT_LABEL);
+    let action_w = item.action.map_or(0.0, |label| ui.painter().layout_no_wrap(label.to_owned(), font.clone(), t.text).size().x + 16.0);
+    let wrap = (width - 62.0 - action_w).max(40.0);
+    let galley = ui.painter().layout(item.text.to_owned(), font, t.text, wrap);
+    (galley.size().y + 18.0).max(38.0)
+}
+
 /// Paint the column in `free` (bottom-right anchored) on the tooltip layer; returns the
 /// index of the clicked toast and whether its action was clicked.
-pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause: impl FnMut(usize)) -> Option<(usize, bool)> {
+pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, pause: impl FnMut(usize)) -> Option<(usize, bool)> {
+    let order: Vec<usize> = (0..items.len()).rev().collect();
+    column_ordered(ui, free, items, &order, close_label, pause).closed
+}
+
+/// Paint toasts in `order` (first element placed at the bottom of `free`), checking each
+/// toast's exact height against `free.height()` BEFORE painting it. Any items that do not
+/// fit are omitted from `shown` so the caller can keep them queued and paused.
+pub fn column_ordered(ui: &Ui, free: Rect, items: &[Item], order: &[usize], close_label: &str, mut pause: impl FnMut(usize)) -> ColumnOut {
+    let mut out = ColumnOut::default();
+    if items.is_empty() || free.width() < 120.0 || free.height() < 38.0 {
+        return out;
+    }
     let t = theme::tokens(ui.ctx());
     let layer = egui::LayerId::new(egui::Order::Tooltip, Id::NULL.with("toasts"));
     let painter = ui.ctx().layer_painter(layer);
-    let width = WIDTH.min(free.width() - 16.0).max(160.0);
+    let width = column_width(free);
+    // Pre-paint height budget: decide the exact fitted set before painting anything.
     let mut bottom = free.bottom();
-    let mut closed = None;
-    for (i, item) in items.iter().enumerate().rev() {
+    let mut planned: Vec<(usize, Rect)> = Vec::new();
+    for &i in order {
+        let Some(item) = items.get(i) else { continue };
+        let h = measure_height(ui, width, item);
+        if bottom - h < free.top() {
+            continue;
+        }
+        let r = Rect::from_min_max(pos2(free.right() - width, bottom - h), pos2(free.right(), bottom));
+        planned.push((i, r));
+        bottom = r.top() - GAP;
+    }
+    for (i, r) in planned {
+        let item = &items[i];
         let font = theme::font_medium(size::FONT_LABEL);
         let action = item.action.map(|label| painter.layout_no_wrap(label.to_owned(), font.clone(), t.text));
         let action_w = action.as_ref().map_or(0.0, |g| g.size().x + 16.0);
-        let galley = painter.layout(item.text.to_owned(), font, t.text, width - 62.0 - action_w);
-        let h = (galley.size().y + 18.0).max(38.0);
-        let r = Rect::from_min_max(pos2(free.right() - width, bottom - h), pos2(free.right(), bottom));
-        bottom = r.top() - GAP;
+        let galley = painter.layout(item.text.to_owned(), font, t.text, (width - 62.0 - action_w).max(40.0));
+        out.rects.push(r);
+        out.shown.push(i);
         painter.add(theme::card_shadow(&t).as_shape(r, CornerRadius::same(size::RADIUS_LG)));
         let border = if item.lead == Lead::Error { t.error } else { t.border };
         painter.rect(r, CornerRadius::same(size::RADIUS_LG), t.panel, Stroke::new(1.0, border), StrokeKind::Inside);
@@ -85,10 +135,13 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause:
             if response.hovered() || response.has_focus() {
                 painter.rect_filled(rect, CornerRadius::same(size::RADIUS_MD), t.hover);
             }
+            if response.has_focus() {
+                painter.rect_stroke(rect, CornerRadius::same(size::RADIUS_MD), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+            }
             let at = rect.center() - action.size() / 2.0;
             painter.galley(at, action, t.text);
             if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                closed = Some((i, true));
+                out.closed = Some((i, true));
             }
         }
         // × with the countdown ring.
@@ -102,18 +155,76 @@ pub fn column(ui: &Ui, free: Rect, items: &[Item], close_label: &str, mut pause:
         if resp.hovered() {
             painter.circle_filled(c, 10.0, t.hover);
         }
+        if resp.has_focus() {
+            painter.rect_stroke(close, CornerRadius::same(12), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+        }
         painter.add(egui::Shape::line(countdown_arc(c, 9.0, item.left), Stroke::new(1.5, t.text_dim.gamma_multiply(0.6))));
         let s = 3.5;
         painter.line_segment([c + vec2(-s, -s), c + vec2(s, s)], Stroke::new(1.4, t.text_dim));
         painter.line_segment([c + vec2(s, -s), c + vec2(-s, s)], Stroke::new(1.4, t.text_dim));
         if resp.clicked() {
-            closed = Some((i, false));
-        }
-        if bottom < free.top() {
-            break;
+            out.closed = Some((i, false));
         }
     }
-    closed
+    out
+}
+
+/// Paint a single compact inline fallback toast inside `bar_rect` (the always-below-panels
+/// status bar strip) when no floating canvas zone is unobstructed and no modal blocks input.
+pub fn inline_bar(ui: &Ui, bar_rect: Rect, item: &Item, close_label: &str) -> (Option<bool>, Rect) {
+    let t = theme::tokens(ui.ctx());
+    let r = bar_rect.shrink2(vec2(4.0, 2.0));
+    let border = if item.lead == Lead::Error { t.error } else { t.accent };
+    let mut result = None;
+    egui::Area::new(Id::NULL.with("toast-fallback")).order(egui::Order::Foreground).fixed_pos(r.min).show(ui.ctx(), |ui| {
+        ui.set_min_size(r.size());
+        ui.set_max_size(r.size());
+        let painter = ui.painter();
+        painter.rect(r, CornerRadius::same(size::RADIUS_MD), t.panel, Stroke::new(1.5, border), StrokeKind::Inside);
+        let cy = r.center().y;
+        painter.circle_filled(pos2(r.left() + 12.0, cy), 3.5, lead_colour(&t, item.lead));
+        let id = Id::NULL.with(("toast-inline", item.text));
+        let close = Rect::from_center_size(pos2(r.right() - 14.0, cy), vec2(24.0, 24.0));
+        let mut text_right = close.left() - 6.0;
+        if let Some(label) = item.action {
+            let font = theme::font_semibold(size::FONT_CAPTION);
+            let g = painter.layout_no_wrap(label.to_owned(), font, t.accent);
+            let aw = (g.size().x + 14.0).max(48.0);
+            let arect = Rect::from_min_max(pos2(text_right - aw, cy - 12.0), pos2(text_right, cy + 12.0));
+            let aresp = ui.interact(arect, id.with("action"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+            aresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+            if aresp.hovered() || aresp.has_focus() {
+                painter.rect_filled(arect, CornerRadius::same(size::RADIUS_SM), t.hover);
+            }
+            if aresp.has_focus() {
+                painter.rect_stroke(arect, CornerRadius::same(size::RADIUS_SM), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+            }
+            painter.galley(arect.center() - g.size() / 2.0, g, t.text);
+            if aresp.clicked() {
+                result = Some(true);
+            }
+            text_right = arect.left() - 6.0;
+        }
+        let cresp = ui.interact(close, id.with("close"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        cresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_label));
+        if cresp.hovered() {
+            painter.circle_filled(close.center(), 10.0, t.hover);
+        }
+        if cresp.has_focus() {
+            painter.rect_stroke(close, CornerRadius::same(12), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+        }
+        let s = 3.5;
+        painter.line_segment([close.center() + vec2(-s, -s), close.center() + vec2(s, s)], Stroke::new(1.4, t.text_dim));
+        painter.line_segment([close.center() + vec2(s, -s), close.center() + vec2(-s, s)], Stroke::new(1.4, t.text_dim));
+        if cresp.clicked() {
+            result = Some(false);
+        }
+        let text_w = (text_right - (r.left() + 22.0)).max(20.0);
+        let shown = crate::widgets::elide(ui, item.text, theme::font_medium(size::FONT_CAPTION), text_w);
+        let tg = painter.layout_no_wrap(shown, theme::font_medium(size::FONT_CAPTION), t.text);
+        painter.galley(pos2(r.left() + 22.0, cy - tg.size().y / 2.0), tg, t.text);
+    });
+    (result, r)
 }
 
 #[cfg(test)]
@@ -127,5 +238,14 @@ mod tests {
         assert_eq!(countdown_arc(c, 9.0, 0.0).len(), 1);
         let p = countdown_arc(c, 9.0, 1.0)[0];
         assert!((p.y + 9.0).abs() < 1e-4, "starts at the top");
+    }
+
+    #[test]
+    fn column_width_never_exceeds_free_rect() {
+        for avail in [120.0, 180.0, 300.0, 500.0] {
+            let free = Rect::from_min_size(pos2(10.0, 10.0), vec2(avail, 200.0));
+            let w = column_width(free);
+            assert!(w <= avail + 1e-4 && w <= WIDTH, "avail {avail} -> w {w}");
+        }
     }
 }

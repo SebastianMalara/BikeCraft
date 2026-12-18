@@ -1046,8 +1046,16 @@ const GAP: f32 = 16.0;
 /// rules allow (two columns), at most 85% of the screen each way and centred,
 /// so it never opens cut off; the columns scroll inside it.
 pub fn window_rect(screen: Rect) -> Rect {
-    let w = panels::WINDOW.max.min(panels::WINDOW_MAX_SHARE * screen.width()).max(0.0);
-    let h = 700.0_f32.min(panels::WINDOW_MAX_SHARE * screen.height()).max(0.0);
+    let w = if screen.width() < 520.0 {
+        (screen.width() - 24.0).clamp(240.0, panels::WINDOW.max).min(screen.width())
+    } else {
+        panels::WINDOW.max.min(panels::WINDOW_MAX_SHARE * screen.width()).max(0.0)
+    };
+    let h = if screen.width() < 520.0 {
+        (screen.height() - 48.0).clamp(240.0, 700.0).min(screen.height())
+    } else {
+        700.0_f32.min(panels::WINDOW_MAX_SHARE * screen.height()).max(0.0)
+    };
     Rect::from_center_size(screen.center(), vec2(w, h))
 }
 
@@ -1095,22 +1103,37 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
         );
-        let left_w = LEFT_W.min(body.width() * 0.45);
-        let left = Rect::from_min_max(body.min, pos2(body.left() + left_w, body.bottom()));
-        let right = Rect::from_min_max(pos2(left.right() + GAP, body.top()), body.max);
-        ui.painter().vline(left.right() + GAP / 2.0, body.y_range(), Stroke::new(1.0, t.border));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(left).layout(egui::Layout::top_down(egui::Align::Min)));
-        child.set_clip_rect(left.expand2(vec2(4.0, 0.0)));
-        egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]).show(&mut child, |ui| {
-            ui.set_width(left.width() - 10.0);
-            choices(ui, &t, lang, &mut config);
-        });
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::top_down(egui::Align::Min)));
-        child.set_clip_rect(right.expand2(vec2(4.0, 0.0)));
-        egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]).show(&mut child, |ui| {
-            ui.set_width(right.width() - 10.0);
-            gears(ui, &t, lang, &mut config);
-        });
+        if body.width() < 640.0 {
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
+            child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
+            egui::ScrollArea::vertical().id_salt("drive-config-single").auto_shrink([false, false]).show(&mut child, |ui| {
+                let col_w = (body.width() - 12.0).max(160.0);
+                ui.set_width(col_w);
+                ui.set_max_width(col_w);
+                choices(ui, &t, lang, &mut config);
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(6.0);
+                gears(ui, &t, lang, &mut config);
+            });
+        } else {
+            let left_w = LEFT_W.min(body.width() * 0.45);
+            let left = Rect::from_min_max(body.min, pos2(body.left() + left_w, body.bottom()));
+            let right = Rect::from_min_max(pos2(left.right() + GAP, body.top()), body.max);
+            ui.painter().vline(left.right() + GAP / 2.0, body.y_range(), Stroke::new(1.0, t.border));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(left).layout(egui::Layout::top_down(egui::Align::Min)));
+            child.set_clip_rect(left.expand2(vec2(4.0, 0.0)));
+            egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]).show(&mut child, |ui| {
+                ui.set_width(left.width() - 10.0);
+                choices(ui, &t, lang, &mut config);
+            });
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::top_down(egui::Align::Min)));
+            child.set_clip_rect(right.expand2(vec2(4.0, 0.0)));
+            egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]).show(&mut child, |ui| {
+                ui.set_width(right.width() - 10.0);
+                gears(ui, &t, lang, &mut config);
+            });
+        }
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(14.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
@@ -1140,10 +1163,19 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
 }
 
 fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
+    let t = theme::tokens(ui.ctx());
+    if ui.available_width() < 340.0 {
+        ui.vertical(|ui| {
+            ui.label(RichText::new(label).size(size::FONT_LABEL).color(t.text));
+            ui.horizontal_wrapped(|ui| {
+                add(ui);
+            });
+        });
+        return;
+    }
     ui.horizontal(|ui| {
         ui.set_min_height(size::ROW_HEIGHT);
         let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, size::ROW_HEIGHT), Sense::hover());
-        let t = theme::tokens(ui.ctx());
         let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), LABEL_W - 6.0);
         ui.painter().text(r.left_center(), Align2::LEFT_CENTER, shown, theme::font(size::FONT_LABEL), t.text);
         add(ui);
@@ -1153,25 +1185,39 @@ fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
 /// A choice with long labels: the label column, then options that wrap.
 fn chips<T: PartialEq + Copy>(ui: &mut Ui, label: &str, value: &mut T, options: &[(T, String)]) -> bool {
     let mut changed = false;
+    let t = theme::tokens(ui.ctx());
+    let draw_options = |ui: &mut Ui, value: &mut T, changed: &mut bool| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for (option, text) in options {
+                let chosen = *option == *value;
+                let rt = if chosen {
+                    RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(t.text)
+                } else {
+                    RichText::new(text).size(size::FONT_LABEL).color(t.text)
+                };
+                let resp = ui.selectable_label(chosen, rt);
+                if resp.clicked() && !chosen {
+                    *value = *option;
+                    *changed = true;
+                }
+            }
+        });
+    };
+    if ui.available_width() < 340.0 {
+        ui.vertical(|ui| {
+            ui.label(RichText::new(label).size(size::FONT_LABEL).color(t.text));
+            draw_options(ui, value, &mut changed);
+        });
+        return changed;
+    }
     ui.horizontal_top(|ui| {
-        let t = theme::tokens(ui.ctx());
         let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, size::ROW_HEIGHT), Sense::hover());
         let shown = widgets::elide(ui, label, theme::font(size::FONT_LABEL), LABEL_W - 6.0);
         ui.painter().text(r.left_center(), Align2::LEFT_CENTER, shown, theme::font(size::FONT_LABEL), t.text);
         ui.vertical(|ui| {
             ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                for (option, text) in options {
-                    let chosen = *option == *value;
-                    let ink = if chosen { t.accent } else { t.text };
-                    let resp = ui.selectable_label(chosen, RichText::new(text).size(size::FONT_LABEL).color(ink));
-                    if resp.clicked() && !chosen {
-                        *value = *option;
-                        changed = true;
-                    }
-                }
-            });
+            draw_options(ui, value, &mut changed);
         });
     });
     changed
@@ -1203,8 +1249,9 @@ fn picker(
         let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).height(320.0).wrap();
         let filter = filters.entry(key).or_default();
         let focused = id.with("filter-focused");
+        let popup_min_w = width.max(300.0).min((ui.ctx().content_rect().width() - 32.0).max(180.0));
         let open = combo.show_ui(ui, |ui| {
-            ui.set_min_width(width.max(300.0));
+            ui.set_min_width(popup_min_w);
             if items.len() > 12 {
                 let edit = ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
                 // Typing goes straight to the filter when the list opens.
@@ -1577,29 +1624,32 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     // The belts around the frame's centre distance: the ones that fit and their neighbours.
     let fits = c.belt_fits();
     let shortlist = dc::belt_shortlist(&fits, c.centre_mm);
-    egui::Grid::new("drive-belts").num_columns(4).spacing(vec2(10.0, 3.0)).striped(true).show(ui, |ui| {
-        for h in ["driveConfig.beltCol", "driveConfig.centreCol", "driveConfig.adjustCol", ""] {
-            ui.label(RichText::new(if h.is_empty() { String::new() } else { tr(h) }).size(size::FONT_SMALL).color(t.text_dim));
-        }
-        ui.end_row();
-        for b in &shortlist {
-            let chosen = b.id == c.state.belt;
-            let ink = if b.fits == Some(true) { t.text } else { t.text_dim };
-            let label = format!("{} {} · {} mm", c.state.belt_line, teeth_label(lang, &b.teeth.to_string()), lang.number(b.length_mm, 0));
-            let resp = ui.selectable_label(chosen, RichText::new(label).size(size::FONT_SMALL).color(ink));
-            if resp.clicked() {
-                c.pick("belt", &b.id.clone());
+    egui::ScrollArea::horizontal().id_salt("drive-belts-hscroll").show(ui, |ui| {
+        egui::Grid::new("drive-belts").num_columns(4).spacing(vec2(10.0, 3.0)).striped(true).show(ui, |ui| {
+            for h in ["driveConfig.beltCol", "driveConfig.centreCol", "driveConfig.adjustCol", ""] {
+                ui.label(RichText::new(if h.is_empty() { String::new() } else { tr(h) }).size(size::FONT_SMALL).color(t.text_dim));
             }
-            ui.label(RichText::new(b.centre_mm.map_or("—".into(), |v| lang.number(v, 1))).size(size::FONT_SMALL).color(ink));
-            ui.label(RichText::new(b.delta_mm.map_or("—".into(), |v| lang.signed_number(v, 1))).size(size::FONT_SMALL).color(ink));
-            let (mark, color) = match b.fits {
-                Some(true) => ("✓", t.success),
-                Some(false) => ("✕", t.error),
-                None => ("?", t.text_dim),
-            };
-            ui.label(RichText::new(mark).size(size::FONT_SMALL).color(color));
             ui.end_row();
-        }
+            for b in &shortlist {
+                let chosen = b.id == c.state.belt;
+                let ink = if b.fits == Some(true) { t.text } else { t.text_dim };
+                let label =
+                    format!("{} {} · {} mm", c.state.belt_line, teeth_label(lang, &b.teeth.to_string()), lang.number(b.length_mm, 0));
+                let resp = ui.selectable_label(chosen, RichText::new(label).size(size::FONT_SMALL).color(ink));
+                if resp.clicked() {
+                    c.pick("belt", &b.id.clone());
+                }
+                ui.label(RichText::new(b.centre_mm.map_or("—".into(), |v| lang.number(v, 1))).size(size::FONT_SMALL).color(ink));
+                ui.label(RichText::new(b.delta_mm.map_or("—".into(), |v| lang.signed_number(v, 1))).size(size::FONT_SMALL).color(ink));
+                let (mark, color) = match b.fits {
+                    Some(true) => ("✓", t.success),
+                    Some(false) => ("✕", t.error),
+                    None => ("?", t.text_dim),
+                };
+                ui.label(RichText::new(mark).size(size::FONT_SMALL).color(color));
+                ui.end_row();
+            }
+        });
     });
 }
 
@@ -1607,6 +1657,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
 fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     let tr = |k: &str| lang.t(k).to_string();
     widgets::section(ui, &tr("driveConfig.gears"));
+    let narrow = ui.available_width() < 380.0;
     ui.horizontal_wrapped(|ui| {
         let mut scale = c.scale;
         let options = [
@@ -1616,7 +1667,19 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             (Scale::Speed, tr("driveConfig.scale.speed")),
             (Scale::GainRatio, tr("driveConfig.scale.gain")),
         ];
-        if widgets::segmented(ui, Id::unique("drive-scale"), &mut scale, &options) {
+        if narrow {
+            for (opt, label) in &options {
+                let chosen = *opt == scale;
+                let rt = if chosen {
+                    RichText::new(label).font(theme::font_semibold(size::FONT_SMALL)).color(t.text)
+                } else {
+                    RichText::new(label).size(size::FONT_SMALL).color(t.text)
+                };
+                if ui.selectable_label(chosen, rt).clicked() && !chosen {
+                    c.scale = *opt;
+                }
+            }
+        } else if widgets::segmented(ui, Id::unique("drive-scale"), &mut scale, &options) {
             c.scale = scale;
         }
         let width = |label: String, size| ui.painter().layout_no_wrap(label, theme::font(size), t.text).size().x;
@@ -1625,7 +1688,7 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             + 52.0
             + 2.0 * ui.spacing().item_spacing.x;
         ui.allocate_ui_with_layout(
-            vec2(ui.available_width().max(cadence_width), size::CONTROL_HEIGHT),
+            vec2(ui.available_width().max(cadence_width).min(ui.available_width().max(180.0)), size::CONTROL_HEIGHT),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
@@ -1653,31 +1716,36 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     }
     ui.add_space(6.0);
     let speed = |r: f64| c.value(r, Scale::Speed);
-    ui.horizontal(|ui| {
-        let w = (ui.available_width() - 16.0) / 3.0;
-        for (label, value) in [
-            (tr("driveConfig.range"), format!("{:.0}%", table.range_pct)),
-            (
-                tr("driveConfig.step"),
-                if c.stepless() { tr("driveConfig.data.stepless") } else { format!("{}%", lang.number(table.mean_step_pct, 1)) },
-            ),
-            (
-                lang.f("driveConfig.speedAt", &[("rpm", format!("{:.0}", c.state.cadence).as_str())]),
-                format!("{}–{} km/h", lang.number(speed(table.lowest), 1), lang.number(speed(table.highest), 1)),
-            ),
-        ] {
-            let (r, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
-            ui.painter().rect(r, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.border), StrokeKind::Inside);
-            ui.painter().text(r.left_top() + vec2(8.0, 6.0), Align2::LEFT_TOP, label, theme::font(size::FONT_SMALL), t.text_dim);
-            ui.painter().text(
-                r.left_bottom() + vec2(8.0, -6.0),
-                Align2::LEFT_BOTTOM,
-                value,
-                theme::font_semibold(size::FONT_SUBTITLE),
-                t.text,
-            );
+    let stats = [
+        (tr("driveConfig.range"), format!("{:.0}%", table.range_pct)),
+        (
+            tr("driveConfig.step"),
+            if c.stepless() { tr("driveConfig.data.stepless") } else { format!("{}%", lang.number(table.mean_step_pct, 1)) },
+        ),
+        (
+            lang.f("driveConfig.speedAt", &[("rpm", format!("{:.0}", c.state.cadence).as_str())]),
+            format!("{}–{} km/h", lang.number(speed(table.lowest), 1), lang.number(speed(table.highest), 1)),
+        ),
+    ];
+    let paint_stat = |ui: &mut Ui, w: f32, label: &str, value: &str| {
+        let (r, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
+        ui.painter().rect(r, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.border), StrokeKind::Inside);
+        ui.painter().text(r.left_top() + vec2(8.0, 6.0), Align2::LEFT_TOP, label, theme::font(size::FONT_SMALL), t.text_dim);
+        ui.painter().text(r.left_bottom() + vec2(8.0, -6.0), Align2::LEFT_BOTTOM, value, theme::font_semibold(size::FONT_SUBTITLE), t.text);
+    };
+    if narrow {
+        let w = ui.available_width();
+        for (label, value) in &stats {
+            paint_stat(ui, w, label, value);
         }
-    });
+    } else {
+        ui.horizontal(|ui| {
+            let w = (ui.available_width() - 16.0) / 3.0;
+            for (label, value) in &stats {
+                paint_stat(ui, w, label, value);
+            }
+        });
+    }
     ui.add_space(8.0);
     speed_table(ui, t, lang, c, &table);
 }
@@ -1802,59 +1870,61 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
         // Each ring gets a speed and a gain ratio column.
         ui.label(small(tr("driveConfig.matrixLegend"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
     }
-    egui::Grid::new("drive-speed-table").striped(true).spacing(vec2(14.0, 2.0)).show(ui, |ui| {
-        if plain {
-            ui.label(small(tr("driveConfig.col.cog"), t.text_dim));
-            for r in &table.rows {
-                ui.label(small(teeth_label(lang, &r.ring.to_string()), t.text_dim));
-                ui.label(small(tr("driveConfig.col.gain"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
-            }
-            ui.end_row();
-            for &cog in &c.state.plan.cogs {
-                ui.label(small(teeth_label(lang, &cog.to_string()), t.text_dim));
+    egui::ScrollArea::horizontal().id_salt("drive-speed-hscroll").show(ui, |ui| {
+        egui::Grid::new("drive-speed-table").striped(true).spacing(vec2(14.0, 2.0)).show(ui, |ui| {
+            if plain {
+                ui.label(small(tr("driveConfig.col.cog"), t.text_dim));
                 for r in &table.rows {
-                    let g = r.gears.iter().find(|g| g.cog == cog);
-                    ui.label(small(g.map_or("—".into(), |g| lang.number(speed(g.ratio), 1)), t.text));
-                    ui.label(small(g.map_or("—".into(), |g| gain(g.ratio)), t.text_dim));
+                    ui.label(small(teeth_label(lang, &r.ring.to_string()), t.text_dim));
+                    ui.label(small(tr("driveConfig.col.gain"), t.text_dim)).on_hover_text(tr("driveConfig.gainHelp"));
                 }
                 ui.end_row();
-            }
-        } else {
-            for h in [
-                "driveConfig.col.group",
-                "driveConfig.col.gear",
-                "driveConfig.col.ratio",
-                "driveConfig.col.development",
-                "driveConfig.col.speed",
-                "driveConfig.col.gain",
-                "driveConfig.col.step",
-            ] {
-                let head = ui.label(small(tr(h), t.text_dim));
-                if h == "driveConfig.col.gain" {
-                    head.on_hover_text(tr("driveConfig.gainHelp"));
-                }
-            }
-            ui.end_row();
-            for r in &table.rows {
-                let label = row_label(lang, c, r);
-                for (i, g) in r.gears.iter().enumerate() {
-                    ui.label(small(if i == 0 { label.clone() } else { String::new() }, t.text_dim));
-                    let gear = match (g.front_gear, g.rear_gear, r.rear_gear) {
-                        (_, Some(n), None) if c.stepless() => tr(if n == 0 { "driveConfig.lowEnd" } else { "driveConfig.highEnd" }),
-                        (_, Some(n), None) => (n + 1).to_string(),
-                        (Some(n), _, _) if r.gears.len() == 1 => (n + 1).to_string(),
-                        _ => format!("{}×{}", g.ring, g.cog),
-                    };
-                    ui.label(small(gear, t.text));
-                    ui.label(small(lang.number(g.ratio, 2), t.text));
-                    ui.label(small(format!("{} m", lang.number(c.value(g.ratio, Scale::Development), 2)), t.text));
-                    ui.label(small(lang.number(speed(g.ratio), 1), t.text));
-                    ui.label(small(gain(g.ratio), t.text));
-                    let step = if i == 0 || c.stepless() { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) };
-                    ui.label(small(step, t.text_dim));
+                for &cog in &c.state.plan.cogs {
+                    ui.label(small(teeth_label(lang, &cog.to_string()), t.text_dim));
+                    for r in &table.rows {
+                        let g = r.gears.iter().find(|g| g.cog == cog);
+                        ui.label(small(g.map_or("—".into(), |g| lang.number(speed(g.ratio), 1)), t.text));
+                        ui.label(small(g.map_or("—".into(), |g| gain(g.ratio)), t.text_dim));
+                    }
                     ui.end_row();
                 }
+            } else {
+                for h in [
+                    "driveConfig.col.group",
+                    "driveConfig.col.gear",
+                    "driveConfig.col.ratio",
+                    "driveConfig.col.development",
+                    "driveConfig.col.speed",
+                    "driveConfig.col.gain",
+                    "driveConfig.col.step",
+                ] {
+                    let head = ui.label(small(tr(h), t.text_dim));
+                    if h == "driveConfig.col.gain" {
+                        head.on_hover_text(tr("driveConfig.gainHelp"));
+                    }
+                }
+                ui.end_row();
+                for r in &table.rows {
+                    let label = row_label(lang, c, r);
+                    for (i, g) in r.gears.iter().enumerate() {
+                        ui.label(small(if i == 0 { label.clone() } else { String::new() }, t.text_dim));
+                        let gear = match (g.front_gear, g.rear_gear, r.rear_gear) {
+                            (_, Some(n), None) if c.stepless() => tr(if n == 0 { "driveConfig.lowEnd" } else { "driveConfig.highEnd" }),
+                            (_, Some(n), None) => (n + 1).to_string(),
+                            (Some(n), _, _) if r.gears.len() == 1 => (n + 1).to_string(),
+                            _ => format!("{}×{}", g.ring, g.cog),
+                        };
+                        ui.label(small(gear, t.text));
+                        ui.label(small(lang.number(g.ratio, 2), t.text));
+                        ui.label(small(format!("{} m", lang.number(c.value(g.ratio, Scale::Development), 2)), t.text));
+                        ui.label(small(lang.number(speed(g.ratio), 1), t.text));
+                        ui.label(small(gain(g.ratio), t.text));
+                        let step = if i == 0 || c.stepless() { String::new() } else { format!("{:.0}%", r.steps_pct[i - 1]) };
+                        ui.label(small(step, t.text_dim));
+                        ui.end_row();
+                    }
+                }
             }
-        }
+        });
     });
 }

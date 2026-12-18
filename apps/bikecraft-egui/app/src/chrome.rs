@@ -32,11 +32,12 @@ fn tip(app: &BikeCraftApp, ui: &Ui, id: &str) -> String {
     }
 }
 
-/// Below this width the bar turns compact: no Undo and Redo (editing stays
-/// desktop-first, Q91) and the search folds into an icon that opens it over the tabs.
+/// Below this width the bar turns compact: search folds into an icon over the tabs
+/// and icon buttons tighten to 26 pt.
 pub const COMPACT_BAR: f32 = 700.0;
-/// Below this width (phones) the bar keeps only Open, and the theme toggle
-/// leaves for Settings: the project tabs keep room for a readable name.
+/// Below this width (phones) Save, Undo, Redo, Search and Theme stay one tap away
+/// while Open, Save as template, Language and Settings live in a labelled overflow menu
+/// so the active project tab keeps >= 80 pt even with multiple projects open.
 pub const PHONE_BAR: f32 = 480.0;
 
 pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
@@ -46,65 +47,78 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     p.rect_filled(rect, 0.0, t.app_bar);
     p.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, t.app_bar_line));
     let cy = rect.center().y;
-    let mut x = rect.left() + 10.0;
+    let compact = rect.width() < COMPACT_BAR;
+    let phone = rect.width() < PHONE_BAR;
+    let mut x = rect.left()
+        + if phone {
+            4.0
+        } else if compact {
+            6.0
+        } else {
+            10.0
+        };
     // Brand: a generic bike glyph from the open icon set and the word mark (dropped on
     // narrow windows to leave the room to the tabs).
-    icons::paint(ui, Rect::from_center_size(pos2(x + 9.0, cy), vec2(18.0, 18.0)), "bike", t.accent);
-    x += 24.0;
+    let brand_icon = if phone { 16.0 } else { 18.0 };
+    icons::paint(ui, Rect::from_center_size(pos2(x + brand_icon / 2.0, cy), vec2(brand_icon, brand_icon)), "bike", t.accent);
+    x += if phone { 18.0 } else { 24.0 };
     if rect.width() >= 1200.0 {
         let g = ui.painter().layout_no_wrap("BikeCraft".into(), theme::font_semibold(size::FONT_SUBTITLE), t.app_bar_text);
         let gw = g.size().x;
         ui.painter().galley(pos2(x, cy - g.size().y / 2.0), g, t.app_bar_text);
         x += gw + 10.0;
     }
-    let b = 30.0;
+    let b = if compact { 26.0 } else { 30.0 };
+    let gap = 2.0;
     let cell = |x: f32| Rect::from_min_size(pos2(x, cy - b / 2.0), vec2(b, b));
-    let compact = rect.width() < COMPACT_BAR;
-    let phone = rect.width() < PHONE_BAR;
-    let quick: &[&str] = if phone {
-        &["open"]
-    } else if compact {
-        &["open", "save"]
-    } else {
-        &["open", "save", "undo", "redo"]
-    };
+    let quick: &[&str] = if phone { &["save", "undo", "redo"] } else { &["open", "save", "undo", "redo"] };
     for &id in quick {
         let c = commands::find(id).expect("app command");
         let enabled = app.enabled(c.when);
         if bar_icon(ui, cell(x), c.icon, &tip(app, ui, id), enabled, &t) {
             app.run_command(id, &ui.ctx().clone());
         }
-        x += b + 2.0;
+        x += b + gap;
     }
-    if app.screen == Screen::Work && app.has_doc() {
+    if !phone && app.screen == Screen::Work && app.has_doc() {
         let menu =
             widgets::icon_button_at(ui, cell(x), "chevron-down", lang.t("template_project_menu"), t.app_bar_text, t.bar_highlight(22));
-        egui::Popup::menu(&menu).show(|ui| {
+        let popup = egui::Popup::menu(&menu).show(|ui| {
             if ui.button(lang.t("template_save_menu")).clicked() {
                 ui.close();
                 app.dialog_opener(menu.id);
                 app.open_templates();
             }
         });
-        x += b + 2.0;
+        ui.ctx().accesskit_node_builder(menu.id, |n| n.set_expanded(popup.is_some()));
+        x += b + gap;
     }
-    ui.painter().vline(x + 4.0, cy - 9.0..=cy + 9.0, Stroke::new(1.0, t.app_bar_line));
-    let tabs_left = x + 10.0;
+    let div_pad = if phone { 2.0 } else { 4.0 };
+    ui.painter().vline(x + div_pad, cy - 9.0..=cy + 9.0, Stroke::new(1.0, t.app_bar_line));
+    let tabs_left = x + if phone { 6.0 } else { 10.0 };
 
-    // Right side, right to left: Settings, theme, language, search.
-    let mut r = rect.right() - 6.0;
-    if bar_icon(ui, cell(r - b), "settings", &tip(app, ui, "settings"), true, &t) {
-        app.send(Action::Settings);
-    }
-    r -= b + 2.0;
-    if !phone {
+    // Right side, right to left: phone overflow menu (or Settings/Theme/Language) and Search.
+    let mut r = rect.right() - if phone { 4.0 } else { 6.0 };
+    if phone {
+        phone_overflow_menu(app, ui, cell(r - b));
+        r -= b + gap;
         let dark = t.dark;
         if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
             app.send(Action::ToggleTheme);
         }
-        r -= b + 2.0;
+        r -= b + gap;
+    } else {
+        if bar_icon(ui, cell(r - b), "settings", &tip(app, ui, "settings"), true, &t) {
+            app.send(Action::Settings);
+        }
+        r -= b + gap;
+        let dark = t.dark;
+        if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
+            app.send(Action::ToggleTheme);
+        }
+        r -= b + gap;
+        r = language_button(app, ui, r, cy, compact) - if compact { 4.0 } else { 8.0 };
     }
-    r = language_button(app, ui, r, cy) - 8.0;
     if compact {
         // The search icon opens the field over the tabs; it folds back once it
         // loses focus with nothing typed.
@@ -126,7 +140,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         if bar_icon(ui, cell(r - b), "search", lang.t("search"), true, &t) {
             ui.data_mut(|d| d.insert_temp(asked_id, true));
         }
-        r -= b + 6.0;
+        r -= b + if phone { 4.0 } else { 6.0 };
     } else {
         let search_w = ((r - tabs_left) * 0.3).clamp(150.0, 260.0);
         let search = Rect::from_min_max(pos2(r - search_w, cy - 12.0), pos2(r, cy + 12.0));
@@ -161,12 +175,87 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     }
 }
 
-/// The interface language as a short code with a menu of the six languages; returns
-/// the left edge it used.
-fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32) -> f32 {
+/// Phone top-bar overflow menu: Open, Save as template, Language (6 languages) and Settings.
+fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let t = app.tokens;
     let lang = app.lang();
-    let rect = Rect::from_min_max(pos2(right - 46.0, cy - 12.0), pos2(right, cy + 12.0));
+    let trigger = widgets::icon_button_at(ui, rect, "chevron-down", lang.t("phone_bar.menu"), t.app_bar_text, t.bar_highlight(22));
+    let trigger_id = trigger.id;
+    let screen = ui.ctx().content_rect();
+    let max_w = (screen.width() - 24.0).clamp(200.0, 260.0);
+    let max_h = (screen.height() - rect.bottom() - 24.0).clamp(180.0, 420.0);
+    let menu_row = |ui: &mut Ui, icon: &str, label: &str, selected: bool| -> egui::Response {
+        let font = if selected { theme::font_semibold(size::FONT_BODY) } else { theme::font_medium(size::FONT_BODY) };
+        let row_w = ui.available_width().max(180.0);
+        let galley = ui.painter().layout(label.to_owned(), font, t.text, (row_w - 38.0).max(80.0));
+        let row_h = (galley.size().y + 12.0).max(32.0);
+        let (r, resp) = ui.allocate_exact_size(vec2(row_w, row_h), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+        if selected || resp.hovered() || resp.has_focus() {
+            ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_MD), if selected { t.accent_soft } else { t.hover });
+        }
+        if resp.has_focus() {
+            ui.painter().rect_stroke(r.shrink(1.0), CornerRadius::same(size::RADIUS_MD), Stroke::new(2.0, t.accent), StrokeKind::Inside);
+        }
+        icons::paint(
+            ui,
+            Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(16.0, 16.0)),
+            icon,
+            if selected { t.accent } else { t.icon },
+        );
+        ui.painter().galley(pos2(r.left() + 30.0, r.center().y - galley.size().y / 2.0), galley, t.text);
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    };
+    let mut chosen: Option<Action> = None;
+    let mut open_templates = false;
+    let popup = egui::Popup::menu(&trigger).show(|ui| {
+        ui.set_min_width(200.0_f32.min(max_w));
+        ui.set_max_width(max_w);
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            ui.close();
+            ui.memory_mut(|m| m.request_focus(trigger_id));
+        }
+        egui::ScrollArea::vertical().id_salt("phone-bar-overflow").max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+            if menu_row(ui, "folder-open", lang.t("open"), false).clicked() {
+                chosen = Some(Action::Open);
+                ui.close();
+            }
+            if app.screen == Screen::Work && app.has_doc() && menu_row(ui, "layout-template", lang.t("template_save_menu"), false).clicked()
+            {
+                open_templates = true;
+                ui.close();
+            }
+            if menu_row(ui, "settings", lang.t("settings"), false).clicked() {
+                chosen = Some(Action::Settings);
+                ui.close();
+            }
+            ui.separator();
+            ui.label(RichText::new(lang.t("language_menu")).size(size::FONT_SMALL).color(t.text_dim));
+            for l in Lang::ALL {
+                if menu_row(ui, if l == lang { "check" } else { "languages" }, l.native_name(), l == lang).clicked() {
+                    chosen = Some(Action::SetLang(l));
+                    ui.close();
+                    ui.memory_mut(|m| m.request_focus(trigger_id));
+                }
+            }
+        });
+    });
+    ui.ctx().accesskit_node_builder(trigger.id, |n| n.set_expanded(popup.is_some()));
+    if open_templates {
+        app.dialog_opener(trigger_id);
+        app.open_templates();
+    } else if let Some(action) = chosen {
+        app.send(action);
+    }
+}
+
+/// The interface language as a short code with a menu of the six languages; returns
+/// the left edge it used.
+fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32, compact: bool) -> f32 {
+    let t = app.tokens;
+    let lang = app.lang();
+    let w = if compact { 38.0 } else { 46.0 };
+    let rect = Rect::from_min_max(pos2(right - w, cy - 12.0), pos2(right, cy + 12.0));
     let resp = ui.interact(rect, Id::NULL.with("app-lang"), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, lang.t("language_menu")));
     ui.painter().rect(
@@ -302,7 +391,7 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     ui.data_mut(|d| d.insert_temp(sel_id, selected));
     let mut chosen = None;
     let mac = mac(ui.ctx());
-    let width = rect.width().max(380.0);
+    let width = rect.width().max(380.0).min((ui.ctx().content_rect().width() - 16.0).max(200.0));
     let left = (rect.right() - width).max(8.0);
     egui::Area::new(Id::NULL.with("search-results")).order(egui::Order::Foreground).fixed_pos(pos2(left, rect.bottom() + 4.0)).show(
         ui.ctx(),
@@ -516,7 +605,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             app.link_dialog = Some(link);
         }
     }
-    import_review(app, ui);
+    crate::forms::diagram::import_review(app, ui);
     if app.about_open {
         let mut close = false;
         egui::Modal::new(Id::NULL.with("about")).show(&ctx, |ui| {
@@ -539,240 +628,143 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
 }
 
-/// The review of an import (a `.bcad` file, a geometry calculator export or a CSV
-/// table), as Studio shows it before "Use imported project": the dimensions read, the
-/// notes, the preset for `.bcad`; for a CSV table also the mapping preset, the units
-/// and the rows to open.
-fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
-    let Some(review) = app.import_review.as_ref() else { return };
-    let lang = app.lang();
-    let ctx = ui.ctx().clone();
-    let t = app.tokens;
-    let bcad_preset = match &review.source {
-        crate::app::ImportSource::Bcad { preset, .. } => Some(preset.clone()),
-        _ => None,
-    };
-    let csv = match &review.source {
-        crate::app::ImportSource::Csv(csv) => Some(csv.as_ref()),
-        _ => None,
-    };
-    let mut accept = false;
-    let mut close = false;
-    let mut new_preset: Option<String> = None;
-    let mut csv_change: Option<CsvChange> = None;
-    let title = if bcad_preset.is_some() {
-        lang.t("import_bcad")
-    } else if csv.is_some() {
-        lang.t("import_csv")
-    } else {
-        lang.t("import")
-    };
-    egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
-        ui.set_width(if csv.is_some() { 560.0 } else { 480.0 });
-        modal_title(ui, title.trim_end_matches('…'));
-        ui.label(RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim));
-        ui.add_space(8.0);
-        if let Some(preset) = &bcad_preset {
-            ui.horizontal(|ui| {
-                ui.label(lang.t("import.bcadPreset"));
-                let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
-                egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
-                    for (id, name, _) in &app.starters {
-                        if ui.selectable_label(id == preset, name).clicked() && id != preset {
-                            new_preset = Some(id.clone());
-                        }
-                    }
-                });
-            });
-            ui.label(RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim));
-            ui.add_space(6.0);
+/// Collect all actual occupied rectangles on this frame so toasts never cover panels,
+/// moved/resized cards (including resize handles), floating windows, modals, expanded
+/// bottom history tables, or the 2D | 3D switcher.
+fn toast_obstacles(app: &BikeCraftApp, ui: &Ui) -> Vec<Rect> {
+    let mut obs = Vec::new();
+    if let Some(layout) = app.probe.layout.as_ref() {
+        if let Some(tree) = layout.tree {
+            obs.push(tree);
         }
-        if let Some(csv) = csv {
-            csv_change = csv_controls(ui, lang, &t, csv);
-        }
-        match &review.result {
-            Err(e) => {
-                ui.label(RichText::new(e).color(t.error));
-                if csv.is_some() {
-                    ui.label(RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim));
-                }
-            }
-            Ok(imported) => {
-                if let Some(csv) = csv.filter(|c| c.models.len() > 1) {
-                    if let Some(change) = csv_rows(ui, lang, &t, csv) {
-                        csv_change = Some(change);
-                    }
-                    ui.add_space(6.0);
-                }
-                ui.label(RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY)));
-                ui.add_space(4.0);
-                // The rows get a fixed width short of the scroll bar, which floats over
-                // the content and would cover the right-aligned values.
-                let width = ui.available_width() - 16.0;
-                egui::ScrollArea::vertical().id_salt("import-review-rows").auto_shrink([false, true]).max_height(240.0).show(ui, |ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(width);
-                        for (label, value) in &imported.rows {
-                            widgets::value_row(ui, label, value, 300.0);
-                        }
-                        ui.add_space(6.0);
-                        for note in &imported.notes {
-                            ui.label(RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim));
-                        }
-                    });
-                });
-            }
-        }
-        ui.add_space(12.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let chosen = csv.map_or(1, |c| c.chosen.len());
-            let label = if chosen > 1 {
-                lang.f("import.csvOpenMany", &[("count", &chosen.to_string())])
+        if let Some(params) = layout.params {
+            let padded = if layout.params_mode == bikecraft_ui_kit::panels::ParamsMode::Floating {
+                params.expand(bikecraft_ui_kit::panels::CARD_RESIZE_TARGET / 2.0)
             } else {
-                lang.t("import.apply").to_string()
+                params
             };
-            let ready = review.result.is_ok() && chosen > 0;
-            if widgets::button(ui, &label, widgets::Kind::Primary, ready).clicked()
-                || (ready && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-            {
-                accept = true;
-            }
-            if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                close = true;
-            }
-        });
-    });
-    if let Some(preset) = new_preset {
-        if let Some(review) = app.import_review.take() {
-            if let crate::app::ImportSource::Bcad { text, .. } = review.source {
-                app.review_bcad(review.file, text, preset);
-            }
+            obs.push(padded);
         }
-    } else if let Some(change) = csv_change {
-        match change {
-            CsvChange::Builtin(id) => app.change_csv(|c| {
-                c.preset = crate::app::CsvPreset::Builtin(id);
-                c.length = None;
-                c.angle = None;
-            }),
-            CsvChange::PickPreset => app.send(crate::io::Action::ImportCsvPreset),
-            CsvChange::Length(unit) => app.change_csv(|c| c.length = Some(unit)),
-            CsvChange::Angle(unit) => app.change_csv(|c| c.angle = Some(unit)),
-            CsvChange::Show(i) => app.show_csv_model(i),
-            CsvChange::Choose(i, on) => {
-                if let Some(crate::app::ImportSource::Csv(csv)) = app.import_review.as_mut().map(|r| &mut r.source) {
-                    if on {
-                        csv.chosen.insert(i);
-                    } else {
-                        csv.chosen.remove(&i);
-                    }
-                }
-            }
-            CsvChange::All(on) => {
-                if let Some(crate::app::ImportSource::Csv(csv)) = app.import_review.as_mut().map(|r| &mut r.source) {
-                    csv.chosen = if on { (0..csv.models.len()).collect() } else { Default::default() };
-                }
-            }
-        }
-    } else if accept {
-        app.accept_import();
-    } else if close {
-        app.import_review = None;
     }
+    if let Some(win) = app.probe.window {
+        obs.push(win);
+    }
+    obs.extend(app.probe.overlays.iter().copied());
+    // Also respect any active modal dialog in chrome.rs without altering its layout.
+    let active_modals: [(&str, bool); 5] = [
+        ("pending", app.pending_cmd.is_some()),
+        ("close-doc", matches!(app.prompt, Some(Prompt::Close(_)))),
+        ("quit", matches!(app.prompt, Some(Prompt::Quit))),
+        ("bgc-link", app.link_dialog.is_some()),
+        ("about", app.about_open),
+    ];
+    ui.ctx().memory(|m| {
+        for (name, on) in active_modals {
+            if on {
+                if let Some(r) = m.area_rect(Id::NULL.with(name)) {
+                    obs.push(r);
+                }
+            }
+        }
+    });
+    if let Some(vb) = app.probe.view_bar {
+        obs.push(vb);
+    }
+    if let Some(bar) = app.probe.bottom_bar {
+        obs.push(bar);
+    }
+    obs
 }
 
-/// What the user changed in a CSV import review.
-enum CsvChange {
-    Builtin(&'static str),
-    PickPreset,
-    Length(String),
-    Angle(String),
-    Show(usize),
-    Choose(usize, bool),
-    All(bool),
-}
-
-/// The CSV review's mapping preset and units: the units are always explicit, the
-/// preset's own until the user picks others.
-fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImport) -> Option<CsvChange> {
-    use bikecraft_host::csv_import::{uniform_unit, ANGLE_UNITS, BUILTIN, LENGTH_UNITS};
-    let mut change = None;
-    let base = csv.base_preset().ok();
-    let preset_name = |id: &str| lang.t(&format!("import.csvPreset.{id}")).to_string();
-    let shown = match &csv.preset {
-        crate::app::CsvPreset::Builtin(id) => preset_name(id),
-        crate::app::CsvPreset::File(name, _) => name.clone(),
+/// Find the clearest unobstructed zone inside `bounds` where the highest-priority toast's
+/// final padded rectangle clears every obstacle, trimming `min.y` against obstacles above.
+fn pick_toast_zone(ui: &Ui, bounds: Rect, preferred: Rect, first_item: &toast::Item, obstacles: &[Rect]) -> Option<Rect> {
+    if bounds.width() < 140.0 || bounds.height() < 38.0 {
+        return None;
+    }
+    let mut candidates: Vec<Rect> = Vec::new();
+    let push = |list: &mut Vec<Rect>, r: Rect| {
+        let r = r.intersect(bounds);
+        if r.width() >= 140.0 && r.height() >= 38.0 {
+            list.push(r);
+        }
     };
-    egui::Grid::new("csv-import-controls").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-        ui.label(lang.t("import.mapping"));
-        egui::ComboBox::from_id_salt("csv-preset").selected_text(shown).width(320.0).show_ui(ui, |ui| {
-            for (id, _) in BUILTIN {
-                let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
-                if ui.selectable_label(on, preset_name(id)).clicked() && !on {
-                    change = Some(CsvChange::Builtin(id));
+    push(&mut candidates, preferred);
+    // Lift preferred above any obstacle that overlaps its bottom-right footprint (e.g. 2D|3D bar).
+    for o in obstacles {
+        if o.top() > bounds.top() + 38.0 {
+            push(&mut candidates, Rect::from_min_max(preferred.min, pos2(preferred.right(), o.top() - 8.0)));
+        }
+        if o.left() > bounds.left() + 140.0 {
+            push(&mut candidates, Rect::from_min_max(bounds.min, pos2(o.left() - 8.0, bounds.bottom())));
+        }
+        if o.right() < bounds.right() - 140.0 {
+            push(&mut candidates, Rect::from_min_max(pos2(o.right() + 8.0, bounds.top()), bounds.max));
+        }
+    }
+    // Also test combinations: left of a side obstacle AND above view_bar/bottom obstacles.
+    let base_len = candidates.len();
+    for i in 0..base_len {
+        let z = candidates[i];
+        for o in obstacles {
+            let w = toast::column_width(z);
+            let h = toast::measure_height(ui, w, first_item);
+            let r = Rect::from_min_max(pos2(z.right() - w, z.bottom() - h), pos2(z.right(), z.bottom()));
+            if r.expand(4.0).intersects(*o) {
+                if o.top() - 8.0 >= z.top() + h {
+                    push(&mut candidates, Rect::from_min_max(z.min, pos2(z.right(), o.top() - 8.0)));
+                }
+                if o.left() - 8.0 >= z.left() + 140.0 {
+                    push(&mut candidates, Rect::from_min_max(z.min, pos2(o.left() - 8.0, z.bottom())));
+                }
+                if o.right() + 8.0 <= z.right() - 140.0 {
+                    push(&mut candidates, Rect::from_min_max(pos2(o.right() + 8.0, z.top()), z.max));
                 }
             }
-            if ui.selectable_label(matches!(csv.preset, crate::app::CsvPreset::File(..)), lang.t("import.csvPresetFile")).clicked() {
-                change = Some(CsvChange::PickPreset);
-            }
-        });
-        ui.end_row();
-        for (angle, label, units) in [(false, "import.csvLength", &LENGTH_UNITS[..]), (true, "import.csvAngle", &ANGLE_UNITS[..])] {
-            ui.label(lang.t(label));
-            let current = if angle { csv.angle.clone() } else { csv.length.clone() }
-                .or_else(|| base.as_ref().and_then(|p| uniform_unit(p, angle)))
-                .unwrap_or_default();
-            // No unit is selected while the preset mixes units: the user picks one.
-            let current: &'static str = units.iter().copied().find(|u| *u == current).unwrap_or("");
-            let mut picked = current;
-            let options: Vec<(&'static str, String)> =
-                units.iter().map(|u| (*u, if *u == "deg" { "°".to_string() } else { u.to_string() })).collect();
-            widgets::segmented(ui, Id::NULL.with(("csv-unit", angle)), &mut picked, &options);
-            if picked != current {
-                change = Some(if angle { CsvChange::Angle(picked.into()) } else { CsvChange::Length(picked.into()) });
-            }
-            ui.end_row();
         }
-    });
-    ui.label(RichText::new(lang.t("import.mappingHelp")).size(size::FONT_SMALL).color(t.text_dim));
-    ui.add_space(6.0);
-    change
+    }
+    // Top-right and top-center strips below the ribbon.
+    let top_h = toast::measure_height(ui, toast::column_width(bounds), first_item);
+    push(&mut candidates, Rect::from_min_max(bounds.min, pos2(bounds.right(), (bounds.top() + top_h + 2.0).min(bounds.bottom()))));
+    let cx = bounds.center().x;
+    let cw = toast::column_width(bounds);
+    push(
+        &mut candidates,
+        Rect::from_min_max(
+            pos2((cx - cw / 2.0).max(bounds.left()), bounds.top()),
+            pos2((cx + cw / 2.0).min(bounds.right()), (bounds.top() + top_h + 2.0).min(bounds.bottom())),
+        ),
+    );
+    for mut z in candidates {
+        let w = toast::column_width(z);
+        let h = toast::measure_height(ui, w, first_item);
+        if z.height() < h || z.width() < w {
+            continue;
+        }
+        let first_rect = Rect::from_min_max(pos2(z.right() - w, z.bottom() - h), pos2(z.right(), z.bottom()));
+        if !bounds.contains_rect(first_rect) {
+            continue;
+        }
+        if obstacles.iter().any(|o| o.intersects(first_rect.expand(4.0))) {
+            continue;
+        }
+        // Trim `z.min.y` below any obstacle hovering above this column so stacked toasts stay clear too.
+        let col_x = Rect::from_min_max(pos2(first_rect.left() - 4.0, z.top()), pos2(first_rect.right() + 4.0, first_rect.top()));
+        for o in obstacles {
+            if o.intersects(col_x) {
+                z.min.y = z.min.y.max(o.bottom() + 8.0);
+            }
+        }
+        if z.bottom() - z.top() >= h {
+            return Some(z);
+        }
+    }
+    None
 }
 
-/// The rows of a CSV table: one check per row to open it, a click shows its values.
-fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImport) -> Option<CsvChange> {
-    let mut change = None;
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(lang.f("import.csvRows", &[("count", &csv.models.len().to_string())]))
-                .font(theme::font_semibold(size::FONT_BODY)),
-        );
-        let all = csv.chosen.len() == csv.models.len();
-        let mut on = all;
-        if ui.checkbox(&mut on, lang.t("import.csvAll")).changed() {
-            change = Some(CsvChange::All(on));
-        }
-    });
-    egui::ScrollArea::vertical().id_salt("csv-import-models").max_height(150.0).show(ui, |ui| {
-        for (i, model) in csv.models.iter().enumerate() {
-            ui.horizontal(|ui| {
-                let mut on = csv.chosen.contains(&i);
-                let check = ui.checkbox(&mut on, "");
-                let label = RichText::new(model.label(lang)).color(if i == csv.shown { t.accent } else { t.text });
-                let show = ui.selectable_label(i == csv.shown, label);
-                if check.labelled_by(show.id).changed() {
-                    change = Some(CsvChange::Choose(i, on));
-                }
-                if show.clicked() {
-                    change = Some(CsvChange::Show(i));
-                }
-            });
-        }
-    });
-    change
-}
-
-/// Toasts at the bottom right, above the bottom bar: four seconds, errors eight.
+/// Toasts placed clear of panels, moved cards, windows, modals, bottom bar and 2D|3D switcher;
+/// four seconds, errors and Undo eight. When no clear zone exists, falls back to the interactive
+/// bottom status strip (or pauses and preserves Errors + Undo while a modal owns input).
 pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let now = now_ms();
     let life = |t: &crate::app::Toast| if t.kind == ToastKind::Error || t.undo.is_some() { 8000.0 } else { 4000.0 };
@@ -785,17 +777,13 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let inset = 48.0_f32;
     #[cfg(target_family = "wasm")]
     let inset = inset.max(crate::selfhost::toast_inset() / ui.ctx().zoom_factor());
-    let mut free =
-        Rect::from_min_max(pos2(screen.left() + 16.0, screen.top() + 80.0), pos2(screen.right() - 16.0, screen.bottom() - inset));
-    if app.panel_shown()
-        && app.panel().is_some_and(|p| p.cmd == "special")
-        && app.toasts.iter().any(|t| t.undo_label == Some("special.undo"))
-    {
-        if let Some(layout) = app.probe.layout.as_ref() {
-            free = free.intersect(layout.free.shrink(8.0));
-            free.max.y -= 34.0;
-        }
+    let top = app.probe.canvas.map_or(screen.top() + size::APP_BAR_HEIGHT + 8.0, |c| c.top() + 8.0);
+    let mut bottom = screen.bottom() - inset;
+    if let Some(bar) = app.probe.bottom_bar {
+        bottom = bottom.min(bar.top() - 8.0);
     }
+    let bounds = Rect::from_min_max(pos2(screen.left() + 8.0, top), pos2(screen.right() - 8.0, bottom));
+    let preferred = app.probe.layout.as_ref().map_or(bounds, |layout| bounds.intersect(layout.free.shrink(8.0)));
     let active = app.docs.get(app.active).map(|d| d.id);
     let lang = app.lang();
     let items: Vec<toast::Item> = app
@@ -812,8 +800,55 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
             action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| lang.t(t.undo_label.unwrap_or("undo"))),
         })
         .collect();
+    // Priority order: newest Error and Undo-bearing toasts first, then newest Info/Done.
+    let mut order: Vec<usize> = (0..items.len()).rev().collect();
+    order.sort_by_key(|&i| {
+        let urgent = items[i].lead == Lead::Error || items[i].action.is_some();
+        if urgent {
+            0u8
+        } else {
+            1u8
+        }
+    });
+
+    let modal_active = ui.ctx().memory(|m| m.top_modal_layer().is_some());
+    let obstacles = toast_obstacles(app, ui);
     let mut paused = vec![false; items.len()];
-    let closed = toast::column(ui, free, &items, app.lang().t("common.close"), |i| paused[i] = true);
+    let mut closed = None;
+
+    if modal_active {
+        // Active modal scrim makes lower-layer floating toasts inert: pause every queued toast
+        // so Errors and Undo survive intact and return immediately on modal dismissal.
+        paused.fill(true);
+    } else if let Some(zone) = order.first().and_then(|&first| pick_toast_zone(ui, bounds, preferred, &items[first], &obstacles)) {
+        let out = toast::column_ordered(ui, zone, &items, &order, lang.t("common.close"), |i| paused[i] = true);
+        // Pause any queued toasts that did not fit in the height budget.
+        for (i, p) in paused.iter_mut().enumerate() {
+            if !out.shown.contains(&i) {
+                *p = true;
+            }
+        }
+        app.probe.toasts = out.rects;
+        closed = out.closed;
+    } else {
+        // No clear floating canvas zone: pause queued toasts and use the interactive bottom
+        // status strip on Work if unobstructed.
+        paused.fill(true);
+        if app.screen == Screen::Work {
+            let bar_strip = Rect::from_min_max(pos2(screen.left(), screen.bottom() - bikecraft_ui_kit::history_bar::HEIGHT), screen.max);
+            let strip_blocked = app.probe.overlays.iter().any(|o| o.intersects(bar_strip));
+            if !strip_blocked {
+                if let Some(&top_idx) = order.first() {
+                    let (act, rect) = toast::inline_bar(ui, bar_strip, &items[top_idx], lang.t("common.close"));
+                    app.probe.toast_fallback = Some(rect);
+                    if let Some(action) = act {
+                        closed = Some((top_idx, action));
+                    }
+                }
+            }
+        }
+    }
+
     for (toast, pause) in app.toasts.iter_mut().zip(paused) {
         if pause {
             toast.paused_at.get_or_insert(now);

@@ -197,6 +197,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         }
     }
     crate::bottom::bottom_bar(app, ui, bar, open_h);
+    app.probe.bottom_bar = Some(bar);
 }
 
 type CardSession = (u64, bool, Option<Id>);
@@ -785,7 +786,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         // pinned steps, minus those an added dimension already draws.
         let choice = sd::Choice { active: true, hidden: app.settings.hidden_readings.iter().cloned().collect() };
         let steps = sd::layout(&app.doc().document);
-        let rows: Vec<sd::Reading> = sd::on_screen(&app.doc().drawing.scene, "side", &choice, true, false)
+        let phone_compact = app.phone_compact_readings(work.width());
+        let rows: Vec<sd::Reading> = sd::on_screen(&app.doc().drawing.scene, "side", &choice, true, phone_compact)
             .into_iter()
             .map(|mut r| {
                 r.step = steps.get(r.id).and_then(serde_json::Value::as_i64);

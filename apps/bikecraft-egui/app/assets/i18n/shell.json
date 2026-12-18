@@ -2966,5 +2966,117 @@
     "es": "Plantillas de entallado (PDF 1:1)",
     "fr": "Gabarits de grugeage (PDF 1:1)",
     "pt": "Moldes de entalhe (PDF 1:1)"
+  },
+  "phone_bar.menu": {
+    "it": "Altre azioni",
+    "en": "More actions",
+    "de": "Weitere Aktionen",
+    "es": "Más acciones",
+    "fr": "Autres actions",
+    "pt": "Mais ações"
+  },
+  "home.rail.expand": {
+    "it": "Espandi menu",
+    "en": "Expand menu",
+    "de": "Menü ausklappen",
+    "es": "Expandir menú",
+    "fr": "Déplier le menu",
+    "pt": "Expandir menu"
+  },
+  "home.rail.collapse": {
+    "it": "Comprimi menu",
+    "en": "Collapse menu",
+    "de": "Menü einklappen",
+    "es": "Contraer menú",
+    "fr": "Replier le menu",
+    "pt": "Recolher menu"
+  },
+  "home.rail.back": {
+    "it": "Torna",
+    "en": "Back",
+    "de": "Zurück",
+    "es": "Volver",
+    "fr": "Retour",
+    "pt": "Voltar"
+  },
+  "home.rail.save": {
+    "it": "Salva",
+    "en": "Save",
+    "de": "Sichern",
+    "es": "Guardar",
+    "fr": "Sauver",
+    "pt": "Guardar"
+  },
+  "home.rail.save_as": {
+    "it": "Salva come",
+    "en": "Save as",
+    "de": "Kopie",
+    "es": "Guardar como",
+    "fr": "Copie",
+    "pt": "Guardar como"
+  },
+  "home.rail.templates": {
+    "it": "Template",
+    "en": "Templates",
+    "de": "Vorlagen",
+    "es": "Plantillas",
+    "fr": "Modèles",
+    "pt": "Modelos"
+  },
+  "home.rail.share": {
+    "it": "Condividi",
+    "en": "Share",
+    "de": "Teilen",
+    "es": "Compartir",
+    "fr": "Partager",
+    "pt": "Partilhar"
+  },
+  "home.rail.settings": {
+    "it": "Opzioni",
+    "en": "Settings",
+    "de": "Optionen",
+    "es": "Ajustes",
+    "fr": "Réglages",
+    "pt": "Opções"
+  },
+  "home.rail.about": {
+    "it": "Info",
+    "en": "About",
+    "de": "Info",
+    "es": "Info",
+    "fr": "À propos",
+    "pt": "Sobre"
+  },
+  "phone_dims.show_all": {
+    "it": "Mostra tutte le quote",
+    "en": "Show all dimensions",
+    "de": "Alle Maße zeigen",
+    "es": "Mostrar todas las cotas",
+    "fr": "Tout afficher",
+    "pt": "Mostrar todas as cotas"
+  },
+  "phone_dims.compact": {
+    "it": "Solo quote principali",
+    "en": "Primary dimensions only",
+    "de": "Nur Hauptmaße",
+    "es": "Solo cotas principales",
+    "fr": "Cotes principales",
+    "pt": "Só cotas principais"
+  },
+  "phone_dims.hidden_compact": {
+    "it": "Nascosta in vista compatta smartphone",
+    "en": "Hidden in compact phone view",
+    "de": "In der kompakten Handyansicht ausgeblendet",
+    "es": "Oculta en la vista compacta móvil",
+    "fr": "Masquée en vue mobile compacte",
+    "pt": "Oculta na vista móvel compacta"
+  },
+  "import.previewing": {
+    "it": "Anteprima",
+    "en": "Preview",
+    "de": "Vorschau",
+    "es": "Vista previa",
+    "fr": "Aperçu",
+    "pt": "Pré-visual."
   }
 }
