@@ -2739,6 +2739,7 @@ fn dxf_source_inner(
     let mut style = Style::default();
     style.scale = Some(1);
     style.technical = technical_centerlines.is_some();
+    style.legacy_dxf_text = technical_centerlines.is_none();
     style.centerlines = technical_centerlines.unwrap_or_default();
     style.language = drawing_language(payload.get("language"))?;
     style.builder_readings = builder_readings::Selection::read(payload.get("builder_readings"))?;
@@ -3405,11 +3406,11 @@ mod tests {
             texts.chunks(5).collect::<Vec<_>>(),
             [
                 ["Joints", "Method", "Gap", "r", "Socket"],
-                ["seat_bb", "TIG", "0.10", "2.00", "—"],
-                ["top_head", "Fillet brazing", "0.00", "8.00", "—"],
-                ["top_seat", "TIG", "0.10", "2.00", "—"],
-                ["down_head", "Lugged brazing", "0.05", "—", "22.00"],
-                ["down_bb_seat", "TIG", "0.10", "2.00", "—"],
+                ["seat_bb", "TIG", "0.1", "2", "—"],
+                ["top_head", "Fillet brazing", "0", "8", "—"],
+                ["top_seat", "TIG", "0.1", "2", "—"],
+                ["down_head", "Lugged brazing", "0.05", "—", "22"],
+                ["down_bb_seat", "TIG", "0.1", "2", "—"],
             ]
         );
         // The other views keep the whole sheet for the drawing.

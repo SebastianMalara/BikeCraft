@@ -41,8 +41,8 @@ fn window() -> Form {
     Form { window: true, ..Form::default() }
 }
 
-fn display(value: &Value, suffix: &str) -> String {
-    value.as_f64().map_or_else(|| "—".into(), |x| format!("{x:.1}{suffix}"))
+fn display(ctx: &Ctx, value: &Value, suffix: &str) -> String {
+    value.as_f64().map_or_else(|| "—".into(), |x| format!("{}{suffix}", ctx.lang.number(x, 1)))
 }
 
 fn localized(ctx: &Ctx, prefix: &str, id: &str) -> String {
@@ -79,7 +79,7 @@ fn mass(ctx: &Ctx) -> Form {
         form.push(button(ctx, "enable", "mass.enable"));
         return form;
     }
-    let display_kg = |v: &Value| v.as_f64().map_or_else(|| "—".into(), |g| format!("{:.3} kg", g / 1000.));
+    let display_kg = |v: &Value| v.as_f64().map_or_else(|| "—".into(), |g| format!("{} kg", ctx.lang.number(g / 1000., 3)));
     let groups = ["bike", "rider", "cargo", "combined"];
     let rows = groups
         .into_iter()
@@ -111,8 +111,12 @@ fn mass(ctx: &Ctx) -> Form {
             vec![
                 ctx.t(label),
                 ctx.t(status),
-                display(&reactions[format!("{side}_load_N")], " N"),
-                if range.is_array() { format!("{} … {}", display(&range[0], " N"), display(&range[1], " N")) } else { "—".into() },
+                display(ctx, &reactions[format!("{side}_load_N")], " N"),
+                if range.is_array() {
+                    format!("{} … {}", display(ctx, &range[0], " N"), display(ctx, &range[1], " N"))
+                } else {
+                    "—".into()
+                },
             ]
         })
         .collect();
@@ -136,7 +140,7 @@ fn mass(ctx: &Ctx) -> Form {
                 None => "missing",
             };
             let status_text = localized(ctx, "mass.state.", status);
-            rows.push(vec![label.clone(), status_text.clone(), row["quantity"].to_string(), display(&row["unit_mass_g"], " g")]);
+            rows.push(vec![label.clone(), status_text.clone(), row["quantity"].to_string(), display(ctx, &row["unit_mass_g"], " g")]);
             if prefix != "orphan" {
                 if selected == key {
                     selected_row = Some((prefix, row));
@@ -423,7 +427,8 @@ fn clearance_rows(ctx: &Ctx, results: &Value) -> Vec<Vec<String>> {
                 localized(ctx, "steering.part.", id)
             };
             let status = localized(ctx, "steering.state.", row["status"].as_str().unwrap_or("indeterminate"));
-            let worst = row["worst_sample_deg"].as_f64().or_else(|| row["worst_angle_deg"].as_f64()).map(|v| format!("{v:.1}°"));
+            let worst =
+                row["worst_sample_deg"].as_f64().or_else(|| row["worst_angle_deg"].as_f64()).map(|v| format!("{}°", ctx.lang.number(v, 1)));
             let compression = row["worst_sample_mm"].as_f64().or_else(|| row["worst_compression_mm"].as_f64()).map(|v| ctx.mm(Some(v)));
             let position = worst.into_iter().chain(compression).collect::<Vec<_>>().join(" / ");
             vec![part, status, ctx.mm(row["lower_mm"].as_f64()), ctx.mm(row["upper_mm"].as_f64()), position]
@@ -533,9 +538,10 @@ fn lean(ctx: &Ctx) -> Form {
                 .collect();
             form.push(table(ctx, "clearance", &["p4.measure", "p4.status", "lean.clearances"], rows));
             if let (Some(part), Some(angle)) = (contact["part"].as_str(), contact["angle_deg"].as_f64()) {
-                form.notes.push(ctx.lang.f("lean.first", &[("part", &localized(ctx, "lean.", part)), ("angle", &format!("{angle:.1}"))]));
+                form.notes
+                    .push(ctx.lang.f("lean.first", &[("part", &localized(ctx, "lean.", part)), ("angle", &ctx.lang.number(angle, 1))]));
             } else if result["has_drivetrain"] == true {
-                form.notes.push(ctx.lang.f("lean.noContact", &[("limit", &display(&result["limit_deg"], ""))]));
+                form.notes.push(ctx.lang.f("lean.noContact", &[("limit", &display(ctx, &result["limit_deg"], ""))]));
             } else {
                 form.notes.push(ctx.t("lean.missing"));
             }
@@ -622,7 +628,7 @@ fn uci(ctx: &Ctx) -> Form {
                         Some("mm") => ctx.units.suffix(),
                         _ => "",
                     };
-                    let fmt = |v: &Value| if unit == ctx.units.suffix() { ctx.mm(v.as_f64()) } else { display(v, unit) };
+                    let fmt = |v: &Value| if unit == ctx.units.suffix() { ctx.mm(v.as_f64()) } else { display(ctx, v, unit) };
                     let limit = if row["min"].is_null() {
                         format!("≤ {}", fmt(&row["max"]))
                     } else if row["max"].is_null() {

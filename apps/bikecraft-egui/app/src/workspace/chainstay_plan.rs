@@ -175,7 +175,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         let warning = if y == 0.0 || projection.bend_vertices.get(index).is_none_or(Option::is_none) {
             Some(lang.t("plan.sideOnly").to_owned())
         } else if z != 0.0 {
-            Some(lang.f("plan.compound", &[("value", &length(unit, z))]))
+            Some(lang.f("plan.compound", &[("value", &length(lang, unit, z))]))
         } else {
             None
         };
@@ -319,9 +319,9 @@ fn nudge(ui: &Ui) -> Option<f64> {
     })
 }
 
-fn length(units: crate::settings::Units, mm: f64) -> String {
+fn length(lang: crate::i18n::Lang, units: crate::settings::Units, mm: f64) -> String {
     let precision = if units == crate::settings::Units::Inches { 3 } else { 1 };
-    format!("{:.*} {}", precision, units.show(mm), units.suffix())
+    format!("{} {}", lang.number(units.show(mm), precision), units.suffix())
 }
 
 #[inline(never)]
@@ -348,7 +348,12 @@ fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, rep
         .as_f64()
         .unwrap_or(from);
     let units = app.settings.units;
-    app.record_step(document, "node", &format!("{side_label} B{} · {} → {}", index + 1, length(units, from), length(units, next)), replace)
+    app.record_step(
+        document,
+        "node",
+        &format!("{side_label} B{} · {} → {}", index + 1, length(lang, units, from), length(lang, units, next)),
+        replace,
+    )
 }
 
 fn limit(lang: crate::i18n::Lang, error: &str) -> String {
@@ -370,7 +375,7 @@ fn hud(app: &BikeCraftApp, painter: &Painter, free: Rect, pointer: Pos2, offset:
     let drag = app.drag.as_ref().expect("bend drag");
     let shift = units.show(offset - drag.start_value);
     let precision = if units == crate::settings::Units::Inches { 3 } else { 2 };
-    let offset = format!("{} {} ({shift:+.precision$})", lang.t("plan.lateral"), length(units, offset));
+    let offset = format!("{} {} ({})", lang.t("plan.lateral"), length(lang, units, offset), lang.signed_number(shift, precision));
     let tokens = app.tokens;
     let ink = tokens.drawing.frame;
     let mut job = egui::text::LayoutJob::default();

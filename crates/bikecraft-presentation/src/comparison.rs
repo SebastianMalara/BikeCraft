@@ -104,7 +104,7 @@ fn deltas(current: &Value, reference: &Value, language: Language) -> Vec<Value> 
     [
         ("reach", "Reach", "Reach", "Reach", "Reach", "Reach", "Reach", "mm", "/ground_controls/reach"),
         ("stack", "Stack", "Stack", "Stack", "Stack", "Stack", "Stack", "mm", "/ground_controls/stack"),
-        ("bb_drop", "BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Descida do pedaleiro", "mm", "/ground_controls/bb_drop"),
+        ("bb_drop", "Drop movimento", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Descida do pedaleiro", "mm", "/ground_controls/bb_drop"),
         ("chainstay", "Carro diretto", "Direct chainstay length", "Direkte Kettenstrebenlänge", "Longitud directa de la vaina", "Longueur directe de base", "Comprimento direto da escora", "mm", "/controls/chainstay"),
         ("front_center", "Avancentro orizzontale", "Horizontal front centre", "Horizontaler Vorderbau", "Avance horizontal", "Longueur avant horizontale", "Distância dianteira horizontal", "mm", "/ground_controls/front_center"),
         ("wheelbase", "Passo", "Wheelbase", "Radstand", "Distancia entre ejes", "Empattement", "Distância entre eixos", "mm", "/metrics/wheelbase"),

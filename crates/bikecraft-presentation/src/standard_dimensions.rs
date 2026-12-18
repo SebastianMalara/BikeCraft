@@ -152,7 +152,7 @@ const MESSAGES: [(&str, [&str; 6]); 17] = [
     ("geometry.field.lower_headset_stack", ["Stack serie sterzo inferiore", "Lower headset stack", "Untere Steuersatzhöhe", "Altura inferior de la dirección", "Hauteur du jeu de direction inférieur", "Altura inferior da caixa de direção"]),
     ("geometry.field.fork_length", ["Asse-corona", "Axle to crown", "Achse bis Gabelkrone", "Distancia del eje a la corona", "Distance axe–té de fourche", "Distância do eixo à coroa"]),
     ("geometry.field.fork_offset", ["Offset forcella", "Fork offset", "Gabelversatz", "Avance de la horquilla", "Déport de fourche", "Desvio da forqueta"]),
-    ("geometry.field.bb_drop", ["BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Desnível do movimento pedaleiro"]),
+    ("geometry.field.bb_drop", ["Drop movimento", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Desnível do movimento pedaleiro"]),
     ("geometry.field.chainstay", ["Carro diretto", "Direct chainstay length", "Direkte Kettenstrebenlänge", "Longitud directa de las vainas", "Longueur directe des bases", "Comprimento direto das escoras inferiores"]),
     ("drawing.standardDimensions.wheelbase", ["Passo", "Wheelbase", "Radstand", "Distancia entre ejes", "Empattement", "Distância entre eixos"]),
     ("geometry.field.front_center", ["Avancentro orizzontale", "Horizontal front-centre", "Horizontale Vorderbaulänge", "Distancia horizontal del pedalier al eje delantero", "Distance horizontale du pédalier à l’axe avant", "Distância horizontal do movimento pedaleiro ao eixo dianteiro"]),
@@ -208,6 +208,9 @@ pub fn number(value: f64, digits: usize, language: &str) -> String {
     };
     if text.contains('.') {
         text = text.trim_end_matches('0').trim_end_matches('.').to_string();
+    }
+    if text == "-0" {
+        return "0".into();
     }
     if language == "en" {
         text
@@ -1395,8 +1398,15 @@ mod tests {
         assert_eq!(number(604.0, 1, "it"), "604");
         assert_eq!(number(68.8656, 1, "de"), "68,9");
         assert_eq!(number(0.25, 1, "en"), "0.3");
-        // Intl keeps the sign of a negative value that rounds to zero.
-        assert_eq!(number(-0.04, 1, "en"), "-0");
+        for lang in ["it", "en", "de", "es", "fr", "pt"] {
+            assert_eq!(number(-0.04, 1, lang), "0");
+            assert_eq!(number(384.98, 1, lang), "385");
+            assert_eq!(number(69.99, 1, lang), "70");
+            assert_eq!(
+                number(71.25, 2, lang),
+                if lang == "en" { "71.25" } else { "71,25" }
+            );
+        }
         assert_eq!(label("head_angle", 71.25, "en"), "HA 71.25°");
         assert_eq!(
             description("head_angle", 71.25, "it"),

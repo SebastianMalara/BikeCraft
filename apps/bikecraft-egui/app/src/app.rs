@@ -1155,13 +1155,11 @@ impl BikeCraftApp {
 
     /// Display an editable value in its current units and precision.
     pub fn value_text(&self, key: &str, v: f64) -> String {
-        if key == "head_angle" {
-            bikecraft_presentation::standard_dimensions::number(v, 2, self.lang().code())
-        } else if key.ends_with("_angle") {
-            format!("{v:.1}")
-        } else {
-            self.settings.units.format(v)
+        if key == "seat_angle" {
+            return self.lang().number(v, 1);
         }
+        let unit = if key.ends_with("_angle") { crate::forms::Unit::Deg } else { crate::forms::Unit::Mm };
+        crate::forms::format(self.lang(), self.settings.units, unit, v)
     }
 
     /// A field's value as shown: the posed (ground) reading, as Studio's default
@@ -2490,7 +2488,7 @@ impl BikeCraftApp {
         };
         let units = self.settings.units;
         if let Some(w) = self.wizard.as_mut() {
-            w.load_profile(label, rider, units);
+            w.load_profile(label, rider, units, lang);
             return;
         }
         // Only Rider → Profile asks for a file outside the wizard: one that arrives
@@ -2510,8 +2508,16 @@ impl BikeCraftApp {
         }
     }
 
+    pub(crate) fn starter_document(&self, id: &str) -> Result<Value, String> {
+        let mut doc = self.engine.new_project(id, self.lang().code())?;
+        if let Some((_, name, _)) = self.starters.iter().find(|(preset, _, _)| preset == id && id.starts_with("metal_")) {
+            doc["geometry"]["name"] = Value::String(name.clone());
+        }
+        Ok(doc)
+    }
+
     pub fn new_from_starter(&mut self, id: &str) {
-        match self.engine.new_project(id, self.lang().code()) {
+        match self.starter_document(id) {
             Ok(doc) => {
                 if self.load(doc, None, "new", true) {
                     let name = self.doc_name();
@@ -2546,11 +2552,12 @@ impl BikeCraftApp {
     }
 
     fn quantity(&self, value: &Value, unit: &str) -> String {
+        let lang = self.lang();
         let units = self.settings.units;
         match (value.as_f64(), unit) {
-            (Some(v), "deg") => format!("{v:.1}°"),
-            (Some(v), "mm") => format!("{} {}", units.format(v), units.suffix()),
-            (Some(v), u) => format!("{v} {u}"),
+            (Some(v), "deg") => format!("{}°", lang.number(v, 2)),
+            (Some(v), "mm") => format!("{} {}", units.format(v, lang), units.suffix()),
+            (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
             (None, _) => value.as_str().unwrap_or("—").to_string(),
         }
     }

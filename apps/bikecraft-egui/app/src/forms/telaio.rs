@@ -152,7 +152,8 @@ fn references(c: &Ctx) -> Form {
     for (letter, key) in ('A'..='I').zip(REFERENCE_FIELDS) {
         let (Some(frame), Some(ground)) = (Engine::field_value(d, key, true), Engine::field_value(d, key, false)) else { continue };
         let unit = if key.ends_with("_angle") { Unit::Deg } else { Unit::Mm };
-        let text = format!("{} / {} {}", format(c.units, unit, frame), format(c.units, unit, ground), unit_text(c.units, unit));
+        let text =
+            format!("{} / {} {}", format(c.lang, c.units, unit, frame), format(c.lang, c.units, unit, ground), unit_text(c.units, unit));
         f.push(Field::new(*key, c.t(&format!("geometry.field.{key}")), Kind::Info, text).letter(letter));
     }
     f
@@ -330,6 +331,33 @@ fn import_geometry(c: &Ctx) -> Form {
 
 const BASES: &[&str] = &["assumed", "declared", "measured", "imported", "catalog"];
 
+/// Match complete starter notes. Project evidence stays in its original form.
+fn evidence_note(lang: Lang, stored: &str) -> &str {
+    let key = match stored {
+        "Illustrative starting value; not a measured dimension." => "frameEvidence.starterNote",
+        "Original size-specific fit target, measured from the bottom bracket to the head tube top." => "frameEvidence.metal.stack",
+        "Original steering target selected with fork offset and tyre radius for the intended trail." => "frameEvidence.metal.head_angle",
+        "Derived from the fit target, fork, headset and bottom bracket drop to put the axles at level ride height." => "frameEvidence.metal.head_length",
+        "Original fit and standover target for this size. Seat angle follows the bottom bracket to seat tube top chord." => "frameEvidence.metal.seat_angle",
+        "Original rear centre selected for the intended tyre section, handling and luggage space." => "frameEvidence.metal.chainstay",
+        "Original bottom bracket drop selected to suit the nominal tyre radius and intended use." => "frameEvidence.metal.bb_drop",
+        "Standard bead seat diameter. The rim and tyre use the same nominal diameter." => "frameEvidence.metal.front_bsd",
+        "Nominal tyre envelope. Section height equals nominal width for this study." => "frameEvidence.metal.front_tire_height",
+        "Nominal straight 44 mm bore head tube with a generic semi-integrated headset envelope." => "frameEvidence.metal.lower_headset_stack",
+        "Nominal rear hub and bottom bracket shell envelope." => "frameEvidence.metal.rear_old",
+        "Nominal round study sections selected for this material archetype." => "frameEvidence.metal.top_tube",
+        "Original drop from the top tube junction along the seat tube." => "frameEvidence.metal.seat_stay_drop",
+        "Axial inset from head tube top to top tube joint. The trail frame lowers this joint for standover." => "frameEvidence.metal.top_joint_inset",
+        "Axial inset from seat tube top to top tube joint. The trail frame lowers this joint for standover." => "frameEvidence.metal.seat_joint_inset",
+        "Original mirrored bends position the stays outside the nominal tyre envelope. Attachments and dropout envelope follow the nominal frame construction." => "frameEvidence.metal.rear_triangle",
+        "Nominal rigid fork. Axle to crown is the straight crown-to-axle chord." => "frameEvidence.metal.rigidFork",
+        "Nominal 530 mm unsagged crown to axle, 120 mm travel, 25% sag (30 mm along the steering axis). The saved fork length is the effective distance at sag." => "frameEvidence.metal.saggedFork",
+        "Nominal study dimension using the default editable frame construction." => "frameEvidence.metal.nominal",
+        _ => return stored,
+    };
+    lang.t(key)
+}
+
 fn sources(c: &Ctx) -> Form {
     let mut f = Form::default();
     let evidence = &c.app.doc().document.get("frame").unwrap_or(&c.app.doc().document)["evidence"];
@@ -361,7 +389,8 @@ fn sources(c: &Ctx) -> Form {
         e["basis"].as_str().unwrap_or("declared"),
     ));
     f.push(Field::new("reference", c.t("frameEvidence.reference"), Kind::Text, e["reference"].as_str().unwrap_or("")));
-    f.push(Field::new("note", c.t("frameEvidence.note"), Kind::Text, e["note"].as_str().unwrap_or("")));
+    let stored = e["note"].as_str().unwrap_or("");
+    f.push(Field::new("note", c.t("frameEvidence.note"), Kind::Text, evidence_note(c.lang, stored)));
     f
 }
 
@@ -408,7 +437,9 @@ fn apply_add_tube(d: &Draft) -> Outcome {
 fn apply_sources(d: &Draft) -> Outcome {
     let field = d.sel.get("field").cloned().or_else(|| d.text("field")).unwrap_or_default();
     let reference = d.text("reference").unwrap_or_default();
-    let note = d.text("note").unwrap_or_default();
+    let doc = d.doc();
+    let stored = &doc.get("frame").unwrap_or(doc)["evidence"][&field]["note"];
+    let note = d.get("note").cloned().unwrap_or_else(|| json!(stored.as_str().unwrap_or("")));
     let basis = d.text("basis").unwrap_or_else(|| "declared".into());
     if reference.is_empty() && matches!(basis.as_str(), "measured" | "imported" | "catalog") {
         return Err(d.app.lang().t("frameEvidence.referenceRequired").to_string());

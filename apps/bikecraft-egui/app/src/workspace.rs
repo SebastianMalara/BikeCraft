@@ -583,25 +583,68 @@ fn component_name(lang: crate::i18n::Lang, id: &str) -> String {
 
 fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> String {
     let lang = app.lang();
-    let prefix = match id {
+    use crate::forms::{componenti, trasmissione};
+
+    let part = id.split(':').next().unwrap_or(id);
+    let prefix = match part {
         "fork" | "headset" => "geometry.field",
-        part if part.starts_with("wheel.") && key.ends_with("_mm") => "wheel",
-        part if part.starts_with("wheel.") => "geometry.field",
-        part if part.starts_with("chainring:") || part.starts_with("cassette:") => "drive",
-        _ => "",
+        "stem" | "handlebar" => "front",
+        "saddle" | "post" => "seat",
+        "chainring" | "cassette" | "crankset" | "chain" | "pedals" => "drive",
+        "wheel.front" | "wheel.rear" if key.ends_with("_mm") => "wheel",
+        _ => "geometry.field",
+    };
+    let labels = match part {
+        "fender" => componenti::FENDER,
+        "rack" => componenti::RACK,
+        "pump" => componenti::PUMP,
+        "accessory" => componenti::BOTTLE,
+        "frame_bag" => &[("width_mm", "cargo.field.width"), ("offset_x_mm", "cargo.field.forward"), ("offset_z_mm", "cargo.bag.up")],
+        "rack_load" | "pannier_left" | "pannier_right" => {
+            &[("width_mm", "cargo.field.width"), ("length_mm", "cargo.field.length"), ("height_mm", "cargo.field.height")]
+        }
+        "brake" => &[
+            ("mount_radius_mm", "brake.mountRadius"),
+            ("pad_drop_mm", "brake.padDrop"),
+            ("rotor_diameter_mm", "brake.rotorDiameter"),
+            ("rotor_thickness_mm", "brake.rotorThickness"),
+            ("caliper_angle_deg", "brake.caliperAngle"),
+        ],
+        "guide" => {
+            &[("distance_mm", "cables.guide.distance"), ("length_mm", "cables.guide.length"), ("stand_off_mm", "cables.guide.standoff")]
+        }
+        "route" => &[("diameter_mm", "cables.route.diameter"), ("bend_radius_mm", "cables.route.radius")],
+        "rider" => &[("torso_deg", "rider.torso"), ("torso_mm", "riderProfile.field.torso_mm"), ("hip_z_mm", "body.hip_height")],
+        "shoe_left" | "shoe_right" => &[("length_mm", "shoe.length"), ("width_mm", "shoe.width"), ("fore_aft_mm", "p4.shoeDistance")],
+        _ => &[],
+    };
+    let shift = match part {
+        "front-derailleur" => trasmissione::FRONT,
+        "rear-derailleur" => trasmissione::REAR,
+        _ => &[],
     };
     let label = format!("{prefix}.{key}");
+    let library = format!("library.field.{key}");
+    let message = labels
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, label)| *label)
+        .or_else(|| shift.iter().find(|(k, ..)| *k == key).map(|(_, label, ..)| *label))
+        .into_iter()
+        .chain([label.as_str(), library.as_str()])
+        .find(|label| lang.has(label));
     let rows = &app.doc().drawing.scene["editable_parts"][id]["primary"];
     let value = rows.as_array().and_then(|rows| rows.iter().find(|row| row["key"] == key)).and_then(|row| row["value"].as_f64());
     let Some(value) = value else { return name.to_owned() };
-    let field = if lang.has(&label) { lang.t(&label).to_owned() } else { key.replace('_', " ") };
+    let field = message.map_or_else(|| key.replace('_', " "), |label| crate::forms::clean(lang.t(label)));
     let value = if key == "teeth" {
-        format!("{value:.0}")
+        lang.number(value, 0)
     } else if key.ends_with("_deg") {
-        format!("{value:.1}°")
+        format!("{}°", lang.number(value, 2))
     } else {
         let units = app.settings.units;
-        format!("{} {}", units.format(value), units.suffix())
+        let digits = if key == "chain_pitch_mm" { 2 } else { units.decimals() };
+        format!("{} {}", lang.number(units.show(value), digits), units.suffix())
     };
     format!("{name} · {field} · {value}")
 }

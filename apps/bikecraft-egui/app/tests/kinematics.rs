@@ -6,7 +6,7 @@ mod kinematics;
 use std::sync::OnceLock;
 
 use bikecraft_core::kinematics::{Attachment, Body, InstantCentre, Layout, Point, Study};
-use bikecraft_egui::engine::Engine;
+use bikecraft_egui::{engine::Engine, forms, i18n, settings};
 use bikecraft_host::history::History;
 use bikecraft_ui_kit::{panels, theme};
 use egui::{pos2, vec2, Align, Align2, Event, Key, Layout as UiLayout, Modifiers, PointerButton, Pos2, Rect, Vec2};
@@ -65,7 +65,7 @@ fn harness(size: Vec2, dark: bool, attached: Option<Study>, render: bool) -> Har
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .max_height(body_height)
-                        .show(ui, |ui| state.study.body(ui, &tr, Some(365.0)));
+                        .show(ui, |ui| state.study.body(ui, i18n::Lang::En, &tr, Some(365.0)));
                     ui.separator();
                     ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
                         let action = state.study.footer(ui, &tr, true);

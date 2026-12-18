@@ -239,7 +239,7 @@ fn untouched_profile_fields_keep_their_value_and_estimate() {
     rider["body_measurements"]["estimated_fields"] = json!(["torso_mm", "arm_mm"]);
     for units in [Units::Millimetres, Units::Inches] {
         let mut w = Wizard::new();
-        w.load_profile("me.bcrider".into(), rider.clone(), units);
+        w.load_profile("me.bcrider".into(), rider.clone(), units, Lang::En);
         let out = wizard::rider(&w, units).unwrap();
         assert_eq!(out["body_measurements"], rider["body_measurements"], "{units:?}");
         w.body[2] = if units == Units::Inches { "22.0".into() } else { "559".into() };
@@ -280,7 +280,7 @@ fn assisted_groups_are_optional_and_keep_imported_precision() {
         json!({"protocol":"bikecraft-body-v2","provenance":"self_measured",
         "shoulder_width_mm":390.35,"shoulder_provenance":"assisted"})
     );
-    w.load_profile("sample.bcrider".into(), rider.clone(), Units::Inches);
+    w.load_profile("sample.bcrider".into(), rider.clone(), Units::Inches, Lang::En);
     w.body[0] = "70".into();
     let out = wizard::rider(&w, Units::Inches).unwrap();
     assert_eq!(out["body_measurements"]["shoulder_width_mm"], 390.35);

@@ -404,7 +404,12 @@ fn workshop(ctx: &Ctx) -> Form {
         let origin = setup["origin"].as_str().unwrap_or("bb");
         form.push(Field::new("origin", ctx.t("shop.origin"), Kind::Choice(choices(lang, ORIGINS)), origin));
         let num = |key: &str, label: &str, unit: Unit, v: &Value| {
-            Field::new(key, ctx.t(label), Kind::Number { unit, min: None, max: None }, format(ctx.units, unit, v.as_f64().unwrap_or(0.0)))
+            Field::new(
+                key,
+                ctx.t(label),
+                Kind::Number { unit, min: None, max: None },
+                format(ctx.lang, ctx.units, unit, v.as_f64().unwrap_or(0.0)),
+            )
         };
         form.push(num("tilt", "shop.tilt", Unit::Deg, &setup["tilt_deg"]));
         form.push(num("lower", "shop.lower", Unit::Mm, &setup["head_lower_extension_mm"]));
@@ -457,7 +462,7 @@ fn workshop(ctx: &Ctx) -> Form {
                 *key,
                 ctx.t(&format!("shop.allow.{key}")),
                 Kind::Number { unit: *unit, min: Some(0.0), max: Some(50.0) },
-                format(ctx.units, *unit, v),
+                format(ctx.lang, ctx.units, *unit, v),
             );
             // The help sits under the last field: Apply moves to the window's footer.
             form.push(if *key == "bb_drive" { field.hint(ctx.t("shop.allowHelp")) } else { field });
@@ -627,7 +632,7 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
         form.push(Field::new(format!("hand.{i}"), spec, Kind::Text, text));
     }
     let kerf = stock["kerf_mm"].as_f64().or(plan["kerf_mm"].as_f64()).unwrap_or(2.5);
-    let kerf = format(ctx.units, Unit::Mm, kerf);
+    let kerf = format(ctx.lang, ctx.units, Unit::Mm, kerf);
     form.push(
         Field::new("kerf", ctx.t("shop.kerf"), Kind::Number { unit: Unit::Mm, min: Some(0.0), max: Some(10.0) }, kerf)
             .hint(ctx.t("shop.inHandHelp")),
@@ -738,17 +743,8 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
     for m in array(&report["trunnions"]) {
         let hw = &m["hardware"];
         let key = |v: &Value| t(&format!("pair.{}", v.as_str().unwrap_or_default()));
-        let pair_length = |v: &Value| {
-            v.as_f64().filter(|n| n.is_finite()).map_or_else(
-                || "—".into(),
-                |n| {
-                    let mm = format!("{n:.1}");
-                    let mm = if mm == "-0.0" { "0.0" } else { &mm };
-                    let mm = if lang == Lang::En { mm.to_owned() } else { mm.replace('.', ",") };
-                    format!("{mm} mm")
-                },
-            )
-        };
+        let pair_length =
+            |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
         let feature = m["id"].as_str().unwrap_or_default();
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
@@ -775,7 +771,12 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
         ));
         notes.push((
             false,
-            format!("{} · {:+.1}° · {}", t("pair.flat_deg"), hw["flat_deg"].as_f64().unwrap_or_default(), t("pair.outside")),
+            format!(
+                "{} · {}° · {}",
+                t("pair.flat_deg"),
+                lang.signed_number(hw["flat_deg"].as_f64().unwrap_or_default(), 1),
+                t("pair.outside")
+            ),
         ));
         let links = array(&m["routes"])
             .iter()
@@ -1398,7 +1399,8 @@ fn miter_body(ctx: &Ctx) -> Form {
         let typed: Option<[f64; 2]> = ctx.sel.get("head_diameters").and_then(|d| serde_json::from_str(d).ok());
         let [lower, upper] = typed.filter(|_| on).unwrap_or_else(|| head_diameters(scene));
         let mm = |key: &str, label: &str, v: f64| {
-            Field::new(key, ctx.t(label), Kind::Number { unit: Unit::Mm, min: None, max: None }, format(ctx.units, Unit::Mm, v)).enabled(on)
+            Field::new(key, ctx.t(label), Kind::Number { unit: Unit::Mm, min: None, max: None }, format(ctx.lang, ctx.units, Unit::Mm, v))
+                .enabled(on)
         };
         form.push(mm("head_lower", "miter.head.lower", lower));
         form.push(mm("head_upper", "miter.head.upper", upper).hint(ctx.t("miter.head.optionsHelp")));
@@ -2586,7 +2588,7 @@ mod tests {
     }
 
     #[test]
-    fn joint_sheet_prints_pair_lengths_to_one_decimal() {
+    fn joint_sheet_prints_pair_lengths_with_locale_rounding() {
         let report = json!({"trunnions":[{
             "id":"shift", "hardware":{"routing":"exposed"},
             "station_mm":112.47, "edges_mm":[-21.26, 13.0], "spacing_mm":4.24,
@@ -2601,12 +2603,12 @@ mod tests {
         let table = joint_table(Lang::It, &report, "abcdef012345");
         let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
         let svg = &pages[0].svg;
-        for value in ["112,5 mm", "-21,3 mm", "13,0 mm", "4,2 mm", "-3,5 mm"] {
+        for value in ["112,5 mm", "-21,3 mm", "13 mm", "4,2 mm", "-3,5 mm"] {
             assert!(svg.contains(value), "{value}: {svg}");
         }
-        assert!(svg.contains("R 0,0 mm / L 0,0 mm"), "{svg}");
-        assert!(!svg.contains("-0,0 mm"), "{svg}");
-        assert!(table.notes.iter().any(|(warning, note)| *warning && note == "Luce minima 0,0 mm"));
+        assert!(svg.contains("R 0 mm / L 0 mm"), "{svg}");
+        assert!(!svg.contains("-0 mm"), "{svg}");
+        assert!(table.notes.iter().any(|(warning, note)| *warning && note == "Luce minima 0 mm"));
     }
 
     /// #240: the printed plan lists the same pieces, sources, stock and offcuts

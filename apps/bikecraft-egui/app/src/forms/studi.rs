@@ -145,13 +145,7 @@ const BEAM_MAX_BYTES: usize = 512_000;
 
 /// Studio's `number(x, 2)`: two decimals at most, the language's decimal mark.
 fn beam_number(lang: crate::i18n::Lang, v: &Value) -> String {
-    let s = format!("{:.2}", v.as_f64().unwrap_or(0.0));
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if lang == crate::i18n::Lang::En {
-        s.to_owned()
-    } else {
-        s.replace('.', ",")
-    }
+    lang.number(v.as_f64().unwrap_or(0.0), 2)
 }
 
 /// Proven structural blockers consistent with `beam.rs` and `assembly::normalize`.
@@ -515,7 +509,9 @@ fn num(ctx: &Ctx, form: &mut Form, values: &Value, key: &str, label: &str, unit:
         key,
         ctx.t(label),
         Kind::Number { unit, min: None, max: None },
-        values[key].as_f64().map_or_else(String::new, |v| super::format(ctx.units, unit, if unit == Unit::Pct { v / 100.0 } else { v })),
+        values[key]
+            .as_f64()
+            .map_or_else(String::new, |v| super::format(ctx.lang, ctx.units, unit, if unit == Unit::Pct { v / 100.0 } else { v })),
     ));
 }
 
@@ -790,14 +786,9 @@ fn result_table(ctx: &Ctx, form: &mut Form, key: &str, columns: &[&str], rows: V
 
 fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
     let mm = |v: &Value, digits: usize| {
-        v.as_f64().map_or("—".to_owned(), |v| format!("{:.*} {}", digits, ctx.units.show(v), ctx.units.suffix()))
+        v.as_f64().map_or("—".to_owned(), |v| format!("{} {}", ctx.lang.number(ctx.units.show(v), digits), ctx.units.suffix()))
     };
-    let angle = |v: &Value, digits: usize| {
-        v.as_f64().map_or("—".to_owned(), |v| {
-            let v = if v.abs() < 1e-9 { 0.0 } else { v };
-            format!("{v:.digits$}°")
-        })
-    };
+    let angle = |v: &Value, digits: usize| v.as_f64().map_or("—".to_owned(), |v| format!("{}°", ctx.lang.number(v, digits)));
     let metric = |key: &str, value: String| vec![ctx.t(key), value];
     let rows = match study {
         Study::LongJohn => vec![
@@ -832,7 +823,7 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
                 Some("solved") => mm(&v["ideal_loop_length_mm"], 2),
                 Some("misaligned") => ctx.app.lang().f(
                     "special.tandem.misaligned",
-                    &[("value", &format!("{:.2}", v["chainline_offset_mm"].as_f64().unwrap_or_default().abs()))],
+                    &[("value", &ctx.lang.number(v["chainline_offset_mm"].as_f64().unwrap_or_default().abs(), 2))],
                 ),
                 _ => ctx.t("special.tandem.overlap"),
             };
@@ -840,7 +831,7 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
                 metric("tandem.wheelbase", mm(&result["ground"]["wheelbase_mm"], 2)),
                 metric("tandem.timing", circuit(&result["timing"])),
                 metric("tandem.drive", circuit(&result["final_drive"])),
-                metric("tandem.ratio", result["timing"]["speed_ratio"].as_f64().map_or("—".to_owned(), |v| format!("{v:.2}"))),
+                metric("tandem.ratio", result["timing"]["speed_ratio"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2))),
             ]
         }
         Study::Power => {
@@ -854,8 +845,8 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
             for pair in mounting["pairs"].as_array().into_iter().flatten() {
                 let index = pair["index"].to_string();
                 let label = lang.f("special.power.point", &[("index", &index)]);
-                let radial = pair["radial_offset_mm"].as_f64().map_or("—".to_owned(), |v| format!("{v:.2}"));
-                let axial = pair["axial_offset_mm"].as_f64().map_or("—".to_owned(), |v| format!("{v:.2}"));
+                let radial = pair["radial_offset_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
+                let axial = pair["axial_offset_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
                 rows.push(vec![label, lang.f("special.power.pointOffsets", &[("radial", &radial), ("axial", &axial)])]);
             }
             for (part, checks) in result["clearance"].as_object().into_iter().flatten() {
@@ -864,8 +855,8 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
                     let target = ctx.t(&format!("special.power.{target}"));
                     let label = lang.f("special.pair", &[("first", &part), ("second", &target)]);
                     let state = ctx.t(&format!("special.power.{}", row["status"].as_str().unwrap_or_default()));
-                    let lower = row["lower_mm"].as_f64().map_or("—".to_owned(), |v| format!("{v:.2}"));
-                    let upper = row["upper_mm"].as_f64().map_or("—".to_owned(), |v| format!("{v:.2}"));
+                    let lower = row["lower_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
+                    let upper = row["upper_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
                     rows.push(vec![label, lang.f("special.power.bounds", &[("state", &state), ("lower", &lower), ("upper", &upper)])]);
                 }
             }

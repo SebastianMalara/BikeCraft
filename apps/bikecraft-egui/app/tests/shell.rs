@@ -379,6 +379,9 @@ fn metal_starter_cards_follow_all_six_languages() {
         assert_eq!(label, expected);
         assert_eq!(help, lang.t("metalStarter.aluminium_gravelHelp"));
         assert_eq!(cards.iter().filter(|card| card.0.starts_with("metal_")).count(), 18);
+        app(&mut h).new_from_starter("metal_aluminium_gravel_m");
+        assert_eq!(app(&mut h).doc_name(), expected);
+        assert!(app(&mut h).toasts.last().unwrap().text.ends_with(expected));
     }
 }
 

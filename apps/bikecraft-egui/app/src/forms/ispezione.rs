@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use super::ciclista::{button, cached, context, table};
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
-use crate::settings::Units;
 
 /// Readings in report order, with their unit and default tolerance.
 const READINGS: [(&str, Unit, f64); 8] = [
@@ -48,17 +47,16 @@ fn next_id(records: &[Value]) -> String {
 }
 
 /// A value in the display unit with one more decimal than the panels, trimmed.
-fn number(units: Units, unit: Unit, v: f64) -> String {
-    let (v, decimals) = if unit == Unit::Mm { (units.show(v), units.decimals() + 1) } else { (v, 2) };
-    let s = format!("{v:.decimals$}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
+fn number(ctx: &Ctx, unit: Unit, v: f64) -> String {
+    let (v, decimals) = if unit == Unit::Mm { (ctx.units.show(v), ctx.units.decimals() + 1) } else { (v, 2) };
+    ctx.lang.number(v, decimals)
 }
 
 fn shown(ctx: &Ctx, unit: Unit, v: Option<f64>, signed: bool) -> String {
     let Some(v) = v else { return "—".into() };
     let sign = if signed && v > 0. { "+" } else { "" };
     let suffix = if unit == Unit::Deg { "°".to_string() } else { format!(" {}", ctx.units.suffix()) };
-    format!("{sign}{}{suffix}", number(ctx.units, unit, v))
+    format!("{sign}{}{suffix}", number(ctx, unit, v))
 }
 
 fn reading<'a>(record: Option<&'a Value>, id: &str) -> Option<&'a Value> {
@@ -134,7 +132,7 @@ pub fn build(ctx: &Ctx) -> Form {
         // An earlier revision's design value for a reading it lacks is unknown.
         let open = !earlier || stored.is_some();
         let value = |key: &str, fallback: Option<f64>| {
-            stored.and_then(|r| r[key].as_f64()).or(fallback).map_or_else(String::new, |v| number(ctx.units, unit, v))
+            stored.and_then(|r| r[key].as_f64()).or(fallback).map_or_else(String::new, |v| number(ctx, unit, v))
         };
         let num = |key: String, label: String, v: String| Field::new(key, label, Kind::Number { unit, min: None, max: None }, v);
         let label = ctx.t(&format!("inspection.reading.{id}"));

@@ -664,10 +664,11 @@ pub fn pick_photo_point(app: &mut BikeCraftApp, pixel: [f64; 2]) {
         return;
     }
     stash(app);
+    let lang = app.lang();
     let (point, next) = if sel(app, "pick_point", "A") == "A" { ("a", "B") } else { ("b", "A") };
     if let Some(panel) = app.panel_mut() {
         for (axis, number) in ["x", "y"].into_iter().zip(pixel) {
-            panel.sel.insert(format!("t:{point}{axis}"), format!("{number:.2}"));
+            panel.sel.insert(format!("t:{point}{axis}"), lang.number(number, 2));
         }
         panel.sel.insert("pick_point".into(), next.into());
     }

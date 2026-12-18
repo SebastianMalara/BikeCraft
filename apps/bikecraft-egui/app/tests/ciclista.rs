@@ -250,7 +250,7 @@ fn body_guide_tracks_prefill_edits_and_saved_sources() {
     assert_eq!(readings(&app).matches("ANSUR II").count(), 4);
     set(&mut app, "inseam_mm", "821");
     let edited = readings(&app);
-    assert!(edited.contains("821.0 mm") && edited.contains("Measured"));
+    assert!(edited.contains("821 mm") && edited.contains("Measured"));
     assert_eq!(edited.matches("ANSUR II").count(), 3);
     assert!(app.apply_panel());
     app.close_panel();
@@ -299,7 +299,7 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     );
     set(&mut app, "lateral_offset_mm", "-4");
     set(&mut app, "cleat_stack_mm", "9");
-    assert!(summary(&app).contains("9.0 mm"));
+    assert!(summary(&app).contains("9 mm"));
     assert!(app.apply_panel());
 
     app.form_select("side", "right".into());
@@ -317,8 +317,8 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     assert_eq!(app.form().unwrap().field("shoe_guide").unwrap().label, Lang::En.t("riderGuide.platform"));
     assert!(matches!(app.form().unwrap().field("cleat_stack_mm").unwrap().kind, Kind::Hidden));
     let preview = summary(&app);
-    assert!(preview.contains("175.0 mm") && preview.contains("95.0 mm"), "{preview}");
-    assert!(!preview.contains("Cleat") && preview.contains("243.0 mm"), "{preview}");
+    assert!(preview.contains("175 mm") && preview.contains("95 mm"), "{preview}");
+    assert!(!preview.contains("Cleat") && preview.contains("243 mm"), "{preview}");
     assert!(app.apply_panel());
     // Both feet edited inside one panel opening coalesce into one history step.
     assert_eq!(app.doc().history.steps().len(), 2);
@@ -328,7 +328,7 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     assert_eq!(lateral("left") - lateral("right"), 243.);
     assert_eq!(summary(&app), preview);
     set(&mut app, "lateral_offset_mm", "-");
-    assert!(!summary(&app).contains("243.0 mm"));
+    assert!(!summary(&app).contains("243 mm"));
     set(&mut app, "mounting", "none");
     assert_eq!(app.form().unwrap().diagram, None);
     assert!(matches!(app.form().unwrap().field("shoe_guide").unwrap().kind, Kind::Info));
@@ -446,15 +446,15 @@ fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
     set(&mut app, "fore_aft_reference", "heel");
     forms::ciclista::on_shoe_reference_change(&mut app, &form, "toe", "heel");
     let dist_i = form.fields.iter().position(|f| f.key == "fore_aft_mm").unwrap();
-    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175");
     assert!(app.form().unwrap().field("fore_aft_mm").unwrap().label.contains(Lang::En.t("drive.heel")));
     let hint = app.form().unwrap().field("shoe_guide").unwrap().hint.clone().unwrap();
-    assert!(hint.contains("95.0 mm") && hint.contains("175.0 mm"), "{hint}");
+    assert!(hint.contains("95 mm") && hint.contains("175 mm"), "{hint}");
 
     // Switching side with unsaved edits is blocked without losing the draft.
     app.form_select("side", "right".into());
     assert_eq!(app.panel().unwrap().sel.get("side").map(String::as_str), None);
-    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175");
     assert_eq!(app.panel().unwrap().error.as_deref(), Some(Lang::En.t("diagram.shoes.pending_side")));
 
     // Switching mounting clipless -> platform -> none -> clipless preserves typed values.
@@ -466,7 +466,7 @@ fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
     set(&mut app, "mounting", "clipless");
     let stack_i = app.form().unwrap().fields.iter().position(|f| f.key == "cleat_stack_mm").unwrap();
     assert_eq!(app.panel().unwrap().draft[stack_i], "11");
-    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175");
 
     // Validation error does not mutate document or add a step.
     set(&mut app, "fore_aft_mm", "290");
@@ -486,7 +486,7 @@ fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
     let form = app.form().unwrap();
     set(&mut app, "fore_aft_reference", "toe");
     forms::ciclista::on_shoe_reference_change(&mut app, &form, "heel", "toe");
-    assert_eq!(app.panel().unwrap().draft[dist_i], "175.0");
+    assert_eq!(app.panel().unwrap().draft[dist_i], "175");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_reference"], "toe");
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_mm"], 175.0);
@@ -796,7 +796,7 @@ fn posture_gap_readout_matches_highlighted_contact_and_caption() {
         let form = a.form().unwrap();
         let gap = form.field("pose_gap").unwrap();
         assert_eq!(gap.label, lang.t("diagram.posture.gap_row_both"));
-        assert_eq!(gap.value, "0.0 mm");
+        assert_eq!(gap.value, "0 mm");
     }
     h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("diagram", "posture")).with('T')));
     h.run();
@@ -818,8 +818,8 @@ fn posture_gap_readout_matches_highlighted_contact_and_caption() {
     {
         let a = h.state().as_ref().unwrap();
         let (right_gap, _left_gap, arm_gap) = table_gaps(a);
-        assert_ne!(right_gap, "0.0 mm");
-        assert_ne!(arm_gap, "0.0 mm");
+        assert_ne!(right_gap, "0 mm");
+        assert_ne!(arm_gap, "0 mm");
         assert_ne!(right_gap, arm_gap, "must exercise unequal knee vs elbow gaps");
         let form = a.form().unwrap();
         let gap = form.field("pose_gap").unwrap();
@@ -844,7 +844,7 @@ fn posture_gap_readout_matches_highlighted_contact_and_caption() {
     {
         let a = h.state().as_ref().unwrap();
         let (right_gap, _left_gap, arm_gap) = table_gaps(a);
-        assert_ne!(arm_gap, "0.0 mm");
+        assert_ne!(arm_gap, "0 mm");
         assert_ne!(arm_gap, right_gap, "must exercise unequal elbow > knee gaps");
         let form = a.form().unwrap();
         let gap = form.field("pose_gap").unwrap();

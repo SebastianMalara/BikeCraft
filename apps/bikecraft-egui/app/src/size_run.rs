@@ -78,18 +78,19 @@ fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value) -> bool {
     changed
 }
 
-fn measure(n: &mut f64) -> egui::DragValue<'_> {
+fn measure(l: Lang, n: &mut f64) -> egui::DragValue<'_> {
     egui::DragValue::new(n)
         .speed(0.5)
+        .custom_formatter(move |v, digits| l.number(v, *digits.end()))
         .custom_parser(|s| crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-")))
 }
 
-fn input(ui: &mut Ui, label: &str, v: &mut Value, default: f64) {
+fn input(ui: &mut Ui, l: Lang, label: &str, v: &mut Value, default: f64) {
     let mut on = v.is_number();
     let id = ui.checkbox(&mut on, label).id;
     if on {
         let mut n = v.as_f64().unwrap_or(default);
-        if ui.add(measure(&mut n)).labelled_by(id).changed() || v.is_null() {
+        if ui.add(measure(l, &mut n)).labelled_by(id).changed() || v.is_null() {
             *v = json!(n);
         }
     } else {
@@ -162,7 +163,7 @@ impl Editor {
                 let mut changed = false;
                 for (n, title) in vals.iter_mut().zip(["Stack", "Reach", l.t("run.seat")]) {
                     let id = ui.label(title).id;
-                    if ui.add(measure(n)).labelled_by(id).changed() {
+                    if ui.add(measure(l, n)).labelled_by(id).changed() {
                         changed = true;
                     }
                 }
@@ -173,8 +174,8 @@ impl Editor {
         });
         ui.collapsing(l.t("run.angleLimits"), |ui| {
             ui.horizontal_wrapped(|ui| {
-                input(ui, l.t("run.ha"), &mut r["head_angle_limit"], 0.);
-                input(ui, l.t("run.sa"), &mut r["seat_angle_limit"], 0.);
+                input(ui, l, l.t("run.ha"), &mut r["head_angle_limit"], 0.);
+                input(ui, l, l.t("run.sa"), &mut r["seat_angle_limit"], 0.);
             });
         });
         ui.collapsing(l.t("run.targets"), |ui| {
@@ -182,7 +183,7 @@ impl Editor {
                 for (k, name, initial) in
                     [("height", "run.height", 1756.), ("height_step", "run.interval", 50.), ("clearance", "run.room", 50.)]
                 {
-                    input(ui, l.t(name), &mut r[k], initial);
+                    input(ui, l, l.t(name), &mut r[k], initial);
                 }
             });
             ui.horizontal_wrapped(|ui| {
@@ -285,7 +286,7 @@ impl Editor {
             ui.checkbox(&mut self.ground, l.t("run.ground"));
             ui.weak(l.t("run.compare"));
         });
-        overlay(ui, rows, focus, self.ground, self.all);
+        overlay(ui, l, rows, focus, self.ground, self.all);
         let wide = ui.available_width() > 595.;
         egui::Grid::new("sizes").spacing(vec2(9., 3.)).show(ui, |ui| {
             ui.label("mm");
@@ -324,12 +325,12 @@ impl Editor {
                     size.scroll_to_me(None);
                 }
                 for key in ["stack", "reach"] {
-                    ui.label(mm(&row["solved"][key]));
+                    ui.label(mm(l, &row["solved"][key]));
                 }
-                ui.label(mm(&row["rider"]["room"]));
+                ui.label(mm(l, &row["rider"]["room"]));
                 if wide {
                     for k in ["seat_length", "head_length", "standover"] {
-                        ui.label(mm(&row["solved"][k]));
+                        ui.label(mm(l, &row["solved"][k]));
                     }
                 }
                 let status = if self.invalid_label && id == self.edited_label {
@@ -382,7 +383,7 @@ impl Editor {
                 ui.label(l.t("run.repeat"));
             }
             if row["rider"]["height"].is_number() {
-                ui.label(format!("{} {} mm", l.t("run.height"), mm(&row["rider"]["height"])));
+                ui.label(format!("{} {} mm", l.t("run.height"), mm(l, &row["rider"]["height"])));
             }
         });
         if row["stale"] == true {
@@ -402,8 +403,8 @@ impl Editor {
         ui.horizontal_wrapped(|ui| {
             for (k, name) in [("stack", "Stack"), ("reach", "Reach"), ("seat_length", l.t("run.seat"))] {
                 let delta = if focus == 0 { rows[1]["delta"][k].as_f64().map(|n| -n) } else { row["delta"][k].as_f64() };
-                let delta = delta.map_or_else(String::new, |n| format!(" (Δ {n:+.1})"));
-                ui.label(format!("{name} {} → {}{delta}", mm(&row["targets"][k]), mm(&row["solved"][k])));
+                let delta = delta.map_or_else(String::new, |n| format!(" (Δ {})", l.signed_number(n, 1)));
+                ui.label(format!("{name} {} → {}{delta}", mm(l, &row["targets"][k]), mm(l, &row["solved"][k])));
             }
         });
         let toe = &row["toe"];
@@ -429,7 +430,7 @@ impl Editor {
             ui.label(l.t("run.range"));
         }
         if row["rider"]["status"] == "shortfall" {
-            ui.label(format!("{} {} mm", l.t("run.short"), mm(&row["rider"]["shortfall"])));
+            ui.label(format!("{} {} mm", l.t("run.short"), mm(l, &row["rider"]["shortfall"])));
         }
         ui.push_id(self.inspect, |ui| {
             if inspect {
@@ -458,15 +459,15 @@ impl Editor {
                         let unit = if field == "top_tube_angle" { "°" } else { "" };
                         let change = match row["angle_change"][field].as_f64() {
                             Some(n) if n.abs() < 0.05 => " (Δ 0.0°)".into(),
-                            Some(n) => format!(" (Δ {n:+.1}°)"),
+                            Some(n) => format!(" (Δ {}°)", l.signed_number(n, 1)),
                             None => String::new(),
                         };
-                        ui.label(format!("{name} {}{unit}{change}", mm(&row["solved"][field])));
+                        ui.label(format!("{name} {}{unit}{change}", mm(l, &row["solved"][field])));
                     }
                 });
                 if toe["step_deg"].is_number() {
                     ui.label(l.t("run.tireOnly"));
-                    ui.label(format!("{} · ±60° / 15° · {}°", l.t("cmd.steering"), mm(&toe["crank_phase_deg"])));
+                    ui.label(format!("{} · ±60° / 15° · {}°", l.t("cmd.steering"), mm(l, &toe["crank_phase_deg"])));
                 }
                 if self.inspect != 0 {
                     ui.horizontal_wrapped(|ui| {
@@ -502,7 +503,7 @@ impl Editor {
                                 row["origins"][key] == "manual"
                             };
                             let was = cell[key].is_number();
-                            ui.horizontal(|ui| input(ui, name, &mut cell[key], initial));
+                            ui.horizontal(|ui| input(ui, l, name, &mut cell[key], initial));
                             if cell[key].is_number() {
                                 if let Some(keys) = cell.get_mut("reset").and_then(Value::as_array_mut) {
                                     keys.retain(|k| k != key);
@@ -527,9 +528,9 @@ impl Editor {
                             } else {
                                 "run.current"
                             }),
-                            mm(&row[key]["stack"]),
-                            mm(&row[key]["reach"]),
-                            mm(&row[key]["seat_length"])
+                            mm(l, &row[key]["stack"]),
+                            mm(l, &row[key]["reach"]),
+                            mm(l, &row[key]["seat_length"])
                         ));
                     }
                 }
@@ -537,19 +538,19 @@ impl Editor {
                     for (k, n) in [("inseam", 800.), ("arm", 620.), ("torso", 560.), ("foot", 260.)] {
                         let label = l.t(&format!("riderProfile.field.{k}_mm"));
                         let shown = if row["rider"]["origins"][k] == "ansur2" {
-                            format!("{label} · ANSUR II {}", mm(&row["rider"][k]))
+                            format!("{label} · ANSUR II {}", mm(l, &row["rider"][k]))
                         } else {
                             label.to_owned()
                         };
-                        input(ui, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
+                        input(ui, l, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
                     for (k, key, sign) in [("lower", "run.lower", -1.), ("upper", "run.upper", 1.)] {
                         let halfway = row["rider"]["height"].as_f64().unwrap_or(1700.) + sign * half_step;
-                        input(ui, l.t(key), &mut cell[k], halfway);
+                        input(ui, l, l.t(key), &mut cell[k], halfway);
                         if row["rider"][k].is_object() {
-                            ui.label(format!("{} {} mm", l.t("run.room"), mm(&row["rider"][k]["room"])));
+                            ui.label(format!("{} {} mm", l.t("run.room"), mm(l, &row["rider"][k]["room"])));
                         }
                     }
                 });
@@ -570,11 +571,11 @@ fn reset_field(cell: &mut Value, key: &str) {
     }
 }
 
-fn mm(value: &Value) -> String {
-    value.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}"))
+fn mm(l: Lang, value: &Value) -> String {
+    value.as_f64().map_or_else(|| "—".into(), |v| l.number(v, 1))
 }
 
-fn overlay(ui: &mut Ui, rows: &[Value], focus: usize, ground: bool, all: bool) {
+fn overlay(ui: &mut Ui, l: Lang, rows: &[Value], focus: usize, ground: bool, all: bool) {
     let t = theme::tokens(ui.ctx());
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 145.), egui::Sense::hover());
     let scale = (rect.width() / 1360.).min(rect.height() / 930.);
@@ -615,7 +616,7 @@ fn overlay(ui: &mut Ui, rows: &[Value], focus: usize, ground: bool, all: bool) {
                 painter.text(
                     p - vec2(4., 6.),
                     Align2::RIGHT_BOTTOM,
-                    format!("{} mm", mm(&row["solved"]["standover"])),
+                    format!("{} mm", mm(l, &row["solved"]["standover"])),
                     theme::font_semibold(12.),
                     ink,
                 );

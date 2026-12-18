@@ -122,14 +122,14 @@ impl Wizard {
     }
 
     /// Fill the fields from a loaded rider profile (the core's rider object).
-    pub fn load_profile(&mut self, name: String, rider: Value, units: Units) {
+    pub fn load_profile(&mut self, name: String, rider: Value, units: Units, lang: Lang) {
         let body = &rider["body_measurements"];
         for (i, (key, _, _)) in BODY.iter().enumerate() {
-            self.body[i] = body[key].as_f64().map(|mm| typed(units, mm)).unwrap_or_default();
+            self.body[i] = body[key].as_f64().map(|mm| typed(lang, units, mm)).unwrap_or_default();
         }
         self.more = (2..BODY.len()).any(|i| !self.body[i].is_empty());
         self.loaded = self.body.clone();
-        self.assisted = assisted::load(body, units);
+        self.assisted = assisted::load(body, units, lang);
         self.profile = Some((name, rider));
         self.size = None;
         self.error = None;
@@ -151,11 +151,11 @@ impl Wizard {
     }
 }
 
-/// A measurement as the field shows it: whole millimetres, or inches to 0.1.
-fn typed(units: Units, mm: f64) -> String {
+/// A measurement as the field shows it: whole millimetres or inches to a hundredth.
+fn typed(lang: Lang, units: Units, mm: f64) -> String {
     match units {
-        Units::Millimetres => format!("{mm:.0}"),
-        Units::Inches => format!("{:.1}", units.show(mm)),
+        Units::Millimetres => lang.number(mm, 0),
+        Units::Inches => lang.number(units.show(mm), 2),
     }
 }
 
@@ -167,7 +167,7 @@ pub fn document(app: &BikeCraftApp, w: &Wizard) -> Result<Value, String> {
         return Err(lang.t("startWizard.invalid").into());
     }
     let guide = w.guide(app.engine.resources(), units);
-    let mut doc = app.engine.new_project(&w.starter_id(guide.as_ref()), lang.code())?;
+    let mut doc = app.starter_document(&w.starter_id(guide.as_ref()))?;
     if w.frame_id() != "diamond" {
         doc = app.engine.operation(
             "project.special_frame.apply",
@@ -500,7 +500,7 @@ fn summary(ui: &mut Ui, t: &Tokens, lang: Lang, units: Units, resources: &Resour
     ui.label(RichText::new(format!("{name} · {frame}")).size(size::FONT_BODY).color(t.text));
     if let Ok(doc) = projects::new(&id, None, resources) {
         let g = &doc["geometry"];
-        let mm = |v: Option<f64>| v.map_or("—".to_owned(), |v| format!("{} {}", units.format(v), units.suffix()));
+        let mm = |v: Option<f64>| v.map_or("—".to_owned(), |v| format!("{} {}", units.format(v, lang), units.suffix()));
         egui::Grid::new("bike-wizard-dims").num_columns(2).spacing(vec2(12.0, 2.0)).show(ui, |ui| {
             for (key, value) in [
                 ("stack", g["stack"].as_f64()),
@@ -519,14 +519,14 @@ fn summary(ui: &mut Ui, t: &Tokens, lang: Lang, units: Units, resources: &Resour
     match guide {
         None => note(ui, t, lang.t("startWizard.guide.none")),
         Some(g) => {
-            let room = length(units, g.clearance_mm[g.suggested].max(0.0));
+            let room = length(lang, units, g.clearance_mm[g.suggested].max(0.0));
             ui.label(
                 RichText::new(lang.f("startWizard.guide.suggest", &[("size", SIZES[g.suggested]), ("clearance", &room)]))
                     .size(size::FONT_BODY)
                     .color(t.text),
             );
             if g.estimated {
-                note(ui, t, &lang.f("startWizard.guide.estimated", &[("inseam", &length(units, g.inseam_mm))]));
+                note(ui, t, &lang.f("startWizard.guide.estimated", &[("inseam", &length(lang, units, g.inseam_mm))]));
             }
             match g.fit {
                 Fit::BelowSmallest => note(ui, t, lang.t("startWizard.guide.small")),

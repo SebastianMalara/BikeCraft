@@ -27,7 +27,29 @@ fn no_apply(_: &Draft) -> Outcome {
 /// the plan's id in words.
 pub fn body_label(lang: Lang, id: &str) -> String {
     let base = id.split('#').next().unwrap_or(id);
-    let label = crate::workspace::part_label(lang, base);
+    let label = match base {
+        "rear_chain_drive" => lang.t("shop.memberLabels.chainstay_drive").to_owned(),
+        "rear_chain_left" => lang.t("shop.memberLabels.chainstay_left").to_owned(),
+        "rear_seat_drive" => lang.t("shop.memberLabels.seatstay_drive").to_owned(),
+        "rear_seat_left" => lang.t("shop.memberLabels.seatstay_left").to_owned(),
+        "rear_dropout_drive" => lang.t("rear.part.dropout_drive").to_owned(),
+        "rear_dropout_left" => lang.t("rear.part.dropout_left").to_owned(),
+        _ => {
+            let (part, segment) = match base.rsplit_once('_') {
+                Some((part @ ("front_end_handlebar_left" | "front_end_handlebar_right"), number)) if number.parse::<u32>().is_ok() => {
+                    (part, Some(number))
+                }
+                _ => (base, None),
+            };
+            let key = format!("m3d.body.{part}");
+            if lang.has(&key) {
+                let name = lang.t(&key);
+                segment.map_or_else(|| name.to_owned(), |number| format!("{name} · {number}"))
+            } else {
+                crate::workspace::part_label(lang, base)
+            }
+        }
+    };
     let mut c = label.chars();
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
@@ -105,10 +127,6 @@ fn model_or_note(c: &Ctx, form: &mut Form) -> Option<std::sync::Arc<Model>> {
     }
 }
 
-fn mm(v: f32) -> String {
-    format!("{v:.1}")
-}
-
 // ----- View (orbit) --------------------------------------------------------------------------
 
 fn build_view(c: &Ctx) -> Form {
@@ -125,7 +143,7 @@ fn build_view(c: &Ctx) -> Form {
     let body = c.sel("body", "");
     form.push(c.choice("body", "m3d_body", bodies, &body).behaviour(Behaviour::Selector));
     if let Some(b) = m.bodies.iter().find(|b| b.id == body) {
-        let size = [0, 1, 2].map(|i| mm(b.max[i] - b.min[i]));
+        let size = [0, 1, 2].map(|i| c.lang.number(f64::from(b.max[i] - b.min[i]), 1));
         form.info("size", &c.t("m3d_size"), format!("{} × {} × {} mm", size[0], size[1], size[2]));
         form.push(c.check("visible", "m3d_visible", !st.hidden.contains(&b.id)).behaviour(Behaviour::Instant));
         form.push(Field::new("frame_body", c.t("m3d_frame_body"), Kind::Button, ""));
@@ -197,8 +215,10 @@ fn build_section(c: &Ctx) -> Form {
     form.push(c.choice("axis", "cadPreview.section.axis", axes, &s.axis.to_string()).behaviour(Behaviour::Instant).enabled(s.on));
     let (lo, hi) = (m.first[s.axis], m.last[s.axis]);
     let mut pos = c.num("position", "cadPreview.section.position", Unit::Mm, Some(f64::from(s.position))).enabled(s.on && lo < hi);
-    pos =
-        pos.hint(c.lang.f("m3d_position_range", &[("min", &c.units.format(lo)), ("max", &c.units.format(hi)), ("unit", c.units.suffix())]));
+    pos = pos.hint(c.lang.f(
+        "m3d_position_range",
+        &[("min", &c.units.format(lo, c.lang)), ("max", &c.units.format(hi, c.lang)), ("unit", c.units.suffix())],
+    ));
     form.push(pos);
     form.push(c.check("reversed", "cadPreview.section.reverse", s.reversed).behaviour(Behaviour::Instant).enabled(s.on));
     form.notes.push(c.t("m3d_position_hint"));
@@ -274,7 +294,7 @@ fn build_measure(c: &Ctx) -> Form {
     let (a, b) = st.measure.points(&m);
     // Studio writes the coordinates and deltas as sentences; here a table in the
     // panel's width (the same numbers, two decimals), then Studio's distance line.
-    let n = |v: f64| format!("{v:.2}");
+    let n = |v: f64| c.lang.number(v, 2);
     let mut rows = Vec::new();
     for (p, key) in [(a, "cadPreview.measure.a"), (b, "cadPreview.measure.b")] {
         if let Some(p) = p {

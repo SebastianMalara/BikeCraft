@@ -228,7 +228,7 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     let row = format!(
         "{} {} {}",
         bikecraft_egui::workspace::part_label(lang, &part.id),
-        units.format(part.length.expect("tube length")),
+        units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );
     for round in 0..2 {
@@ -258,7 +258,7 @@ fn clicking_an_open_stays_row_keeps_its_highlight() {
     let row = format!(
         "{} {} {}",
         bikecraft_egui::workspace::part_label(lang, &part.id),
-        units.format(part.length.expect("stay length")),
+        units.format(part.length.expect("stay length"), lang),
         units.suffix()
     );
     app(&mut h).open_command("chainstays");
@@ -295,7 +295,7 @@ fn tree_groups_collapse_and_expand_per_tab() {
     let row = format!(
         "{} {} {}",
         bikecraft_egui::workspace::part_label(lang, &part.id),
-        units.format(part.length.expect("tube length")),
+        units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );
     let (tubes, dimensions) = (lang.t("tubes").to_string(), lang.t("dimensions").to_string());

@@ -117,12 +117,12 @@ fn parameters(c: &Ctx, f: &mut Form, prefix: &str, method: &str, values: &Map<St
         // so a limit shown in inches is never one the core rejects.
         let fine = FINE.contains(&key).then_some(if units == crate::settings::Units::Millimetres { 2 } else { 4 });
         if let Some(decimals) = fine {
-            field.value = v.map_or_else(String::new, |v| format!("{:.*}", decimals, units.show(v)));
+            field.value = v.map_or_else(String::new, |v| c.lang.number(units.show(v), decimals));
         }
         let from = values.get(key).and_then(|v| v["source"].as_str()).unwrap_or("method");
         let bound = |x: f64| match fine {
-            Some(decimals) => format!("{:.*}", decimals, units.show(x)),
-            None => super::format(units, Unit::Plain, units.show(x)),
+            Some(decimals) => c.lang.number(units.show(x), decimals),
+            None => super::format(c.lang, units, Unit::Plain, units.show(x)),
         };
         field = field.hint(format!("{}–{} {} · {}", bound(lo), bound(hi), units.suffix(), c.t(&format!("joints.source.{from}"))));
         f.push(field);
@@ -214,7 +214,7 @@ fn build(c: &Ctx) -> Form {
         }
         if let (Some(method), Some(values)) = (row["method"].as_str(), row["parameters"].as_object()) {
             let geometry = match super::officina::joint_angle(c.app, id) {
-                Ok(Some(angle)) => format!("{} · {angle:.1}°", joint_label(c, id)),
+                Ok(Some(angle)) => format!("{} · {}°", joint_label(c, id), c.lang.number(angle, 1)),
                 other => format!("{} · {}", c.t("joints.missing"), other.err().unwrap_or_else(|| c.t("joints.noCut"))),
             };
             f.heading(&geometry);
@@ -231,7 +231,9 @@ fn build(c: &Ctx) -> Form {
             .into_iter()
             .flatten()
             .map(|(k, v)| match v["value"].as_f64() {
-                Some(n) => format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.units, Unit::Plain, c.units.show(n))),
+                Some(n) => {
+                    format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.lang, c.units, Unit::Plain, c.units.show(n)))
+                }
                 None if k == "socket_cut" => c.t(&format!("joints.socket_cut.{}", v["value"].as_str().unwrap_or_default())),
                 None => v["value"].as_str().unwrap_or_default().replace('_', "-"),
             })

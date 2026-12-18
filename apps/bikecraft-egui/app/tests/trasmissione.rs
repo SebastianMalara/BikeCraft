@@ -416,7 +416,7 @@ fn lab_shows_v16_numbers_and_saves_overrides_as_one_edit() {
     assert_eq!(table.len(), 11);
     for (number, row) in table.iter().enumerate() {
         let expected = report["rows"][number]["target_mm"].as_f64().unwrap();
-        assert_eq!(row[1], format!("{expected:.2}"));
+        assert_eq!(row[1], app.lang().number(expected, 2));
     }
     app.form_instant("view", "overrides");
     set(app, "note", "Measured from the cable datum");
@@ -492,7 +492,7 @@ fn lab_reproduces_the_core_on_every_openable_example() {
         let table = observed_table(app);
         assert_eq!(table.len(), report["rows"].as_array().unwrap().len());
         for (i, row) in table.iter().enumerate() {
-            assert_eq!(row[1], format!("{:.2}", report["rows"][i]["target_mm"].as_f64().unwrap()));
+            assert_eq!(row[1], app.lang().number(report["rows"][i]["target_mm"].as_f64().unwrap(), 2));
         }
         app.close_panel();
         app.close_doc(app.active);
@@ -780,14 +780,15 @@ fn configurator_gain_ratio_follows_the_draft_crank_in_both_tables() {
     let lang = app(&mut h).lang();
     let head = lang.t("driveConfig.col.gain").to_string();
     assert_eq!(h.query_all_by_label(&head).count(), 1, "one Gain column for one ring");
-    assert!(h.query_by_label("3.95").is_some(), "50x25 gain ratio shown");
+    assert!(h.query_by_label(&lang.number(gain, 2)).is_some(), "50x25 gain ratio shown");
     assert!(h.query_by_label(lang.t("driveConfig.scale.gain")).is_some(), "scale choice");
     // The hover help explains the crank effect and credits Sheldon Brown.
     use bikecraft_egui::i18n::Lang;
     assert!(Lang::En.t("driveConfig.gainHelp").ends_with("Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html)"));
     assert!(Lang::En.t("driveConfig.gainHelp").contains("A longer crank lowers the gain ratio"));
     for l in Lang::ALL {
-        assert!(l.t("driveConfig.gainHelp").contains("Sheldon Brown (sheldonbrown.com/gain.html)"), "{l:?}");
+        let help = l.t("driveConfig.gainHelp");
+        assert!(help.contains("Sheldon Brown") && help.contains("sheldonbrown.com/gain.html"), "{l:?}");
     }
     // A longer crank before Apply lowers it, and the table follows the draft.
     let c = configurator(app(&mut h));
@@ -801,7 +802,7 @@ fn configurator_gain_ratio_follows_the_draft_crank_in_both_tables() {
     for _ in 0..3 {
         h.step();
     }
-    let at_175 = format!("{:.2}", 336.0 / 175.0 * 2.0);
+    let at_175 = lang.number(336.0 / 175.0 * 2.0, 2);
     assert!(h.query_by_label(&at_175).is_some(), "table shows the 175 mm draft: {at_175}");
     assert_eq!(app(&mut h).doc().document["drivetrain"]["crank_length_mm"], crank_before, "draft only until Apply");
     // Multi-stage table: two-speed bottom bracket in front, one row per gear.
@@ -814,7 +815,7 @@ fn configurator_gain_ratio_follows_the_draft_crank_in_both_tables() {
     for _ in 0..3 {
         h.step();
     }
-    let shown = format!("{:.2}", 336.0 / 170.0 * top);
+    let shown = lang.number(336.0 / 170.0 * top, 2);
     assert_eq!(h.query_all_by_label(&head).count(), 1, "one Gain column in the gear list");
     assert!(h.query_by_label(&shown).is_some(), "combined two-stage gain {shown}");
 }
@@ -1169,7 +1170,7 @@ fn chainline_view_separates_selection_average_and_signed_offset_in_both_units() 
         let units = a.settings.units;
         for key in ["front_chainline_selected_mm", "rear_chainline_selected_mm", "front_chainline_mean_mm", "rear_chainline_mean_mm"] {
             let value = metrics[key].as_f64().unwrap();
-            assert!(svg.contains(&format!("+{} {}", units.format(value), units.suffix())));
+            assert!(svg.contains(&format!("+{} {}", units.format(value, a.lang()), units.suffix())));
         }
         let negative = metrics["chainline_offset_mm"].as_f64().unwrap() < 0.;
         let offset = &f.field("offset").unwrap().value;

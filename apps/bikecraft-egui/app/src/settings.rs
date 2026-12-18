@@ -53,8 +53,8 @@ impl Units {
             Units::Inches => 2,
         }
     }
-    pub fn format(self, mm: f64) -> String {
-        format!("{:.*}", self.decimals(), self.show(mm))
+    pub fn format(self, mm: f64, lang: Lang) -> String {
+        lang.number(self.show(mm), self.decimals())
     }
 }
 
@@ -626,7 +626,7 @@ mod tests {
         for u in [Units::Millimetres, Units::Inches] {
             assert!((u.parse(u.show(382.0)) - 382.0).abs() < 1e-9);
         }
-        assert_eq!(Units::Inches.format(25.4), "1.00");
+        assert_eq!(Units::Inches.format(25.4, Lang::En), "1");
     }
 
     #[test]

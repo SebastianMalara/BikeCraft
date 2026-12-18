@@ -259,6 +259,21 @@ impl Lang {
         self.lookup_with(key, tables).is_some()
     }
 
+    /// Format a change with a plus sign when its displayed value is positive.
+    pub fn signed_number(self, value: f64, decimals: usize) -> String {
+        let formatted = self.number(value, decimals);
+        if value > 0.0 && value.is_finite() && formatted != "0" {
+            format!("+{formatted}")
+        } else {
+            formatted
+        }
+    }
+
+    /// Format a number for display in this language.
+    pub fn number(self, value: f64, decimals: usize) -> String {
+        bikecraft_presentation::standard_dimensions::number(value, decimals, self.code())
+    }
+
     /// `t(key)` with `{name}` placeholders filled from `values`.
     pub fn f(self, key: &str, values: &[(&str, &str)]) -> String {
         fill(self.t(key), values)

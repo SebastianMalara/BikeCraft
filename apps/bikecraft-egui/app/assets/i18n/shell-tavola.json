@@ -1,4 +1,20 @@
 {
+  "tavola.cockpitDxfIncomplete": {
+    "it": "Per il DXF, aggiungi attacco e manubrio.",
+    "en": "Add the stem and handlebar to export DXF.",
+    "de": "Ergänze Vorbau und Lenker für den DXF-Export.",
+    "es": "Añade la potencia y el manillar para exportar a DXF.",
+    "fr": "Ajoutez la potence et le cintre pour exporter en DXF.",
+    "pt": "Adicione o avanço e o guiador para exportar em DXF."
+  },
+  "tavola.cockpitDxfMissing": {
+    "it": "Per il DXF, monta l’avantreno.",
+    "en": "Mount the front end to export DXF.",
+    "de": "Montiere die Frontpartie für den DXF-Export.",
+    "es": "Monta el tren delantero para exportar a DXF.",
+    "fr": "Montez l’avant du vélo pour exporter en DXF.",
+    "pt": "Monte a dianteira para exportar em DXF."
+  },
   "tavola.active": {
     "it": "Attiva",
     "en": "Active",

@@ -86,7 +86,7 @@ pub(super) fn ctx<'a>(d: &'a Draft) -> Ctx<'a> {
 }
 
 pub(super) fn number_field(c: &Ctx, key: &str, label: &str, unit: Unit, v: Option<f64>) -> Field {
-    Field::new(key, label, Kind::Number { unit, min: None, max: None }, v.map_or(String::new(), |v| format(c.units, unit, v)))
+    Field::new(key, label, Kind::Number { unit, min: None, max: None }, v.map_or(String::new(), |v| format(c.lang, c.units, unit, v)))
 }
 
 /// A typed number in model units: the exact model value when the text is the one
@@ -104,7 +104,7 @@ pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64,
     };
     if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
         let u = crate::forms::unit_text(units, unit);
-        let (a, b) = (format!("{}{u}", format(units, unit, range.0)), format!("{}{u}", format(units, unit, range.1)));
+        let (a, b) = (format!("{}{u}", format(lang, units, unit, range.0)), format!("{}{u}", format(lang, units, unit, range.1)));
         return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
     }
     Ok(v)
@@ -156,7 +156,17 @@ fn tube_catalog(c: &Ctx) -> Form {
         let supplier = c.sel(&format!("{member}.supplier"), &own);
         let mut sup: Vec<(String, String)> = vec![(String::new(), "—".into())];
         sup.push(("mine".into(), c.t("parts.myTubes")));
-        sup.extend(suppliers.iter().map(|s| (s.clone(), s.clone())));
+        sup.extend(suppliers.iter().map(|s| {
+            let label = match s.as_str() {
+                "generic" => c.lang.t("catalog.supplier.generic"),
+                "columbus" => "Columbus",
+                "reynolds" => "Reynolds",
+                "dedacciai" => "Dedacciai",
+                "tange" => "Tange",
+                _ => s.as_str(),
+            };
+            (s.clone(), label.to_owned())
+        }));
         f.push(c.choice(&format!("{member}.supplier"), "catalog.tubeSupplier", sup, &supplier).behaviour(Behaviour::Selector));
         // My tubes (#311): the library's ready tubes, as `mine:<id>`, once My parts is here.
         let mine = (supplier == "mine").then(|| deferred::my_tubes(c));
@@ -166,7 +176,14 @@ fn tube_catalog(c: &Ctx) -> Form {
             tubes
                 .iter()
                 .filter(|t| supplier.is_empty() || t.supplier == supplier || t.code == code)
-                .map(|t| (t.code.clone(), format!("{} · {} · Ø{:.1}", t.code, t.family, t.od)))
+                .map(|t| {
+                    let family = match t.family.as_str() {
+                        "plain" => c.lang.t("catalog.tubeSeries.plain"),
+                        "butted" => c.lang.t("catalog.tubeSeries.butted"),
+                        _ => &t.family,
+                    };
+                    (t.code.clone(), format!("{} · {family} · Ø{}", t.code, c.lang.number(t.od, 1)))
+                })
                 .collect()
         };
         if !code.is_empty() && !codes.iter().any(|(k, _)| *k == code) {
@@ -234,8 +251,12 @@ fn sections(c: &Ctx) -> Form {
     for member in ["top_tube", "down_tube", "chainstay_drive", "seatstay_drive"] {
         let d = &details[member];
         let Some(od) = d["diameters"][0].as_f64() else { continue };
-        let wall = end_wall(d).map_or(String::new(), |w| format!(" × {}", c.units.format(w)));
-        f.info(member, &crate::workspace::part_label(c.lang, member), format!("Ø{}{wall} {}", c.units.format(od), c.units.suffix()));
+        let wall = end_wall(d).map_or(String::new(), |w| format!(" × {}", c.units.format(w, c.lang)));
+        f.info(
+            member,
+            &crate::workspace::part_label(c.lang, member),
+            format!("Ø{}{wall} {}", c.units.format(od, c.lang), c.units.suffix()),
+        );
     }
     f
 }
@@ -444,7 +465,7 @@ fn stay_bends(c: &Ctx, f: &mut Form, stay: &Value, family: &str, side: &str) {
                 let mut field = c.num(&format!("bend:{i}:{key}"), label, unit, value).enabled(!locked).letter(letter);
                 if unit == Unit::Mm && c.units == crate::settings::Units::Inches {
                     if let Some(value) = value {
-                        field.value = format!("{:.3}", c.units.show(value));
+                        field.value = c.lang.number(c.units.show(value), 3);
                     }
                 }
                 f.push(field);
@@ -596,7 +617,7 @@ fn kickstand_fields(c: &Ctx, f: &mut Form, plate: &Value) {
                 None => c.t(&format!("rear.kickstand.target.{id}")),
             };
             // The status text says "mm", so the value stays in millimetres.
-            let mm = row["lower_mm"].as_f64().map_or_else(String::new, |v| format!("{:.1}", (v * 10.0).floor() / 10.0));
+            let mm = row["lower_mm"].as_f64().map_or_else(String::new, |v| c.lang.number((v * 10.0).floor() / 10.0, 1));
             let status = row["status"].as_str().unwrap_or("unevaluated");
             vec![target, c.lang.f(&format!("rear.kickstand.status.{status}"), &[("mm", &mm)])]
         })
@@ -751,7 +772,7 @@ fn apply_rear_triangle(d: &Draft) -> Outcome {
 /// cleared length does the same.
 fn kickstand_edit(plate: &mut Value, key: &str, value: &Value, length_edited: bool) {
     let value = match value.as_str() {
-        Some(text) => text.parse::<f64>().map_or(Value::Null, Value::from),
+        Some(text) => text.replace(',', ".").parse::<f64>().map_or(Value::Null, Value::from),
         None => value.clone(),
     };
     let Some(plate) = plate.as_object_mut() else { return };
@@ -1184,7 +1205,7 @@ fn material_report(c: &Ctx, resolved: &Value) -> Option<String> {
         "tube.authored.materialReport",
         &[
             ("material", &c.t(&format!("tube.authored.material.{material}"))),
-            ("density", &format!("{density:.2}")),
+            ("density", &c.lang.number(density, 2)),
             ("mass", &format!("{mass:.0} g")),
         ],
     ))
@@ -1490,12 +1511,12 @@ fn add_station(app: &mut BikeCraftApp) {
     let key = format!("n{n}");
     let mut extra = vec![(format!("{key}.shape"), left.2.clone()), ("uniform".into(), "false".into())];
     let pos_unit = if p.nodes { Unit::Pct } else { Unit::Mm };
-    extra.push((format!("{key}.pos"), format(units, pos_unit, middle)));
+    extra.push((format!("{key}.pos"), format(app.lang(), units, pos_unit, middle)));
     let same = stored_kind(&left.2) == stored_kind(&right.2);
     for k in ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"] {
         let (a, b) = (parse(units, Unit::Mm, &left.1[k]), parse(units, Unit::Mm, &right.1[k]));
         let v = match (a, b) {
-            (Some(a), Some(b)) if same => format(units, Unit::Mm, (a + b) / 2.0),
+            (Some(a), Some(b)) if same => format(app.lang(), units, Unit::Mm, (a + b) / 2.0),
             _ => left.1[k].clone(),
         };
         extra.push((format!("{key}.{k}"), v));
@@ -1555,9 +1576,9 @@ fn add_bend(app: &mut BikeCraftApp) {
     let key = format!("nb{n}");
     let offset = if p.bends.len() % 2 == 1 { -15.0 } else { 15.0 };
     let extra = vec![
-        (format!("{key}.fraction"), format(units, Unit::Pct, mid)),
-        (format!("{key}.offset_mm"), format(units, Unit::Mm, offset)),
-        (format!("{key}.radius_mm"), format(units, Unit::Mm, 40.0)),
+        (format!("{key}.fraction"), format(app.lang(), units, Unit::Pct, mid)),
+        (format!("{key}.offset_mm"), format(app.lang(), units, Unit::Mm, offset)),
+        (format!("{key}.radius_mm"), format(app.lang(), units, Unit::Mm, 40.0)),
     ];
     let base = p.base.clone();
     restructure(
@@ -1603,7 +1624,7 @@ fn material(c: &Ctx) -> Form {
         let mass = resolved["estimated_mass_g"].as_f64();
         total += mass.unwrap_or(0.0);
         let mat = if current.is_empty() { c.t("tube.authored.materialNone") } else { c.t(&format!("tube.authored.material.{current}")) };
-        let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| format!("{d:.2}"));
+        let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![label, mat, density, mass_text(mass)]);
     }
     // Fitted extra tubes carry their own material (steel, aluminium or titanium).
@@ -1621,7 +1642,7 @@ fn material(c: &Ctx) -> Form {
         let fab = solved.iter().find(|s| s["id"] == id.as_str()).map(|s| s["fabrication"].clone()).unwrap_or(Value::Null);
         let mass = fab["estimated_mass_g"].as_f64();
         total += mass.unwrap_or(0.0);
-        let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| format!("{d:.2}"));
+        let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![id, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
     rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { format!("{total:.0} g") } else { "—".into() }]);
@@ -1770,7 +1791,7 @@ fn lines_view(c: &Ctx, f: &mut Form) {
         let marker = if solved.is_some_and(|s| s["port_status"] == "marker_only") { c.t("cables.guide.marker") } else { String::new() };
         let tube = c.t(&format!("cables.tube.{}", g["tube"].as_str().unwrap_or("")));
         let station = solved.and_then(|s| s["placement"]["station_mm"].as_f64());
-        let distance = format!("{:.1}", g["distance_mm"].as_f64().or(station).unwrap_or(0.0));
+        let distance = c.lang.number(g["distance_mm"].as_f64().or(station).unwrap_or(0.0), 1);
         rows.push(vec![
             item_label(c, &format!("cables.kind.{}", g["kind"].as_str().unwrap_or("guide")), id),
             c.lang.f("cables.guide.row", &[("tube", &tube), ("distance", &distance), ("marker", &marker)]),
@@ -1779,7 +1800,7 @@ fn lines_view(c: &Ctx, f: &mut Form) {
     for r in &routes {
         let id = r["id"].as_str().unwrap_or("");
         let solved = report["routes"].as_array().into_iter().flatten().find(|x| x["id"] == id).cloned().unwrap_or(Value::Null);
-        let n1 = |k: &str| solved[k].as_f64().map_or(String::new(), |v| format!("{v:.1}"));
+        let n1 = |k: &str| solved[k].as_f64().map_or(String::new(), |v| c.lang.number(v, 1));
         let points: Vec<String> = solved["sharp_waypoints"].as_array().into_iter().flatten().map(|v| v.to_string()).collect();
         let status = match solved["status"].as_str() {
             Some("feasible") => c.lang.f("cables.route.length", &[("length", &n1("length_mm"))]),
@@ -2361,7 +2382,8 @@ fn boss_view(c: &Ctx, f: &mut Form) {
         }
     };
     let xyz = |v: &Value| {
-        v.as_array().map_or(String::new(), |a| a.iter().map(|x| format!("{:.2}", x.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(", "))
+        v.as_array()
+            .map_or(String::new(), |a| a.iter().map(|x| c.lang.number(x.as_f64().unwrap_or(0.0), 2)).collect::<Vec<_>>().join(" · "))
     };
     let mut rows = Vec::new();
     let selected = last["mount"].as_str().unwrap_or("");
@@ -2374,7 +2396,7 @@ fn boss_view(c: &Ctx, f: &mut Form) {
         }
         for pair in pairs {
             let bounds = match (pair["lower_mm"].as_f64(), pair["upper_mm"].as_f64()) {
-                (Some(a), Some(b)) => format!("{a:.2} – {b:.2}"),
+                (Some(a), Some(b)) => format!("{} – {}", c.lang.number(a, 2), c.lang.number(b, 2)),
                 _ => String::new(),
             };
             rows.push(vec![
@@ -2490,7 +2512,7 @@ fn steering_view(c: &Ctx, f: &mut Form) {
         for (i, p) in list(r, "waypoints").iter().enumerate() {
             let index = (i + 1).to_string();
             if let Some(a) = p.as_array() {
-                let xyz = a.iter().map(|v| format!("{:.1}", v.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(", ");
+                let xyz = a.iter().map(|v| c.lang.number(v.as_f64().unwrap_or(0.0), 1)).collect::<Vec<_>>().join(" · ");
                 let moving = last["moving_waypoints"][id].as_array().is_some_and(|m| m.iter().any(|v| v.as_u64() == Some(i as u64 + 1)));
                 f.push(Field::new(
                     format!("mv:{id}:{index}"),
@@ -2542,20 +2564,20 @@ fn steering_view(c: &Ctx, f: &mut Form) {
             let mut text = c.lang.f(
                 "cableStudy.pose",
                 &[
-                    ("angle", &format!("{:.2}", pose["angle_deg"].as_f64().unwrap_or(0.0))),
+                    ("angle", &c.lang.number(pose["angle_deg"].as_f64().unwrap_or(0.0), 2)),
                     ("status", &if known { c.t(&format!("cableStudy.status.{status}")) } else { status.to_string() }),
                 ],
             );
             if let Some(l) = pose["length_mm"].as_f64() {
-                text = format!("{text} · {}", c.lang.f("cableStudy.length", &[("value", &format!("{l:.1}"))]));
+                text = format!("{text} · {}", c.lang.f("cableStudy.length", &[("value", &c.lang.number(l, 1))]));
             }
             let radius = pose["available_radius_mm"]
                 .as_f64()
-                .map_or(String::new(), |r| c.lang.f("cableStudy.radius", &[("value", &format!("{r:.1}"))]));
+                .map_or(String::new(), |r| c.lang.f("cableStudy.radius", &[("value", &c.lang.number(r, 1))]));
             rows.push(vec![text, radius]);
         }
     }
-    let step = c.lang.f("cableStudy.actualStep", &[("step", &format!("{:.2}", report["step_deg"].as_f64().unwrap_or(0.0)))]);
+    let step = c.lang.f("cableStudy.actualStep", &[("step", &c.lang.number(report["step_deg"].as_f64().unwrap_or(0.0), 2))]);
     f.push(Field::new("steer.results", step, Kind::Table { columns: vec![c.t("cableStudy.title"), String::new()], rows }, ""));
 }
 

@@ -394,10 +394,7 @@ pub(crate) fn draw_grid(app: &BikeCraftApp, ui: &mut egui::Ui) -> Option<String>
     let cog = &drive[COGS.key][index(&drive[COGS.selection])];
     let metric = &doc.drawing.scene["drivetrain"]["metrics"]["selected"]["ratio"];
     if !grid_cleared(app, RINGS) && !grid_cleared(app, COGS) && !ring.is_null() && !cog.is_null() {
-        let mut ratio = format!("{:.2}", metric.as_f64().unwrap_or_else(|| teeth(ring) as f64 / teeth(cog) as f64));
-        if lang != crate::i18n::Lang::En {
-            ratio = ratio.replace('.', ",");
-        }
+        let ratio = lang.number(metric.as_f64().unwrap_or_else(|| teeth(ring) as f64 / teeth(cog) as f64), 2);
         let internal = drive["catalog"]["internal_drive"].is_object() || drive["hub_drive"].is_object() || drive["crank_drive"].is_object();
         let text = if internal {
             format!("{} · {ratio}", lang.t("drive.ratio"))
@@ -818,10 +815,10 @@ fn sizing_results(c: &Ctx, f: &mut Form, sizing: &Value) {
     f.notes.push(c.lang.f(
         key,
         &[
-            ("current", &decimal(&sizing["center_distance_mm"], 2)),
-            ("min", &decimal(&travel["min_mm"], 2)),
-            ("max", &decimal(&travel["max_mm"], 2)),
-            ("offset", &decimal(&sizing["chainline_offset_mm"], 2)),
+            ("current", &decimal(c.lang, &sizing["center_distance_mm"], 2)),
+            ("min", &decimal(c.lang, &travel["min_mm"], 2)),
+            ("max", &decimal(c.lang, &travel["max_mm"], 2)),
+            ("offset", &decimal(c.lang, &sizing["chainline_offset_mm"], 2)),
         ],
     ));
 }
@@ -864,7 +861,7 @@ fn apply_chain(d: &Draft) -> Outcome {
     geometry_changes(d, out)
 }
 
-const FRONT: &[(&str, &str, Unit, f64)] = &[
+pub(crate) const FRONT: &[(&str, &str, Unit, f64)] = &[
     ("mount_height_mm", "frontShift.height", Unit::Mm, 105.0),
     ("direct_spacing_mm", "frontShift.spacing", Unit::Mm, 22.0),
     ("pitch_gap_mm", "frontShift.pitchGap", Unit::Mm, 4.0),
@@ -873,7 +870,7 @@ const FRONT: &[(&str, &str, Unit, f64)] = &[
     ("cage_angle_deg", "frontShift.cageAngle", Unit::Deg, 20.0),
     ("cage_yaw_deg", "frontShift.cageYaw", Unit::Deg, 0.0),
 ];
-const REAR: &[(&str, &str, Unit, f64)] = &[
+pub(crate) const REAR: &[(&str, &str, Unit, f64)] = &[
     ("pitch_gap_mm", "rearShift.pitchGap", Unit::Mm, 8.0),
     ("cage_length_mm", "rearShift.pulleySpacing", Unit::Mm, 75.0),
     ("cage_angle_deg", "rearShift.cageAngle", Unit::Deg, 35.0),
@@ -925,7 +922,7 @@ fn derailleurs(c: &Ctx) -> Form {
             _ => "",
         };
         if !key.is_empty() {
-            f.notes.push(c.lang.f(key, &[("value", &decimal(&mount["clamp_diameter_mm"], 2))]));
+            f.notes.push(c.lang.f(key, &[("value", &decimal(c.lang, &mount["clamp_diameter_mm"], 2))]));
         }
         let key = match resolved["cage_status"].as_str() {
             Some("hidden") => "frontShift.hidden",
@@ -938,7 +935,7 @@ fn derailleurs(c: &Ctx) -> Form {
                 key,
                 &[
                     ("count", &value(&drive["chainrings"][index(&resolved["active_chainring_index"])]["teeth"])),
-                    ("gap", &decimal(&resolved["active_pitch_gap_mm"], 2)),
+                    ("gap", &decimal(c.lang, &resolved["active_pitch_gap_mm"], 2)),
                 ],
             ));
         }
@@ -954,8 +951,8 @@ fn derailleurs(c: &Ctx) -> Form {
                 "rearShift.metrics",
                 &[
                     ("count", &value(&drive["cassette"][index(&drive["selected_cog"])]["teeth"])),
-                    ("gap", &decimal(&resolved["pitch_gap_mm"], 1)),
-                    ("spacing", &decimal(&resolved["cage_length_mm"], 1)),
+                    ("gap", &decimal(c.lang, &resolved["pitch_gap_mm"], 1)),
+                    ("spacing", &decimal(c.lang, &resolved["cage_length_mm"], 1)),
                 ],
             ));
             let route = &resolved["route"];
@@ -966,7 +963,7 @@ fn derailleurs(c: &Ctx) -> Form {
                 _ => "",
             };
             if !key.is_empty() {
-                f.notes.push(c.lang.f(key, &[("length", &decimal(&route["length_mm"], 1))]));
+                f.notes.push(c.lang.f(key, &[("length", &decimal(c.lang, &route["length_mm"], 1))]));
             }
         }
     }
@@ -1099,8 +1096,8 @@ fn bind_part(d: &Draft, side: &str) -> Result<Value, String> {
     drive_edit(d.app, &doc, json!({"catalog":catalog}))
 }
 
-fn decimal(v: &Value, digits: usize) -> String {
-    v.as_f64().map_or_else(|| value(v), |n| format!("{n:.digits$}"))
+fn decimal(lang: crate::i18n::Lang, v: &Value, digits: usize) -> String {
+    v.as_f64().map_or_else(|| value(v), |n| lang.number(n, digits))
 }
 
 fn gear_table(c: &Ctx) -> Form {
@@ -1133,7 +1130,7 @@ fn gear_table(c: &Ctx) -> Form {
                         } else {
                             String::new()
                         };
-                        format!("{active}{} · {metres:.2} m{evidence}", decimal(&e["ratio"], 2))
+                        format!("{active}{} · {} m{evidence}", decimal(c.lang, &e["ratio"], 2), c.lang.number(metres, 2))
                     },
                 )
             }));
@@ -1574,7 +1571,7 @@ fn lab(c: &Ctx) -> Form {
                         let label = if let Some(label) = row["label"].as_str() {
                             label.into()
                         } else if field == "drum" {
-                            format!("{} mm", decimal(&row["diameter_mm"], 2))
+                            format!("{} mm", decimal(c.lang, &row["diameter_mm"], 2))
                         } else if field == "plate" {
                             format!("{id} · {}", value(&row["series"]))
                         } else {
@@ -1615,7 +1612,7 @@ fn lab(c: &Ctx) -> Form {
                 let base = report["hub"].get(key).or(selected["drum"].get(key)).or(report.get(key)).unwrap_or(&Value::Null);
                 let mut field = c.num(key, &format!("drivetrainLab.{key}"), unit, measured.as_f64());
                 if !base.is_null() {
-                    field = field.hint(c.lang.f("drivetrainLab.original", &[("value", &decimal(base, 2))]));
+                    field = field.hint(c.lang.f("drivetrainLab.original", &[("value", &decimal(c.lang, base, 2))]));
                 }
                 f.push(field);
             }
@@ -1636,7 +1633,7 @@ fn lab(c: &Ctx) -> Form {
                 );
                 let baseline = &sources["reference"]["positions_mm"][gear - 1];
                 if key == "target_mm" && !baseline.is_null() {
-                    field = field.hint(c.lang.f("drivetrainLab.original", &[("value", &decimal(baseline, 2))]));
+                    field = field.hint(c.lang.f("drivetrainLab.original", &[("value", &decimal(c.lang, baseline, 2))]));
                 }
                 f.push(field);
             }
@@ -1650,7 +1647,7 @@ fn lab(c: &Ctx) -> Form {
             f.info("required_mm", &c.t("p3.lab_travel"), c.mm(report["required_mm"].as_f64()));
             f.info("offset_mm", &c.t("drivetrainLab.offset_mm"), c.mm(report["offset_mm"].as_f64()));
             for key in ["fixing_mm", "alignment_gear", "datum_gear"] {
-                f.info(key, &c.t(&format!("drivetrainLab.{key}")), decimal(&report[key], 2));
+                f.info(key, &c.t(&format!("drivetrainLab.{key}")), decimal(c.lang, &report[key], 2));
             }
             for key in [if equal { "selected_travel" } else { "support" }, "engagement", "plate_check"] {
                 if let Some(reason) = report[key]["reason"].as_str() {
@@ -1678,7 +1675,12 @@ fn lab(c: &Ctx) -> Form {
                 &result_keys.iter().map(|(_, label)| *label).collect::<Vec<_>>(),
                 array(&report["rows"])
                     .iter()
-                    .map(|r| result_keys.iter().map(|(key, _)| if *key == "gear" { value(&r[key]) } else { decimal(&r[key], 2) }).collect())
+                    .map(|r| {
+                        result_keys
+                            .iter()
+                            .map(|(key, _)| if *key == "gear" { value(&r[key]) } else { decimal(c.lang, &r[key], 2) })
+                            .collect()
+                    })
                     .collect(),
             ));
             f.heading(&c.t("drivetrainLab.drum"));
@@ -1698,7 +1700,7 @@ fn lab(c: &Ctx) -> Form {
                             format!("{}{}", if r["selected"] == true { "● " } else { "" }, c.mm(r["diameter_mm"].as_f64())),
                             c.mm(r["check"]["available_mm"].as_f64()),
                             c.mm(r["check"]["headroom_mm"].as_f64()),
-                            decimal(&r["check"]["overshoot_percent"], 2),
+                            decimal(c.lang, &r["check"]["overshoot_percent"], 2),
                             c.t(&format!("drivetrainLab.{}", value(&r["check"]["reason"]))),
                         ]
                     })

@@ -5,6 +5,7 @@ use bikecraft_ui_kit::theme;
 use egui::{pos2, vec2, Align2, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 use super::Text;
+use crate::i18n::Lang;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Curve {
@@ -111,7 +112,7 @@ impl Plot {
         sweep.poses.iter().enumerate().min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b))).map(|(index, _)| index)
     }
 
-    pub(super) fn paint(&self, ui: &Ui, sweep: &Sweep, index: usize, tr: &Text) {
+    pub(super) fn paint(&self, ui: &Ui, sweep: &Sweep, index: usize, lang: Lang, tr: &Text) {
         let t = theme::tokens(ui.ctx());
         let rect = self.response.rect;
         let p = ui.painter().with_clip_rect(rect);
@@ -129,10 +130,10 @@ impl Plot {
             p.vline(x, self.graph.top()..=self.graph.bottom(), style);
             // The last tick ends at the graph's right margin, inside the panel.
             let (at, align) = if i == 2 { (rect.right() - 4.0, Align2::RIGHT_TOP) } else { (x, Align2::CENTER_TOP) };
-            text(pos2(at, self.graph.bottom() + 3.0), align, &tick(at_fraction(&self.x, fraction)));
+            text(pos2(at, self.graph.bottom() + 3.0), align, &tick(lang, at_fraction(&self.x, fraction)));
             if has_y {
                 p.hline(self.graph.left()..=self.graph.right(), y, style);
-                text(pos2(self.graph.left() - 5.0, y), Align2::RIGHT_CENTER, &tick(at_fraction(&self.y, fraction)));
+                text(pos2(self.graph.left() - 5.0, y), Align2::RIGHT_CENTER, &tick(lang, at_fraction(&self.y, fraction)));
             }
         }
         let curve = Stroke::new(1.8, t.accent);
@@ -179,11 +180,13 @@ fn bounds(values: impl Iterator<Item = f64>) -> RangeInclusive<f64> {
     start..=end
 }
 
-fn tick(value: f64) -> String {
+fn tick(lang: Lang, value: f64) -> String {
     if value.abs() >= 10_000.0 {
-        format!("{value:.1e}")
+        let exponent = value.abs().log10().floor() as i32;
+        let mantissa = value / 10_f64.powi(exponent);
+        format!("{}e{exponent}", lang.number(mantissa, 1))
     } else {
-        format!("{value:.1}")
+        lang.number(value, 1)
     }
 }
 

@@ -293,6 +293,12 @@ fn exports_equal_studio_for_three_examples_and_three_settings() {
             bikecraft_presentation::preview_switchable(&document, "side", &resources).unwrap();
         let screen = &case["screen"];
         let language = case["language"].as_str().unwrap();
+        // The Italian name changed after these Studio fixtures were recorded.
+        let studio_svg = if language == "it" {
+            studio_svg.replace("BB drop ", "Drop movimento ")
+        } else {
+            studio_svg
+        };
         let mut parts = Profile::reset(case["grid"].as_bool().unwrap());
         for id in case["hidden_parts"].as_array().unwrap() {
             parts.set_visible(id.as_str().unwrap(), false);

@@ -156,7 +156,7 @@ fn workshop_errors_show_and_keep_the_last_report() {
     assert_eq!(file(&mut a, "download").1, csv, "the last valid report stays");
     // Reset goes back to the defaults.
     a.form_action("reset");
-    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0.0");
+    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0");
     assert_eq!(snapshot(&a), before);
 }
 
@@ -905,7 +905,7 @@ fn facing_allowance_lengthens_head_and_shell_cuts() {
     assert!(head_row.contains(&format!("\"{:.6}\"", n(&row(&rows, &head)[4]))), "{head_row}");
     // The fixture view keeps its setup; a negative allowance is refused.
     a.form_select("view", "fixture".into());
-    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0.0");
+    assert_eq!(a.form().unwrap().field("tilt").unwrap().value, "0");
     a.form_select("view", "cutlist".into());
     set(&mut a, "bb_left", "-1");
     a.form_action(WINDOW_APPLY);
@@ -1188,7 +1188,7 @@ fn workshop_stock_survives_restart_and_tracks_each_cut() {
     a.form_action("inventory.use");
     let rows = table(&a, "inventory.comparison");
     assert!(rows.iter().any(|r| r[0] == down && r[2] == "Buy · Stock too short by 12 mm"), "{rows:?}");
-    assert_eq!(a.form().unwrap().field("kerf").unwrap().value, "3.0");
+    assert_eq!(a.form().unwrap().field("kerf").unwrap().value, "3");
     assert_eq!(a.form().unwrap().field("hand.1").unwrap().value, "738 @ Rack B");
     assert!(String::from_utf8(file(&mut a, "download").1).unwrap().contains("\"ZONA12750\",\"buy\""));
     a.form_select("view", "inventory".into());
@@ -1306,7 +1306,7 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         a.open_command("cut_list");
         a.form_select("view", "joints".into());
         let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
-        for text in [warning, "Fixture-A", "shift_right_linked", "+15.0°", &revision] {
+        for text in [warning, "Fixture-A", "shift_right_linked", "+15°", &revision] {
             assert!(table.notes.iter().any(|(_, note)| note.contains(text)), "{text}: {:?}", table.notes);
         }
         let pages = sheet_pdf::table::pages(&table).unwrap();

@@ -10,7 +10,7 @@ pub(crate) fn station_label(c: &Ctx, at: f64) -> String {
             return c.t(key);
         }
     }
-    format!("{}%", format(c.units, Unit::Plain, at * 100.))
+    format!("{}%", format(c.lang, c.units, Unit::Plain, at * 100.))
 }
 
 pub(super) fn samples(c: &Ctx, id: &str, length: f64) -> Vec<(f64, Section)> {
@@ -88,7 +88,7 @@ fn drawing(c: &Ctx, s: &Section, plane: &Value, roll: f64) -> String {
     let (a, b, t) = (s.width * k / 2., s.height * k / 2., s.wall * k);
     for (rotation, x, y, v) in [(0, a, b, s.width), (-90, b, a, s.height)] {
         let edge = y + 14.;
-        let label = c.units.format(v);
+        let label = c.units.format(v, c.lang);
         write!(svg,r#"<g transform="rotate({rotation})"><path fill="none" stroke="black" stroke-width=".8" d="M-{x} -{y}V-{} M{x} -{y}V-{} M-{x} -{edge}H{x}"/><path d="M-{x} -{edge}l6 -2v4z M{x} -{edge}l-6 -2v4z"/><text y="-{}">{label}</text></g>"#,edge+4.,edge+4.,edge+4.).unwrap();
     }
     if t >= 8. {
@@ -171,10 +171,10 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         f.push(Field::new("section", "", Kind::Diagram { svg, height: 218., marks: vec![] }, ""));
         f.push(Field::new("longitudinal", "", Kind::Diagram { svg: longitudinal(&rows, selected), height: 68., marks: vec![] }, ""));
         f.info("s", &c.t("tube.sectionPosition"), mm(length.map(|v| at * v)));
-        f.info("outside", &c.t("tube.section"), format!("{} × {}", c.units.format(s.width), mm(Some(s.height))));
+        f.info("outside", &c.t("tube.section"), format!("{} × {}", c.units.format(s.width, c.lang), mm(Some(s.height))));
         f.info("wall", &c.t("section.wall"), mm(Some(s.wall)));
         if custom.is_object() {
-            f.info("roll", &c.t("tube.roll"), format!("{roll:.1}°"));
+            f.info("roll", &c.t("tube.roll"), format!("{}°", c.lang.number(roll, 1)));
         }
         if PROFILE_MEMBERS.contains(&id) {
             f.push(Field::new("edit_profile", c.t("section.edit"), Kind::Button, at.to_string()));
@@ -187,7 +187,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     for (key, label) in [("finished_mm", "shop.finishedLength"), ("rough_cut_mm", "section.cut")] {
         f.info(key, &c.t(label), mm(m["lengths"][key].as_f64()));
     }
-    let mut walls = rows.iter().map(|(_, s)| c.units.format(s.wall)).collect::<Vec<_>>();
+    let mut walls = rows.iter().map(|(_, s)| c.units.format(s.wall, c.lang)).collect::<Vec<_>>();
     walls.dedup();
     let butting = if !rows.is_empty() && (code.is_some() || custom.is_object()) {
         format!("{} {}", walls.join(" · "), c.units.suffix())
@@ -478,7 +478,8 @@ pub(crate) fn resize(
     }
     let delta = response.total_drag_delta()?;
     let value = snap(start, if letter == 'W' { delta.x } else { -delta.y } as f64, ui.input(|i| i.modifiers.shift));
-    let text = if units == crate::settings::Units::Inches { format!("{:.5}", units.show(value)) } else { units.format(value) };
+    let text =
+        if units == crate::settings::Units::Inches { app.lang().number(units.show(value), 5) } else { units.format(value, app.lang()) };
     ui.painter().text(
         response.rect.center() + egui::vec2(0., 20.),
         egui::Align2::CENTER_CENTER,
@@ -514,7 +515,7 @@ pub(crate) fn sync_fields(app: &BikeCraftApp, form: &Form, draft: &mut [String])
         let units = app.settings.units;
         let width = parse(units, Unit::Mm, &draft[w]).unwrap_or_default();
         if parse(units, Unit::Mm, &draft[h]).unwrap_or_default() <= width + 0.1 {
-            draft[h] = units.format((1.5 * width).min(200.));
+            draft[h] = units.format((1.5 * width).min(200.), app.lang());
         }
     }
     if draft[uniform] == "true" {

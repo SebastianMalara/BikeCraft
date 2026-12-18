@@ -1417,7 +1417,7 @@
   },
   "driveConfig.scale.gain": {
     "en": "Gain ratio",
-    "it": "Gain ratio",
+    "it": "Rapporto di guadagno",
     "de": "Gain Ratio",
     "es": "Gain ratio",
     "fr": "Gain ratio",
@@ -1441,7 +1441,7 @@
   },
   "driveConfig.gainBasis": {
     "en": "Gain ratio: {r} mm wheel radius (tyre included) ÷ {crank} mm crank × gear ratio",
-    "it": "Gain ratio: raggio ruota {r} mm (pneumatico incluso) ÷ pedivella {crank} mm × rapporto",
+    "it": "Rapporto di guadagno: raggio ruota {r} mm (pneumatico incluso) ÷ pedivella {crank} mm × rapporto",
     "de": "Gain Ratio: {r} mm Radradius (mit Reifen) ÷ {crank} mm Kurbel × Übersetzung",
     "es": "Gain ratio: radio de rueda {r} mm (con neumático) ÷ biela {crank} mm × relación",
     "fr": "Gain ratio : rayon de roue {r} mm (pneu compris) ÷ manivelle {crank} mm × rapport",
@@ -1449,7 +1449,7 @@
   },
   "driveConfig.gainHelp": {
     "en": "Gain ratio: how far the bike travels for each unit of distance the pedal travels in one crank turn. It is the wheel radius (tyre included) divided by the crank length, times the gear ratio (and any hub or gearbox ratio). A longer crank lowers the gain ratio for the same gears. Gain ratio after Sheldon Brown (sheldonbrown.com/gain.html)",
-    "it": "Gain ratio: quanta strada fa la bici per ogni unità di strada percorsa dal pedale in un giro di pedivella. È il raggio della ruota (pneumatico incluso) diviso la lunghezza della pedivella, per il rapporto (e l'eventuale rapporto del mozzo o del cambio al movimento centrale). Una pedivella più lunga abbassa il gain ratio a parità di rapporti. Gain ratio secondo Sheldon Brown (sheldonbrown.com/gain.html)",
+    "it": "Rapporto di guadagno: quanta strada fa la bici per ogni unità di strada percorsa dal pedale in un giro di pedivella. È il raggio della ruota (pneumatico incluso) diviso la lunghezza della pedivella, per il rapporto (e l'eventuale rapporto del mozzo o del cambio al movimento centrale). Una pedivella più lunga abbassa il rapporto di guadagno a parità di rapporti. Gain ratio secondo Sheldon Brown (sheldonbrown.com/gain.html)",
     "de": "Gain Ratio: wie weit das Rad pro Einheit Pedalweg in einer Kurbelumdrehung fährt. Es ist der Radradius (mit Reifen) geteilt durch die Kurbellänge, mal die Übersetzung (und eine Naben- oder Getriebeübersetzung). Eine längere Kurbel senkt die Gain Ratio bei gleichen Gängen. Gain Ratio nach Sheldon Brown (sheldonbrown.com/gain.html)",
     "es": "Gain ratio: cuánto avanza la bici por cada unidad de recorrido del pedal en una vuelta de biela. Es el radio de la rueda (con neumático) dividido por la longitud de biela, por la relación (y la de un buje o caja de cambios). Una biela más larga reduce el gain ratio con los mismos desarrollos. Gain ratio según Sheldon Brown (sheldonbrown.com/gain.html)",
     "fr": "Gain ratio : la distance parcourue par le vélo pour chaque unité de distance parcourue par la pédale en un tour de manivelle. C'est le rayon de roue (pneu compris) divisé par la longueur de manivelle, multiplié par le rapport (et celui d'un moyeu ou d'une boîte). Une manivelle plus longue abaisse le gain ratio pour les mêmes développements. Gain ratio d'après Sheldon Brown (sheldonbrown.com/gain.html)",
@@ -1457,7 +1457,7 @@
   },
   "driveConfig.gainValue": {
     "en": "gain ratio {g}",
-    "it": "gain ratio {g}",
+    "it": "guadagno {g}",
     "de": "Gain Ratio {g}",
     "es": "gain ratio {g}",
     "fr": "gain ratio {g}",
@@ -1545,7 +1545,7 @@
   },
   "driveConfig.col.gain": {
     "en": "Gain",
-    "it": "Gain",
+    "it": "Guadagno",
     "de": "Gain",
     "es": "Gain",
     "fr": "Gain",
@@ -1561,7 +1561,7 @@
   },
   "driveConfig.matrixLegend": {
     "en": "Each chainring: km/h at the cadence, then gain ratio",
-    "it": "Per ogni corona: km/h alla cadenza, poi gain ratio",
+    "it": "Per ogni corona: km/h alla cadenza, poi rapporto di guadagno",
     "de": "Je Kettenblatt: km/h bei der Trittfrequenz, dann Gain Ratio",
     "es": "Por cada plato: km/h a la cadencia y luego gain ratio",
     "fr": "Pour chaque plateau : km/h à la cadence, puis gain ratio",

@@ -124,15 +124,15 @@ pub fn metal_size(id: &str) -> Option<(&'static str, usize)> {
 }
 
 /// A length as the guide shows it: to 10 mm, or to half an inch.
-pub fn length(units: Units, mm: f64) -> String {
-    format!("{} {}", number(units, mm), units.suffix())
+pub fn length(lang: Lang, units: Units, mm: f64) -> String {
+    format!("{} {}", number(lang, units, mm), units.suffix())
 }
 
 /// The number alone, rounded as [`length`] rounds it.
-fn number(units: Units, mm: f64) -> String {
+fn number(lang: Lang, units: Units, mm: f64) -> String {
     match units {
-        Units::Millimetres => format!("{:.0}", (mm / 10.0).round() * 10.0),
-        Units::Inches => format!("{:.1}", (units.show(mm) * 2.0).round() / 2.0),
+        Units::Millimetres => lang.number((mm / 10.0).round() * 10.0, 0),
+        Units::Inches => lang.number((units.show(mm) * 2.0).round() / 2.0, 2),
     }
 }
 
@@ -141,9 +141,11 @@ pub fn card_line(lang: Lang, units: Units, resources: &Resources, id: &str) -> O
     let (family, size) = metal_size(id)?;
     let range = inseam_ranges(family_standovers(resources, family)?)[size];
     Some(match range {
-        (None, Some(to)) => lang.f("startWizard.card.upTo", &[("value", &length(units, to))]),
-        (Some(from), None) => lang.f("startWizard.card.from", &[("value", &length(units, from))]),
-        (Some(from), Some(to)) => lang.f("startWizard.card.range", &[("from", &number(units, from)), ("to", &length(units, to))]),
+        (None, Some(to)) => lang.f("startWizard.card.upTo", &[("value", &length(lang, units, to))]),
+        (Some(from), None) => lang.f("startWizard.card.from", &[("value", &length(lang, units, from))]),
+        (Some(from), Some(to)) => {
+            lang.f("startWizard.card.range", &[("from", &number(lang, units, from)), ("to", &length(lang, units, to))])
+        }
         (None, None) => return None,
     })
 }

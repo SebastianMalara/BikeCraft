@@ -1,9 +1,9 @@
 use bikecraft_core::kinematics::{Attachment, Body, Drive, Idler, Layout, Point, Study, TangentSide};
 use egui::{ComboBox, DragValue, Grid, Ui};
 
-use super::{presets::point, Text};
+use super::{presets::point, Lang, Text};
 
-pub(super) fn show(ui: &mut Ui, study: &mut Study, tr: &Text) -> bool {
+pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> bool {
     ui.strong(tr("kinematics.dimensions"));
     let was_four_bar = matches!(study.layout, Layout::FourBar { .. });
     let mut four_bar = was_four_bar;
@@ -30,10 +30,10 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, tr: &Text) -> bool {
         ui.label("Z (mm)");
         ui.end_row();
         match &mut study.layout {
-            Layout::SinglePivot { a } => changed |= pivot(ui, "A", a),
+            Layout::SinglePivot { a } => changed |= pivot(ui, lang, "A", a),
             Layout::FourBar { a, b, c, d } => {
                 for (id, value) in [("A", a), ("B", b), ("C", c), ("D", d)] {
-                    changed |= pivot(ui, id, value);
+                    changed |= pivot(ui, lang, id, value);
                 }
             }
         }
@@ -41,7 +41,7 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, tr: &Text) -> bool {
     changed |= ui
         .horizontal_wrapped(|ui| {
             let label = ui.label(tr("kinematics.end_angle"));
-            number(ui, &mut study.end_angle_deg, 0.1, " °").labelled_by(label.id).changed()
+            number(ui, lang, &mut study.end_angle_deg, 0.1, " °").labelled_by(label.id).changed()
         })
         .inner;
     changed |= section(ui, "kinematics.attachments", tr, |ui| {
@@ -49,9 +49,9 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, tr: &Text) -> bool {
         for (id, key, attachment, is_axle) in
             [("axle", "kinematics.axle", &mut study.axle, true), ("eye1", "kinematics.eye1", &mut study.shock_eyes[0], false)]
         {
-            edited |= edit_attachment(ui, id, tr(key), attachment, four_bar, is_axle, tr);
+            edited |= edit_attachment(ui, (id, tr(key)), attachment, four_bar, is_axle, lang, tr);
         }
-        edited |= edit_attachment(ui, "eye2", tr("kinematics.eye2"), &mut study.shock_eyes[1], four_bar, false, tr);
+        edited |= edit_attachment(ui, ("eye2", tr("kinematics.eye2")), &mut study.shock_eyes[1], four_bar, false, lang, tr);
         let mut has_limit = study.stroke_limit_mm.is_some();
         if ui.checkbox(&mut has_limit, tr("kinematics.stroke_limit")).changed() {
             study.stroke_limit_mm = has_limit.then_some(60.0);
@@ -59,11 +59,11 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, tr: &Text) -> bool {
         }
         if let Some(limit) = &mut study.stroke_limit_mm {
             let label = ui.label(tr("kinematics.stroke"));
-            edited |= number(ui, limit, 0.2, " mm").labelled_by(label.id).changed();
+            edited |= number(ui, lang, limit, 0.2, " mm").labelled_by(label.id).changed();
         }
         edited
     });
-    changed |= section(ui, "kinematics.drive", tr, |ui| edit_drive(ui, &mut study.drive, four_bar, tr));
+    changed |= section(ui, "kinematics.drive", tr, |ui| edit_drive(ui, &mut study.drive, four_bar, lang, tr));
     changed |= section(ui, "kinematics.provenance", tr, |ui| {
         let mut text = study.provenance.clone().unwrap_or_default();
         let response = ui.text_edit_multiline(&mut text).on_hover_text(tr("kinematics.provenance"));
@@ -101,25 +101,41 @@ fn section(ui: &mut Ui, key: &str, tr: &Text, add: impl FnOnce(&mut Ui) -> bool)
     egui::CollapsingHeader::new(tr(key)).id_salt(key).show(ui, add).body_returned.unwrap_or(false)
 }
 
-fn number(ui: &mut Ui, value: &mut f64, speed: f64, suffix: &str) -> egui::Response {
+fn number(ui: &mut Ui, lang: Lang, value: &mut f64, speed: f64, suffix: &str) -> egui::Response {
     ui.scope(|ui| {
         ui.spacing_mut().interact_size.x = 78.0;
-        ui.add(DragValue::new(value).speed(speed).suffix(suffix))
+        ui.add(
+            DragValue::new(value)
+                .speed(speed)
+                .custom_formatter(move |v, digits| lang.number(v, *digits.end()))
+                .custom_parser(|s| {
+                    crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-"))
+                })
+                .suffix(suffix),
+        )
     })
     .inner
 }
 
-fn pivot(ui: &mut Ui, name: &str, value: &mut Point) -> bool {
+fn pivot(ui: &mut Ui, lang: Lang, name: &str, value: &mut Point) -> bool {
     ui.label(name);
     let x_label = format!("{name} · X");
     let z_label = format!("{name} · Z");
-    let x = number(ui, &mut value.x, 0.5, "").accessible_name(&x_label).on_hover_text(x_label);
-    let z = number(ui, &mut value.z, 0.5, "").accessible_name(&z_label).on_hover_text(z_label);
+    let x = number(ui, lang, &mut value.x, 0.5, "").accessible_name(&x_label).on_hover_text(x_label);
+    let z = number(ui, lang, &mut value.z, 0.5, "").accessible_name(&z_label).on_hover_text(z_label);
     ui.end_row();
     x.changed() || z.changed()
 }
 
-fn edit_attachment(ui: &mut Ui, id: &str, name: &str, point: &mut Attachment, four_bar: bool, is_axle: bool, tr: &Text) -> bool {
+fn edit_attachment(
+    ui: &mut Ui,
+    (id, name): (&str, &str),
+    point: &mut Attachment,
+    four_bar: bool,
+    is_axle: bool,
+    lang: Lang,
+    tr: &Text,
+) -> bool {
     ui.push_id(id, |ui| {
         let original = point.body;
         let label = ui.label(name);
@@ -136,9 +152,9 @@ fn edit_attachment(ui: &mut Ui, id: &str, name: &str, point: &mut Attachment, fo
             .labelled_by(label.id);
         let coordinates = ui.horizontal_wrapped(|ui| {
             let x = ui.label("X");
-            let x_changed = number(ui, &mut point.top_out.x, 0.5, " mm").labelled_by(label.id).labelled_by(x.id).changed();
+            let x_changed = number(ui, lang, &mut point.top_out.x, 0.5, " mm").labelled_by(label.id).labelled_by(x.id).changed();
             let z = ui.label("Z");
-            let z_changed = number(ui, &mut point.top_out.z, 0.5, " mm").labelled_by(label.id).labelled_by(z.id).changed();
+            let z_changed = number(ui, lang, &mut point.top_out.z, 0.5, " mm").labelled_by(label.id).labelled_by(z.id).changed();
             x_changed || z_changed
         });
         original != point.body || coordinates.inner
@@ -155,7 +171,7 @@ fn body_key(body: Body) -> &'static str {
     }
 }
 
-fn edit_drive(ui: &mut Ui, drive: &mut Option<Drive>, four_bar: bool, tr: &Text) -> bool {
+fn edit_drive(ui: &mut Ui, drive: &mut Option<Drive>, four_bar: bool, lang: Lang, tr: &Text) -> bool {
     let mut enabled = drive.is_some();
     let mut changed = ui.checkbox(&mut enabled, tr("kinematics.enable_drive")).changed();
     if changed {
@@ -172,7 +188,7 @@ fn edit_drive(ui: &mut Ui, drive: &mut Option<Drive>, four_bar: bool, tr: &Text)
         ("kinematics.drive_ring", &mut drive.ring_radius_mm, &mut drive.ring_side),
         ("kinematics.drive_cog", &mut drive.cog_radius_mm, &mut drive.cog_side),
     ] {
-        changed |= pitch_circle(ui, key, radius, side, tr);
+        changed |= pitch_circle(ui, key, radius, side, lang, tr);
     }
     let mut use_idler = drive.idler.is_some();
     if ui.checkbox(&mut use_idler, tr("kinematics.use_idler")).changed() {
@@ -184,19 +200,20 @@ fn edit_drive(ui: &mut Ui, drive: &mut Option<Drive>, four_bar: bool, tr: &Text)
         changed = true;
     }
     if let Some(idler) = &mut drive.idler {
-        changed |= edit_attachment(ui, "idler", tr("kinematics.idler"), &mut idler.centre, four_bar, false, tr);
-        changed |= pitch_circle(ui, "kinematics.idler", &mut idler.radius_mm, &mut idler.side, tr);
+        changed |= edit_attachment(ui, ("idler", tr("kinematics.idler")), &mut idler.centre, four_bar, false, lang, tr);
+        changed |= pitch_circle(ui, "kinematics.idler", &mut idler.radius_mm, &mut idler.side, lang, tr);
     }
     changed
 }
 
-fn pitch_circle(ui: &mut Ui, key: &str, radius: &mut f64, side: &mut TangentSide, tr: &Text) -> bool {
+fn pitch_circle(ui: &mut Ui, key: &str, radius: &mut f64, side: &mut TangentSide, lang: Lang, tr: &Text) -> bool {
     let label = ui.label(tr(key));
     let mut right = matches!(side, TangentSide::Right);
     let old = right;
     let changed = ui
         .horizontal_wrapped(|ui| {
-            let changed = number(ui, radius, 0.25, " mm").labelled_by(label.id).on_hover_text(tr("kinematics.pitch_radius")).changed();
+            let changed =
+                number(ui, lang, radius, 0.25, " mm").labelled_by(label.id).on_hover_text(tr("kinematics.pitch_radius")).changed();
             ComboBox::from_id_salt(key)
                 .selected_text(tr(if right { "kinematics.side.right" } else { "kinematics.side.left" }))
                 .show_ui(ui, |ui| {

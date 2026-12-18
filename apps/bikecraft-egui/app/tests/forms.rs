@@ -90,6 +90,49 @@ fn apply_one(a: &mut BikeCraftApp) {
 }
 
 #[test]
+fn localized_starter_note_round_trips_when_editing_sources() {
+    for (starter, stored, italian) in [
+        ("road", "Illustrative starting value; not a measured dimension.", "Stima non misurata."),
+        (
+            "metal_aluminium_gravel_m",
+            "Original size-specific fit target, measured from the bottom bracket to the head tube top.",
+            "Quote di assetto per la taglia, dal movimento centrale alla sommità del tubo sterzo.",
+        ),
+    ] {
+        let mut h = harness();
+        let a = app(&mut h);
+        a.new_from_starter(starter);
+        a.open_command("sources");
+        a.form_select("field", "reach".into());
+        let note = |app: &BikeCraftApp| {
+            let doc = &app.doc().document;
+            doc.get("frame").unwrap_or(doc)["evidence"]["reach"]["note"].clone()
+        };
+        let shown = |a: &BikeCraftApp| a.form().unwrap().field("note").unwrap().value.clone();
+        assert_eq!(note(a), stored);
+        assert_eq!(shown(a), italian);
+        assert!(!a.panel_pending());
+        set(a, "reference", "scheda 42");
+        apply_one(a);
+        assert_eq!(note(a), stored);
+        let custom = format!("{stored} Quota provvisoria, verifica a 71,25°.");
+        set(a, "note", &custom);
+        apply_one(a);
+        assert_eq!(shown(a), custom);
+        assert_eq!(note(a), custom);
+    }
+}
+
+#[test]
+fn numeric_fields_accept_both_decimal_marks() {
+    use bikecraft_egui::forms::Unit;
+    use bikecraft_egui::settings::Units;
+    for text in ["71.25", "71,25"] {
+        assert_eq!(forms::parse(Units::Millimetres, Unit::Deg, text), Some(71.25));
+    }
+}
+
+#[test]
 fn every_panel_builds_on_every_openable_example() {
     let mut h = harness();
     let mut opened = 0;
@@ -161,7 +204,7 @@ fn history_names_say_what_changed_in_words() {
     apply_one(a);
     let text = name(a);
     // The typed value is shown like the old one, with the unit.
-    assert!(text.contains(&format!("{label} {old} → 73.5 mm")), "{text}");
+    assert!(text.contains(&format!("{label} {old} → 73,5 mm")), "{text}");
     // The primary dimensions named their fields in words too, not by letter.
     a.open_command("primary");
     a.panel_mut().unwrap().draft[0] = "391".into();
@@ -330,7 +373,7 @@ fn tube_profile_catalogue_and_stays() {
     apply_one(a);
     a.open_command("seatstays");
     let d = a.form().unwrap().field("diameter_mm").unwrap().value.clone();
-    let next = format!("{:.1}", d.parse::<f64>().unwrap() + 2.0);
+    let next = a.lang().number(d.replace(',', ".").parse::<f64>().unwrap() + 2.0, 1);
     set(a, "diameter_mm", &next);
     apply_one(a);
     let shown = a.form().unwrap().field("diameter_mm").unwrap().value.clone();
@@ -368,7 +411,7 @@ fn add_tube_session_and_saved_tubes() {
     a.open_command("add_tube");
     a.form_select("member", "aggiuntivo-1".into());
     let f = a.form().unwrap();
-    assert_eq!(f.field("diameter_mm").unwrap().value, "25.4");
+    assert_eq!(f.field("diameter_mm").unwrap().value, "25,4");
     assert!(!f.field("remove").unwrap().label.contains("{id}"));
     a.form_action("remove");
     assert_eq!(geo(a), saved);
@@ -582,7 +625,7 @@ fn kickstand_plate_is_added_edited_checked_and_removed_from_the_rear_editor() {
     assert_eq!(form.field("kickstand.hole_spacing_mm").map(|f| f.value.as_str()), Some("18"));
     assert!(form.field("kickstand_clearance").is_some(), "clearance table");
     assert!(
-        matches!(&form.field("kickstand_plan").unwrap().kind,Kind::Diagram{svg,..} if svg.matches("<circle").count()==2 && svg.contains("18.0 mm"))
+        matches!(&form.field("kickstand_plan").unwrap().kind,Kind::Diagram{svg,..} if svg.matches("<circle").count()==2 && svg.contains("18 mm"))
     );
     assert!(form.notes.iter().any(|n| n == a.lang().t("rear.kickstand.generic")));
     // Every fitted target has a row; the sample's rows are evaluated or say why not.
@@ -711,9 +754,9 @@ fn primary_dimensions_switch_between_ground_and_frame() {
     let (ground, frame) = (Engine::field_value(d, "reach", false).unwrap(), Engine::field_value(d, "reach", true).unwrap());
     assert!((ground - frame).abs() > 0.05, "the sample's frame and ground reach differ");
     let shown = a.panel().unwrap().draft[0].clone();
-    assert_eq!(shown, a.settings.units.format(ground));
+    assert_eq!(shown, a.settings.units.format(ground, a.lang()));
     a.set_reference(true);
-    assert_eq!(a.panel().unwrap().draft[0], a.settings.units.format(frame));
+    assert_eq!(a.panel().unwrap().draft[0], a.settings.units.format(frame, a.lang()));
     // In the frame basis, the typed reach is the frame's own.
     a.panel_mut().unwrap().draft[0] = format!("{:.1}", frame + 5.0);
     apply_one(a);
@@ -1396,7 +1439,7 @@ fn seat_slot_is_edited_with_the_sleeves_and_warns_at_the_joint() {
     let notes = a.form().unwrap().notes;
     let warnings = a.doc().drawing.scene["seat_slot"]["warnings"].as_array().unwrap().len();
     assert_eq!((notes.len(), warnings), (3, 3), "{notes:?}");
-    assert!(notes[0].contains("32.5") && notes[0].contains("Orizzontale"), "{notes:?}");
+    assert!(notes[0].contains("32,5") && notes[0].contains("Orizzontale"), "{notes:?}");
     set(a, "seat_slot.on", "false");
     apply_one(a);
     assert!(geo(a)["seat_slot"].is_null());
@@ -2347,11 +2390,11 @@ fn slider_live_readings_follow_chain_and_selected_belt_at_both_stops() {
             assert!(fit["center_distance_mm"].is_number(), "{sizing}");
             assert_eq!(
                 form.field("slide.delta").unwrap().value,
-                format!("{} mm", a.settings.units.format(fit["delta_mm"].as_f64().unwrap()).replace('.', ","))
+                format!("{} mm", a.settings.units.format(fit["delta_mm"].as_f64().unwrap(), a.lang()))
             );
             assert!(!form.field("slide.reserve").unwrap().value.is_empty());
             for key in ["derailleur_mount", "brake_mount"] {
-                assert!(form.field(key).unwrap().value.contains(&a.settings.units.format(p.parse().unwrap()).replace('.', ",")));
+                assert!(form.field(key).unwrap().value.contains(&a.settings.units.format(p.parse().unwrap(), a.lang())));
             }
             let wheelbase = form.field("wheelbase").unwrap().value.clone();
             assert_ne!(wheelbase, previous);

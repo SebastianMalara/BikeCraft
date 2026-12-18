@@ -78,16 +78,8 @@ fn num(s: &Value, key: &str) -> f64 {
     s[key].as_f64().unwrap_or_default()
 }
 
-fn decimal(lang: Lang, text: String) -> String {
-    if lang == Lang::En {
-        text
-    } else {
-        text.replace('.', ",")
-    }
-}
-
 fn mm(c: &Ctx, value: Option<f64>) -> String {
-    decimal(c.lang, c.mm(value)).replace(' ', " ")
+    c.mm(value).replace(' ', " ")
 }
 
 fn source(lang: Lang, row: &Value, key: &str) -> String {
@@ -142,7 +134,7 @@ fn view(c: &Ctx, f: &mut Form, s: &Value, binding: &Value, picker: bool) {
         } else {
             let mut field = c.num(key, name, Unit::Mm, v);
             if let Some(n) = v {
-                field.value = decimal(c.lang, c.units.show(n).to_string());
+                field.value = c.lang.number(c.units.show(n), 6);
             }
             field
         };
@@ -152,7 +144,7 @@ fn view(c: &Ctx, f: &mut Form, s: &Value, binding: &Value, picker: bool) {
                 let i = p.draft_keys.iter().position(|k| k == key)?;
                 p.draft.get(i).filter(|v| *v != &item.value)
             }) {
-                let read = |x| decimal(c.lang, format!("{} {}", c.units.show(x), c.units.suffix()));
+                let read = |x| format!("{} {}", c.lang.number(c.units.show(x), 6), c.units.suffix());
                 item.error = match crate::forms::parse(c.units, Unit::Mm, text) {
                     Some(v) if (b..=end).contains(&v) => None,
                     _ => Some(c.lang.f("geometry.range.closed", &[("field", &item.label), ("min", &read(b)), ("max", &read(end))])),
@@ -179,7 +171,7 @@ fn view(c: &Ctx, f: &mut Form, s: &Value, binding: &Value, picker: bool) {
     f.push(length);
     let mut base = field("wheelbase", "slide.wheelbase", Some(wheelbase), 'F', true);
     if let Ok(start) = c.sel("slide.opening", "").parse::<f64>() {
-        base.value.push_str(&decimal(c.lang, format!(" ({:+.1})", c.units.show(wheelbase - start))));
+        base.value.push_str(&format!(" ({})", c.lang.signed_number(c.units.show(wheelbase - start), 1)));
     }
     f.push(base);
     if bound {
@@ -333,7 +325,9 @@ fn details(c: &Ctx, f: &mut Form, row: &Value, sources: &Value) {
             "adapted_rotors" | "fixture_applications" | "hub_options" => format!("{raw} mm"),
             "mass_conditions" => raw.replace("receiver", &c.t("slide.receiver")).replace("hardware", &c.t("slide.hardware")),
             "material" => raw.replace("stainless steel", &c.t("slide.stainless")),
-            _ if path.starts_with("dimensions_mm.") => decimal(c.lang, format!("{value} mm")),
+            _ if path.starts_with("dimensions_mm.") => {
+                format!("{} mm", value.as_f64().map_or_else(|| value.to_string(), |v| c.lang.number(v, 6)))
+            }
             _ => raw.to_owned(),
         };
         let citations = ids
@@ -370,7 +364,7 @@ pub(super) fn build(c: &Ctx, f: &mut Form, picker: bool) {
                         "{} → {} · A {} → 0 · {}",
                         pair(c.lang, saved),
                         c.t("slide.custom"),
-                        decimal(c.lang, c.units.show(position(current)).to_string()),
+                        c.lang.number(c.units.show(position(current)), 6),
                         c.t("slide.fixedWheel")
                     ));
                     button(c, f, "slide.custom", "slide.confirm");
@@ -442,7 +436,7 @@ pub(super) fn build(c: &Ctx, f: &mut Form, picker: bool) {
                 "D {} → {} · A {} → 0 · {}",
                 mm(c, Some(num(current, "slider_max_mm") - num(current, "slider_min_mm"))),
                 mm(c, travel),
-                decimal(c.lang, c.units.show(position(current)).to_string()),
+                c.lang.number(c.units.show(position(current)), 6),
                 c.t("slide.recenter")
             ));
         }
