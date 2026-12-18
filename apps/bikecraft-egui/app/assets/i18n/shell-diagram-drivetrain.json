@@ -300,5 +300,241 @@
     "fr": "Cliquez sur Appliquer pour changer de mode.",
     "es": "Pulsa Aplicar para cambiar de modo.",
     "pt": "Prime Aplicar para mudar de modo."
+  },
+  "diagram.derailleurs.pending_side": {
+    "en": "Apply or cancel the changes before switching derailleur.",
+    "it": "Applica o annulla le modifiche prima di cambiare deragliatore.",
+    "de": "Änderungen vor dem Wechsel des Umwerfers oder Schaltwerks anwenden oder abbrechen.",
+    "fr": "Appliquez ou annulez les modifications avant de changer de dérailleur.",
+    "es": "Aplica o cancela los cambios antes de cambiar de desviador.",
+    "pt": "Aplica ou cancela as alterações antes de mudar de desviador."
+  },
+  "diagram.derailleurs.state_absent_row": {
+    "en": "Absent: Apply removes study geometry; choose a mount or study mode to apply. Catalogue settings stay independent.",
+    "it": "Assente: Applica rimuove la geometria di studio; scegli un attacco o lo studio per applicare. Il catalogo resta indipendente.",
+    "de": "Nicht vorhanden: Anwenden entfernt die Studiengeometrie; Halterung oder Studie wählen. Katalogdaten bleiben unabhängig.",
+    "fr": "Absent : Appliquer retire la géométrie d’étude ; choisissez une fixation ou le mode étude. Le catalogue reste indépendant.",
+    "es": "Ausente: Aplicar elimina la geometría de estudio; elige un anclaje o estudio para aplicar. El catálogo sigue aparte.",
+    "pt": "Ausente: Aplicar remove a geometria de estudo; escolhe uma fixação ou estudo para aplicar. O catálogo mantém-se independente."
+  },
+  "diagram.derailleurs.state_absent_idle": {
+    "en": "Illustrative study diagram: set to Absent (Apply removes study geometry; catalogue controls stay active).",
+    "it": "Schema di studio illustrativo: impostato su Assente (Applica rimuove la geometria di studio; il catalogo resta attivo).",
+    "de": "Beispielschema: auf Nicht vorhanden gestellt (Anwenden entfernt die Studiengeometrie; Katalog bleibt aktiv).",
+    "fr": "Schéma d’étude illustratif : réglé sur Absent (Appliquer retire l’étude ; le catalogue reste actif).",
+    "es": "Esquema de estudio ilustrativo: en Ausente (Aplicar elimina el estudio; el catálogo sigue activo).",
+    "pt": "Esquema de estudo ilustrativo: em Ausente (Aplicar remove o estudo; o catálogo mantém-se ativo)."
+  },
+  "diagram.derailleurs.state_absent_note": {
+    "en": "Illustrative while set to Absent: Apply removes study geometry while keeping catalogue bindings.",
+    "it": "Illustrativo con Assente: Applica rimuove la geometria di studio mantenendo i dati di catalogo.",
+    "de": "Beispielhaft bei Nicht vorhanden: Anwenden entfernt die Studiengeometrie, Katalogdaten bleiben.",
+    "fr": "Illustratif avec Absent : Appliquer retire la géométrie d’étude tout en gardant le catalogue.",
+    "es": "Ilustrativo con Ausente: Aplicar elimina la geometría de estudio manteniendo el catálogo.",
+    "pt": "Ilustrativo com Ausente: Aplicar remove a geometria de estudo mantendo os dados de catálogo."
+  },
+  "diagram.derailleurs.state_direct_only": {
+    "en": "Used only with Direct mount; ignored for other mount types (saved value preserved).",
+    "it": "Usato solo con attacco diretto; ignorato con gli altri attacchi (il valore salvato resta conservato).",
+    "de": "Nur bei Direct-Mount aktiv; bei anderen Halterungen ignoriert (gespeicherter Wert bleibt erhalten).",
+    "fr": "Utilisé uniquement en fixation directe ; ignoré pour les autres fixations (valeur enregistrée conservée).",
+    "es": "Solo para anclaje directo; se ignora con otros anclajes (se conserva el valor guardado).",
+    "pt": "Usado apenas com fixação direta; ignorado nas outras fixações (valor guardado preservado)."
+  },
+  "diagram.derailleurs.state_cage_hidden": {
+    "en": "Show cage is off: cage edits are skipped on Apply (saved values preserved).",
+    "it": "Mostra gabbia è disattivato: le modifiche alla gabbia vengono ignorate su Applica (valori salvati conservati).",
+    "de": "Käfig anzeigen ist aus: Käfigänderungen werden beim Anwenden übersprungen (gespeicherte Werte bleiben).",
+    "fr": "Afficher la chape est désactivé : les modifications de chape sont ignorées à l’application (valeurs conservées).",
+    "es": "Mostrar jaula está desactivado: los cambios de la jaula se omiten al aplicar (se conservan los valores).",
+    "pt": "Mostrar caixa está desativado: as edições da caixa são ignoradas ao aplicar (valores preservados)."
+  },
+  "diagram.derailleurs.state_cage_hidden_idle": {
+    "en": "Mount study active; Show cage is off so cage guides are illustrative and skipped on Apply.",
+    "it": "Studio attacco attivo; Mostra gabbia è disattivato, quindi le guide della gabbia sono illustrative e ignorate su Applica.",
+    "de": "Halterungsstudie aktiv; Käfig anzeigen ist aus, Käfiglinien sind beispielhaft und werden übersprungen.",
+    "fr": "Étude de fixation active ; Afficher la chape est désactivé, les repères de chape sont illustratifs et ignorés.",
+    "es": "Estudio de anclaje activo; Mostrar jaula está desactivado, las cotas de la jaula son ilustrativas y se omiten.",
+    "pt": "Estudo de fixação ativo; Mostrar caixa está desativado, as cotas da caixa são ilustrativas e ignoradas."
+  },
+  "diagram.derailleurs.state_single_ring": {
+    "en": "Illustrative on a single chainring: add a second chainring for the front cage study to resolve (saved values preserved).",
+    "it": "Illustrativo con monocorona: aggiungi una seconda corona per risolvere la gabbia (valori salvati conservati).",
+    "de": "Beispielhaft bei einfachem Kettenblatt: zweites Kettenblatt hinzufügen, damit der Käfig berechnet wird (Werte bleiben).",
+    "fr": "Illustratif en monoplateau : ajoutez un second plateau pour résoudre la chape (valeurs enregistrées conservées).",
+    "es": "Ilustrativo con monoplato: añade un segundo plato para resolver la jaula (se conservan los valores).",
+    "pt": "Ilustrativo com prato único: adiciona um segundo prato para resolver a caixa (valores preservados)."
+  },
+  "diagram.derailleurs.state_single_ring_idle": {
+    "en": "Mount study active; single chainring prevents the front cage from resolving (cage guides are illustrative).",
+    "it": "Studio attacco attivo; la monocorona impedisce di risolvere la gabbia (guide della gabbia illustrative).",
+    "de": "Halterungsstudie aktiv; ein einzelnes Kettenblatt verhindert die Käfigberechnung (Käfiglinien beispielhaft).",
+    "fr": "Étude de fixation active ; un seul plateau empêche la résolution de la chape (repères de chape illustratifs).",
+    "es": "Estudio de anclaje activo; un solo plato impide resolver la jaula (cotas de la jaula ilustrativas).",
+    "pt": "Estudo de fixação ativo; um único prato impede resolver a caixa (cotas da caixa ilustrativas)."
+  },
+  "diagram.derailleur_front.left": {
+    "en": "Side",
+    "it": "Lato",
+    "de": "Seite",
+    "fr": "Côté",
+    "es": "Lado",
+    "pt": "Lado"
+  },
+  "diagram.derailleur_front.right": {
+    "en": "Top",
+    "it": "Pianta",
+    "de": "Oben",
+    "fr": "Dessus",
+    "es": "Planta",
+    "pt": "Topo"
+  },
+  "diagram.derailleur_front.frame": {
+    "en": "Frame",
+    "it": "Telaio",
+    "de": "Rahmen",
+    "fr": "Cadre",
+    "es": "Cuadro",
+    "pt": "Quadro"
+  },
+  "diagram.derailleur_front.mount_height_mm": {
+    "en": "Vertical height from the centre of the bottom bracket to the mount centre on the seat tube.",
+    "it": "Altezza verticale dal centro del movimento centrale al centro dell’attacco sul piantone.",
+    "de": "Vertikale Höhe von der Tretlagermitte bis zur Befestigungsmitte am Sitzrohr.",
+    "fr": "Hauteur verticale du centre du boîtier de pédalier au centre de fixation sur le tube de selle.",
+    "es": "Altura vertical desde el centro del pedalier hasta el centro del anclaje en el tubo del sillín.",
+    "pt": "Altura vertical do centro do movimento pedaleiro ao centro da fixação no tubo do selim."
+  },
+  "diagram.derailleur_front.direct_spacing_mm": {
+    "en": "Vertical centre-to-centre distance between the two direct-mount pads, centred on the mount height.",
+    "it": "Distanza verticale centro-centro fra i due appoggi dell’attacco diretto, centrati sull’altezza attacco.",
+    "de": "Vertikaler Mittenabstand zwischen den beiden Direct-Mount-Auflagen, mittig zur Befestigungshöhe.",
+    "fr": "Entraxe vertical entre les deux appuis en fixation directe, centré sur la hauteur de fixation.",
+    "es": "Distancia vertical entre centros de los dos apoyos de anclaje directo, centrada en la altura de anclaje.",
+    "pt": "Distância vertical centro a centro entre os dois apoios de fixação direta, centrada na altura de fixação."
+  },
+  "diagram.derailleur_front.pitch_gap_mm": {
+    "en": "Radial clearance from the selected chainring pitch circle to the inner cage edge; matches the reported active-ring gap.",
+    "it": "Distanza radiale dal cerchio primitivo della corona selezionata al bordo interno della gabbia; coincide con la distanza attiva riportata.",
+    "de": "Radialer Abstand vom Teilkreis des gewählten Kettenblatts zur inneren Käfigkante; entspricht dem angezeigten Abstand.",
+    "fr": "Jeu radial du cercle primitif du plateau sélectionné au bord interne de la chape ; correspond à l’écart actif affiché.",
+    "es": "Holgura radial desde el círculo primitivo del plato seleccionado al borde interior de la jaula; coincide con la holgura activa indicada.",
+    "pt": "Folga radial do círculo primitivo do prato selecionado ao bordo interior da caixa; coincide com a folga ativa indicada."
+  },
+  "diagram.derailleur_front.pitch_gap_mm_lateral": {
+    "en": "Input radial clearance from the largest chainring pitch circle to the inner cage edge; on a smaller ring, the reported active-ring gap adds the radius difference.",
+    "it": "Distanza radiale impostata dal cerchio primitivo della corona più grande al bordo interno della gabbia; su una corona minore, la distanza attiva riportata somma la differenza di raggio.",
+    "de": "Eingegebener radialer Abstand vom Teilkreis des größten Kettenblatts zur inneren Käfigkante; auf kleineren Blättern addiert der angezeigte Abstand die Radiusdifferenz.",
+    "fr": "Jeu radial saisi depuis le cercle primitif du plus grand plateau au bord interne de la chape ; sur un plateau plus petit, l’écart actif affiché ajoute l’écart de rayon.",
+    "es": "Holgura radial fijada desde el círculo primitivo del plato mayor al borde interior de la jaula; en un plato menor, la holgura activa indicada suma la diferencia de radio.",
+    "pt": "Folga radial definida a partir do círculo primitivo do prato maior até ao bordo interior da caixa; num prato menor, a folga ativa indicada soma a diferença de raio."
+  },
+  "diagram.derailleur_front.cage_length_mm": {
+    "en": "Length of the cage plates along the cage forward axis in side view.",
+    "it": "Lunghezza delle piastre della gabbia lungo l’asse longitudinale della gabbia in vista laterale.",
+    "de": "Länge der Käfigbleche entlang der Käfig-Längsachse in der Seitenansicht.",
+    "fr": "Longueur des flasques de chape suivant l’axe longitudinal de la chape en vue latérale.",
+    "es": "Longitud de las placas de la jaula a lo largo de su eje longitudinal en vista lateral.",
+    "pt": "Comprimento das placas da caixa ao longo do seu eixo longitudinal em vista lateral."
+  },
+  "diagram.derailleur_front.cage_width_mm": {
+    "en": "Internal width between the inner faces of the inner and outer cage plates.",
+    "it": "Larghezza interna fra le facce interne delle due piastre della gabbia.",
+    "de": "Innere Breite zwischen den Innenflächen von innerem und äußerem Käfigblech.",
+    "fr": "Largeur intérieure entre les faces internes des flasques interne et externe de la chape.",
+    "es": "Ancho interior entre las caras internas de las placas interior y exterior de la jaula.",
+    "pt": "Largura interior entre as faces internas das placas interior e exterior da caixa."
+  },
+  "diagram.derailleur_front.cage_angle_deg": {
+    "en": "Angle of the cage radial line measured rearward from vertical through the bottom-bracket centre.",
+    "it": "Angolo della linea radiale della gabbia misurato verso il retro rispetto alla verticale dal centro del movimento centrale.",
+    "de": "Winkel der Käfig-Radiallinie von der Senkrechten durch die Tretlagermitte nach hinten gemessen.",
+    "fr": "Angle de la ligne radiale de la chape mesuré vers l’arrière depuis la verticale passant par le centre du boîtier.",
+    "es": "Ángulo de la línea radial de la jaula medido hacia atrás desde la vertical por el centro del pedalier.",
+    "pt": "Ângulo da linha radial da caixa medido para trás a partir da vertical pelo centro do movimento pedaleiro."
+  },
+  "diagram.derailleur_front.cage_yaw_deg": {
+    "en": "Rotation about the cage radial axis (projected in top view); positive turns the forward end toward the frame.",
+    "it": "Rotazione attorno all’asse radiale della gabbia (proiettata in pianta); positivo ruota la parte anteriore verso il telaio.",
+    "de": "Drehung um die Radialachse des Käfigs (in der Draufsicht projiziert); positiv dreht das vordere Ende zum Rahmen.",
+    "fr": "Rotation autour de l’axe radial de la chape (projetée en vue de dessus) ; positif tourne l’avant vers le cadre.",
+    "es": "Giro alrededor del eje radial de la jaula (proyectado en planta); positivo gira el extremo delantero hacia el cuadro.",
+    "pt": "Rotação em torno do eixo radial da caixa (projetada em planta); positivo roda a extremidade dianteira para o quadro."
+  },
+  "diagram.derailleur_front.clamp_diameter_mm": {
+    "en": "Catalogue clamp band diameter: matching round seat-tube outer diameter for the chosen model, distinct from the study clamp measurement.",
+    "it": "Diametro fascetta da catalogo: diametro esterno del piantone tondo richiesto dal modello scelto, distinto dalla misura del collarino di studio.",
+    "de": "Katalog-Schellendurchmesser: passender Außendurchmesser eines runden Sitzrohrs für das gewählte Modell, getrennt vom Studien-Schellenmaß.",
+    "fr": "Diamètre de collier catalogue : diamètre extérieur du tube de selle rond requis par le modèle choisi, distinct de la mesure du collier d’étude.",
+    "es": "Diámetro de abrazadera de catálogo: diámetro exterior de tubo de sillín redondo del modelo elegido, distinto de la medida de la abrazadera de estudio.",
+    "pt": "Diâmetro da abraçadeira de catálogo: diâmetro exterior do tubo do selim redondo do modelo escolhido, distinto da medição da abraçadeira de estudo."
+  },
+  "diagram.derailleur_front.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\"><text x=\"8\" y=\"21\" font-size=\"19\">{left}</text><text x=\"242\" y=\"21\" font-size=\"19\">{right}</text><text x=\"242\" y=\"45\" font-size=\"18.5\">{frame}</text><text x=\"162\" y=\"47\" font-size=\"18.5\">0°</text><text x=\"336\" y=\"139\" font-size=\"18.5\">+</text><text x=\"240\" y=\"169\" font-size=\"18.5\">0°</text></g><path d=\"M230 28V216\" stroke-dasharray=\"2 4\"/><circle cx=\"156\" cy=\"196\" r=\"5\" stroke=\"#24392d\"/><path d=\"M148 196h16M156 188v16M140 185L75 63M156 177L91 55\" stroke=\"#24392d\"/><path d=\"M112.3 164.3L107.7 155.5L110.7 152.2L119.9 155.9L117.2 146.4L120.8 143.8L129 149.2L128.4 139.4L132.4 137.6L139.3 144.6L140.8 134.9L145.1 134L150.4 142.3L153.8 133H158.2L161.6 142.3L166.9 134L171.2 134.9L172.7 144.6L179.6 137.6L183.6 139.4L183 149.2L191.2 143.8L194.8 146.4L192.1 155.9L201.3 152.2L204.3 155.5L199.7 164.3\" stroke=\"#24392d\"/><path d=\"M108 164a58 58 0 0 1 96 0\" stroke-dasharray=\"4 3\" stroke=\"#24392d\"/><circle cx=\"94\" cy=\"78\" r=\"2.8\" fill=\"#24392d\" stroke=\"none\"/><circle cx=\"106\" cy=\"102\" r=\"2.8\" fill=\"#24392d\" stroke=\"none\"/><circle cx=\"100\" cy=\"90\" r=\"2.2\" fill=\"#24392d\" stroke=\"none\"/><path d=\"M156 196V42M156 196L117 76M242 148H350M254 148L334 119\" stroke-dasharray=\"3 4\"/><path d=\"M111 131L154 117L150 104L107 118Z\" fill=\"white\" stroke=\"#24392d\"/><path d=\"M258 136L319 114L317 110L257 132ZM265 154L326 133L327 136L267 158ZM268 132L275 151\" stroke=\"#24392d\"/>\n<g data-optional=\"1\" data-d=\"clamp_diameter_mm\"><path d=\"M88 92L109 81L111 85L90 96Z\"/><path d=\"M91 88L67 50\" stroke-dasharray=\"2 3\"/><circle cx=\"64\" cy=\"40\" r=\"10\"/><path d=\"M54 40H74M59 37l-5 3 5 3M69 37l5 3-5 3M54 43L38 49\"/><text x=\"77\" y=\"46\" fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"18.5\">Ø</text></g>\n<path data-d=\"mount_height_mm\" d=\"M146 196H44M100 90H44M50 90V196m-4-99l4-7 4 7m-8 92l4 7 4-7\"/>\n<path data-d=\"direct_spacing_mm\" d=\"M94 78H74M106 102H74M80 78V102m-4-17l4-7 4 7m-8 10l4 7 4-7M80 102v28\"/>\n<path data-d=\"pitch_gap_mm\" d=\"M133.3 142.4L142.8 139.3M138.1 140.8L132.5 123.7M139.7 134.5L138.1 140.8L133 136.7M137.5 127.9L132.5 123.7L130.9 130M135.3 132.3H186\"/>\n<path data-d=\"cage_length_mm\" d=\"M106.6 118.5L102.9 107.1M150.4 104.2L146.7 92.8M102.9 107.1L146.7 92.8M109.2 108.4L102.9 107.1L107.3 102.3M140.4 91.5L146.7 92.8L142.3 97.6M146.7 92.8L186 78\"/>\n<path data-d=\"cage_width_mm\" d=\"M288 125L295 144m-9-11l2-8 6 5m-5 15l6 4 2-8M291 124L306 96\"/>\n<path data-d=\"cage_angle_deg\" d=\"M156 70a126 126 0 0 0-39 6m6-4l-6 4 7 3M136 71V48\"/>\n<path data-d=\"cage_yaw_deg\" d=\"M332 148a78 78 0 0 0-5-26m-3 7l3-7 5 5M332 148l-8 26\"/>\n</svg>"
+  },
+  "diagram.derailleur_front.marks": {
+    "*": "mount_height_mm 0.07778 0.72000;direct_spacing_mm 0.22222 0.65333;pitch_gap_mm 0.56389 0.58667;cage_length_mm 0.56389 0.32889;cage_width_mm 0.88333 0.33778;cage_angle_deg 0.36944 0.14500;cage_yaw_deg 0.88333 0.84000;clamp_diameter_mm 0.06667 0.23111"
+  },
+  "diagram.derailleur_rear.left": {
+    "en": "Side",
+    "it": "Lato",
+    "de": "Seite",
+    "fr": "Côté",
+    "es": "Lado",
+    "pt": "Lado"
+  },
+  "diagram.derailleur_rear.pitch_gap_mm": {
+    "en": "Radial clearance between the active cassette cog pitch circle and the upper guide pulley pitch circle.",
+    "it": "Distanza radiale fra il cerchio primitivo del pignone attivo e quello della puleggia superiore di guida.",
+    "de": "Radialer Abstand zwischen dem Teilkreis des aktiven Ritzels und dem Teilkreis des oberen Schaltröllchens.",
+    "fr": "Jeu radial entre le cercle primitif du pignon actif et celui du galet supérieur de guidage.",
+    "es": "Holgura radial entre el círculo primitivo del piñón activo y el de la roldana superior de guía.",
+    "pt": "Folga radial entre o círculo primitivo do carreto ativo e o da roldana superior de guia."
+  },
+  "diagram.derailleur_rear.cage_length_mm": {
+    "en": "Centre-to-centre distance between the upper guide pulley and the lower tension pulley.",
+    "it": "Interasse fra il centro della puleggia superiore di guida e il centro della puleggia inferiore tendicatena.",
+    "de": "Mittenabstand zwischen oberem Schaltröllchen und unterem Spannröllchen.",
+    "fr": "Entraxe entre le centre du galet supérieur et celui du galet inférieur tendeur.",
+    "es": "Distancia entre centros de la roldana superior de guía y la roldana inferior tensora.",
+    "pt": "Distância entre centros da roldana superior de guia e da roldana inferior tensora."
+  },
+  "diagram.derailleur_rear.cage_angle_deg": {
+    "en": "Angle of the pulley cage measured forward from vertical downward at the upper guide pulley centre.",
+    "it": "Inclinazione della gabbia misurata in avanti rispetto alla verticale verso il basso dal centro della puleggia superiore.",
+    "de": "Winkel des Schaltkäfigs von der Senkrechten nach unten am oberen Schaltröllchen nach vorn gemessen.",
+    "fr": "Angle de la chape mesuré vers l’avant depuis la verticale descendante passant par le centre du galet supérieur.",
+    "es": "Ángulo de la jaula medido hacia delante desde la vertical descendente por el centro de la roldana superior.",
+    "pt": "Ângulo da caixa medido para a frente a partir da vertical descendente pelo centro da roldana superior."
+  },
+  "diagram.derailleur_rear.guide_angle_deg": {
+    "en": "Angle of the upper guide pulley measured rearward from vertical downward at the rear axle centre.",
+    "it": "Inclinazione della puleggia superiore misurata verso il retro rispetto alla verticale verso il basso dal centro del perno posteriore.",
+    "de": "Winkel des oberen Schaltröllchens von der Senkrechten nach unten an der Hinterachse nach hinten gemessen.",
+    "fr": "Angle du galet supérieur mesuré vers l’arrière depuis la verticale descendante passant par l’axe arrière.",
+    "es": "Ángulo de la roldana superior medido hacia atrás desde la vertical descendente por el eje trasero.",
+    "pt": "Ângulo da roldana superior medido para trás a partir da vertical descendente pelo eixo traseiro."
+  },
+  "diagram.derailleur_rear.guide_teeth": {
+    "en": "Tooth count of the upper guide pulley, closest to the cassette cog; sets its pitch diameter.",
+    "it": "Numero di denti della puleggia superiore di guida, vicina al pignone; ne determina il diametro primitivo.",
+    "de": "Zähnezahl des oberen Schaltröllchens nahe am Ritzel; bestimmt seinen Teilkreisdurchmesser.",
+    "fr": "Nombre de dents du galet supérieur de guidage, proche du pignon ; détermine son diamètre primitif.",
+    "es": "Número de dientes de la roldana superior de guía, junto al piñón; define su diámetro primitivo.",
+    "pt": "Número de dentes da roldana superior de guia, junto ao carreto; define o seu diâmetro primitivo."
+  },
+  "diagram.derailleur_rear.tension_teeth": {
+    "en": "Tooth count of the lower tension pulley at the bottom of the cage; sets its pitch diameter.",
+    "it": "Numero di denti della puleggia inferiore tendicatena in fondo alla gabbia; ne determina il diametro primitivo.",
+    "de": "Zähnezahl des unteren Spannröllchens am Käfigende; bestimmt seinen Teilkreisdurchmesser.",
+    "fr": "Nombre de dents du galet inférieur tendeur en bas de la chape ; détermine son diamètre primitif.",
+    "es": "Número de dientes de la roldana inferior tensora en el extremo de la jaula; define su diámetro primitivo.",
+    "pt": "Número de dentes da roldana inferior tensora na base da caixa; define o seu diâmetro primitivo."
+  },
+  "diagram.derailleur_rear.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\"><text x=\"8\" y=\"21\" font-size=\"19\">{left}</text><text x=\"189\" y=\"147\" font-size=\"18.5\">0°</text><text x=\"124\" y=\"212\" font-size=\"18.5\">0°</text></g><circle cx=\"184\" cy=\"60\" r=\"4\" stroke=\"#24392d\"/><path d=\"M176 60h16M184 52v16\" stroke=\"#24392d\"/><circle cx=\"184\" cy=\"60\" r=\"29\" stroke=\"#24392d\"/><circle cx=\"184\" cy=\"60\" r=\"35\" stroke-dasharray=\"4 3\" stroke=\"#24392d\"/><circle cx=\"154\" cy=\"127\" r=\"3.5\" stroke=\"#24392d\"/><circle cx=\"154\" cy=\"127\" r=\"11\" stroke=\"#24392d\"/><circle cx=\"154\" cy=\"127\" r=\"16\" stroke-dasharray=\"3 3\" stroke=\"#24392d\"/><circle cx=\"208\" cy=\"192\" r=\"3.5\" stroke=\"#24392d\"/><circle cx=\"208\" cy=\"192\" r=\"11\" stroke=\"#24392d\"/><circle cx=\"208\" cy=\"192\" r=\"16\" stroke-dasharray=\"3 3\" stroke=\"#24392d\"/><path d=\"M146 133L200 198M162 121L216 186\" stroke=\"#24392d\"/><path d=\"M184 60V149M184 60L154 127M154 127V213M154 127L208 192\" stroke-dasharray=\"3 4\"/><path d=\"M342 25H184a35 35 0 0 0-30 53l14 41a16 16 0 0 1-4 19l28 60a16 16 0 0 0 16 10h134\" stroke-dasharray=\"2 4\"/>\n<path data-d=\"pitch_gap_mm\" d=\"M170 92L152 84M161 112L143 104M156 86L147 106m3-14l6-6 2 8m-15 6l4 6 6-4M151 96L108 84\"/>\n<path data-d=\"cage_length_mm\" d=\"M167 116L222 71M221 181L276 136M217 75L271 140m-48-56l-6-9 9 3m39 50l6 9-9-3M244 108H296\"/>\n<path data-d=\"cage_angle_deg\" d=\"M154 163a36 36 0 0 0 23-8m-9 0l9 0-4 8M166 161l6 22\"/>\n<path data-d=\"guide_angle_deg\" d=\"M184 114a54 54 0 0 1-22-5m8-1l-8 1 4 7M184 114H205\"/>\n<path data-d=\"guide_teeth\" d=\"M138 122l-6-2m5 7h-7m8 5l-6 3M132 127L94 140\"/>\n<path data-d=\"tension_teeth\" d=\"M224 187l6-2m-5 7h7m-8 5l6 3M230 192H276\"/>\n</svg>"
+  },
+  "diagram.derailleur_rear.marks": {
+    "*": "pitch_gap_mm 0.24444 0.36000;cage_length_mm 0.87500 0.48000;cage_angle_deg 0.48333 0.88889;guide_angle_deg 0.61111 0.51111;guide_teeth 0.21111 0.64000;tension_teeth 0.82222 0.86222"
   }
 }

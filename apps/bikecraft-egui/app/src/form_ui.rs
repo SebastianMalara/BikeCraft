@@ -57,6 +57,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "cranks" => "diagram_open_cranks",
         "chain" => "diagram_open_chain",
         "pedals" => "diagram_open_pedals",
+        "derailleurs" | "derailleur_front" | "derailleur_rear" => "diagram_open_derailleurs",
         "posture" => "diagram_open_posture",
         "shoes" | "shoes-platform" | "shoes-clipless" => "diagram_open_shoes",
         "slider_fit" | "slider_shell" | "rear_triangle" | "from_catalog" => "diagram_open_slider",
@@ -105,7 +106,17 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
         if matches!(
             p.cmd,
-            "rear_triangle" | "from_catalog" | "special" | "routing" | "chainrings" | "cranks" | "chain" | "pedals" | "posture" | "shoes"
+            "rear_triangle"
+                | "from_catalog"
+                | "special"
+                | "routing"
+                | "chainrings"
+                | "cranks"
+                | "chain"
+                | "pedals"
+                | "derailleurs"
+                | "posture"
+                | "shoes"
         ) {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
@@ -257,7 +268,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let footer_status = match cmd_id {
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" => error.map(|message| (message, t.error)),
+        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" | "derailleurs" => error.map(|message| (message, t.error)),
         _ => None,
     };
     if let Some((message, ink)) = footer_status {
@@ -985,10 +996,23 @@ fn form_diagram(
         let side = app.panel().and_then(|p| p.sel.get("side")).map(String::as_str).unwrap_or("left");
         let reference = draft_value(form, &draft, "fore_aft_reference").unwrap_or("toe");
         format!("{side}:{reference}")
+    } else if id == "derailleur_front" {
+        let family = draft_value(form, &draft, "family").unwrap_or("none");
+        let cage = if draft_value(form, &draft, "show_cage") == Some("false") { "off" } else { "on" };
+        let swing = draft_value(form, &draft, "swing").unwrap_or("radial_and_lateral");
+        let rings = if app.doc().drawing.scene["drivetrain"]["parameters"]["chainrings"].as_array().is_some_and(|a| a.len() >= 2) {
+            "multi"
+        } else {
+            "single"
+        };
+        format!("{family}:{cage}:{swing}:{rings}")
+    } else if id == "derailleur_rear" {
+        draft_value(form, &draft, "family").unwrap_or("none").to_owned()
     } else {
         String::new()
     };
-    let drivetrain = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
+    let drivetrain =
+        matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let open_key = diagram_open_key(id);
     if drivetrain && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
@@ -1306,7 +1330,13 @@ fn form_diagram(
                 });
             }
         }
-        (indices, slots)
+        if id == "derailleur_front" {
+            let mut paired: Vec<_> = indices.into_iter().zip(slots).collect();
+            paired.sort_by_key(|(_, s)| s.letter);
+            paired.into_iter().unzip()
+        } else {
+            (indices, slots)
+        }
     };
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
@@ -1337,6 +1367,8 @@ fn form_diagram(
         "beam" | "beam-rear" => (0.45, 210.0, 134.0),
         "chainrings" | "chainrings-cassette" if chips => (0.58, 104.0, 104.0),
         "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => (0.58, 158.0, 112.0),
+        "derailleur_front" | "derailleur_rear" if chips => (225.0 / 360.0, 128.0, 120.0),
+        "derailleur_front" | "derailleur_rear" => (225.0 / 360.0, 180.0, 134.0),
         "slider_fit" | "slider_shell" => (0.75, 240.0, 156.0),
         "references" => (0.63, 180.0, 124.0),
         "wheels" if state_text == "tyre_only" => (116.0 / 224.0, 116.0, 104.0),
@@ -1373,6 +1405,7 @@ fn form_diagram(
         "posture" => 168.0,
         "shoes-platform" | "shoes-clipless" => 164.0,
         "beam" | "beam-rear" | "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => 112.0,
+        "derailleur_front" | "derailleur_rear" => 120.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -1674,7 +1707,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
-                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
+                let stacked_model = wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
+                let mut show_combo = |ui: &mut Ui, label: Id| {
                     // The chosen text wraps in the box; the list is as wide as its longest option.
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
                     let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
@@ -1725,7 +1759,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
                     }
                     crate::a11y::choice(result, label);
-                });
+                };
+                if stacked_model {
+                    let label = ui.add(egui::Label::new(egui::RichText::new(&f.label).font(theme::font(size::FONT_LABEL)).color(t.text)));
+                    ui.add_space(2.0);
+                    show_combo(ui, label.id);
+                    ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+                } else {
+                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, show_combo);
+                }
                 if chosen != *text {
                     match f.behaviour {
                         Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), chosen)),
@@ -1898,7 +1940,16 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 });
             }
         }
-        if let Some(h) = &f.hint {
+        let live_hint = if app.panel().is_some_and(|p| p.cmd == "derailleurs") && f.letter.is_some() {
+            let front = form.diagram == Some("derailleur_front");
+            let family = draft_value(form, &draft, "family").unwrap_or("none");
+            let cage_on = draft_value(form, &draft, "show_cage") != Some("false");
+            let single_ring = !app.doc().drawing.scene["drivetrain"]["parameters"]["chainrings"].as_array().is_some_and(|a| a.len() >= 2);
+            crate::forms::trasmissione::derailleur_row_hint(app.lang(), front, family, cage_on, single_ring, &f.key)
+        } else {
+            f.hint.clone()
+        };
+        if let Some(h) = &live_hint {
             let hint = ui.label(egui::RichText::new(h).size(size::FONT_SMALL).color(t.text_dim));
             if ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(hint.id) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(hint.id.accesskit_id()));
@@ -1965,7 +2016,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if !form.window
         && !form.field("slider_position_mm").is_some_and(|f| f.error.is_some())
         && form.field("download_pdf").is_none()
-        && !app.panel().is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes"))
+        && !app
+            .panel()
+            .is_some_and(|p| matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes" | "derailleurs"))
     {
         if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
             ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));

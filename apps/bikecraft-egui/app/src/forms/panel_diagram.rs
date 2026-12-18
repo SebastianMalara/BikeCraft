@@ -362,6 +362,71 @@ fn shoes_svg(lang: Lang, id: &str, state: &str) -> String {
     )
 }
 
+fn derailleur_front_state(state: &str) -> (&str, bool, &str, bool) {
+    let mut parts = state.split(':');
+    let family = parts.next().filter(|s| !s.is_empty()).unwrap_or("none");
+    let cage_on = parts.next() != Some("off");
+    let swing = parts.next().filter(|s| !s.is_empty()).unwrap_or("radial_and_lateral");
+    let single_ring = parts.next() == Some("single");
+    (family, cage_on, swing, single_ring)
+}
+
+fn derailleur_state_note(id: &str, state: &str, key: &str) -> Option<&'static str> {
+    if key == "clamp_diameter_mm" {
+        return None;
+    }
+    if id == "derailleur_front" {
+        let (family, cage_on, _, single_ring) = derailleur_front_state(state);
+        if family == "none" {
+            return Some("state_absent_note");
+        }
+        if key == "direct_spacing_mm" && family != "direct" {
+            return Some("state_direct_only");
+        }
+        if matches!(key, "pitch_gap_mm" | "cage_length_mm" | "cage_width_mm" | "cage_angle_deg" | "cage_yaw_deg") {
+            if !cage_on {
+                return Some("state_cage_hidden");
+            }
+            if single_ring {
+                return Some("state_single_ring");
+            }
+        }
+        return None;
+    }
+    (id == "derailleur_rear" && state == "none").then_some("state_absent_note")
+}
+
+fn derailleur_inactive(id: &str, state: &str, key: &str) -> bool {
+    derailleur_state_note(id, state, key).is_some()
+}
+
+fn derailleur_svg(lang: Lang, id: &str, state: &str, slots: &[Slot], lit_key: Option<&str>) -> String {
+    let raw = text(lang, id, "svg");
+    let filled = if id == "derailleur_front" {
+        crate::i18n::fill(raw, &[("left", text(lang, id, "left")), ("right", text(lang, id, "right")), ("frame", text(lang, id, "frame"))])
+    } else {
+        crate::i18n::fill(raw, &[("left", text(lang, id, "left"))])
+    };
+    filled
+        .lines()
+        .filter(|line| {
+            let Some((_, key)) = line.split_once(r#"data-optional="1" data-d=""#) else { return true };
+            key.split_once('"').is_some_and(|(key, _)| slots.iter().any(|s| s.key == key))
+        })
+        .map(|line| {
+            let Some((_, tail)) = line.split_once(r#"data-d=""#) else { return Cow::Borrowed(line) };
+            let Some((key, _)) = tail.split_once('"') else { return Cow::Borrowed(line) };
+            if lit_key != Some(key) && derailleur_inactive(id, state, key) {
+                let tag = format!(r#"data-d="{key}""#);
+                Cow::Owned(line.replace(&tag, &format!(r#"{tag} stroke-dasharray="4 3""#)))
+            } else {
+                Cow::Borrowed(line)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id == "wheels" {
@@ -466,6 +531,40 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
                 return Cow::Owned(format!("{}\n{}", text(lang, "seatpost", slot.key), text(lang, "seatpost", "detached_note")));
             }
         }
+    }
+    if spec.id == "derailleur_front" {
+        let (family, cage_on, swing, single_ring) = derailleur_front_state(spec.state);
+        let Some(slot) = slot else {
+            return Cow::Borrowed(if family == "none" {
+                text(lang, "derailleurs", "state_absent_idle")
+            } else if !cage_on {
+                text(lang, "derailleurs", "state_cage_hidden_idle")
+            } else if single_ring {
+                text(lang, "derailleurs", "state_single_ring_idle")
+            } else {
+                lang.t("letter_hint")
+            });
+        };
+        let base = if slot.key == "pitch_gap_mm" && swing == "lateral" {
+            text(lang, "derailleur_front", "pitch_gap_mm_lateral")
+        } else {
+            text(lang, "derailleur_front", slot.key)
+        };
+        return match derailleur_state_note(spec.id, spec.state, slot.key) {
+            Some(note_key) => Cow::Owned(format!("{base}\n{}", text(lang, "derailleurs", note_key))),
+            None => Cow::Borrowed(base),
+        };
+    }
+    if spec.id == "derailleur_rear" {
+        let absent = spec.state == "none";
+        let Some(slot) = slot else {
+            return Cow::Borrowed(if absent { text(lang, "derailleurs", "state_absent_idle") } else { lang.t("letter_hint") });
+        };
+        let base = text(lang, "derailleur_rear", slot.key);
+        return match derailleur_state_note(spec.id, spec.state, slot.key) {
+            Some(note_key) => Cow::Owned(format!("{base}\n{}", text(lang, "derailleurs", note_key))),
+            None => Cow::Borrowed(base),
+        };
     }
     let datum = slot.map_or_else(
         || lang.t("letter_hint"),
@@ -593,7 +692,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let shoes = id.starts_with("shoes-");
     let rider = posture || shoes;
     let beam = id.starts_with("beam");
-    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals");
+    let derailleur = matches!(id, "derailleur_front" | "derailleur_rear");
+    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur;
     let tube_profile = id.starts_with("tube_profile-");
     let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
         || handlebar
@@ -604,7 +704,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         || tube_profile
         || shoes
         || (posture && width >= 248.0);
-    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider;
+    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur;
     let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW || posture);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
@@ -705,6 +805,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(saddle_svg(lang, id))
         } else if seatpost {
             Cow::Owned(seatpost_svg(lang, id))
+        } else if derailleur {
+            Cow::Owned(derailleur_svg(lang, id, spec.state, slots, lit.map(|i| slots[i].key)))
         } else if drive {
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if tube_profile {
@@ -777,6 +879,14 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
+    if derailleur {
+        if let Some(i) = lit {
+            let badge_id = state.with(slots[i].letter);
+            if ui.ctx().has_accesskit_node(badge_id) && ui.ctx().has_accesskit_node(caption_id) {
+                ui.ctx().accesskit_node_builder(badge_id, |n| n.push_described_by(caption_id.accesskit_id()));
+            }
+        }
+    }
     ui.add_space(4.0);
     // A hover lights its line on the next frame.
     let hovered_field = || slots.iter().position(|s| s.hovered || ui.ctx().read_response(s.field).is_some_and(|r| r.contains_pointer()));
@@ -2545,6 +2655,199 @@ mod tests {
                 let label = view.label(lang);
                 assert!(label != "?" && label.chars().count() >= 3, "{lang:?} {view:?} invalid label: {label:?}");
             }
+        }
+    }
+
+    fn rel_lum(c: egui::Color32) -> f32 {
+        let lin = |u: u8| {
+            let s = f32::from(u) / 255.0;
+            if s <= 0.03928 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+        let (la, lb) = (rel_lum(a), rel_lum(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    #[test]
+    fn derailleur_diagrams_have_six_languages_clear_guides_contrast_and_targets() {
+        let front_base =
+            ["mount_height_mm", "direct_spacing_mm", "pitch_gap_mm", "cage_length_mm", "cage_width_mm", "cage_angle_deg", "cage_yaw_deg"];
+        let front_clamp = [
+            "mount_height_mm",
+            "direct_spacing_mm",
+            "pitch_gap_mm",
+            "cage_length_mm",
+            "cage_width_mm",
+            "cage_angle_deg",
+            "cage_yaw_deg",
+            "clamp_diameter_mm",
+        ];
+        let rear_keys = ["pitch_gap_mm", "cage_length_mm", "cage_angle_deg", "guide_angle_deg", "guide_teeth", "tension_teeth"];
+        let make_slots = |keys: &[&'static str]| -> Vec<Slot<'static>> {
+            ('A'..='Z')
+                .zip(keys)
+                .map(|(letter, &key)| Slot {
+                    letter,
+                    name: key,
+                    key,
+                    field: Id::NULL,
+                    framed: false,
+                    enabled: true,
+                    focused: false,
+                    hovered: false,
+                })
+                .collect()
+        };
+
+        for (id, keys, states) in [
+            (
+                "derailleur_front",
+                front_base.as_slice(),
+                &[
+                    "none:on:radial_and_lateral:multi",
+                    "braze_on:on:radial_and_lateral:multi",
+                    "direct:on:lateral:multi",
+                    "direct:off:radial_and_lateral:multi",
+                    "direct:on:radial_and_lateral:single",
+                ][..],
+            ),
+            ("derailleur_front", front_clamp.as_slice(), &["clamp:on:radial_and_lateral:multi", "none:on:lateral:single"][..]),
+            ("derailleur_rear", rear_keys.as_slice(), &["none", "study"][..]),
+        ] {
+            let slots = make_slots(keys);
+            for &state in states {
+                let spec = Spec {
+                    id,
+                    height: 180.,
+                    aspect: 225. / 360.,
+                    min_height: Some(134.),
+                    chips: false,
+                    room: 400.,
+                    frame: false,
+                    context: None,
+                    tube_ends: None,
+                    open: true,
+                    state,
+                };
+                for lang in Lang::ALL {
+                    let svg = derailleur_svg(lang, id, state, &slots, None);
+                    assert!(!svg.contains('{'), "{id} ({state}) unresolved placeholder in {}", lang.code());
+                    usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+                    let guides = annotated(&svg);
+                    assert_eq!(guides.len(), keys.len(), "{id} ({state}) guide count");
+                    for tag in svg.split('<').filter(|e| e.contains("data-d=")) {
+                        let tag = tag.split('>').next().unwrap();
+                        assert!(!tag.contains(" stroke=") && !tag.contains(" stroke-width="), "{id}: inline stroke on {tag}");
+                    }
+                    for chunk in svg.split(r#"font-size=""#).skip(1) {
+                        let px: f32 = chunk.split('"').next().unwrap().parse().unwrap();
+                        let rendered = px * (216.0 / 360.0);
+                        assert!(rendered >= 11.0, "{id}: font-size={px} renders at {rendered:.2} pt < 11.0 pt at 216 pt width");
+                    }
+                    let idle = caption(lang, &spec, None);
+                    assert!(!idle.contains('{') && !idle.starts_with("diagram.") && idle != "?", "{id} idle in {}", lang.code());
+                    for (idx, &key) in keys.iter().enumerate() {
+                        assert!(guides.iter().any(|(g, _)| g == key), "{id}: missing guide {key}");
+                        let lit = lit_svg(&derailleur_svg(lang, id, state, &slots, Some(key)), key, 2.8);
+                        for dark in [false, true] {
+                            let themed = crate::preview::themed_svg(&lit, &Tokens::new(dark, Accent::Blue), false, false).unwrap();
+                            usvg::roxmltree::Document::parse(&themed).unwrap();
+                        }
+                        let cap = caption(lang, &spec, Some(&slots[idx]));
+                        assert!(!cap.contains('{') && !cap.starts_with("diagram.") && cap != "?", "{id}.{key} in {}", lang.code());
+                        let inactive = derailleur_inactive(id, state, key);
+                        let line = svg.lines().find(|l| l.contains(&format!(r#"data-d="{key}""#))).unwrap();
+                        assert_eq!(line.contains(r#"stroke-dasharray="4 3""#), inactive, "{id} ({state}) {key} dashed mismatch");
+                        if key == "clamp_diameter_mm" {
+                            assert!(!inactive, "catalogue clamp stays active");
+                            assert!(!cap.contains('\n'), "catalogue clamp has no study-inactive suffix");
+                            assert!(line.contains("<circle ") && line.contains(">Ø<"), "clamp callout must show round section and Ø");
+                        }
+                    }
+                    if id == "derailleur_front" {
+                        let radial_cap = caption(lang, &Spec { state: "direct:on:radial_and_lateral:multi", ..spec }, Some(&slots[2]));
+                        let lateral_cap = caption(lang, &Spec { state: "direct:on:lateral:multi", ..spec }, Some(&slots[2]));
+                        assert_ne!(radial_cap, lateral_cap, "swing mode must change pitch_gap_mm datum in {}", lang.code());
+                        assert!(svg.contains("L153.8 133H158.2") && svg.contains("a58 58 0 0 1 96 0"), "tooth tips must enclose pitch arc");
+                    }
+                }
+            }
+        }
+
+        // WCAG 2.2 contrast for text, structure, dimension guides (solid & dashed) and accent highlight in both themes.
+        for dark in [false, true] {
+            let t = Tokens::new(dark, Accent::Blue);
+            assert!(contrast(t.drawing.frame, t.drawing.bg) >= 4.5, "dark={dark} frame text contrast");
+            assert!(contrast(t.text, t.drawing.bg) >= 4.5, "dark={dark} caption text contrast");
+            assert!(contrast(t.drawing.dimension, t.drawing.bg) >= 3.0, "dark={dark} guide stroke contrast");
+            assert!(contrast(t.accent, t.drawing.bg) >= 3.0, "dark={dark} accent/focus stroke contrast");
+        }
+
+        // Badge target separation and arrowhead clearance across card widths (including optional H on front).
+        let front_arrows: &[(&str, [(f32, f32); 2])] = &[
+            ("clamp_diameter_mm", [(54., 40.), (74., 40.)]),
+            ("mount_height_mm", [(50., 90.), (50., 196.)]),
+            ("direct_spacing_mm", [(80., 78.), (80., 102.)]),
+            ("pitch_gap_mm", [(138.1, 140.8), (132.5, 123.7)]),
+            ("cage_length_mm", [(102.9, 107.1), (146.7, 92.8)]),
+            ("cage_width_mm", [(288., 125.), (295., 144.)]),
+            ("cage_angle_deg", [(156., 70.), (117., 76.)]),
+            ("cage_yaw_deg", [(332., 148.), (327., 122.)]),
+        ];
+        let rear_arrows: &[(&str, [(f32, f32); 2])] = &[
+            ("pitch_gap_mm", [(156., 86.), (147., 106.)]),
+            ("cage_length_mm", [(217., 75.), (271., 140.)]),
+            ("cage_angle_deg", [(154., 163.), (177., 155.)]),
+            ("guide_angle_deg", [(184., 114.), (162., 109.)]),
+            ("guide_teeth", [(138., 122.), (138., 132.)]),
+            ("tension_teeth", [(224., 187.), (224., 197.)]),
+        ];
+        for (id, keys, arrows) in
+            [("derailleur_front", front_clamp.as_slice(), front_arrows), ("derailleur_rear", rear_keys.as_slice(), rear_arrows)]
+        {
+            let marks = text(Lang::It, id, "marks");
+            for width in [192., 216., 236., 268.] {
+                let size = vec2(width - 8., (width - 8.) * 225. / 360.);
+                let bounds = Rect::from_min_size(Pos2::ZERO, size).shrink(12.);
+                let mut placed = Vec::new();
+                for &key in keys {
+                    let [x, y] = mark(marks, key).unwrap_or_else(|| panic!("{id}: missing mark {key}"));
+                    let centre = pos2(x * size.x, y * size.y).clamp(bounds.min, bounds.max);
+                    let target = Rect::from_center_size(centre, vec2(24., 24.));
+                    let ring = Rect::from_center_size(centre, vec2(28., 28.));
+                    for (other_key, other) in &placed {
+                        assert!(!target.intersects(*other), "{id}: {key} overlaps {other_key} at {width} pt");
+                    }
+                    for &(akey, pts) in arrows {
+                        for (ax, ay) in pts {
+                            let pt = pos2(ax / 360. * size.x, ay / 225. * size.y);
+                            assert!(!ring.contains(pt), "{id}: badge {key} covers {akey} arrow at {width} pt");
+                        }
+                    }
+                    placed.push((key, target));
+                }
+            }
+        }
+
+        for key in [
+            "diagram.derailleurs.pending_side",
+            "diagram.derailleurs.state_absent_row",
+            "diagram.derailleurs.state_absent_idle",
+            "diagram.derailleurs.state_absent_note",
+            "diagram.derailleurs.state_direct_only",
+            "diagram.derailleurs.state_cage_hidden",
+            "diagram.derailleurs.state_cage_hidden_idle",
+            "diagram.derailleurs.state_single_ring",
+            "diagram.derailleurs.state_single_ring_idle",
+        ] {
+            assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
         }
     }
 }
