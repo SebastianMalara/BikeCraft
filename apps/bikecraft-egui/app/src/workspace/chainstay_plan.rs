@@ -9,7 +9,7 @@ use egui::{pos2, vec2, Color32, CursorIcon, Id, Key, Modifiers, Painter, Pointer
 use serde_json::Value;
 use std::sync::Arc;
 
-type CachedPlan = ((u64, u64, bool), Option<Arc<CanvasPlan>>);
+type CachedPlan = ((u64, u64, bool, bool), Option<Arc<CanvasPlan>>);
 
 struct CanvasPlan {
     projection: Plan,
@@ -68,10 +68,12 @@ pub(crate) fn clear_nudges(ctx: &egui::Context) {
 
 #[inline(never)]
 pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, free: Rect, covered: &[Rect]) {
-    let side = plan::selected_side(app);
-    let role = format!("chain_{side}");
+    let Some(family) = app.panel().and_then(|p| plan::family(p.cmd)) else { return };
+    let chain = family == "chain";
+    let side = plan::selected_side(app, family);
+    let role = format!("{family}_{side}");
     let lang = app.lang();
-    let title = lang.t("plan.overhead");
+    let title = lang.t(if chain { "plan.overhead" } else { "plan.seatOverhead" });
     let ink = app.tokens.drawing.frame;
     let touch_navigation = ui.input(|i| {
         i.multi_touch().is_some() || i.events.iter().any(|e| matches!(e, egui::Event::Touch { phase: egui::TouchPhase::Cancel, .. }))
@@ -95,7 +97,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
     }
 
-    let Some(plan) = projection(app, ui, side == "drive") else {
+    let Some(plan) = projection(app, ui, chain, side == "drive") else {
         let painter = ui.painter().with_clip_rect(free);
         let title = banner(&painter, free, free.top() + 8.0, title, ink, app.tokens.drawing.bg);
         let scene = &app.doc().drawing.scene;
@@ -114,6 +116,11 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     if !bend_drag || touch_navigation {
         navigate(app, ui, work, covered, 2);
     }
+    let mut fit_area = fit_area;
+    if !chain && fit_area.width() < 380.0 {
+        // Leave room for the narrow canvas's wrapped clearance and side labels.
+        fit_area.min.y += 85.0_f32.min(fit_area.height() * 0.3);
+    }
     let xf = *app.doc_mut().plan_view.get_or_insert_with(|| ViewXf::fit(content, fit_area.shrink2(vec2(12.0, 28.0)), work));
     let to_screen = |[x, y]: [f32; 2]| work.center() + vec2((x - xf.center[0]) * xf.scale, (y - xf.center[1]) * xf.scale);
     ui.painter().rect_filled(work, 0.0, app.tokens.drawing.bg);
@@ -130,11 +137,14 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     edge_label(&painter, free, side_label("drive"), ink, bg, true);
     let mut header = free;
     header.max.x = top_side.left() - 6.0;
-    let mut banner_y = banner(&painter, header, free.top() + 8.0, title, ink, bg).bottom() + 5.0;
-    let mode = if plan::independent(app) { "plan.independent" } else { "plan.linked" };
+    let heading = banner(&painter, header, free.top() + 8.0, title, ink, bg);
+    let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
+    crate::a11y::heading(ui, &label, title);
+    let mut banner_y = heading.bottom() + 5.0;
+    let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
     let text = format!("{} · {}", side_label(side), lang.t(mode));
     banner_y = banner(&painter, free, banner_y.max(top_side.bottom()), &text, ink, bg).bottom() + 4.0;
-    for (text, warn) in plan::clearance_labels(lang, unit, projection, side == "drive") {
+    for (text, warn) in plan::clearance_labels(lang, unit, projection, side == "drive", chain) {
         banner_y = banner(&painter, free, banner_y, &text, if warn { warning } else { ink }, bg).bottom() + 2.0;
     }
 
@@ -190,7 +200,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         let at = to_screen(*vertex);
         let hit = Rect::from_center_size(at, vec2(handle_size(ui), handle_size(ui)));
         let enabled = !space && !covered.iter().any(|r| r.contains(at)) && free.contains(at);
-        let id = format!("bend:chainstay_{side}:{index}");
+        let id = format!("bend:{family}stay_{side}:{index}");
         if enabled {
             app.probe.handles.push(hit.intersect(free));
         }
@@ -277,15 +287,15 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
 }
 
-fn projection(app: &BikeCraftApp, ui: &Ui, drive: bool) -> Option<Arc<CanvasPlan>> {
-    let key = (app.doc().id, app.generation, drive);
+fn projection(app: &BikeCraftApp, ui: &Ui, chain: bool, drive: bool) -> Option<Arc<CanvasPlan>> {
+    let key = (app.doc().id, app.generation, chain, drive);
     let id = Id::NULL.with("chainstay-plan");
     if let Some((cached_key, plan)) = ui.ctx().data(|d| d.get_temp::<CachedPlan>(id)) {
         if cached_key == key {
             return plan;
         }
     }
-    let result = stay_plane::plan(&app.doc().document, app.engine.resources(), true, drive).ok().map(|projection| {
+    let result = stay_plane::plan(&app.doc().document, app.engine.resources(), chain, drive).ok().map(|projection| {
         let image = PlanImage::new(&projection.markup, app.engine.svg_options());
         Arc::new(CanvasPlan { projection, image })
     });
@@ -320,16 +330,25 @@ pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f6
 }
 
 fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, replace: bool) -> bool {
-    let (side, index) = id.trim_start_matches("bend:chainstay_").split_once(':').expect("chainstay bend ID");
+    let (member, index) = id.trim_start_matches("bend:").split_once(':').expect("stay bend ID");
+    let (family, side) = member.split_once("stay_").expect("stay member ID");
     let index: usize = index.parse().expect("bend index");
-    let next = crate::engine::geometry(&document)["rear_triangle"]["stays"][format!("chain_{side}")]["bends"][index]["offset_y_mm"]
+    let lang = app.lang();
+    let side_label = if plan::independent(app, family) {
+        lang.t(if side == "drive" { "plan.driveR" } else { "plan.leftL" })
+    } else {
+        lang.t("plan.linked")
+    };
+    if family == "seat" {
+        let detail = format!("{side_label} B{} · {}", index + 1, lang.t("plan.lateral"));
+        return app.commit_form_session(document, "seatstays", &detail);
+    }
+
+    let next = crate::engine::geometry(&document)["rear_triangle"]["stays"][format!("{family}_{side}")]["bends"][index]["offset_y_mm"]
         .as_f64()
         .unwrap_or(from);
-    let lang = app.lang();
     let units = app.settings.units;
-    let side =
-        if plan::independent(app) { lang.t(if side == "drive" { "plan.driveR" } else { "plan.leftL" }) } else { lang.t("plan.linked") };
-    app.record_step(document, "node", &format!("{side} B{} · {} → {}", index + 1, length(units, from), length(units, next)), replace)
+    app.record_step(document, "node", &format!("{side_label} B{} · {} → {}", index + 1, length(units, from), length(units, next)), replace)
 }
 
 fn limit(lang: crate::i18n::Lang, error: &str) -> String {

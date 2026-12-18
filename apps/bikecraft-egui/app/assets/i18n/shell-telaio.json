@@ -295,6 +295,14 @@
   "fr": "Bases · vue de dessus",
   "pt": "Escoras · vista superior"
  },
+ "plan.seatOverhead": {
+  "it": "Foderi verticali · vista dall’alto",
+  "en": "Seatstays · viewed from above",
+  "de": "Sitzstreben · Draufsicht",
+  "es": "Tirantes · vista desde arriba",
+  "fr": "Haubans · vue de dessus",
+  "pt": "Escoras superiores · vista superior"
+ },
  "plan.driveR": {
   "it": "Trasmissione (DX)",
   "en": "Drive side (R)",

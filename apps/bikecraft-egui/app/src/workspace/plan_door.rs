@@ -1,4 +1,4 @@
-//! The door to Project's chainstay plan view (#269). Online, `build-web.sh` moves
+//! The door to Project's stay plan view (#269). Online, `build-web.sh` moves
 //! every function whose path holds `chainstay_plan` into the second module, with
 //! My parts ([`crate::forms::componenti::deferred`]), which loads on first use:
 //! the build fails when anything but the functions here calls into it, since a

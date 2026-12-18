@@ -377,6 +377,17 @@ pub fn nominal_tyre(
     Some(analyze(rear, Some(&wheel), None))
 }
 
+/// Evaluate the nominal rear tyre against the frame's implicit seat stays.
+pub fn nominal_proxy_seat_tyre(frame: &Value, spec: &crate::models::FrameSpec) -> Option<Value> {
+    let width = spec.rear_tire_width?;
+    let axle = crate::interfaces::vector(&frame["points"]["rear_axle"]).ok()?;
+    let wheel =
+        crate::assembly::Wheel::assumed(spec.rear_bsd, spec.rear_tire_height, width, spec.rear_old)
+            .resolve("rear", axle);
+    let stays = crate::rear_triangle::proxy_seat_stays(frame).ok()?;
+    Some(seat_tire(&stays, &wheel))
+}
+
 pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
     let stays = &rear["stays"];
     let tire = wheel

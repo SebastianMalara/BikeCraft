@@ -1014,6 +1014,52 @@ fn plan_vertical_offset_ignores_catalogue_residue_and_warns_for_real_3d_bends() 
 }
 
 #[test]
+fn seatstay_plan_edits_share_one_undo_step() {
+    let mut h = harness(Vec2::new(1440.0, 900.0));
+    let doc = serde_json::from_str(include_str!("../../../../examples/longtail-559-406-frame.json")).unwrap();
+    let a = app(&mut h);
+    assert!(a.load(doc, None, "test", false));
+    let initial = a.doc().document.clone();
+    let before = a.doc().history.current();
+    run(&mut h, "seatstays");
+    app(&mut h).form_select("diagram_view", "plan".into());
+    settle(&mut h);
+    assert!(plan_text(&h, |s| s.trim_start_matches("⚠ ").starts_with(Lang::En.t("plan.nominalTyre")) && s.contains(" mm")).is_some());
+    assert!(plan_text(&h, |s| s.contains(Lang::En.t("plan.noRing"))).is_none());
+    let a = app(&mut h);
+    a.form_instant("per_side", "true");
+    a.form_select("side", "left".into());
+    a.form_action("add_bend");
+    settle(&mut h);
+    let a = app(&mut h);
+    let hit = a.probe.handles[0];
+    assert!(hit.width() >= 24.0 && hit.height() >= 24.0);
+    let origin = hit.center();
+    let destination = origin + Vec2::new(0.0, 2.0 * a.doc().plan_view.unwrap().scale);
+    let offset = |a: &BikeCraftApp| a.form().unwrap().field("bend:0:offset_y_mm").unwrap().value.clone();
+    let start = offset(a);
+    plan_press(&mut h, origin, true);
+    plan_motion(&mut h, destination, false);
+    plan_press(&mut h, destination, false);
+    settle(&mut h);
+    assert_ne!(offset(app(&mut h)), start);
+    edit_plan_bend(&mut h, "bend:0:radius_mm", "90");
+    let a = app(&mut h);
+    let rear = &bikecraft_egui::engine::geometry(&a.doc().document)["rear_triangle"];
+    assert_eq!(rear["stays"]["seat_left"]["bends"][0]["radius_mm"], 90.0);
+    assert!(rear["stays"]["seat_drive"]["bends"].as_array().unwrap().is_empty());
+    assert_eq!(a.doc().history.current(), before + 1);
+    a.go_to(before);
+    assert_eq!(a.doc().document, initial);
+    h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
+    settle(&mut h);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(app(&mut h).panel().is_none());
+    assert!(plan_text(&h, |s| s == Lang::En.t("plan.seatOverhead")).is_none());
+}
+
+#[test]
 fn plan_clearances_stay_visible_at_rest_and_update_on_keyboard_edits() {
     let mut h = harness(Vec2::new(1650.0, 962.0));
     plan_fixture(&mut h);
