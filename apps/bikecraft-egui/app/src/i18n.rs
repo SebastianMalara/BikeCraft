@@ -115,6 +115,7 @@ shell_files!(
     "shell-diagram-slide-fields.json",
     "shell-diagram-import.json",
     "shell-diagram-checks.json",
+    "shell-diagram-accessories.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
