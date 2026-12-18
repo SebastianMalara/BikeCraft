@@ -801,3 +801,71 @@ fn corrupt_part_is_reported_without_hiding_healthy_parts() {
     assert!(error.contains(name));
     assert!(!error.contains(temp.path().to_str().unwrap()));
 }
+
+#[test]
+fn slider_search_apply_move_solve_and_rejection_match_over_stdio() {
+    let temp = tempfile::tempdir().unwrap();
+    let cli = Cli::new(temp.path());
+    let mut mcp = Mcp::new(&cli);
+    let mut both = |name: &str, input: Value, error: bool| {
+        let path = temp.path().join("args.json");
+        fs::write(&path, input.to_string()).unwrap();
+        let out = cli
+            .command()
+            .args(["call", name])
+            .arg(path)
+            .output()
+            .unwrap();
+        let result = mcp.call(name, input, error);
+        if error {
+            assert!(!out.status.success());
+            let text = String::from_utf8_lossy(&out.stderr);
+            assert!(text.contains(result.as_str().unwrap()), "{text}: {result}");
+        } else {
+            check_status(&out, 0);
+            let cli_result: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(cli_result, result);
+        }
+        result
+    };
+    let sliders = both(
+        "catalog_search",
+        json!({"kind":"dropout","interface":"horizontal"}),
+        false,
+    );
+    assert_eq!(sliders["records"].as_array().unwrap().len(), 19);
+    let frame = both(
+        "project_rear_triangle",
+        json!({"document":document()}),
+        false,
+    )["document"]
+        .take();
+    let proposal = |part: &str| json!({"ref":format!("catalog:{part}"),"slot":"rear_dropout","document":frame});
+    let refusal = both("part_apply", proposal("seido-bt-dh-022"), true);
+    assert!(refusal.as_str().unwrap().contains("Missing travel"));
+    let mounted = both("part_apply", proposal("pmw-ds1004-dr4009-dr4006"), false);
+    assert!(!mounted["warnings"].as_array().unwrap().is_empty());
+    let mut rear = mounted["document"]["frame"]["geometry"]["rear_triangle"].clone();
+    assert_eq!(rear["dropouts"]["slider_min_mm"], -10.16);
+    rear["dropouts"]["slider_position_mm"] = json!(10.16);
+    let moved = both(
+        "project_geometry",
+        json!({"document":mounted["document"],"changes":{"rear_triangle":rear}}),
+        false,
+    );
+    let solved = both(
+        "assembly_solve",
+        json!({"document":moved["document"]}),
+        false,
+    );
+    let d = &solved["geometry"]["rear_triangle"]["dropouts"];
+    assert_eq!(d["slider_position_mm"], 10.16);
+    assert_eq!(
+        d["binding"]["field_sources"]["dimensions_mm.travel"],
+        json!(["slider-p1"])
+    );
+    assert_eq!(
+        d["binding"]["unofficial_values"]["dimensions_mm.tab_thickness"]["value"],
+        5
+    );
+}

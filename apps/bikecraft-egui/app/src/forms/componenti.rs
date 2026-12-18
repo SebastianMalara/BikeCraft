@@ -17,6 +17,7 @@ use super::{no_action, no_instant};
 
 pub mod deferred;
 pub mod my_parts;
+mod my_parts_slider;
 
 pub const PANELS: &[Panel] = &[
     panel!("fork", fork, apply_mounted, no_instant, mount),
@@ -1638,6 +1639,7 @@ fn inspect(c: &Ctx, doc: &Value, slots: &[&str]) -> Inspection {
 }
 
 const CATALOG_SLOTS: &[&str] = &[
+    "rear_dropout",
     "fork",
     "headset",
     "stem",
@@ -1703,7 +1705,7 @@ fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
         let mut rows: Vec<_> = catalog
             .components
             .iter()
-            .filter(|row| !built_in.contains_key(string(row, "id")))
+            .filter(|row| row["interfaces"]["motion"] != "horizontal" && !built_in.contains_key(string(row, "id")))
             .flat_map(|row| bikecraft_core::parts::reference_snapshots(row, &sources))
             .collect();
         rows.extend(built_in.into_values());
@@ -1764,6 +1766,11 @@ fn catalog_match(slot: &str, row: &Value) -> bool {
 
 fn catalog_matches(doc: &Value, slot: &str, snapshot: &Value) -> bool {
     // Studio's isCurrent compares the saved catalog parameters to the mounted part.
+    if slot == "rear_dropout" {
+        let d = &engine::geometry(doc)["rear_triangle"]["dropouts"];
+        return d["mode"] == "slider"
+            && ["slider_min_mm", "slider_max_mm", "axle_diameter_mm"].iter().all(|k| d[*k] == snapshot["parameters"][*k]);
+    }
     let (kind, side) = slot.split_once('_').unwrap_or((slot, ""));
     let component = match kind {
         "fork" | "headset" | "stem" | "handlebar" => &doc["front_end"],
@@ -1810,6 +1817,13 @@ fn catalog(c: &Ctx) -> Form {
     }
     let slots = CATALOG_SLOTS.iter().map(|slot| ((*slot).into(), slot_label(c, slot))).collect();
     let slot = selector(c, "slot", "catalogPreset.component", slots, "fork");
+    if slot.value == "rear_dropout" {
+        // The proposal has its own explicit Apply button in the scrolling body.
+        form.read_only = true;
+        form.push(slot);
+        deferred::slider(c, &mut form, true);
+        return form;
+    }
     let rows = catalog_rows(c.app);
     let doc = &c.app.doc().document;
     let selected_slot = slot.value.clone();
@@ -2011,6 +2025,9 @@ fn catalog_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 }
 
 fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if action.starts_with("slide.") {
+        return deferred::slide_action(app, action);
+    }
     if let Some(outcome) = deferred::pinned_action(app, action) {
         return outcome;
     }

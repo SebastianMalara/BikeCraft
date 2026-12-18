@@ -56,6 +56,7 @@ cp packaging/icon/icon-small.svg "$out/icon.svg"
 # The component catalogue stays out of the startup module: index.html fetches it
 # beside the module while the module downloads (app/src/engine.rs).
 cp ../../src/bikecraft/data/catalog.json "$out/"
+cp ../../src/bikecraft/data/sliding_dropouts.json "$out/sliding-dropouts-v1.json"
 mkdir -p "$out/fonts"
 cp app/assets/fonts/DejaVuSans-subset.ttf ../../crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf ../../crates/bikecraft-sheet-pdf/assets/DejaVuSansMono.ttf "$out/fonts/"
 # One file per language, i18n/lang.<code>.json (merged shell table and Studio's
@@ -105,6 +106,12 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
+  for entry in build action control legend; do
+    if ! grep -q "::my_parts_slider::${entry}$" "$out/parts.txt"; then
+      echo "build-web.sh: slider $entry missing from the deferred module (inlined into startup?)" >&2
+      exit 1
+    fi
+  done
   # wasm-split moves named functions only. Include their private callees,
   # including specializations whose symbols have no panel or picker name.
   if ! awk -f tools/parts-helpers.awk "$out/parts.txt" "$graph" > "$out/split.txt"; then
@@ -145,7 +152,7 @@ if [ -f "$parts_wasm" ]; then
   mv "$parts_wasm" "$out/parts/bikecraft_parts_bg.$hash.wasm"
   parts_wasm="$out/parts/bikecraft_parts_bg.$hash.wasm"
 fi
-for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" \
+for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out/sliding-dropouts-v1.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" \
   "$out/export-worker.js" "$out/a11y-bridge.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
   [ -f "$f" ] || continue
   gzip -9 -n -k -f "$f"  # -n: no name or timestamp, so builds compare byte for byte

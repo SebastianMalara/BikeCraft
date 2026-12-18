@@ -322,6 +322,17 @@ impl Parts<'_> {
                     .flatten()
                     .filter_map(|s| Some((s["id"].as_str()?, s)))
                     .collect();
+                if record["kind"] == "dropout" && record["interfaces"]["motion"] == "horizontal" {
+                    if record["dimensions_mm"]["travel"].is_null() {
+                        return Err(Error::usage(format!(
+                            "{}: Missing travel — reference only. Choose a pair with verified dimensions_mm.travel or configure a generic slider.",
+                            record["id"]
+                        )));
+                    }
+                    if record["interfaces"]["revision_status"] == "conflict" {
+                        return Err(Error::usage("Conflicting insert revisions — reference only. Choose a verified slider pair."));
+                    }
+                }
                 let candidates = parts::reference_snapshots(record, &sources);
                 let selected = match input["variant"].as_str() {
                     Some(variant) => candidates.iter().find(|p| p["variant"] == variant),
@@ -363,6 +374,14 @@ impl Parts<'_> {
             parts::prune(&mut result["document"]);
         }
         result["changes"] = json!(parts::project_changes(document, &result["document"]));
+        warnings.extend(
+            result["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned),
+        );
         result["warnings"] = json!(warnings);
         Ok(result)
     }
@@ -377,7 +396,22 @@ impl Parts<'_> {
         // Slot errors in part.apply use known kinds and slot names. Keep
         // diagnostics from arbitrary project contents out of the tool error.
         let error = &response["errors"][0];
-        let message = if operation == "part.apply" && error["path"] == "/payload/slot" {
+        let correction = error["message"].as_str().unwrap_or_default();
+        let slider_correction = operation == "component.catalog_apply"
+            && [
+                "Plate length must exceed ",
+                "Review fixed ",
+                "Configure the rear triangle before choosing ",
+                "Unlock the frame before replacing ",
+                "Choose a rear wheel with ",
+                "Choose a slider with a hanger",
+                "Change the rear brake or sliding dropout ",
+            ]
+            .iter()
+            .any(|prefix| correction.starts_with(prefix));
+        let message = if slider_correction {
+            correction
+        } else if operation == "part.apply" && error["path"] == "/payload/slot" {
             error["message"]
                 .as_str()
                 .unwrap_or("The part cannot be used in that slot.")

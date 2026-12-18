@@ -39,6 +39,65 @@ pub use validate::{
     is_slug, tube_citations, validate, validate_bundle, Issue, Profile, Report, SLUG_MAX,
 };
 
+/// The searchable slider records live outside the web startup catalog.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn slider_catalog() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/sliding_dropouts.json"
+    ))
+    .expect("bundled slider catalog")
+}
+
+/// Check the saved interface without fetching a catalog at project-open time.
+pub(crate) fn validate_slider(binding: &Value) -> CoreResult<()> {
+    let ports = &binding["interfaces"];
+    let params = &binding["parameters"];
+    let dimensions = &binding["dimensions_mm"];
+    let half = dimensions["travel"]
+        .as_f64()
+        .filter(|v| *v > 0. && *v <= 200.)
+        .ok_or_else(|| {
+            CoreError::geometry("Missing travel — reference only. Choose a verified slider.")
+        })?
+        / 2.;
+    let valid_axle = matches!(
+        (
+            ports["axle_standard"].as_str(),
+            params["axle_diameter_mm"].as_f64()
+        ),
+        (Some("ta"), Some(12.)) | (Some("qr"), Some(10.))
+    );
+    let valid_spacing = match ports["spacing"].as_str() {
+        Some("fixture") => params["hub_old_mm"].is_null(),
+        Some("fixed") => params["hub_old_mm"].as_f64().is_some_and(|n| n > 0.),
+        _ => false,
+    };
+    if binding["family"] != "rear_dropout"
+        || binding["catalog_version"] != 1
+        || binding["id"].as_str().is_none_or(str::is_empty)
+        || ports["motion"] != "horizontal"
+        || !ports["revision_status"].is_null()
+        || !valid_axle
+        || !valid_spacing
+        || !matches!(
+            ports["brake_mount"].as_str(),
+            Some("flat_mount" | "is_mount" | "none")
+        )
+        || !matches!(ports["derailleur_mount"].as_str(), Some("hanger" | "none"))
+        || params["slider_min_mm"].as_f64() != Some(-half)
+        || params["slider_max_mm"].as_f64() != Some(half)
+        || params["axle_diameter_mm"] != dimensions["axle_diameter"]
+        || params["hub_old_mm"] != dimensions["hub_spacing"]
+        || params["rotor_diameter_mm"] != dimensions["rotor_diameter"]
+        || !binding["field_sources"]["dimensions_mm.travel"].is_array()
+    {
+        return Err(CoreError::geometry(
+            "Invalid sliding dropout pair or limits",
+        ));
+    }
+    Ok(())
+}
+
 pub const PART_FORMAT: &str = "bikecraft.part";
 pub const BUNDLE_FORMAT: &str = "bikecraft.parts-bundle";
 pub const FORMAT_VERSION: u64 = 1;

@@ -510,6 +510,7 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     if p.frame_lock && c.locked() {
         for f in &mut form.fields {
             if f.behaviour == Behaviour::Draft
+                && !(cmd == "rear_triangle" && f.key == "slider_position_mm")
                 && !matches!(
                     f.kind,
                     Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. } | Kind::Svg { .. } | Kind::PanelDiagram(_)
@@ -548,11 +549,12 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
                     let v =
                         parse(units, *unit, text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]))?;
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = f.key == "bb_drop";
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let u = unit_text(units, *unit);
-                            let (a, b) = (format!("{}{u}", format(units, *unit, *lo)), format!("{}{u}", format(units, *unit, *hi)));
+                            let read = |v| if f.key == "slider_position_mm" { units.show(v).to_string() } else { format(units, *unit, v) };
+                            let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
                             return Err(lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)]));
                         }

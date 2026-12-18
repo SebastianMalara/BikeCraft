@@ -111,6 +111,8 @@ shell_files!(
     "shell-diagram-drivetrain.json",
     "shell-diagram-tube-profile.json",
     "shell-diagram-rider.json",
+    "shell-diagram-slider.json",
+    "shell-diagram-slide-fields.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -356,7 +358,7 @@ pub async fn fetch_parts(lang: Lang) -> Result<(), String> {
 
 /// Downloads a text file relative to the page.
 #[cfg(target_family = "wasm")]
-async fn fetch_text(url: &str) -> Result<String, String> {
+pub(crate) async fn fetch_text(url: &str) -> Result<String, String> {
     use wasm_bindgen::JsCast as _;
 
     let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
@@ -498,7 +500,12 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
-        assert!(it.len() > 100 && it.keys().all(|k| k.starts_with("mine.") || k.starts_with("diagram.")), "{} My parts keys", it.len());
+        assert!(
+            it.len() > 100 && it.keys().all(|k| k.starts_with("mine.") || k.starts_with("diagram.") || k.starts_with("slide.")),
+            "{} My parts keys",
+            it.len()
+        );
+        assert!(it.contains_key("slide.fit") && it.contains_key("diagram.slider_fit.slider_position_mm"));
         assert!(it.contains_key("diagram.primary.svg"), "the panel diagrams are in the same file");
         #[derive(Deserialize)]
         struct LangFile {

@@ -1,0 +1,638 @@
+{
+  "slide.fit": {
+    "it": "Corsa e assetto",
+    "en": "Slide & bike fit",
+    "de": "Weg und Geometrie",
+    "es": "Recorrido y ajuste",
+    "fr": "Course et réglage",
+    "pt": "Curso e ajuste"
+  },
+  "slide.shell": {
+    "it": "Piastra e mozzo",
+    "en": "Shell & hub",
+    "de": "Platte und Nabe",
+    "es": "Placa y buje",
+    "fr": "Platine et moyeu",
+    "pt": "Placa e cubo"
+  },
+  "slide.ta": {
+    "it": "Perno passante",
+    "en": "Thru-axle",
+    "de": "Steckachse",
+    "es": "Eje pasante",
+    "fr": "Axe traversant",
+    "pt": "Eixo passante"
+  },
+  "slide.qr": {
+    "it": "Sgancio rapido",
+    "en": "Quick release",
+    "de": "Schnellspanner",
+    "es": "Cierre rápido",
+    "fr": "Blocage rapide",
+    "pt": "Aperto rápido"
+  },
+  "slide.flat_mount": {
+    "*": "Flat mount"
+  },
+  "slide.is_mount": {
+    "*": "IS"
+  },
+  "slide.post_mount": {
+    "*": "Post mount"
+  },
+  "slide.hanger": {
+    "it": "Con forcellino",
+    "en": "With hanger",
+    "de": "Mit Schaltauge",
+    "es": "Con patilla",
+    "fr": "Avec patte",
+    "pt": "Com gancheira"
+  },
+  "slide.none": {
+    "it": "Nessuno",
+    "en": "None",
+    "de": "Ohne",
+    "es": "Ninguno",
+    "fr": "Aucun",
+    "pt": "Nenhum"
+  },
+  "slide.fixedStays": {
+    "it": "Foderi fissi, ruota scorrevole",
+    "en": "Stays fixed, wheel slides",
+    "de": "Streben fest, Rad verschiebbar",
+    "es": "Vainas fijas, rueda móvil",
+    "fr": "Bases fixes, roue mobile",
+    "pt": "Escoras fixas, roda móvel"
+  },
+  "slide.fixedWheel": {
+    "it": "Ruota fissa, piastra mobile",
+    "en": "Wheel fixed, carrier shifts",
+    "de": "Rad fest, Platte verschiebbar",
+    "es": "Rueda fija, placa móvil",
+    "fr": "Roue fixe, platine mobile",
+    "pt": "Roda fixa, placa móvel"
+  },
+  "slide.chainstay": {
+    "it": "Carro effettivo",
+    "en": "Effective chainstay",
+    "de": "Effektive Kettenstrebe",
+    "es": "Vaina efectiva",
+    "fr": "Base effective",
+    "pt": "Escora efetiva"
+  },
+  "slide.wheelbase": {
+    "it": "Interasse",
+    "en": "Wheelbase",
+    "de": "Radstand",
+    "es": "Distancia entre ejes",
+    "fr": "Empattement",
+    "pt": "Entre-eixos"
+  },
+  "slide.left": {
+    "it": "Sinistra · freno",
+    "en": "Left · brake",
+    "de": "Links · Bremse",
+    "es": "Izquierda · freno",
+    "fr": "Gauche · frein",
+    "pt": "Esquerda · travão"
+  },
+  "slide.right": {
+    "it": "Destra · cambio",
+    "en": "Right · hanger",
+    "de": "Rechts · Schaltauge",
+    "es": "Derecha · patilla",
+    "fr": "Droite · patte",
+    "pt": "Direita · gancheira"
+  },
+  "slide.forward": {
+    "it": "Avanti · carro più corto",
+    "en": "Forward / shorter chainstay",
+    "de": "Vorn · kürzere Strebe",
+    "es": "Adelante · vaina corta",
+    "fr": "Avant · base courte",
+    "pt": "Frente · escora curta"
+  },
+  "slide.rearward": {
+    "it": "Indietro · carro più lungo",
+    "en": "Rearward / longer chainstay",
+    "de": "Hinten · längere Strebe",
+    "es": "Atrás · vaina larga",
+    "fr": "Arrière · base longue",
+    "pt": "Trás · escora longa"
+  },
+  "slide.mid": {
+    "it": "Centro",
+    "en": "Midpoint",
+    "de": "Mitte",
+    "es": "Centro",
+    "fr": "Milieu",
+    "pt": "Centro"
+  },
+  "slide.travel": {
+    "it": "Corsa",
+    "en": "Travel",
+    "de": "Verstellweg",
+    "es": "Recorrido",
+    "fr": "Course",
+    "pt": "Curso"
+  },
+  "slide.seat": {
+    "it": "Sede asse",
+    "en": "Axle seat",
+    "de": "Achssitz",
+    "es": "Asiento del eje",
+    "fr": "Logement d’axe",
+    "pt": "Encaixe do eixo"
+  },
+  "slide.old": {
+    "it": "Battuta mozzo",
+    "en": "Hub OLD",
+    "de": "Einbaubreite",
+    "es": "Ancho del buje",
+    "fr": "Entraxe du moyeu",
+    "pt": "Largura do cubo"
+  },
+  "slide.fixture": {
+    "it": "Dalla ruota posteriore",
+    "en": "From rear wheel",
+    "de": "Vom Hinterrad",
+    "es": "De la rueda trasera",
+    "fr": "Selon la roue arrière",
+    "pt": "Da roda traseira"
+  },
+  "slide.assumed": {
+    "it": "Ipotesi di studio",
+    "en": "Study assumption",
+    "de": "Studienannahme",
+    "es": "Supuesto de estudio",
+    "fr": "Hypothèse d’étude",
+    "pt": "Hipótese de estudo"
+  },
+  "slide.belt": {
+    "it": "Denti cinghia",
+    "en": "Belt teeth",
+    "de": "Riemenzähne",
+    "es": "Dientes de correa",
+    "fr": "Dents de courroie",
+    "pt": "Dentes da correia"
+  },
+  "slide.tension": {
+    "it": "Tensione · interasse ideale",
+    "en": "Tension · target centers",
+    "de": "Spannung · Sollabstand",
+    "es": "Tensión · distancia ideal",
+    "fr": "Tension · entraxe cible",
+    "pt": "Tensão · distância ideal"
+  },
+  "slide.range": {
+    "it": "In corsa",
+    "en": "Within travel",
+    "de": "Im Bereich",
+    "es": "En recorrido",
+    "fr": "Dans la course",
+    "pt": "Dentro do curso"
+  },
+  "slide.reserve": {
+    "it": "Margine − / +",
+    "en": "Margin − / +",
+    "de": "Reserve − / +",
+    "es": "Margen − / +",
+    "fr": "Marge − / +",
+    "pt": "Margem − / +"
+  },
+  "slide.install": {
+    "it": "Montaggio",
+    "en": "Installation",
+    "de": "Montage",
+    "es": "Montaje",
+    "fr": "Montage",
+    "pt": "Montagem"
+  },
+  "slide.noDrive": {
+    "it": "Senza trasmissione",
+    "en": "No drive",
+    "de": "Ohne Antrieb",
+    "es": "Sin transmisión",
+    "fr": "Sans transmission",
+    "pt": "Sem transmissão"
+  },
+  "slide.derailleur": {
+    "it": "Cambio",
+    "en": "Derailleur",
+    "de": "Schaltwerk",
+    "es": "Cambio",
+    "fr": "Dérailleur",
+    "pt": "Desviador"
+  },
+  "slide.unknown": {
+    "it": "Non calcolabile",
+    "en": "Unavailable",
+    "de": "Nicht verfügbar",
+    "es": "No disponible",
+    "fr": "Indisponible",
+    "pt": "Indisponível"
+  },
+  "slide.evidence": {
+    "it": "Dati e fonti",
+    "en": "Specs & sources",
+    "de": "Daten und Quellen",
+    "es": "Datos y fuentes",
+    "fr": "Données et sources",
+    "pt": "Dados e fontes"
+  },
+  "slide.maker": {
+    "it": "Produttore",
+    "en": "Maker spec",
+    "de": "Hersteller",
+    "es": "Fabricante",
+    "fr": "Fabricant",
+    "pt": "Fabricante"
+  },
+  "slide.secondary": {
+    "it": "Non ufficiale",
+    "en": "Non-official",
+    "de": "Inoffiziell",
+    "es": "No oficial",
+    "fr": "Non officiel",
+    "pt": "Não oficial"
+  },
+  "slide.custom": {
+    "it": "Converti in generico",
+    "en": "Convert to custom",
+    "de": "In eigene umwandeln",
+    "es": "Convertir en genérico",
+    "fr": "Convertir en générique",
+    "pt": "Converter em genérico"
+  },
+  "slide.confirm": {
+    "it": "Conferma conversione",
+    "en": "Confirm conversion",
+    "de": "Umwandlung bestätigen",
+    "es": "Confirmar conversión",
+    "fr": "Confirmer la conversion",
+    "pt": "Confirmar conversão"
+  },
+  "slide.missing": {
+    "it": "Corsa mancante — solo riferimento",
+    "en": "Missing travel — reference only",
+    "de": "Weg fehlt — nur Referenz",
+    "es": "Sin recorrido — solo referencia",
+    "fr": "Course inconnue — référence seule",
+    "pt": "Curso em falta — só referência"
+  },
+  "slide.resize": {
+    "it": "Accetta nuova piastra di studio",
+    "en": "Use resized study plate",
+    "de": "Neue Studienplatte übernehmen",
+    "es": "Usar placa redimensionada",
+    "fr": "Accepter la platine redimensionnée",
+    "pt": "Aceitar placa redimensionada"
+  },
+  "slide.conflict": {
+    "it": "Revisione incerta — solo riferimento",
+    "en": "Revision conflict — reference only",
+    "de": "Version unklar — nur Referenz",
+    "es": "Versión incierta — solo referencia",
+    "fr": "Version incertaine — référence seule",
+    "pt": "Versão incerta — só referência"
+  },
+  "slide.recenter": {
+    "it": "Ruota e carro invariati",
+    "en": "Wheel and chainstay unchanged",
+    "de": "Rad und Strebe unverändert",
+    "es": "Rueda y vaina sin cambios",
+    "fr": "Roue et base inchangées",
+    "pt": "Roda e escora inalteradas"
+  },
+  "slide.fittings": {
+    "it": "Rivedi gli attacchi fissi nel carro",
+    "en": "Review fixed fittings in Rear Triangle",
+    "de": "Feste Aufnahmen im Hinterbau prüfen",
+    "es": "Revisar soportes fijos del triángulo trasero",
+    "fr": "Vérifier les fixations du triangle arrière",
+    "pt": "Rever fixações no triângulo traseiro"
+  },
+  "slide.open": {
+    "it": "Apri carro posteriore",
+    "en": "Open Rear Triangle",
+    "de": "Hinterbau öffnen",
+    "es": "Abrir triángulo trasero",
+    "fr": "Ouvrir le triangle arrière",
+    "pt": "Abrir triângulo traseiro"
+  },
+  "slide.wheel": {
+    "it": "Monta ruote di studio",
+    "en": "Fit study wheels",
+    "de": "Studienräder montieren",
+    "es": "Montar ruedas de estudio",
+    "fr": "Monter les roues d’étude",
+    "pt": "Montar rodas de estudo"
+  },
+  "slide.legend": {
+    "it": "G–I, L–M ipotizzati · freno e forcellino schematici",
+    "en": "G–I, L–M assumed · brake and hanger schematic",
+    "de": "G–I, L–M angenommen · Bremse und Schaltauge schematisch",
+    "es": "G–I, L–M supuestos · freno y patilla esquemáticos",
+    "fr": "G–I, L–M supposés · frein et patte schématiques",
+    "pt": "G–I, L–M estimados · travão e suporte esquemáticos"
+  },
+  "slide.room": {
+    "it": "Margine B / C",
+    "en": "Room B / C",
+    "de": "Rest B / C",
+    "es": "Margen B / C",
+    "fr": "Marge B / C",
+    "pt": "Folga B / C"
+  },
+  "slide.mounted": {
+    "it": "Montato",
+    "en": "Fitted",
+    "de": "Montiert",
+    "es": "Montado",
+    "fr": "Monté",
+    "pt": "Montado"
+  },
+  "slide.absent": {
+    "it": "Assente",
+    "en": "Absent",
+    "de": "Fehlt",
+    "es": "Ausente",
+    "fr": "Absent",
+    "pt": "Ausente"
+  },
+  "slide.check": {
+    "it": "Da verificare",
+    "en": "Check fit",
+    "de": "Passung prüfen",
+    "es": "Comprobar",
+    "fr": "À vérifier",
+    "pt": "Verificar"
+  },
+  "slide.udh": {
+    "*": "UDH"
+  },
+  "slide.field": {
+    "it": "Campo",
+    "en": "Field",
+    "de": "Feld",
+    "es": "Campo",
+    "fr": "Champ",
+    "pt": "Campo"
+  },
+  "slide.adapted_rotor_diameter": {
+    "it": "Ø disco con adattatore",
+    "en": "Rotor Ø with adapter",
+    "de": "Scheiben-Ø mit Adapter",
+    "es": "Ø de disco con adaptador",
+    "fr": "Ø du disque avec adaptateur",
+    "pt": "Ø do disco com adaptador"
+  },
+  "slide.axle_diameter": {
+    "it": "Diametro asse",
+    "en": "Axle diameter",
+    "de": "Achsdurchmesser",
+    "es": "Diámetro del eje",
+    "fr": "Diamètre de l’axe",
+    "pt": "Diâmetro do eixo"
+  },
+  "slide.guide_height": {
+    "it": "Altezza guida",
+    "en": "Guide height",
+    "de": "Führungshöhe",
+    "es": "Altura de la guía",
+    "fr": "Hauteur du guide",
+    "pt": "Altura da guia"
+  },
+  "slide.guide_length": {
+    "it": "Lunghezza guida",
+    "en": "Guide length",
+    "de": "Führungslänge",
+    "es": "Longitud de la guía",
+    "fr": "Longueur du guide",
+    "pt": "Comprimento da guia"
+  },
+  "slide.guide_width": {
+    "it": "Larghezza guida",
+    "en": "Guide width",
+    "de": "Führungsbreite",
+    "es": "Ancho de la guía",
+    "fr": "Largeur du guide",
+    "pt": "Largura da guia"
+  },
+  "slide.hub_spacing": {
+    "it": "Battuta mozzo",
+    "en": "Hub spacing",
+    "de": "Einbaubreite",
+    "es": "Ancho del buje",
+    "fr": "Entraxe du moyeu",
+    "pt": "Largura do cubo"
+  },
+  "slide.rotor_diameter": {
+    "it": "Diametro disco",
+    "en": "Rotor diameter",
+    "de": "Scheibendurchmesser",
+    "es": "Diámetro del disco",
+    "fr": "Diamètre du disque",
+    "pt": "Diâmetro do disco"
+  },
+  "slide.tab_thickness": {
+    "it": "Spessore linguetta",
+    "en": "Tab thickness",
+    "de": "Laschendicke",
+    "es": "Espesor de la pestaña",
+    "fr": "Épaisseur de la patte",
+    "pt": "Espessura da aba"
+  },
+  "slide.thread_pitch": {
+    "it": "Passo filettatura",
+    "en": "Thread pitch",
+    "de": "Gewindesteigung",
+    "es": "Paso de rosca",
+    "fr": "Pas du filetage",
+    "pt": "Passo da rosca"
+  },
+  "slide.adapted_rotors": {
+    "it": "Dischi con adattatore",
+    "en": "Rotors with adapter",
+    "de": "Scheiben mit Adapter",
+    "es": "Discos con adaptador",
+    "fr": "Disques avec adaptateur",
+    "pt": "Discos com adaptador"
+  },
+  "slide.axle_standard": {
+    "it": "Tipo di asse",
+    "en": "Axle type",
+    "de": "Achstyp",
+    "es": "Tipo de eje",
+    "fr": "Type d’axe",
+    "pt": "Tipo de eixo"
+  },
+  "slide.brake_mount": {
+    "it": "Attacco freno",
+    "en": "Brake mount",
+    "de": "Bremsaufnahme",
+    "es": "Anclaje de freno",
+    "fr": "Fixation du frein",
+    "pt": "Fixação do freio"
+  },
+  "slide.derailleur_mount": {
+    "it": "Attacco cambio",
+    "en": "Derailleur mount",
+    "de": "Schaltwerksaufnahme",
+    "es": "Anclaje del cambio",
+    "fr": "Fixation du dérailleur",
+    "pt": "Fixação do câmbio"
+  },
+  "slide.fixture_applications": {
+    "it": "Battute di montaggio",
+    "en": "Fixture widths",
+    "de": "Vorrichtungsbreiten",
+    "es": "Anchos de montaje",
+    "fr": "Entraxes de montage",
+    "pt": "Larguras de montagem"
+  },
+  "slide.hub_options": {
+    "it": "Battute disponibili",
+    "en": "Hub widths",
+    "de": "Nabenbreiten",
+    "es": "Anchos de buje",
+    "fr": "Entraxes disponibles",
+    "pt": "Larguras de cubo"
+  },
+  "slide.insert_family_material": {
+    "it": "Materiale serie inserti",
+    "en": "Insert series material",
+    "de": "Material der Einsatzserie",
+    "es": "Material de la serie de insertos",
+    "fr": "Matériau de la série d’inserts",
+    "pt": "Material da série de insertos"
+  },
+  "slide.insert_material": {
+    "it": "Materiale inserto",
+    "en": "Insert material",
+    "de": "Einsatzmaterial",
+    "es": "Material del inserto",
+    "fr": "Matériau de l’insert",
+    "pt": "Material do inserto"
+  },
+  "slide.left_insert": {
+    "it": "Inserto sinistro",
+    "en": "Left insert",
+    "de": "Linker Einsatz",
+    "es": "Inserto izquierdo",
+    "fr": "Insert gauche",
+    "pt": "Inserto esquerdo"
+  },
+  "slide.right_insert": {
+    "it": "Inserto destro",
+    "en": "Right insert",
+    "de": "Rechter Einsatz",
+    "es": "Inserto derecho",
+    "fr": "Insert droit",
+    "pt": "Inserto direito"
+  },
+  "slide.motion": {
+    "it": "Direzione di scorrimento",
+    "en": "Slide direction",
+    "de": "Verschieberichtung",
+    "es": "Dirección de ajuste",
+    "fr": "Sens de coulissement",
+    "pt": "Direção de ajuste"
+  },
+  "slide.horizontal": {
+    "it": "Orizzontale",
+    "en": "Horizontal",
+    "de": "Waagerecht",
+    "es": "Horizontal",
+    "fr": "Horizontal",
+    "pt": "Horizontal"
+  },
+  "slide.revision_status": {
+    "it": "Revisione",
+    "en": "Revision",
+    "de": "Version",
+    "es": "Revisión",
+    "fr": "Révision",
+    "pt": "Revisão"
+  },
+  "slide.spacing": {
+    "it": "Tipo di battuta",
+    "en": "Spacing type",
+    "de": "Breitenvorgabe",
+    "es": "Tipo de ancho",
+    "fr": "Type d’entraxe",
+    "pt": "Tipo de largura"
+  },
+  "slide.fixed": {
+    "it": "Fissa",
+    "en": "Fixed",
+    "de": "Fest",
+    "es": "Fijo",
+    "fr": "Fixe",
+    "pt": "Fixa"
+  },
+  "slide.mass_conditions": {
+    "it": "Massa riferita a",
+    "en": "Weighed parts",
+    "de": "Gewogene Teile",
+    "es": "Piezas pesadas",
+    "fr": "Pièces pesées",
+    "pt": "Peças pesadas"
+  },
+  "slide.mass_g": {
+    "it": "Massa",
+    "en": "Mass",
+    "de": "Masse",
+    "es": "Masa",
+    "fr": "Masse",
+    "pt": "Massa"
+  },
+  "slide.material": {
+    "it": "Materiale",
+    "en": "Material",
+    "de": "Werkstoff",
+    "es": "Material",
+    "fr": "Matériau",
+    "pt": "Material"
+  },
+  "slide.sku": {
+    "it": "Codice articolo",
+    "en": "Part number",
+    "de": "Artikelnummer",
+    "es": "Referencia",
+    "fr": "Référence",
+    "pt": "Código"
+  },
+  "slide.receiver": {
+    "it": "piastre",
+    "en": "receivers",
+    "de": "Aufnahmen",
+    "es": "placas",
+    "fr": "platines",
+    "pt": "placas"
+  },
+  "slide.hardware": {
+    "it": "viteria",
+    "en": "hardware",
+    "de": "Schraubensatz",
+    "es": "tornillería",
+    "fr": "visserie",
+    "pt": "parafusos"
+  },
+  "slide.stainless": {
+    "it": "acciaio inox",
+    "en": "Stainless steel",
+    "de": "Edelstahl",
+    "es": "acero inoxidable",
+    "fr": "acier inoxydable",
+    "pt": "aço inoxidável"
+  },
+  "slide.align": {
+    "it": "Allinea corona e pignone",
+    "en": "Align chainring and cog",
+    "de": "Kettenblatt und Ritzel ausrichten",
+    "es": "Alinea plato y piñón",
+    "fr": "Aligner plateau et pignon",
+    "pt": "Alinhe a coroa e o pinhão"
+  }
+}

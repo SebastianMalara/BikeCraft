@@ -623,9 +623,25 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    apply_geometry_with_components(document, payload, resources, None, None, None, None)
+    apply_geometry_with_components(document, payload, resources, None, None, None, None, false)
 }
 
+// Axle-referenced bridges are welded to the carrier. On the first slide save
+// the old station. Redesigning the rear center establishes a fresh datum.
+fn anchor_bridges(rear: &mut Value, position: f64, redesign: bool) {
+    if let Some(bridges) = rear.get_mut("bridges").and_then(Value::as_object_mut) {
+        for bridge in bridges.values_mut() {
+            if (!bridge["axle_to_center_xz_mm"].is_null()
+                || !bridge["axle_to_hole_face_xz_mm"].is_null())
+                && (redesign || bridge["locked_slider_reference_mm"].is_null())
+            {
+                bridge["locked_slider_reference_mm"] = json!(position);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_geometry_with_components(
     document: &Value,
     payload: &Value,
@@ -634,6 +650,7 @@ pub(crate) fn apply_geometry_with_components(
     front_ends: Option<(&crate::frontend::FrontEnd, &crate::frontend::FrontEnd)>,
     saddle_references: Option<(crate::interfaces::Vector, crate::interfaces::Vector)>,
     seating: Option<&mut crate::seating::Seating>,
+    bound_slider: bool,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -673,8 +690,8 @@ pub(crate) fn apply_geometry_with_components(
         geometry::reserve_seat_stays(&mut spec)?;
         d["geometry"]["rear_triangle"] = json!(spec.rear_triangle);
     }
-    let mut slider_only_locked = false;
-    if original_doc["constraints"]["frame_locked"] == true
+    let mut sliding_axle = false;
+    if (bound_slider || original_doc["constraints"]["frame_locked"] == true)
         && !original["rear_triangle"].is_null()
         && changes
             .and_then(|v| v.get("rear_triangle"))
@@ -727,21 +744,8 @@ pub(crate) fn apply_geometry_with_components(
                 return Err(err("Slider would move the axle past the bottom bracket"));
             }
             d["geometry"]["chainstay"] = json!(horizontal.hypot(drop));
-            // Hold the axle reference relative to the carrier at the first locked move.
-            if let Some(bridges) = d["geometry"]["rear_triangle"]
-                .get_mut("bridges")
-                .and_then(Value::as_object_mut)
-            {
-                for bridge in bridges.values_mut() {
-                    if (!bridge["axle_to_center_xz_mm"].is_null()
-                        || !bridge["axle_to_hole_face_xz_mm"].is_null())
-                        && bridge["locked_slider_reference_mm"].is_null()
-                    {
-                        bridge["locked_slider_reference_mm"] = json!(old);
-                    }
-                }
-            }
-            slider_only_locked = true;
+            anchor_bridges(&mut d["geometry"]["rear_triangle"], old, false);
+            sliding_axle = true;
         }
     }
     let constraints = p.get("constraints").filter(|v| !v.is_null());
@@ -1012,7 +1016,7 @@ pub(crate) fn apply_geometry_with_components(
     let pedal_mode = d["constraints"]["bb_mode"] == "pedal_axle_height";
     if coupled_rear_gap(&d["constraints"]) {
         if changes.is_some_and(|c| c.get("chainstay").is_some() || c.get("bb_drop").is_some())
-            || slider_only_locked
+            || sliding_axle
         {
             return Err(err(
                 "Chainstay and BB drop are derived from rear gap and ground height",
@@ -1050,7 +1054,7 @@ pub(crate) fn apply_geometry_with_components(
         };
         inverse_gap_and_height(&mut d["geometry"], gap, height)?;
     } else if d["constraints"]["rear_mode"] == "rear_wheel_gap" {
-        if slider_only_locked
+        if sliding_axle
             || changes
                 .and_then(|c| c.get("chainstay"))
                 .is_some_and(|v| v.as_f64() != original["chainstay"].as_f64())
@@ -1099,7 +1103,7 @@ pub(crate) fn apply_geometry_with_components(
                 "Axle-to-seat control conflicts with top tube angle when the seat joint is inset",
             ));
         }
-        if slider_only_locked || changes.is_some_and(|c| c.get("seat_bend_offset").is_some()) {
+        if sliding_axle || changes.is_some_and(|c| c.get("seat_bend_offset").is_some()) {
             return Err(err(
                 "Seat bend offset is derived when axle-to-seat distance drives the geometry",
             ));
@@ -1185,6 +1189,15 @@ pub(crate) fn apply_geometry_with_components(
             .unwrap()
             .remove("seat_stay_drop");
     }
+    if bound_slider
+        && !sliding_axle
+        && (number(&d["geometry"], "chainstay")? - number(&original, "chainstay")?).abs() > 1e-9
+    {
+        let rear = &mut d["geometry"]["rear_triangle"];
+        if let Some(position) = rear["dropouts"]["slider_position_mm"].as_f64() {
+            anchor_bridges(rear, position, true);
+        }
+    }
     let mut changed = Vec::new();
     for field in documents::FIELDS {
         let old = &original[*field];
@@ -1225,7 +1238,7 @@ pub(crate) fn apply_geometry_with_components(
             locked.iter().any(|x| x == *f)
                 || (frame_locked
                     && !excluded.contains(f)
-                    && !(slider_only_locked && ["rear_triangle", "chainstay"].contains(f)))
+                    && !(sliding_axle && ["rear_triangle", "chainstay"].contains(f)))
         })
         .collect();
     if !conflicts.is_empty() {
@@ -1240,7 +1253,7 @@ pub(crate) fn apply_geometry_with_components(
             json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
     }
     let mut result = documents::load_document(&d)?;
-    if result["constraints"]["frame_locked"] == false {
+    if !bound_slider && result["constraints"]["frame_locked"] == false {
         if let Some(bridges) = result["geometry"]
             .get_mut("rear_triangle")
             .and_then(|rear| rear.get_mut("bridges"))

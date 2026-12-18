@@ -9,6 +9,21 @@ use serde_json::{json, Value};
 
 pub use review::review;
 
+/// Native catalog consumers share the same ordered merge as the web picker.
+/// Validate the full result to reject duplicate ids and dangling citations.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn append_slider_catalog(catalog: &mut Value) -> Result<(), String> {
+    let mut sliders = parts::slider_catalog();
+    for key in ["sources", "components"] {
+        catalog
+            .get_mut(key)
+            .and_then(Value::as_array_mut)
+            .ok_or_else(|| format!("Catalog requires an array named {key}"))?
+            .append(sliders[key].as_array_mut().expect("bundled slider rows"));
+    }
+    bikecraft_core::catalog::validate(catalog)
+}
+
 pub type Records = BTreeMap<String, Value>;
 
 pub fn kind(part: &Value) -> &str {
