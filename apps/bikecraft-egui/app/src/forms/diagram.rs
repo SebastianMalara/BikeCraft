@@ -353,6 +353,46 @@ fn show_modal(ctx: &egui::Context, id: Id, body: &mut dyn FnMut(&mut Ui)) -> (bo
     (modal.should_close(), modal.response.rect)
 }
 
+/// Study tabs use the same deferred text and module as the drawing.
+#[inline(never)]
+pub(crate) fn study_tabs(ui: &mut Ui, lang: Lang, active: &str, fields: &[super::Field]) -> Option<(&'static str, usize)> {
+    if deferred::status_for(lang) == Status::Ready {
+        panel_diagram::studies::tabs(ui, lang, active, fields)
+    } else {
+        None
+    }
+}
+
+#[inline(never)]
+pub(crate) fn study_error(lang: Lang, form: &super::Form, error: &str) -> String {
+    if error == lang.t("tandem.study.help") {
+        error.to_owned()
+    } else if deferred::status_for(lang) == Status::Ready {
+        panel_diagram::studies::error(lang, form, error)
+    } else {
+        lang.t("special.failure").to_owned()
+    }
+}
+
+/// Keep the results row in the form while the drawing module loads. Its formatting uses the regular language table.
+#[inline(never)]
+pub(super) fn study_readings(ctx: &Ctx, study: super::studi::Study, result: &Value) -> Vec<Vec<String>> {
+    if deferred::module_here() {
+        panel_diagram::studies::readings(ctx, study, result)
+    } else {
+        Vec::new()
+    }
+}
+
+#[inline(never)]
+pub(crate) fn study_focused_row(ui: &Ui, fields: &[super::Field], opened: u64) -> Option<usize> {
+    if deferred::module_here() {
+        panel_diagram::studies::focused_row(ui, fields, opened)
+    } else {
+        None
+    }
+}
+
 /// Lazy door for the import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list,
 /// and Rule Zero multi-view diagrams). Stays completely unloaded during cold start and
 /// fetches the deferred module on demand when an import review opens.

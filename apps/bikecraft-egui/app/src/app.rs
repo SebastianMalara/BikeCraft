@@ -1211,7 +1211,7 @@ impl BikeCraftApp {
             d.document = d.history.document().clone();
             if let Some(p) = d.panel.as_mut() {
                 p.session_revert = None;
-                if p.cmd == "special" {
+                if p.cmd == "special" || crate::forms::studi::persists(p.cmd) {
                     p.sel.clear();
                     p.session = None;
                 }
@@ -1798,6 +1798,10 @@ impl BikeCraftApp {
                 }
             };
         }
+        if crate::forms::studi::persists(cmd) {
+            self.run_action(cmd, crate::form_ui::WINDOW_APPLY);
+            return self.panel().is_none_or(|p| p.error.is_none());
+        }
         let form = crate::forms::build(self, cmd, &sel);
         if draft.len() != form.fields.len() {
             self.reset_draft();
@@ -1881,6 +1885,12 @@ impl BikeCraftApp {
             } else if let Some(p) = self.panel_mut() {
                 p.sel.insert(key.into(), value);
             }
+            return;
+        }
+        if key == crate::forms::studi::SOURCE && self.panel_pending() {
+            let msg = crate::forms::studi::study_text(self.lang(), "diagram.studies.pending", "plan.pending");
+            self.announcements.retry();
+            self.set_panel_error(Some(msg.into()));
             return;
         }
         let stay_family = self.panel().and_then(|p| crate::forms::tubi::plan::family(p.cmd));
