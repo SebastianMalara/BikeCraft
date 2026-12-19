@@ -1763,6 +1763,9 @@ impl BikeCraftApp {
                             | "posture"
                             | "shoes"
                             | "seatstays"
+                            | "mass"
+                            | "tolerances"
+                            | "inspection"
                     )
                 {
                     self.commit_form_session(next, cmd, &detail);
@@ -1993,6 +1996,9 @@ impl BikeCraftApp {
                             | "posture"
                             | "shoes"
                             | "seatstays"
+                            | "mass"
+                            | "tolerances"
+                            | "inspection"
                     )
                 {
                     if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {

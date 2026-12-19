@@ -28,6 +28,10 @@ const TUBE_DIAGRAM_OPEN: &str = "tube_diagram_open";
 /// The Primary dimensions diagram, at most this high.
 const DIAGRAM_HEIGHT: f32 = 150.0;
 const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
+fn is_check_cmd(cmd: &str) -> bool {
+    matches!(cmd, "mass" | "tolerances" | "steering" | "lean" | "fork_travel" | "uci" | "inspection")
+}
+
 pub(crate) fn diagram_open_key(id: &str) -> &'static str {
     match id {
         "rear" => "diagram_open_rear",
@@ -61,6 +65,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "posture" => "diagram_open_posture",
         "shoes" | "shoes-platform" | "shoes-clipless" => "diagram_open_shoes",
         "slider_fit" | "slider_shell" | "rear_triangle" | "from_catalog" => "diagram_open_slider",
+        _ if id.starts_with("check_") || is_check_cmd(id) => "diagram_open_checks",
         _ => "diagram_open_own_fork",
     }
 }
@@ -104,20 +109,22 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
 /// use the free height ([`panels::Request::params_drawing`]).
 pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
-        if matches!(
-            p.cmd,
-            "rear_triangle"
-                | "from_catalog"
-                | "special"
-                | "routing"
-                | "chainrings"
-                | "cranks"
-                | "chain"
-                | "pedals"
-                | "derailleurs"
-                | "posture"
-                | "shoes"
-        ) {
+        if is_check_cmd(p.cmd)
+            || matches!(
+                p.cmd,
+                "rear_triangle"
+                    | "from_catalog"
+                    | "special"
+                    | "routing"
+                    | "chainrings"
+                    | "cranks"
+                    | "chain"
+                    | "pedals"
+                    | "derailleurs"
+                    | "posture"
+                    | "shoes"
+            )
+        {
             return app.form().is_some_and(|form| form.diagram.is_some());
         }
         matches!(
@@ -911,7 +918,7 @@ fn route_field_visible(key: &str, guide: bool) -> bool {
 /// Effective diagram letter for a field: on `cable_route`, links `C/D/E` strictly to free
 /// waypoints and `F` (`Canale`) strictly to guide waypoints by each waypoint's live draft type;
 /// on `tube_profile`, shows `E/F/G` on every repeated bend row while keeping `Form` letters unique.
-fn effective_field_letter(form: &crate::forms::Form, draft: &[String], f: &crate::forms::Field) -> Option<char> {
+fn effective_field_letter(form: &crate::forms::Form, draft: &[String], i: usize, f: &crate::forms::Field) -> Option<char> {
     if form.diagram == Some("tube_profile") && profile_bend_prefix(&f.key).is_some() {
         return match f.key.rsplit('.').next() {
             Some("fraction") => Some('E'),
@@ -919,6 +926,19 @@ fn effective_field_letter(form: &crate::forms::Form, draft: &[String], f: &crate
             Some("radius_mm") => Some('G'),
             _ => f.letter,
         };
+    }
+    if form.diagram == Some("check_steering-mounted") && f.key.contains(':') {
+        return match f.key.as_bytes().last() {
+            Some(b'd') => Some('C'),
+            Some(b's') => Some('D'),
+            Some(b'0') => Some('E'),
+            Some(b'1') => Some('F'),
+            Some(b'2') => Some('G'),
+            _ => None,
+        };
+    }
+    if form.diagram == Some("check_inspection") && f.key.starts_with("t:") {
+        return form.fields.get(i.wrapping_sub(1)).and_then(|o| o.letter);
     }
     let letter = f.letter?;
     if form.diagram != Some("cable_route") {
@@ -1011,8 +1031,9 @@ fn form_diagram(
     } else {
         String::new()
     };
-    let drivetrain =
-        matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
+    let check = id.starts_with("check_");
+    let drivetrain = check
+        || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let open_key = diagram_open_key(id);
     if drivetrain && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
@@ -1020,6 +1041,10 @@ fn form_diagram(
             ui.ctx().request_repaint();
         }
         return None;
+    }
+    if check {
+        let s = diagram::show_check(app, ui, form, &draft, opened, body_h, chips);
+        return Some(FormDiagram { datum: s.datum, focused_datum: s.focused_datum, clicked: s.clicked });
     }
     let grouped = start != 0;
     let driving = id == "solve_modes";
@@ -1248,7 +1273,7 @@ fn form_diagram(
         let mut out_slots = Vec::new();
         for letter in ['A', 'B', 'C', 'D', 'E', 'F'] {
             let candidates: Vec<(usize, &crate::forms::Field)> =
-                form.fields.iter().enumerate().filter(|(_, f)| effective_field_letter(form, &draft, f) == Some(letter)).collect();
+                form.fields.iter().enumerate().filter(|&(i, f)| effective_field_letter(form, &draft, i, f) == Some(letter)).collect();
             if candidates.is_empty() {
                 continue;
             }
@@ -1537,6 +1562,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let form = sketch.as_ref().unwrap_or(form);
     let mut resize = None;
     let mut events = Vec::new();
+    let mut select_focus = None;
     let mut photo_point = None;
     let mut shoe_ref_change = None;
     let gear_grid = form.field(crate::forms::trasmissione::GRID_FIELD).is_some();
@@ -1579,7 +1605,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             skip_to = i + assisted::COUNT;
             continue;
         }
-        let row_letter = effective_field_letter(form, &draft, f);
+        let row_letter = effective_field_letter(form, &draft, i, f);
         if form.diagram == Some("cable_route") {
             if let Some(wp) = route_waypoint_prefix(&f.key) {
                 let guide = draft_value(form, &draft, &format!("{wp}.type")) == Some("guide");
@@ -1751,11 +1777,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             crate::a11y::option(&option, chosen == *v);
                         }
                     });
+                    input_id = result.response.id;
+                    input_rect = Some(result.response.rect);
                     if form.diagram.is_some()
                         && (f.letter.is_some() || (form.diagram == Some("cable_route") && route_waypoint_prefix(&f.key).is_some()))
                     {
-                        input_id = result.response.id;
-                        input_rect = Some(result.response.rect);
                         ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
                     }
                     crate::a11y::choice(result, label);
@@ -1770,7 +1796,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
                 if chosen != *text {
                     match f.behaviour {
-                        Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), chosen)),
+                        Behaviour::Selector => {
+                            select_focus = Some(i);
+                            events.push(FormEvent::Select(f.key.clone(), chosen));
+                        }
                         Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), chosen)),
                         Behaviour::Draft => {
                             if f.key == "fore_aft_reference" && app.panel().is_some_and(|p| p.cmd == "shoes") {
@@ -1829,7 +1858,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Table { columns, rows } => {
                 // An instant table picks a row: its value is the picked row.
                 let pick = (f.behaviour == Behaviour::Instant).then(|| f.value.parse().ok());
-                if let Some(row) = form_table(ui, columns, rows, pick) {
+                let cmd_id = app.panel().map(|p| p.cmd).unwrap_or("");
+                let check = is_check_cmd(cmd_id).then_some((cmd_id, f.key.as_str(), form));
+                if let Some(row) = form_table(ui, columns, rows, pick, check) {
                     events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
                 }
             }
@@ -1878,6 +1909,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
                     .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
                 let button = button(ui, &f.label, enabled);
+                input_id = button.id;
                 if let Some(reason) = lock_reason {
                     ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                 }
@@ -1913,7 +1945,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         for (index, caption) in drawing.into_iter().flat_map(|d| d.datum.into_iter().chain(d.focused_datum)) {
             let matches =
-                if form.diagram.is_some_and(|id| id.starts_with("beam")) { f.letter == form.fields[index].letter } else { index == i };
+                if form.diagram.is_some_and(|id| id.starts_with("beam") || matches!(id, "check_steering-mounted" | "check_inspection")) {
+                    row_letter.is_some() && row_letter == effective_field_letter(form, &[], index, &form.fields[index])
+                } else {
+                    index == i
+                };
             if matches && ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
             }
@@ -2035,7 +2071,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     for e in events {
         match e {
-            FormEvent::Select(k, v) => app.form_select(&k, v),
+            FormEvent::Select(k, v) => {
+                app.form_select(&k, v);
+                if let Some(idx) = select_focus.filter(|_| app.panel().is_some_and(|p| is_check_cmd(p.cmd))) {
+                    focus_next_frame(app, ui, idx);
+                }
+            }
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
             FormEvent::Action(k) => app.form_action(&k),
             FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "add_tube") => {
@@ -2048,30 +2089,67 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
 }
 
+fn bind_nbsp<'a>(bind_nums: bool, text: &'a str, out: &'a mut String) -> &'a str {
+    if !bind_nums || !text.contains(' ') {
+        return text;
+    }
+    out.clear();
+    let mut prev = "";
+    for tok in text.split(' ') {
+        if !out.is_empty() {
+            let p = prev.as_bytes();
+            let bind = (p.len() <= 3 && prev != "·" && !p.iter().any(u8::is_ascii_alphanumeric))
+                || (tok.len() <= 2 && tok != "·" && p.last().is_some_and(u8::is_ascii_digit));
+            out.push(if bind { '\u{00a0}' } else { ' ' });
+        }
+        out.push_str(tok);
+        prev = tok;
+    }
+    out
+}
+
 /// A read-only results table in the panel's width (§3.7): the first column left,
 /// the others right-aligned. Columns keep their natural width when the table fits;
 /// otherwise they give up room down to their longest word and the text wraps. Only
-/// when even that is too wide does the table scroll sideways, with its scroll bar
-/// always shown and each cell's text on hover.
+/// when even that is too wide does the table scroll sideways (or, for SC2-3 check
+/// tables, reflow into full-body-size labelled stacked rows so no column clips).
 /// With `pick`, the rows are buttons and the picked one is highlighted;
 /// returns the row clicked.
-fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Option<Option<usize>>) -> Option<usize> {
+fn form_table(
+    ui: &mut Ui,
+    columns: &[String],
+    rows: &[Vec<String>],
+    pick: Option<Option<usize>>,
+    check: Option<(&str, &str, &crate::forms::Form)>,
+) -> Option<usize> {
     const GAP: f32 = 12.0;
     let t = theme::tokens(ui.ctx());
     let count = rows.iter().map(Vec::len).chain([columns.len()]).max().unwrap_or(0);
     if count == 0 {
         return None;
     }
+    let is_check = check.is_some();
     let (head, body) = (theme::font(size::FONT_SMALL), theme::font(size::FONT_BODY));
     let width = |text: &str, font: &egui::FontId| ui.painter().layout_no_wrap(text.to_owned(), font.clone(), t.text).size().x;
     let (mut natural, mut least) = (vec![0.0f32; count], vec![0.0f32; count]);
+    let mut tmp = String::new();
     let lines = std::iter::once((columns, &head)).chain(rows.iter().map(|r| (r.as_slice(), &body)));
     for (line, font) in lines {
         for (i, text) in line.iter().enumerate() {
-            natural[i] = natural[i].max(width(text, font));
-            let word = text.split_whitespace().map(|w| width(w, font)).fold(0.0, f32::max);
+            let s = bind_nbsp(is_check, text, &mut tmp);
+            natural[i] = natural[i].max(width(s, font));
+            let word = s.split(' ').map(|w| width(w, font)).fold(0.0, f32::max);
             least[i] = least[i].max(word);
         }
+    }
+    let kind: u8 = match check {
+        Some(("inspection", "readings", _)) => 1,
+        Some(("uci", "rules", _)) => 2,
+        _ => 0,
+    };
+    if kind != 0 {
+        natural[0] += 26.0;
+        least[0] += 26.0;
     }
     let room = ui.available_width() - GAP * (count - 1) as f32;
     let sum = |w: &[f32]| w.iter().sum::<f32>();
@@ -2086,11 +2164,27 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
     } else {
         least.clone()
     };
+    let row_letter = |n: usize| -> Option<char> {
+        match (kind, n) {
+            (1, 0..=7) | (2, 0..=10) => Some((b'A' + n as u8) as char),
+            (2, 11..=15) => Some((b'P' + (n - 11) as u8) as char),
+            (2, 16..=19) => Some((b'L' + (n - 16) as u8) as char),
+            _ => None,
+        }
+    };
+    let stacked_cold = !fits && pick.is_none() && is_check;
+    if stacked_cold {
+        if let Some((cmd, key, form)) = check {
+            if diagram::stacked_table(ui, cmd, key, form, columns, rows) {
+                return None;
+            }
+        }
+    }
     let draw = |ui: &mut Ui| -> Option<usize> {
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
             node.set_role(egui::Role::Table);
             node.set_column_count(columns.len());
-            node.set_row_count(rows.len() + 1);
+            node.set_row_count(if stacked_cold { rows.len() } else { rows.len() + 1 });
         });
         // One Row node per line; a pickable line also says whether it is the pick.
         let table_row = |ui: &Ui, index, selected: Option<bool>| {
@@ -2102,35 +2196,66 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
                 }
             });
         };
-        let cell = |ui: &mut Ui, i: usize, text: &str, rich: egui::RichText, role| {
-            let align = if i == 0 { egui::Align::Min } else { egui::Align::Max };
-            ui.allocate_ui_with_layout(vec2(widths[i], 0.0), egui::Layout::top_down(align), |ui| {
-                ui.set_width(widths[i]);
+        let cell = |ui: &mut Ui, i: usize, a11y: &str, rich: egui::RichText, role| {
+            let w = if stacked_cold { ui.available_width() } else { widths[i] };
+            let align = if i == 0 || stacked_cold { egui::Align::Min } else { egui::Align::Max };
+            ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(align), |ui| {
+                ui.set_width(w);
                 let label = ui.add(egui::Label::new(rich).wrap());
                 ui.ctx().accesskit_node_builder(label.id, |node| {
                     node.set_role(role);
-                    node.set_label(text);
+                    node.set_label(a11y);
                     node.set_column_index(i);
                 });
-                if !fits && !text.is_empty() {
-                    label.on_hover_text(text);
+                if !fits && !stacked_cold && !a11y.is_empty() {
+                    label.on_hover_text(a11y);
                 }
             });
         };
         ui.spacing_mut().item_spacing = vec2(GAP, 4.0);
-        ui.horizontal_top(|ui| {
-            table_row(ui, 0, None);
-            for (i, c) in columns.iter().enumerate() {
-                cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim), egui::Role::ColumnHeader);
-            }
-        });
+        let mut nb = String::new();
+        if !stacked_cold {
+            ui.horizontal_top(|ui| {
+                table_row(ui, 0, None);
+                for (i, c) in columns.iter().enumerate() {
+                    cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim), egui::Role::ColumnHeader);
+                }
+            });
+        }
         let mut clicked = None;
+        let mut buf = String::new();
+        let row_layout =
+            if stacked_cold { egui::Layout::top_down(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
         for (n, row) in rows.iter().enumerate() {
             let stripe = ui.painter().add(egui::Shape::Noop);
-            let line = ui.horizontal_top(|ui| {
-                table_row(ui, n + 1, pick.map(|p| p == Some(n)));
+            let ch = row_letter(n);
+            let line = ui.with_layout(row_layout, |ui| {
+                table_row(ui, if stacked_cold { n } else { n + 1 }, pick.map(|p| p == Some(n)));
                 for (i, text) in row.iter().enumerate() {
-                    cell(ui, i, text, egui::RichText::new(text).size(size::FONT_BODY), egui::Role::Cell);
+                    let s = bind_nbsp(is_check, text, &mut nb);
+                    buf.clear();
+                    let start = if stacked_cold {
+                        buf.push_str(columns.get(i).map_or("", String::as_str));
+                        buf.push_str(":\u{00a0}");
+                        if i == 0 {
+                            buf.len()
+                        } else {
+                            0
+                        }
+                    } else {
+                        0
+                    };
+                    if let (0, Some(l)) = (i, ch) {
+                        buf.push(l);
+                        buf.push_str(" · ");
+                    }
+                    let (vis, a11y) = if buf.is_empty() {
+                        (s, s)
+                    } else {
+                        buf.push_str(s);
+                        (&buf[start..], buf.as_str())
+                    };
+                    cell(ui, i, a11y, egui::RichText::new(vis).size(size::FONT_BODY), egui::Role::Cell);
                 }
             });
             let r = line.response.rect.expand2(vec2(4.0, 2.0));
@@ -2159,7 +2284,7 @@ fn form_table(ui: &mut Ui, columns: &[String], rows: &[Vec<String>], pick: Optio
         }
         clicked
     };
-    let clicked = if fits {
+    let clicked = if fits || stacked_cold {
         ui.vertical(|ui| draw(ui)).inner
     } else {
         egui::ScrollArea::horizontal()

@@ -485,3 +485,151 @@ fn inspection_keeps_untouched_readings_exact() {
     assert_eq!(app.doc().document["frame"]["inspection"]["records"][0]["note"], "Typo fixed");
     assert_eq!((reading(&app)["measured"].as_f64(), reading(&app)["tolerance"].as_f64()), (Some(380.155), Some(0.125)));
 }
+
+#[test]
+fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    app.new_from_starter("road");
+
+    // Disabled mass still attaches its Rule Zero diagram with zero orphaned field letters.
+    app.open_command("mass");
+    let f = app.form().unwrap();
+    assert_eq!(f.diagram, Some("check_mass"));
+    assert!(f.fields.iter().all(|field| field.letter.is_none()));
+
+    // Enable -> add calculated load (1000 mm^3 * 1 g/cm^3 / 1000 = 1 g unit mass, qty 2 = 2 g total) -> edit -> Apply again = 1 session step!
+    let before_mass = app.doc().document.clone();
+    run(&mut app, "enable");
+    let f = app.form().unwrap();
+    assert_eq!(f.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABICDEFGHJKLM");
+    set(&mut app, "label", "Cube");
+    set(&mut app, "category", "cargo");
+    set(&mut app, "basis", "calculated");
+    set(&mut app, "quantity", "2");
+    set(&mut app, "source", "Spec");
+    set(&mut app, "qualified", "true");
+    set(&mut app, "volume_mm3", "1000");
+    set(&mut app, "volume_source", "CAD");
+    set(&mut app, "material_name", "Water");
+    set(&mut app, "material_source", "ISO");
+    set(&mut app, "density_g_cm3", "1");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let report_load =
+        app.doc().drawing.scene["mass_properties"]["loads"].as_array().unwrap().iter().find(|r| r["label"] == "Cube").unwrap();
+    assert!((report_load["unit_mass_g"].as_f64().unwrap() - 1.0).abs() < 1e-6, "1000 mm^3 * 1 g/cm^3 / 1000 = 1 g");
+    assert!((report_load["known_mass_g"].as_f64().unwrap() - 2.0).abs() < 1e-6, "qty 2 * 1 g = 2 g");
+    // Second Apply in same open session folds into the same single undo step.
+    app.form_select("item", "load:load_1".into());
+    set(&mut app, "quantity", "3");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), 2, "Enable + two Applies in one session = 1 undo step");
+    let after_mass = app.doc().document.clone();
+    app.go_to(0);
+    assert_eq!(app.doc().document, before_mass);
+    app.go_to(1);
+    assert_eq!(app.doc().document, after_mass);
+
+    // Built-in component omits quantity (letter I) so zero orphaned mark exists.
+    app.form_select("item", "component:frame".into());
+    let comp_letters: String = app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect();
+    assert!(!comp_letters.contains('I') && comp_letters == "ABCDEFGHJKLM", "{comp_letters}");
+
+    // Tolerances: 6 letters A..F, edit -> Apply -> Clear on doc with ground_uncertainty:null collapses to net-zero!
+    app.close_panel();
+    app.open_command("tolerances");
+    assert_eq!(app.form().unwrap().diagram, Some("check_tolerances"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEF");
+    let steps_before_tol = app.doc().history.steps().len();
+    for (k, v) in [
+        ("front_x", "1"),
+        ("front_z", "1"),
+        ("rear_x", "1"),
+        ("rear_z", "1"),
+        ("front_radius", "2"),
+        ("rear_radius", "2"),
+        ("source", "Jig"),
+    ] {
+        set(&mut app, k, v);
+    }
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), steps_before_tol + 1);
+    run(&mut app, "remove");
+    assert_eq!(app.doc().history.steps().len(), steps_before_tol, "edit -> Apply -> Clear returning to opening doc collapses net-zero");
+
+    // Steering on a bare frame (no drivetrain): explains drivetrain dependency and offers direct Configure drivetrain CTA
+    // with pending-edit guard; once a drivetrain exists without shoes, offers Configure shoes CTA.
+    app.close_panel();
+    app.open_command("steering");
+    let f = app.form().unwrap();
+    assert_eq!(f.diagram, Some("check_steering-toe"));
+    assert!(f.field("open_drivetrain").is_some(), "bare frame without drivetrain offers Configure drivetrain CTA");
+    set(&mut app, "angle_deg", "15");
+    app.form_action("open_drivetrain");
+    assert_eq!(app.pending_cmd, Some(bikecraft_egui::app::DRIVE_CONFIG), "pending draft triggers standard pending-edit guard");
+    assert_eq!(app.panel().unwrap().cmd, "steering");
+    app.pending_cmd = None;
+    set(&mut app, "angle_deg", "0");
+    app.form_action("open_drivetrain");
+    assert_eq!(app.panel().unwrap().cmd, bikecraft_egui::app::DRIVE_CONFIG);
+
+    // On a project with a drivetrain but no shoes, Steering offers Configure shoes CTA.
+    let mut with_drive = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    let mut doc: Value = serde_json::from_str(EXAMPLES[1]).unwrap();
+    if let Some(d) = doc.get_mut("drivetrain").and_then(Value::as_object_mut) {
+        d.remove("pedal_fit");
+    }
+    assert!(with_drive.load(doc, None, "opened", true));
+    with_drive.open_command("steering");
+    assert!(with_drive.form().unwrap().field("open_shoes").is_some(), "drivetrain without shoes offers Configure shoes CTA");
+    with_drive.form_action("open_shoes");
+    assert_eq!(with_drive.panel().unwrap().cmd, "shoes");
+
+    // Steering modes switch diagrams cleanly.
+    app.open_command("steering");
+    app.form_select("analysis", "front".into());
+    assert_eq!(app.form().unwrap().diagram, Some("check_steering-front"));
+    app.form_select("analysis", "mounted".into());
+    assert_eq!(app.form().unwrap().diagram, Some("check_steering-mounted"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEFG");
+
+    // Lean: missing drivetrain shows CTA; clean click opens drive config; calculation error hides CTA.
+    app.open_command("lean");
+    assert_eq!(app.form().unwrap().diagram, Some("check_lean"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABC");
+    assert!(app.form().unwrap().field("open_drivetrain").is_some());
+    app.form_action("open_drivetrain");
+    assert_eq!(app.panel().unwrap().cmd, bikecraft_egui::app::DRIVE_CONFIG);
+
+    // Fork travel & domain diagrams + letters.
+    app.open_command("fork_travel");
+    assert_eq!(app.form().unwrap().diagram, Some("check_fork_travel"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABC");
+    app.form_select("domain", "domain".into());
+    assert_eq!(app.form().unwrap().diagram, Some("check_fork_domain"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDE");
+
+    // UCI Feb (16 letters A..K + P..T) vs Oct (20 letters A..T).
+    app.open_command("uci");
+    assert_eq!(app.form().unwrap().diagram, Some("check_uci"));
+    let feb: String = app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect();
+    assert_eq!(feb, "ABCDEFGHIJKPQRST");
+    app.form_select("profile", "uci-road-mass-2026-10-19".into());
+    let oct: String = app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect();
+    assert_eq!(oct, "ABCDEFGHIJKLMNOPQRST");
+
+    // Collaudo: diagram + letters A..H + two Applies in one session = 1 undo step, reopen = new step!
+    app.open_command("inspection");
+    assert_eq!(app.form().unwrap().diagram, Some("check_inspection"));
+    assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEFGH");
+    let steps_before_insp = app.doc().history.steps().len();
+    set(&mut app, "m:reach", "384");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    set(&mut app, "m:reach", "384.5");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 1, "two Applies in one Collaudo session = 1 step");
+    app.close_panel();
+    app.open_command("inspection");
+    set(&mut app, "m:stack", "554");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 2, "reopened Collaudo session = distinct step");
+}

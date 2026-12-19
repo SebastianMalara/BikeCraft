@@ -45,6 +45,13 @@ use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
 
+/// Result of a deferred check diagram (`forms/panel_diagram/checks.rs`).
+pub(crate) struct CheckShown {
+    pub datum: Option<(usize, Id)>,
+    pub focused_datum: Option<(usize, Id)>,
+    pub clicked: Option<usize>,
+}
+
 /// One field of a diagram.
 pub(crate) struct Slot<'a> {
     pub letter: char,
@@ -249,11 +256,7 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
     resp
 }
 
-/// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the
-/// letter hint while none is lit). A closed strip or a note comes back with
-/// [`Shown::stand_in`]; letters always point at something.
-#[inline(never)]
-pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
     let mut status = deferred::status_for(lang);
     // A panel opened again after a failed download tries again: the frames were not drawing it.
     let (seen, frame) = (Id::NULL.with("diagram-seen"), ui.ctx().cumulative_frame_nr());
@@ -265,10 +268,58 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         ui.ctx().request_repaint();
     }
     if status == Status::Ready {
-        return panel_diagram::show(ui, options, lang, spec, slots);
+        return None;
     }
     waiting(ui, lang, status);
+    Some(status)
+}
+
+/// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the
+/// letter hint while none is lit). A closed strip or a note comes back with
+/// [`Shown::stand_in`]; letters always point at something.
+#[inline(never)]
+pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+    if ready(ui, lang).is_none() {
+        return panel_diagram::show(ui, options, lang, spec, slots);
+    }
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
+}
+
+/// Deferred door for all `check_*` Verifiche diagrams (tabs, deterministic slot routing,
+/// and rendering live inside `panel_diagram::checks`, costing startup WASM zero bytes).
+#[inline(never)]
+pub(crate) fn show_check(
+    app: &mut BikeCraftApp,
+    ui: &mut Ui,
+    form: &Form,
+    draft: &[String],
+    opened: u64,
+    body_h: f32,
+    chips: bool,
+) -> CheckShown {
+    let at = ui.cursor().top();
+    let Some(status) = ready(ui, app.lang()) else {
+        return panel_diagram::show_check(app, ui, form, draft, opened, body_h, chips);
+    };
+    let failed = status == Status::Failed;
+    let msg = app.lang().t(if failed { "diagram.failed" } else { "diagram.loading" });
+    app.announcements.deferred(Id::NULL.with("diagram-wait"), failed, msg);
+    if !chips {
+        let missing = ((body_h - 138.0).clamp(72.0, 180.0) + 44.0 - (ui.cursor().top() - at)).max(0.0);
+        ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), missing));
+    }
+    CheckShown { datum: None, focused_datum: None, clicked: None }
+}
+
+/// Deferred stacked check-table renderer (`panel_diagram::checks::stacked_table`).
+/// Checks `module_here()` without triggering a fetch so collapsed phone sheets never download WASM early.
+#[inline(never)]
+pub(crate) fn stacked_table(ui: &mut Ui, cmd: &str, key: &str, form: &Form, columns: &[String], rows: &[Vec<String>]) -> bool {
+    if deferred::module_here() {
+        panel_diagram::stacked_table(ui, cmd, key, form, columns, rows);
+        return true;
+    }
+    false
 }
 
 /// Lazy door for the import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list,
