@@ -100,6 +100,9 @@ pub(crate) struct Spec<'a> {
 /// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
 /// Beam study rows reuse letters across members, plates and connections.
 pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
+    if id == "acc_vertex" {
+        return if key.ends_with("_0") { "vertex_x" } else { "vertex_z" };
+    }
     if id == "wheels" {
         return match key {
             "front_bsd" | "rear_bsd" => "tire_bsd_mm",
@@ -254,6 +257,26 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     resp
+}
+
+/// Keep the draft-to-drawing formatting with the rest of the deferred artwork.
+#[inline(never)]
+pub(crate) fn accessory_state(lang: Lang, form: &Form, draft: &[String]) -> String {
+    if deferred::status_for(lang) == Status::Ready {
+        panel_diagram::accessories::draft_state(form, draft)
+    } else {
+        String::new()
+    }
+}
+
+/// Show the view picker only after the accessory diagrams and their labels are ready.
+#[inline(never)]
+pub(crate) fn select_accessory_view(ui: &mut Ui, lang: Lang, opened: u64, fields: &[super::Field], group: usize) -> usize {
+    if deferred::status_for(lang) == Status::Ready {
+        panel_diagram::accessories::select_view(ui, lang, opened, fields, group)
+    } else {
+        group
+    }
 }
 
 fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {

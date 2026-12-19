@@ -56,6 +56,8 @@ pub enum Unit {
     Deg,
     /// A fraction 0–1 typed as a percentage.
     Pct,
+    /// A percentage stored in percentage points.
+    Percent,
     Plain,
 }
 
@@ -242,6 +244,7 @@ impl Form {
     pub fn push(&mut self, f: Field) {
         self.fields.push(f);
     }
+    #[inline(never)]
     pub fn dimension_view(&mut self, id: &'static str) {
         self.push(Field::new(format!("#{}", self.fields.len()), "", Kind::PanelDiagram(id), ""));
     }
@@ -277,7 +280,7 @@ pub fn format(lang: Lang, units: Units, unit: Unit, v: f64) -> String {
         Unit::Mm => units.format(v, lang),
         Unit::Deg => lang.number(v, 2),
         Unit::Pct => lang.number(v * 100.0, 1),
-        Unit::Plain => lang.number(v, 3),
+        Unit::Plain | Unit::Percent => lang.number(v, 3),
     }
 }
 
@@ -285,7 +288,7 @@ pub fn unit_text(units: Units, unit: Unit) -> &'static str {
     match unit {
         Unit::Mm => units.suffix(),
         Unit::Deg => "°",
-        Unit::Pct => "%",
+        Unit::Pct | Unit::Percent => "%",
         Unit::Plain => "",
     }
 }

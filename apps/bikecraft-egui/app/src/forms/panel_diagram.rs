@@ -11,6 +11,7 @@ use super::diagram::{Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
+pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
 mod slider;
@@ -432,6 +433,9 @@ fn derailleur_svg(lang: Lang, id: &str, state: &str, slots: &[Slot], lit_key: Op
 
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id.starts_with("acc_") {
+        return accessories::caption(lang, spec, slot);
+    }
     if spec.id == "wheels" {
         let key = slot.map_or(if spec.state == "tyre_only" { "tyre_only" } else { "idle" }, |s| s.key);
         return Cow::Borrowed(text(lang, "wheels", key));
@@ -699,7 +703,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let rider = posture || shoes;
     let beam = id.starts_with("beam");
     let derailleur = matches!(id, "derailleur_front" | "derailleur_rear");
-    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur;
+    let accessory = id.starts_with("acc_");
+    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory;
     let tube_profile = id.starts_with("tube_profile-");
     let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
         || handlebar
@@ -813,6 +818,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(seatpost_svg(lang, id))
         } else if derailleur {
             Cow::Owned(derailleur_svg(lang, id, spec.state, slots, lit.map(|i| slots[i].key)))
+        } else if accessory {
+            Cow::Owned(accessories::svg(lang, spec, slots, lit.map(|i| slots[i].key)))
         } else if drive {
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if tube_profile {
@@ -885,7 +892,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
-    if derailleur {
+    if derailleur || accessory {
         if let Some(i) = lit {
             let badge_id = state.with(slots[i].letter);
             if ui.ctx().has_accesskit_node(badge_id) && ui.ctx().has_accesskit_node(caption_id) {

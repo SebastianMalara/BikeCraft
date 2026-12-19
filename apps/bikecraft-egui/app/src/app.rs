@@ -1746,6 +1746,7 @@ impl BikeCraftApp {
         match crate::forms::apply(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
                 if (cmd == "rear_triangle" && form.field("slide.state").is_some())
+                    || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
                         "stem"
@@ -1981,6 +1982,7 @@ impl BikeCraftApp {
             Ok(Some((next, _))) => {
                 if key == crate::form_ui::WINDOW_APPLY
                     || key.starts_with("slide.")
+                    || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
                         "stem"

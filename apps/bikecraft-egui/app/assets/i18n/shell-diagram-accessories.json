@@ -1,0 +1,1176 @@
+{
+  "diagram.acc.picker": {
+    "it": "Vista dello schema",
+    "en": "Diagram view",
+    "de": "Zeichnungsansicht",
+    "es": "Vista del esquema",
+    "fr": "Vue du schéma",
+    "pt": "Vista do esquema"
+  },
+  "diagram.acc.dropout": {
+    "it": "Forcellino",
+    "en": "Dropout",
+    "de": "Ausfallende",
+    "es": "Puntera",
+    "fr": "Patte",
+    "pt": "Gancheira"
+  },
+  "diagram.acc.side": {
+    "it": "Lato",
+    "en": "Side",
+    "de": "Seite",
+    "es": "Lado",
+    "fr": "Profil",
+    "pt": "Lado"
+  },
+  "diagram.acc.section": {
+    "it": "Sezione",
+    "en": "Section",
+    "de": "Schnitt",
+    "es": "Sección",
+    "fr": "Coupe",
+    "pt": "Secção"
+  },
+  "diagram.acc.top": {
+    "it": "Pianta",
+    "en": "Top",
+    "de": "Draufsicht",
+    "es": "Planta",
+    "fr": "Dessus",
+    "pt": "Planta"
+  },
+  "diagram.acc.front": {
+    "it": "Avanti",
+    "en": "Forward",
+    "de": "Vorn",
+    "es": "Adelante",
+    "fr": "Avant",
+    "pt": "Frente"
+  },
+  "diagram.acc.left": {
+    "it": "Sinistra",
+    "en": "Left",
+    "de": "Links",
+    "es": "Izquierda",
+    "fr": "Gauche",
+    "pt": "Esquerda"
+  },
+  "diagram.acc.axle": {
+    "it": "Perno",
+    "en": "Axle",
+    "de": "Achse",
+    "es": "Eje",
+    "fr": "Axe",
+    "pt": "Eixo"
+  },
+  "diagram.acc.pump_head": {
+    "it": "Testa",
+    "en": "Head",
+    "de": "Kopf",
+    "es": "Cabezal",
+    "fr": "Tête",
+    "pt": "Cabeça"
+  },
+  "diagram.acc.pump_foot": {
+    "it": "Piede",
+    "en": "Foot",
+    "de": "Fuß",
+    "es": "Base",
+    "fr": "Pied",
+    "pt": "Pé"
+  },
+  "diagram.acc.rear_mount": {
+    "it": "Attacco posteriore",
+    "en": "Rear mount",
+    "de": "Hintere Aufnahme",
+    "es": "Anclaje trasero",
+    "fr": "Fixation arrière",
+    "pt": "Suporte traseiro"
+  },
+  "diagram.acc.front_mount": {
+    "it": "Attacco anteriore",
+    "en": "Front mount",
+    "de": "Vordere Aufnahme",
+    "es": "Anclaje delantero",
+    "fr": "Fixation avant",
+    "pt": "Suporte dianteiro"
+  },
+  "diagram.acc.automatic": {
+    "it": "Angolo calcolato automaticamente",
+    "en": "Angle set automatically",
+    "de": "Winkel automatisch berechnet",
+    "es": "Ángulo calculado automáticamente",
+    "fr": "Angle calculé automatiquement",
+    "pt": "Ângulo calculado automaticamente"
+  },
+  "diagram.acc.inactive": {
+    "it": "Quota inattiva con questa configurazione",
+    "en": "Dimension inactive in this setup",
+    "de": "Maß bei dieser Einstellung inaktiv",
+    "es": "Cota inactiva con esta configuración",
+    "fr": "Cote inactive pour ce réglage",
+    "pt": "Cota inativa nesta configuração"
+  },
+  "diagram.acc.pending": {
+    "it": "Applica per cambiare il tipo di freno",
+    "en": "Apply to change brake type",
+    "de": "Zum Wechseln des Bremstyps anwenden",
+    "es": "Aplica para cambiar el tipo de freno",
+    "fr": "Appliquez pour changer de type de frein",
+    "pt": "Aplica para mudar o tipo de travão"
+  },
+  "diagram.acc_bottle.view": {
+    "it": "Attacco sul tubo",
+    "en": "Tube mount",
+    "de": "Rohrbefestigung",
+    "es": "Anclaje al tubo",
+    "fr": "Fixation au tube",
+    "pt": "Fixação ao tubo"
+  },
+  "diagram.acc_bottle.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"27\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"253\" y=\"27\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><rect x=\"29\" y=\"91\" width=\"200\" height=\"40\" rx=\"9\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M22 111H235\"/><rect x=\"101\" y=\"77\" width=\"16\" height=\"14\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"162\" y=\"77\" width=\"16\" height=\"14\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><text x=\"23\" y=\"197\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{start}</text><text x=\"144\" y=\"197\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{end}</text><circle cx=\"292\" cy=\"116\" r=\"31\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path stroke-dasharray=\"4 3\" d=\"M250 116H338M292 160V74\"/><text x=\"329\" y=\"130\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"256\" y=\"72\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+90°</text>\n<path data-optional=\"1\" data-d=\"distance_mm\" d=\"M29 150L109 150M103.68 147.23L109 150L103.68 152.77M29 135V177M109 133V157M229 134V178\"/>\n<path data-optional=\"1\" data-d=\"clock_deg\" d=\"M326 116 A34 34 0 0 0 292 82l5 4m-5-4 5-3\"/>\n<path data-optional=\"1\" data-d=\"spacing_mm\" d=\"M109 61L170 61M114.32 63.77L109 61L114.32 58.23M164.68 58.23L170 61L164.68 63.77M109 64V77M170 64V77\"/>\n<path data-optional=\"1\" data-d=\"boss_diameter_mm\" d=\"M101 69L117 69M106.32 71.77L101 69L106.32 66.23M111.68 66.23L117 69L111.68 71.77M101 69V77M117 69V77M76 58L101 68\"/>\n<path data-optional=\"1\" data-d=\"boss_height_mm\" d=\"M187 77L187 91M184.23 82.32L187 77L189.77 82.32M189.77 85.68L187 91L184.23 85.68M118 77H191M179 91H191\"/>\n</svg>"
+  },
+  "diagram.acc_bottle.marks": {
+    "*": "distance_mm 0.1889 0.7174;clock_deg 0.8056 0.7870;spacing_mm 0.3917 0.2130;boss_diameter_mm 0.1806 0.2391;boss_height_mm 0.5694 0.3130"
+  },
+  "diagram.acc_bottle_body.view": {
+    "it": "Ingombro borraccia",
+    "en": "Bottle envelope",
+    "de": "Flaschenabmessungen",
+    "es": "Dimensiones del bidón",
+    "fr": "Encombrement du bidon",
+    "pt": "Dimensões da garrafa"
+  },
+  "diagram.acc_bottle_body.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"27\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><rect x=\"46\" y=\"156\" width=\"265\" height=\"24\" rx=\"7\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"120\" y=\"146\" width=\"11\" height=\"10\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"198\" y=\"146\" width=\"11\" height=\"10\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M95 143V90Q95 76 112 76H221L239 91H261V128H239L221 143Z\"/><path stroke-dasharray=\"4 3\" d=\"M76 110H276\"/>\n<path data-optional=\"1\" data-d=\"bottle_diameter_mm\" d=\"M278 76L278 143M275.23 81.32L278 76L280.77 81.32M280.77 137.68L278 143L275.23 137.68M224 76H282M224 143H282\"/>\n<path data-optional=\"1\" data-d=\"bottle_height_mm\" d=\"M95 59L261 59M100.32 61.77L95 59L100.32 56.23M255.68 56.23L261 59L255.68 61.77M95 59V87M261 59V91\"/>\n<path data-optional=\"1\" data-d=\"bottle_offset_mm\" d=\"M126 194L95 194M100.32 196.77L95 194L100.32 191.23M126 156V197M95 145V197\"/>\n</svg>"
+  },
+  "diagram.acc_bottle_body.marks": {
+    "*": "bottle_diameter_mm 0.8139 0.4870;bottle_height_mm 0.4806 0.2130;bottle_offset_mm 0.2778 0.8870"
+  },
+  "diagram.acc_fender.view": {
+    "it": "Arco sulla ruota",
+    "en": "Wheel arc",
+    "de": "Radbogen",
+    "es": "Arco de rueda",
+    "fr": "Arc de roue",
+    "pt": "Arco da roda"
+  },
+  "diagram.acc_fender.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><circle cx=\"113\" cy=\"131\" r=\"70\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"113\" cy=\"131\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke-dasharray=\"4 3\" d=\"M113 131H204M113 131V50\"/><text x=\"204\" y=\"147\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"121\" y=\"36\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+90°</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M189 88A87 87 0 0 0 28 114M195 86A93 93 0 0 0 22 113\"/><path stroke-dasharray=\"4 3\" d=\"M113 131L191 87M113 131L27 114\"/>\n<path data-optional=\"1\" data-d=\"gap_mm\" d=\"M113 61L113 44M115.77 55.68L113 61L110.23 55.68M110.23 49.32L113 44L115.77 49.32M91 61H117M91 44H117\"/>\n<path data-optional=\"1\" data-d=\"start_deg\" d=\"M159 131A46 46 0 0 0 153 108l1 7m-1-7 6 3M162 119H214\"/>\n<path data-optional=\"1\" data-d=\"sweep_deg\" d=\"M169 99A65 65 0 0 0 50 119l5-4m-5 4-2-6M166 78H257\"/>\n<path data-optional=\"1\" data-d=\"fixed_inner_radius_mm\" d=\"M113 131L51 70M111.15 125.29L113 131L107.26 129.24M52.85 75.71L51 70L56.74 71.76M85 104L94 160L151 177H235\"/>\n</svg>"
+  },
+  "diagram.acc_fender.marks": {
+    "*": "gap_mm 0.1833 0.1478;start_deg 0.6500 0.4783;sweep_deg 0.7806 0.2696;fixed_inner_radius_mm 0.7028 0.7826"
+  },
+  "diagram.acc_fender_section.view": {
+    "it": "Sezione parafango",
+    "en": "Fender section",
+    "de": "Schutzblechschnitt",
+    "es": "Sección del guardabarros",
+    "fr": "Coupe du garde-boue",
+    "pt": "Secção do guarda-lamas"
+  },
+  "diagram.acc_fender_section.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M95 134V51H265V134H253V64H107V134Z\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M121 181V153C121 93 146 86 180 86S239 93 239 153V181\"/><path stroke-dasharray=\"4 3\" d=\"M180 49V196\"/>\n<path data-optional=\"1\" data-d=\"inner_width_mm\" d=\"M107 108L253 108M112.32 110.77L107 108L112.32 105.23M247.68 105.23L253 108L247.68 110.77\"/>\n<path data-optional=\"1\" data-d=\"lip_depth_mm\" d=\"M75 64L75 134M72.23 69.32L75 64L77.77 69.32M77.77 128.68L75 134L72.23 128.68M75 64H109M75 134H95\"/>\n<path data-optional=\"1\" data-d=\"thickness_mm\" d=\"M279 51L279 64M276.23 56.32L279 51L281.77 56.32M281.77 58.68L279 64L276.23 58.68M265 51H283M253 64H283\"/>\n</svg>"
+  },
+  "diagram.acc_fender_section.marks": {
+    "*": "inner_width_mm 0.5028 0.5174;lip_depth_mm 0.1639 0.4348;thickness_mm 0.7917 0.2652"
+  },
+  "diagram.acc_fender_stay.view": {
+    "it": "Aste parafango",
+    "en": "Fender stays",
+    "de": "Schutzblechstreben",
+    "es": "Varillas del guardabarros",
+    "fr": "Tringles du garde-boue",
+    "pt": "Hastes do guarda-lamas"
+  },
+  "diagram.acc_fender_stay.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"243\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><circle cx=\"113\" cy=\"131\" r=\"70\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"113\" cy=\"131\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke-dasharray=\"4 3\" d=\"M113 131H204M113 131V50\"/><text x=\"204\" y=\"147\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"121\" y=\"36\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+90°</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M54 68A86 86 0 0 1 199 119M134 110L171 68M140 115L177 72\"/><circle cx=\"137\" cy=\"112\" r=\"4\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path stroke-dasharray=\"4 3\" d=\"M112 112H137V131M245 124H327\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M239 100H310V110H239ZM306 109L335 130H325L297 111\"/>\n<path data-optional=\"1\" data-d=\"angle_deg\" d=\"M151 131A38 38 0 0 0 138 102l7 1m-7-1 2 6M159 106L200 92\"/>\n<path data-optional=\"1\" data-d=\"diameter_mm\" d=\"M169 66L177 71M172.04 71.17L169 66L174.98 66.47M173.96 65.83L177 71L171.02 70.53M171 63L181 50\"/>\n<path data-optional=\"1\" data-d=\"eyelet_x_mm\" d=\"M113 170L137 170M131.68 167.23L137 170L131.68 172.77M113 137V174M137 118V174\"/>\n<path data-optional=\"1\" data-d=\"eyelet_z_mm\" d=\"M94 131L94 112M91.23 117.32L94 112L96.77 117.32M94 131H109M94 112H132\"/>\n<path data-optional=\"1\" data-d=\"eyelet_outboard_mm\" d=\"M309 151L332 151M314.32 153.77L309 151L314.32 148.23M326.68 148.23L332 151L326.68 153.77M309 128V156M332 131V156\"/>\n</svg>"
+  },
+  "diagram.acc_fender_stay.marks": {
+    "*": "angle_deg 0.6028 0.3957;diameter_mm 0.5250 0.1783;eyelet_x_mm 0.3694 0.8217;eyelet_z_mm 0.2000 0.6130;eyelet_outboard_mm 0.8417 0.7565"
+  },
+  "diagram.acc_pump.view": {
+    "it": "Lunghezza e posizione",
+    "en": "Length and position",
+    "de": "Länge und Position",
+    "es": "Longitud y posición",
+    "fr": "Longueur et position",
+    "pt": "Comprimento e posição"
+  },
+  "diagram.acc_pump.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"24\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><rect x=\"26\" y=\"146\" width=\"304\" height=\"29\" rx=\"6\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"100\" y=\"83\" width=\"140\" height=\"26\" rx=\"6\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"84\" y=\"84\" width=\"20\" height=\"25\" rx=\"5\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M240 91H275V102H240\"/><path stroke-dasharray=\"4 3\" d=\"M276 91H321V102H275M254 76V110\"/><text x=\"82\" y=\"77\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{head}</text><text x=\"263\" y=\"77\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{foot}</text><text x=\"24\" y=\"222\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{start}</text><text x=\"211\" y=\"222\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{end}</text>\n<path data-optional=\"1\" data-d=\"distance_mm\" d=\"M26 190L84 190M78.68 187.23L84 190L78.68 192.77M26 179V197M84 110V195\"/>\n<path data-optional=\"1\" data-d=\"offset_mm\" d=\"M67 113L67 146M69.77 140.68L67 146L64.23 140.68M67 113H94M67 146H88\"/>\n<path data-optional=\"1\" data-d=\"extended_length_mm\" d=\"M84 51L321 51M89.32 53.77L84 51L89.32 48.23M315.68 48.23L321 51L315.68 53.77M84 52V83M321 50V90\"/>\n<path data-optional=\"1\" data-d=\"compression_mm\" d=\"M321 120L275 120M315.68 117.23L321 120L315.68 122.77M280.32 122.77L275 120L280.32 117.23M321 101V125M275 105V124\"/>\n<path data-optional=\"1\" data-d=\"travel_mm\" d=\"M321 151L254 151M315.68 148.23L321 151L315.68 153.77M259.32 153.77L254 151L259.32 148.23M321 125V154M254 124V151M312 151V182\"/>\n</svg>"
+  },
+  "diagram.acc_pump.marks": {
+    "*": "distance_mm 0.1750 0.8565;offset_mm 0.1472 0.5174;extended_length_mm 0.5667 0.1783;compression_mm 0.7806 0.5565;travel_mm 0.8639 0.8565"
+  },
+  "diagram.acc_pump_angles.view": {
+    "it": "Diametro e rotazioni",
+    "en": "Diameter and rotations",
+    "de": "Durchmesser und Winkel",
+    "es": "Diámetro y giros",
+    "fr": "Diamètre et rotations",
+    "pt": "Diâmetro e rotações"
+  },
+  "diagram.acc_pump_angles.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"241\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><rect x=\"33\" y=\"137\" width=\"172\" height=\"26\" rx=\"6\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M62 105L181 57L188 79L69 127Z\"/><path stroke-dasharray=\"4 3\" d=\"M62 116H204M245 108H336M286 57V157\"/><circle cx=\"286\" cy=\"108\" r=\"33\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"286\" cy=\"108\" r=\"14\" stroke=\"#24392d\" stroke-width=\"1.8\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M286 94V75L294 77V94\"/><text x=\"327\" y=\"129\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"246\" y=\"57\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+90°</text>\n<path data-optional=\"1\" data-d=\"barrel_diameter_mm\" d=\"M90 94L97 116M88.97 99.91L90 94L94.25 98.23M98.03 110.09L97 116L92.75 111.77M90 94L74 79\"/>\n<path data-optional=\"1\" data-d=\"clock_deg\" d=\"M328 108A42 42 0 0 0 286 66l6 4m-6-4 6-3\"/>\n<path data-optional=\"1\" data-d=\"tilt_deg\" d=\"M137 115A74 74 0 0 0 131 89l1 7m-1-7 6 4\"/>\n<path data-optional=\"1\" data-d=\"head_roll_deg\" d=\"M285 85A23 23 0 0 0 263 108l-3-6m3 6 4-6M262 86L225 74\"/>\n</svg>"
+  },
+  "diagram.acc_pump_angles.marks": {
+    "*": "barrel_diameter_mm 0.1778 0.2739;clock_deg 0.7722 0.7609;tilt_deg 0.4222 0.4826;head_roll_deg 0.5917 0.3000"
+  },
+  "diagram.acc_rack.view": {
+    "it": "Piano di carico",
+    "en": "Rack platform",
+    "de": "Gepäckträgerplattform",
+    "es": "Plataforma del portaequipajes",
+    "fr": "Plateforme du porte-bagages",
+    "pt": "Plataforma do porta-bagagens"
+  },
+  "diagram.acc_rack.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"228\" y=\"135\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{top}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M44 76L293 58L294 70L45 88ZM105 84L139 160L157 80M248 74L148 159\"/><circle cx=\"139\" cy=\"160\" r=\"4\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke-dasharray=\"4 3\" d=\"M15 160H203M139 82V178M169 72V172M43 81H309\"/><rect x=\"218\" y=\"155\" width=\"108\" height=\"48\" rx=\"3\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M218 179H326\"/><text x=\"148\" y=\"185\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{axle}</text>\n<path data-optional=\"1\" data-d=\"deck_height_mm\" d=\"M73 82L73 160M70.23 87.32L73 82L75.77 87.32M75.77 154.68L73 160L70.23 154.68M45 82H78M74 160H134\"/>\n<path data-optional=\"1\" data-d=\"deck_offset_mm\" d=\"M139 145L169 145M163.68 142.23L169 145L163.68 147.77M139 145V159M169 72V145\"/>\n<path data-optional=\"1\" data-d=\"deck_length_mm\" d=\"M44 55L292 37M49.51 57.38L44 55L49.11 51.85M286.49 34.62L292 37L286.89 40.15M44 53V76M292 37V58\"/>\n<path data-optional=\"1\" data-d=\"deck_width_mm\" d=\"M329 155L329 203M326.23 160.32L329 155L331.77 160.32M331.77 197.68L329 203L326.23 197.68\"/>\n<path data-optional=\"1\" data-d=\"deck_thickness_mm\" d=\"M303 57L304 69M300.68 62.53L303 57L306.2 62.07M306.32 63.47L304 69L300.8 63.93M292 57H307M294 70H308\"/>\n<path data-optional=\"1\" data-d=\"deck_pitch_deg\" d=\"M250 81A65 65 0 0 0 249 75l-4 5m4-5 5 5M251 82L279 95\"/>\n</svg>"
+  },
+  "diagram.acc_rack.marks": {
+    "*": "deck_height_mm 0.1667 0.5609;deck_offset_mm 0.5278 0.6565;deck_length_mm 0.4722 0.1652;deck_width_mm 0.9472 0.7783;deck_thickness_mm 0.8861 0.2478;deck_pitch_deg 0.8056 0.4522"
+  },
+  "diagram.acc_rack_stays.view": {
+    "it": "Attacchi portapacchi",
+    "en": "Rack stays",
+    "de": "Trägerstreben",
+    "es": "Tirantes del portaequipajes",
+    "fr": "Fixations du porte-bagages",
+    "pt": "Apoios do porta-bagagens"
+  },
+  "diagram.acc_rack_stays.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"234\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{top}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M38 52H178V63H38ZM79 63L104 159L137 64M142 49L104 159M143 63L124 103\"/><path stroke-dasharray=\"4 3\" d=\"M101 161H175M104 160L122 131\"/><circle cx=\"104\" cy=\"160\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><text x=\"151\" y=\"192\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"22\" y=\"219\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{reference}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M232 45V180M291 45V180M215 66L231 117M322 66L292 117\"/><path stroke-dasharray=\"4 3\" d=\"M211 115H330M104 162V180\"/><text x=\"154\" y=\"49\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0%</text><text x=\"92\" y=\"197\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">100%</text>\n<path data-optional=\"1\" data-d=\"lower_radius_mm\" d=\"M104 160L122 131M109.16 156.94L104 160L104.45 154.02M116.84 134.06L122 131L121.55 136.98M104 159L56 163\"/>\n<path data-optional=\"1\" data-d=\"lower_angle_deg\" d=\"M139 160A35 35 0 0 0 122 131l7 1m-7-1 3 6M138 137L165 134\"/>\n<path data-optional=\"1\" data-d=\"lower_outboard_mm\" d=\"M215 132L232 132M220.32 134.77L215 132L220.32 129.23M226.68 129.23L232 132L226.68 134.77M215 66V138M232 117V137\"/>\n<path data-optional=\"1\" data-d=\"upper_outboard_mm\" d=\"M291 117L322 117M296.32 119.77L291 117L296.32 114.23M316.68 114.23L322 117L316.68 119.77M322 66V122\"/>\n<path data-optional=\"1\" data-d=\"rod_diameter_mm\" d=\"M218 58L225 55M223.98 58.45L218 58L221.8 53.36M219.02 54.55L225 55L221.2 59.64M219 58L210 49\"/>\n<path data-optional=\"1\" data-d=\"upper_fraction\" d=\"M156 51L137 105M141.38 100.9L137 105L136.15 99.06M143 49H160M124 103H137\"/>\n</svg>"
+  },
+  "diagram.acc_rack_stays.marks": {
+    "*": "lower_radius_mm 0.1194 0.7217;lower_angle_deg 0.5056 0.5826;lower_outboard_mm 0.6694 0.6609;upper_outboard_mm 0.8806 0.5957;rod_diameter_mm 0.6639 0.2435;upper_fraction 0.5111 0.3565"
+  },
+  "diagram.acc_bag.view": {
+    "it": "Borsa nel telaio",
+    "en": "Frame bag",
+    "de": "Rahmentasche",
+    "es": "Bolsa de cuadro",
+    "fr": "Sacoche de cadre",
+    "pt": "Bolsa de quadro"
+  },
+  "diagram.acc_bag.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"265\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M54 181L110 42L254 60L54 181ZM254 60L269 91L54 181\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M83 153L125 65L223 80Z\"/><path stroke-dasharray=\"4 3\" d=\"M53 182H198M53 182V196M114 72L209 86L92 148Z\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M267 60Q297 47 324 61V154Q295 175 267 154Z\"/><path stroke-dasharray=\"4 3\" d=\"M297 54V176\"/>\n<path data-optional=\"1\" data-d=\"width_mm\" d=\"M267 181L324 181M272.32 183.77L267 181L272.32 178.23M318.68 178.23L324 181L318.68 183.77M267 153V184M324 153V184\"/>\n<path data-optional=\"1\" data-d=\"gap_mm\" d=\"M97 76L112 83M100.65 80.76L97 76L102.99 75.74M108.35 78.24L112 83L106.01 83.26M91 68L100 77\"/>\n<path data-optional=\"1\" data-d=\"offset_x_mm\" d=\"M54 184L106 184M100.68 181.23L106 184L100.68 186.77\"/>\n<path data-optional=\"1\" data-d=\"offset_z_mm\" d=\"M52 182L52 111M49.23 116.32L52 111L54.77 116.32\"/>\n<path data-optional=\"1\" data-d=\"area_percent\" d=\"M105 128L123 89L177 96Z\"/>\n<path data-optional=\"1\" data-d=\"available_area\" d=\"M83 153L125 65L223 80Z\"/>\n</svg>"
+  },
+  "diagram.acc_bag.marks": {
+    "*": "width_mm 0.8250 0.8565;gap_mm 0.1972 0.2913;offset_x_mm 0.3028 0.9000;offset_z_mm 0.0861 0.5870;area_percent 0.3639 0.5043;available_area 0.5944 0.5435"
+  },
+  "diagram.acc_bag.available_label": {
+    "it": "Sagoma utile",
+    "en": "Available outline",
+    "de": "Nutzbare Kontur",
+    "es": "Contorno útil",
+    "fr": "Contour utile",
+    "pt": "Contorno útil"
+  },
+  "diagram.acc_bag.area_percent": {
+    "it": "Quota della sagoma utile occupata dalla borsa.",
+    "en": "Share of the available outline used by the bag.",
+    "de": "Anteil der nutzbaren Kontur für die Tasche.",
+    "es": "Porción del contorno útil que ocupa la bolsa.",
+    "fr": "Part du contour utile occupée par la sacoche.",
+    "pt": "Parte do contorno útil ocupada pela bolsa."
+  },
+  "diagram.acc_bag.available_area": {
+    "it": "Area fra i tubi dopo il margine, prima della riduzione percentuale.",
+    "en": "Area between the tubes after the margin, before percentage scaling.",
+    "de": "Fläche zwischen den Rohren nach Abzug des Randes, vor der Skalierung.",
+    "es": "Área entre los tubos tras el margen, antes del ajuste porcentual.",
+    "fr": "Surface entre les tubes après la marge, avant la réduction en pourcentage.",
+    "pt": "Área entre os tubos após a folga, antes da redução percentual."
+  },
+  "diagram.acc_vertex.view": {
+    "it": "Vertice",
+    "en": "Vertex",
+    "de": "Eckpunkt",
+    "es": "Vértice",
+    "fr": "Sommet",
+    "pt": "Vértice"
+  },
+  "diagram.acc_vertex.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M54 181L110 42L254 60L54 181ZM254 60L269 91L54 181\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M83 153L125 65L223 80Z\"/><path stroke-dasharray=\"4 3\" d=\"M54 181H222M54 181V65M54 65H125V181\"/><circle cx=\"54\" cy=\"181\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><circle cx=\"125\" cy=\"65\" r=\"4\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><text x=\"46\" y=\"212\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0</text><text x=\"234\" y=\"187\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+X</text><text x=\"36\" y=\"54\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+Z</text>\n<path data-optional=\"1\" data-d=\"vertex_x\" d=\"M54 182L125 182M119.68 179.23L125 182L119.68 184.77\"/>\n<path data-optional=\"1\" data-d=\"vertex_z\" d=\"M54 180L54 66M51.23 71.32L54 66L56.77 71.32\"/>\n</svg>"
+  },
+  "diagram.acc_vertex.marks": {
+    "*": "vertex_x 0.2667 0.8652;vertex_z 0.0583 0.5130"
+  },
+  "diagram.acc_load.view": {
+    "it": "Carico sul piano",
+    "en": "Rack load",
+    "de": "Last auf dem Träger",
+    "es": "Carga sobre plataforma",
+    "fr": "Charge sur la plateforme",
+    "pt": "Carga na plataforma"
+  },
+  "diagram.acc_load.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"245\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><rect x=\"65\" y=\"52\" width=\"134\" height=\"54\" rx=\"7\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"261\" y=\"52\" width=\"60\" height=\"54\" rx=\"8\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M130 42V115M276 42V115\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M37 107 H218 V116H37Z M239 107H312V116H239Z\"/><path stroke-dasharray=\"4 3\" d=\"M109 107V186M276 107V187\"/><text x=\"132\" y=\"208\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+X →</text>\n<path data-optional=\"1\" data-d=\"length_mm\" d=\"M65 42L199 42M70.32 44.77L65 42L70.32 39.23M193.68 39.23L199 42L193.68 44.77M65 42V52 M199 42V52\"/>\n<path data-optional=\"1\" data-d=\"width_mm\" d=\"M261 174L321 174M266.32 176.77L261 174L266.32 171.23M315.68 171.23L321 174L315.68 176.77\"/>\n<path data-optional=\"1\" data-d=\"height_mm\" d=\"M52 52L52 106M49.23 57.32L52 52L54.77 57.32M54.77 100.68L52 106L49.23 100.68M52 52H65\"/>\n<path data-optional=\"1\" data-d=\"offset_mm\" d=\"M109 155L130 155M124.68 152.23L130 155L124.68 157.77\"/>\n<path data-optional=\"1\" data-d=\"lateral_mm\" d=\"M276 127L290 127M284.68 124.23L290 127L284.68 129.77M290 109V130\"/>\n</svg>"
+  },
+  "diagram.acc_load.marks": {
+    "*": "length_mm 0.3528 0.1913;width_mm 0.8306 0.8348;height_mm 0.1028 0.5739;offset_mm 0.4944 0.7261;lateral_mm 0.6556 0.3043"
+  },
+  "diagram.acc_pannier.view": {
+    "it": "Borsa laterale",
+    "en": "Pannier",
+    "de": "Gepäcktasche",
+    "es": "Alforja",
+    "fr": "Sacoche latérale",
+    "pt": "Alforge"
+  },
+  "diagram.acc_pannier.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"245\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><rect x=\"65\" y=\"102\" width=\"134\" height=\"61\" rx=\"8\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"292\" y=\"103\" width=\"41\" height=\"60\" rx=\"8\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M131 83V171M278 85V166\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M37 86 H218 V95H37Z M239 86H312V95H239Z\"/><path stroke-dasharray=\"4 3\" d=\"M109 86V186M276 86V187\"/><text x=\"132\" y=\"208\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+X →</text>\n<path data-optional=\"1\" data-d=\"length_mm\" d=\"M65 92L199 92M70.32 94.77L65 92L70.32 89.23M193.68 89.23L199 92L193.68 94.77M65 92V102 M199 92V102\"/>\n<path data-optional=\"1\" data-d=\"width_mm\" d=\"M292 174L333 174M297.32 176.77L292 174L297.32 171.23M327.68 171.23L333 174L327.68 176.77\"/>\n<path data-optional=\"1\" data-d=\"height_mm\" d=\"M52 102L52 163M49.23 107.32L52 102L54.77 107.32M54.77 157.68L52 163L49.23 157.68M52 102H65\"/>\n<path data-optional=\"1\" data-d=\"offset_mm\" d=\"M109 176L130 176M124.68 173.23L130 176L124.68 178.77\"/>\n<path data-optional=\"1\" data-d=\"drop_mm\" d=\"M214 86L214 102M211.23 91.32L214 86L216.77 91.32M216.77 96.68L214 102L211.23 96.68\"/>\n<path data-optional=\"1\" data-d=\"rail_gap_mm\" d=\"M274 134L292 134M279.32 136.77L274 134L279.32 131.23M286.68 131.23L292 134L286.68 136.77M274 90V134\"/>\n</svg>"
+  },
+  "diagram.acc_pannier.marks": {
+    "*": "length_mm 0.3528 0.1913;width_mm 0.8306 0.8348;height_mm 0.1028 0.5739;offset_mm 0.4944 0.8087;drop_mm 0.5917 0.4826;rail_gap_mm 0.7194 0.6304"
+  },
+  "diagram.acc_front_deck.view": {
+    "it": "Pedana anteriore",
+    "en": "Front deck",
+    "de": "Vordere Ladefläche",
+    "es": "Plataforma delantera",
+    "fr": "Plateforme avant",
+    "pt": "Plataforma dianteira"
+  },
+  "diagram.acc_front_deck.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><circle cx=\"64\" cy=\"148\" r=\"45\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"291\" cy=\"153\" r=\"39\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"64\" cy=\"148\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><circle cx=\"291\" cy=\"153\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M64 148L123 136L98 65L64 148M98 65L163 79L123 136L163 79L179 138H267L291 153M162 74L181 108M183 108H267V117H183Z\"/><path stroke-dasharray=\"4 3\" d=\"M21 193H338M64 149V209M291 153V209\"/>\n<path data-optional=\"1\" data-d=\"deck_length_mm\" d=\"M183 91L267 91M188.32 93.77L183 91L188.32 88.23M261.68 88.23L267 91L261.68 93.77M183 90V108M267 90V108\"/>\n<path data-optional=\"1\" data-d=\"deck_height_mm\" d=\"M241 108L241 193M238.23 113.32L241 108L243.77 113.32M243.77 187.68L241 193L238.23 187.68\"/>\n<path data-optional=\"1\" data-d=\"front_bsd\" d=\"M291 123L291 183M288.23 128.32L291 123L293.77 128.32M293.77 177.68L291 183L288.23 177.68\"/>\n<path data-optional=\"1\" data-d=\"wheelbase_mm\" d=\"M64 200L291 200M69.32 202.77L64 200L69.32 197.23M285.68 197.23L291 200L285.68 202.77\"/>\n<path data-optional=\"1\" data-d=\"head_angle\" d=\"M162 79H217M204 79A41 41 0 0 1 184 114l2-7m-2 7 7-1\"/>\n</svg>"
+  },
+  "diagram.acc_front_deck.marks": {
+    "*": "deck_length_mm 0.6389 0.2870;deck_height_mm 0.6278 0.6957;front_bsd 0.8917 0.6609;wheelbase_mm 0.4917 0.9217;head_angle 0.4917 0.1826"
+  },
+  "diagram.acc_disc.view": {
+    "it": "Disco e supporto",
+    "en": "Rotor and mount",
+    "de": "Scheibe und Aufnahme",
+    "es": "Disco y soporte",
+    "fr": "Disque et fixation",
+    "pt": "Disco e suporte"
+  },
+  "diagram.acc_disc.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"244\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><circle cx=\"104\" cy=\"120\" r=\"67\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"53\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"16\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M134 63L153 47L178 60L163 87L148 83Z\"/><path stroke-dasharray=\"4 3\" d=\"M104 120L156 64\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M248 52H259V178H248ZM300 58H323V151H300Z\"/><path stroke-dasharray=\"4 3\" d=\"M237 120H331M338 45V169\"/><text x=\"197\" y=\"224\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{mount}</text>\n<path data-optional=\"1\" data-d=\"rotor_diameter_mm\" d=\"M22 53L22 187M19.23 58.32L22 53L24.77 58.32M24.77 181.68L22 187L19.23 181.68M22 53H104M22 187H104\"/>\n<path data-optional=\"1\" data-d=\"rotor_thickness_mm\" d=\"M248 52L259 52M253.32 54.77L248 52L253.32 49.23M253.68 49.23L259 52L253.68 54.77\"/>\n<path data-optional=\"1\" data-d=\"track_width_mm\" d=\"M157 120L171 120M162.32 122.77L157 120L162.32 117.23M165.68 117.23L171 120L165.68 122.77M157 120V139M171 120V139\"/>\n<path data-optional=\"1\" data-d=\"rotor_inset_mm\" d=\"M338 169L254 169M259.32 171.77L254 169L259.32 166.23M254 155V180\"/>\n<path data-optional=\"1\" data-d=\"mount_inset_mm\" d=\"M338 90L311 90M316.32 92.77L311 90L316.32 87.23\"/>\n<path data-optional=\"1\" data-d=\"mount_radius_mm\" d=\"M104 120L156 64M109.65 117.99L104 120L105.59 114.21M150.35 66.01L156 64L154.41 69.79\"/>\n</svg>"
+  },
+  "diagram.acc_disc.marks": {
+    "*": "rotor_diameter_mm 0.0778 0.5261;rotor_thickness_mm 0.6917 0.1913;track_width_mm 0.3833 0.7391;rotor_inset_mm 0.5944 0.7826;mount_inset_mm 0.8667 0.4565;mount_radius_mm 0.2694 0.2130"
+  },
+  "diagram.acc_caliper.view": {
+    "it": "Pinza",
+    "en": "Caliper",
+    "de": "Bremssattel",
+    "es": "Pinza",
+    "fr": "Étrier",
+    "pt": "Pinça"
+  },
+  "diagram.acc_caliper.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"20\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"241\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><circle cx=\"104\" cy=\"120\" r=\"67\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"53\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"16\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"104\" cy=\"120\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M143 52L160 40L189 79L172 94L163 81L170 76L152 54L147 61Z\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M241 63H324V140H308V84H259V140H241ZM279 99H289V176H279Z\"/><path stroke-dasharray=\"4 3\" d=\"M104 120H197M104 120L152 60\"/><text x=\"185\" y=\"142\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text>\n<path data-optional=\"1\" data-d=\"caliper_angle_deg\" d=\"M150 120A46 46 0 0 0 133 84l2 7m-2-7 7 1\"/>\n<path data-optional=\"1\" data-d=\"radial_length_mm\" d=\"M142 67L162 52M147.92 66.02L142 67L144.6 61.59M156.08 52.98L162 52L159.4 57.41\"/>\n<path data-optional=\"1\" data-d=\"cheek_thickness_mm\" d=\"M241 158L259 158M246.32 160.77L241 158L246.32 155.23M253.68 155.23L259 158L253.68 160.77M241 139V164M259 139V164\"/>\n<path data-optional=\"1\" data-d=\"tangential_width_mm\" d=\"M166 43L196 80M167.2 48.88L166 43L171.5 45.39M194.8 74.12L196 80L190.5 77.61M160 40L169 40M189 78L199 81\"/>\n</svg>"
+  },
+  "diagram.acc_caliper.marks": {
+    "*": "caliper_angle_deg 0.4556 0.7174;radial_length_mm 0.3222 0.2130;cheek_thickness_mm 0.6833 0.7870;tangential_width_mm 0.5694 0.3000"
+  },
+  "diagram.acc_caliper.caliper_angle_deg": {
+    "it": "Dal raggio in avanti all’asse della pinza.",
+    "en": "From the forward radius to the caliper axis.",
+    "de": "Vom Radius nach vorn zur Sattelachse.",
+    "es": "Del radio hacia delante al eje de la pinza.",
+    "fr": "Du rayon vers l’avant à l’axe de l’étrier.",
+    "pt": "Do raio para a frente ao eixo da pinça."
+  },
+  "diagram.acc_rim.view": {
+    "it": "Pattini e cerchio",
+    "en": "Pads and rim",
+    "de": "Beläge und Felge",
+    "es": "Zapatas y llanta",
+    "fr": "Patins et jante",
+    "pt": "Calços e aro"
+  },
+  "diagram.acc_rim.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><text x=\"242\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M38 156Q95 74 190 139L184 154Q95 99 53 168Z\"/><rect x=\"82\" y=\"121\" width=\"80\" height=\"17\" rx=\"5\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M47 132H188\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M274 111V167H304V111M272 109C250 68 324 65 305 109\"/><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"{arm}\"/><rect x=\"252\" y=\"113\" width=\"17\" height=\"15\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><rect x=\"311\" y=\"113\" width=\"17\" height=\"15\" rx=\"2\" stroke=\"#24392d\" stroke-width=\"2\"/><path stroke-dasharray=\"4 3\" d=\"M242 111H336\"/>\n<path data-optional=\"1\" data-d=\"pad_drop_mm\" d=\"M173 113L173 130M170.23 118.32L173 113L175.77 118.32M175.77 124.68L173 130L170.23 124.68M159 113H177M159 131H178\"/>\n<path data-optional=\"1\" data-d=\"pad_gap_mm\" d=\"M269 138L274 138M274.32 140.77L269 138L274.32 135.23M268.68 135.23L274 138L268.68 140.77M269 127V142M269 139L254 159\"/>\n<path data-optional=\"1\" data-d=\"pad_height_mm\" d=\"M66 121L66 138M63.23 126.32L66 121L68.77 126.32M68.77 132.68L66 138L63.23 132.68M66 121H83M66 138H82\"/>\n<path data-optional=\"1\" data-d=\"pad_length_mm\" d=\"M82 150L162 150M87.32 152.77L82 150L87.32 147.23M156.68 147.23L162 150L156.68 152.77M82 138V152M162 138V152\"/>\n<path data-optional=\"1\" data-d=\"boss_spacing_mm\" d=\"M257 55L321 55M262.32 57.77L257 55L262.32 52.23M315.68 52.23L321 55L315.68 57.77M257 52V67M321 52V67\"/>\n</svg>"
+  },
+  "diagram.acc_rim.marks": {
+    "*": "pad_drop_mm 0.5333 0.7826;pad_gap_mm 0.6833 0.7391;pad_height_mm 0.1389 0.4783;pad_length_mm 0.3167 0.7000;boss_spacing_mm 0.8028 0.2826"
+  },
+  "diagram.acc_rim_mount.view": {
+    "it": "Attacco sul cerchio",
+    "en": "Rim brake mount",
+    "de": "Felgenbremsaufnahme",
+    "es": "Anclaje de freno de llanta",
+    "fr": "Fixation du frein sur jante",
+    "pt": "Fixação do travão no aro"
+  },
+  "diagram.acc_rim_mount.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><circle cx=\"113\" cy=\"131\" r=\"70\" stroke=\"#24392d\" stroke-width=\"1.8\"/><circle cx=\"113\" cy=\"131\" r=\"3\" stroke=\"#24392d\" stroke-width=\"1.8\" fill=\"#24392d\"/><path stroke-dasharray=\"4 3\" d=\"M113 131H204M113 131V50\"/><text x=\"204\" y=\"147\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">0°</text><text x=\"76\" y=\"36\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+90°</text><path stroke-dasharray=\"4 3\" d=\"M113 131L164 58M164 58L147 38\"/><rect x=\"138\" y=\"29\" width=\"17\" height=\"18\" rx=\"3\" stroke=\"#24392d\" stroke-width=\"2\"/><text x=\"216\" y=\"184\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">+X →</text>\n<path data-optional=\"1\" data-d=\"mount_radius_mm\" d=\"M113 131L164 58M118.32 128.22L113 131L113.78 125.05M158.68 60.78L164 58L163.22 63.95\"/>\n<path data-optional=\"1\" data-d=\"mount_setback_mm\" d=\"M164 58L147 38M148.34 43.85L147 38L152.56 40.26M165 58L193 47\"/>\n<path data-optional=\"1\" data-d=\"angle_deg\" d=\"M159 131A46 46 0 0 0 140 93l2 7m-2-7 7 1M154 112L222 103\"/>\n</svg>"
+  },
+  "diagram.acc_rim_mount.marks": {
+    "*": "mount_radius_mm 0.2444 0.3913;mount_setback_mm 0.5778 0.1870;angle_deg 0.6639 0.4478"
+  },
+  "diagram.acc_brake_stud.view": {
+    "it": "Perno del ponte",
+    "en": "Bridge stud",
+    "de": "Brückenbolzen",
+    "es": "Espárrago del puente",
+    "fr": "Goujon du pontet",
+    "pt": "Perno da ponte"
+  },
+  "diagram.acc_brake_stud.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{side}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M46 111H264V131H46ZM201 111V131M47 111V101H34V143H47V131M249 104V140H304V104Z\"/><path stroke-dasharray=\"4 3\" d=\"M26 121H325\"/>\n<path data-optional=\"1\" data-d=\"stud_diameter_mm\" d=\"M70 111L70 131M67.23 116.32L70 111L72.77 116.32M72.77 125.68L70 131L67.23 125.68\"/>\n<path data-optional=\"1\" data-d=\"stud_length_mm\" d=\"M47 75L264 75M52.32 77.77L47 75L52.32 72.23M258.68 72.23L264 75L258.68 77.77M47 75V101M264 75V103\"/>\n<path data-optional=\"1\" data-d=\"stud_threaded_length_mm\" d=\"M201 87L264 87M206.32 89.77L201 87L206.32 84.23M258.68 84.23L264 87L258.68 89.77M201 87V111\"/>\n<path data-optional=\"1\" data-d=\"min_engagement_mm\" d=\"M249 153L264 153M254.32 155.77L249 153L254.32 150.23M258.68 150.23L264 153L258.68 155.77M249 140V157M264 138V157\"/>\n</svg>"
+  },
+  "diagram.acc_brake_stud.marks": {
+    "*": "stud_diameter_mm 0.2750 0.7435;stud_length_mm 0.3250 0.2435;stud_threaded_length_mm 0.6639 0.2435;min_engagement_mm 0.7556 0.7739"
+  },
+  "diagram.acc_brake_nut.view": {
+    "it": "Dado del ponte",
+    "en": "Bridge nut",
+    "de": "Brückenmutter",
+    "es": "Tuerca del puente",
+    "fr": "Écrou du pontet",
+    "pt": "Porca da ponte"
+  },
+  "diagram.acc_brake_nut.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M59 85H89V101H277V150H89V167H59ZM59 117H245V134H59\"/><path stroke-dasharray=\"4 3\" d=\"M38 125H310M180 110V141\"/>\n<path data-optional=\"1\" data-d=\"nut_head_diameter_mm\" d=\"M45 85L45 167M42.23 90.32L45 85L47.77 90.32M47.77 161.68L45 167L42.23 161.68M45 85H59M45 167H59\"/>\n<path data-optional=\"1\" data-d=\"nut_barrel_diameter_mm\" d=\"M305 101L305 150M302.23 106.32L305 101L307.77 106.32M307.77 144.68L305 150L302.23 144.68M277 101H307M277 150H307\"/>\n<path data-optional=\"1\" data-d=\"nut_barrel_length_mm\" d=\"M89 72L277 72M94.32 74.77L89 72L94.32 69.23M271.68 69.23L277 72L271.68 74.77M89 71V100M277 71V101\"/>\n<path data-optional=\"1\" data-d=\"nut_thread_depth_mm\" d=\"M59 181L180 181M64.32 183.77L59 181L64.32 178.23M174.68 178.23L180 181L174.68 183.77M59 168V185M180 132V185\"/>\n<path data-optional=\"1\" data-d=\"nut_bore_depth_mm\" d=\"M59 201L245 201M64.32 203.77L59 201L64.32 198.23M239.68 198.23L245 201L239.68 203.77M245 134V204\"/>\n</svg>"
+  },
+  "diagram.acc_brake_nut.marks": {
+    "*": "nut_head_diameter_mm 0.0750 0.5565;nut_barrel_diameter_mm 0.9056 0.5348;nut_barrel_length_mm 0.4639 0.2348;nut_thread_depth_mm 0.3000 0.8435;nut_bore_depth_mm 0.6611 0.8217"
+  },
+  "diagram.acc_brake_bore.view": {
+    "it": "Testa e foro",
+    "en": "Head and bore",
+    "de": "Kopf und Bohrung",
+    "es": "Cabeza y orificio",
+    "fr": "Tête et alésage",
+    "pt": "Cabeça e furo"
+  },
+  "diagram.acc_brake_bore.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"230\" viewBox=\"0 0 360 230\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<text x=\"21\" y=\"25\" font-family=\"DejaVu Sans\" font-size=\"15\" fill=\"#24392d\" stroke=\"none\">{section}</text><path stroke=\"#24392d\" stroke-width=\"2.1\" d=\"M59 85H89V101H277V150H89V167H59ZM59 117H245V134H59\"/><path stroke-dasharray=\"4 3\" d=\"M38 125H310M180 110V141\"/>\n<path data-optional=\"1\" data-d=\"head_height_mm\" d=\"M59 67L89 67M64.32 69.77L59 67L64.32 64.23M83.68 64.23L89 67L83.68 69.77M59 67V85M89 67V85\"/>\n<path data-optional=\"1\" data-d=\"bore_diameter_mm\" d=\"M258 117L258 134M255.23 122.32L258 117L260.77 122.32M260.77 128.68L258 134L255.23 128.68M245 117H264M245 134H264\"/>\n</svg>"
+  },
+  "diagram.acc_brake_bore.marks": {
+    "*": "head_height_mm 0.2806 0.2522;bore_diameter_mm 0.8611 0.6739"
+  },
+  "diagram.acc_fender.start_deg": {
+    "it": "Da 0° in avanti, positivo verso l’alto.",
+    "en": "From 0° forward, positive toward the top.",
+    "de": "Ab 0° nach vorn, positiv nach oben.",
+    "es": "Desde 0° hacia delante, positivo hacia arriba.",
+    "fr": "Depuis 0° vers l’avant, positif vers le haut.",
+    "pt": "Desde 0° para a frente, positivo para cima."
+  },
+  "diagram.acc_fender_stay.angle_deg": {
+    "it": "Da 0° in avanti, positivo verso l’alto.",
+    "en": "From 0° forward, positive toward the top.",
+    "de": "Ab 0° nach vorn, positiv nach oben.",
+    "es": "Desde 0° hacia delante, positivo hacia arriba.",
+    "fr": "Depuis 0° vers l’avant, positif vers le haut.",
+    "pt": "Desde 0° para a frente, positivo para cima."
+  },
+  "diagram.acc_rack_stays.lower_angle_deg": {
+    "it": "Da 0° in avanti, positivo verso l’alto.",
+    "en": "From 0° forward, positive toward the top.",
+    "de": "Ab 0° nach vorn, positiv nach oben.",
+    "es": "Desde 0° hacia delante, positivo hacia arriba.",
+    "fr": "Depuis 0° vers l’avant, positif vers le haut.",
+    "pt": "Desde 0° para a frente, positivo para cima."
+  },
+  "diagram.acc_rim_mount.angle_deg": {
+    "it": "Da 0° in avanti, positivo verso l’alto.",
+    "en": "From 0° forward, positive toward the top.",
+    "de": "Ab 0° nach vorn, positiv nach oben.",
+    "es": "Desde 0° hacia delante, positivo hacia arriba.",
+    "fr": "Depuis 0° vers l’avant, positif vers le haut.",
+    "pt": "Desde 0° para a frente, positivo para cima."
+  },
+  "diagram.acc_bottle.clock_deg": {
+    "it": "0° sul lato sinistro; +90° segue l’asse del tubo × sinistra.",
+    "en": "0° on the left; +90° follows tube axis × left.",
+    "de": "0° links; +90° folgt Rohrachse × links.",
+    "es": "0° a la izquierda; +90° sigue eje del tubo × izquierda.",
+    "fr": "0° à gauche ; +90° suit axe du tube × gauche.",
+    "pt": "0° à esquerda; +90° segue eixo do tubo × esquerda."
+  },
+  "diagram.acc_pump_angles.clock_deg": {
+    "it": "0° sul lato sinistro; +90° segue l’asse del tubo × sinistra.",
+    "en": "0° on the left; +90° follows tube axis × left.",
+    "de": "0° links; +90° folgt Rohrachse × links.",
+    "es": "0° a la izquierda; +90° sigue eje del tubo × izquierda.",
+    "fr": "0° à gauche ; +90° suit axe du tube × gauche.",
+    "pt": "0° à esquerda; +90° segue eixo do tubo × esquerda."
+  },
+  "diagram.acc_rack_stays.upper_fraction": {
+    "it": "0% al piantone, 100% al forcellino.",
+    "en": "0% at the seat tube, 100% at the dropout.",
+    "de": "0% am Sitzrohr, 100% am Ausfallende.",
+    "es": "0% en el tubo del sillín, 100% en la puntera.",
+    "fr": "0% au tube de selle, 100% à la patte.",
+    "pt": "0% no tubo do selim, 100% na gancheira."
+  },
+  "diagram.acc_pump.compression_mm": {
+    "it": "Differenza fra lunghezza estesa e montata.",
+    "en": "Extended length minus installed length.",
+    "de": "Ausgezogene Länge minus Einbaulänge.",
+    "es": "Longitud extendida menos longitud montada.",
+    "fr": "Longueur déployée moins longueur montée.",
+    "pt": "Comprimento estendido menos comprimento montado."
+  },
+  "diagram.acc_pump.travel_mm": {
+    "it": "Differenza fra lunghezza estesa e minima.",
+    "en": "Extended length minus minimum length.",
+    "de": "Ausgezogene Länge minus Mindestlänge.",
+    "es": "Longitud extendida menos longitud mínima.",
+    "fr": "Longueur déployée moins longueur minimale.",
+    "pt": "Comprimento estendido menos comprimento mínimo."
+  },
+  "diagram.acc_pannier.drop_mm": {
+    "it": "Dalla faccia superiore del piano alla sommità della borsa.",
+    "en": "From the top of the deck to the top of the pannier.",
+    "de": "Von der Oberseite der Plattform bis zur Taschenoberkante.",
+    "es": "Desde la cara superior de la plataforma hasta la parte alta de la alforja.",
+    "fr": "Du dessus de la plateforme au haut de la sacoche.",
+    "pt": "Do topo da plataforma ao topo do alforge."
+  },
+  "diagram.acc_bottle.distance_mm": {
+    "it": "Distanza al primo boss",
+    "en": "Distance to first boss",
+    "de": "Abstand zur ersten Gewindeöse",
+    "es": "Distancia al primer casquillo",
+    "fr": "Distance au premier insert",
+    "pt": "Distância ao primeiro inserto"
+  },
+  "diagram.acc_bottle.spacing_mm": {
+    "it": "Interasse fra boss",
+    "en": "Boss spacing",
+    "de": "Abstand zwischen Gewindeösen",
+    "es": "Separación entre casquillos",
+    "fr": "Entraxe des inserts",
+    "pt": "Espaçamento entre insertos"
+  },
+  "diagram.acc_bottle.boss_diameter_mm": {
+    "it": "Diametro esterno boss",
+    "en": "Boss outside diameter",
+    "de": "Außendurchmesser der Gewindeöse",
+    "es": "Diámetro exterior del casquillo",
+    "fr": "Diamètre extérieur de l'insert",
+    "pt": "Diâmetro exterior do inserto"
+  },
+  "diagram.acc_bottle.boss_height_mm": {
+    "it": "Altezza boss",
+    "en": "Boss height",
+    "de": "Höhe der Gewindeöse",
+    "es": "Altura del casquillo",
+    "fr": "Hauteur de l'insert",
+    "pt": "Altura do inserto"
+  },
+  "diagram.acc_bottle_body.bottle_diameter_mm": {
+    "it": "Diametro borraccia",
+    "en": "Bottle diameter",
+    "de": "Flaschendurchmesser",
+    "es": "Diámetro del bidón",
+    "fr": "Diamètre du bidon",
+    "pt": "Diâmetro do bidão"
+  },
+  "diagram.acc_bottle_body.bottle_height_mm": {
+    "it": "Altezza borraccia",
+    "en": "Bottle height",
+    "de": "Flaschenhöhe",
+    "es": "Altura del bidón",
+    "fr": "Hauteur du bidon",
+    "pt": "Altura do bidão"
+  },
+  "diagram.acc_bottle_body.bottle_offset_mm": {
+    "it": "Base dal primo boss",
+    "en": "Base from first boss",
+    "de": "Abstand vom Flaschenboden zur ersten Gewindeöse",
+    "es": "Base desde el primer casquillo",
+    "fr": "Base depuis le premier insert",
+    "pt": "Distância da base ao primeiro inserto"
+  },
+  "diagram.acc_fender.gap_mm": {
+    "it": "Margine dalla sagoma del telaio",
+    "en": "Gap from frame outline",
+    "de": "Abstand zum Rahmenumriss",
+    "es": "Separación del contorno del cuadro",
+    "fr": "Marge par rapport au contour du cadre",
+    "pt": "Folga até ao contorno do quadro"
+  },
+  "diagram.acc_fender.sweep_deg": {
+    "it": "Ampiezza arco",
+    "en": "Arc sweep",
+    "de": "Bogenwinkel",
+    "es": "Amplitud del arco",
+    "fr": "Amplitude de l'arc",
+    "pt": "Amplitude do arco"
+  },
+  "diagram.acc_fender.fixed_inner_radius_mm": {
+    "it": "Raggio interno fisso (mm, facoltativo)",
+    "en": "Fixed inner radius (mm, optional)",
+    "de": "Fester Innenradius (mm, optional)",
+    "es": "Radio interior fijo (mm, opcional)",
+    "fr": "Rayon intérieur fixe (mm, facultatif)",
+    "pt": "Raio interior fixo (mm, opcional)"
+  },
+  "diagram.acc_fender_section.inner_width_mm": {
+    "it": "Larghezza interna",
+    "en": "Inside width",
+    "de": "Innenbreite",
+    "es": "Anchura interior",
+    "fr": "Largeur intérieure",
+    "pt": "Largura interior"
+  },
+  "diagram.acc_fender_section.lip_depth_mm": {
+    "it": "Profondità bordi",
+    "en": "Edge depth",
+    "de": "Randtiefe",
+    "es": "Profundidad del borde",
+    "fr": "Profondeur des bords",
+    "pt": "Profundidade da borda"
+  },
+  "diagram.acc_fender_section.thickness_mm": {
+    "it": "Spessore",
+    "en": "Thickness",
+    "de": "Dicke",
+    "es": "Grosor",
+    "fr": "Épaisseur",
+    "pt": "Espessura"
+  },
+  "diagram.acc_fender_stay.diameter_mm": {
+    "it": "Diametro asta",
+    "en": "Stay diameter",
+    "de": "Strebendurchmesser",
+    "es": "Diámetro de las varillas",
+    "fr": "Diamètre des tringles",
+    "pt": "Diâmetro da haste"
+  },
+  "diagram.acc_fender_stay.eyelet_x_mm": {
+    "it": "Occhiello avanti dall’asse",
+    "en": "Eyelet forward of axle",
+    "de": "Öse vor der Achse",
+    "es": "Ojal delante del eje",
+    "fr": "Œillet devant l'axe",
+    "pt": "Olhal à frente do eixo"
+  },
+  "diagram.acc_fender_stay.eyelet_z_mm": {
+    "it": "Occhiello sopra l’asse",
+    "en": "Eyelet above axle",
+    "de": "Öse über der Achse",
+    "es": "Ojal sobre el eje",
+    "fr": "Œillet au-dessus de l'axe",
+    "pt": "Olhal acima do eixo"
+  },
+  "diagram.acc_fender_stay.eyelet_outboard_mm": {
+    "it": "Occhiello oltre il mozzo",
+    "en": "Eyelet outboard of hub",
+    "de": "Öse außerhalb der Nabe",
+    "es": "Ojal hacia fuera del buje",
+    "fr": "Œillet vers l'extérieur du moyeu",
+    "pt": "Olhal para fora do cubo"
+  },
+  "diagram.acc_pump.distance_mm": {
+    "it": "Distanza dall’estremità",
+    "en": "Distance from end",
+    "de": "Abstand vom Ende",
+    "es": "Distancia desde el extremo",
+    "fr": "Distance depuis l'extrémité",
+    "pt": "Distância à extremidade"
+  },
+  "diagram.acc_pump.offset_mm": {
+    "it": "Offset dalla superficie",
+    "en": "Offset from surface",
+    "de": "Abstand zur Rohroberfläche",
+    "es": "Separación de la superficie",
+    "fr": "Écart à la surface",
+    "pt": "Afastamento da superfície"
+  },
+  "diagram.acc_pump.extended_length_mm": {
+    "it": "Lunghezza estesa",
+    "en": "Extended length",
+    "de": "Ausgezogene Länge",
+    "es": "Longitud extendida",
+    "fr": "Longueur déployée",
+    "pt": "Comprimento em extensão"
+  },
+  "diagram.acc_pump_angles.barrel_diameter_mm": {
+    "it": "Diametro corpo",
+    "en": "Body diameter",
+    "de": "Gehäusedurchmesser",
+    "es": "Diámetro del cuerpo",
+    "fr": "Diamètre du corps",
+    "pt": "Diâmetro do corpo"
+  },
+  "diagram.acc_pump_angles.tilt_deg": {
+    "it": "Inclinazione rispetto al tubo",
+    "en": "Tilt from tube",
+    "de": "Neigung zum Rohr",
+    "es": "Inclinación respecto al tubo",
+    "fr": "Inclinaison par rapport au tube",
+    "pt": "Inclinação face ao tubo"
+  },
+  "diagram.acc_pump_angles.head_roll_deg": {
+    "it": "Rotazione della testa",
+    "en": "Head rotation",
+    "de": "Drehung des Pumpenkopfs",
+    "es": "Rotación del cabezal",
+    "fr": "Rotation de la tête",
+    "pt": "Rotação da cabeça"
+  },
+  "diagram.acc_rack.deck_height_mm": {
+    "it": "Altezza dall’asse",
+    "en": "Height above axle",
+    "de": "Höhe über der Achse",
+    "es": "Altura sobre el eje",
+    "fr": "Hauteur au-dessus de l'axe",
+    "pt": "Altura acima do eixo"
+  },
+  "diagram.acc_rack.deck_offset_mm": {
+    "it": "Posizione avanti dall’asse",
+    "en": "Position forward of axle",
+    "de": "Position vor der Achse",
+    "es": "Posición delante del eje",
+    "fr": "Position devant l'axe",
+    "pt": "Posição à frente do eixo"
+  },
+  "diagram.acc_rack.deck_length_mm": {
+    "it": "Lunghezza piattaforma",
+    "en": "Platform length",
+    "de": "Plattformlänge",
+    "es": "Longitud de la plataforma",
+    "fr": "Longueur de la plateforme",
+    "pt": "Comprimento da plataforma"
+  },
+  "diagram.acc_rack.deck_width_mm": {
+    "it": "Larghezza piattaforma",
+    "en": "Platform width",
+    "de": "Plattformbreite",
+    "es": "Anchura de la plataforma",
+    "fr": "Largeur de la plateforme",
+    "pt": "Largura da plataforma"
+  },
+  "diagram.acc_rack.deck_thickness_mm": {
+    "it": "Spessore piattaforma",
+    "en": "Platform thickness",
+    "de": "Plattformdicke",
+    "es": "Grosor de la plataforma",
+    "fr": "Épaisseur de la plateforme",
+    "pt": "Espessura da plataforma"
+  },
+  "diagram.acc_rack.deck_pitch_deg": {
+    "it": "Inclinazione dal suolo",
+    "en": "Tilt from ground",
+    "de": "Neigung zum Boden",
+    "es": "Inclinación respecto al suelo",
+    "fr": "Inclinaison par rapport au sol",
+    "pt": "Inclinação face ao solo"
+  },
+  "diagram.acc_rack_stays.lower_radius_mm": {
+    "it": "Raggio attacco inferiore",
+    "en": "Lower mount radius",
+    "de": "Radius der unteren Halterung",
+    "es": "Radio del soporte inferior",
+    "fr": "Rayon de fixation inférieure",
+    "pt": "Raio da fixação inferior"
+  },
+  "diagram.acc_rack_stays.lower_outboard_mm": {
+    "it": "Offset esterno inferiore",
+    "en": "Lower outward offset",
+    "de": "Unterer Versatz nach außen",
+    "es": "Desplazamiento inferior hacia fuera",
+    "fr": "Décalage inférieur vers l'extérieur",
+    "pt": "Deslocamento inferior para fora"
+  },
+  "diagram.acc_rack_stays.upper_outboard_mm": {
+    "it": "Offset esterno superiore",
+    "en": "Upper outward offset",
+    "de": "Oberer Versatz nach außen",
+    "es": "Desplazamiento superior hacia fuera",
+    "fr": "Décalage supérieur vers l'extérieur",
+    "pt": "Deslocamento superior para fora"
+  },
+  "diagram.acc_rack_stays.rod_diameter_mm": {
+    "it": "Diametro aste",
+    "en": "Stay diameter",
+    "de": "Strebendurchmesser",
+    "es": "Diámetro de las varillas",
+    "fr": "Diamètre des tringles",
+    "pt": "Diâmetro da haste"
+  },
+  "diagram.acc_bag.width_mm": {
+    "it": "Larghezza",
+    "en": "Width",
+    "de": "Breite",
+    "es": "Anchura",
+    "fr": "Largeur",
+    "pt": "Largura"
+  },
+  "diagram.acc_bag.gap_mm": {
+    "it": "Margine dalla sagoma del telaio",
+    "en": "Gap from frame outline",
+    "de": "Abstand zum Rahmenumriss",
+    "es": "Separación del contorno del cuadro",
+    "fr": "Marge par rapport au contour du cadre",
+    "pt": "Folga até ao contorno do quadro"
+  },
+  "diagram.acc_bag.offset_x_mm": {
+    "it": "Spostamento avanti",
+    "en": "Forward offset",
+    "de": "Versatz nach vorn",
+    "es": "Desplazamiento hacia delante",
+    "fr": "Décalage vers l'avant",
+    "pt": "Deslocamento para a frente"
+  },
+  "diagram.acc_bag.offset_z_mm": {
+    "it": "Spostamento in alto",
+    "en": "Upward offset",
+    "de": "Versatz nach oben",
+    "es": "Desplazamiento hacia arriba",
+    "fr": "Décalage vers le haut",
+    "pt": "Deslocamento para cima"
+  },
+  "diagram.acc_vertex.vertex_x": {
+    "it": "X avanti",
+    "en": "X forward",
+    "de": "X nach vorn",
+    "es": "X hacia delante",
+    "fr": "X vers l'avant",
+    "pt": "X para a frente"
+  },
+  "diagram.acc_vertex.vertex_z": {
+    "it": "Z in alto",
+    "en": "Z up",
+    "de": "Z nach oben",
+    "es": "Z hacia arriba",
+    "fr": "Z vers le haut",
+    "pt": "Z para cima"
+  },
+  "diagram.acc_load.length_mm": {
+    "it": "Lunghezza",
+    "en": "Length",
+    "de": "Länge",
+    "es": "Longitud",
+    "fr": "Longueur",
+    "pt": "Comprimento"
+  },
+  "diagram.acc_load.width_mm": {
+    "it": "Larghezza",
+    "en": "Width",
+    "de": "Breite",
+    "es": "Anchura",
+    "fr": "Largeur",
+    "pt": "Largura"
+  },
+  "diagram.acc_load.height_mm": {
+    "it": "Altezza",
+    "en": "Height",
+    "de": "Höhe",
+    "es": "Altura",
+    "fr": "Hauteur",
+    "pt": "Altura"
+  },
+  "diagram.acc_load.offset_mm": {
+    "it": "Spostamento avanti",
+    "en": "Forward offset",
+    "de": "Versatz nach vorn",
+    "es": "Desplazamiento hacia delante",
+    "fr": "Décalage vers l'avant",
+    "pt": "Deslocamento para a frente"
+  },
+  "diagram.acc_load.lateral_mm": {
+    "it": "Spostamento a sinistra",
+    "en": "Left offset",
+    "de": "Versatz nach links",
+    "es": "Desplazamiento a la izquierda",
+    "fr": "Décalage vers la gauche",
+    "pt": "Deslocamento para a esquerda"
+  },
+  "diagram.acc_pannier.length_mm": {
+    "it": "Lunghezza",
+    "en": "Length",
+    "de": "Länge",
+    "es": "Longitud",
+    "fr": "Longueur",
+    "pt": "Comprimento"
+  },
+  "diagram.acc_pannier.width_mm": {
+    "it": "Larghezza",
+    "en": "Width",
+    "de": "Breite",
+    "es": "Anchura",
+    "fr": "Largeur",
+    "pt": "Largura"
+  },
+  "diagram.acc_pannier.height_mm": {
+    "it": "Altezza",
+    "en": "Height",
+    "de": "Höhe",
+    "es": "Altura",
+    "fr": "Hauteur",
+    "pt": "Altura"
+  },
+  "diagram.acc_pannier.offset_mm": {
+    "it": "Spostamento avanti",
+    "en": "Forward offset",
+    "de": "Versatz nach vorn",
+    "es": "Desplazamiento hacia delante",
+    "fr": "Décalage vers l'avant",
+    "pt": "Deslocamento para a frente"
+  },
+  "diagram.acc_pannier.rail_gap_mm": {
+    "it": "Distanza dal bordo",
+    "en": "Gap from deck edge",
+    "de": "Abstand zur Plattformkante",
+    "es": "Separación del borde de la plataforma",
+    "fr": "Écart au bord de la plateforme",
+    "pt": "Folga até à borda da plataforma"
+  },
+  "diagram.acc_front_deck.deck_length_mm": {
+    "it": "Lunghezza del pianale",
+    "en": "Deck length",
+    "de": "Länge der Ladefläche",
+    "es": "Longitud de la plataforma",
+    "fr": "Longueur du plateau",
+    "pt": "Comprimento da plataforma"
+  },
+  "diagram.acc_front_deck.deck_height_mm": {
+    "it": "Altezza del pianale da terra",
+    "en": "Deck height above ground",
+    "de": "Ladehöhe ab Boden",
+    "es": "Altura de la plataforma al suelo",
+    "fr": "Hauteur du plateau au sol",
+    "pt": "Altura da plataforma ao solo"
+  },
+  "diagram.acc_front_deck.front_bsd": {
+    "it": "Diametro calettamento anteriore (BSD)",
+    "en": "Front bead seat diameter (BSD)",
+    "de": "Felgenschulterdurchmesser vorne (BSD)",
+    "es": "Diámetro de asiento delantero (BSD)",
+    "fr": "Diamètre de portée avant (BSD)",
+    "pt": "Diâmetro de assentamento dianteiro (BSD)"
+  },
+  "diagram.acc_front_deck.wheelbase_mm": {
+    "it": "Passo risultante",
+    "en": "Resulting wheelbase",
+    "de": "Resultierender Radstand",
+    "es": "Distancia entre ejes resultante",
+    "fr": "Empattement obtenu",
+    "pt": "Distância entre eixos resultante"
+  },
+  "diagram.acc_front_deck.head_angle": {
+    "it": "Angolo sterzo anteriore",
+    "en": "Front head angle",
+    "de": "Vorderer Lenkwinkel",
+    "es": "Ángulo de dirección delantero",
+    "fr": "Angle de direction avant",
+    "pt": "Ângulo de direção dianteiro"
+  },
+  "diagram.acc_disc.rotor_diameter_mm": {
+    "it": "Diametro disco",
+    "en": "Rotor diameter",
+    "de": "Bremsscheibendurchmesser",
+    "es": "Diámetro del disco",
+    "fr": "Diamètre du disque",
+    "pt": "Diâmetro do disco"
+  },
+  "diagram.acc_disc.rotor_thickness_mm": {
+    "it": "Spessore disco",
+    "en": "Rotor thickness",
+    "de": "Bremsscheibendicke",
+    "es": "Espesor del disco",
+    "fr": "Épaisseur du disque",
+    "pt": "Espessura do disco"
+  },
+  "diagram.acc_disc.track_width_mm": {
+    "it": "Larghezza pista",
+    "en": "Track width",
+    "de": "Bremsbahnbreite",
+    "es": "Ancho de la pista de frenado",
+    "fr": "Largeur de la piste de freinage",
+    "pt": "Largura da pista de travagem"
+  },
+  "diagram.acc_disc.rotor_inset_mm": {
+    "it": "Disco dal lato sinistro mozzo",
+    "en": "Rotor from left side of hub",
+    "de": "Bremsscheibenabstand von der linken Nabenseite",
+    "es": "Distancia del disco al lado izquierdo del buje",
+    "fr": "Distance du disque au côté gauche du moyeu",
+    "pt": "Disco desde o lado esquerdo do cubo"
+  },
+  "diagram.acc_disc.mount_inset_mm": {
+    "it": "Attacco dal lato sinistro mozzo",
+    "en": "Mount from left side of hub",
+    "de": "Befestigungsabstand von der linken Nabenseite",
+    "es": "Distancia del anclaje al lado izquierdo del buje",
+    "fr": "Distance de la fixation au côté gauche du moyeu",
+    "pt": "Fixação desde o lado esquerdo do cubo"
+  },
+  "diagram.acc_disc.mount_radius_mm": {
+    "it": "Distanza asse–attacco",
+    "en": "Axle-to-mount distance",
+    "de": "Abstand Achse–Befestigung",
+    "es": "Distancia del eje al anclaje",
+    "fr": "Distance de l’axe à la fixation",
+    "pt": "Distância do eixo à fixação"
+  },
+  "diagram.acc_caliper.radial_length_mm": {
+    "it": "Estensione radiale",
+    "en": "Radial length",
+    "de": "Radiale Länge",
+    "es": "Longitud radial",
+    "fr": "Longueur radiale",
+    "pt": "Comprimento radial"
+  },
+  "diagram.acc_caliper.cheek_thickness_mm": {
+    "it": "Spessore laterale guancia",
+    "en": "Cheek lateral thickness",
+    "de": "Seitliche Backendicke",
+    "es": "Grosor lateral de la mejilla",
+    "fr": "Épaisseur latérale de la joue",
+    "pt": "Espessura lateral da face"
+  },
+  "diagram.acc_caliper.tangential_width_mm": {
+    "it": "Larghezza tangenziale",
+    "en": "Tangential width",
+    "de": "Tangentiale Breite",
+    "es": "Anchura tangencial",
+    "fr": "Largeur tangentielle",
+    "pt": "Largura tangencial"
+  },
+  "diagram.acc_rim.pad_drop_mm": {
+    "it": "Pattino sotto la sede tallone",
+    "en": "Pad below bead seat",
+    "de": "Bremsbelag unter dem Felgensitz",
+    "es": "Descenso de la zapata respecto al asiento del talón",
+    "fr": "Abaissement du patin sous le siège du talon",
+    "pt": "Calço abaixo do assento do talão"
+  },
+  "diagram.acc_rim.pad_gap_mm": {
+    "it": "Distanza laterale pattino–cerchio",
+    "en": "Lateral pad-to-rim distance",
+    "de": "Seitlicher Abstand Belag–Felge",
+    "es": "Separación lateral entre zapata y llanta",
+    "fr": "Écart latéral du patin à la jante",
+    "pt": "Distância lateral do calço ao aro"
+  },
+  "diagram.acc_rim.pad_height_mm": {
+    "it": "Altezza pattino",
+    "en": "Pad height",
+    "de": "Belaghöhe",
+    "es": "Altura de la zapata",
+    "fr": "Hauteur du patin",
+    "pt": "Altura do calço"
+  },
+  "diagram.acc_rim.pad_length_mm": {
+    "it": "Lunghezza pattino",
+    "en": "Pad length",
+    "de": "Belaglänge",
+    "es": "Longitud de la zapata",
+    "fr": "Longueur du patin",
+    "pt": "Comprimento do calço"
+  },
+  "diagram.acc_rim.boss_spacing_mm": {
+    "it": "Interasse perni",
+    "en": "Boss spacing",
+    "de": "Sockelabstand",
+    "es": "Distancia entre pivotes",
+    "fr": "Entraxe des pivots",
+    "pt": "Distância entre apoios"
+  },
+  "diagram.acc_rim_mount.mount_radius_mm": {
+    "it": "Distanza radiale asse–attacco",
+    "en": "Radial axle-to-mount distance",
+    "de": "Radialer Abstand Achse–Befestigung",
+    "es": "Distancia radial del eje al anclaje",
+    "fr": "Distance radiale de l’axe à la fixation",
+    "pt": "Distância radial do eixo à fixação"
+  },
+  "diagram.acc_rim_mount.mount_setback_mm": {
+    "it": "Offset tangenziale attacco",
+    "en": "Tangential mount offset",
+    "de": "Tangentialer Befestigungsversatz",
+    "es": "Desplazamiento tangencial del anclaje",
+    "fr": "Décalage tangentiel de la fixation",
+    "pt": "Desvio tangencial da fixação"
+  },
+  "diagram.acc_brake_stud.stud_diameter_mm": {
+    "it": "Diametro perno",
+    "en": "Stud diameter",
+    "de": "Bolzendurchmesser",
+    "es": "Diámetro del perno",
+    "fr": "Diamètre de la tige filetée",
+    "pt": "Diâmetro do perno"
+  },
+  "diagram.acc_brake_stud.stud_length_mm": {
+    "it": "Perno dalla faccia del freno",
+    "en": "Stud length from brake face",
+    "de": "Bolzenlänge ab Bremsenseite",
+    "es": "Longitud del perno desde la cara del freno",
+    "fr": "Longueur de la tige depuis la face du frein",
+    "pt": "Comprimento do perno desde a face do travão"
+  },
+  "diagram.acc_brake_stud.stud_threaded_length_mm": {
+    "it": "Filetto dal capo del perno",
+    "en": "Thread length from stud end",
+    "de": "Gewindelänge ab Bolzenende",
+    "es": "Longitud de rosca desde el extremo del perno",
+    "fr": "Longueur filetée depuis l’extrémité de la tige",
+    "pt": "Comprimento da rosca desde a extremidade do perno"
+  },
+  "diagram.acc_brake_stud.min_engagement_mm": {
+    "it": "Presa minima richiesta",
+    "en": "Minimum required engagement",
+    "de": "Erforderlicher Mindesteingriff",
+    "es": "Longitud mínima de rosca acoplada",
+    "fr": "Longueur minimale d’engagement du filetage",
+    "pt": "Engate mínimo necessário"
+  },
+  "diagram.acc_brake_nut.nut_head_diameter_mm": {
+    "it": "Diametro testa del dado",
+    "en": "Nut head diameter",
+    "de": "Durchmesser des Mutterkopfs",
+    "es": "Diámetro de la cabeza de la tuerca",
+    "fr": "Diamètre de la tête de l’écrou",
+    "pt": "Diâmetro da cabeça da porca"
+  },
+  "diagram.acc_brake_nut.nut_barrel_diameter_mm": {
+    "it": "Diametro corpo del dado",
+    "en": "Nut barrel diameter",
+    "de": "Durchmesser des Mutterschafts",
+    "es": "Diámetro del cuerpo cilíndrico de la tuerca",
+    "fr": "Diamètre du corps cylindrique de l’écrou",
+    "pt": "Diâmetro do corpo da porca"
+  },
+  "diagram.acc_brake_nut.nut_barrel_length_mm": {
+    "it": "Corpo del dado dal piano di appoggio",
+    "en": "Nut barrel length from bearing face",
+    "de": "Länge des Mutterschafts ab Auflagefläche",
+    "es": "Longitud del cuerpo de la tuerca desde la cara de apoyo",
+    "fr": "Longueur du corps de l’écrou depuis la face d’appui",
+    "pt": "Comprimento do corpo da porca desde a face de apoio"
+  },
+  "diagram.acc_brake_nut.nut_thread_depth_mm": {
+    "it": "Filetto utile dall’imbocco del dado",
+    "en": "Usable thread depth from nut opening",
+    "de": "Nutzbare Gewindetiefe ab Mutteröffnung",
+    "es": "Profundidad útil de rosca desde la abertura de la tuerca",
+    "fr": "Profondeur de filetage utile depuis l’ouverture de l’écrou",
+    "pt": "Profundidade útil da rosca desde a abertura da porca"
+  },
+  "diagram.acc_brake_nut.nut_bore_depth_mm": {
+    "it": "Profondità fino al fondo cieco (mm, se noto)",
+    "en": "Depth to blind bottom (mm, if known)",
+    "de": "Tiefe bis zum Sacklochgrund (mm, falls bekannt)",
+    "es": "Profundidad hasta el fondo ciego (mm, si se conoce)",
+    "fr": "Profondeur du trou borgne (mm, si connue)",
+    "pt": "Profundidade até ao fundo cego (mm, se conhecida)"
+  },
+  "diagram.acc_brake_bore.head_height_mm": {
+    "it": "Altezza testa",
+    "en": "Head height",
+    "de": "Kopfhöhe",
+    "es": "Altura de la cabeza",
+    "fr": "Hauteur de tête",
+    "pt": "Altura da cabeça"
+  },
+  "diagram.acc_brake_bore.bore_diameter_mm": {
+    "it": "Diametro interno del dado",
+    "en": "Nut bore diameter",
+    "de": "Durchmesser der Mutterbohrung",
+    "es": "Diámetro interior de la tuerca",
+    "fr": "Diamètre d’alésage de l’écrou",
+    "pt": "Diâmetro do furo da porca"
+  }
+}

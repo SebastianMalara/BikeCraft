@@ -37,6 +37,11 @@ pub const PANELS: &[Panel] = &[
     panel!("parts_library", library, apply_library, no_instant, library_action),
 ];
 
+#[inline(never)]
+pub(crate) fn accessory_panel(cmd: &str) -> bool {
+    matches!(cmd, "bottles" | "fenders" | "pump" | "rack" | "bags" | "brakes")
+}
+
 fn unchanged(_: &Draft<'_>) -> Outcome {
     Ok(None)
 }
@@ -75,16 +80,18 @@ fn numbers(c: &Ctx, form: &mut Form, record: &Value, fields: &[(&str, &str)]) {
     }
 }
 
-fn labelled_numbers(c: &Ctx, form: &mut Form, record: &Value, prefix: &str, keys: &[&str]) {
-    for &key in keys {
-        numbers(c, form, record, &[(key, &format!("{prefix}.{key}"))]);
+#[inline(never)]
+fn accessory_numbers(c: &Ctx, form: &mut Form, record: &Value, fields: &[(&str, &str)], first: u8) {
+    let start = form.fields.len();
+    numbers(c, form, record, fields);
+    for (field, letter) in form.fields[start..].iter_mut().zip(first..) {
+        field.letter = Some(char::from(letter));
     }
 }
 
-fn mark(form: &mut Form, key: &str, anchor: Anchor) {
-    if let Some(field) = form.fields.iter_mut().find(|f| f.key == key) {
-        field.anchor = Some(anchor);
-        form.schematic = true;
+fn labelled_numbers(c: &Ctx, form: &mut Form, record: &Value, prefix: &str, keys: &[&str]) {
+    for &key in keys {
+        numbers(c, form, record, &[(key, &format!("{prefix}.{key}"))]);
     }
 }
 
@@ -741,16 +748,19 @@ fn brakes(c: &Ctx) -> Form {
     let kinds = [("disc", "brake.disc"), ("rim", "brake.rim")];
     let kind = brake["kind"].as_str().unwrap_or("disc");
     if brake.is_null() {
-        form.push(selector(c, "kind", "brake.type", translated(c, &kinds), "disc"));
+        let kind = selector(c, "kind", "brake.type", translated(c, &kinds), "disc");
+        form.dimension_view(if kind.value == "rim" { "acc_rim" } else { "acc_disc" });
+        form.push(kind);
         action(c, &mut form, "add", "brake.add");
         return form;
     }
     let solved = &c.scene()["brakes"]["sides"][side];
     form.push(choice(c, "kind", "brake.type", &kinds, kind));
     if kind == "rim" {
+        form.dimension_view("acc_rim");
         let mount = brake["mount_family"].as_str().unwrap_or("central");
         form.push(choice(c, "mount_family", "brake.rimMount", &[("central", "brake.central"), ("cantilever", "brake.cantilever")], mount));
-        numbers(
+        accessory_numbers(
             c,
             &mut form,
             brake,
@@ -760,17 +770,20 @@ fn brakes(c: &Ctx) -> Form {
                 ("pad_height_mm", "brake.padHeight"),
                 ("pad_length_mm", "brake.padLength"),
             ],
+            b'A',
         );
         if mount == "cantilever" {
-            numbers(c, &mut form, brake, &[("boss_spacing_mm", "brake.bossSpacing")]);
+            accessory_numbers(c, &mut form, brake, &[("boss_spacing_mm", "brake.bossSpacing")], b'E');
         }
         let bridge = &brake["bridge_mount"];
         if bridge.is_null() {
-            numbers(
+            form.dimension_view("acc_rim_mount");
+            accessory_numbers(
                 c,
                 &mut form,
                 brake,
                 &[("mount_radius_mm", "brake.rimRadius"), ("mount_setback_mm", "brake.rimSetback"), ("angle_deg", "brake.rimAngle")],
+                b'F',
             );
         }
         if side == "rear" {
@@ -790,7 +803,12 @@ fn brakes(c: &Ctx) -> Form {
                         .behaviour(Behaviour::Instant),
                 );
                 form.heading(&c.t("brake.hardware"));
-                numbers(c, &mut form, &bridge["hardware"], HARDWARE);
+                form.dimension_view("acc_brake_stud");
+                accessory_numbers(c, &mut form, &bridge["hardware"], &HARDWARE[..3], b'I');
+                accessory_numbers(c, &mut form, &bridge["hardware"], &HARDWARE[7..8], b'L');
+                form.dimension_view("acc_brake_nut");
+                accessory_numbers(c, &mut form, &bridge["hardware"], &HARDWARE[3..7], b'M');
+                accessory_numbers(c, &mut form, &bridge["hardware"], &HARDWARE[8..], b'Q');
                 let shape = &bridge["hardware"]["nut_shape"];
                 form.push(choice(
                     c,
@@ -799,7 +817,14 @@ fn brakes(c: &Ctx) -> Form {
                     &[("", "brake.noShape"), ("through", "brake.through"), ("blind", "brake.blind")],
                     shape["bore_kind"].as_str().unwrap_or(""),
                 ));
-                numbers(c, &mut form, shape, &[("head_height_mm", "brake.headHeight"), ("bore_diameter_mm", "brake.boreDiameter")]);
+                form.dimension_view("acc_brake_bore");
+                accessory_numbers(
+                    c,
+                    &mut form,
+                    shape,
+                    &[("head_height_mm", "brake.headHeight"), ("bore_diameter_mm", "brake.boreDiameter")],
+                    b'R',
+                );
                 if bridge["hardware"].is_object() {
                     action(c, &mut form, "clear_hardware", "brake.clearHardware");
                 }
@@ -808,7 +833,8 @@ fn brakes(c: &Ctx) -> Form {
         inspector(c, &mut form, &[&format!("rim_pad_{side}")]);
     } else {
         form.push(choice(c, "mount_family", "brake.mountFamily", DISC_MOUNTS, brake["mount_family"].as_str().unwrap_or("flat_mount")));
-        numbers(
+        form.dimension_view("acc_disc");
+        accessory_numbers(
             c,
             &mut form,
             brake,
@@ -820,7 +846,9 @@ fn brakes(c: &Ctx) -> Form {
                 ("mount_inset_mm", "brake.mountInset"),
                 ("mount_radius_mm", "brake.mountRadius"),
             ],
+            b'A',
         );
+        form.dimension_view("acc_caliper");
         let automatic = brake["caliper_angle_deg"].is_null();
         form.push(c.check("auto_angle", "brake.automaticPlacement", automatic).behaviour(Behaviour::Instant));
         form.push(
@@ -830,19 +858,15 @@ fn brakes(c: &Ctx) -> Form {
                 Unit::Deg,
                 brake["caliper_angle_deg"].as_f64().or_else(|| solved["caliper_angle_deg"].as_f64()),
             )
-            .enabled(!automatic),
+            .enabled(!automatic)
+            .letter('G'),
         );
         form.push(c.check("adapter", "brake.adapter", brake["adapter"] == true));
         form.heading(&c.t("brake.caliperEnvelope"));
         let envelope = envelope(brake);
-        numbers(c, &mut form, &envelope, CALIPER);
+        accessory_numbers(c, &mut form, &envelope, CALIPER, b'H');
         inspector(c, &mut form, &[&format!("brake_{side}"), &format!("rotor_{side}"), &format!("caliper_{side}")]);
     }
-    mark(
-        &mut form,
-        if kind == "rim" { "pad_drop_mm" } else { "rotor_diameter_mm" },
-        Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" }),
-    );
     action(c, &mut form, "remove", "brake.remove");
     form
 }
@@ -1152,16 +1176,17 @@ fn bottles(c: &Ctx) -> Form {
         &[("1", "attachment.one"), ("2", "attachment.two"), ("3", "attachment.three")],
         &row["count"].to_string(),
     ));
-    // A feature placement (#225) is edited in the Features panel; this panel
-    // keeps it and edits the rest.
+    form.dimension_view("acc_bottle");
+    // A feature placement (#225) owns its tube position and rotation.
     if row["placement"].is_object() {
         form.info("placement", &c.t("features.placement"), super::features::summary(c, &row["placement"]));
-        let rest: Vec<_> = BOTTLE.iter().copied().filter(|(k, _)| !matches!(*k, "distance_mm" | "clock_deg")).collect();
-        numbers(c, &mut form, row, &rest);
+        accessory_numbers(c, &mut form, row, &BOTTLE[2..5], b'C');
     } else {
         form.push(choice(c, "reference", "attachment.reference", REFERENCE, row["reference"].as_str().unwrap_or("start")));
-        numbers(c, &mut form, row, BOTTLE);
+        accessory_numbers(c, &mut form, row, &BOTTLE[..5], b'A');
     }
+    form.dimension_view("acc_bottle_body");
+    accessory_numbers(c, &mut form, row, &BOTTLE[5..], b'F');
     accessory_controls(c, &mut form, "bottles", &subject, saved);
     let report = c.scene()["accessories"]["mounts"].as_array().into_iter().flatten().find(|m| m["id"] == subject);
     if let Some(r) = report {
@@ -1191,10 +1216,17 @@ fn fenders(c: &Ctx) -> Form {
     let saved = accessory("fenders", side, doc);
     let fallback = default_accessory("fenders", side, doc);
     let row = if saved.is_null() { &fallback } else { saved };
-    numbers(c, &mut form, row, FENDER);
+    form.dimension_view("acc_fender");
+    for (letter, index) in (b'A'..).zip([0, 2, 3, 5]) {
+        accessory_numbers(c, &mut form, row, &FENDER[index..=index], letter);
+    }
+    form.dimension_view("acc_fender_section");
+    for (letter, index) in (b'E'..).zip([1, 4, 6]) {
+        accessory_numbers(c, &mut form, row, &FENDER[index..=index], letter);
+    }
+    form.dimension_view("acc_fender_stay");
     form.push(c.check("with_stays", "fender.withStays", row["stay"].is_object()));
-    numbers(c, &mut form, &row.get("stay").filter(|v| v.is_object()).cloned().unwrap_or_else(fender_stay), FENDER_STAY);
-    mark(&mut form, "gap_mm", Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" }));
+    accessory_numbers(c, &mut form, &row.get("stay").filter(|v| v.is_object()).cloned().unwrap_or_else(fender_stay), FENDER_STAY, b'H');
     let result = &c.scene()["fenders"]["sides"][side];
     if let Some(crown) = result["crown_clearance_mm"].as_f64() {
         let clearance = &result["shell_clearance"];
@@ -1222,9 +1254,11 @@ fn pump(c: &Ctx) -> Form {
     let row = if saved.is_null() { &fallback } else { saved };
     form.push(c.choice("tube", "attachment.tube", tube_options(c, true), row["tube"].as_str().unwrap_or("")));
     form.push(choice(c, "reference", "attachment.reference", REFERENCE, row["reference"].as_str().unwrap_or("start")));
-    numbers(c, &mut form, row, PUMP);
+    form.dimension_view("acc_pump");
+    accessory_numbers(c, &mut form, row, &PUMP[..5], b'A');
     form.push(c.check("head_at_anchor", "pump.headAtAnchor", row["head_at_anchor"] == true));
-    mark(&mut form, "extended_length_mm", Anchor::Between("seat_top", "head_top"));
+    form.dimension_view("acc_pump_angles");
+    accessory_numbers(c, &mut form, row, &PUMP[5..], b'F');
     if let Some(length) = c.scene()["pump"]["installed_length_mm"].as_f64() {
         form.notes.push(c.lang.f("pump.installedLength", &[("mm", &super::format(c.lang, c.units, Unit::Mm, length))]));
     }
@@ -1243,7 +1277,11 @@ fn rack(c: &Ctx) -> Form {
     let saved = accessory("rack", "", doc);
     let fallback = default_accessory("rack", "", doc);
     let row = if saved.is_null() { &fallback } else { saved };
-    numbers(c, &mut form, row, RACK);
+    form.dimension_view("acc_rack");
+    accessory_numbers(c, &mut form, row, &RACK[..4], b'A');
+    accessory_numbers(c, &mut form, row, &RACK[9..], b'E');
+    form.dimension_view("acc_rack_stays");
+    accessory_numbers(c, &mut form, row, &RACK[4..9], b'G');
     form.push(choice(
         c,
         "lower_reference",
@@ -1251,8 +1289,7 @@ fn rack(c: &Ctx) -> Form {
         &[("dropout", "rack.dropout"), ("axle", "rack.axle")],
         row["lower_reference"].as_str().unwrap_or("dropout"),
     ));
-    form.push(c.num("upper_fraction", "rack.upperPosition", Unit::Pct, row["upper_fraction"].as_f64()));
-    mark(&mut form, "deck_height_mm", Anchor::Point("rear_axle"));
+    form.push(c.num("upper_fraction", "rack.upperPosition", Unit::Pct, row["upper_fraction"].as_f64()).letter('L'));
     accessory_controls(c, &mut form, "rack", "", saved);
     clearance_table(c, &mut form, &c.scene()["rack"]["clearance"], "rack.target.", "attachment.clearance.");
     inspector(c, &mut form, &["rear_rack"]);
@@ -1270,22 +1307,34 @@ fn front_deck(c: &Ctx, form: &mut Form) {
     let geo = c.geometry();
     let scene = c.scene();
     let title = geo["front_cargo"]["family"].as_str().unwrap_or("long_john");
+    form.dimension_view("acc_front_deck");
     form.heading(&c.t(&format!("cargo.family.{title}")));
     let joint = geo["topology"]["joints"].as_array().into_iter().flatten().find(|row| row["id"] == "deck-back-left");
     let height = joint
         .and_then(|row| row["position_mm"][2].as_f64())
         .zip(scene["ground_controls"]["bb_height"].as_f64())
         .map(|(z, bb)| z + bb + 15.0);
-    for (key, value) in [
+    for ((key, value), letter) in [
         ("deck_length_mm", front_deck_length(c.app)),
         ("deck_height_mm", height),
         ("front_bsd", geo["front_bsd"].as_f64()),
         ("wheelbase_mm", scene["metrics"]["wheelbase_mm"].as_f64()),
-    ] {
-        form.info(key, &c.t(&format!("cargo.field.{key}")), c.mm(value));
+    ]
+    .into_iter()
+    .zip('A'..='D')
+    {
+        form.push(Field::new(key, c.t(&format!("cargo.field.{key}")), Kind::Info, c.mm(value)).letter(letter));
     }
     if let Some(angle) = geo["head_angle"].as_f64() {
-        form.info("head_angle", &c.t("cargo.field.head_angle"), format!("{}°", super::format(c.lang, c.units, Unit::Deg, angle)));
+        form.push(
+            Field::new(
+                "head_angle",
+                c.t("cargo.field.head_angle"),
+                Kind::Info,
+                format!("{}°", super::format(c.lang, c.units, Unit::Deg, angle)),
+            )
+            .letter('E'),
+        );
     }
 }
 
@@ -1309,6 +1358,11 @@ fn bags(c: &Ctx) -> Form {
         return form;
     }
     let doc = &c.app.doc().document;
+    form.dimension_view(match subject.as_str() {
+        "frame_bag" => "acc_bag",
+        "rack_load" => "acc_load",
+        _ => "acc_pannier",
+    });
     if subject != "frame_bag" && doc["rack"].is_null() {
         form.notes.push(c.t("cargo.error.rack"));
         return form;
@@ -1318,7 +1372,7 @@ fn bags(c: &Ctx) -> Form {
     let row = if saved.is_null() { &fallback } else { saved };
     let report = &c.scene()["cargo"][&subject];
     if subject == "frame_bag" {
-        numbers(
+        accessory_numbers(
             c,
             &mut form,
             row,
@@ -1328,8 +1382,28 @@ fn bags(c: &Ctx) -> Form {
                 ("offset_x_mm", "cargo.field.forward"),
                 ("offset_z_mm", "cargo.bag.up"),
             ],
+            b'A',
         );
-        form.push(c.num("area_percent", "cargo.bag.areaPercent", Unit::Plain, row["area_percent"].as_f64()));
+        form.push(
+            c.num("area_percent", "cargo.bag.areaPercent", Unit::Percent, row["area_percent"].as_f64())
+                .hint(c.t("cargo.bag.areaHelp"))
+                .letter('E'),
+        );
+        if let Some(area) = report["available_side_area_mm2"].as_f64() {
+            form.push(
+                Field::new(
+                    "available_area",
+                    if c.lang.has("diagram.acc_bag.available_label") {
+                        c.t("diagram.acc_bag.available_label")
+                    } else {
+                        super::clean(&c.t("cargo.bag.areaPercent"))
+                    },
+                    Kind::Info,
+                    format!("{} cm²", c.lang.number(area / 100.0, 1)),
+                )
+                .letter('F'),
+            );
+        }
         let custom = row["outline_mm"].is_array();
         let mode = c.sel("outline_editor", if custom { "custom" } else { "auto" });
         form.push(selector(
@@ -1356,18 +1430,19 @@ fn bags(c: &Ctx) -> Form {
             let count = field.value.parse::<usize>().unwrap_or(count);
             form.push(field);
             for i in 0..count {
+                form.dimension_view("acc_vertex");
                 let point = source.and_then(|rows| rows.get(i)).unwrap_or(&Value::Null);
                 for (index, label, offset) in [(0, "cargo.bag.vertexX", "offset_x_mm"), (1, "cargo.bag.vertexZ", "offset_z_mm")] {
                     let v = point[index].as_f64().map(|n| if custom { n } else { n - row[offset].as_f64().unwrap_or(0.0) });
                     let mut field = c.num(&format!("vertex_{i}_{index}"), label, Unit::Mm, v);
                     field.label = format!("{} · {}", i + 1, field.label);
-                    form.push(field);
+                    form.push(field.letter(if index == 0 { 'X' } else { 'Z' }));
                 }
             }
             action(c, &mut form, "save_outline", "cargo.bag.save");
         }
     } else {
-        numbers(
+        accessory_numbers(
             c,
             &mut form,
             row,
@@ -1377,22 +1452,18 @@ fn bags(c: &Ctx) -> Form {
                 ("height_mm", "cargo.field.height"),
                 ("offset_mm", "cargo.field.forward"),
             ],
+            b'A',
         );
         if subject == "rack_load" {
-            numbers(c, &mut form, row, &[("lateral_mm", "cargo.load.left")]);
+            accessory_numbers(c, &mut form, row, &[("lateral_mm", "cargo.load.left")], b'E');
         } else {
-            numbers(c, &mut form, row, &[("drop_mm", "cargo.pannier.drop"), ("rail_gap_mm", "cargo.pannier.edgeGap")]);
+            accessory_numbers(c, &mut form, row, &[("drop_mm", "cargo.pannier.drop"), ("rail_gap_mm", "cargo.pannier.edgeGap")], b'E');
             let mirror = if subject == "pannier_left" { "pannier_right" } else { "pannier_left" };
             if doc["cargo"][mirror].is_object() {
                 action(c, &mut form, "mirror", "cargo.pannier.copy");
             }
         }
     }
-    mark(
-        &mut form,
-        if subject == "frame_bag" { "width_mm" } else { "length_mm" },
-        if subject == "frame_bag" { Anchor::Between("seat_top", "head_bottom") } else { Anchor::Point("rear_axle") },
-    );
     accessory_controls(c, &mut form, "bags", &subject, saved);
     clearance_table(c, &mut form, &report["clearance"], "cargo.target.", "cargo.clearance.");
     inspector(c, &mut form, &[&subject]);

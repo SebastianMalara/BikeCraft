@@ -77,6 +77,131 @@ fn add_brake(a: &mut BikeCraftApp, side: &str) {
     assert!(a.doc().document["brakes"][side].is_object(), "{:?}", a.panel().unwrap().error);
 }
 
+fn assert_accessory_diagram(a: &BikeCraftApp) {
+    let mut diagram = None;
+    let mut letters = std::collections::BTreeSet::new();
+    for field in &a.form().unwrap().fields {
+        if let Kind::PanelDiagram(id) = field.kind {
+            diagram = Some(id);
+            if id == "acc_vertex" {
+                letters.remove(&'X');
+                letters.remove(&'Z');
+            }
+        }
+        if field.unit().is_none() && field.letter.is_none() {
+            continue;
+        }
+        let id = diagram.expect("numeric field without a diagram");
+        let letter = field.letter.expect("numeric field without a letter");
+        assert!(letters.insert(letter), "{id}: duplicate {letter}");
+        let key = match (id, field.key.ends_with("_0")) {
+            ("acc_vertex", true) => "vertex_x",
+            ("acc_vertex", false) => "vertex_z",
+            _ => &field.key,
+        };
+        for lang in Lang::ALL {
+            for part in ["view", key] {
+                assert!(lang.has(&format!("diagram.{id}.{part}")), "{id}: {part} missing for {lang:?}");
+            }
+            let svg = lang.t(&format!("diagram.{id}.svg"));
+            assert!(svg.contains(&format!("data-d=\"{key}\"")), "{id}: {key}");
+            let marks = lang.t(&format!("diagram.{id}.marks"));
+            assert!(marks.split(';').any(|mark| mark.starts_with(&format!("{key} "))), "{id}: {key}");
+        }
+    }
+}
+
+#[test]
+fn accessory_numbers_have_a_lazy_diagram_and_distinct_letters() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    prepare_showcase(a);
+    for command in ["bottles", "fenders", "pump", "rack", "bags", "brakes"] {
+        a.open_command(command);
+        assert_accessory_diagram(a);
+    }
+
+    a.close_panel();
+    a.open_command("brakes");
+    choose(a, "side", "rear");
+    choose(a, "kind", "rim");
+    a.form_action("add");
+    set(a, "mount_family", "cantilever");
+    assert!(a.apply_panel());
+    assert_eq!(a.form().unwrap().field("boss_spacing_mm").unwrap().letter, Some('E'));
+    assert_accessory_diagram(a);
+    set(a, "mount_family", "central");
+    assert!(a.apply_panel());
+    a.form_instant("bridge", "seat_bridge");
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.form().unwrap().field("bore_diameter_mm").unwrap().letter, Some('S'));
+    assert_accessory_diagram(a);
+
+    a.open_command("bags");
+    choose(a, "outline_editor", "custom");
+    assert_eq!(a.form().unwrap().field("vertex_0_0").unwrap().letter, Some('X'));
+    assert_accessory_diagram(a);
+    for cargo in ["rack_load", "pannier_right"] {
+        choose(a, "cargo", cargo);
+        assert_eq!(a.form().unwrap().field("width_mm").unwrap().letter, Some('B'));
+        assert_accessory_diagram(a);
+    }
+
+    a.open_command("features");
+    choose(a, "item", "m:attacco-1");
+    set(a, "boss_height_mm", "7");
+    assert!(a.apply_panel());
+    a.open_command("bottles");
+    choose(a, "mount", "attacco-1");
+    let form = a.form().unwrap();
+    assert!(form.field("placement").is_some() && form.field("distance_mm").is_none());
+    assert_accessory_diagram(a);
+
+    let cargo = a.engine.operation("project.special_frame.apply", json!({"family":"long_john"})).unwrap();
+    assert_eq!(cargo["geometry"]["front_cargo"]["family"], "long_john");
+    assert!(a.load(cargo, None, "opened", true));
+    a.open_command("bags");
+    assert_eq!(a.form().unwrap().field("wheelbase_mm").unwrap().letter, Some('D'));
+    assert_accessory_diagram(a);
+}
+
+#[test]
+fn accessory_mount_and_repeated_applies_share_one_history_step() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("pump");
+    let opening = a.doc().history.current();
+    let before = a.doc().document.clone();
+    a.form_action("add");
+    assert!(a.doc().document["pump"].is_object());
+    for length in ["370", "375"] {
+        set(a, "extended_length_mm", length);
+        assert!(a.apply_panel());
+        assert_eq!(a.doc().history.current(), opening + 1);
+    }
+    assert_eq!(a.doc().document["pump"]["extended_length_mm"], 375.);
+    a.go_to(opening);
+    assert_eq!(a.doc().document, before);
+}
+
+#[test]
+fn frame_bag_percent_round_trips_as_percentage_points() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("bags");
+    set(a, "area_percent", "72.125");
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().document["cargo"]["frame_bag"]["area_percent"], 72.125);
+    let form = a.form().unwrap();
+    let field = form.field("area_percent").unwrap();
+    assert_eq!(field.value, "72.125");
+    assert_eq!(forms::unit_text(a.settings.units, field.unit().unwrap()), "%");
+    assert!(a.doc().history.steps().last().unwrap().detail.contains("72.125%"));
+    set(a, "area_percent", "");
+    assert!(a.apply_panel());
+    assert!(a.doc().document["cargo"]["frame_bag"]["area_percent"].is_null());
+}
+
 #[test]
 fn mounted_panels_match_studio_and_round_trip_history() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
@@ -169,6 +294,7 @@ fn accessories_use_studio_payloads() {
         set(a, key, text);
         assert_apply(a, &expected);
     }
+    a.close_panel();
     a.open_command("bags");
     choose(a, "cargo", "pannier_right");
     let expected = solved(
