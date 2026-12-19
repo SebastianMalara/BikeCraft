@@ -1832,5 +1832,463 @@ fn wcag_contrast_ratios_hold_in_light_and_dark_themes() {
         assert!(ratio(t.accent, t.panel) >= 3.0, "dark={dark} accent/panel");
         assert!(ratio(t.app_bar_text, t.app_bar) >= 3.0, "dark={dark} focus_ring/app_bar");
         assert!(ratio(t.file_rail_ink, t.file_rail) >= 3.0, "dark={dark} focus_ring/file_rail");
+        assert!(ratio(t.text_dim, t.panel) >= 4.5, "dark={dark} corner_resize/panel");
+        assert!(ratio(t.accent, t.field) >= 3.0, "dark={dark} focus_ring/field");
     }
+}
+
+#[test]
+fn close_labels_are_distinct_in_all_six_languages() {
+    for lang in Lang::ALL {
+        let header_close = lang.t("close");
+        let footer_close = lang.t("common.close");
+        assert!(!header_close.is_empty() && !footer_close.is_empty(), "{lang:?}");
+        assert_ne!(header_close, footer_close, "{lang:?}: header and footer close must be distinct");
+        assert!(header_close.contains("Esc"), "{lang:?}: header close keeps shortcut hint ({header_close:?})");
+        assert!(!footer_close.contains("Esc"), "{lang:?}: footer close is plain label ({footer_close:?})");
+    }
+}
+
+#[test]
+fn read_only_floating_reports_and_form_states_show_expected_footers() {
+    let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It, false);
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+    let header_close = lang.t("close").to_string();
+    let footer_close = lang.t("common.close").to_string();
+    let cancel = lang.t("cancel").to_string();
+    let apply = lang.t("apply").to_string();
+
+    for cmd in ["project_checks", "connections", "from_catalog", "miters", "beam"] {
+        run(&mut h, cmd);
+        let panel = open_panel(&mut h);
+        assert!(app(&mut h).form().unwrap().read_only, "{cmd} should be read-only");
+        let in_panel = |label: &str| {
+            h.query_all_by_role_and_label(egui::accesskit::Role::Button, label)
+                .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
+                .count()
+        };
+        assert_eq!(in_panel(&header_close), 1, "{cmd}: exactly one header Chiudi (Esc)");
+        assert_eq!(in_panel(&footer_close), 1, "{cmd}: exactly one footer Chiudi");
+        assert_eq!((in_panel(&cancel), in_panel(&apply)), (0, 0), "{cmd}: no Cancel/Apply");
+    }
+
+    // Catalog variant-to-mount works via its own button in one undo step.
+    run(&mut h, "from_catalog");
+    app(&mut h).form_select("slot", "stem".into());
+    app(&mut h).form_select("brand", "Ritchey".into());
+    settle(&mut h);
+    let before_steps = app(&mut h).doc().history.steps().len();
+    let variant = app(&mut h)
+        .form()
+        .unwrap()
+        .field("catalog_part")
+        .and_then(|f| match &f.kind {
+            bikecraft_egui::forms::Kind::Choice(opts) => opts
+                .iter()
+                .find(|(v, label)| !v.is_empty() && label.contains("WCS C220 84D") && label.contains("90 mm") && label.contains("1-1/8"))
+                .map(|(v, _)| v.clone()),
+            _ => None,
+        })
+        .expect("a compatible Ritchey stem variant");
+    app(&mut h).form_select("catalog_part", variant);
+    settle(&mut h);
+    let apply_catalog = lang.t("catalogPreset.apply").to_string();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply_catalog).click();
+    settle(&mut h);
+    assert_eq!(
+        app(&mut h).doc().history.steps().len(),
+        before_steps + 1,
+        "catalog mount is one undo step (err={:?})",
+        app(&mut h).panel().and_then(|p| p.error.as_deref())
+    );
+
+    // Massa e carichi starts read-only (single Chiudi) on a frame-only project and switches to Cancel + Apply once enabled.
+    let frame_only: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-m.json")).unwrap();
+    assert!(app(&mut h).load(frame_only, None, "frame-only", true));
+    settle(&mut h);
+    run(&mut h, "mass");
+    assert!(app(&mut h).form().unwrap().read_only, "mass before enable is read-only");
+    let mass_enable = lang.t("mass.enable").to_string();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &mass_enable).click();
+    settle(&mut h);
+    assert!(!app(&mut h).form().unwrap().read_only, "mass after enable is editable");
+    assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).count(), 1);
+    assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &cancel).count(), 1);
+
+    // Editable Kind::W window (tolerances): Apply commits in one undo step; Cancel & Esc discard drafts.
+    run(&mut h, "tolerances");
+    assert!(!app(&mut h).form().unwrap().read_only, "tolerances is editable");
+    let steps_before = app(&mut h).doc().history.steps().len();
+    for (key, val) in [
+        ("front_x", "1"),
+        ("front_z", "2"),
+        ("rear_x", "3"),
+        ("rear_z", "4"),
+        ("front_radius", "5"),
+        ("rear_radius", "6"),
+        ("source", "Axle jig"),
+    ] {
+        let idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == key).expect(key);
+        app(&mut h).panel_mut().unwrap().draft[idx] = val.into();
+    }
+    let idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "front_x").expect("front_x");
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    settle(&mut h);
+    assert_eq!(
+        app(&mut h).doc().history.steps().len(),
+        steps_before + 1,
+        "Apply commits one undo step (err={:?})",
+        app(&mut h).panel().and_then(|p| p.error.as_deref())
+    );
+    app(&mut h).panel_mut().unwrap().draft[idx] = "7".into();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &cancel).click();
+    settle(&mut h);
+    assert!(app(&mut h).panel().is_none(), "Cancel dismisses window");
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Cancel adds no history step");
+    run(&mut h, "tolerances");
+    app(&mut h).panel_mut().unwrap().draft[idx] = "9".into();
+    settle(&mut h);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(app(&mut h).panel().is_none(), "Esc dismisses window");
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Esc adds no history step");
+
+    // Collaudo telaio (inspection): two Applies in one open session fold into ONE undo step;
+    // one Undo returns straight to the pre-session empty reading.
+    run(&mut h, "inspection");
+    assert!(!app(&mut h).form().unwrap().read_only, "inspection is editable");
+    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none());
+    let insp_steps_before = app(&mut h).doc().history.steps().len();
+    let insp_cur_before = app(&mut h).doc().history.current();
+    let head_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "m:head_angle").expect("m:head_angle");
+    app(&mut h).panel_mut().unwrap().draft[head_idx] = "72".into();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().history.steps().len(), insp_steps_before + 1, "first Apply pushes one step");
+    let head_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "m:head_angle").expect("m:head_angle");
+    app(&mut h).panel_mut().unwrap().draft[head_idx] = "73".into();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    settle(&mut h);
+    assert_eq!(
+        app(&mut h).doc().history.steps().len(),
+        insp_steps_before + 1,
+        "second Apply in same Collaudo session folds into one undo step"
+    );
+    app(&mut h).go_to(insp_cur_before);
+    settle(&mut h);
+    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "one Undo returns to pre-session empty Collaudo reading");
+
+    // Le mie parti keeps its own Close footer even when a draft input (e.g., mine.trim) is pending.
+    run(&mut h, "from_catalog");
+    app(&mut h).form_select("view", "mine".into());
+    settle(&mut h);
+    app(&mut h).form_action("mine.start");
+    settle(&mut h);
+    assert!(app(&mut h).form().unwrap().read_only, "My parts editor stays read_only");
+    if let Some(trim_idx) = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "mine.trim") {
+        app(&mut h).panel_mut().unwrap().draft[trim_idx] = "15".into();
+    } else if let Some(first_draft) = app(&mut h)
+        .form()
+        .unwrap()
+        .fields
+        .iter()
+        .position(|f| f.behaviour == bikecraft_egui::forms::Behaviour::Draft && !matches!(f.kind, bikecraft_egui::forms::Kind::Hidden))
+    {
+        app(&mut h).panel_mut().unwrap().draft[first_draft] = "15".into();
+    }
+    settle(&mut h);
+    let panel = open_panel(&mut h);
+    assert_eq!(
+        h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).filter(|n| panel.expand(2.0).contains_rect(n.rect())).count(),
+        0,
+        "dirty My parts never swaps Close for generic Apply"
+    );
+    assert_eq!(
+        h.query_all_by_role_and_label(egui::accesskit::Role::Button, &footer_close)
+            .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
+            .count(),
+        1,
+        "dirty My parts keeps single footer Chiudi"
+    );
+}
+
+#[test]
+fn floating_ctas_open_unclipped_at_desktop_sizes_and_saved_small_card_scrolls() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(1280.0, 800.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        app(&mut h).new_from_starter("road");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+
+        // Catalogo -> Le mie parti: Scheda di misura vuota visible unclipped, single Chiudi (Esc) + single Chiudi.
+        run(&mut h, "from_catalog");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("parts.view.mine")).click();
+        settle(&mut h);
+        let panel = open_panel(&mut h);
+        let panel_body = body(panel);
+        let blank_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("mine.blankCard"));
+        assert!(
+            panel_body.expand(1.0).contains_rect(blank_btn.rect()),
+            "{size:?}: Scheda di misura vuota {:?} clipped against body {panel_body:?}",
+            blank_btn.rect()
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t("close"))
+                .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
+                .count(),
+            1,
+            "{size:?}: no duplicate Chiudi (Esc) in Le mie parti"
+        );
+        assert_eq!(
+            h.query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t("common.close"))
+                .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
+                .count(),
+            1,
+            "{size:?}: single footer Chiudi in Le mie parti"
+        );
+
+        // Saved small card size preserves user size and scrolls to reach Scheda di misura vuota.
+        let mut prefs = app(&mut h).prefs();
+        prefs.wide_card.size = Some([280.0, 320.0]);
+        app(&mut h).set_prefs(prefs);
+        settle(&mut h);
+        let small_panel = open_panel(&mut h);
+        assert!((small_panel.height() - 320.0).abs() <= 1.0, "{size:?}: saved small size preserved ({small_panel:?})");
+        let mut reached = false;
+        for _ in 0..16 {
+            let small_body = body(open_panel(&mut h));
+            let scrolled_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("mine.blankCard"));
+            if small_body.intersects(scrolled_btn.rect()) {
+                reached = true;
+                break;
+            }
+            wheel(&mut h, small_body.center(), -80.0);
+        }
+        assert!(reached, "{size:?}: saved small card reaches Scheda di misura vuota via scroll");
+        let mut prefs = app(&mut h).prefs();
+        prefs.wide_card.size = None;
+        app(&mut h).set_prefs(prefs);
+        settle(&mut h);
+
+        // Disegno -> Esporta -> SVG & PNG/JPG on Laterale: CTAs unclipped in both scopes; DXF/PDF keep 200 pt preview.
+        app(&mut h).set_workspace(1);
+        settle(&mut h);
+        run(&mut h, "export_svg");
+        let svg_panel = open_panel(&mut h);
+        let svg_work = app(&mut h).probe.layout.unwrap().work;
+        let svg_body = body(svg_panel);
+        let svg_sheet_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("sheet.downloadSvg"));
+        assert!(
+            svg_body.expand(1.0).contains_rect(svg_sheet_btn.rect()) && svg_sheet_btn.rect().right() <= svg_work.right() - 24.0 + 0.5,
+            "{size:?}: Scarica tavola SVG {:?} clipped or overlaps 24 px resize handle (body={svg_body:?}, work={svg_work:?})",
+            svg_sheet_btn.rect()
+        );
+        app(&mut h).form_instant("scope", "view");
+        settle(&mut h);
+        let svg_view_body = body(open_panel(&mut h));
+        let svg_view_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("export.svg"));
+        assert!(
+            svg_view_body.expand(1.0).contains_rect(svg_view_btn.rect()),
+            "{size:?}: Scarica SVG (Vista intera) {:?} clipped against {svg_view_body:?}",
+            svg_view_btn.rect()
+        );
+
+        run(&mut h, "export_png");
+        let png_panel = open_panel(&mut h);
+        let png_work = app(&mut h).probe.layout.unwrap().work;
+        let png_body = body(png_panel);
+        let png_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("export.downloadImage"));
+        assert!(
+            png_body.contains_rect(png_btn.rect())
+                && png_btn.rect().bottom() <= png_body.bottom() - 4.0
+                && png_btn.rect().right() <= png_work.right() - 24.0 + 0.5,
+            "{size:?}: Scarica immagine {:?} clipped or overlaps 24 px resize handle (body={png_body:?}, work={png_work:?})",
+            png_btn.rect()
+        );
+
+        // DXF and PDF previews stay untouched at 200 pt.
+        for untouched in ["export_dxf", "export_pdf"] {
+            run(&mut h, untouched);
+            let preview_h = app(&mut h).form().and_then(|f| {
+                f.fields.iter().find_map(|field| match field.kind {
+                    bikecraft_egui::forms::Kind::Svg { height, .. } => Some(height),
+                    _ => None,
+                })
+            });
+            assert_eq!(preview_h, Some(200.0), "{size:?}: {untouched} keeps 200 pt preview");
+        }
+    }
+}
+
+#[test]
+fn phone_sheet_reaches_ctas_by_scroll_without_overflow_and_keeps_footer_visible() {
+    for dark in [false, true] {
+        let theme = if dark { bikecraft_egui::settings::ThemeMode::Dark } else { bikecraft_egui::settings::ThemeMode::Light };
+        let settings = Settings { lang: Lang::It, theme, ..Settings::default() };
+        let mut h = Harness::builder().with_size(PHONE).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| {
+                let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+                app.ui(ui);
+            },
+            None,
+        );
+        h.step();
+        app(&mut h).new_from_starter("road");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+
+        // Le mie parti on phone: forced sheet, footer Chiudi visible, scroll reaches Scheda di misura vuota.
+        run(&mut h, "from_catalog");
+        app(&mut h).form_select("view", "mine".into());
+        settle(&mut h);
+        let layout = app(&mut h).probe.layout.unwrap();
+        assert!(layout.forced_sheet, "dark={dark}: phone uses forced sheet");
+        let panel = open_panel(&mut h);
+        assert!(panel.left() >= 0.0 && panel.right() <= PHONE.x + 0.5, "dark={dark}: no horizontal overflow ({panel:?})");
+        let close_rect = h
+            .query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t("common.close"))
+            .map(|n| n.rect())
+            .find(|r| panel.expand(2.0).contains_rect(*r))
+            .expect("footer Chiudi in sheet");
+        assert!(panel.expand(1.0).contains_rect(close_rect), "dark={dark}: footer Chiudi visible");
+        let mut reached_blank = false;
+        for _ in 0..16 {
+            let blank_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("mine.blankCard"));
+            if body(panel).intersects(blank_btn.rect()) && blank_btn.rect().right() <= PHONE.x + 0.5 {
+                reached_blank = true;
+                break;
+            }
+            wheel(&mut h, body(panel).center(), -80.0);
+        }
+        assert!(reached_blank, "dark={dark}: phone scroll reaches Scheda di misura vuota");
+
+        // Disegno -> Esporta -> SVG and PNG/JPG on phone: scroll reaches both full buttons and
+        // 2 CSS px inside left/right edges plus centre all hit the button (not the scrollbar track).
+        app(&mut h).set_workspace(1);
+        settle(&mut h);
+        for (cmd, label_key) in [("export_svg", "sheet.downloadSvg"), ("export_png", "export.downloadImage")] {
+            run(&mut h, cmd);
+            let export_panel = open_panel(&mut h);
+            assert!(export_panel.left() >= 0.0 && export_panel.right() <= PHONE.x + 0.5);
+            let mut btn_rect = None;
+            for _ in 0..16 {
+                let r = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t(label_key)).rect();
+                if body(export_panel).contains_rect(r) && r.right() <= PHONE.x + 0.5 {
+                    btn_rect = Some(r);
+                    break;
+                }
+                wheel(&mut h, body(export_panel).center(), -80.0);
+            }
+            let r = btn_rect.unwrap_or_else(|| panic!("dark={dark} {cmd}: phone scroll reaches {label_key}"));
+            assert!(
+                r.right() <= body(export_panel).right() - 6.0 + 0.5,
+                "dark={dark} {cmd}: button clears 6 pt scrollbar track ({r:?} vs body {:?})",
+                body(export_panel)
+            );
+            h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t(label_key)).focus();
+            h.step();
+            let btn_id = h.ctx.memory(|m| m.focused()).expect("focused export button");
+            for (tag, x) in [("left+2", r.left() + 2.0), ("center", r.center().x), ("right-2", r.right() - 2.0)] {
+                h.event(Event::PointerMoved(egui::pos2(x, r.center().y)));
+                h.step();
+                assert!(
+                    h.ctx.read_response(btn_id).is_some_and(|resp| resp.hovered()),
+                    "dark={dark} {cmd}: {tag} (x={x:.1}) hits export button ({r:?}) rather than scrollbar"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn floating_window_resize_handles_work_without_stealing_footer_clicks() {
+    let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It, false);
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    let lang = app(&mut h).lang();
+
+    // At default right-docked placement, the full 24 CSS px right-edge and bottom-right corner
+    // resize targets stay usable inside the viewport: drag from 22 px inside work.right().
+    run(&mut h, "project_checks");
+    let before = open_panel(&mut h);
+    let work = app(&mut h).probe.layout.unwrap().work;
+    let right_inner = egui::pos2(work.right() - 22.0, before.center().y);
+    h.event(Event::PointerMoved(right_inner));
+    h.step();
+    h.event(Event::PointerButton { pos: right_inner, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    let right_dest = right_inner - Vec2::new(36.0, 0.0);
+    h.event(Event::PointerMoved(right_dest));
+    h.step();
+    h.event(Event::PointerButton { pos: right_dest, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    let after_right = open_panel(&mut h);
+    assert!(
+        (before.width() - after_right.width() - 36.0).abs() <= 2.0,
+        "right resize target usable 22 px inside viewport ({before:?} -> {after_right:?}, work={work:?})"
+    );
+    // Reset card prefs and test corner drag from 22 px inside work.right().
+    let mut prefs = app(&mut h).prefs();
+    prefs.wide_card = Default::default();
+    app(&mut h).set_prefs(prefs);
+    settle(&mut h);
+    let before_corner = open_panel(&mut h);
+    let corner_inner = egui::pos2(work.right() - 22.0, before_corner.bottom() + 2.0);
+    h.event(Event::PointerMoved(corner_inner));
+    h.step();
+    h.event(Event::PointerButton { pos: corner_inner, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    let corner_dest = corner_inner + Vec2::new(-24.0, 40.0);
+    h.event(Event::PointerMoved(corner_dest));
+    h.step();
+    h.event(Event::PointerButton { pos: corner_dest, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    let after_corner = open_panel(&mut h);
+    assert!(
+        (before_corner.width() - after_corner.width() - 24.0).abs() <= 2.0
+            && (after_corner.height() - before_corner.height() - 40.0).abs() <= 2.0,
+        "corner resize target usable 22 px inside viewport ({before_corner:?} -> {after_corner:?}, work={work:?})"
+    );
+    let mut prefs = app(&mut h).prefs();
+    prefs.wide_card = Default::default();
+    app(&mut h).set_prefs(prefs);
+    settle(&mut h);
+
+    // Dragging the bottom edge of a Kind::W card resizes it vertically.
+    run(&mut h, "project_checks");
+    let before = open_panel(&mut h);
+    let grab = egui::pos2(before.center().x, before.bottom());
+    h.event(Event::PointerMoved(grab));
+    h.step();
+    h.event(Event::PointerButton { pos: grab, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    let dest = grab + Vec2::new(0.0, 48.0);
+    h.event(Event::PointerMoved(dest));
+    h.step();
+    h.event(Event::PointerButton { pos: dest, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    let after = open_panel(&mut h);
+    assert!((after.height() - before.height() - 48.0).abs() <= 2.0, "bottom edge drag resized card ({before:?} -> {after:?})");
+
+    // Clicking the bottom edge of footer Chiudi closes the panel instead of being stolen by bottom/corner grips.
+    let close_rect = h
+        .query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t("common.close"))
+        .map(|n| n.rect())
+        .find(|r| after.expand(2.0).contains_rect(*r))
+        .expect("footer Chiudi in card");
+    assert!(close_rect.width() >= 24.0 && close_rect.height() >= 24.0);
+    let pt = egui::pos2(close_rect.center().x, close_rect.bottom() - 2.0);
+    h.event(Event::PointerMoved(pt));
+    h.step();
+    h.event(Event::PointerButton { pos: pt, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    h.event(Event::PointerButton { pos: pt, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    settle(&mut h);
+    assert!(app(&mut h).panel().is_none(), "footer Chiudi click was not stolen by resize edge");
 }

@@ -26,6 +26,9 @@ impl Limits {
 
 pub const TREE: Limits = Limits { default: 240.0, min: 200.0, max: 320.0 };
 pub const PARAMS: Limits = Limits { default: 280.0, min: 248.0, max: 360.0 };
+/// Default width for floating tool/report cards (`params_wide`) so labelled rows stay side-by-side
+/// (`304 - 24 = 280 >= STACK_BELOW`) while fitting within the 1280×800 `max_width` budget.
+const WIDE_CARD_DEFAULT: f32 = 304.0;
 /// Windows (wizard, studies, compare, archive, Settings).
 pub const WINDOW: Limits = Limits { default: 720.0, min: 560.0, max: 960.0 };
 /// Windows never take more than this share of the screen.
@@ -252,6 +255,9 @@ pub struct Request {
     /// free height like a short work area does, instead of stopping at
     /// [`PARAMS_MAX_HEIGHT_SHARE`], so the drawing and all its fields are in view together.
     pub params_drawing: bool,
+    /// A floating window or panel with an embedded preview/plot that may use the free
+    /// height so primary action buttons stay visible without raising [`Layout::params_min_height`].
+    pub params_tall: bool,
     /// A diagram was explicitly expanded in the mobile parameter sheet.
     pub params_expanded_sheet: bool,
 }
@@ -373,11 +379,13 @@ pub fn layout(req: &Request) -> Layout {
     let collapsed = params_mode == ParamsMode::Collapsed;
     let default_params = req.params_open.then(|| {
         let max_width = (budget - tree_take - tree_inset - 2.0 * EDGE_GAP).max(PARAMS.min);
-        let width = PARAMS.clamp(prefs.params_width).min(max_width);
+        let default_w =
+            if req.params_wide && (prefs.params_width - PARAMS.default).abs() < 0.5 { WIDE_CARD_DEFAULT } else { prefs.params_width };
+        let width = PARAMS.clamp(default_w).min(max_width);
         let cap = if forced_sheet {
             let share = if req.params_expanded_sheet { PARAMS_MAX_HEIGHT_SHARE } else { SHEET_MAX_HEIGHT_SHARE };
             work.height() * share
-        } else if work.height() < SHORT_WORK_HEIGHT || req.params_drawing {
+        } else if work.height() < SHORT_WORK_HEIGHT || req.params_drawing || req.params_wide || req.params_tall {
             inner.height()
         } else {
             PARAMS_MAX_HEIGHT_SHARE * work.height()
@@ -482,6 +490,7 @@ mod tests {
             params_wide: false,
             params_content: 420.0,
             params_drawing: false,
+            params_tall: false,
             params_expanded_sheet: false,
         }
     }
@@ -630,6 +639,27 @@ mod tests {
         assert!((layout(&tall).params.unwrap().height() - (800.0 - 2.0 * EDGE_GAP)).abs() < 0.01);
         tall.params_content = 500.0;
         assert!((layout(&tall).params.unwrap().height() - 500.0).abs() < 0.01, "it still only takes what it needs");
+        // Floating windows and preview panels use the free height without inflating min_height.
+        for (wide, preview) in [(true, false), (false, true)] {
+            let mut w = req(1440.0, 724.0);
+            w.params_wide = wide;
+            w.params_tall = preview;
+            w.params_content = 650.0;
+            let l = layout(&w);
+            assert!((l.params.unwrap().height() - 650.0).abs() < 0.01, "wide={wide} preview={preview}");
+            assert!((l.params_min_height - (HEADER_HEIGHT + FOOTER_HEIGHT + 56.0)).abs() < 0.01);
+            w.params_content = 260.0;
+            assert!((layout(&w).params.unwrap().height() - 260.0).abs() < 0.01, "short window shrinks to content");
+            // Saved small card sizes preserve deliberate user resizes.
+            w.params_content = 650.0;
+            w.prefs.card_mut(wide).size = Some([280.0, 320.0]);
+            assert!((layout(&w).params.unwrap().height() - 320.0).abs() < 0.01);
+            // Phone forced sheet keeps SHEET_MAX_HEIGHT_SHARE.
+            w.work = work(390.0, 668.0);
+            let phone = layout(&w);
+            assert_eq!(phone.params_mode, ParamsMode::Sheet);
+            assert!((phone.params.unwrap().height() - 668.0 * SHEET_MAX_HEIGHT_SHARE).abs() < 0.5);
+        }
     }
 
     #[test]

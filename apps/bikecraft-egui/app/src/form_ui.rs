@@ -83,6 +83,7 @@ pub(crate) struct CardContent {
     pub wide: bool,
     pub modal: bool,
     pub drawing: bool,
+    pub tall: bool,
 }
 
 pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
@@ -90,13 +91,14 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
         return CardContent { modal: true, ..Default::default() };
     }
     if app.panel().is_some_and(|p| p.study.is_some()) {
-        return CardContent { height: 560.0, wide: true, drawing: true, ..Default::default() };
+        return CardContent { height: 560.0, wide: true, drawing: true, tall: true, ..Default::default() };
     }
     let measured = app.panel().and_then(|p| p.measured);
     if let Some(form) = app.form() {
         let height = measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 22.0 + form_height(&form) + panels::FOOTER_HEIGHT);
         let drawing = form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
-        return CardContent { height, wide: form.window, drawing, ..Default::default() };
+        let tall = form.window || form.fields.iter().any(|f| matches!(f.kind, Kind::Svg { .. } | Kind::Diagram { .. } | Kind::Plot { .. }));
+        return CardContent { height, wide: form.window, drawing, tall, ..Default::default() };
     }
     CardContent {
         height: measured.unwrap_or_else(|| content_height(app)),
@@ -176,8 +178,13 @@ fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32) {
 /// Scroll bars of the panel bodies: always shown while the content is taller
 /// than the body, with a strong fade at the edge that has more to show.
 fn body_scroll_style(ui: &mut Ui) {
-    ui.spacing_mut().scroll =
-        egui::style::ScrollStyle { fade: egui::style::ScrollFadeStyle { strength: 1.0, size: 28.0 }, ..egui::style::ScrollStyle::thin() };
+    // Keep the thin visual bar without letting its interactive track overlap body buttons.
+    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+        bar_width: 6.0,
+        floating_allocated_width: 7.0,
+        fade: egui::style::ScrollFadeStyle { strength: 1.0, size: 28.0 },
+        ..egui::style::ScrollStyle::thin()
+    };
 }
 
 fn content_height(app: &BikeCraftApp) -> f32 {
@@ -261,12 +268,14 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
 
-    // Footer, always visible.
+    // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
+    // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
+    let (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
     let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
     ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
     let mut body = Rect::from_min_max(
-        pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
-        pos2(rect.right() - 12.0, foot.top() - 6.0),
+        pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
+        pos2(rect.right() - right_pad, foot.top() - 6.0),
     );
     let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
@@ -344,13 +353,14 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         ui.ctx(),
         (body.top() - rect.top()) + out.content_size.y + pinned_height + extra + (rect.bottom() - body.bottom()),
     );
-    let mut f = ui.new_child(
-        egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
-    );
+    card::resize_handles(app, ui, rect, false);
+    let foot_inner =
+        Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
+    let mut f = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
     f.spacing_mut().item_spacing.x = 6.0;
     // Nothing to edit (a result table, a list of checks): one Close button.
     if matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only) {
-        if widgets::button(&mut f, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+        if widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
             app.close_panel();
         }
         return;
@@ -439,18 +449,30 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             });
             card::controls(app, ui, rect, title, true);
         }
-        // The × is drawn after the content, so the first Tab goes to the content.
+        // On a phone sheet (no move button), draw × first and focus it on open so Tab steps straight into the sheet.
+        let forced_sheet = !modal && app.probe.layout.is_some_and(|l| l.forced_sheet);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close_box = |app: &mut BikeCraftApp, ui: &mut Ui| {
-            if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
+            let resp = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
+            if forced_sheet {
+                crate::workspace::card::focus_on_open(app, ui, &resp);
+            }
+            if resp.clicked() {
                 app.dismiss_panel();
             }
         };
+        if forced_sheet {
+            close_box(app, ui);
+            if app.panel().is_none() {
+                return;
+            }
+        }
+        let (left_pad, right_pad) = card::side_pads(layout, rect, modal);
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
         ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
         let mut body = Rect::from_min_max(
-            pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
-            pos2(rect.right() - 12.0, foot.top() - 6.0),
+            pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
+            pos2(rect.right() - right_pad, foot.top() - 6.0),
         );
         if let Some(error) = app.panel().and_then(|p| p.error.as_ref()) {
             let galley = ui.painter().layout(error.clone(), theme::font(size::FONT_SMALL), t.error, body.width());
@@ -466,8 +488,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         body_scroll_style(&mut child);
         let opened = app.panel().map_or(0, |p| p.opened);
         let Some(form) = form else {
+            if !modal {
+                card::resize_handles(app, ui, rect, true);
+            }
             crate::size_run::show(app, &mut child, ui, foot);
-            close_box(app, ui);
+            if !forced_sheet {
+                close_box(app, ui);
+            }
             return;
         };
         let pinned_top = child.cursor().top();
@@ -491,15 +518,18 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             ui.ctx(),
             (body.top() - rect.top()) + pinned_height + out.content_size.y + extra + (rect.bottom() - body.bottom()),
         );
-        let mut footer = ui.new_child(
-            egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
-        );
+        if !modal {
+            card::resize_handles(app, ui, rect, true);
+        }
+        let foot_inner =
+            Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
+        let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
         footer.spacing_mut().item_spacing.x = 6.0;
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
         } else if form.read_only {
-            if widgets::button(&mut footer, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
+            if widgets::button(&mut footer, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
                 app.dismiss_panel();
             }
         } else {
@@ -511,7 +541,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 app.dismiss_panel();
             }
         }
-        if app.panel().is_some() {
+        if !forced_sheet && app.panel().is_some() {
             close_box(app, ui);
         }
     };
@@ -576,11 +606,12 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         card::controls(app, ui, rect, title, true);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
+        let (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, false);
         let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
         ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
         let body = Rect::from_min_max(
-            pos2(rect.left() + 12.0, rect.top() + panels::HEADER_HEIGHT + 10.0),
-            pos2(rect.right() - 12.0, foot.top() - 6.0),
+            pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
+            pos2(rect.right() - right_pad, foot.top() - 6.0),
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
@@ -588,9 +619,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
             study.window.body(ui, lang, &tr, tyre);
         });
-        let mut footer = ui.new_child(
-            egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
-        );
+        card::resize_handles(app, ui, rect, true);
+        let foot_inner =
+            Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
+        let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
         footer.spacing_mut().item_spacing.x = 6.0;
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();

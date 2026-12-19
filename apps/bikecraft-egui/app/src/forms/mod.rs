@@ -500,6 +500,9 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
     let Some(p) = panel(cmd) else { return Form::default() };
     let mut form = (p.build)(&c);
+    if form.window && !form.read_only && !window_has_apply_target(&form) {
+        form.read_only = true;
+    }
     if let Some(preview) = esporta::preview_field(app, cmd, sel) {
         form.fields.insert(0, preview);
     }
@@ -524,6 +527,17 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     }
     componenti::deferred::freeze(&c, &mut form);
     form
+}
+
+/// True when a floating window (`form.window`) has an explicit Apply action or at least one
+/// editable draft input; windows without either act through their own buttons or are read-only
+/// reports and show a single Close button instead of Cancel + permanently disabled Apply.
+fn window_has_apply_target(form: &Form) -> bool {
+    form.fields.iter().any(|f| {
+        f.key == crate::form_ui::WINDOW_APPLY
+            || (f.behaviour == Behaviour::Draft
+                && matches!(f.kind, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text))
+    })
 }
 
 // ----- applying ----------------------------------------------------------------------------

@@ -36,56 +36,6 @@ pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str,
         ui.ctx().set_cursor_icon(CursorIcon::Grab);
     }
 
-    if !collapsed {
-        let handle = panels::CARD_RESIZE_TARGET;
-        // The side and bottom handles borrow room outside the content.
-        let left = Rect::from_center_size(rect.left_center(), vec2(handle, rect.height() - 2.0 * handle));
-        let right = left.translate(vec2(rect.width(), 0.0));
-        let bottom = Rect::from_center_size(rect.center_bottom(), vec2(rect.width() - 2.0 * handle, handle));
-        let corner = Rect::from_center_size(rect.max, Vec2::splat(handle));
-        for (i, target) in [left, right, bottom, corner].into_iter().enumerate() {
-            let response = ui.interact(target, ui.scope_id().with(("card-resize", i)), Sense::DRAG);
-            let active = response.hovered() || response.dragged();
-            let ink = if active { t.accent } else { t.control_border };
-            if active {
-                ui.ctx().set_cursor_icon(match i {
-                    0 | 1 => CursorIcon::ResizeHorizontal,
-                    2 => CursorIcon::ResizeVertical,
-                    _ => CursorIcon::ResizeNwSe,
-                });
-            }
-            if i == 3 {
-                let corner = rect.max - vec2(2.0, 2.0);
-                for len in [4.0, 7.0, 10.0] {
-                    ui.painter().line_segment([corner - vec2(len, 0.0), corner - vec2(0.0, len)], Stroke::new(1.5, ink));
-                }
-            } else {
-                let centre = match i {
-                    0 => rect.left_center(),
-                    1 => rect.right_center(),
-                    _ => rect.center_bottom(),
-                };
-                let size = if i < 2 { vec2(4.0, 28.0) } else { vec2(28.0, 4.0) };
-                ui.painter().rect_filled(Rect::from_center_size(centre, size), 2.0, ink);
-            }
-            if let Some((start, delta)) = drag_delta(ui, &response, rect) {
-                placed = start;
-                let width = panels::PARAMS.min.min(inner.width());
-                let height = min_height.min(inner.height());
-                if i == 0 {
-                    placed.min.x = (start.left() + delta.x).clamp(inner.left(), start.right() - width);
-                }
-                if i == 1 || i == 3 {
-                    placed.max.x = (start.right() + delta.x).clamp(start.left() + width, inner.right());
-                }
-                if i == 2 || i == 3 {
-                    placed.max.y = (start.bottom() + delta.y).clamp(start.top() + height, inner.bottom());
-                }
-                break;
-            }
-        }
-    }
-
     if grip.has_focus() && !egui::Popup::is_any_open(ui.ctx()) {
         ui.memory_mut(|m| {
             m.set_focus_lock_filter(grip.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() })
@@ -112,20 +62,32 @@ pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str,
         announce = placed != rect || reset;
     }
     let mut menu_picked = false;
+    let menu_item = |ui: &mut Ui, text: &str| {
+        let resp = ui.button(text);
+        if resp.has_focus() {
+            ui.painter().rect_stroke(
+                resp.rect.expand(1.0),
+                egui::CornerRadius::same(bikecraft_ui_kit::theme::size::RADIUS_MD),
+                Stroke::new(2.0, t.accent),
+                egui::StrokeKind::Inside,
+            );
+        }
+        resp
+    };
     egui::Popup::menu(&grip).show(|ui| {
         for (label, x) in [
             ("panel_dock_left", inner.left()),
             ("panel_dock_right", inner.right() - rect.width()),
             ("panel_centre", inner.center().x - rect.width() / 2.0),
         ] {
-            if ui.button(lang.t(label)).clicked() {
+            if menu_item(ui, lang.t(label)).clicked() {
                 placed = Rect::from_min_size(pos2(x, dock.top()), rect.size());
                 announce = true;
                 menu_picked = true;
                 ui.close();
             }
         }
-        if ui.button(lang.t("panel_reset_position")).clicked() {
+        if menu_item(ui, lang.t("panel_reset_position")).clicked() {
             reset = true;
             announce = true;
             menu_picked = true;
@@ -139,7 +101,7 @@ pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str,
                 ("panel_taller", vec2(0.0, 16.0)),
                 ("panel_shorter", vec2(0.0, -16.0)),
             ] {
-                if ui.button(lang.t(label)).clicked() {
+                if menu_item(ui, lang.t(label)).clicked() {
                     placed.max += delta;
                     announce = true;
                     menu_picked = true;
@@ -152,10 +114,112 @@ pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str,
     if menu_picked {
         focus_after_pointer(ui, &grip);
     }
+    apply_placement(app, ui, layout, rect, placed, min_height, wide, collapsed, reset, announce);
+}
 
+/// Horizontal inner padding `(left, right)` summing to `24 pt` (preserving exact `rect.width() - 24`
+/// body width) while keeping full `24 pt` resize targets clear of body controls and footer buttons.
+pub(crate) fn side_pads(layout: Option<panels::Layout>, rect: Rect, modal: bool) -> (f32, f32) {
+    let Some(layout) = layout.filter(|l| !l.forced_sheet && !modal) else {
+        return (12.0, 12.0);
+    };
+    let handle = panels::CARD_RESIZE_TARGET;
+    let half = handle / 2.0;
+    let left_short = (half - (rect.left() - layout.work.left())).max(0.0);
+    let right_short = (half - (layout.work.right() - rect.right())).max(0.0);
+    let left = (half + left_short - right_short).clamp(8.0, 16.0);
+    (left, handle - left)
+}
+
+/// Interactive resize edges and corner grip; called after the body scroll area and before the footer
+/// so the 24×24 viewport-clamped handles stay clear of body buttons, header buttons, and footer buttons.
+pub(crate) fn resize_handles(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, wide: bool) {
+    let Some(layout) = app.probe.layout else { return };
+    if layout.forced_sheet || layout.params_mode == ParamsMode::Collapsed {
+        return;
+    }
+    let t = app.tokens;
+    let inner = layout.work.shrink(panels::EDGE_GAP);
+    let min_height = layout.params_min_height.min(rect.height());
+    let handle = panels::CARD_RESIZE_TARGET;
+    let (left_pad, right_pad) = side_pads(Some(layout), rect, false);
+    let keep_in = |r: Rect| {
+        let dx = (layout.work.left() - r.left()).max(0.0) - (r.right() - layout.work.right()).max(0.0);
+        let dy = (layout.work.top() - r.top()).max(0.0) - (r.bottom() - layout.work.bottom()).max(0.0);
+        r.translate(vec2(dx, dy))
+    };
+    let side_top = (rect.top() + panels::HEADER_HEIGHT).min(rect.bottom() - handle);
+    let side_bottom = (rect.bottom() - handle).max(side_top);
+    let left = keep_in(Rect::from_min_max(pos2(rect.left() + left_pad - handle, side_top), pos2(rect.left() + left_pad, side_bottom)));
+    let right = keep_in(Rect::from_min_max(pos2(rect.right() - right_pad, side_top), pos2(rect.right() - right_pad + handle, side_bottom)));
+    let bottom = keep_in(Rect::from_center_size(rect.center_bottom(), vec2((rect.width() - 2.0 * handle).max(0.0), handle)));
+    let corner = keep_in(Rect::from_min_max(
+        pos2(rect.right() - right_pad, rect.bottom() - handle / 2.0),
+        pos2(rect.right() - right_pad + handle, rect.bottom() + handle / 2.0),
+    ));
+    let mut placed = rect;
+    for (i, target) in [left, right, bottom, corner].into_iter().enumerate() {
+        let response = ui.interact(target, ui.scope_id().with(("card-resize", i)), Sense::DRAG);
+        let active = response.hovered() || response.dragged();
+        // `text_dim` keeps >= 3:1 rasterized contrast on 1.5 pt diagonal strokes in both themes.
+        let ink = if active { t.accent } else { t.text_dim };
+        if active {
+            ui.ctx().set_cursor_icon(match i {
+                0 | 1 => CursorIcon::ResizeHorizontal,
+                2 => CursorIcon::ResizeVertical,
+                _ => CursorIcon::ResizeNwSe,
+            });
+        }
+        if i == 3 {
+            let corner = rect.max - vec2(4.0, 4.0);
+            for len in [3.5, 6.5, 9.5] {
+                ui.painter().line_segment([corner - vec2(len, 0.0), corner - vec2(0.0, len)], Stroke::new(1.5, ink));
+            }
+        } else if active {
+            let centre = match i {
+                0 => pos2(rect.left() + 2.5, rect.center().y),
+                1 => pos2(rect.right() - 2.5, rect.center().y),
+                _ => pos2(rect.center().x, rect.bottom() - 2.5),
+            };
+            let size = if i < 2 { vec2(3.0, 28.0) } else { vec2(28.0, 3.0) };
+            ui.painter().rect_filled(Rect::from_center_size(centre, size), 1.5, ink);
+        }
+        if let Some((start, delta)) = drag_delta(ui, &response, rect) {
+            placed = start;
+            let width = panels::PARAMS.min.min(inner.width());
+            let height = min_height.min(inner.height());
+            if i == 0 {
+                placed.min.x = (start.left() + delta.x).clamp(inner.left(), start.right() - width);
+            }
+            if i == 1 || i == 3 {
+                placed.max.x = (start.right() + delta.x).clamp(start.left() + width, inner.right());
+            }
+            if i == 2 || i == 3 {
+                placed.max.y = (start.bottom() + delta.y).clamp(start.top() + height, inner.bottom());
+            }
+            break;
+        }
+    }
+    apply_placement(app, ui, layout, rect, placed, min_height, wide, false, false, false);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_placement(
+    app: &mut BikeCraftApp,
+    ui: &Ui,
+    layout: panels::Layout,
+    rect: Rect,
+    mut placed: Rect,
+    min_height: f32,
+    wide: bool,
+    collapsed: bool,
+    reset: bool,
+    announce: bool,
+) {
     if placed == rect && !reset {
         return;
     }
+    let lang = app.lang();
     let mut prefs = app.prefs();
     placed = panels::card_rect(layout.work, placed.min, placed.size(), min_height);
     if reset {

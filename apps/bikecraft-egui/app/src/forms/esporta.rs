@@ -635,6 +635,9 @@ pub fn supports_preview(cmd: &str) -> bool {
 
 /// Height of the export preview, in points.
 const PREVIEW_HEIGHT: f32 = 200.0;
+/// Compact landscape-matched preview height for SVG and raster export panels so their
+/// download CTA stays cleanly inside the body clip at both 1440×900 and 1280×800.
+const COMPACT_PREVIEW_HEIGHT: f32 = 132.0;
 
 thread_local! {
     // The last preview and the state it was drawn from: forms are rebuilt every
@@ -660,8 +663,9 @@ pub fn preview_field(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, Strin
         svg
     });
     let label = app.lang().t("esporta.preview").to_owned();
+    let height = if matches!(cmd, "export_svg" | "export_png") { COMPACT_PREVIEW_HEIGHT } else { PREVIEW_HEIGHT };
     Some(match svg {
-        Ok(svg) => Field::new("preview", label, Kind::Svg { svg, height: PREVIEW_HEIGHT }, ""),
+        Ok(svg) => Field::new("preview", label, Kind::Svg { svg, height }, ""),
         Err(error) => Field::new("preview", label, Kind::Info, error),
     })
 }
