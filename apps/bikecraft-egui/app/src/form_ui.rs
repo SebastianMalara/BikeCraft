@@ -54,7 +54,10 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend"
         | "stay_bend-seat" => TUBE_DIAGRAM_OPEN,
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
-        "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" => "diagram_open_routing",
+        "routing" | "cable_guide" | "cable_guide-placed" | "cable_route" | "cable_overview" | "boss_access" | "cable_steering" => {
+            "diagram_open_routing"
+        }
+        "miters" | "miter_templates" | "export_miter_pack" | "miter_joint" | "miter_joint-wrap" => "diagram_open_miters",
         "profile" | "tube_profile" | "tube_profile-section" | "tube_profile-path" => "diagram_open_profile",
         "beam" | "beam-rear" => "diagram_open_beam",
         "chainrings" | "chainrings-cassette" => "diagram_open_chainrings",
@@ -119,6 +122,9 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                     | "from_catalog"
                     | "special"
                     | "routing"
+                    | "miters"
+                    | "miter_templates"
+                    | "export_miter_pack"
                     | "chainrings"
                     | "cranks"
                     | "chain"
@@ -408,7 +414,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
 }
 
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
-    let ctx = ui.ctx();
+    let ctx = ui.ctx().clone();
+    let ctx = &ctx;
     let id = Id::unique(("form-window", app.doc().id, app.panel().map(|p| p.cmd)));
     let layout = app.probe.layout;
     let card = layout.and_then(|l| l.params);
@@ -530,12 +537,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
-        } else if form.read_only {
+        } else if form.read_only && !app.has_session_revert() {
             if widgets::button(&mut footer, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
                 app.dismiss_panel();
             }
         } else {
-            let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending();
+            let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending() || app.has_session_revert();
             if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
                 apply_form_panel(app, form);
             }
@@ -547,9 +554,14 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             close_box(app, ui);
         }
     };
+    let zoom_open = app.panel().is_some_and(|p| p.sel.contains_key("preview_zoom")) && diagram::show_miter_zoom(app, ui);
     if modal {
         let area = egui::Modal::default_area(id).fade_in(false).fixed_pos(placed.min);
-        if escape_pressed(ctx) && window_owns_escape(app, ctx, area.layer()) && !app.panel().is_some_and(|p| p.slider_badge.is_some()) {
+        if !zoom_open
+            && escape_pressed(ctx)
+            && window_owns_escape(app, ctx, area.layer())
+            && !app.panel().is_some_and(|p| p.slider_badge.is_some())
+        {
             app.dismiss_panel();
             if app.panel().is_none() {
                 return;
@@ -1041,8 +1053,11 @@ fn form_diagram(
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
     let accessory = id.starts_with("acc_");
+    let tubes_sc2 = matches!(id, "miter_joint" | "miter_joint-wrap" | "cable_overview" | "boss_access" | "cable_steering");
     let mut state_text = if accessory {
         diagram::accessory_state(app.lang(), form, &draft)
+    } else if tubes_sc2 {
+        diagram::tubes_state(app, id, form, &draft)
     } else if id.starts_with("slider_") {
         form.field("slide.state").map(|f| f.value.clone()).unwrap_or_default()
     } else if id.starts_with("cable_guide") {
@@ -1384,7 +1399,9 @@ fn form_diagram(
             } else {
                 !grouped || f.enabled
             };
-            if let Some(existing) = slots.iter_mut().find(|s| beam && s.letter == letter && (s.key == key || id == "beam-rear")) {
+            if let Some(existing) =
+                slots.iter_mut().find(|s| (beam || id == "boss_access") && s.letter == letter && (s.key == key || id == "beam-rear"))
+            {
                 if is_focused || is_hovered {
                     existing.key = key;
                     existing.name = &f.label;
@@ -1437,6 +1454,10 @@ fn form_diagram(
         // 14 numbers on a 560 x 250 picture: wide, and the letters need room on it.
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => (0.45, 250.0, 150.0),
         "cable_guide" | "cable_guide-placed" | "cable_route" => (0.83, 240.0, 180.0),
+        "miter_joint" => (256.0 / 264.0, 268.0, 240.0),
+        "miter_joint-wrap" => (232.0 / 264.0, 244.0, 216.0),
+        "cable_overview" => (212.0 / 264.0, 224.0, 196.0),
+        "boss_access" | "cable_steering" => (176.0 / 264.0, 188.0, 168.0),
         "tube_profile-section" => (0.70, 196.0, 151.0),
         "tube_profile-path" => (0.75, 210.0, 162.0),
         "posture" => (310.0 / 360.0, 248.0, 184.0),
@@ -1483,6 +1504,10 @@ fn form_diagram(
         "shoes-platform" | "shoes-clipless" => 164.0,
         "beam" | "beam-rear" | "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" => 112.0,
         "derailleur_front" | "derailleur_rear" => 120.0,
+        "miter_joint" => 180.0,
+        "miter_joint-wrap" => 176.0,
+        "cable_overview" => 168.0,
+        "boss_access" | "cable_steering" => 152.0,
         _ => 72.0,
     };
     let tube_ends = (id == "add_tube").then(|| {
@@ -1709,7 +1734,22 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     events.push(FormEvent::Action(format!("slide.move.{position}")));
                 }
             }
-            Kind::Info => widgets::value_row(ui, &f.label, &f.value, label_w),
+            Kind::Info => {
+                if f.key == "session_pending" {
+                    let col = if t.dark {
+                        egui::Color32::from_rgb(
+                            ((u16::from(t.accent.r()) + u16::from(t.text.r())) / 2) as u8,
+                            ((u16::from(t.accent.g()) + u16::from(t.text.g())) / 2) as u8,
+                            ((u16::from(t.accent.b()) + u16::from(t.text.b())) / 2) as u8,
+                        )
+                    } else {
+                        t.accent
+                    };
+                    ui.label(egui::RichText::new(&f.value).size(size::FONT_SMALL).color(col));
+                } else {
+                    widgets::value_row(ui, &f.label, &f.value, label_w);
+                }
+            }
             Kind::Number { unit, .. } => {
                 let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                 let row = widgets::Row {
@@ -1745,13 +1785,19 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Switch(options) => {
                 let mut selected = text.as_str();
                 let mut draw = |ui: &mut Ui| {
-                    let label = ui.label(&f.label);
+                    let label_id = (!f.label.is_empty()).then(|| ui.label(&f.label).id);
                     ui.scope(|ui| {
                         ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
                             n.set_role(egui::Role::RadioGroup);
-                            n.push_labelled_by(label.id.accesskit_id());
+                            if let Some(lid) = label_id {
+                                n.push_labelled_by(lid.accesskit_id());
+                            } else if f.key == "view" {
+                                n.set_label(lang.t("cables.routing.title"));
+                            }
                         });
-                        widgets::segmented(ui, id, &mut selected, options)
+                        let mut changed = widgets::segmented(ui, id, &mut selected, options);
+                        changed |= switch_keys(ui, id, &mut selected, options);
+                        changed
                     })
                     .inner
                 };
@@ -1920,12 +1966,25 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
                 }
             }
+            Kind::Plot { x, y, series } if f.key == "steering_plot" => {
+                if !diagram::show_steering_plot(app, ui) {
+                    form_plot(ui, lang, &f.label, x, y, series);
+                }
+            }
             Kind::Plot { x, y, series } => form_plot(ui, lang, &f.label, x, y, series),
             Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
                 photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
             }
             Kind::Svg { svg, height } => {
-                form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
+                let placed =
+                    form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
+                if f.key == "template" && crate::forms::componenti::deferred::module_here() {
+                    if let Some(rect) = placed {
+                        if ui.interact(rect, id.with("z"), Sense::click()).clicked() {
+                            events.push(FormEvent::Action("zoom_preview".into()));
+                        }
+                    }
+                }
             }
             Kind::PanelDiagram(_) => (),
             Kind::Diagram { svg, height, marks } => {
@@ -1970,6 +2029,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                 }
                 if focus_retry && f.key == "parts.retry" {
+                    button.request_focus();
+                }
+                if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {
                     button.request_focus();
                 }
                 if f.key == "pack_cancel" {
@@ -2090,6 +2152,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         section::sync_fields(app, form, &mut draft);
     }
     if let Some(p) = app.panel_mut() {
+        p.sel.remove("z_ret");
         if slider && p.draft != draft {
             p.error = None;
         }
@@ -2386,6 +2449,28 @@ pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, sv
     };
     ui.add_space(6.0);
     placed
+}
+
+fn switch_keys(ui: &Ui, id: Id, selected: &mut &str, options: &[(&'static str, String)]) -> bool {
+    let Some(cur) = options.iter().position(|(_, l)| ui.memory(|m| m.has_focus(id.with(l)))) else { return false };
+    let n = options.len();
+    let mut next = None;
+    for (k, ni) in
+        [(egui::Key::ArrowLeft, (cur + n - 1) % n), (egui::Key::ArrowRight, (cur + 1) % n), (egui::Key::Home, 0), (egui::Key::End, n - 1)]
+    {
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k)) {
+            next = Some(ni);
+            break;
+        }
+    }
+    if let Some((val, lbl)) = next.and_then(|ni| options.get(ni)) {
+        ui.memory_mut(|m| m.request_focus(id.with(lbl)));
+        if *val != *selected {
+            *selected = val;
+            return true;
+        }
+    }
+    false
 }
 
 /// A badge click is also an outside click on its field. Let egui finish

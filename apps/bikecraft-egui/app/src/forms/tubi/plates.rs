@@ -15,7 +15,7 @@ pub(super) fn dropout(c: &Ctx, f: &mut Form, eligible: bool) {
         return;
     };
     let side = c.sel("diagram_view", "left");
-    let options = [("left", c.t("plate.left")), ("drive", c.t("rear.side.drive"))];
+    let options = vec![("left", c.t("plate.left")), ("drive", c.t("rear.side.drive"))];
     f.push(Field::new("diagram_view", c.t("plate.preview"), Kind::Switch(options), &side).behaviour(Behaviour::Selector));
     let p = &profiles[usize::from(side == "drive")];
     let [ox, oz] = dropout_plate::dxf_origin(&profiles, p.side);

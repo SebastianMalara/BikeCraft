@@ -1746,9 +1746,9 @@ fn cable_guide_diagram_tracks_live_draft_tube_and_end_before_apply() {
     settle(&mut h);
     app(&mut h).open_command("routing");
     settle(&mut h);
-    // Empty cables: no unlettered drawing reserved.
-    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
-    assert_eq!(app(&mut h).form().unwrap().diagram, None);
+    // Empty cables: overview schematic shown (SC2-7).
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert_eq!(app(&mut h).form().unwrap().diagram, Some("cable_overview"));
 
     // Adding a guide opens the diagram immediately and gives the item selector its own label.
     app(&mut h).form_action("add_guide");
@@ -1782,13 +1782,15 @@ fn cable_guide_diagram_tracks_live_draft_tube_and_end_before_apply() {
     assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["tube"], "down_tube");
     assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["reference"], "start");
 
-    // Boss and steering views keep no diagram in Fix 10.
+    // Boss and steering views show their Rule Zero schematics (SC2-7).
     app(&mut h).form_select("view", "boss".into());
     settle(&mut h);
-    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert_eq!(app(&mut h).form().unwrap().diagram, Some("boss_access"));
     app(&mut h).form_select("view", "steering".into());
     settle(&mut h);
-    assert!(!bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert!(bikecraft_egui::form_ui::panel_has_drawing(app(&mut h)));
+    assert_eq!(app(&mut h).form().unwrap().diagram, Some("cable_steering"));
 }
 
 #[test]

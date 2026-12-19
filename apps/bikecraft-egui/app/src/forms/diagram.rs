@@ -100,6 +100,9 @@ pub(crate) struct Spec<'a> {
 /// The library form uses record paths. Its fork measures use the same SVG keys as the mounted fork.
 /// Beam study rows reuse letters across members, plates and connections.
 pub(crate) fn field_key<'a>(id: &str, key: &'a str) -> &'a str {
+    if id == "boss_access" && matches!(key, "b.x" | "b.y" | "b.z") {
+        return "boss_dir";
+    }
     if id == "acc_vertex" {
         return if key.ends_with("_0") { "vertex_x" } else { "vertex_z" };
     }
@@ -345,6 +348,11 @@ pub(crate) fn stacked_table(ui: &mut Ui, cmd: &str, key: &str, form: &Form, colu
     false
 }
 
+fn show_modal(ctx: &egui::Context, id: Id, body: &mut dyn FnMut(&mut Ui)) -> (bool, Rect) {
+    let modal = egui::Modal::new(id).show(ctx, |ui| body(ui));
+    (modal.should_close(), modal.response.rect)
+}
+
 /// Lazy door for the import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list,
 /// and Rule Zero multi-view diagrams). Stays completely unloaded during cold start and
 /// fetches the deferred module on demand when an import review opens.
@@ -362,7 +370,7 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut close = false;
     let width = (ctx.content_rect().width() - 40.0).clamp(240.0, 480.0);
-    let modal = egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
+    let (_, rect) = show_modal(&ctx, Id::NULL.with("import-review"), &mut |ui| {
         ui.set_width(width);
         crate::chrome::modal_title(ui, lang.t("import").trim_end_matches('…'));
         ui.add_space(6.0);
@@ -374,7 +382,7 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
             }
         });
     });
-    app.probe.overlays.push(modal.response.rect);
+    app.probe.overlays.push(rect);
     if close {
         app.import_review = None;
     }
@@ -412,4 +420,104 @@ pub(crate) fn tube_preview(app: &BikeCraftApp, ctx: &egui::Context) -> Option<([
     } else {
         None
     }
+}
+
+/// Keep SC2-6/SC2-7 state assembly inside the deferred bundle.
+#[inline(never)]
+pub(crate) fn tubes_state(app: &BikeCraftApp, id: &str, form: &Form, draft: &[String]) -> String {
+    if deferred::status_for(app.lang()) == Status::Ready {
+        panel_diagram::tubes::draft_state(app, id, form, draft)
+    } else {
+        String::new()
+    }
+}
+
+/// Deferred miter wrap zoom lightbox (`panel_diagram::tubes::show_miter_zoom_body`).
+/// Shares `show_modal` with `import_review` so it adds zero duplicate `Modal::show` code or exports.
+#[inline(never)]
+pub(crate) fn show_miter_zoom(app: &mut BikeCraftApp, ui: &mut Ui) -> bool {
+    if deferred::status_for(app.lang()) != Status::Ready {
+        return false;
+    }
+    let Some(svg) = super::officina::miter_preview_svg(app) else {
+        if let Some(p) = app.panel_mut() {
+            p.sel.remove("preview_zoom");
+        }
+        return false;
+    };
+    let ctx = ui.ctx().clone();
+    let screen = ctx.content_rect();
+    let mut act = 1u8;
+    let (closed, _) = show_modal(&ctx, Id::NULL.with("mzz"), &mut |ui| {
+        act = panel_diagram::tubes::show_miter_zoom_body(app, ui, &svg, screen);
+    });
+    if closed {
+        act = 3;
+    }
+    if act == 2 {
+        app.form_action("download");
+    } else if act == 3 {
+        if let Some(p) = app.panel_mut() {
+            p.sel.remove("preview_zoom");
+            p.sel.insert("z_ret".into(), String::new());
+        }
+        ctx.request_repaint();
+    }
+    true
+}
+
+/// Deferred steering clearance/bend-radius plot (`panel_diagram::tubes::show_steering_plot`).
+#[inline(never)]
+pub(crate) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) -> bool {
+    if deferred::status_for(app.lang()) == Status::Ready {
+        panel_diagram::tubes::show_steering_plot(app, ui);
+        true
+    } else {
+        false
+    }
+}
+
+/// Deferred SC2-6/SC2-7 form decoration (miter zoom/pack-first & routing segmented tabs/buttons/plot).
+#[inline(never)]
+pub(crate) fn tubes_decorate(app: &BikeCraftApp, mode: &str, f: &mut Form) {
+    if deferred::status_for(app.lang()) == Status::Ready {
+        let base = app.has_session_revert().then(|| app.panel().and_then(|p| p.session_revert.as_deref()).map(|r| &r.doc)).flatten();
+        panel_diagram::tubes::decorate(app, mode, base, f);
+    }
+}
+
+/// Deferred SC2-7 routing actions (`add_steering_route`, `go_to_route`, `add_bottle_mount`, `edit_bottles`).
+#[inline(never)]
+pub(crate) fn tubes_routing_action(app: &mut BikeCraftApp, key: &str) -> Option<Outcome> {
+    if deferred::status_for(app.lang()) != Status::Ready {
+        return None;
+    }
+    let default_mount = (key == "add_bottle_mount").then(|| super::componenti::default_accessory("bottles", "", &app.doc().document));
+    let (out, open_bottle) = panel_diagram::tubes::routing_action(app, key, default_mount);
+    if let Some(mount_id) = open_bottle {
+        if app.apply_panel() {
+            app.reset_draft();
+            app.open_command("bottles");
+            if !mount_id.is_empty() {
+                app.form_select("mount", mount_id);
+            }
+        }
+        return Some(Ok(None));
+    }
+    out
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub fn miter_angle_deg(scene: &Value, joint: &str) -> Option<f64> {
+    panel_diagram::tubes::joint_angle_deg(scene, joint)
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub fn miter_quarter_words(lang: Lang) -> [String; 5] {
+    panel_diagram::tubes::quarter_words(lang)
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub fn miter_quarter_words_for_joint(lang: Lang, scene: &Value, joint: &str) -> [String; 5] {
+    panel_diagram::tubes::quarter_words_for_joint(lang, scene, joint)
 }

@@ -133,7 +133,7 @@ fn reference_choice(c: &Ctx) -> Field {
     Field::new(
         "reference",
         c.t("geometry.reference.entry"),
-        Kind::Switch([("ground", c.t("geometry.reference.ground")), ("frame", c.t("geometry.reference.frame"))]),
+        Kind::Switch(vec![("ground", c.t("geometry.reference.ground")), ("frame", c.t("geometry.reference.frame"))]),
         if c.frame() { "frame" } else { "ground" },
     )
     .behaviour(Behaviour::Instant)

@@ -1328,14 +1328,16 @@ fn miter_error(lang: Lang, e: &str) -> String {
 }
 
 /// The miter window: the joint's template, then the all-templates pack of #294.
-/// The pack control stays at the bottom in every state, also before a joint is
-/// calculated: one click must not need a first calculation.
+/// `export_miter_pack` lands pack-first with the single-joint study folded (MUST 6).
 fn miter(ctx: &Ctx) -> Form {
-    let mut form = miter_body(ctx);
+    let pack_first = ctx.app.panel().is_some_and(|p| p.cmd == "export_miter_pack");
+    let mut form =
+        if !pack_first || ctx.sel.contains_key("study_open") { miter_body(ctx) } else { Form { window: true, ..Default::default() } };
     if form.field("paper").is_none() {
         form.push(paper_selector(ctx));
     }
     push_pack(ctx, &mut form);
+    super::diagram::tubes_decorate(ctx.app, "miter", &mut form);
     form
 }
 
@@ -1354,11 +1356,12 @@ fn miter_body(ctx: &Ctx) -> Form {
         form.notes.push(ctx.t("miter.error.development"));
         return form;
     };
+    form.diagram = Some(if joint.starts_with("drill:") || joint.starts_with("gusset:") { "miter_joint-wrap" } else { "miter_joint" });
     let rear = &scene["rear_triangle"];
     let ids: Vec<_> = joints.iter().map(|(id, _)| id).filter(|id| !id.starts_with("drill:") && !id.starts_with("gusset:")).collect();
     let menu = template_report(app, "joint_menu", &json!({"joints":ids}), &app.doc().document);
     let help = if joint.starts_with("drill:") { "miter.drill.align" } else { "miter.help" };
-    let mut field = selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t(help));
+    let mut field = selector("joint", &ctx.t("miter.joint"), joints, &joint).hint(ctx.t(help)).letter('T');
     match menu {
         Some(Ok(errors)) => {
             for (id, error) in errors.as_object().into_iter().flatten() {
@@ -1402,8 +1405,8 @@ fn miter_body(ctx: &Ctx) -> Form {
             Field::new(key, ctx.t(label), Kind::Number { unit: Unit::Mm, min: None, max: None }, format(ctx.lang, ctx.units, Unit::Mm, v))
                 .enabled(on)
         };
-        form.push(mm("head_lower", "miter.head.lower", lower));
-        form.push(mm("head_upper", "miter.head.upper", upper).hint(ctx.t("miter.head.optionsHelp")));
+        form.push(mm("head_lower", "miter.head.lower", lower).letter('A'));
+        form.push(mm("head_upper", "miter.head.upper", upper).hint(ctx.t("miter.head.optionsHelp")).letter('B'));
     }
     let compute = button("compute", ctx.t("miter.compute.template"));
     if let Some(reason) = unavailable.filter(|_| !joint.ends_with("_head")) {
@@ -1616,6 +1619,21 @@ fn typed_miter_request(app: &BikeCraftApp) -> Result<Value, String> {
 
 fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     clear_error(app);
+    if key == "zoom_preview" {
+        if super::componenti::deferred::status_for(app.lang()) == super::componenti::deferred::Status::Ready {
+            store(app, "preview_zoom", "true");
+        }
+        return Ok(None);
+    }
+    if key == "toggle_study" {
+        if app.panel().is_some_and(|p| p.sel.contains_key("study_open")) {
+            forget(app, &["study_open", "preview_zoom"]);
+        } else {
+            store(app, "study_open", "true");
+        }
+        app.reset_draft();
+        return Ok(None);
+    }
     if key == "pack" {
         pack_start(app)?;
         app.reset_draft();
@@ -1635,6 +1653,9 @@ fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             None => forget(app, &["head_diameters"]),
         }
         forget(app, &["export_status"]);
+        if app.probe.layout.is_some_and(|l| l.forced_sheet) {
+            app.settings.flags.insert("diagram_open_miters".into(), false);
+        }
         app.reset_draft();
         return Ok(None);
     }

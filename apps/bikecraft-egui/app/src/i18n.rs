@@ -116,6 +116,7 @@ shell_files!(
     "shell-diagram-import.json",
     "shell-diagram-checks.json",
     "shell-diagram-accessories.json",
+    "shell-diagram-tubes-sc2.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

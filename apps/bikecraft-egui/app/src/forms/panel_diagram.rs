@@ -16,6 +16,7 @@ pub(super) mod add_tube;
 mod checks;
 mod slider;
 mod solve_modes;
+pub(super) mod tubes;
 
 pub(super) use checks::{show_form as show_check, stacked_table};
 
@@ -436,6 +437,9 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id.starts_with("acc_") {
         return accessories::caption(lang, spec, slot);
     }
+    if tubes::is_tubes_diagram(spec.id) {
+        return tubes::caption(lang, spec, slot);
+    }
     if spec.id == "wheels" {
         let key = slot.map_or(if spec.state == "tyre_only" { "tyre_only" } else { "idle" }, |s| s.key);
         return Cow::Borrowed(text(lang, "wheels", key));
@@ -704,7 +708,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let beam = id.starts_with("beam");
     let derailleur = matches!(id, "derailleur_front" | "derailleur_rear");
     let accessory = id.starts_with("acc_");
-    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory;
+    let tubes_sc2 = tubes::is_tubes_diagram(id);
+    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
     let tube_profile = id.starts_with("tube_profile-");
     let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
         || handlebar
@@ -750,7 +755,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             toggled = Some(!spec.open);
         }
         if !spec.open {
-            let (_, clicked) = chip_row(ui, state, slots, selected, columns, tube_profile, tab_badges);
+            let clicked = if !(tubes_sc2 && slots.len() <= 1) {
+                chip_row(ui, state, slots, selected, columns, tube_profile, tab_badges).1
+            } else {
+                None
+            };
             if let Some(i) = clicked {
                 if driving {
                     ui.data_mut(|d| d.insert_temp(selected_id, i));
@@ -820,6 +829,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(derailleur_svg(lang, id, spec.state, slots, lit.map(|i| slots[i].key)))
         } else if accessory {
             Cow::Owned(accessories::svg(lang, spec, slots, lit.map(|i| slots[i].key)))
+        } else if tubes_sc2 {
+            Cow::Owned(tubes::svg(lang, spec, slots))
         } else if drive {
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if tube_profile {
@@ -892,7 +903,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
-    if derailleur || accessory {
+    if derailleur || accessory || tubes_sc2 {
         if let Some(i) = lit {
             let badge_id = state.with(slots[i].letter);
             if ui.ctx().has_accesskit_node(badge_id) && ui.ctx().has_accesskit_node(caption_id) {

@@ -1053,7 +1053,7 @@ const BAGS: &[(&str, &str)] = &[
     ("pannier_right", "cargo.pannier.right"),
 ];
 
-fn default_accessory(cmd: &str, subject: &str, doc: &Value) -> Value {
+pub(crate) fn default_accessory(cmd: &str, subject: &str, doc: &Value) -> Value {
     let topo = &engine::geometry(doc)["topology"];
     let tube = |default: &str, omitted: &str| if topo[omitted] == true { json!("seat_tube") } else { json!(default) };
     match cmd {

@@ -370,7 +370,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
     // One control per setting (#267): the per-side switch first, then which side to edit.
     f.push(c.check("per_side", "rear.perSide", per_side).behaviour(Behaviour::Instant));
     if per_side {
-        let sides = [("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
+        let sides = vec![("drive", c.t("rear.side.drive")), ("left", c.t("rear.side.left"))];
         f.push(Field::new("side", c.t("rear.editSide"), Kind::Switch(sides), &side).behaviour(Behaviour::Selector));
     }
     let layout = c.scene()["effective_geometry"]["chainstay_layout"].as_str().unwrap_or("tubular");
@@ -1757,24 +1757,21 @@ fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
 fn routing(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Default::default() };
     let view = c.sel("view", "lines");
-    f.push(
-        c.choice(
-            "view",
-            "cables.routing.title",
-            vec![
-                ("lines".into(), c.t("cables.heading")),
-                ("boss".into(), c.t("bossAccess.title")),
-                ("steering".into(), c.t("cableStudy.title")),
-            ],
-            &view,
-        )
-        .behaviour(Behaviour::Selector),
-    );
+    let short = |k: &str| c.t(k).split_whitespace().next().unwrap_or("").to_owned();
+    let tabs = vec![("lines", short("cables.heading")), ("boss", short("bossAccess.title")), ("steering", short("cableStudy.title"))];
+    f.push(Field::new("view", "", Kind::Switch(tabs), &view).behaviour(Behaviour::Selector));
     match view.as_str() {
-        "boss" => boss_view(c, &mut f),
-        "steering" => steering_view(c, &mut f),
+        "boss" => f.diagram = Some("boss_access"),
+        "steering" => f.diagram = Some("cable_steering"),
         _ => lines_view(c, &mut f),
     }
+    if matches!(view.as_str(), "boss" | "steering")
+        && !super::componenti::deferred::module_here()
+        && !matches!(super::componenti::deferred::status_for(c.lang), super::componenti::deferred::Status::Failed)
+    {
+        f.notes.push(c.t("diagram.loading"));
+    }
+    super::diagram::tubes_decorate(c.app, &view, &mut f);
     f
 }
 
@@ -1846,6 +1843,8 @@ fn lines_view(c: &Ctx, f: &mut Form) {
         if let Some(r) = routes.iter().find(|r| r["id"] == id) {
             route_fields(c, f, r, &guides);
         }
+    } else {
+        f.diagram = Some("cable_overview");
     }
     f.notes.push(c.t("cables.routing.help"));
 }
@@ -2217,6 +2216,9 @@ fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             select_after(app, &format!("r:{id}"));
             Ok(out)
         }
+        "add_steering_route" | "go_to_route" | "add_bottle_mount" | "edit_bottles" | "run_boss" | "run_steering" => {
+            super::diagram::tubes_routing_action(app, key).unwrap_or(Ok(None))
+        }
         "remove_item" => {
             if let Some(id) = item.strip_prefix("g:") {
                 if routes.iter().any(|r| list(r, "waypoints").iter().any(|p| p["guide"] == id)) {
@@ -2296,14 +2298,6 @@ fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             );
             Ok(None)
         }
-        "run_boss" => {
-            run_boss(app);
-            Ok(None)
-        }
-        "run_steering" => {
-            run_steering(app);
-            Ok(None)
-        }
         _ => Ok(None),
     }
 }
@@ -2312,334 +2306,5 @@ fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 fn select_after(app: &mut BikeCraftApp, item: &str) {
     if let Some(p) = app.panel_mut() {
         p.sel.insert("item".into(), item.to_string());
-    }
-}
-
-/// A study result kept in the panel while the document is the one it was run on.
-fn study(c: &Ctx, key: &str) -> Option<Value> {
-    let doc = c.app.doc().document.to_string();
-    let stamp = c.sel.get(&format!("{key}.doc"))?;
-    if *stamp != fingerprint(&doc) {
-        return None;
-    }
-    c.sel.get(key).and_then(|s| serde_json::from_str(s).ok())
-}
-
-fn fingerprint(s: &str) -> String {
-    // FNV-1a: cheap and stable; only compares a document with itself.
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.as_bytes() {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{h:016x}:{}", s.len())
-}
-
-fn boss_view(c: &Ctx, f: &mut Form) {
-    f.notes.push(c.t("bossAccess.help"));
-    let mounts: Vec<Value> = c.app.doc().document["accessories"].as_array().cloned().unwrap_or_default();
-    if mounts.is_empty() {
-        f.notes.push(c.t("bossAccess.unavailable"));
-        return;
-    }
-    let last: Value = c.sel.get("boss.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_string(), id.to_string())).collect();
-    let mount = last["mount"].as_str().map(str::to_string).filter(|m| ids.iter().any(|(k, _)| k == m)).unwrap_or_else(|| ids[0].0.clone());
-    f.push(c.choice("b.mount", "bossAccess.mount", ids, &mount));
-    let n = |k: &str, d: f64| Some(last[k].as_f64().unwrap_or(d));
-    f.push(number_field(c, "b.tool_radius_mm", &c.t("bossAccess.radius"), Unit::Mm, n("tool_radius_mm", 5.0)));
-    f.push(number_field(c, "b.approach_length_mm", &c.t("bossAccess.length"), Unit::Mm, n("approach_length_mm", 100.0)));
-    f.push(c.check("b.include_frame_tubes", "bossAccess.frame", last["include_frame_tubes"] == true));
-    f.push(c.check("b.include_seat_tube", "bossAccess.seat", last["include_seat_tube"] == true));
-    f.push(c.check("b.include_rear_rack", "bossAccess.rack", last["include_rear_rack"] == true).hint(c.t("bossAccess.rackHelp")));
-    f.heading(&c.t("bossAccess.tool"));
-    let tool = &last["tool_approach"];
-    f.push(c.check("b.tool", "bossAccess.toolEnable", tool.is_object()).hint(c.t("bossAccess.toolHelp")));
-    let count = mounts.iter().find(|m| m["id"] == mount.as_str()).and_then(|m| m["count"].as_u64()).unwrap_or(2).max(1);
-    let bosses: Vec<(String, String)> = (1..=count).map(|i| (i.to_string(), i.to_string())).collect();
-    f.push(c.choice("b.boss", "bossAccess.toolBoss", bosses, &tool["boss_index"].as_u64().unwrap_or(1).to_string()));
-    for (i, axis) in ["x", "y", "z"].iter().enumerate() {
-        let v = tool["outward_direction"][i].as_f64().unwrap_or(if i == 1 { 1.0 } else { 0.0 });
-        f.push(number_field(c, &format!("b.{axis}"), &axis.to_uppercase(), Unit::Plain, Some(v)));
-    }
-    f.push(Field::new("run_boss", c.t("bossAccess.run"), Kind::Button, ""));
-    if let Some(err) = c.sel.get("boss.error") {
-        f.notes.push(c.t(err));
-    }
-    let Some(report) = study(c, "boss.report") else {
-        if c.sel.contains_key("boss.report") {
-            f.notes.push(c.t("bossAccess.stale"));
-        }
-        return;
-    };
-    let target = |pair: &Value| {
-        if let Some(p) = pair["part_id"].as_str() {
-            c.t(&format!("bossAccess.rackPart.{p}"))
-        } else if let Some(t) = pair["tube_id"].as_str() {
-            c.t(&format!("attachment.tube.{t}"))
-        } else {
-            c.lang.f("bossAccess.bottle", &[("id", pair["bottle_id"].to_string().trim_matches('"'))])
-        }
-    };
-    let xyz = |v: &Value| {
-        v.as_array()
-            .map_or(String::new(), |a| a.iter().map(|x| c.lang.number(x.as_f64().unwrap_or(0.0), 2)).collect::<Vec<_>>().join(" · "))
-    };
-    let mut rows = Vec::new();
-    let selected = last["mount"].as_str().unwrap_or("");
-    for row in report["rows"].as_array().into_iter().flatten().filter(|r| r["mount_id"] == selected) {
-        let boss = format!("{} · {}", row["boss_index"].as_u64().unwrap_or(0), xyz(&row["insertion_direction"]));
-        let pairs: Vec<&Value> =
-            ["bottle_pairs", "frame_tube_pairs", "rear_rack_pairs"].iter().flat_map(|k| row[*k].as_array().into_iter().flatten()).collect();
-        if pairs.is_empty() {
-            rows.push(vec![boss.clone(), c.t("bossAccess.noPairs"), String::new()]);
-        }
-        for pair in pairs {
-            let bounds = match (pair["lower_mm"].as_f64(), pair["upper_mm"].as_f64()) {
-                (Some(a), Some(b)) => format!("{} – {}", c.lang.number(a, 2), c.lang.number(b, 2)),
-                _ => String::new(),
-            };
-            rows.push(vec![
-                boss.clone(),
-                format!("{} · {}", target(pair), c.t(&format!("bossAccess.{}", pair["status"].as_str().unwrap_or("not_evaluated")))),
-                bounds,
-            ]);
-        }
-        if row["rear_rack_status"] == "not_evaluated" {
-            rows.push(vec![boss, c.t("bossAccess.rackMissing"), String::new()]);
-        }
-    }
-    let done = c.lang.f(
-        "bossAccess.done",
-        &[("count", &report["rows"].as_array().map_or(0, |r| r.iter().filter(|x| x["mount_id"] == selected).count()).to_string())],
-    );
-    f.push(Field::new(
-        "boss.results",
-        done,
-        Kind::Table {
-            columns: vec![c.t("bossAccess.toolBoss"), c.t("bossAccess.mount"), format!("{} ({})", c.t("boss_clearance"), c.units.suffix())],
-            rows,
-        },
-        "",
-    ));
-}
-
-/// Studio's `#boss-access-run`: the configuration as typed, `project.boss_access`
-/// on the current document; the report stays in the panel until the project changes.
-fn run_boss(app: &mut BikeCraftApp) {
-    let t = typed(app);
-    let lang = app.lang();
-    let units = app.settings.units;
-    let num = |k: &str, unit: Unit| t.get(k).and_then(|s| parse(units, unit, s));
-    let (Some(radius), Some(length)) = (num("b.tool_radius_mm", Unit::Mm), num("b.approach_length_mm", Unit::Mm)) else {
-        set_error(app, lang.t("bossAccess.failed"));
-        return;
-    };
-    if !(1.0..=30.0).contains(&radius) || !(5.0..=300.0).contains(&length) {
-        set_error(app, lang.t("bossAccess.failed"));
-        return;
-    }
-    let mount = t.get("b.mount").cloned().unwrap_or_default();
-    let on = |k: &str| t.get(k).map(String::as_str) == Some("true");
-    let mut configuration = json!({
-        "tool_radius_mm": radius,
-        "approach_length_mm": length,
-        "include_frame_tubes": on("b.include_frame_tubes"),
-        "include_seat_tube": on("b.include_seat_tube"),
-        "include_rear_rack": on("b.include_rear_rack"),
-    });
-    if on("b.tool") {
-        let outward: Vec<f64> = ["x", "y", "z"].iter().map(|a| num(&format!("b.{a}"), Unit::Plain).unwrap_or(f64::NAN)).collect();
-        if ((outward[0].powi(2) + outward[1].powi(2) + outward[2].powi(2)).sqrt() - 1.0).abs() > 1e-6 {
-            set_error(app, lang.t("bossAccess.toolUnit"));
-            return;
-        }
-        let boss: u64 = t.get("b.boss").and_then(|s| s.parse().ok()).unwrap_or(1);
-        configuration["tool_approach"] = json!({"mount_id": mount, "boss_index": boss, "outward_direction": outward});
-    }
-    let document = app.doc().document.clone();
-    let response = bikecraft_core::execute(
-        &json!({"contract_version": 1, "operation": "project.boss_access", "payload": {"document": document, "configuration": configuration}}),
-        app.engine.resources(),
-    );
-    let mut last = configuration.clone();
-    last["mount"] = json!(mount);
-    let stamp = fingerprint(&document.to_string());
-    let outward_error = response["errors"].as_array().into_iter().flatten().any(|e| e["path"] == "/payload/configuration/tool_approach");
-    restructure(
-        app,
-        |s| {
-            s.insert("boss.config".into(), last.to_string());
-            s.remove("boss.error");
-            if response["ok"] == true {
-                s.insert("boss.report".into(), response["result"].to_string());
-                s.insert("boss.report.doc".into(), stamp);
-            } else {
-                s.remove("boss.report");
-                s.insert("boss.error".into(), if outward_error { "bossAccess.toolOutward" } else { "bossAccess.failed" }.into());
-            }
-        },
-        &[],
-    );
-    // The typed values are now the shown ones: nothing pending.
-    if let (Some(form), Some(p)) = (app.form(), app.panel_mut()) {
-        p.draft = form.fields.iter().map(|f| f.value.clone()).collect();
-    }
-}
-
-fn set_error(app: &mut BikeCraftApp, message: &str) {
-    if let Some(p) = app.panel_mut() {
-        p.error = Some(message.to_string());
-    }
-}
-
-fn steering_view(c: &Ctx, f: &mut Form) {
-    f.notes.push(c.t("cableStudy.help"));
-    let layout = cables_layout(c);
-    let routes = list(&layout, "routes");
-    if !routes.iter().any(|r| list(r, "waypoints").iter().any(|p| p.is_array())) {
-        f.notes.push(c.t("cableStudy.unavailable"));
-        return;
-    }
-    let last: Value = c.sel.get("steer.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    let n = |k: &str, d: f64| Some(last[k].as_f64().unwrap_or(d));
-    f.push(number_field(c, "s.from_deg", &c.t("cableStudy.from"), Unit::Deg, n("from_deg", -70.0)));
-    f.push(number_field(c, "s.to_deg", &c.t("cableStudy.to"), Unit::Deg, n("to_deg", 70.0)));
-    f.push(number_field(c, "s.step_deg", &c.t("cableStudy.step"), Unit::Deg, n("step_deg", 10.0)));
-    for r in &routes {
-        let id = r["id"].as_str().unwrap_or("");
-        f.heading(&format!("{} · {id}", c.t(&format!("cables.purpose.{}", r["purpose"].as_str().unwrap_or("other")))));
-        for (i, p) in list(r, "waypoints").iter().enumerate() {
-            let index = (i + 1).to_string();
-            if let Some(a) = p.as_array() {
-                let xyz = a.iter().map(|v| c.lang.number(v.as_f64().unwrap_or(0.0), 1)).collect::<Vec<_>>().join(" · ");
-                let moving = last["moving_waypoints"][id].as_array().is_some_and(|m| m.iter().any(|v| v.as_u64() == Some(i as u64 + 1)));
-                f.push(Field::new(
-                    format!("mv:{id}:{index}"),
-                    c.lang.f("cableStudy.point", &[("index", &index), ("xyz", &xyz)]),
-                    Kind::Check,
-                    moving.to_string(),
-                ));
-            } else {
-                let channel = p["channel"].as_u64().unwrap_or(1).to_string();
-                f.info(
-                    &format!("fixed:{id}:{index}"),
-                    &c.lang
-                        .f("cableStudy.fixed", &[("index", &index), ("guide", p["guide"].as_str().unwrap_or("")), ("channel", &channel)]),
-                    String::new(),
-                );
-            }
-        }
-    }
-    f.heading(&c.t("cableStudy.clearance"));
-    f.push(c.check("s.bottles", "cableStudy.bottles", last["include_frame_bottles"] == true).hint(c.t("cableStudy.bottlesHelp")));
-    f.push(Field::new("run_steering", c.t("cableStudy.run"), Kind::Button, ""));
-    if let Some(err) = c.sel.get("steer.error") {
-        f.notes.push(c.t(err));
-    }
-    f.notes.push(c.t("cableStudy.scope"));
-    let Some(report) = study(c, "steer.report") else {
-        if c.sel.contains_key("steer.report") {
-            f.notes.push(c.t("cableStudy.projectChanged"));
-        }
-        return;
-    };
-    let mut rows = Vec::new();
-    for route in report["routes"].as_array().into_iter().flatten() {
-        let id = route["id"].as_str().unwrap_or("");
-        rows.push(vec![
-            c.lang.f(
-                "cableStudy.summary",
-                &[
-                    ("id", id),
-                    ("feasible", &route["feasible_pose_count"].as_u64().unwrap_or(0).to_string()),
-                    ("failed", &route["failed_pose_count"].as_u64().unwrap_or(0).to_string()),
-                ],
-            ),
-            String::new(),
-        ]);
-        for pose in route["poses"].as_array().into_iter().flatten() {
-            let status = pose["status"].as_str().unwrap_or("");
-            let known = ["feasible", "sharp_waypoint", "insufficient_length", "unresolved"].contains(&status);
-            let mut text = c.lang.f(
-                "cableStudy.pose",
-                &[
-                    ("angle", &c.lang.number(pose["angle_deg"].as_f64().unwrap_or(0.0), 2)),
-                    ("status", &if known { c.t(&format!("cableStudy.status.{status}")) } else { status.to_string() }),
-                ],
-            );
-            if let Some(l) = pose["length_mm"].as_f64() {
-                text = format!("{text} · {}", c.lang.f("cableStudy.length", &[("value", &c.lang.number(l, 1))]));
-            }
-            let radius = pose["available_radius_mm"]
-                .as_f64()
-                .map_or(String::new(), |r| c.lang.f("cableStudy.radius", &[("value", &c.lang.number(r, 1))]));
-            rows.push(vec![text, radius]);
-        }
-    }
-    let step = c.lang.f("cableStudy.actualStep", &[("step", &c.lang.number(report["step_deg"].as_f64().unwrap_or(0.0), 2))]);
-    f.push(Field::new("steer.results", step, Kind::Table { columns: vec![c.t("cableStudy.title"), String::new()], rows }, ""));
-}
-
-/// Studio's steering sweep: the checked free points turn with the steering.
-fn run_steering(app: &mut BikeCraftApp) {
-    let t = typed(app);
-    let lang = app.lang();
-    let units = app.settings.units;
-    let num = |k: &str| t.get(k).and_then(|s| parse(units, Unit::Deg, s));
-    let (Some(from), Some(to), Some(step)) = (num("s.from_deg"), num("s.to_deg"), num("s.step_deg")) else {
-        set_error(app, lang.t("cableStudy.failed"));
-        return;
-    };
-    if !(-70.0..=70.0).contains(&from) || !(-70.0..=70.0).contains(&to) || !(1.0..=35.0).contains(&step) {
-        set_error(app, lang.t("cableStudy.failed"));
-        return;
-    }
-    if from >= to {
-        set_error(app, lang.t("cableStudy.badRange"));
-        return;
-    }
-    let mut moving = Map::new();
-    for (k, v) in &t {
-        let Some((route, index)) = k.strip_prefix("mv:").and_then(|r| r.rsplit_once(':')) else { continue };
-        if v == "true" {
-            let list = moving.entry(route.to_string()).or_insert_with(|| json!([]));
-            if let (Some(a), Ok(i)) = (list.as_array_mut(), index.parse::<u64>()) {
-                a.push(json!(i));
-            }
-        }
-    }
-    if moving.is_empty() {
-        set_error(app, lang.t("cableStudy.selectPoint"));
-        return;
-    }
-    let mut configuration = json!({"moving_waypoints": moving, "from_deg": from, "to_deg": to, "step_deg": step});
-    if t.get("s.bottles").map(String::as_str) == Some("true") {
-        configuration["include_frame_bottles"] = json!(true);
-    }
-    let document = app.doc().document.clone();
-    let response = bikecraft_core::execute(
-        &json!({"contract_version": 1, "operation": "project.cable_steering", "payload": {"document": document, "configuration": configuration}}),
-        app.engine.resources(),
-    );
-    let budget = response["errors"][0]["message"].as_str().is_some_and(|m| m.contains("Bottle clearance study exceeds"));
-    let stamp = fingerprint(&document.to_string());
-    restructure(
-        app,
-        |s| {
-            s.insert("steer.config".into(), configuration.to_string());
-            s.remove("steer.error");
-            if response["ok"] == true {
-                s.insert("steer.report".into(), response["result"].to_string());
-                s.insert("steer.report.doc".into(), stamp);
-            } else {
-                s.remove("steer.report");
-                s.insert("steer.error".into(), if budget { "cableStudy.bottleBudget" } else { "cableStudy.failed" }.into());
-            }
-        },
-        &[],
-    );
-    if let (Some(form), Some(p)) = (app.form(), app.panel_mut()) {
-        p.draft = form.fields.iter().map(|f| f.value.clone()).collect();
     }
 }
