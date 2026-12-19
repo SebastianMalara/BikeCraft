@@ -400,6 +400,7 @@ fn workshop(ctx: &Ctx) -> Form {
         return form;
     }
     if view == "fixture" {
+        form.diagram = Some("guide_fixture");
         form.heading(&ctx.t("shop.setup"));
         let origin = setup["origin"].as_str().unwrap_or("bb");
         form.push(Field::new("origin", ctx.t("shop.origin"), Kind::Choice(choices(lang, ORIGINS)), origin));
@@ -411,9 +412,9 @@ fn workshop(ctx: &Ctx) -> Form {
                 format(ctx.lang, ctx.units, unit, v.as_f64().unwrap_or(0.0)),
             )
         };
-        form.push(num("tilt", "shop.tilt", Unit::Deg, &setup["tilt_deg"]));
-        form.push(num("lower", "shop.lower", Unit::Mm, &setup["head_lower_extension_mm"]));
-        form.push(num("upper", "shop.upper", Unit::Mm, &setup["head_upper_extension_mm"]).hint(ctx.t("shop.setupHelp")));
+        form.push(num("tilt", "shop.tilt", Unit::Deg, &setup["tilt_deg"]).letter('A'));
+        form.push(num("lower", "shop.lower", Unit::Mm, &setup["head_lower_extension_mm"]).letter('B'));
+        form.push(num("upper", "shop.upper", Unit::Mm, &setup["head_upper_extension_mm"]).letter('C').hint(ctx.t("shop.setupHelp")));
         form.push(button("reset", ctx.t("shop.reset")));
         form.push(button(WINDOW_APPLY, ctx.t("shop.apply")));
     }
@@ -456,14 +457,16 @@ fn workshop(ctx: &Ctx) -> Form {
     } else {
         // #245: facing and reaming stock, added to the head tube and BB shell cuts.
         form.heading(&ctx.t("shop.allowance"));
-        for (key, field, unit, _) in &SETUP_FIELDS[3..] {
+        form.diagram = Some("guide_cut");
+        for (letter, (key, field, unit, _)) in ('A'..).zip(&SETUP_FIELDS[3..]) {
             let v = setup[*field].as_f64().unwrap_or(0.0);
             let field = Field::new(
                 *key,
                 ctx.t(&format!("shop.allow.{key}")),
                 Kind::Number { unit: *unit, min: Some(0.0), max: Some(50.0) },
                 format(ctx.lang, ctx.units, *unit, v),
-            );
+            )
+            .letter(letter);
             // The help sits under the last field: Apply moves to the window's footer.
             form.push(if *key == "bb_drive" { field.hint(ctx.t("shop.allowHelp")) } else { field });
         }

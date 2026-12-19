@@ -14,11 +14,62 @@ use crate::i18n::Lang;
 pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
+pub(super) mod fit;
 mod slider;
 mod solve_modes;
 pub(super) mod tubes;
 
 pub(super) use checks::{show_form as show_check, stacked_table};
+
+/// Resolve the drawing from the draft only after the shared module has loaded.
+#[inline(never)]
+pub(super) fn draft_state(app: &crate::app::BikeCraftApp, id: &str, form: &super::Form, draft: &[String]) -> String {
+    use crate::form_ui::draft_value;
+
+    if id.starts_with("guide_") {
+        fit::state(form, draft, app.settings.units)
+    } else if id.starts_with("acc_") {
+        accessories::draft_state(form, draft)
+    } else if tubes::is_tubes_diagram(id) {
+        tubes::draft_state(app, id, form, draft)
+    } else if id.starts_with("slider_") {
+        form.field("slide.state").map(|f| f.value.clone()).unwrap_or_default()
+    } else if id.starts_with("cable_guide") {
+        let tube = draft_value(form, draft, "g.tube").unwrap_or("down_tube");
+        let mode = if id == "cable_guide-placed" {
+            "placed"
+        } else if draft_value(form, draft, "g.reference") == Some("end") {
+            "end"
+        } else {
+            "start"
+        };
+        format!("{tube}:{mode}")
+    } else if id == "wheels" && form.field("rim_bsd_mm").is_none() {
+        "tyre_only".into()
+    } else if id == "posture" {
+        let pitch = if draft_value(form, draft, "vary_pitch") == Some("true") { "vary" } else { "fixed" };
+        let gap = crate::forms::ciclista::posture_gap_contact(app).state_key();
+        format!("{pitch}:{gap}")
+    } else if id.starts_with("shoes-") {
+        let side = app.panel().and_then(|p| p.sel.get("side")).map(String::as_str).unwrap_or("left");
+        let reference = draft_value(form, draft, "fore_aft_reference").unwrap_or("toe");
+        format!("{side}:{reference}")
+    } else if id == "derailleur_front" {
+        let family = draft_value(form, draft, "family").unwrap_or("none");
+        let cage = if draft_value(form, draft, "show_cage") == Some("false") { "off" } else { "on" };
+        let swing = draft_value(form, draft, "swing").unwrap_or("radial_and_lateral");
+        let rings = if app.doc().drawing.scene["drivetrain"]["parameters"]["chainrings"].as_array().is_some_and(|a| a.len() >= 2) {
+            "multi"
+        } else {
+            "single"
+        };
+        format!("{family}:{cage}:{swing}:{rings}")
+    } else if id == "derailleur_rear" {
+        draft_value(form, draft, "family").unwrap_or("none").to_owned()
+    } else {
+        String::new()
+    }
+}
 
 const CHIP_ROW: f32 = 28.0;
 /// Below this panel width the letters leave the drawing for the chip row.
@@ -434,6 +485,9 @@ fn derailleur_svg(lang: Lang, id: &str, state: &str, slots: &[Slot], lit_key: Op
 
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id.starts_with("guide_") {
+        return fit::caption(lang, spec, slot);
+    }
     if spec.id.starts_with("acc_") {
         return accessories::caption(lang, spec, slot);
     }
@@ -709,7 +763,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let derailleur = matches!(id, "derailleur_front" | "derailleur_rear");
     let accessory = id.starts_with("acc_");
     let tubes_sc2 = tubes::is_tubes_diagram(id);
-    let drive = matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
+    let guide = id.starts_with("guide_");
+    let drive =
+        guide || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
     let tube_profile = id.starts_with("tube_profile-");
     let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
         || handlebar
@@ -831,6 +887,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(accessories::svg(lang, spec, slots, lit.map(|i| slots[i].key)))
         } else if tubes_sc2 {
             Cow::Owned(tubes::svg(lang, spec, slots))
+        } else if guide {
+            Cow::Owned(fit::svg(lang, spec, slots.is_empty()))
         } else if drive {
             Cow::Owned(lang.f(&format!("diagram.{id}.svg"), &[("left", text(lang, id, "left")), ("right", text(lang, id, "right"))]))
         } else if tube_profile {
@@ -883,13 +941,13 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     } else {
         id
     };
-    let marks = text(lang, marks_id, "marks");
+    let marks = if guide { fit::marks(lang, spec) } else { Cow::Borrowed(text(lang, marks_id, "marks")) };
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns, tube_profile, tab_badges)
     } else {
         letters(ui, state, slots, lit, seating || drive || tube_profile, tube_profile, tab_badges, |i| {
             let img = img?;
-            let [x, mut y] = mark(marks, slots[i].key)?;
+            let [x, mut y] = mark(&marks, slots[i].key)?;
             if id == "wheels" && spec.state == "tyre_only" {
                 y *= 200.0 / 116.0;
             }
@@ -903,7 +961,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
-    if derailleur || accessory || tubes_sc2 {
+    if derailleur || accessory || tubes_sc2 || guide {
         if let Some(i) = lit {
             let badge_id = state.with(slots[i].letter);
             if ui.ctx().has_accesskit_node(badge_id) && ui.ctx().has_accesskit_node(caption_id) {
@@ -2694,7 +2752,7 @@ mod tests {
         0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
     }
 
-    fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+    pub(super) fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
         let (la, lb) = (rel_lum(a), rel_lum(b));
         (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
     }
