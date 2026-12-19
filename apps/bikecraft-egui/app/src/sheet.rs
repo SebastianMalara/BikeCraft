@@ -62,7 +62,7 @@ impl View {
 }
 
 /// Studio's drawing-sheet.js settings, independent of the project document.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 pub struct Options {
     pub paper: String,
     pub orientation: String,
@@ -255,6 +255,47 @@ pub fn builder_readings(settings: &crate::settings::Settings, view: View) -> imp
 /// The component panels that give the cockpit plan its front end.
 const COCKPIT_PARTS: [&str; 3] = ["fork", "stem", "handlebar"];
 
+/// Check whether `view` can render on `doc`, without building a full sheet.
+fn check_unavailable(engine: &Engine, doc: &Doc, view: View, lang: Lang) -> Option<String> {
+    if view == View::Side || bikecraft_presentation::preview_switchable(&doc.document, view.id(), engine.resources()).is_ok() {
+        None
+    } else if view == View::Cockpit {
+        // Name what the plan draws; the canvas offers the panels that add it.
+        Some(lang.t("tavola.cockpitNeeds").to_owned())
+    } else {
+        Some(lang.f("tavola.viewUnavailable", &[("view", view.label(lang))]))
+    }
+}
+
+/// Cheap cached check of whether the active sheet view can render, without
+/// building a full sheet page. Returns `None` when the view is available, or
+/// the specific localised reason when it cannot render.
+pub fn view_unavailable_reason(app: &BikeCraftApp) -> Option<String> {
+    let doc = app.doc();
+    let view = doc.sheet.view;
+    if view == View::Side {
+        return None;
+    }
+    let lang = app.lang();
+    if let Some(r) = doc.sheet.rendered.borrow().as_ref() {
+        if r.key.view == view && r.key.lang == lang && r.key.revision == doc.history.revision() {
+            return r.page.as_ref().err().cloned();
+        }
+    }
+    check_unavailable(&app.engine, doc, view, lang)
+}
+
+/// Adjust dark-theme sheet drawing tokens so plan-view dimension lines and
+/// labels (`data-view-part="dimensions"`) match the crisp contrast of side
+/// annotations while staying visually subordinate to frame outlines.
+#[inline]
+pub fn dark_sheet_tokens(mut tokens: theme::Tokens) -> theme::Tokens {
+    if tokens.dark {
+        tokens.drawing.dimension = egui::Color32::from_rgb(178, 186, 200);
+    }
+    tokens
+}
+
 /// Same payload as studio.js's bindDrawingSheet render callback after
 /// core-worker.js has added the view. Components are optional.
 pub fn payload(document: &Value, options: &Options, view: View, lang: Lang, centerlines: bool) -> Value {
@@ -297,15 +338,9 @@ fn cached_page(engine: &Engine, doc: &Doc, key: CacheKey, label: String, cache: 
     if let Some(cached) = rendered.as_ref().filter(|cached| cached.key == key) {
         return cached.page.clone();
     }
-    let available =
-        key.view == View::Side || bikecraft_presentation::preview_switchable(&doc.document, key.view.id(), engine.resources()).is_ok();
-    let page = if available {
-        render_with_look(engine, doc, &key, key.options.page_label(label)).map(Arc::new)
-    } else if key.view == View::Cockpit {
-        // Name what the plan draws; the canvas offers the panels that add it.
-        Err(key.lang.t("tavola.cockpitNeeds").to_owned())
-    } else {
-        Err(key.lang.f("tavola.viewUnavailable", &[("view", key.view.label(key.lang))]))
+    let page = match check_unavailable(engine, doc, key.view, key.lang) {
+        None => render_with_look(engine, doc, &key, key.options.page_label(label)).map(Arc::new),
+        Some(reason) => Err(reason),
     };
     *rendered = Some(Rendered { key, page: page.clone() });
     page
@@ -386,8 +421,13 @@ pub fn apply_options(app: &BikeCraftApp, mut options: Options) -> Result<(), Str
 /// Studio routes its view selector through preview_switchable. Keep the chosen
 /// view even when unavailable, so the canvas can explain what is missing.
 pub fn select_view(app: &mut BikeCraftApp, view: View) {
-    let doc = app.doc_mut();
-    doc.sheet.view = view;
+    if app.doc().sheet.view == view {
+        return;
+    }
+    app.doc_mut().sheet.view = view;
+    if app.panel().is_some_and(|p| p.cmd.starts_with("export_")) {
+        app.refresh_draft();
+    }
 }
 
 /// Map paper millimetres (origin at the top left, y down) to the canvas.
@@ -553,7 +593,8 @@ fn texture(ctx: &egui::Context, page: &Page, resolution: u32, tokens: theme::Tok
     let px_per_mm = resolution as f32 / w.max(h);
     // Use the paper renderer directly so the on-screen sheet follows the theme
     // without pulling the PNG encoder into the main web build.
-    let svg = crate::preview::themed_svg(&page.svg, &tokens, false, false)?;
+    let sheet_tokens = dark_sheet_tokens(tokens);
+    let svg = crate::preview::themed_svg(&page.svg, &sheet_tokens, false, false)?;
     let size = Size::Viewport { width_px: (w * px_per_mm).round() as u32, height_px: (h * px_per_mm).round() as u32 };
     let image = raster::render_with_background(&svg, size, Some(tokens.drawing.bg.to_array()))?;
     let image = egui::ColorImage::from_rgba_premultiplied([image.width as usize, image.height as usize], &image.bytes);

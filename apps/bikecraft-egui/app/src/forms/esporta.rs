@@ -46,15 +46,17 @@ pub fn tree(_: &BikeCraftApp) -> Vec<TreeGroup> {
     Vec::new()
 }
 
+fn option_pairs(c: &Ctx, pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for &(value, label) in pairs {
+        let label = if label.contains('.') { c.t(label) } else { label.to_owned() };
+        out.push((value.to_owned(), label));
+    }
+    out
+}
+
 fn choice(c: &Ctx, key: &str, label: &str, pairs: &[(&str, &str)], default: &str) -> Field {
-    let choices = pairs
-        .iter()
-        .map(|(value, label)| {
-            let label = if label.contains('.') { c.t(label) } else { (*label).to_owned() };
-            ((*value).to_owned(), label)
-        })
-        .collect();
-    c.choice(key, label, choices, &c.sel(key, default)).behaviour(Behaviour::Instant)
+    c.choice(key, label, option_pairs(c, pairs), &c.sel(key, default)).behaviour(Behaviour::Instant)
 }
 
 fn check(c: &Ctx, key: &str, label: &str, default: bool) -> Field {
@@ -66,8 +68,41 @@ fn number(c: &Ctx, key: &str, label: &str, default: &str) -> Field {
         .behaviour(Behaviour::Selector)
 }
 
+pub const SWITCH_TO_SIDE: &str = "switch_to_side";
+pub(crate) const COCKPIT_SHORTCUTS: &str = "cockpit_shortcuts";
+
 fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
     Field::new(key, c.t(label), Kind::Button, "").enabled(enabled)
+}
+
+pub(crate) fn deferred_text(lang: Lang, key: &str, fallback: &'static str) -> &'static str {
+    if lang.has(key) {
+        lang.t(key)
+    } else {
+        let _ = crate::forms::componenti::deferred::status_for(lang);
+        fallback
+    }
+}
+
+/// Returns `true` when the active view can render; otherwise pushes the
+/// disabled download button (with the specific reason), the one-click switch
+/// to Side view, and (on Cockpit plan) the three front-end shortcuts at the
+/// top of the form.
+fn unavailable_header(c: &Ctx, form: &mut Form, download_key: &str, download_label: &str) -> bool {
+    let Some(reason) = sheet::view_unavailable_reason(c.app) else {
+        return true;
+    };
+    let mut dl = button(c, download_key, download_label, false);
+    dl.hint = Some(reason);
+    form.push(dl);
+    let switch_label = deferred_text(c.lang, "diagram.exp.side", sheet::View::Side.label(c.lang));
+    form.push(Field::new(SWITCH_TO_SIDE, switch_label.to_owned(), Kind::Button, ""));
+    if c.app.doc().sheet.view == sheet::View::Cockpit {
+        let opts = option_pairs(c, &[("fork", "cmd.fork"), ("stem", "cmd.stem"), ("handlebar", "cmd.handlebar")]);
+        let group = deferred_text(c.lang, "diagram.exp.add", c.lang.t("tab.componenti")).to_owned();
+        form.push(Field::new(COCKPIT_SHORTCUTS, group, Kind::Chips(opts), "").behaviour(Behaviour::Instant));
+    }
+    false
 }
 
 fn current_settings(c: &Ctx, form: &mut Form) {
@@ -101,20 +136,28 @@ fn include_standards(c: &Ctx, form: &mut Form) {
 
 fn svg_form(c: &Ctx) -> Form {
     let mut form = Form::default();
-    let scope = drawing_scope(c, &mut form, false);
-    form.push(button(c, "download_svg", if scope == "sheet" { "sheet.downloadSvg" } else { "export.svg" }, true));
+    let dl_label = if c.sel("scope", "sheet") == "sheet" { "sheet.downloadSvg" } else { "export.svg" };
+    let available = unavailable_header(c, &mut form, "download_svg", dl_label);
+    drawing_scope(c, &mut form, false);
+    if available {
+        form.push(button(c, "download_svg", dl_label, true));
+    }
     form
 }
 
 fn dxf_form(c: &Ctx) -> Form {
     let mut form = Form { notes: vec![c.t("export.dxfHelp")], ..Form::default() };
+    let available = unavailable_header(c, &mut form, "download_dxf", "export.dxf");
     include_standards(c, &mut form);
-    form.push(button(c, "download_dxf", "export.dxf", true));
+    if available {
+        form.push(button(c, "download_dxf", "export.dxf", true));
+    }
     form
 }
 
 fn image_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    let available = unavailable_header(c, &mut form, "download_image", "export.downloadImage");
     let scope = drawing_scope(c, &mut form, true);
     form.push(choice(c, "format", "sheet.imageFormat", &[("png", "PNG"), ("jpg", "JPG"), ("bmp", "BMP")], "png"));
     if scope == "sheet" {
@@ -123,21 +166,30 @@ fn image_form(c: &Ctx) -> Form {
         let width = if scope == "viewport" { format!("{:.0}", canvas_size(c.app)[0]) } else { "1600".into() };
         form.push(number(c, "width", "export.width", &width).hint(c.t("export.sizeLimit")));
     }
-    form.push(button(c, "download_image", "export.downloadImage", true));
+    if available {
+        form.push(button(c, "download_image", "export.downloadImage", true));
+    }
     form
 }
 
 fn pdf_form(c: &Ctx) -> Form {
     let mut form = Form::default();
+    let available = unavailable_header(c, &mut form, "download_pdf", "sheet.downloadPdf");
     current_settings(c, &mut form);
     include_standards(c, &mut form);
-    form.push(button(c, "download_pdf", "sheet.downloadPdf", !export_job::busy()));
+    if available {
+        form.push(button(c, "download_pdf", "sheet.downloadPdf", !export_job::busy()));
+    }
     let pages = c.app.doc().sheet.imported().len() + 1;
     if pages > 1 {
-        form.heading(&c.lang.f("sheet.collection.other", &[("count", &pages.to_string())]));
-        form.push(button(c, "download_multi_pdf", "sheet.batchPdf", true));
+        let mut heading = Field::new("collection", c.lang.f("sheet.collection.other", &[("count", &pages.to_string())]), Kind::Heading, "");
+        if !available {
+            heading.hint = Some(deferred_text(c.lang, "diagram.exp.batch", c.lang.t("tavola.cockpitNeeds")).to_owned());
+        }
+        form.push(heading);
+        form.push(button(c, "download_multi_pdf", "sheet.batchPdf", available));
         form.push(choice(c, "archive", "sheet.batchFormat", &[("pdf", "PDF"), ("svg", "SVG")], "pdf"));
-        form.push(button(c, "download_zip", "sheet.downloadZip", true));
+        form.push(button(c, "download_zip", "sheet.downloadZip", available));
     }
     form
 }
@@ -193,7 +245,9 @@ fn component_form(c: &Ctx) -> Form {
     };
     let has_selection = c.sel.iter().any(|(key, value)| value == "true" && (key.starts_with("group:") || available(key)));
     let has_inventory = !inventory.is_empty();
-    form.push(button(c, "download_components_svg", "export.svg", has_selection));
+    if unavailable_header(c, &mut form, "download_components_svg", "export.svg") {
+        form.push(button(c, "download_components_svg", "export.svg", has_selection));
+    }
     form.push(button(c, "download_components_bom", "componentExport.bom", has_selection && has_inventory));
     if !has_selection {
         form.info("selection", &c.t("componentExport.choose"), c.t("componentExport.empty"));
@@ -374,12 +428,12 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             None => lines.push(line),
         }
     }
-    let number = |v: Option<f64>| v.map_or(Value::Null, |v| json!((v * 10.0).round() / 10.0));
-    let mut out = TUBE_COLUMNS.iter().map(|c| quote(&json!(c))).collect::<Vec<_>>().join(",");
-    out.push_str("\r\n");
-    for l in &lines {
+    let number = |v: Option<f64>| v.map_or(Value::Null, |v| Value::from((v * 10.0).round() / 10.0));
+    let mut out = String::new();
+    push_csv_header(&mut out, TUBE_COLUMNS);
+    for l in lines {
         let cut = l.developed + 2.0 * allowance_mm;
-        let fits = l.stock_length.map_or(Value::Null, |s| json!(if cut <= s + 1e-6 { "yes" } else { "no" }));
+        let fits = l.stock_length.map_or(Value::Null, |s| Value::from(if cut <= s + 1e-6 { "yes" } else { "no" }));
         // A pair is named by the plural ("Chainstays"); the quantity column counts it.
         let plural = match l.members[0].trim_end_matches("_left").trim_end_matches("_drive") {
             "chainstay" => Some("frame.chainStays"),
@@ -389,29 +443,28 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let label = match plural {
             Some(key) if l.members.len() > 1 => lang.t(key).to_string(),
             _ if l.members.len() > 1 => format!("{} ×{}", l.label, l.members.len()),
-            _ => l.label.clone(),
+            _ => l.label,
         };
         let row = [
-            json!(l.members.join("+")),
-            json!(label),
-            json!(l.members.len()),
-            json!(l.material),
-            json!(l.stock_code),
-            json!(l.stock_source),
+            Value::String(l.members.join("+")),
+            Value::String(label),
+            Value::from(l.members.len()),
+            Value::String(l.material),
+            Value::String(l.stock_code),
+            Value::String(l.stock_source),
             number(l.od),
             number(l.wall_end),
             number(l.wall_middle),
-            json!(l.butting),
+            Value::from(l.butting),
             number(Some(l.developed)),
             number(Some(allowance_mm)),
             number(Some(cut)),
             number(l.stock_length),
             fits,
-            json!(l.basis),
-            json!(l.needs.join(";")),
+            Value::String(l.basis),
+            Value::String(l.needs.join(";")),
         ];
-        out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
-        out.push_str("\r\n");
+        push_csv_row(&mut out, &row);
     }
     #[cfg(not(target_family = "wasm"))]
     filler_lines(&mut out, workshop);
@@ -653,6 +706,10 @@ pub fn preview_field(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, Strin
     if !supports_preview(cmd) || app.panel().map(|p| p.cmd) != Some(cmd) || DRAWING.get() {
         return None;
     }
+    // Unavailable views explain the specific reason once under the disabled download button.
+    if sheet::view_unavailable_reason(app).is_some() {
+        return None;
+    }
     let key = preview_key(app, cmd, sel);
     let cached = PREVIEW.with_borrow(|last| last.as_ref().filter(|(k, _)| *k == key).map(|(_, svg)| svg.clone()));
     let svg = cached.unwrap_or_else(|| {
@@ -677,8 +734,7 @@ fn preview_key(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) ->
     (doc.sheet.view.id(), doc.sheet.centerlines, doc.sheet.imported().len()).hash(&mut h);
     (app.settings.readings, &app.settings.hidden_readings, app.settings.flags.get("show_rider")).hash(&mut h);
     let options = sheet::Options::for_app(app);
-    (options.show_components, &options.builder_readings).hash(&mut h);
-    serde_json::to_string(&options).unwrap_or_default().hash(&mut h);
+    options.hash(&mut h);
     super::quote::export_profile(app, options.grid).snapshot().to_string().hash(&mut h);
     // panel_content runs before the canvas gets its size. A paper PDF is
     // independent of it: alternating between the fallback and actual size
@@ -930,6 +986,28 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
 }
 
 fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == SWITCH_TO_SIDE {
+        sheet::select_view(app, sheet::View::Side);
+        let mut target = None;
+        if let Some(form) = app.form() {
+            for (i, f) in form.fields.iter().enumerate() {
+                if !f.enabled {
+                    continue;
+                }
+                if f.key.starts_with("download_") {
+                    target = Some(i);
+                    break;
+                }
+                if target.is_none() && matches!(f.kind, Kind::Check) {
+                    target = Some(i);
+                }
+            }
+        }
+        if let Some(panel) = app.panel_mut() {
+            panel.focus = target;
+        }
+        return Ok(None);
+    }
     if key == "reset_columns" {
         if let Some(panel) = app.panel_mut() {
             panel.sel.clear();
@@ -1011,6 +1089,28 @@ fn quote(value: &Value) -> String {
     format!("\"{prefix}{}\"", value_text.replace('"', "\"\""))
 }
 
+fn push_csv_row(out: &mut String, values: &[Value]) {
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&quote(value));
+    }
+    out.push_str("\r\n");
+}
+
+fn push_csv_header(out: &mut String, columns: &[&str]) {
+    for (i, column) in columns.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        out.push_str(column);
+        out.push('"');
+    }
+    out.push_str("\r\n");
+}
+
 /// studio.js massCsv, including its optional cable and catalogue columns,
 /// spreadsheet escaping and CRLF line endings. Reused by the 3D reports.
 pub fn mass_csv(report: &Value, evidence: &[Value]) -> String {
@@ -1039,32 +1139,48 @@ pub fn mass_csv(report: &Value, evidence: &[Value]) -> String {
     let catalog: &[&str] =
         if evidence.is_empty() { &[] } else { &["catalog_field", "catalog_value", "catalog_notice", "catalog_citations_json"] };
     let columns = [BASE, cables, catalog].concat();
-    let mut output = columns.iter().map(|column| quote(&json!(column))).collect::<Vec<_>>().join(",");
-    output.push_str("\r\n");
-    let mut line = |values: Vec<Value>| {
-        output.push_str(&values.iter().map(quote).collect::<Vec<_>>().join(","));
-        output.push_str("\r\n");
-    };
+    let mut output = String::new();
+    push_csv_header(&mut output, &columns);
+    let mut values = Vec::new();
     for (kind, key) in [("inventory", "inventory"), ("orphan", "orphan_components"), ("load", "loads")] {
         for row in array(&report[key]) {
-            let mut values = vec![json!(kind)];
-            values.extend(BASE[1..9].iter().map(|key| row[*key].clone()));
-            values.extend((0..2).map(|i| row["mass_interval_g"][i].clone()));
-            values.extend((0..3).map(|i| row["center_mm"][i].clone()));
-            values.push(if row["record"].is_null() { Value::Null } else { json!(compact_json(&row["record"])) });
-            values.extend(cables.iter().map(|key| row[*key].clone()));
-            values.extend(std::iter::repeat_n(Value::Null, catalog.len()));
-            line(values);
+            values.clear();
+            values.push(Value::from(kind));
+            for &k in &BASE[1..9] {
+                values.push(row[k].clone());
+            }
+            for i in 0..2 {
+                values.push(row["mass_interval_g"][i].clone());
+            }
+            for i in 0..3 {
+                values.push(row["center_mm"][i].clone());
+            }
+            values.push(if row["record"].is_null() { Value::Null } else { Value::String(compact_json(&row["record"])) });
+            for &k in cables {
+                values.push(row[k].clone());
+            }
+            for _ in catalog {
+                values.push(Value::Null);
+            }
+            push_csv_row(&mut output, &values);
         }
     }
     for entry in evidence {
-        let row = json!({
-            "row_type": "catalog", "id": entry["component_id"], "label": entry["component_name"],
-            "status": if entry["note_only"] == true { "reference_only" } else { "active" },
-            "catalog_field": entry["field"], "catalog_value": entry["citations"][0]["printed"], "catalog_notice": entry["label"],
-            "catalog_citations_json": compact_json(&entry["citations"]),
-        });
-        line(columns.iter().map(|key| row[*key].clone()).collect());
+        values.clear();
+        for &col in &columns {
+            values.push(match col {
+                "row_type" => Value::from("catalog"),
+                "id" => entry["component_id"].clone(),
+                "label" => entry["component_name"].clone(),
+                "status" => Value::from(if entry["note_only"] == true { "reference_only" } else { "active" }),
+                "catalog_field" => entry["field"].clone(),
+                "catalog_value" => entry["citations"][0]["printed"].clone(),
+                "catalog_notice" => entry["label"].clone(),
+                "catalog_citations_json" => Value::String(compact_json(&entry["citations"])),
+                _ => Value::Null,
+            });
+        }
+        push_csv_row(&mut output, &values);
     }
     output
 }

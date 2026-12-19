@@ -13,6 +13,28 @@ use egui::{Color32, ColorImage, Context, Id, TextureHandle, TextureOptions};
 /// Largest side of a rendered preview, in pixels (keeps textures small).
 const MAX_SIDE: u32 = 4096;
 
+/// High-contrast dark-theme ink for technical drawing and sheet annotations
+/// (`data-drawing-annotations="true"`). Keeps light mode untouched and lifts
+/// dark accents so thin 1 px dimension lines and small labels comfortably clear
+/// WCAG AA 4.5:1 against the dark sheet background (`#1e2229` / `#161a1f`).
+#[inline]
+pub fn dark_annotation_ink(tokens: &Tokens) -> Color32 {
+    if !tokens.dark {
+        return tokens.accent;
+    }
+    let [r, g, b, _] = tokens.accent.to_array();
+    // Default dark Accent::Blue (#3a88ee) lifts to #78b4ff (7.42:1 on #1e2229).
+    if [r, g, b] == [58, 136, 238] {
+        return Color32::from_rgb(120, 180, 255);
+    }
+    // Lift other dark accents 35% toward white (7.68:1–9.20:1 on #1e2229).
+    Color32::from_rgb(
+        ((u16::from(r) * 65 + 8975) / 100) as u8,
+        ((u16::from(g) * 65 + 8975) / 100) as u8,
+        ((u16::from(b) * 65 + 8975) / 100) as u8,
+    )
+}
+
 /// Recolour shared renderer SVG at the application boundary without changing
 /// its geometry, metadata, or the Studio/vector encoder contracts.
 pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> Result<String, String> {
@@ -21,6 +43,7 @@ pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> 
     if paper {
         drawing.bg = theme::PAPER;
     }
+    let annotation_ink = if tokens.dark && !paper { dark_annotation_ink(tokens) } else { tokens.accent };
     let mut edits = Vec::new();
     for node in xml.descendants().filter(|node| node.is_element()) {
         if node.ancestors().skip(1).any(|ancestor| ancestor.has_attribute("data-artwork")) {
@@ -40,6 +63,14 @@ pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> 
                 edits.push((values.range_value(), format!("0 0 0 0 {r} 0 0 0 0 {g} 0 0 0 0 {b} 0 0 0 1 0")));
             }
         }
+        let (ann_color, ann_halo) = match node.attribute("data-drawing-annotations") {
+            Some(v) => (Some(if v == "true" { annotation_ink } else { tokens.accent }), false),
+            None if node.has_tag_name("text") => match node.ancestors().find_map(|p| p.attribute("data-drawing-annotations")) {
+                Some(v) => (Some(if v == "true" { annotation_ink } else { tokens.accent }), true),
+                None => (None, false),
+            },
+            None => (None, false),
+        };
         for attr in node.attributes().filter(|attr| matches!(attr.name(), "fill" | "stroke" | "stop-color" | "flood-color")) {
             if authored == Some(attr.name()) {
                 continue;
@@ -53,18 +84,14 @@ pub fn themed_svg(svg: &str, tokens: &Tokens, paper: bool, appearance: bool) -> 
                 Some("mode-set") => theme::Tokens::new(tokens.dark, theme::Accent::Blue).accent,
                 Some("mode-calculated") => tokens.success,
                 Some("mode-fixed") => drawing.dimension,
-                _ if node.has_attribute("data-drawing-annotations") => tokens.accent,
-                _ if node.has_tag_name("text") && node.ancestors().any(|parent| parent.has_attribute("data-drawing-annotations")) => {
-                    if attr.name() == "fill" {
-                        tokens.accent
-                    } else {
-                        drawing.bg
-                    }
-                }
-                _ => match attr.value() {
-                    "white" => drawing.bg,
-                    "black" => drawing.frame,
-                    _ => tokens.svg_ink(rgb, &drawing),
+                _ => match ann_color {
+                    Some(_) if ann_halo && attr.name() != "fill" => drawing.bg,
+                    Some(c) => c,
+                    None => match attr.value() {
+                        "white" => drawing.bg,
+                        "black" => drawing.frame,
+                        _ => tokens.svg_ink(rgb, &drawing),
+                    },
                 },
             };
             edits.push((attr.range_value(), theme::hex(ink)));
@@ -223,9 +250,10 @@ mod tests {
                     let outline = xml.descendants().find(|n| n.has_attribute("data-tube-outline")).unwrap();
                     assert_eq!(outline.attribute("stroke"), Some(theme::hex(t.drawing.frame).as_str()));
                     assert_eq!(outline.attribute("d"), Some("M1 1L4 4"));
+                    let expected_annotation = if paper { t.accent } else { dark_annotation_ink(&t) };
                     assert_eq!(
                         xml.descendants().find(|n| n.has_tag_name("text")).unwrap().attribute("fill"),
-                        Some(theme::hex(t.accent).as_str())
+                        Some(theme::hex(expected_annotation).as_str())
                     );
                 };
                 check(false);
