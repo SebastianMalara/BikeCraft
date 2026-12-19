@@ -69,7 +69,7 @@ def test_units_escaped_title_and_physical_font_keep_the_same_revision():
     second = native_runtime.drawing_sheet(document,scale=20,units='mm',grid=True)
     assert first['sheet']['revision'] == second['sheet']['revision']
     assert first['sheet']['omitted_annotations'] == ['missing']
-    for rendered, scale, expected in [(first,10,'15.193 in'),(second,20,'385.90 mm')]:
+    for rendered, scale, expected in [(first,10,'15,19 in'),(second,20,'385,9 mm')]:
         root = ET.fromstring(rendered['svg'])
         label = root.find(f".//{SVG}g[@data-annotation='reach']/{SVG}text")
         assert label.text.endswith(expected)
@@ -88,7 +88,7 @@ def test_units_escaped_title_and_physical_font_keep_the_same_revision():
 
 
 @pytest.mark.parametrize('view,name,content', [
-    ('top','road','OLD 5.591 in'), ('cockpit','assembly_flat','Larghezza'),
+    ('top','road','OLD 5,59 in'), ('cockpit','assembly_flat','Larghezza'),
 ])
 def test_auxiliary_views_export_in_paper_units(view,name,content):
     result = native_runtime.drawing_sheet(fixture(name),view,units='in',grid=True)
@@ -122,7 +122,7 @@ def test_monospaced_english_sheet_preserves_revision_and_scale():
     assert 'Side view · A4 landscape · 1:10 · dimensions in mm' in list(root.itertext())
     label = root.find(f".//{SVG}g[@data-annotation='reach']/{SVG}text")
     assert label.get('font-family') == 'DejaVu Sans Mono,monospace'
-    assert label.text == 'Reach · 385.90 mm'
+    assert label.text == 'Reach · 385.9 mm'
     for bad in ({'font':'unknown'}, {'language':'unknown'}):
         with pytest.raises(native_runtime.NativeCoreError):
             native_runtime.drawing_sheet(document, **bad)

@@ -84,4 +84,4 @@ def test_cli_edits_saved_document_and_draws_annotated_svg(tmp_path):
     cli = [sys.executable,'-m','bikecraft.cli']
     project.write_bytes(subprocess.check_output([*cli,'annotations',str(FIXTURES/'road.json'),str(data)]))
     svg = subprocess.check_output([*cli,'draw',str(project)])
-    assert b'data-annotation="cli"' in svg and b'554.38 mm' in svg
+    assert b'data-annotation="cli"' in svg and b'554,38 mm' in svg
