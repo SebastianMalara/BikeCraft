@@ -34,6 +34,9 @@ fn is_check_cmd(cmd: &str) -> bool {
 
 pub(crate) fn diagram_open_key(id: &str) -> &'static str {
     match id {
+        "guide_fit" | "assisted_fit" => "diagram_open_fit",
+        "guide_fixture" | "guide_cut" | "cut_list" | "tube_stock" => "diagram_open_workshop",
+        "guide_photo" | "vs_photo" => "diagram_open_photo",
         "rear" => "diagram_open_rear",
         "fork" => "diagram_open_fork",
         "headset" => "diagram_open_headset",
@@ -118,7 +121,11 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
         if is_check_cmd(p.cmd)
             || matches!(
                 p.cmd,
-                "rear_triangle"
+                "assisted_fit"
+                    | "cut_list"
+                    | "tube_stock"
+                    | "vs_photo"
+                    | "rear_triangle"
                     | "from_catalog"
                     | "special"
                     | "routing"
@@ -956,7 +963,7 @@ struct FormDiagram {
 }
 
 /// Current value of `key` in `draft` (before Apply) or its committed field value.
-fn draft_value<'a>(form: &'a crate::forms::Form, draft: &'a [String], key: &str) -> Option<&'a str> {
+pub(crate) fn draft_value<'a>(form: &'a crate::forms::Form, draft: &'a [String], key: &str) -> Option<&'a str> {
     let i = form.fields.iter().position(|f| f.key == key)?;
     if draft.len() == form.fields.len() {
         Some(draft[i].as_str())
@@ -1060,53 +1067,12 @@ fn form_diagram(
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
     let accessory = id.starts_with("acc_");
-    let tubes_sc2 = matches!(id, "miter_joint" | "miter_joint-wrap" | "cable_overview" | "boss_access" | "cable_steering");
-    let mut state_text = if accessory {
-        diagram::accessory_state(app.lang(), form, &draft)
-    } else if tubes_sc2 {
-        diagram::tubes_state(app, id, form, &draft)
-    } else if id.starts_with("slider_") {
-        form.field("slide.state").map(|f| f.value.clone()).unwrap_or_default()
-    } else if id.starts_with("cable_guide") {
-        let tube = draft_value(form, &draft, "g.tube").unwrap_or("down_tube");
-        let mode = if id == "cable_guide-placed" {
-            "placed"
-        } else if draft_value(form, &draft, "g.reference") == Some("end") {
-            "end"
-        } else {
-            "start"
-        };
-        format!("{tube}:{mode}")
-    } else if id == "wheels" && form.field("rim_bsd_mm").is_none() {
-        "tyre_only".into()
-    } else if id == "posture" {
-        let pitch = if draft_value(form, &draft, "vary_pitch") == Some("true") { "vary" } else { "fixed" };
-        let gap = crate::forms::ciclista::posture_gap_contact(app).state_key();
-        format!("{pitch}:{gap}")
-    } else if id.starts_with("shoes-") {
-        let side = app.panel().and_then(|p| p.sel.get("side")).map(String::as_str).unwrap_or("left");
-        let reference = draft_value(form, &draft, "fore_aft_reference").unwrap_or("toe");
-        format!("{side}:{reference}")
-    } else if id == "derailleur_front" {
-        let family = draft_value(form, &draft, "family").unwrap_or("none");
-        let cage = if draft_value(form, &draft, "show_cage") == Some("false") { "off" } else { "on" };
-        let swing = draft_value(form, &draft, "swing").unwrap_or("radial_and_lateral");
-        let rings = if app.doc().drawing.scene["drivetrain"]["parameters"]["chainrings"].as_array().is_some_and(|a| a.len() >= 2) {
-            "multi"
-        } else {
-            "single"
-        };
-        format!("{family}:{cage}:{swing}:{rings}")
-    } else if id == "derailleur_rear" {
-        draft_value(form, &draft, "family").unwrap_or("none").to_owned()
-    } else {
-        String::new()
-    };
+    let guide = id.starts_with("guide_");
     let check = id.starts_with("check_");
     let drivetrain = check
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let open_key = diagram_open_key(id);
-    if drivetrain && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
+    if (drivetrain || guide) && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
             app.settings.flags.insert(open_key.into(), true);
             ui.ctx().request_repaint();
@@ -1117,6 +1083,7 @@ fn form_diagram(
         let s = diagram::show_check(app, ui, form, &draft, opened, body_h, chips);
         return Some(FormDiagram { datum: s.datum, focused_datum: s.focused_datum, clicked: s.clicked });
     }
+    let mut state_text = diagram::drawing_state(app, id, form, &draft);
     let grouped = start != 0;
     let driving = id == "solve_modes";
     struct ProfileSlot {
@@ -1406,10 +1373,10 @@ fn form_diagram(
             } else {
                 !grouped || f.enabled
             };
-            if let Some(existing) =
-                slots.iter_mut().find(|s| (beam || id == "boss_access") && s.letter == letter && (s.key == key || id == "beam-rear"))
-            {
-                if is_focused || is_hovered {
+            if let Some(existing) = slots.iter_mut().find(|s| {
+                s.letter == letter && (id == "guide_photo" || (beam || id == "boss_access") && (s.key == key || id == "beam-rear"))
+            }) {
+                if id != "guide_photo" && (is_focused || is_hovered) {
                     existing.key = key;
                     existing.name = &f.label;
                 }
@@ -1418,9 +1385,11 @@ fn form_diagram(
                 existing.enabled |= enabled;
             } else {
                 indices.push(Some(start + i));
+                // Each point starts with its localized heading immediately before X.
+                let name = if id == "guide_photo" && i > 0 { &form.fields[start + i - 1].label } else { &f.label };
                 slots.push(Slot {
                     letter,
-                    name: &f.label,
+                    name,
                     key,
                     field,
                     framed: !grouped && crate::engine::REFERENCE_FIELDS.contains(&f.key.as_str()),
@@ -1440,6 +1409,7 @@ fn form_diagram(
     };
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
+        _ if guide => (0.59, 160.0, 130.0),
         _ if accessory => (0.66, 190.0, 153.0),
         _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
@@ -1489,6 +1459,7 @@ fn form_diagram(
     };
     let at = ui.cursor().top();
     let phone_floor = match id {
+        _ if guide => 130.0,
         "stem" => 104.0,
         "wheels" if state_text == "tyre_only" => 104.0,
         "wheels" => 168.0,
@@ -2087,12 +2058,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             ui.label(egui::RichText::new(lang.t("diagram.tube_profile.pending_reference")).size(size::FONT_SMALL).color(t.text));
         }
         for (index, caption) in drawing.into_iter().flat_map(|d| d.datum.into_iter().chain(d.focused_datum)) {
-            let matches =
-                if form.diagram.is_some_and(|id| id.starts_with("beam") || matches!(id, "check_steering-mounted" | "check_inspection")) {
-                    row_letter.is_some() && row_letter == effective_field_letter(form, &[], index, &form.fields[index])
-                } else {
-                    index == i
-                };
+            let matches = if form
+                .diagram
+                .is_some_and(|id| id.starts_with("beam") || matches!(id, "guide_photo" | "check_steering-mounted" | "check_inspection"))
+            {
+                row_letter.is_some() && row_letter == effective_field_letter(form, &[], index, &form.fields[index])
+            } else {
+                index == i
+            };
             if matches && ui.ctx().has_accesskit_node(input_id) && ui.ctx().has_accesskit_node(caption) {
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
             }

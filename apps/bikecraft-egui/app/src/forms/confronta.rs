@@ -380,6 +380,7 @@ fn typed(c: &Ctx, key: &str, default: &str) -> String {
 #[inline(never)]
 pub(super) fn photo(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Form::default() };
+    f.diagram = Some("guide_photo");
     f.notes.push(c.t("comparison.photoHelp"));
     f.push(button(c, OPEN_PHOTO, "quote.photoFile", true));
     let loaded =
@@ -399,6 +400,7 @@ pub(super) fn photo(c: &Ctx) -> Form {
     f.push(button(c, "calibrate", "comparison.applyCalibration", result(c.app, false).is_ok()));
     for (point, default) in POINTS {
         let p = point.to_lowercase();
+        let letter = if point == "A" { 'A' } else { 'B' };
         f.heading(&c.lang.f("comparison.point", &[("point", point)]));
         let px = |axis: &str, max: u32| {
             let key = format!("{p}{axis}");
@@ -408,6 +410,7 @@ pub(super) fn photo(c: &Ctx) -> Form {
                 Kind::Number { unit: Unit::Plain, min: None, max: None },
                 typed(c, &key, ""),
             )
+            .letter(letter)
             .hint(format!("0–{max}"))
         };
         f.push(px("x", width));
@@ -420,17 +423,21 @@ pub(super) fn photo(c: &Ctx) -> Form {
                 Kind::Choice(anchor_options(c, true)),
                 target.clone(),
             )
+            .letter(letter)
             .behaviour(Behaviour::Instant),
         );
         if target == "manual" {
             for axis in ["x", "z"] {
                 let key = format!("{p}m{axis}");
-                f.push(Field::new(
-                    &key,
-                    format!("{point} · {} (mm)", axis.to_uppercase()),
-                    Kind::Number { unit: Unit::Mm, min: None, max: None },
-                    typed(c, &key, ""),
-                ));
+                f.push(
+                    Field::new(
+                        &key,
+                        format!("{point} · {} (mm)", axis.to_uppercase()),
+                        Kind::Number { unit: Unit::Mm, min: None, max: None },
+                        typed(c, &key, ""),
+                    )
+                    .letter(letter),
+                );
             }
         }
     }

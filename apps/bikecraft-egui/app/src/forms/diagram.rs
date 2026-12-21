@@ -264,9 +264,9 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
 
 /// Keep the draft-to-drawing formatting with the rest of the deferred artwork.
 #[inline(never)]
-pub(crate) fn accessory_state(lang: Lang, form: &Form, draft: &[String]) -> String {
-    if deferred::status_for(lang) == Status::Ready {
-        panel_diagram::accessories::draft_state(form, draft)
+pub(crate) fn drawing_state(app: &BikeCraftApp, id: &str, form: &Form, draft: &[String]) -> String {
+    if deferred::status_for(app.lang()) == Status::Ready {
+        panel_diagram::draft_state(app, id, form, draft)
     } else {
         String::new()
     }
@@ -419,16 +419,6 @@ pub(crate) fn tube_preview(app: &BikeCraftApp, ctx: &egui::Context) -> Option<([
         panel_diagram::add_tube::preview(app, ctx)
     } else {
         None
-    }
-}
-
-/// Keep SC2-6/SC2-7 state assembly inside the deferred bundle.
-#[inline(never)]
-pub(crate) fn tubes_state(app: &BikeCraftApp, id: &str, form: &Form, draft: &[String]) -> String {
-    if deferred::status_for(app.lang()) == Status::Ready {
-        panel_diagram::tubes::draft_state(app, id, form, draft)
-    } else {
-        String::new()
     }
 }
 

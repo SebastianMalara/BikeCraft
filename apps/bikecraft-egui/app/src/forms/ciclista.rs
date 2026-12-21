@@ -1008,6 +1008,8 @@ fn fit(ctx: &Ctx) -> Form {
     used.extend(sources);
     let last = setting(ctx, &format!("fit_{mode}"));
     let inputs_match = last["params"]["scheme"] == *scheme;
+    form.diagram = Some("guide_fit");
+    let mut letters = 'A'..='E';
     for input in inputs {
         let Some(id) = input["id"].as_str().filter(|id| used.contains(id)) else {
             continue;
@@ -1019,6 +1021,9 @@ fn fit(ctx: &Ctx) -> Form {
             last["params"]["measurements"][id].as_f64().filter(|_| inputs_match),
         );
         field.label = input_label(id);
+        if mode != "custom" {
+            field.letter = letters.next();
+        }
         if let Some(from) = input["estimate"]["from"].as_str() {
             field.hint = Some(ctx.lang.f("fit.estimateHelp", &[("label", &input_label(from))]));
         }
