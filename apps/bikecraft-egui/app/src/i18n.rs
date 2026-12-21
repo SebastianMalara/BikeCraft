@@ -120,6 +120,7 @@ shell_files!(
     "shell-diagram-tubes-sc2.json",
     "shell-diagram-esporta-sheet.json",
     "shell-diagram-fit.json",
+    "shell-diagram-parts.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -523,12 +524,14 @@ mod tests {
         };
         let it = parts_file(Lang::It);
         assert!(
-            it.len() > 100 && it.keys().all(|k| k.starts_with("mine.") || k.starts_with("diagram.") || k.starts_with("slide.")),
+            it.len() > 100
+                && it.keys().all(|k| ["mine.", "diagram.", "slide.", "parts.review."].iter().any(|prefix| k.starts_with(prefix))),
             "{} My parts keys",
             it.len()
         );
         assert!(it.contains_key("slide.fit") && it.contains_key("diagram.slider_fit.slider_position_mm"));
         assert!(it.contains_key("diagram.primary.svg"), "the panel diagrams are in the same file");
+        assert!(it.contains_key("parts.review.assumedWheels"), "Parts review assumptions load with the Parts module");
         #[derive(Deserialize)]
         struct LangFile {
             shell: HashMap<String, String>,

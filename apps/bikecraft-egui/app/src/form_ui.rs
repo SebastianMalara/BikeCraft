@@ -521,18 +521,49 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             return;
         };
         let pinned_top = child.cursor().top();
-        if app.panel().is_some_and(|p| p.cmd == "power_unit") {
-            child.label(egui::RichText::new(lang.t("study.powerClearance")).size(size::FONT_SMALL).color(t.text));
-        }
-        pinned_schematic(app, &mut child, form);
-        let drawing = form_diagram(app, &mut child, form, opened, body.height(), layout.is_some_and(|l| l.forced_sheet));
-        let pinned_height = child.cursor().top() - pinned_top;
-        let had_focus = app.panel().and_then(|p| p.focus);
-        let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
-            form_panel(app, ui, form, rect.width() >= 460.0, drawing);
-        });
-        if let Some(index) = drawing.and_then(|d| d.clicked) {
-            focus_next_frame(app, &child, index);
+        let parts = app.panel().is_some_and(|p| p.cmd == "from_catalog");
+        let active = form.field("view").map_or("catalog", |f| f.value.as_str());
+        let next = if parts {
+            crate::forms::componenti::parts_tabs::show(&mut child, lang, opened, active, !crate::forms::componenti::deferred::parked(app))
+        } else {
+            None
+        };
+        let draw = |app: &mut BikeCraftApp, child: &mut Ui| {
+            if app.panel().is_some_and(|p| p.cmd == "power_unit") {
+                child.label(egui::RichText::new(lang.t("study.powerClearance")).size(size::FONT_SMALL).color(t.text));
+            }
+            pinned_schematic(app, child, form);
+            let sheet = layout.is_some_and(|l| l.forced_sheet);
+            let scroll_diagram =
+                parts && sheet && (form.diagram == Some("parts_alignment") || form.fields.iter().any(|f| f.key.starts_with("part:")));
+            let drawing = if scroll_diagram { None } else { form_diagram(app, child, form, opened, body.height(), sheet) };
+            let pinned_height = child.cursor().top() - pinned_top;
+            let had_focus = app.panel().and_then(|p| p.focus);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+            let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
+            let out = scroll.show(child, |ui| {
+                let drawing = if scroll_diagram { form_diagram(app, ui, form, opened, body.height(), sheet) } else { drawing };
+                form_panel(app, ui, form, rect.width() >= 460.0, drawing);
+                drawing.and_then(|d| d.clicked)
+            });
+            if let Some(index) = out.inner {
+                focus_next_frame(app, child, index);
+            }
+            (pinned_height + out.content_size.y, had_focus)
+        };
+        let (content_height, had_focus) = if parts {
+            use crate::forms::componenti::parts_tabs;
+            child
+                .scope_builder(egui::UiBuilder::new().scope_id(parts_tabs::content_id(opened)), |ui| {
+                    parts_tabs::content(ui, opened, active);
+                    draw(app, ui)
+                })
+                .inner
+        } else {
+            draw(app, &mut child)
+        };
+        if let Some(next) = next {
+            app.form_select("view", next.into());
         }
         // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
         // would take, or it would settle short of it and the drawing could not open again.
@@ -540,7 +571,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         remember_height(
             app,
             ui.ctx(),
-            (body.top() - rect.top()) + pinned_height + out.content_size.y + extra + (rect.bottom() - body.bottom()),
+            (body.top() - rect.top()) + content_height + extra + (rect.bottom() - body.bottom()),
             had_focus,
         );
         if !modal {
@@ -768,6 +799,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         aspect: 0.55,
         min_height: None,
         chips: false,
+        badges_below: false,
         room,
         frame: app.reference_frame,
         context: None,
@@ -955,7 +987,9 @@ fn active_measurement_group(
         })
         .unwrap_or(first);
     let first_view = diagram(first)?;
-    let group = if first_view.starts_with("acc_") && (!sheet || app.settings.flags.get(diagram_open_key(first_view)) == Some(&true)) {
+    let part = fields.iter().any(|f| f.key.starts_with("part:"));
+    let group = if part || first_view.starts_with("acc_") && (!sheet || app.settings.flags.get(diagram_open_key(first_view)) == Some(&true))
+    {
         diagram::select_accessory_view(ui, app.lang(), opened, fields, group)
     } else {
         group
@@ -1089,7 +1123,8 @@ fn form_diagram(
     let check = id.starts_with("check_");
     let drivetrain = check
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
-    let open_key = diagram_open_key(id);
+    let part_rows = form.fields.get(start).is_some_and(|f| f.key.starts_with("part:"));
+    let open_key = if part_rows || id == "parts_alignment" { "diagram_open_parts" } else { diagram_open_key(id) };
     if (drivetrain || guide) && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
             app.settings.flags.insert(open_key.into(), true);
@@ -1392,12 +1427,18 @@ fn form_diagram(
             } else {
                 !grouped || f.enabled
             };
-            if let Some(existing) = slots.iter_mut().find(|s| {
-                s.letter == letter && (id == "guide_photo" || (beam || id == "boss_access") && (s.key == key || id == "beam-rear"))
+            if let Some(slot) = slots.iter().position(|s| {
+                s.letter == letter
+                    && (id == "guide_photo" || (beam || part_rows || id == "boss_access") && (s.key == key || id == "beam-rear"))
             }) {
-                if id != "guide_photo" && (is_focused || is_hovered) {
+                let existing = &mut slots[slot];
+                if id != "guide_photo" && (is_focused || !part_rows && is_hovered) {
                     existing.key = key;
                     existing.name = &f.label;
+                    if part_rows {
+                        existing.field = field;
+                        indices[slot] = Some(start + i);
+                    }
                 }
                 existing.focused |= is_focused;
                 existing.hovered |= is_hovered;
@@ -1426,12 +1467,19 @@ fn form_diagram(
             (indices, slots)
         }
     };
+    if id == "wheels" && part_rows {
+        state_text = if slots.iter().all(|slot| matches!(slot.key, "tire_bsd_mm" | "tire_height_mm" | "tire_width_mm")) {
+            "tyre_only".into()
+        } else {
+            String::new()
+        };
+    }
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
         _ if guide => (0.59, 160.0, 130.0),
         _ if accessory => (0.66, 190.0, 153.0),
         _ if study => (0.66, 210.0, 130.0),
-        _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
+        _ if grouped && !part_rows => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
         "stem" => (0.65, 184.0, 136.0),
@@ -1473,6 +1521,7 @@ fn form_diagram(
         _ => (1.05, 260.0, 190.0),
     };
     let height = match (grouped && !study, chips) {
+        (true, true) if part_rows => max_height,
         (true, true) => (body_h - 170.0).clamp(48.0, DIAGRAM_HEIGHT),
         (true, false) | (false, true) => max_height,
         (false, false) => (body_h - 138.0).clamp(72.0, max_height),
@@ -1544,9 +1593,16 @@ fn form_diagram(
             }
         }),
         chips: chips && !study,
+        badges_below: part_rows,
         room: if chips && !study { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
         frame: app.reference_frame,
-        context: if grouped && !accessory {
+        context: if grouped && id == "wheels" {
+            match form.fields[start - 1].value.as_str() {
+                "front" => Some(app.lang().t("componenti.front")),
+                "rear" => Some(app.lang().t("componenti.rear")),
+                _ => None,
+            }
+        } else if grouped && !accessory {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
         } else if id == "wheels" {
             form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
@@ -1692,7 +1748,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
         }
-        if i < skip_to {
+        if i < skip_to || f.key == "view" && app.panel().is_some_and(|p| p.cmd == "from_catalog") {
             continue;
         }
         if f.key == assisted::FIRST && app.panel().is_some_and(|p| p.cmd == "rider_profile") {
@@ -1723,8 +1779,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             visible_study_row = Some(i);
         }
         let letter = row_letter.filter(|_| lettered).map(|l| l.to_string());
-        let result_letter =
-            letter.as_deref().filter(|_| (accessory || form.diagram.is_some()) && (matches!(f.kind, Kind::Info) || !f.enabled && !driving));
+        let result_letter = letter.as_deref().filter(|_| {
+            (accessory || form.diagram.is_some() || f.key.starts_with("part:")) && (matches!(f.kind, Kind::Info) || !f.enabled && !driving)
+        });
         let mut input_id = id;
         let mut input_rect = None;
         ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {

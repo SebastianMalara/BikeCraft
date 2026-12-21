@@ -17,9 +17,15 @@ pub(in crate::forms) fn select_view(ui: &mut Ui, lang: Lang, opened: u64, fields
     if groups.clone().count() < 2 {
         return selected;
     }
-    let label = |index, id| {
-        let title = text(lang, id, "view");
-        if id == "acc_vertex" {
+    let label = |index: usize, id: &str| {
+        let title = match (id, fields[index].value.as_str()) {
+            ("wheels", "front") => lang.t("drawingLayers.part.front-wheel"),
+            ("wheels", "rear") => lang.t("drawingLayers.part.rear-wheel"),
+            _ => text(lang, id, "view"),
+        };
+        if !fields[index].label.is_empty() {
+            Cow::Owned(format!("{} · {title}", fields[index].label))
+        } else if id == "acc_vertex" {
             let vertex = fields[..index].iter().filter(|f| matches!(f.kind, Kind::PanelDiagram("acc_vertex"))).count() + 1;
             Cow::Owned(format!("{title} {vertex}"))
         } else {

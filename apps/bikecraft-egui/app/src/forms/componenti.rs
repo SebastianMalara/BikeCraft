@@ -16,8 +16,10 @@ macro_rules! panel {
 use super::{no_action, no_instant};
 
 pub mod deferred;
+mod lazy_parts_shapes;
 pub mod my_parts;
 mod my_parts_slider;
+pub(crate) mod parts_tabs;
 
 pub const PANELS: &[Panel] = &[
     panel!("fork", fork, apply_mounted, no_instant, mount),
@@ -34,7 +36,6 @@ pub const PANELS: &[Panel] = &[
     panel!("rack", rack, apply_accessory, no_instant, accessory_action),
     panel!("bags", bags, apply_accessory, no_instant, accessory_action),
     panel!("from_catalog", catalog, unchanged, catalog_instant, catalog_action),
-    panel!("parts_library", library, apply_library, no_instant, library_action),
 ];
 
 #[inline(never)]
@@ -1875,14 +1876,17 @@ fn catalog_matches(doc: &Value, slot: &str, snapshot: &Value) -> bool {
 
 fn catalog(c: &Ctx) -> Form {
     let mut form = Form { window: true, ..Form::default() };
-    // Parts (#311): the catalog, or the user's own parts.
     let view = c.sel("view", "catalog");
-    let views = vec![("catalog".into(), c.t("parts.view.catalog")), ("mine".into(), c.t("parts.view.mine"))];
-    form.push(Field::new("view", "", Kind::Chips(views), &view).behaviour(Behaviour::Selector));
-    if view == "mine" {
-        deferred::build(c, &mut form);
-        return form;
+    form.push(Field::new("view", "", Kind::Hidden, &view));
+    match view.as_str() {
+        "mine" => deferred::build(c, &mut form),
+        "shapes" => deferred::shapes(c, &mut form),
+        _ => return catalog_view(c, form),
     }
+    form
+}
+
+fn catalog_view(c: &Ctx, mut form: Form) -> Form {
     if !supported(c, &mut form) {
         return form;
     }
@@ -1921,7 +1925,8 @@ fn catalog(c: &Ctx) -> Form {
             .map(|(i, row)| (i.to_string(), format!("{} · {}", string(row, "model"), string(row, "variant")))),
     );
     let pick = selector(c, "catalog_part", "catalogPreset.variant", options, "");
-    let selected = pick.value.parse::<usize>().ok().and_then(|i| rows.get(i));
+    let selected =
+        pick.value.parse::<usize>().ok().and_then(|i| rows.get(i)).filter(|r| catalog_match(&selected_slot, r) && r["brand"] == vendor);
     form.push(pick);
     if !allowed {
         form.notes.push(c.t("catalogPreset.mountFirst"));
@@ -1938,67 +1943,10 @@ fn catalog(c: &Ctx) -> Form {
             }
         }
         if let Some(snapshot) = selected.or(bound.as_ref()) {
-            preset_table(c, &mut form, "catalog_details", &snapshot["parameters"]);
-            let mut rows: Vec<_> = snapshot["other"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .map(|(label, value)| {
-                    (c.t(label), if value.is_null() { c.t("catalogPreset.unpublished") } else { display_value(c, "", value) })
-                })
-                .map(|(key, value)| vec![key, value])
-                .collect();
-            for key in ["upper_shis", "lower_shis", "rotor_mount"] {
-                if let Some(value) = snapshot["interfaces"].get(key) {
-                    let lab = if key == "rotor_mount" { "vendor.rotorMount".into() } else { format!("vendor.field.{key}") };
-                    rows.push(vec![c.t(&lab), display_value(c, "", value)]);
-                }
-            }
-            table(c, &mut form, "catalog_facts", "catalogPreset.note", &["catalogPreset.component", "componenti.value"], rows);
-            let sources = snapshot["sources"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|source| vec![string(source, "title").into(), string(source, "url").into()])
-                .collect();
-            table(c, &mut form, "sources", "componenti.sources", &["componenti.sources", "componenti.reference"], sources);
+            deferred::catalog_details(c, &mut form, snapshot);
         }
     }
     form
-}
-
-fn display_value(c: &Ctx, key: &str, val: &Value) -> String {
-    if let Some(string) = val.as_str() {
-        return string.into();
-    }
-    if val.is_null() {
-        return "—".into();
-    }
-    if key.ends_with("_mm") {
-        return c.mm(val.as_f64());
-    }
-    if let Some(value) = val.as_bool() {
-        return c.t(if value { "componenti.yes" } else { "componenti.no" });
-    }
-    val.to_string()
-}
-
-fn label_field(c: &Ctx, key: &str) -> String {
-    let key = key.rsplit('/').find(|s| s.parse::<usize>().is_err()).unwrap_or(key);
-    for prefix in ["library.field", "geometry.field", "front", "seat", "wheel"] {
-        let message = format!("{prefix}.{key}");
-        let translated = c.t(&message);
-        if translated != message {
-            return translated;
-        }
-    }
-    key.trim_end_matches("_mm").trim_end_matches("_deg").replace('_', " ")
-}
-
-fn preset_table(c: &Ctx, form: &mut Form, key: &str, params: &Value) {
-    let rows =
-        params.as_object().into_iter().flatten().map(|(key, value)| vec![label_field(c, key), display_value(c, key, value)]).collect();
-    table(c, form, key, "library.parameters", &["componenti.dimension", "componenti.value"], rows);
 }
 
 fn mean_chainline(rows: &[Value]) -> f64 {
@@ -2090,12 +2038,41 @@ fn catalog_gear_rows(app: &BikeCraftApp, slot: &str, snapshot: &Value) -> Result
     Ok(Some(rows))
 }
 
-/// The choices of the My parts view; the catalog view has none.
+pub(crate) fn in_saved_shapes(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| p.cmd == "from_catalog" && p.sel.get("view").is_some_and(|v| v == "shapes"))
+}
+
 fn catalog_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
+    if key == "view" {
+        if in_saved_shapes(app) {
+            remember_shape_input(app);
+        }
+        if app.panel().is_none_or(|p| p.sel.get("view").is_none_or(|view| view != "mine")) {
+            if let Some(p) = app.panel_mut() {
+                p.sel.insert(key.into(), value.into());
+            }
+            return Ok(None);
+        }
+    }
     deferred::instant_choice(app, key, value)
 }
 
+// Keys are exclusive to the shapes tab. Keep the entered text even when the
+// active form's draft is rebuilt to show a different tab.
+pub(crate) fn remember_shape_input(app: &mut BikeCraftApp) {
+    if let Some(p) = app.panel_mut() {
+        for (key, text) in p.draft_keys.iter().zip(&p.draft) {
+            if matches!(key.as_str(), "roll_deg" | "offset_mm" | "facing" | "library_json" | "name" | "id" | "revision") {
+                p.sel.insert(key.clone(), text.clone());
+            }
+        }
+    }
+}
+
 fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if action.starts_with("library_") && in_saved_shapes(app) {
+        return deferred::shapes_action(app, action);
+    }
     if action.starts_with("slide.") {
         return deferred::slide_action(app, action);
     }
@@ -2137,446 +2114,6 @@ fn catalog_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
         payload["gear_rows"] = json!(rows);
     }
     app.engine.operation("component.catalog_apply", payload).map(Some)
-}
-
-fn personal_library(app: &BikeCraftApp) -> Result<Value, String> {
-    let Some(text) = load_library_text().map_err(|detail| storage_error(app, &detail))? else {
-        return Ok(json!({"library_version":1,"presets":[]}));
-    };
-    serde_json::from_str(&text).map_err(|e| storage_error(app, &e.to_string()))
-}
-
-fn storage_error(app: &BikeCraftApp, detail: &str) -> String {
-    app.lang().f("componenti.storageError", &[("detail", detail)])
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn library_path() -> std::path::PathBuf {
-    let dir = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| {
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(std::env::temp_dir);
-        if cfg!(target_os = "macos") {
-            home.join("Library/Application Support")
-        } else if cfg!(target_os = "windows") {
-            std::env::var_os("APPDATA").map_or_else(|| home.join("AppData/Roaming"), std::path::PathBuf::from)
-        } else {
-            home.join(".local/share")
-        }
-    });
-    dir.join("BikeCraft/component-library.json")
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn load_library_text() -> Result<Option<String>, String> {
-    match std::fs::read_to_string(library_path()) {
-        Ok(value) => Ok(Some(value)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn update_library(app: &BikeCraftApp, additions: &[Value]) -> Result<(), String> {
-    use std::io::Write;
-    let path = library_path();
-    let dir = path.parent().expect("library directory");
-    let io = |error: std::io::Error| storage_error(app, &error.to_string());
-    std::fs::create_dir_all(dir).map_err(io)?;
-    let guard = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(dir.join("component-library.lock"))
-        .map_err(io)?;
-    guard.lock().map_err(io)?;
-    let text = merge_library(app, additions)?;
-    let staged = dir.join(format!("component-library.{}.tmp", std::process::id()));
-    let result = (|| {
-        let mut file = std::fs::File::create(&staged)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&staged, &path)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(staged);
-    }
-    result.map_err(io)
-}
-
-#[cfg(target_family = "wasm")]
-fn library_storage() -> Result<web_sys::Storage, String> {
-    web_sys::window().ok_or("window")?.local_storage().map_err(|error| format!("{error:?}"))?.ok_or_else(|| "localStorage".into())
-}
-
-#[cfg(target_family = "wasm")]
-const LIBRARY_KEY: &str = "bikecraft:component-library:v1";
-
-#[cfg(target_family = "wasm")]
-fn load_library_text() -> Result<Option<String>, String> {
-    library_storage()?.get_item(LIBRARY_KEY).map_err(|error| format!("{error:?}"))
-}
-
-#[cfg(target_family = "wasm")]
-fn update_library(app: &BikeCraftApp, additions: &[Value]) -> Result<(), String> {
-    let text = merge_library(app, additions)?;
-    library_storage()
-        .map_err(|error| storage_error(app, &error))?
-        .set_item(LIBRARY_KEY, &text)
-        .map_err(|error| storage_error(app, &format!("{error:?}")))
-}
-
-fn preset_id(preset: &Value) -> String {
-    format!("{}:{}", string(preset, "id"), preset["revision"])
-}
-
-fn merge_library(app: &BikeCraftApp, additions: &[Value]) -> Result<String, String> {
-    let saved = personal_library(app)?;
-    let known = saved["presets"].as_array().ok_or_else(|| storage_error(app, app.lang().t("componenti.invalidLibrary")))?;
-    let mut presets: BTreeMap<_, _> = known.iter().map(|p| (preset_id(p), p.clone())).collect();
-    for preset in additions {
-        let id = preset_id(preset);
-        if presets.get(&id).is_some_and(|p| p != preset) {
-            return Err(app.lang().t("componenti.revisionExists").into());
-        }
-        presets.insert(id, preset.clone());
-    }
-    let input = json!({"library_version":1,"presets":presets.into_values().collect::<Vec<_>>()});
-    let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
-    Ok(valid["library"].to_string())
-}
-
-fn library_slots(app: &BikeCraftApp, family: &Value) -> Vec<String> {
-    let mut slots: Vec<_> = family["slots"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
-    let kind = string(family, "family");
-    let doc = &app.doc().document;
-    let prefix = match kind {
-        "bottle" => "accessory_mount",
-        "bottle_cage" => "accessory_cage",
-        "accessory_boss" => "accessory_boss",
-        _ => "",
-    };
-    if !prefix.is_empty() {
-        slots.extend(
-            doc["accessories"].as_array().into_iter().flatten().filter_map(|row| row["id"].as_str()).map(|id| format!("{prefix}:{id}")),
-        );
-    } else if matches!(kind, "cable_guide" | "cable_stop" | "cable_port" | "cable_clip") {
-        let guide_kind = kind.trim_start_matches("cable_");
-        slots.extend(
-            doc["cables"]["guides"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|row| row["kind"] == guide_kind)
-                .filter(|row| match kind {
-                    "bottle" => row["equipment"] == "bottle",
-                    "bottle_cage" => row["equipment"] == "cage",
-                    _ => true,
-                })
-                .filter_map(|row| row["id"].as_str())
-                .map(|id| format!("{kind}:{id}")),
-        );
-    }
-    slots
-}
-
-const LIBRARY_MODES: &[(&str, &str)] = &[
-    ("parts", "library.part"),
-    ("extract", "library.saveCurrent"),
-    ("placement", "componenti.placement"),
-    ("transfer", "library.transfer"),
-];
-
-fn library_name(c: &Ctx, preset: &Value, personal: bool) -> String {
-    // Studio's displayName localizes generic built-in presets by their stable id.
-    if !personal && preset["revision"] == 1 {
-        let key = match string(preset, "id") {
-            "generic-hub-front" => "library.builtin.hubFront",
-            "generic-hub-rear" => "library.builtin.hubRear",
-            "generic-rim-622" => "library.builtin.rim",
-            "generic-tire-622" => "library.builtin.tire",
-            "generic-bb-shell" => "library.builtin.bbShell",
-            "generic-power-housing" => "library.builtin.powerHousing",
-            "generic-battery" => "library.builtin.battery",
-            "generic-rack-load" => "library.builtin.rackLoad",
-            "generic-cable-clip" => "library.family.cable_clip",
-            "generic-cable-stop" => "library.builtin.cableStop",
-            "generic-cable-port" => "library.builtin.cablePort",
-            "generic-cable-guide" => "library.builtin.cableGuide",
-            "generic-chainring-set" => "library.builtin.chainringSet",
-            "generic-crank-arms" => "library.builtin.crankArms",
-            "generic-disc-caliper" => "library.builtin.discCaliper",
-            "generic-accessory-boss" => "library.builtin.accessoryBoss",
-            "generic-bottle-cage" => "library.builtin.bottleCage",
-            "generic-bottle" => "library.builtin.bottle",
-            "generic-seat-sleeve" => "library.builtin.seatSleeve",
-            "generic-stay-bridge" => "library.builtin.stayBridge",
-            "generic-rear-dropout-plate" => "library.builtin.rearDropout",
-            "generic-frame-bag" => "library.builtin.frameBag",
-            _ => return string(preset, "name").into(),
-        };
-        return c.t(key);
-    }
-    string(preset, "name").into()
-}
-
-fn library(c: &Ctx) -> Form {
-    let mut form = Form { window: true, ..Form::default() };
-    if !supported(c, &mut form) {
-        return form;
-    }
-    let mode = c.sel("library_mode", "parts");
-    // Measured tubes and forks are another library: say where.
-    form.push(
-        selector(c, "library_mode", "componenti.mode", translated(c, LIBRARY_MODES), "parts").hint(c.t("componenti.savedShapesHint")),
-    );
-    if mode == "placement" {
-        placement_form(c, &mut form);
-        return form;
-    }
-    let personal = personal_library(c.app).unwrap_or_else(|error| {
-        form.notes.push(error);
-        Value::Null
-    });
-    if mode == "transfer" {
-        if personal.is_object() {
-            form.notes.push(c.t("componenti.transferHint"));
-            form.push(Field::new("library_json", c.t("componenti.libraryJson"), Kind::Text, personal.to_string()));
-            action(c, &mut form, "library_import", "library.import");
-        }
-        return form;
-    }
-    let reg = registry(c.app);
-    let families = reg["families"].as_array().map_or(&[][..], Vec::as_slice);
-    let targets: Vec<_> = families
-        .iter()
-        .filter_map(|f| {
-            let slots = library_slots(c.app, f);
-            (!slots.is_empty()).then_some((f, slots))
-        })
-        .collect();
-    let family = selector(
-        c,
-        "family",
-        "library.family",
-        targets
-            .iter()
-            .map(|(f, _)| {
-                let kind = string(f, "family");
-                (kind.into(), slot_label(c, kind))
-            })
-            .collect(),
-        "wheel",
-    );
-    let kind = family.value.clone();
-    form.push(family);
-    let Some((_, slots)) = targets.iter().find(|(f, _)| f["family"] == kind) else { return form };
-    let slot =
-        selector(c, "slot", "library.destination", slots.iter().map(|slot| (slot.clone(), slot_label(c, slot))).collect(), &slots[0]);
-    let destination = slot.value.clone();
-    form.push(slot);
-    inspector(c, &mut form, &[&destination]);
-    if mode == "extract" {
-        form.notes.push(c.t("library.saveHelp"));
-        form.push(Field::new("name", c.t("library.name"), Kind::Text, ""));
-        form.push(Field::new("id", c.t("library.code"), Kind::Text, ""));
-        form.push(c.num("revision", "library.revision", Unit::Plain, Some(1.0)));
-        action(c, &mut form, "library_extract", "library.save");
-        return form;
-    }
-    let mut entries = BTreeMap::new();
-    for (parts, personal) in [(&reg["presets"], false), (&personal["presets"], true)] {
-        for preset in parts.as_array().into_iter().flatten().filter(|row| row["family"] == kind) {
-            entries.insert(preset_id(preset), (preset, personal));
-        }
-    }
-    let mut options = vec![(String::new(), c.t("catalogPreset.choose"))];
-    options.extend(entries.iter().map(|(id, (preset, personal))| {
-        let rev = preset["revision"].to_string();
-        (id.clone(), c.lang.f("library.itemRevision", &[("name", &library_name(c, preset, *personal)), ("revision", &rev)]))
-    }));
-    let pick = selector(c, "preset", "library.part", options, "");
-    let preset = entries.get(&pick.value);
-    form.push(pick);
-    if let Some((preset, personal)) = preset {
-        form.info("preset_scope", &c.t("library.part"), c.t(if *personal { "library.personal" } else { "library.builtIn" }));
-        action(c, &mut form, "library_review", "library.review");
-        let preview = c.sel("library_review", "");
-        let revision = c.app.doc().history.revision();
-        let fingerprint = json!([revision, &destination, preset_id(preset)]).to_string();
-        if let Ok(value) = serde_json::from_str::<Value>(&preview) {
-            if value["fingerprint"] == fingerprint {
-                let report = &value["result"];
-                for warning in report["warnings"].as_array().into_iter().flatten().filter_map(|v| v.as_str().or(v["message"].as_str())) {
-                    form.notes.push(warning.into());
-                }
-                let changes = report["changes"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|row| {
-                        let path = string(row, "path");
-                        let key = path.rsplit('/').next().unwrap_or(path);
-                        vec![label_field(c, path), display_value(c, key, &row["before"]), display_value(c, key, &row["after"])]
-                    })
-                    .collect();
-                table(
-                    c,
-                    &mut form,
-                    "library_changes",
-                    "library.preview",
-                    &["componenti.dimension", "componenti.before", "componenti.after"],
-                    changes,
-                );
-                if report["changes"].as_array().is_some_and(|a| !a.is_empty()) {
-                    action(c, &mut form, "library_apply", "library.apply");
-                }
-            }
-        }
-        preset_table(c, &mut form, "library_details", &preset["parameters"]);
-    }
-    form
-}
-
-fn panel_text(app: &BikeCraftApp, key: &str) -> Option<String> {
-    let panel = app.panel()?;
-    let form = app.form()?;
-    let index = form.fields.iter().position(|f| f.key == key)?;
-    panel.draft.get(index).map(|v| v.trim().to_owned())
-}
-
-fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
-    let panel = app.panel().unwrap();
-    let form = super::build(app, panel.cmd, &panel.sel);
-    let Some(slot) = form.field("slot").map(|field| field.value.as_str()) else {
-        return match action {
-            "library_place" => {
-                let number = |key, unit| {
-                    let text = panel_text(app, key).unwrap_or_default();
-                    super::parse(app.settings.units, unit, &text)
-                        .ok_or_else(|| app.lang().f("field_invalid", &[("field", &form.field(key).unwrap().label), ("text", &text)]))
-                };
-                let roll = number("roll_deg", Unit::Deg)?;
-                let offset = number("offset_mm", Unit::Mm)?;
-                let facing = panel_text(app, "facing").unwrap_or_else(|| "same".into());
-                let result = placement(app, &panel.sel, roll, offset, &facing)?;
-                app.form_select("placement_result", result.to_string());
-                Ok(None)
-            }
-            "library_import" => {
-                let raw = panel_text(app, "library_json").unwrap_or_default();
-                let input: Value = serde_json::from_str(&raw).map_err(|_| app.lang().t("componenti.invalidLibrary").to_string())?;
-                let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
-                update_library(app, valid["library"]["presets"].as_array().map_or(&[], Vec::as_slice))?;
-                app.form_select("library_mode", "transfer".into());
-                app.toast(app.lang().t("library.saved"), false);
-                Ok(None)
-            }
-            _ => Ok(None),
-        };
-    };
-    let doc = &app.doc().document;
-    if action == "library_extract" {
-        // Studio's library-save-form extracts, then stores a personal revision.
-        let name = panel_text(app, "name").unwrap_or_default();
-        let id = panel_text(app, "id").unwrap_or_default();
-        let revision = panel_text(app, "revision")
-            .and_then(|value| value.parse::<u64>().ok())
-            .filter(|&value| value > 0)
-            .ok_or_else(|| app.lang().t("componenti.invalidRevision").to_string())?;
-        let result = app.engine.query("component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
-        let preset = &result["preset"];
-        update_library(app, std::slice::from_ref(preset))?;
-        app.form_select("preset", preset_id(preset));
-        app.form_select("library_mode", "parts".into());
-        app.toast(app.lang().t("library.saved"), false);
-        return Ok(None);
-    }
-    let Some(id) = form.field("preset").map(|field| field.value.as_str()).filter(|id| !id.is_empty()) else { return Ok(None) };
-    let personal = personal_library(app)?;
-    let preset = personal["presets"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .chain(registry(app)["presets"].as_array().into_iter().flatten())
-        .find(|preset| preset_id(preset) == id)
-        .ok_or_else(|| app.lang().t("catalogPreset.chooseVariant").to_string())?;
-    let payload = json!({"document":doc,"slot":slot,"preset":preset});
-    let revision = app.doc().history.revision();
-    let fingerprint = json!([revision, slot, id]).to_string();
-    match action {
-        "library_review" => {
-            // Studio's library preview runs component.apply without changing the
-            // project. Confirming uses the same payload and adds one undo step.
-            let result = app.engine.query("component.apply", payload)?;
-            let report = json!({"fingerprint":fingerprint,"result":{"changes":result["changes"],"warnings":result["warnings"]}});
-            app.form_select("library_review", report.to_string());
-            Ok(None)
-        }
-        "library_apply" if form.field("library_apply").is_some() => app.engine.operation("component.apply", payload).map(Some),
-        _ => Ok(None),
-    }
-}
-
-const POINTS: &[(&str, &str)] = &[
-    ("bb", "componenti.bb"),
-    ("head_top", "componenti.headTop"),
-    ("seat_top", "componenti.seatTop"),
-    ("front_axle", "componenti.frontAxle"),
-    ("rear_axle", "componenti.rearAxle"),
-];
-
-fn placement_form(c: &Ctx, form: &mut Form) {
-    for (field, label, default) in [("source", "componenti.sourceDatum", "bb"), ("target", "componenti.targetDatum", "head_top")] {
-        let options: Vec<_> = POINTS.iter().filter(|(point, _)| c.scene()["ground_points"][*point].is_array()).copied().collect();
-        form.push(selector(c, field, label, translated(c, &options), default));
-    }
-    form.notes.push(c.t("componenti.placementHelp"));
-    form.push(choice(c, "facing", "componenti.facing", &[("same", "componenti.same"), ("opposed", "componenti.opposed")], "same"));
-    form.push(c.num("roll_deg", "componenti.roll", Unit::Deg, Some(0.0)));
-    form.push(c.num("offset_mm", "componenti.offset", Unit::Mm, Some(0.0)));
-    action(c, form, "library_place", "componenti.place");
-    if let Ok(result) = serde_json::from_str::<Value>(&c.sel("placement_result", "")) {
-        if result["source_datum"]["name"] == c.sel("source", "bb") && result["target_datum"]["name"] == c.sel("target", "head_top") {
-            let entries = result["matrix4x4"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_array)
-                .map(|r| r.iter().map(|value| super::format(c.lang, c.units, Unit::Plain, value.as_f64().unwrap_or_default())).collect())
-                .collect();
-            table(
-                c,
-                form,
-                "placement_matrix",
-                "componenti.transform",
-                &["componenti.x", "componenti.y", "componenti.z", "componenti.offset"],
-                entries,
-            );
-        }
-    }
-}
-
-fn placement(app: &BikeCraftApp, sel: &BTreeMap<String, String>, roll: f64, offset: f64, facing: &str) -> Result<Value, String> {
-    // component.place returns a rigid alignment, separately from component.apply,
-    // which actually installs a preset in the selected destination.
-    let points = &app.doc().drawing.scene["ground_points"];
-    let datum = |key, fallback| {
-        let id = sel.get(key).map_or(fallback, String::as_str);
-        json!({"name":id,"origin_mm":points[id],"basis":"derived"})
-    };
-    app.engine.query(
-        "component.place",
-        json!({"request":{
-            "source":datum("source","bb"),"target":datum("target","head_top"),"roll_deg":roll,"offset_mm":offset,"facing":facing,
-        }}),
-    )
-}
-
-fn apply_library(_: &Draft<'_>) -> Outcome {
-    Ok(None)
 }
 
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {

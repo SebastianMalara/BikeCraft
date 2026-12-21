@@ -2028,7 +2028,7 @@ fn floating_ctas_open_unclipped_at_desktop_sizes_and_saved_small_card_scrolls() 
 
         // Catalogo -> Le mie parti: Scheda di misura vuota visible unclipped, single Chiudi (Esc) + single Chiudi.
         run(&mut h, "from_catalog");
-        h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t("parts.view.mine")).click();
+        h.get_by_role_and_label(egui::accesskit::Role::Tab, lang.t("parts.view.mine")).click();
         settle(&mut h);
         let panel = open_panel(&mut h);
         let panel_body = body(panel);

@@ -109,13 +109,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # helpers in primary, along with everything they call, until every remaining
   # call comes from a guarded door or another moved function.
   awk '
-    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); selected[q[2]]=1 }
-    /" -> "/ && /(lazy_compare|lazy_drive)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive)/) { from[++n]=q[2]; to[n]=q[4] } }
+    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); selected[q[2]]=1 }
+    /" -> "/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive|lazy_parts_shapes)/) { from[++n]=q[2]; to[n]=q[4] } }
     END {
       do {
         changed=0
         for (i=1; i<=n; i++)
-          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::)/) {
+          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::)/) {
             delete selected[to[i]]; changed=1
           }
       } while (changed)
@@ -129,6 +129,12 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   for entry in build action control legend; do
     if ! grep -q "::my_parts_slider::${entry}$" "$out/parts.txt"; then
       echo "build-web.sh: slider $entry missing from the deferred module (inlined into startup?)" >&2
+      exit 1
+    fi
+  done
+  for entry in library library_action catalog_details; do
+    if ! grep -q "::lazy_parts_shapes::${entry}$" "$out/parts.txt"; then
+      echo "build-web.sh: Parts $entry missing from the deferred module" >&2
       exit 1
     fi
   done

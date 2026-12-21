@@ -248,7 +248,8 @@ pub const COMMANDS: &[Command] = &[
     rib!("rack", "bc-rack", Progetto, "componenti", "accessori", "U3"),
     rib!("bags", "bc-pannier", Progetto, "componenti", "accessori", "U3"),
     rib!("from_catalog", "book-open", Progetto, "componenti", "catalogo", "U3"),
-    rib!("parts_library", "layers", Progetto, "componenti", "catalogo", "U3"),
+    // Keep the legacy entry searchable and on the Componenti tab.
+    rib!("parts_library", "layers", Progetto, "componenti", "", ""),
     rib!("drive_wizard", "sparkles", Progetto, "trasmissione", "impianto", "U3"),
     rib!("power_unit", "cog", Progetto, "trasmissione", "impianto", "U3"),
     rib!("chainrings", "bc-chainring", Progetto, "trasmissione", "impianto", "U3"),
@@ -370,7 +371,7 @@ pub(crate) fn tabs_for(env: Env, online: bool, web: bool) -> Vec<&'static str> {
 /// The groups of one ribbon tab with their commands, in table order.
 pub fn groups(env: Env, tab: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
     let mut out: Vec<(&'static str, Vec<&'static Command>)> = Vec::new();
-    for c in COMMANDS.iter().filter(|c| c.env == env && c.tab == tab) {
+    for c in COMMANDS.iter().filter(|c| c.env == env && c.tab == tab && !c.group.is_empty()) {
         match out.iter_mut().find(|(g, _)| *g == c.group) {
             Some((_, cmds)) => cmds.push(c),
             None => out.push((c.group, vec![c])),
@@ -543,7 +544,7 @@ mod tests {
             if c.env != Env::App {
                 for l in Lang::ALL {
                     assert!(l.has(&format!("tab.{}", c.tab)), "tab.{} in {}", c.tab, l.code());
-                    assert!(l.has(&format!("group.{}", c.group)), "group.{} in {}", c.group, l.code());
+                    assert!(c.group.is_empty() || l.has(&format!("group.{}", c.group)), "group.{} in {}", c.group, l.code());
                 }
             }
         }

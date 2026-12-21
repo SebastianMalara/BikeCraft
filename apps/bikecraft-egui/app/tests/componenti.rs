@@ -480,22 +480,22 @@ fn all_component_panels_draw_in_both_themes_and_scales() {
         for scale in [1.0, 1.5] {
             let mut h = harness(theme, scale, false);
             prepare_showcase(app(&mut h));
-            for panel in componenti::PANELS {
-                show(app(&mut h), panel.cmd);
+            for cmd in componenti::PANELS.iter().map(|panel| panel.cmd).chain(["parts_library"]) {
+                show(app(&mut h), cmd);
                 for _ in 0..3 {
                     h.step();
                 }
                 let a = app(&mut h);
                 let layout = a.probe.layout.unwrap();
-                assert!(layout.free_share() >= 0.55 - 1e-4, "{} {scale}", panel.cmd);
+                assert!(layout.free_share() >= 0.55 - 1e-4, "{} {scale}", cmd);
                 if let Some(panel_rect) = layout.params {
-                    assert!((248.0..=360.0).contains(&panel_rect.width()), "{} {scale}", panel.cmd);
-                    assert!(layout.work.contains_rect(panel_rect), "{} {scale}", panel.cmd);
-                    assert!(a.probe.readings.iter().all(|(_, reading)| !reading.intersects(panel_rect)), "{} {scale}", panel.cmd);
+                    assert!((248.0..=360.0).contains(&panel_rect.width()), "{} {scale}", cmd);
+                    assert!(layout.work.contains_rect(panel_rect), "{} {scale}", cmd);
+                    assert!(a.probe.readings.iter().all(|(_, reading)| !reading.intersects(panel_rect)), "{} {scale}", cmd);
                 } else {
-                    assert!(a.form().unwrap().window, "{} has no visible panel at {scale}", panel.cmd);
+                    assert!(a.form().unwrap().window, "{} has no visible panel at {scale}", cmd);
                 }
-                assert!(forms::has_form(panel.cmd));
+                assert!(forms::has_form(a.panel().unwrap().cmd));
             }
         }
     }
@@ -508,13 +508,13 @@ fn component_screenshots() {
     for (theme, name) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
         let mut h = harness(theme, 1.0, true);
         prepare_showcase(app(&mut h));
-        for panel in componenti::PANELS {
-            show(app(&mut h), panel.cmd);
+        for cmd in componenti::PANELS.iter().map(|panel| panel.cmd).chain(["parts_library"]) {
+            show(app(&mut h), cmd);
             for _ in 0..5 {
                 h.step();
             }
             let shot = h.render().expect("render");
-            shot.save(format!("{dir}/{}-{name}.png", panel.cmd)).unwrap();
+            shot.save(format!("{dir}/{cmd}-{name}.png")).unwrap();
         }
     }
 }
@@ -597,4 +597,106 @@ fn component_inspection_runs_once_per_document_not_per_repaint() {
     assert!(app(&mut h).apply_panel());
     let _ = app(&mut h).form();
     assert_eq!(componenti::inspections(), before + 1, "an edit inspects again");
+}
+
+#[test]
+fn saved_shapes_alias_keeps_the_parts_session_and_folds_project_actions() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let part = catalog_selection(a);
+    choose(a, "catalog_part", &part);
+    let initial = a.doc().document.clone();
+    let at = a.doc().history.current();
+    let opened = a.panel().unwrap().opened;
+    a.form_action("catalog_apply");
+    assert_eq!(a.doc().history.current(), at + 1);
+
+    a.open_command("parts_library");
+    assert_eq!(a.panel().unwrap().cmd, "from_catalog");
+    assert_eq!(a.panel().unwrap().opened, opened);
+    assert_eq!(a.form().unwrap().field("view").unwrap().value, "shapes");
+    choose(a, "family", "fork");
+    choose(a, "library_slot", "fork");
+    let preset = options(a, "preset").into_iter().find(|(key, _)| !key.is_empty()).unwrap().0;
+    choose(a, "preset", &preset);
+    a.form_action("library_review");
+    assert_eq!(a.doc().history.current(), at + 1);
+    a.form_action("library_apply");
+    let final_doc = a.doc().document.clone();
+    assert!(final_doc["component_presets"]["stem"].is_object());
+    assert!(final_doc["component_presets"]["fork"].is_object());
+    assert_eq!(a.doc().history.current(), at + 1);
+    choose(a, "view", "catalog");
+    assert_eq!(a.form().unwrap().field("catalog_part").unwrap().value, part);
+    assert_eq!(a.form().unwrap().field("slot").unwrap().value, "stem");
+    a.go_to(at);
+    assert_eq!(a.doc().document, initial);
+    a.go_to(at + 1);
+    assert_eq!(a.doc().document, final_doc);
+}
+
+#[test]
+fn frame_only_shape_review_labels_the_wheels_added_by_assembly_promotion() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let frame = serde_json::from_str(include_str!("../../../../examples/albarda-m.json")).expect("frame-only fixture");
+    assert!(a.load(frame, None, "opened", true));
+    assert!(a.doc().document["assembly_version"].is_null());
+    let at = a.doc().history.current();
+    a.open_command("parts_library");
+    choose(a, "family", "fork");
+    choose(a, "library_slot", "fork");
+    let preset = options(a, "preset").into_iter().find(|(key, _)| !key.is_empty()).unwrap().0;
+    choose(a, "preset", &preset);
+    a.form_action("library_review");
+    for lang in Lang::ALL {
+        a.settings.lang = lang;
+        let form = a.form().unwrap();
+        assert!(form.field("library_apply").is_some(), "{:?}", a.panel().unwrap().error);
+        for side in ["front", "rear"] {
+            let group = form.fields.iter().position(|f| matches!(f.kind, Kind::PanelDiagram("wheels")) && f.value == side).unwrap();
+            let rows = &form.fields[group + 1..];
+            for key in [
+                "axle_diameter_mm",
+                "hub_diameter_mm",
+                "hub_old_mm",
+                "rim_bsd_mm",
+                "rim_depth_mm",
+                "rim_internal_width_mm",
+                "rim_width_mm",
+                "tire_bsd_mm",
+                "tire_height_mm",
+                "tire_width_mm",
+            ] {
+                let field = rows
+                    .iter()
+                    .take_while(|f| matches!(f.kind, Kind::Info))
+                    .find(|f| f.key == format!("part:review/wheels/{side}/{key}:{key}"))
+                    .expect("wheel dimension row in its own group");
+                assert!(field.letter.is_some() && field.value.ends_with(" mm"), "{}", field.key);
+                if key == "tire_bsd_mm" {
+                    assert_eq!(field.letter, Some('H'));
+                }
+            }
+        }
+        let spacers = form.field("part:review/front_end/spacer_stack_mm:spacer_stack_mm").unwrap();
+        assert_eq!(spacers.letter, Some('A'));
+        assert_eq!(spacers.label, lang.t("parts.review.spacerStack"));
+        assert!(spacers.value.ends_with("20 mm"));
+        assert_ne!(lang.t("diagram.handlebar-flat.view"), lang.t("diagram.handlebar-drop.view"));
+        assert!(form.fields.iter().any(|field| field.label == lang.t("parts.review.assumedWheels")));
+        assert!(form.fields.iter().any(|field| field.label == lang.t("parts.review.assumedFrontEnd")));
+        assert!(form
+            .fields
+            .iter()
+            .filter(|f| f.key.starts_with("review/") || f.key.starts_with("part:review/"))
+            .all(|f| !f.label.contains('?') && !f.value.contains("Generic assumed tire")));
+        assert!(form
+            .fields
+            .iter()
+            .filter(|f| f.key.starts_with("part:review/frame/"))
+            .all(|f| f.value.ends_with(" mm") || f.value.ends_with('°')));
+        assert!(!form.fields.iter().any(|field| field.key.starts_with("part:review/geometry/")));
+    }
+    assert_eq!(a.doc().history.current(), at);
 }

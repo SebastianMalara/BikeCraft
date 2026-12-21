@@ -273,6 +273,7 @@ mod tests {
                         aspect: 0.75,
                         min_height: None,
                         chips: phone,
+                        badges_below: false,
                         room: 520.,
                         frame: false,
                         context: None,

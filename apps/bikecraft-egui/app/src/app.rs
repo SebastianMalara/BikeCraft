@@ -745,7 +745,9 @@ impl BikeCraftApp {
             if let Some(view) = env("view") {
                 if cmd == "from_catalog" && view == "rear_dropout" {
                     app.form_select("slot", view);
-                } else {
+                } else if cmd == "from_catalog" && matches!(view.as_str(), "mine" | "shapes") {
+                    app.form_select("view", view);
+                } else if !matches!(cmd.as_str(), "from_catalog" | "parts_library") {
                     app.form_select("view", view);
                 }
             }
@@ -1474,7 +1476,7 @@ impl BikeCraftApp {
     /// unsaved work, or a change waiting for the library's lock.
     pub fn panel_holds(&self) -> bool {
         use crate::forms::componenti::deferred;
-        self.panel_pending() || deferred::dirty(self) || deferred::parked(self)
+        (self.panel_pending() && !crate::forms::componenti::in_saved_shapes(self)) || deferred::dirty(self) || deferred::parked(self)
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -1482,7 +1484,11 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        if self.panel().is_some_and(|p| p.cmd == cmd) {
+        let panel_cmd = if cmd == "parts_library" { "from_catalog" } else { cmd };
+        if self.panel().is_some_and(|p| p.cmd == panel_cmd) {
+            if cmd == "parts_library" {
+                self.form_select("view", "shapes".into());
+            }
             self.set_params_collapsed(false);
             return;
         }
@@ -1494,7 +1500,13 @@ impl BikeCraftApp {
         self.cancel_pick();
         // The highlight belongs to the panel that set it (the stays panels set it again).
         self.doc_mut().selected = None;
-        let mut panel = ParamPanel::new(cmd, None, self.workspace);
+        let mut panel = ParamPanel::new(panel_cmd, None, self.workspace);
+        if cmd == "parts_library" {
+            panel.sel.insert("view".into(), "shapes".into());
+        }
+        if panel_cmd == "from_catalog" {
+            crate::forms::componenti::parts_tabs::remember_invoker(&self.ctx);
+        }
         if cmd == "rear_triangle" {
             if let Some(base) = self.doc().drawing.scene["metrics"]["wheelbase_mm"].as_f64() {
                 panel.sel.insert("slide.opening".into(), base.to_string());
@@ -1537,8 +1549,12 @@ impl BikeCraftApp {
             None => false,
         };
         if go {
-            self.doc_mut().panel = None;
-            self.open_pending(next);
+            if next == DISMISS && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
+                self.close_panel();
+            } else {
+                self.doc_mut().panel = None;
+                self.open_pending(next);
+            }
         } else if answer == Some(true) && crate::forms::componenti::deferred::parked(self) {
             // Apply's save waits for the library's lock: where the user was
             // going waits with it ([`Self::after_wait`]).
@@ -1566,7 +1582,7 @@ impl BikeCraftApp {
 
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
     /// asks first while it has edits it has not applied, as opening another
-    /// command does, and so does My parts with unsaved work; a change waiting
+    /// command does, and so does Parts with unsaved measured work; a change waiting
     /// for the library's lock runs first. Every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
         use crate::forms::componenti::deferred;
@@ -1580,6 +1596,9 @@ impl BikeCraftApp {
     }
 
     pub fn close_panel(&mut self) {
+        if self.has_doc() && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
+            crate::forms::componenti::parts_tabs::restore_invoker(&self.ctx);
+        }
         self.revert_session_if_unapplied();
         self.cancel_drag();
         self.cancel_pick();
@@ -1789,6 +1808,7 @@ impl BikeCraftApp {
             if !crate::forms::componenti::deferred::dirty(self) {
                 return true;
             }
+            self.form_select("view", "mine".into());
             return match crate::forms::action(self, cmd, crate::form_ui::WINDOW_APPLY) {
                 // A save that waits for the library's lock keeps the window.
                 Ok(_) => !crate::forms::componenti::deferred::parked(self),
@@ -1949,6 +1969,9 @@ impl BikeCraftApp {
             }
             p.sel.insert(key.to_owned(), value);
         }
+        if crate::forms::componenti::in_saved_shapes(self) {
+            crate::forms::componenti::remember_shape_input(self);
+        }
         // A supplier only filters the list: the other tube's pick stays.
         if key.ends_with(".supplier") || key.starts_with("slide.") {
             self.refresh_draft();
@@ -2076,6 +2099,7 @@ impl BikeCraftApp {
             Ok(Some((next, _))) => {
                 if key == crate::form_ui::WINDOW_APPLY
                     || key.starts_with("slide.")
+                    || cmd == "from_catalog"
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
@@ -3137,6 +3161,7 @@ impl BikeCraftApp {
             Screen::Home => crate::home::show(self, ui, below),
             Screen::Work => crate::workspace::show(self, ui, below, &previous_readings),
         }
+        crate::forms::componenti::parts_tabs::finish_focus_return(ui);
         // A separate sheet window (U4 P1) stays live while another workspace or
         // Home shows; the Disegno canvas registers it itself.
         #[cfg(not(target_family = "wasm"))]

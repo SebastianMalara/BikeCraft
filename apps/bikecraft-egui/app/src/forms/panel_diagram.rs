@@ -305,7 +305,7 @@ fn seatpost_svg(lang: Lang, id: &str) -> String {
 fn wheels_svg(lang: Lang, side: &str, slots: &[Slot]) -> String {
     let source = text(lang, "wheels", "svg");
     let tyre_only;
-    let mounted = slots.iter().any(|slot| slot.key == "rim_bsd_mm");
+    let mounted = slots.iter().any(|slot| !matches!(slot.key, "tire_bsd_mm" | "tire_height_mm" | "tire_width_mm"));
     let art = if mounted {
         source
     } else {
@@ -769,18 +769,19 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let drive =
         guide || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
     let tube_profile = id.starts_with("tube_profile-");
-    let on_drawing = matches!(id, "stem" | "add_tube" | "wheels")
-        || handlebar
-        || cable
-        || seating
-        || beam
-        || drive
-        || tube_profile
-        || shoes
-        || (study && width >= 240.0)
-        || (posture && width >= 248.0);
-    let tab_badges = slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur || study;
-    let chips = !on_drawing && (driving || spec.chips || width < CHIPS_BELOW || posture);
+    let on_drawing = !spec.badges_below
+        && (matches!(id, "stem" | "add_tube" | "wheels")
+            || handlebar
+            || cable
+            || seating
+            || beam
+            || drive
+            || tube_profile
+            || shoes
+            || (study && width >= 240.0)
+            || (posture && width >= 248.0));
+    let tab_badges = spec.badges_below || slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur || study;
+    let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
@@ -1521,6 +1522,7 @@ fn show_import_review(
             aspect,
             min_height,
             chips,
+            badges_below: false,
             room,
             frame: false,
             context,
@@ -1914,6 +1916,7 @@ mod tests {
                 aspect: 274.0 / 340.0,
                 min_height: None,
                 chips: false,
+                badges_below: false,
                 room: 400.0,
                 frame: false,
                 context: None,
@@ -2337,6 +2340,7 @@ mod tests {
                     aspect,
                     min_height: Some(151.),
                     chips: false,
+                    badges_below: false,
                     room: 400.,
                     frame: false,
                     context: None,
@@ -2462,6 +2466,7 @@ mod tests {
                     aspect: 310.0 / 360.0,
                     min_height: None,
                     chips: false,
+                    badges_below: false,
                     room: 400.0,
                     frame: false,
                     context: None,
@@ -2590,6 +2595,7 @@ mod tests {
                         aspect: 316.0 / 340.0,
                         min_height: None,
                         chips: false,
+                        badges_below: false,
                         room: 400.0,
                         frame: false,
                         context: None,
@@ -2817,6 +2823,7 @@ mod tests {
                     aspect: 225. / 360.,
                     min_height: Some(134.),
                     chips: false,
+                    badges_below: false,
                     room: 400.,
                     frame: false,
                     context: None,

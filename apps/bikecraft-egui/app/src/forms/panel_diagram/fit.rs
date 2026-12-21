@@ -113,6 +113,7 @@ mod tests {
                 aspect: 0.59,
                 min_height: None,
                 chips: false,
+                badges_below: false,
                 room: 400.,
                 frame: false,
                 context: None,

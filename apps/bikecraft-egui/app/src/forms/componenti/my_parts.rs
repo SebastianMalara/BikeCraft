@@ -1187,7 +1187,9 @@ fn review_block(c: &Ctx, form: &mut Form, edit: &Value, library: &Library) {
         let reverse = c.sel("mine.reverse", geometry[&slot]["reverse"].as_bool().unwrap_or(false).to_string().as_str());
         form.push(instant(c.check("mine.reverse", "mine.reverse", reverse == "true")).hint(c.t("mine.reverseHint")));
         let trim = c.sel("mine.trim", &geometry[&slot]["trim_start"].as_f64().map_or("0".into(), num));
-        form.push(Field::new("mine.trim", c.t("mine.trim"), Kind::Text, trim).hint(c.t("mine.trimHint")));
+        let ends = ["A", "B"].map(|end| c.lang.f("mine.end", &[("end", end)]));
+        form.push(trim_diagram([&ends[0], &ends[1]], reverse == "true", &c.t("mine.notToScale")));
+        form.push(Field::new("mine.trim", c.t("mine.trim"), Kind::Text, trim).letter('K').hint(c.t("mine.trimHint")));
     }
     let ready = parts::part_id(part).and_then(|id| library.find(id, "ready"));
     let review = Field::new("mine.review", c.t("mine.review"), Kind::Button, "");
@@ -2024,6 +2026,9 @@ fn review_update(app: &mut BikeCraftApp, key: &str, slot: &str, id: &str) -> Res
     }
     let asking = app.panel().map(|p| p.cmd);
     app.open_command("from_catalog");
+    if app.panel().is_some_and(|p| p.cmd == "from_catalog") {
+        app.form_select("view", "mine".into());
+    }
     let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else {
         // The panel asks about its typed values first: they stay, and Apply
         // or Discard goes on with this Update.
@@ -2080,6 +2085,26 @@ fn tube_marks(plain_profile: bool) -> Vec<(char, [f32; 2])> {
         ('I', [0.785, 0.72]),
         ('J', [0.8675, 0.72]),
     ]
+}
+
+/// Cut from the active stock end. Keep the physical A and B ends fixed and mirror the cut when flipped.
+fn trim_diagram(ends: [&str; 2], reverse: bool, caption: &str) -> Field {
+    let (transform, badge_x) = if reverse { ("translate(400 0) scale(-1 1)", 0.815) } else { ("", 0.185) };
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 112' fill='none' stroke='#1f2933' stroke-width='2'>\
+         <rect x='34' y='16' width='332' height='38'/>\
+         <g transform='{transform}'>\
+           <path d='M34 16h40v38H34z' fill='#c9d2dc' fill-opacity='.6' stroke='none'/>\
+           <path d='M34 12v78M74 12v78' stroke-dasharray='4 3'/>\
+           <path d='M34 78h40m-33-4-7 4 7 4m26-8 7 4-7 4'/>\
+         </g>\
+         <g fill='#1f2933' stroke='none' font-family='sans-serif' font-size='14'>\
+           <text x='90' y='40'>{}</text><text x='310' y='40' text-anchor='end'>{}</text>\
+         </g></svg>",
+        xml(ends[0]),
+        xml(ends[1])
+    );
+    Field::new("mine.trim_diagram", caption, Kind::Diagram { svg, height: 112., marks: vec![('K', [badge_x, 0.90])] }, "")
 }
 
 /// A straight tube, its ends named in words so they are not read as the
