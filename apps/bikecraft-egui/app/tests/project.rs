@@ -379,6 +379,18 @@ fn csv_import_reviews_rows_and_units_then_opens_each_row() {
     app(&mut h).accept_import();
     let a = app(&mut h);
     assert_eq!(a.docs.len(), 2);
+    for (i, row) in [0, 1].into_iter().enumerate() {
+        let doc = &a.docs[i];
+        assert_eq!(
+            bikecraft_egui::project_windows::tab_name(doc, bikecraft_egui::i18n::Lang::It),
+            format!("Geometria CSV importata — riga {row}")
+        );
+        assert_eq!(
+            doc.name(bikecraft_egui::i18n::Lang::It),
+            format!("Imported CSV geometry — row {row}"),
+            "filenames keep the original name"
+        );
+    }
     let reach = |a: &BikeCraftApp, i: usize| a.docs[i].document["geometry"]["reach"].as_f64().unwrap();
     assert_eq!((reach(a, 0), reach(a, 1)), (382.0, 402.0));
     assert_eq!(a.docs[0].document["origin_format"], "tabular_csv");
@@ -402,4 +414,25 @@ fn csv_import_reviews_rows_and_units_then_opens_each_row() {
     let reach = a.doc().document["geometry"]["reach"].as_f64().unwrap();
     assert!((reach - 382.016).abs() < 1e-9, "{reach}");
     assert_eq!(a.doc().document["evidence"]["reach"]["note"], "Input '15.04' in in; normalized to mm.");
+}
+
+#[test]
+fn csv_custom_names_matching_the_default_keep_their_provenance() {
+    let mut h = harness();
+    let mut preset: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../examples/import-presets/geometry-table-v1.json")).unwrap();
+    preset["name_column"] = serde_json::json!("Name");
+    let csv = "Name,Reach,Stack,HA,HT,SA,ST,CS,Drop\nImported CSV geometry — row 0,382,600,69.5,155,74,500,420,85\nImported CSV geometry — row 1,402,600,69.5,155,74,500,420,85";
+    let a = app(&mut h);
+    let report = bikecraft_host::csv_import::import(csv, &preset, None, a.engine.resources()).unwrap();
+    for result in report["results"].as_array().unwrap() {
+        let row = result["row"].as_u64().unwrap();
+        let name = format!("Imported CSV geometry — row {row}");
+        assert_eq!(result["document"]["evidence"]["name"]["basis"], "imported");
+        assert!(a.load(result["document"].clone(), None, "imported", false));
+        let doc = a.doc();
+        assert_eq!(doc.document["geometry"]["name"].as_str(), Some(name.as_str()));
+        assert_eq!(bikecraft_egui::project_windows::tab_name(doc, bikecraft_egui::i18n::Lang::It), name);
+        assert_eq!(doc.name(bikecraft_egui::i18n::Lang::It), name, "custom filenames stay verbatim");
+    }
 }

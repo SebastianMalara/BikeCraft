@@ -362,8 +362,12 @@ fn tube_profile_catalogue_and_stays() {
     assert!(geo(a)["tube_overrides"]["down_tube"].is_null());
 
     a.open_command("tube_catalog");
+    a.form_select("top_tube.supplier", "".into());
     let form = a.form().unwrap();
     let Kind::Choice(codes) = &form.field("top_tube").unwrap().kind else { panic!() };
+    let generic = codes.iter().find(|(code, _)| code == "nominal/28.6x0.9x650").expect("generic catalogue tube");
+    assert!(generic.1.starts_with("28,6×0,9×650 ·"), "{}", generic.1);
+    assert!(!generic.1.contains("nominal/"));
     let current = form.field("top_tube").unwrap().value.clone();
     let other = codes.iter().find(|(c, _)| *c != current).expect("another tube").0.clone();
     set(a, "top_tube", &other);
@@ -389,6 +393,21 @@ fn tube_profile_catalogue_and_stays() {
     a.form_instant("per_side", "true");
     assert_eq!(steps(a), before + 1);
     assert_eq!(geo(a)["rear_triangle"]["chain_stays_per_side"], true);
+}
+
+#[test]
+fn catalogue_selected_code_fallback_uses_the_readable_label() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let raw = "nominal/99.5x0.9x650";
+    a.doc_mut().document["geometry"]["top_tube"]["code"] = Value::String(raw.into());
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let field = form.field("top_tube").unwrap();
+    assert_eq!(field.value, raw, "the option value stays raw");
+    let Kind::Choice(codes) = &field.kind else { panic!() };
+    assert_eq!(codes[0].0, raw);
+    assert_eq!(codes[0].1, "99,5×0,9×650");
 }
 
 #[test]

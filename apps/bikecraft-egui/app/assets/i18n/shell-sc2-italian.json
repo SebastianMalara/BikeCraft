@@ -1,0 +1,10 @@
+{
+  "import.csvDefaultName": {
+    "it": "Geometria CSV importata — riga {row}",
+    "en": "Imported CSV geometry — row {row}",
+    "de": "Importierte CSV-Geometrie — Zeile {row}",
+    "es": "Geometría CSV importada — fila {row}",
+    "fr": "Géométrie CSV importée — ligne {row}",
+    "pt": "Geometria CSV importada — linha {row}"
+  }
+}

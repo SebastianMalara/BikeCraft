@@ -76,6 +76,8 @@ shell_files!(
     "shell-kinematics.json",
     // Wave 2 group H: CSV import, Settings navigation and search, tube procurement BOM.
     "shell-import.json",
+    // SC2-18 copy residuals.
+    "shell-sc2-italian.json",
     // The bike wizard and size guide of the Start page (#188, #196).
     "shell-wizard.json",
     "shell-sizes.json",

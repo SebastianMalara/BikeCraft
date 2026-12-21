@@ -218,6 +218,10 @@ fn standard_readings_on_the_sheet_follow_the_choice() {
     // One reading off, then all off: no document change, no step.
     let count = steps(a);
     a.open_command("standard_dims");
+    let form = a.form().unwrap();
+    assert_eq!(form.field("r:stack").unwrap().label, "Stack");
+    assert_eq!(form.field("r:reach").unwrap().label, "Reach");
+    assert_eq!(form.field("r:wheelbase").unwrap().label, "WB · Wheelbase");
     a.form_instant("r:stack", "false");
     assert!(a.settings.hidden_readings.iter().any(|id| id == "stack"));
     let page = sheet::current_page(a).unwrap().svg.clone();

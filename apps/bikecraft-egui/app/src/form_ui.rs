@@ -2028,7 +2028,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             ui.data_mut(|d| d.insert_temp(key, filter.clone()));
                         }
                         let filter = filter.to_lowercase();
-                        for (v, l) in options.iter().filter(|(v, l)| v.is_empty() || l.to_lowercase().contains(&filter)) {
+                        let panel = app.panel().map(|p| p.cmd).unwrap_or("");
+                        for (v, l) in options.iter().filter(|(v, l)| {
+                            v.is_empty()
+                                || l.to_lowercase().contains(&filter)
+                                || crate::forms::tubi::catalog_code_search(panel, &f.key, v, &filter)
+                        }) {
                             let option = if let Some(reason) = f.unavailable.get(v) {
                                 ui.add_enabled(false, egui::Label::new(format!("{l} — {reason}")).wrap())
                                     .accessible_name(format!("{l} — {reason}"))
