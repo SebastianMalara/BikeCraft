@@ -8,13 +8,28 @@ use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel
 use crate::{app::BikeCraftApp, engine, form_ui::WINDOW_APPLY};
 
 const APPLY_PROJECT: &str = "apply_project";
-const SOURCE: &str = "study.source";
+pub(crate) const SOURCE: &str = "study.source";
 const PRESET: &str = "preset";
 const PROJECT: &str = "project";
 const CONFIG: &str = "configuration";
+const POWER_PREVIEW: &str = "study.preview.project";
+const SAVED: &str = "diagram.studies.saved";
+const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
+
+pub(crate) fn persists(cmd: &str) -> bool {
+    PROJECT_STUDIES.contains(&cmd)
+}
+
+pub(crate) fn study_text(lang: crate::i18n::Lang, key: &str, fallback: &str) -> &'static str {
+    if lang.has(key) {
+        lang.t(key)
+    } else {
+        lang.t(fallback)
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Study {
+pub(super) enum Study {
     LongJohn,
     Longtail,
     Tandem,
@@ -30,6 +45,19 @@ impl Study {
             "power_unit" => Some(Self::Power),
             _ => None,
         }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::LongJohn => "long_john",
+            Self::Longtail => "longtail",
+            Self::Tandem => "tandem",
+            Self::Power => "power_unit",
+        }
+    }
+
+    fn stored(self, app: &BikeCraftApp) -> &Value {
+        &engine::frame(&app.doc().document)["studies"][self.key()]
     }
 
     fn operation(self) -> &'static str {
@@ -49,22 +77,30 @@ impl Study {
         }
     }
 
+    fn default_source(self, app: &BikeCraftApp) -> &str {
+        let frame = engine::geometry(&app.doc().document);
+        let default = if frame["longtail"].is_object() { PROJECT } else { PRESET };
+        self.stored(app)["source"].as_str().unwrap_or(default)
+    }
+
     fn source(self, ctx: &Ctx) -> String {
         if self == Self::Longtail {
-            let frame = engine::geometry(&ctx.app.doc().document);
-            ctx.sel(SOURCE, if frame["longtail"].is_object() { PROJECT } else { PRESET })
+            ctx.sel(SOURCE, self.default_source(ctx.app))
         } else {
             PROJECT.to_owned()
         }
     }
 
-    fn input_key(self, ctx: &Ctx) -> String {
-        format!("study.preview.{}", self.source(ctx))
-    }
-
     fn inputs(self, ctx: &Ctx) -> Value {
-        if let Some(inputs) = ctx.sel.get(&self.input_key(ctx)).and_then(|s| serde_json::from_str(s).ok()) {
-            return inputs;
+        if self == Self::Power {
+            if let Some(inputs) = ctx.sel.get(POWER_PREVIEW).and_then(|s| serde_json::from_str(s).ok()) {
+                return inputs;
+            }
+        }
+        let saved = self.stored(ctx.app);
+        let saved = if self == Self::Longtail { &saved[self.source(ctx)] } else { saved };
+        if saved.is_object() {
+            return saved.clone();
         }
         let doc = &ctx.app.doc().document;
         let mut input = json!({});
@@ -98,26 +134,40 @@ const fn study_panel(cmd: &'static str, build: fn(&Ctx) -> Form) -> Panel {
     Panel { cmd, frame_lock: false, build, apply: validate, instant, action }
 }
 
-/// A project that carries a suspension kinematics study (K1) lists it under
-/// Studies; the row opens the study window.
+/// The Studies group links the inputs saved with this project to their panels.
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
-    let study = &app.doc().document["suspension_kinematics"];
-    if !study.is_object() {
-        return Vec::new();
-    }
+    let document = &app.doc().document;
     let lang = app.lang();
-    let layout = if study["layout"]["kind"] == "four_bar" { "kinematics.four_bar" } else { "kinematics.single_pivot" };
-    vec![TreeGroup {
-        icon: "spline",
-        label: lang.t("tab.studi").into(),
-        rows: vec![TreeRow {
+    let mut rows = PROJECT_STUDIES
+        .iter()
+        .copied()
+        .filter(|cmd| engine::frame(document)["studies"][cmd].is_object())
+        .filter_map(|cmd| {
+            crate::commands::find(cmd).map(|command| TreeRow {
+                label: command.label(lang).to_owned(),
+                value: String::new(),
+                cmd,
+                sel: vec![],
+                eye: None,
+            })
+        })
+        .collect::<Vec<_>>();
+    let study = &document["suspension_kinematics"];
+    if study.is_object() {
+        let layout = if study["layout"]["kind"] == "four_bar" { "kinematics.four_bar" } else { "kinematics.single_pivot" };
+        rows.push(TreeRow {
             label: lang.t(KINEMATICS_LABEL).into(),
             value: lang.t(layout).into(),
             cmd: crate::app::KINEMATICS,
             sel: vec![],
             eye: None,
-        }],
-    }]
+        });
+    }
+    if rows.is_empty() {
+        Vec::new()
+    } else {
+        vec![TreeGroup { icon: "spline", label: lang.t("tab.studi").into(), rows }]
+    }
 }
 
 const KINEMATICS_LABEL: &str = "cmd.kinematics";
@@ -503,8 +553,7 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Previe
 }
 
 fn num(ctx: &Ctx, form: &mut Form, values: &Value, key: &str, label: &str, unit: Unit) {
-    // Read-only study inputs use the study operation's limits, not the
-    // geometry editor's limits (e.g. Longtail allows a 699 mm chainstay).
+    // Study operations validate these values with their own limits.
     form.push(Field::new(
         key,
         ctx.t(label),
@@ -642,26 +691,43 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     }
     let solved = preview(ctx, study, &inputs);
     let shown_error = ctx.app.panel().and_then(|p| p.error.as_ref());
+    let mut initial_study_error = None;
     if let Err(error) = &solved {
-        let message = engine_error(ctx, error);
-        if shown_error != Some(&message) {
-            form.notes.push(message);
-        }
-        if !matches!(study, Study::Longtail | Study::Power) {
-            return form;
+        if study == Study::Power {
+            let message = engine_error(ctx, error);
+            if shown_error != Some(&message) {
+                form.notes.push(message);
+            }
+        } else {
+            initial_study_error = Some(form.fields.len());
+            form.info("study.error", "", String::new());
         }
     }
     // The motor's readings are not shown beside an error: they would be the last good ones.
     let stale = study == Study::Power && shown_error.is_some();
     let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
     let config = result.map_or(&inputs[CONFIG], |value| &value[CONFIG]);
+    let saved = study.stored(ctx.app);
+    if study != Study::Power && (if study == Study::Longtail { &saved[study.source(ctx)] } else { saved }).is_object() {
+        let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
+        form.info("study.saved", status, String::new());
+    }
     match study {
         Study::LongJohn => {
-            num(ctx, &mut form, &inputs, "handlebar_deg", "bakfiets.angle", Deg);
+            form.dimension_view("study_long_john_side");
             numbers(ctx, &mut form, config, "special.bakfiets.", LONG_JOHN_LAYOUT);
+            numbers(ctx, &mut form, config, "special.bakfiets.", &LONG_JOHN_DETAILS[..5]);
         }
-        Study::Longtail => numbers(ctx, &mut form, config, "longtail.field.", &LONGTAIL_DECK[..3]),
-        Study::Tandem => numbers(ctx, &mut form, config, "special.tandem.", TANDEM_LAYOUT),
+        Study::Longtail => {
+            form.dimension_view("study_longtail_deck");
+            numbers(ctx, &mut form, config, "longtail.field.", LONGTAIL_DECK);
+            numbers(ctx, &mut form, config, "longtail.field.", LONGTAIL_LOAD);
+        }
+        Study::Tandem => {
+            form.dimension_view("study_tandem_fit");
+            numbers(ctx, &mut form, config, "special.tandem.", TANDEM_LAYOUT);
+            numbers(ctx, &mut form, config, "special.tandem.", TANDEM_FIT);
+        }
         Study::Power => {
             choice(
                 ctx,
@@ -703,11 +769,13 @@ fn build(ctx: &Ctx, study: Study) -> Form {
 
     match study {
         Study::LongJohn => {
+            form.dimension_view("study_long_john_deck");
             form.heading(&ctx.t("bakfiets.details"));
-            numbers(ctx, &mut form, config, "special.bakfiets.", LONG_JOHN_DETAILS);
+            num(ctx, &mut form, &inputs, "handlebar_deg", "bakfiets.angle", Deg);
+            numbers(ctx, &mut form, config, "special.bakfiets.", &LONG_JOHN_DETAILS[5..]);
         }
         Study::Longtail => {
-            numbers(ctx, &mut form, config, "longtail.field.", &LONGTAIL_DECK[3..]);
+            form.dimension_view("study_longtail_wheels");
             form.heading(&ctx.t("longtail.geometry"));
             let geo = match &solved {
                 Ok(solved) => Value::Object(solved.geometry.clone()),
@@ -723,12 +791,9 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 form.push(ctx.choice(key, &format!("longtail.field.{key}"), options, &current.to_string()));
             }
             numbers(ctx, &mut form, &geo, "longtail.field.", LONGTAIL_GEOMETRY);
-            form.heading(&ctx.t("longtail.load"));
-            numbers(ctx, &mut form, config, "longtail.field.", LONGTAIL_LOAD);
         }
         Study::Tandem => {
-            form.heading(&ctx.t("tandem.fit"));
-            numbers(ctx, &mut form, config, "special.tandem.", TANDEM_FIT);
+            form.dimension_view("study_tandem_chains");
             form.heading(&ctx.t("tandem.chains"));
             numbers(ctx, &mut form, config, "special.tandem.", TANDEM_CHAINS);
         }
@@ -760,6 +825,16 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             }
         }
     }
+    if study != Study::Power {
+        let dimensions =
+            form.fields.iter_mut().filter(|field| matches!(field.kind, Kind::Number { .. } | Kind::Choice(_)) && field.key != SOURCE);
+        for (field, letter) in dimensions.zip('A'..='Z') {
+            field.letter = Some(letter);
+        }
+    }
+    if let (Some(row), Err(error), None) = (initial_study_error, &solved, shown_error) {
+        form.fields[row].label = super::diagram::study_error(ctx.lang, &form, error);
+    }
     form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, ""));
     form
 }
@@ -785,56 +860,12 @@ fn result_table(ctx: &Ctx, form: &mut Form, key: &str, columns: &[&str], rows: V
 }
 
 fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
-    let mm = |v: &Value, digits: usize| {
-        v.as_f64().map_or("—".to_owned(), |v| format!("{} {}", ctx.lang.number(ctx.units.show(v), digits), ctx.units.suffix()))
-    };
-    let angle = |v: &Value, digits: usize| v.as_f64().map_or("—".to_owned(), |v| format!("{}°", ctx.lang.number(v, digits)));
-    let metric = |key: &str, value: String| vec![ctx.t(key), value];
     let rows = match study {
-        Study::LongJohn => vec![
-            metric("bakfiets.forkAngle", angle(&result["pose"]["fork_deg"], 1)),
-            metric("bakfiets.rod", mm(&result["tie_rod_length_mm"], 1)),
-            metric("bakfiets.wheelbase", mm(&result["neutral"]["wheelbase_ground_mm"], 1)),
-            metric("study.state", ctx.t(&format!("special.bakfiets.{}", result["state"].as_str().unwrap_or_default()))),
-        ],
-        Study::Longtail => {
-            let ground = &result["ground"];
-            let deck = &result["deck"]["ground"];
-            let checks = &result["checks"];
-            let state = ctx.t(&format!("longtail.state.{}", checks["state"].as_str().unwrap_or_default()));
-            let clearance = if checks["tire_deck_clearance_mm"].is_number() {
-                format!("{} · {state}", mm(&checks["tire_deck_clearance_mm"], 1))
-            } else {
-                state
-            };
-            vec![
-                metric("longtail.metric.wheelbase", mm(&ground["wheelbase_mm"], 1)),
-                metric("longtail.metric.length", mm(&ground["overall_length_envelope_mm"], 1)),
-                metric("longtail.metric.deckTop", mm(&deck["top_at_axle_mm"], 1)),
-                metric("longtail.metric.overhang", mm(&deck["rear_overhang_mm"], 1)),
-                metric("longtail.metric.bb", mm(&ground["bb_height_mm"], 1)),
-                metric("longtail.metric.trail", mm(&ground["trail_mm"], 1)),
-                metric("longtail.metric.pitch", angle(&ground["pitch_deg"], 2)),
-                metric("longtail.metric.clearance", clearance),
-            ]
-        }
-        Study::Tandem => {
-            let circuit = |v: &Value| match v["state"].as_str() {
-                Some("solved") => mm(&v["ideal_loop_length_mm"], 2),
-                Some("misaligned") => ctx.app.lang().f(
-                    "special.tandem.misaligned",
-                    &[("value", &ctx.lang.number(v["chainline_offset_mm"].as_f64().unwrap_or_default().abs(), 2))],
-                ),
-                _ => ctx.t("special.tandem.overlap"),
-            };
-            vec![
-                metric("tandem.wheelbase", mm(&result["ground"]["wheelbase_mm"], 2)),
-                metric("tandem.timing", circuit(&result["timing"])),
-                metric("tandem.drive", circuit(&result["final_drive"])),
-                metric("tandem.ratio", result["timing"]["speed_ratio"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2))),
-            ]
-        }
         Study::Power => {
+            let mm = |v: &Value, digits: usize| {
+                v.as_f64().map_or("—".to_owned(), |v| format!("{} {}", ctx.lang.number(ctx.units.show(v), digits), ctx.units.suffix()))
+            };
+            let metric = |key: &str, value: String| vec![ctx.t(key), value];
             let mounting = &result["mounting"];
             let status = mounting["status"].as_str().unwrap_or_default();
             let mut rows = vec![
@@ -862,30 +893,32 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
             }
             rows
         }
+        _ => super::diagram::study_readings(ctx, study, result),
     };
     result_table(ctx, form, "study.results", &["study.metric", "study.value"], rows);
 }
 
-fn edited_inputs(ctx: &Ctx, study: Study, edits: impl IntoIterator<Item = (String, Value)>) -> Result<Value, String> {
+fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result<Value, String> {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
         // A stored study that fails keeps its configuration, so an edit can repair it.
         match preview(ctx, study, &inputs) {
             Ok(baseline) => inputs[CONFIG] = baseline.result[CONFIG].clone(),
-            Err(_) if ctx.sel.contains_key(&study.input_key(ctx)) => {}
+            Err(_) if study != Study::Power || ctx.sel.contains_key(POWER_PREVIEW) => {}
             Err(error) => return Err(error),
         }
     }
-    for (key, mut value) in edits {
+    for (field, mut value) in edits {
+        let key = field.key.as_str();
         if key == "handlebar_deg" {
-            inputs[&key] = value;
+            inputs[key] = value;
         } else if study == Study::Longtail
-            && (LONGTAIL_GEOMETRY.iter().any(|(field, _)| *field == key) || matches!(key.as_str(), "front_bsd" | "rear_bsd"))
+            && (LONGTAIL_GEOMETRY.iter().any(|(field, _)| *field == key) || matches!(key, "front_bsd" | "rear_bsd"))
         {
             if let Some(size) = value.as_str().and_then(|s| s.parse::<f64>().ok()) {
                 value = json!(size);
             }
-            inputs["geometry"][&key] = value;
+            inputs["geometry"][key] = value;
         } else {
             if key == "battery_station_pct" {
                 if let Some(fraction) = value.as_f64() {
@@ -897,10 +930,10 @@ fn edited_inputs(ctx: &Ctx, study: Study, edits: impl IntoIterator<Item = (Strin
                     value = json!(n as u16);
                 }
             }
-            if study == Study::Longtail && value.is_null() && matches!(key.as_str(), "load_height_mm" | "load_width_mm") {
-                inputs[CONFIG].as_object_mut().expect("study configuration").remove(&key);
+            if study == Study::Longtail && value.is_null() && matches!(key, "load_height_mm" | "load_width_mm") {
+                inputs[CONFIG].as_object_mut().expect("study configuration").remove(key);
             } else {
-                inputs[CONFIG][&key] = value;
+                inputs[CONFIG][key] = value;
             }
         }
     }
@@ -910,12 +943,12 @@ fn edited_inputs(ctx: &Ctx, study: Study, edits: impl IntoIterator<Item = (Strin
 fn validate(draft: &Draft) -> Outcome {
     let Some(study) = Study::from_command(draft.cmd) else { return Ok(None) };
     let ctx = Ctx { lang: draft.app.lang(), units: draft.app.settings.units, app: draft.app, sel: draft.sel };
-    let inputs = edited_inputs(&ctx, study, draft.edits.iter().map(|(field, value)| (field.key.clone(), value.clone())))?;
+    let inputs = edited_inputs(&ctx, study, draft.edits.clone())?;
     preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
     Ok(None)
 }
 
-fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !matches!(key, WINDOW_APPLY | APPLY_PROJECT) {
         return Ok(None);
     }
@@ -926,45 +959,53 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
-    let edits = typed_edits(&ctx, &form, &panel.draft)?;
-    let inputs = edited_inputs(&ctx, study, edits)?;
-    let solved = preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
-    if key == APPLY_PROJECT {
-        let next = apply_project(app, study, &solved)?;
-        if study.family().is_some() {
+    let edits = super::changed(app, &form, &panel.draft)?;
+    let source_changed = panel.sel.get(SOURCE).is_some_and(|source| source != study.default_source(app));
+    if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
+        app.reset_draft();
+        return Ok(None);
+    }
+    let mut inputs = edited_inputs(&ctx, study, edits)?;
+    let solved = preview(&ctx, study, &inputs).map_err(|error| {
+        if study == Study::Power {
+            engine_error(&ctx, &error)
+        } else {
+            super::diagram::study_error(ctx.lang, &form, &error)
+        }
+    })?;
+    if study != Study::Power {
+        let cmd = panel.cmd;
+        let source = study.source(&ctx);
+        let applying_geometry = key == APPLY_PROJECT;
+        let before = &app.doc().document;
+        let mut next = if applying_geometry { apply_project(app, study, &solved)? } else { before.clone() };
+        let mut studies = engine::frame(before)["studies"].clone();
+        inputs[CONFIG] = solved.result[CONFIG].clone();
+        if study == Study::Longtail {
+            studies[cmd][&source] = inputs;
+            studies[cmd]["source"] = json!(source);
+        } else {
+            studies[cmd] = inputs;
+        }
+        let frame = if next.get("assembly_version").is_some() { &mut next["frame"] } else { &mut next };
+        frame["studies"] = studies;
+        if let Some(panel) = app.panel_mut() {
+            panel.sel.remove(SOURCE);
+        }
+        app.commit_form_session(next, cmd, "");
+        if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
-        return Ok(Some(next));
+        let message = study_text(app.lang(), SAVED, "done");
+        app.toast(message.to_owned(), false);
+        app.announcements.status(message);
+        return Ok(None);
     }
-    let slot = study.input_key(&ctx);
     if let Some(panel) = app.panel_mut() {
-        panel.sel.insert(slot, inputs.to_string());
+        panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
     }
     app.reset_draft();
     Ok(None)
-}
-
-/// The values the user typed or picked in the window, parsed.
-fn typed_edits(ctx: &Ctx, form: &Form, draft: &[String]) -> Result<Vec<(String, Value)>, String> {
-    let mut edits = Vec::new();
-    for (field, text) in form.fields.iter().zip(draft) {
-        let text = text.trim();
-        if field.behaviour != Behaviour::Draft || !field.enabled || text == field.value {
-            continue;
-        }
-        let value = match &field.kind {
-            Kind::Number { unit, .. } if !text.is_empty() => {
-                let n = super::parse(ctx.units, *unit, text)
-                    .ok_or_else(|| ctx.lang.f("field_invalid", &[("field", &field.label), ("text", text)]))?;
-                json!(n)
-            }
-            Kind::Number { .. } => Value::Null,
-            Kind::Choice(_) => json!(text),
-            _ => continue,
-        };
-        edits.push((field.key.clone(), value));
-    }
-    Ok(edits)
 }
 
 /// A support picked in the window: keep it with the typed values and check the
@@ -972,15 +1013,19 @@ fn typed_edits(ctx: &Ctx, form: &Form, draft: &[String]) -> Result<Vec<(String, 
 /// window, so the user sees what failed and can pick again.
 fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let Some(panel) = app.panel() else { return Ok(None) };
-    let Some(study) = Study::from_command(panel.cmd) else { return Ok(None) };
+    if panel.cmd != Study::Power.key() {
+        return Ok(None);
+    }
+    let study = Study::Power;
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
-    let mut edits = typed_edits(&ctx, &build(&ctx, study), &panel.draft)?;
-    edits.push((key.to_owned(), json!(value)));
+    let form = build(&ctx, study);
+    let Some(field) = form.field(key) else { return Ok(None) };
+    let mut edits = super::changed(app, &form, &panel.draft)?;
+    edits.push((field, json!(value)));
     let inputs = edited_inputs(&ctx, study, edits)?;
     let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &error));
-    let slot = study.input_key(&ctx);
     if let Some(panel) = app.panel_mut() {
-        panel.sel.insert(slot, inputs.to_string());
+        panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
     }
     app.reset_draft();
     checked.map(|()| None)

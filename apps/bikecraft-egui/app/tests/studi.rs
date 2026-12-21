@@ -52,7 +52,7 @@ fn check_number(app: &BikeCraftApp, row: usize, expected: &Value, tolerance: f64
 }
 
 #[test]
-fn study_readings_match_studio_payloads_and_never_commit_previews() {
+fn study_readings_match_studio_payloads() {
     for (cmd, operation, fixture, key, text, model_value, row, pointer, tolerance) in [
         ("long_john", "project.bakfiets", "bakfiets-study-document", "handlebar_deg", "10", json!(10), 0, "/pose/fork_deg", 0.051),
         ("tandem", "project.tandem", "tandem-study-document", "boom_x_mm", "720", json!(720), 0, "/ground/wheelbase_mm", 0.006),
@@ -92,8 +92,13 @@ fn study_readings_match_studio_payloads_and_never_commit_previews() {
         assert!(a.panel().unwrap().error.is_none(), "{cmd}: {:?}", a.panel().unwrap().error);
         assert!(!a.panel_pending(), "{cmd}");
         check_number(&a, row, expected.pointer(pointer).unwrap(), tolerance);
-        assert_eq!(a.doc().history.steps().len(), before);
-        assert_eq!(a.doc().document, doc);
+        assert_eq!(a.doc().history.steps().len(), before + usize::from(cmd != "power_unit"));
+        assert_eq!(a.doc().document["geometry"], doc["geometry"]);
+        if cmd == "power_unit" {
+            assert_eq!(a.doc().document, doc);
+        } else {
+            assert!(a.doc().document["studies"][cmd].is_object());
+        }
     }
 
     let doc = example("longtail-559-406-frame");
@@ -119,8 +124,8 @@ fn study_readings_match_studio_payloads_and_never_commit_previews() {
     let expected = run(&a.engine, "project.longtail", json!({"document":candidate["document"], "configuration":configuration}));
     check_number(&a, 0, &expected["ground"]["wheelbase_mm"], 0.051);
     check_number(&a, 3, &expected["deck"]["ground"]["rear_overhang_mm"], 0.051);
-    assert_eq!(a.doc().document, before);
-    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.doc().document["geometry"], before["geometry"]);
+    assert_eq!(a.doc().history.steps().len(), 2);
 }
 
 #[test]
@@ -133,15 +138,18 @@ fn longtail_apply_undo_and_redo_match_core_document() {
     set(&mut a, "deck_length_mm", "830");
     let mut config = example("longtail-559-406-study");
     config["deck_length_mm"] = json!(830);
-    let expected = a.engine.operation("project.longtail.apply", json!({"document":before, "configuration":config, "geometry":{}})).unwrap();
+    let mut expected =
+        a.engine.operation("project.longtail.apply", json!({"document":before, "configuration":config, "geometry":{}})).unwrap();
+    expected["studies"]["longtail"] = json!({"source": "project", "project": {"configuration": expected["geometry"]["longtail"]}});
     a.form_action("apply_project");
     assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
     assert_eq!(a.doc().history.steps().len(), 2);
     assert_eq!(a.doc().document, expected);
+    let applied = bikecraft_host::project::save(&a.doc().document);
     a.go_to(0);
-    assert_eq!(serde_json::to_vec(&a.doc().document).unwrap(), serde_json::to_vec(&before).unwrap());
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), bikecraft_host::project::save(&before));
     a.go_to(1);
-    assert_eq!(serde_json::to_vec(&a.doc().document).unwrap(), serde_json::to_vec(&expected).unwrap());
+    assert_eq!(bikecraft_host::project::save(&a.doc().document), applied);
 }
 
 #[test]
@@ -168,7 +176,7 @@ fn applying_from_a_special_family_uses_studios_configuration_payload() {
             .filter(|(_, v)| v.is_number())
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect::<serde_json::Map<_, _>>();
-        let expected = a
+        let mut expected = a
             .engine
             .operation(
                 "project.special_frame.apply",
@@ -178,6 +186,10 @@ fn applying_from_a_special_family_uses_studios_configuration_payload() {
                 }),
             )
             .unwrap();
+        expected["studies"][command]["configuration"] = expected["special_frame"]["configuration"].clone();
+        if command == "long_john" {
+            expected["studies"][command]["handlebar_deg"] = json!(0);
+        }
         a.form_action("apply_project");
         assert!(a.panel().is_none(), "{family}: {:?}", a.panel().and_then(|panel| panel.error.as_ref()));
         assert_eq!(a.doc().history.steps().len(), 2, "{family}");
@@ -196,7 +208,8 @@ fn core_errors_keep_the_document_and_last_valid_readings() {
     let wheelbase = number(&a, 0);
     set(&mut a, "deck_length_mm", "1");
     a.form_action(PREVIEW);
-    assert!(a.panel().unwrap().error.as_ref().is_some_and(|s| s.contains("deck_length_mm")));
+    let label = a.form().unwrap().field("deck_length_mm").unwrap().label.clone();
+    assert!(a.panel().unwrap().error.as_ref().is_some_and(|error| error.contains(&label)));
     assert_eq!(number(&a, 0), wheelbase);
     assert_eq!(a.doc().document, before);
     assert_eq!(a.doc().history.steps().len(), 1);
@@ -217,7 +230,7 @@ fn core_errors_keep_the_document_and_last_valid_readings() {
     a.form_action(PREVIEW);
     assert!(a.panel().unwrap().error.is_none());
     assert!(a.form().unwrap().field("study.results").is_some());
-    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.doc().history.steps().len(), 2);
 }
 
 #[test]
@@ -336,7 +349,7 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
 }
 
 #[test]
-fn window_apply_updates_the_preview_and_cancel_discards_the_draft() {
+fn window_apply_saves_the_study_and_cancel_discards_only_unapplied_edits() {
     let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
     {
         let a = h.state_mut().as_mut().unwrap();
@@ -357,9 +370,128 @@ fn window_apply_updates_the_preview_and_cancel_discards_the_draft() {
     settle(&mut h);
     let a = h.state_mut().as_mut().unwrap();
     assert!(a.panel().is_none());
-    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.doc().history.steps().len(), 2);
     a.open_command("long_john");
-    assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "0");
+    assert_eq!(a.form().unwrap().field("handlebar_deg").unwrap().value, "15");
+}
+
+#[test]
+fn saved_studies_round_trip_and_follow_history_while_open() {
+    for (cmd, field, first, second) in
+        [("long_john", "handlebar_deg", "10", "15"), ("longtail", "deck_length_mm", "830", "840"), ("tandem", "boom_x_mm", "720", "725")]
+    {
+        let mut a = app();
+        let example_name = if cmd == "longtail" { "longtail-559-406-frame" } else { "albarda-m" };
+        assert!(a.load(example(example_name), None, "opened", true));
+        let original = a.doc().document.clone();
+        a.open_command(cmd);
+        let default = a.form().unwrap().field(field).unwrap().value.clone();
+        assert_ne!(default, first);
+        a.form_action(PREVIEW);
+        assert_eq!(a.doc().history.steps().len(), 1, "{cmd}: unchanged Apply");
+        set(&mut a, field, first);
+        a.form_action(PREVIEW);
+        set(&mut a, field, second);
+        assert!(a.apply_panel());
+        assert_eq!(a.doc().history.steps().len(), 2, "{cmd}: one session");
+        assert!(a.panel().unwrap().sel.is_empty());
+        assert!(!a.panel_pending());
+        let next = a.doc().document.clone();
+        assert_eq!(next["geometry"], original["geometry"]);
+        let input = |a: &BikeCraftApp| a.form().unwrap().field(field).unwrap().value.clone();
+        assert_eq!(input(&a), second);
+        a.go_to(0);
+        assert_eq!(input(&a), default);
+        assert_eq!(a.doc().document, original);
+        a.go_to(1);
+        assert_eq!(input(&a), second);
+        let bytes = bikecraft_host::project::save(&next);
+        let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+        assert_eq!(bikecraft_host::project::save(&reopened["studies"]), bikecraft_host::project::save(&next["studies"]));
+        let assembly = bikecraft_core::assembly::promote_document(&reopened).unwrap();
+        assert_eq!(assembly["frame"]["studies"], reopened["studies"]);
+        let assembly = bikecraft_core::assembly::normalize(&assembly).unwrap();
+        assert!(a.load(assembly, None, "opened", true));
+        a.open_command(cmd);
+        assert_eq!(input(&a), second);
+        assert!(forms::studi::tree(&a).iter().flat_map(|group| &group.rows).any(|row| row.cmd == cmd));
+
+        let mut malformed = next;
+        malformed["studies"][cmd] = json!([]);
+        assert!(a.engine.normalize(&malformed).is_err());
+    }
+}
+
+#[test]
+fn longtail_sources_keep_their_own_saved_dimensions() {
+    let mut a = app();
+    assert!(a.load(example("longtail-559-406-frame"), None, "opened", true));
+    a.open_command("longtail");
+    a.form_select("study.source", "project".into());
+    set(&mut a, "deck_length_mm", "830");
+    a.form_select("study.source", "preset".into());
+    assert_eq!(a.form().unwrap().field("study.source").unwrap().value, "project");
+    assert!(a.panel_pending(), "switch must keep the uncommitted project draft");
+    a.form_action(PREVIEW);
+    a.form_select("study.source", "preset".into());
+    set(&mut a, "deck_length_mm", "840");
+    a.form_action(PREVIEW);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    let longtail = &a.doc().document["studies"]["longtail"];
+    assert_eq!(longtail["source"], "preset");
+    assert_eq!(longtail["preset"]["configuration"]["deck_length_mm"].as_f64(), Some(840.0));
+    assert_eq!(longtail["project"]["configuration"]["deck_length_mm"].as_f64(), Some(830.0));
+    a.form_select("study.source", "project".into());
+    assert_eq!(a.form().unwrap().field("deck_length_mm").unwrap().value, "830");
+    a.go_to(0);
+    a.go_to(1);
+    assert_eq!(a.form().unwrap().field("deck_length_mm").unwrap().value, "840");
+}
+
+#[test]
+fn study_fields_have_two_disjoint_localized_diagrams() {
+    for (cmd, expected) in [("long_john", 15), ("longtail", 19), ("tandem", 17)] {
+        let mut a = app();
+        a.open_sample();
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        let mut current = None;
+        let mut letters = String::new();
+        let mut groups = 0;
+        for field in &form.fields {
+            if let Kind::PanelDiagram(view) = field.kind {
+                current = Some(view);
+                groups += 1;
+            }
+            if matches!(field.kind, Kind::Number { .. } | Kind::Choice(_)) && field.key != "study.source" {
+                let view = current.expect("numeric field belongs to a drawing");
+                let prefix = format!("diagram.{view}");
+                letters.push(field.letter.expect("field has a badge"));
+                for lang in Lang::ALL {
+                    assert!(lang.has(&format!("{prefix}.{}", field.key)));
+                    assert!(lang.has(&format!("{prefix}.title")));
+                }
+                let marks = Lang::En.t(&format!("{prefix}.marks"));
+                assert!(marks.split(';').any(|entry| entry.split(' ').next() == Some(field.key.as_str())));
+            }
+        }
+        assert_eq!(groups, 2);
+        assert_eq!(letters, ('A'..='Z').take(expected).collect::<String>());
+    }
+}
+
+#[test]
+fn study_tabs_change_view_and_reach_the_matching_fields() {
+    let mut h = harness(Vec2::new(390.0, 844.0), Settings { lang: Lang::En, ..Settings::default() }, false);
+    h.state_mut().as_mut().unwrap().open_command("longtail");
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Tab, "Wheels and frame").click();
+    settle(&mut h);
+    assert!(h.query_by_label("I — Front rim").is_some());
+    h.get_by_role_and_label(egui::Role::Tab, "Deck and load").click();
+    settle(&mut h);
+    assert!(h.query_by_label("I — Front rim").is_none());
+    assert!(h.query_by_label("B — Deck length").is_some());
 }
 
 /// The motor study's drawing: each of the 14 numbers has a letter, a datum in every

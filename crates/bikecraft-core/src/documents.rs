@@ -224,6 +224,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "special_frame",
                 "size_family",
                 "inspection",
+                "studies",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -408,8 +409,60 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             document["inspection"] = inspection;
         }
     }
+    if let Some(studies) = p.get("studies") {
+        validate_studies(studies)?;
+        document["studies"] = studies.clone();
+    }
     Ok(document)
 }
+/// Study inputs belong to the frame, including when it is nested in an assembly.
+fn validate_studies(value: &Value) -> CoreResult<()> {
+    let bad = "Invalid saved study inputs";
+    let studies = object(value, bad)?;
+    only(studies, &["long_john", "longtail", "tandem"])?;
+    let inputs = |value: &Value, keys: &[&str]| {
+        let row = object(value, bad)?;
+        only(row, keys)?;
+        for key in ["configuration", "geometry"] {
+            if key == "configuration" || row.contains_key(key) {
+                let dimensions = object(&value[key], bad)?;
+                if dimensions.len() > 19 || !dimensions.values().all(Value::is_number) {
+                    return Err(invalid(bad));
+                }
+            }
+        }
+        Ok(())
+    };
+    if let Some(cargo) = studies.get("long_john") {
+        inputs(cargo, &["configuration", "handlebar_deg"])?;
+        if !cargo["handlebar_deg"]
+            .as_f64()
+            .is_some_and(|angle| (-70.0..=70.0).contains(&angle))
+        {
+            return Err(invalid(bad));
+        }
+    }
+    if let Some(tandem) = studies.get("tandem") {
+        inputs(tandem, &["configuration"])?;
+    }
+    if let Some(longtail) = studies.get("longtail") {
+        only(object(longtail, bad)?, &["source", "preset", "project"])?;
+        let source = longtail["source"]
+            .as_str()
+            .filter(|s| matches!(*s, "preset" | "project"))
+            .ok_or_else(|| invalid(bad))?;
+        if longtail.get(source).is_none() {
+            return Err(invalid(bad));
+        }
+        for source in ["preset", "project"] {
+            if let Some(row) = longtail.get(source) {
+                inputs(row, &["configuration", "geometry"])?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn normalize(payload: &Value) -> CoreResult<Value> {
     let document = load_document(payload)?;
     let mut assumed: Vec<&str> = document["evidence"]

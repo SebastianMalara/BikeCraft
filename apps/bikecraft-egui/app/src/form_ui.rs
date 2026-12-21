@@ -63,6 +63,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "miters" | "miter_templates" | "export_miter_pack" | "miter_joint" | "miter_joint-wrap" => "diagram_open_miters",
         "profile" | "tube_profile" | "tube_profile-section" | "tube_profile-path" => "diagram_open_profile",
         "beam" | "beam-rear" => "diagram_open_beam",
+        _ if id.starts_with("study_") => "diagram_open_studies",
         "chainrings" | "chainrings-cassette" => "diagram_open_chainrings",
         "cranks" => "diagram_open_cranks",
         "chain" => "diagram_open_chain",
@@ -160,6 +161,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "beam"
                 | "profile"
         ) || crate::forms::componenti::accessory_panel(p.cmd)
+            || crate::forms::studi::persists(p.cmd)
             || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
             || matches!(p.cmd, "saddle" | "seatpost") && crate::forms::componenti::mounted_seating(&app.doc().document)
     })
@@ -169,7 +171,7 @@ pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
         // The slider strip and chips stay folded on phones, but leave the
         // controls the same scrollable space as an expanded drawing.
-        if matches!(p.cmd, "from_catalog" | "rear_triangle") && panel_has_drawing(app) {
+        if crate::forms::studi::persists(p.cmd) || matches!(p.cmd, "from_catalog" | "rear_triangle") && panel_has_drawing(app) {
             return true;
         }
         p.cmd != "primary"
@@ -937,7 +939,14 @@ fn active_measurement_group(
     let first = (0..fields.len()).find(|&i| diagram(i).is_some())?;
     let active = ui.memory(|m| m.focused());
     let pending = app.panel().and_then(|p| p.focus);
-    let row = pending.or_else(|| fields.iter().position(|f| active == Some(Id::NULL.with(("form-field", &f.key)))));
+    let study = app.panel().is_some_and(|p| crate::forms::studi::persists(p.cmd));
+    let row = pending.or_else(|| {
+        if study {
+            diagram::study_focused_row(ui, fields, opened)
+        } else {
+            fields.iter().position(|f| active == Some(Id::NULL.with(("form-field", &f.key))))
+        }
+    });
     let state = Id::NULL.with("pinned-diagram");
     let group = row
         .and_then(|i| (0..i).rev().find(|&j| diagram(j).is_some()))
@@ -1056,10 +1065,19 @@ fn form_diagram(
     body_h: f32,
     chips: bool,
 ) -> Option<FormDiagram> {
-    let (mut id, start) = match form.diagram {
+    let (mut id, mut start) = match form.diagram {
         Some(id) => (id, 0),
         None => active_measurement_group(app, ui, &form.fields, opened, chips)?,
     };
+    let mut focus_view = None;
+    if id.starts_with("study_") {
+        if let Some((view, marker)) = diagram::study_tabs(ui, app.lang(), id, &form.fields) {
+            id = view;
+            start = marker + 1;
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with("pinned-diagram"), (opened, marker)));
+            focus_view = form.fields[start..].iter().position(|field| field.letter.is_some()).map(|i| start + i);
+        }
+    }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
         app.refresh_draft();
@@ -1085,6 +1103,7 @@ fn form_diagram(
     }
     let mut state_text = diagram::drawing_state(app, id, form, &draft);
     let grouped = start != 0;
+    let study = id.starts_with("study_");
     let driving = id == "solve_modes";
     struct ProfileSlot {
         letter: char,
@@ -1411,6 +1430,7 @@ fn form_diagram(
     let (aspect, max_height, desktop_floor) = match id {
         _ if guide => (0.59, 160.0, 130.0),
         _ if accessory => (0.66, 190.0, 153.0),
+        _ if study => (0.66, 210.0, 130.0),
         _ if grouped => (0.55, DIAGRAM_HEIGHT, 134.0),
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
@@ -1452,7 +1472,7 @@ fn form_diagram(
         "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => (0.48, 180.0, 134.0),
         _ => (1.05, 260.0, 190.0),
     };
-    let height = match (grouped, chips) {
+    let height = match (grouped && !study, chips) {
         (true, true) => (body_h - 170.0).clamp(48.0, DIAGRAM_HEIGHT),
         (true, false) | (false, true) => max_height,
         (false, false) => (body_h - 138.0).clamp(72.0, max_height),
@@ -1523,8 +1543,8 @@ fn form_diagram(
                 desktop_floor
             }
         }),
-        chips,
-        room: if chips { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
+        chips: chips && !study,
+        room: if chips && !study { 0.0 } else { body_h - if grouped { 3.0 * ROW_STEP } else { 84.0 } },
         frame: app.reference_frame,
         context: if grouped && !accessory {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
@@ -1577,7 +1597,7 @@ fn form_diagram(
     Some(FormDiagram {
         datum: shown.lit.and_then(|i| Some((indices[i]?, shown.caption))),
         focused_datum: shown.focused_caption.and_then(|(i, caption)| Some((indices[i]?, caption))),
-        clicked: shown.clicked.and_then(|i| indices[i]),
+        clicked: shown.clicked.and_then(|i| indices[i]).or(focus_view),
     })
 }
 
@@ -1652,6 +1672,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
     let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
+    let study = pinned && app.panel().is_some_and(|p| crate::forms::studi::persists(p.cmd));
     let driving = form.diagram == Some("solve_modes");
     if driving {
         // The labels and hints already have their own spacing. Keep all three
@@ -1666,6 +1687,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         ui.spacing_mut().item_spacing.y = 0.0;
     }
     let mut skip_to = 0;
+    let mut visible_study_row = None;
     for (i, f) in form.fields.iter().enumerate() {
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
@@ -1697,6 +1719,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let label_w = if lettered && row_letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
         let top = ui.cursor().top();
+        if study && visible_study_row.is_none() && row_letter.is_some() && ui.clip_rect().y_range().contains(top + 12.0) {
+            visible_study_row = Some(i);
+        }
         let letter = row_letter.filter(|_| lettered).map(|l| l.to_string());
         let result_letter =
             letter.as_deref().filter(|_| (accessory || form.diagram.is_some()) && (matches!(f.kind, Kind::Info) || !f.enabled && !driving));
@@ -1721,6 +1746,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             Kind::Info if f.key == "slide.controls" => {
                 if let Some(position) = crate::forms::componenti::deferred::slide_control(ui, lang, &f.value) {
                     events.push(FormEvent::Action(format!("slide.move.{position}")));
+                }
+            }
+            Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error") => {
+                let ink = if f.key == "study.error" { t.error } else { t.success };
+                if !f.label.is_empty() {
+                    ui.label(egui::RichText::new(&f.label).size(size::FONT_SMALL).color(ink));
                 }
             }
             Kind::Info => {
@@ -1876,7 +1907,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     });
                     input_id = result.response.id;
                     input_rect = Some(result.response.rect);
-                    if form.diagram.is_some()
+                    if (form.diagram.is_some() || study)
                         && (f.letter.is_some() || (form.diagram == Some("cable_route") && route_waypoint_prefix(&f.key).is_some()))
                     {
                         ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
@@ -2110,7 +2141,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         // A row the form points to (the first problem, a preview) comes into view.
         if focus == Some(i) {
-            if form.diagram.is_none() {
+            if form.diagram.is_none() && !study {
                 ui.memory_mut(|m| m.request_focus(input_id));
                 ui.ctx().request_repaint();
             }
@@ -2122,7 +2153,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
-            if form.diagram.is_some() && (!driving || f.enabled) && ui.clip_rect().is_positive() {
+            if (form.diagram.is_some() || study) && (!driving || f.enabled) && ui.clip_rect().is_positive() {
                 let visible = input_rect.map_or_else(|| ui.clip_rect().intersects(row), |rect| ui.clip_rect().contains(rect.center()));
                 if visible {
                     ui.memory_mut(|m| m.request_focus(input_id));
@@ -2131,6 +2162,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     focus_next_frame(app, ui, i);
                 }
             }
+        }
+    }
+    if let Some(first) = visible_study_row {
+        let key = Id::NULL.with(("study-visible-row", opened));
+        if ui.data(|d| d.get_temp::<usize>(key)) != Some(first) {
+            ui.data_mut(|d| d.insert_temp(key, first));
+            ui.ctx().request_repaint();
         }
     }
     // Bring a newly focused form control into view, without following a canvas bend handle.

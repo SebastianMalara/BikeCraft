@@ -183,6 +183,7 @@ fn restore_geometry(
         "drawing_annotations",
         "dimension_layout",
         "inspection",
+        "studies",
     ] {
         if let Some(value) = source.get(key) {
             let mut next = result.clone();
