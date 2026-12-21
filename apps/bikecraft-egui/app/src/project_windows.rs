@@ -8,7 +8,7 @@ use bikecraft_ui_kit::widgets;
 use egui::{Id, RichText, Ui};
 use serde_json::Value;
 
-use crate::app::BikeCraftApp;
+use crate::app::{BikeCraftApp, Doc};
 use crate::archive;
 use crate::i18n::Lang;
 use crate::share;
@@ -78,6 +78,22 @@ fn field_label(lang: Lang, field: &str) -> String {
         }
     }
     field.to_string()
+}
+
+/// Project-tab name, localized only at the display boundary. `Doc::name` keeps
+/// supplying the unchanged project name to Save As, STEP and other file names.
+pub fn tab_name(doc: &Doc, lang: Lang) -> String {
+    tab_name_for(&doc.document, &doc.drawing.name, &doc.name(lang), lang)
+}
+
+fn tab_name_for(document: &Value, base: &str, display: &str, lang: Lang) -> String {
+    let csv = document["origin_format"].as_str() == Some("tabular_csv") && document["geometry"]["source_id"].as_str() == Some("user-csv");
+    let custom = document["evidence"]["name"]["basis"].as_str() == Some("imported")
+        || document["evidence"]["name"]["reference"].as_str().is_some_and(|reference| reference.starts_with("csv-sha256:"));
+    let row = base.strip_prefix("Imported CSV geometry — row ").and_then(|row| row.parse::<usize>().ok());
+    let Some(row) = row.filter(|_| csv && !custom) else { return display.to_string() };
+    let suffix = display.strip_prefix(base).unwrap_or("");
+    format!("{}{suffix}", lang.f("import.csvDefaultName", &[("row", &row.to_string())]))
 }
 
 /// Studio's `changeSummary`: "Since 0b75c30a2f2c: Reach 385 → 392 mm." for the
@@ -942,5 +958,43 @@ mod tests {
         assert_eq!(change_summary(l, Some(&none)), "Same dimensions as the previous revision with this name.");
         let other = json!({"against": "a", "fields": [], "count": 0, "other": true});
         assert!(change_summary(l, Some(&other)).contains("same frame dimensions, other settings changed"));
+    }
+
+    #[test]
+    fn csv_tab_names_use_provenance_and_keep_suffixes() {
+        let document = |evidence: Value| json!({"origin_format":"tabular_csv", "geometry":{"source_id":"user-csv"}, "evidence":evidence});
+        for (lang, title) in [
+            (Lang::It, "Geometria CSV importata — riga {row}"),
+            (Lang::En, "Imported CSV geometry — row {row}"),
+            (Lang::De, "Importierte CSV-Geometrie — Zeile {row}"),
+            (Lang::Es, "Geometría CSV importada — fila {row}"),
+            (Lang::Fr, "Géométrie CSV importée — ligne {row}"),
+            (Lang::Pt, "Geometria CSV importada — linha {row}"),
+        ] {
+            for row in [0, 1] {
+                let base = format!("Imported CSV geometry — row {row}");
+                let display = format!("{base} · M");
+                let expected = title.replace("{row}", &row.to_string());
+                assert_eq!(tab_name_for(&document(json!({})), &base, &display, lang), format!("{expected} · M"));
+                assert_eq!(tab_name_for(&document(json!({"name":{"basis":"assumed"}})), &base, &display, lang), format!("{expected} · M"));
+            }
+        }
+        assert_eq!(
+            tab_name_for(&document(json!({})), "Imported CSV geometry — row 1", "Imported CSV geometry — row 1", Lang::It),
+            "Geometria CSV importata — riga 1"
+        );
+        for row in [0, 1] {
+            let base = format!("Imported CSV geometry — row {row}");
+            let custom = document(json!({"name":{"basis":"imported", "reference":format!("csv-sha256:abc;row={row};column=Name")}}));
+            assert_eq!(tab_name_for(&custom, &base, &base, Lang::It), base, "a mapped custom name collides with the default");
+            let reference_only = document(json!({"name":{"basis":"assumed", "reference":"csv-sha256:abc;column=Name"}}));
+            assert_eq!(tab_name_for(&reference_only, &base, &base, Lang::It), base);
+        }
+        let other = json!({"origin_format":"bcad", "geometry":{"source_id":"user-csv"}, "evidence":{}});
+        assert_eq!(
+            tab_name_for(&other, "Imported CSV geometry — row 1", "Imported CSV geometry — row 1", Lang::It),
+            "Imported CSV geometry — row 1"
+        );
+        assert_eq!(tab_name_for(&document(json!({})), "My bike", "My bike · M", Lang::It), "My bike · M");
     }
 }

@@ -1318,6 +1318,66 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
 }
 
 #[test]
+fn tandem_member_labels_are_exact_in_cut_list_and_picker() {
+    fn expected(lang: Lang, id: &str) -> String {
+        let full = format!("shop.memberLabels.{id}");
+        if lang.has(&full) {
+            return lang.t(&full).to_string();
+        }
+        if let Some(slug) = id.strip_prefix("extra_tube_") {
+            let key = format!("shop.memberLabels.{slug}");
+            if lang.has(&key) {
+                return lang.t(&key).to_string();
+            }
+        }
+        id.to_string()
+    }
+
+    for lang in Lang::ALL {
+        let mut a = app(lang);
+        let tandem = studio(&a.engine, "project.special_frame.apply", json!({"family":"tandem","variant":"mixte"}));
+        open(&mut a, tandem["document"].clone());
+        let document = a.doc().document.clone();
+        a.open_command("cut_list");
+        a.form_select("view", "cutlist".into());
+        let report = studio(
+            &a.engine,
+            "frame.workshop",
+            json!({"document":document, "setup":{"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0}}),
+        );
+        let members = report["cutlist"]["members"].as_array().unwrap();
+        let rows = table(&a, "cutlist.members");
+        let form = a.form().unwrap();
+        let Kind::Choice(options) = &form.field("member").unwrap().kind else { panic!("member picker") };
+        assert_eq!(rows.len(), members.len());
+        assert_eq!(options.len(), members.len());
+        for (i, member) in members.iter().enumerate() {
+            let id = member["id"].as_str().unwrap();
+            if let Some(slug) = id.strip_prefix("extra_tube_") {
+                let key = format!("shop.memberLabels.{slug}");
+                assert!(lang.has(&key), "{}: missing {key}", lang.code());
+            }
+            let want = expected(lang, id);
+            assert_eq!(rows[i][0], want, "{} cut-list row {id}", lang.code());
+            assert_eq!(options[i].1, want, "{} member picker {id}", lang.code());
+            assert!(!rows[i][0].contains("extra_tube_"), "{} raw id {id}", lang.code());
+        }
+        let captain = expected(lang, "extra_tube_captain-bb");
+        assert_eq!(
+            captain,
+            match lang {
+                Lang::It => "Movimento anteriore",
+                Lang::En => "Captain BB",
+                Lang::De => "Vorderes Tretlager",
+                Lang::Es => "Pedalier delantero",
+                Lang::Fr => "Pédalier avant",
+                Lang::Pt => "Movimento dianteiro",
+            }
+        );
+    }
+}
+
+#[test]
 fn tandem_contents_keep_stock_in_the_tube_column() {
     let mut a = app(Lang::En);
     let tandem = studio(&a.engine, "project.special_frame.apply", json!({"family":"tandem","variant":"mixte"}));

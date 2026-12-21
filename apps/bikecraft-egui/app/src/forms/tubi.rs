@@ -13,6 +13,7 @@ use serde_json::{json, Map, Value};
 use super::{no_action, no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::app::BikeCraftApp;
 use crate::forms::{format, parse};
+use crate::i18n::Lang;
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "tube_catalog", frame_lock: true, build: tube_catalog, apply: apply_catalog, instant: no_instant, action: catalog_action },
@@ -135,6 +136,20 @@ fn chainstays(c: &Ctx) -> Form {
     stays(c, true)
 }
 
+fn catalog_code_label(lang: Lang, code: &str) -> String {
+    let Some(nominal) = code.strip_prefix("nominal/") else { return code.to_string() };
+    nominal.replace('x', "×").replace('.', if lang.code() == "en" { "." } else { "," })
+}
+
+/// Original-code search alias for generic catalogue tubes only. The query is
+/// already lowercased by the shared choice filter.
+pub(crate) fn catalog_code_search(panel: &str, key: &str, code: &str, query: &str) -> bool {
+    panel == "tube_catalog"
+        && matches!(key, "top_tube" | "down_tube")
+        && code.starts_with("nominal/")
+        && code.to_lowercase().contains(query)
+}
+
 fn tube_catalog(c: &Ctx) -> Form {
     use super::componenti::deferred;
     let mut f = Form { schematic: true, highlight: vec![("seat_top", "head_top"), ("bb", "head_bottom")], ..Default::default() };
@@ -182,7 +197,7 @@ fn tube_catalog(c: &Ctx) -> Form {
                         "butted" => c.lang.t("catalog.tubeSeries.butted"),
                         _ => &t.family,
                     };
-                    (t.code.clone(), format!("{} · {family} · Ø{}", t.code, c.lang.number(t.od, 1)))
+                    (t.code.clone(), format!("{} · {family} · Ø{}", catalog_code_label(c.lang, &t.code), c.lang.number(t.od, 1)))
                 })
                 .collect()
         };
@@ -190,7 +205,7 @@ fn tube_catalog(c: &Ctx) -> Form {
             // The pinned copy reads as its reference and the revision in use.
             let label = match (pinned, assigned["revision"].as_u64()) {
                 (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("parts.rev", &[("revision", &rev.to_string())])),
-                _ => code.clone(),
+                _ => catalog_code_label(c.lang, &code),
             };
             codes.insert(0, (code.clone(), label));
         }
@@ -2325,5 +2340,25 @@ fn routing_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 fn select_after(app: &mut BikeCraftApp, item: &str) {
     if let Some(p) = app.panel_mut() {
         p.sel.insert("item".into(), item.to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generic_catalog_codes_are_readable_and_searchable() {
+        let plain = "nominal/28.6x0.9x650";
+        assert_eq!(catalog_code_label(Lang::It, plain), "28,6×0,9×650");
+        assert_eq!(catalog_code_label(Lang::En, plain), "28.6×0.9×650");
+        assert_eq!(catalog_code_label(Lang::It, "nominal/28.6x0.9/0.6/0.9x650"), "28,6×0,9/0,6/0,9×650");
+        assert_eq!(catalog_code_label(Lang::It, "ZONA12750"), "ZONA12750");
+        assert!(catalog_code_search("tube_catalog", "top_tube", plain, "28.6x0.9"));
+        assert!(catalog_code_label(Lang::It, plain).contains("28,6×0,9"));
+        assert!(!catalog_code_search("tube_catalog", "top_tube", "ZONA12750", "zona"));
+        assert!(!catalog_code_search("tube_catalog", "top_tube.supplier", plain, "28.6x0.9"));
+        assert!(!catalog_code_search("cut_list", "member", plain, "28.6x0.9"));
+        assert!(!catalog_code_search("tube_catalog", "top_tube", plain, "28,6×0,9"), "the display-label filter handles localized queries");
     }
 }

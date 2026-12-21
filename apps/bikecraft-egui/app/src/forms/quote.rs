@@ -407,6 +407,14 @@ fn readings_summary(c: &Ctx) -> String {
     parts.join(" ")
 }
 
+fn reading_label(code: &str, name: &str) -> String {
+    if code == name {
+        code.to_string()
+    } else {
+        format!("{code} · {name}")
+    }
+}
+
 fn readings(c: &Ctx) -> Form {
     let mut f = Form::default();
     let active = c.app.settings.readings;
@@ -423,7 +431,7 @@ fn readings(c: &Ctx) -> Form {
             for id in ids {
                 let compact_suppressed = phone_compact && !standards::PHONE_KEYS.contains(id);
                 let shown = !compact_suppressed && !c.app.settings.hidden_readings.iter().any(|hidden| hidden == id);
-                let label = format!("{} · {}", standards::code(id), c.t(standards::message(id)));
+                let label = reading_label(standards::code(id), &c.t(standards::message(id)));
                 f.push(instant(Field::new(format!("r:{id}"), label, Kind::Check, if shown { "true" } else { "false" })).enabled(active));
             }
         }

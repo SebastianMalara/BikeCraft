@@ -146,7 +146,17 @@ fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
 }
 
 pub(crate) fn member_label(lang: Lang, id: &str) -> String {
-    label_or(lang, &format!("shop.memberLabels.{id}"), id)
+    let full = label_or(lang, &format!("shop.memberLabels.{id}"), "");
+    if !full.is_empty() {
+        return full;
+    }
+    if let Some(slug) = id.strip_prefix("extra_tube_") {
+        let label = label_or(lang, &format!("shop.memberLabels.{slug}"), "");
+        if !label.is_empty() {
+            return label;
+        }
+    }
+    id.to_string()
 }
 
 /// Studio's `fileWord` (`i18n.js`): ASCII words joined by hyphens.
@@ -2609,6 +2619,13 @@ mod tests {
         assert_eq!(decimal(Lang::En, 12.345), "12.35");
         assert_eq!(decimal(Lang::It, 1234.5), "1234,5");
         assert_eq!(number(Lang::It, &Value::Null), "—");
+    }
+
+    #[test]
+    fn extra_member_labels_keep_unrelated_fallbacks() {
+        assert_eq!(member_label(Lang::It, "extra_tube_captain-bb"), "Movimento anteriore");
+        assert_eq!(member_label(Lang::En, "custom_id"), "custom_id");
+        assert_eq!(member_label(Lang::En, "extra_tube_custom-id"), "extra_tube_custom-id");
     }
 
     #[test]

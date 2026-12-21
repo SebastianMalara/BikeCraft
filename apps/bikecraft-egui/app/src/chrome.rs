@@ -142,7 +142,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     }
 
     // Document tabs between the quick actions and the search.
-    let names: Vec<String> = app.docs.iter().map(|d| d.name(lang)).collect();
+    let names: Vec<String> = app.docs.iter().map(|d| crate::project_windows::tab_name(d, lang)).collect();
     let tabs: Vec<DocTab> = app.docs.iter().zip(&names).map(|(d, n)| DocTab { name: n, dirty: d.dirty(), id: d.id }).collect();
     let strip = app_bar::Strip {
         tabs: &tabs,
