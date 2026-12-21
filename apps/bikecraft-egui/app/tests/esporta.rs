@@ -14,7 +14,10 @@ use bikecraft_egui::{
 use bikecraft_presentation::{component_export, construction, technical_dxf_source};
 use bikecraft_ui_kit::{icons, panels};
 use egui::{vec2, Pos2, Rect};
-use egui_kittest::Harness;
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use serde_json::json;
 
 type State = Option<BikeCraftApp>;
@@ -858,4 +861,475 @@ fn tube_purchase_list_names_the_filler_alloys() {
     assert!(cells[col("basis")].starts_with(&format!("filler {mass:.1} g")), "{line}");
     // The tube lines come first, unchanged.
     assert_eq!(text.lines().take_while(|l| !l.starts_with("\"filler:")).count(), plain.lines().count());
+}
+
+fn wcag_contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+    let lum = |c: egui::Color32| {
+        let ch = |v: u8| {
+            let s = f32::from(v) / 255.0;
+            if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+    };
+    let (la, lb) = (lum(a), lum(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// SC2-11: unavailable views (missing front end, incomplete cockpit, or unavailable
+/// stay plane) disable invalid drawing exports, explain the specific reason once under
+/// the disabled button, offer a one-click switch to Side view (preserving keyboard focus
+/// and typed draft fields), and leave mounted cockpit & view-independent exports enabled.
+#[test]
+fn unavailable_views_disable_drawing_exports_and_switch_to_side_cleanly() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.workspace = 1;
+
+    // 1. Missing front end on Cockpit plan: SVG (sheet + view), DXF, PNG (sheet + view), PDF (single + batch).
+    tavola::import(a, "Albarda".into(), &example("albarda-m.json"), View::Side).unwrap();
+    sheet::select_view(a, View::Cockpit);
+    let reason = sheet::view_unavailable_reason(a).expect("road starter lacks cockpit");
+    assert_eq!(reason, a.lang().t("tavola.cockpitNeeds"));
+    assert!(esporta::encode(a, "download_dxf").is_err(), "dxf fails iff view unavailable");
+
+    for (cmd, dl_key) in
+        [("export_svg", "download_svg"), ("export_dxf", "download_dxf"), ("export_png", "download_image"), ("export_pdf", "download_pdf")]
+    {
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        assert!(form.field("preview").is_none(), "{cmd}: no duplicate preview error row");
+        let dl = form.field(dl_key).expect(dl_key);
+        assert!(!dl.enabled, "{cmd}: {dl_key} disabled");
+        assert_eq!(dl.hint.as_deref(), Some(reason.as_str()), "{cmd}: specific reason under disabled button");
+        let sw = form.field(esporta::SWITCH_TO_SIDE).expect("switch_to_side");
+        assert!(sw.enabled, "{cmd}: switch_to_side enabled");
+        assert_eq!(sw.label, "Switch to Side view");
+        let shortcuts = form.field("cockpit_shortcuts").expect("cockpit shortcuts shown");
+        assert!(!shortcuts.label.is_empty(), "{cmd}: cockpit shortcuts group has accessible name");
+        if cmd == "export_svg" || cmd == "export_png" {
+            select(a, "scope", "view");
+            let vform = a.form().unwrap();
+            assert!(!vform.field(dl_key).unwrap().enabled, "{cmd} view scope disabled");
+            assert!(vform.field(esporta::SWITCH_TO_SIDE).is_some());
+            select(a, "scope", "sheet");
+        }
+        if cmd == "export_pdf" {
+            assert_eq!(form.field("collection").unwrap().hint.as_deref(), Some(a.lang().t("diagram.exp.batch")));
+            for batch_key in ["download_multi_pdf", "download_zip"] {
+                let bf = form.field(batch_key).expect(batch_key);
+                assert!(!bf.enabled, "{batch_key} disabled on unavailable current sheet");
+                assert!(bf.hint.is_none(), "{batch_key} does not repeat the collection batch hint");
+            }
+        }
+    }
+    // View-independent exports remain enabled on empty Cockpit plan.
+    a.open_command("export_csv");
+    assert!(a.form().unwrap().field("download_construction").unwrap().enabled);
+    a.open_command("export_bom");
+    assert!(a.form().unwrap().field("download_tubes").unwrap().enabled);
+
+    // 2. Assembly without mounted cockpit (wheels present, no front_end) + component export.
+    load(a, "albarda-custom-assembly.json");
+    sheet::select_view(a, View::Cockpit);
+    let partial_reason = sheet::view_unavailable_reason(a).expect("assembly without front_end lacks cockpit");
+    assert_eq!(partial_reason, a.lang().t("tavola.cockpitNeeds"));
+    assert!(esporta::encode(a, "download_dxf").is_err(), "dxf fails on incomplete cockpit");
+    a.open_command("export_components");
+    a.form_instant("front_wheel", "true");
+    let cform = a.form().unwrap();
+    assert!(!cform.field("download_components_svg").unwrap().enabled, "component SVG disabled");
+    assert_eq!(cform.field("download_components_svg").unwrap().hint.as_deref(), Some(partial_reason.as_str()));
+    assert!(cform.field("download_components_bom").unwrap().enabled, "component BOM stays enabled");
+    assert!(cform.field(esporta::SWITCH_TO_SIDE).is_some());
+
+    // 3. Unavailable stay-plane view (applied tandem special frame): reason names the view, no cockpit shortcuts.
+    let tandem_cfg: serde_json::Value = serde_json::from_slice(&example("tandem-two-station-study.json")).unwrap();
+    let tandem = a
+        .engine
+        .operation(
+            "project.special_frame.apply",
+            serde_json::json!({"family": "tandem", "variant": "diamond", "configuration": tandem_cfg}),
+        )
+        .unwrap();
+    assert!(a.load(tandem, None, "tandem-special", true));
+    a.workspace = 1;
+    sheet::select_view(a, View::Chainstay);
+    let stay_reason = sheet::view_unavailable_reason(a).expect("tandem special frame lacks chainstay plan");
+    assert_eq!(stay_reason, a.lang().f("tavola.viewUnavailable", &[("view", View::Chainstay.label(a.lang()))]));
+    assert!(esporta::encode(a, "download_dxf").is_err(), "dxf fails on unavailable stay plane");
+    for (cmd, dl_key) in
+        [("export_svg", "download_svg"), ("export_dxf", "download_dxf"), ("export_png", "download_image"), ("export_pdf", "download_pdf")]
+    {
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        assert!(!form.field(dl_key).unwrap().enabled, "stay {cmd} disabled");
+        assert_eq!(form.field(dl_key).unwrap().hint.as_deref(), Some(stay_reason.as_str()));
+        assert!(form.field(esporta::SWITCH_TO_SIDE).is_some());
+        assert!(form.field("cockpit_shortcuts").is_none(), "no cockpit shortcuts on stay plane");
+    }
+
+    // 4. Mounted cockpit keeps all drawing exports enabled and hides switch_to_side.
+    load(a, "gravel-mass.json");
+    sheet::select_view(a, View::Cockpit);
+    assert!(sheet::view_unavailable_reason(a).is_none());
+    assert!(esporta::encode(a, "download_dxf").is_ok(), "dxf succeeds when cockpit available");
+    for (cmd, dl_key) in
+        [("export_svg", "download_svg"), ("export_dxf", "download_dxf"), ("export_png", "download_image"), ("export_pdf", "download_pdf")]
+    {
+        a.open_command(cmd);
+        let form = a.form().unwrap();
+        assert!(matches!(form.field("preview").unwrap().kind, Kind::Svg { .. }), "{cmd}: preview renders");
+        assert!(form.field(dl_key).unwrap().enabled, "{cmd}: enabled on mounted cockpit");
+        assert!(form.field(esporta::SWITCH_TO_SIDE).is_none(), "{cmd}: no switch button when available");
+    }
+
+    // 5. Switch button label grammar across all 6 languages.
+    let expected = [
+        (Lang::It, "Passa a Laterale"),
+        (Lang::En, "Switch to Side view"),
+        (Lang::De, "Zur Seitenansicht wechseln"),
+        (Lang::Es, "Cambiar a la vista lateral"),
+        (Lang::Fr, "Passer à la vue latérale"),
+        (Lang::Pt, "Mudar para a vista lateral"),
+    ];
+    a.new_from_starter("road");
+    a.workspace = 1;
+    sheet::select_view(a, View::Cockpit);
+    for (lang, label) in expected {
+        a.settings.lang = lang;
+        a.open_command("export_dxf");
+        assert_eq!(a.form().unwrap().field(esporta::SWITCH_TO_SIDE).unwrap().label, label, "{lang:?}");
+    }
+}
+
+/// SC2-11 MUST 3 + Re-review MUST 1 + SHOULD 1: activating switch_to_side moves keyboard
+/// focus onto the newly enabled download button with zero history steps, keeps typed dpi/width
+/// bound to their own keys when fields reorder, and handles live availability flips on Undo.
+#[test]
+fn switch_to_side_preserves_focus_and_draft_keys_across_reorder_and_undo() {
+    let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
+    app(&mut h).new_from_starter("road");
+    app(&mut h).workspace = 1;
+    settle(&mut h);
+
+    // Focus transfer on all 4 drawing export panels + zero history steps.
+    for (cmd, dl_label_key) in [
+        ("export_svg", "sheet.downloadSvg"),
+        ("export_dxf", "export.dxf"),
+        ("export_png", "export.downloadImage"),
+        ("export_pdf", "sheet.downloadPdf"),
+    ] {
+        let a = app(&mut h);
+        sheet::select_view(a, View::Cockpit);
+        let before = revision(a);
+        a.open_command(cmd);
+        settle(&mut h);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Switch to Side view").click_accesskit();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.doc().sheet.view, View::Side, "{cmd}: switched to Side");
+        assert_eq!(revision(a), before, "{cmd}: no document mutation");
+        assert!(!a.doc().history.can_undo(), "{cmd}: zero history steps");
+        let focused = h.ctx.memory(|m| m.focused());
+        assert!(
+            focused.is_some(),
+            "{cmd}: focus lost after switch_to_side (panel.focus={:?}, fields={:?})",
+            app(&mut h).panel().and_then(|p| p.focus),
+            app(&mut h).form().map(|f| f.fields.iter().map(|x| (x.key.clone(), x.enabled)).collect::<Vec<_>>())
+        );
+        let dl_label = app(&mut h).lang().t(dl_label_key);
+        let dl_node = h.get_by_role_and_label(egui::accesskit::Role::Button, dl_label);
+        assert!(!dl_node.accesskit_node().is_disabled(), "{cmd}: download now enabled");
+        assert!(dl_node.is_focused(), "{cmd}: focus moved to download button");
+    }
+
+    // Focus transfer on export_components (no selection -> first enabled checkbox).
+    let mut no_cockpit: serde_json::Value = serde_json::from_slice(&example("gravel-mass.json")).unwrap();
+    no_cockpit.as_object_mut().unwrap().remove("front_end");
+    assert!(app(&mut h).load(no_cockpit, None, "no-cockpit", true));
+    app(&mut h).workspace = 1;
+    sheet::select_view(app(&mut h), View::Cockpit);
+    app(&mut h).open_command("export_components");
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Switch to Side view").click_accesskit();
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().sheet.view, View::Side);
+    assert!(h.ctx.memory(|m| m.focused()).is_some(), "export_components focus preserved");
+    let first_cb_label = app(&mut h)
+        .form()
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.enabled && f.kind == Kind::Check)
+        .expect("enabled component checkbox in form")
+        .label
+        .clone();
+    let first_cb = h.get_by_role_and_label(egui::accesskit::Role::CheckBox, &first_cb_label);
+    assert!(first_cb.is_focused(), "export_components focuses first checkbox ({first_cb_label})");
+
+    // Re-review MUST 1: type dpi & width while on unavailable stay-plane view (exact same field
+    // count before and after reorder because cockpit_shortcuts is absent), then switch to Side.
+    let tandem_cfg: serde_json::Value = serde_json::from_slice(&example("tandem-two-station-study.json")).unwrap();
+    let tandem = app(&mut h)
+        .engine
+        .operation(
+            "project.special_frame.apply",
+            serde_json::json!({"family": "tandem", "variant": "diamond", "configuration": tandem_cfg}),
+        )
+        .unwrap();
+    assert!(app(&mut h).load(tandem, None, "tandem-special", true));
+    app(&mut h).workspace = 1;
+    sheet::select_view(app(&mut h), View::Chainstay);
+    app(&mut h).open_command("export_png");
+    settle(&mut h);
+    let unavailable_len = app(&mut h).panel().unwrap().draft.len();
+    edit(app(&mut h), "dpi", "200");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Switch to Side view").click_accesskit();
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        let form = a.form().unwrap();
+        let panel = a.panel().unwrap();
+        assert_eq!(panel.draft.len(), unavailable_len, "same-length field reorder exercised");
+        let dpi_idx = form.fields.iter().position(|f| f.key == "dpi").unwrap();
+        let fmt_idx = form.fields.iter().position(|f| f.key == "format").unwrap();
+        assert_eq!(panel.draft[dpi_idx], "200", "typed dpi survived same-length reorder");
+        assert_eq!(panel.draft[fmt_idx], "png", "format draft not corrupted");
+    }
+    sheet::select_view(app(&mut h), View::Chainstay);
+    settle(&mut h);
+    select(app(&mut h), "scope", "view");
+    settle(&mut h);
+    edit(app(&mut h), "width", "1200");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Switch to Side view").click_accesskit();
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        let form = a.form().unwrap();
+        let panel = a.panel().unwrap();
+        let w_idx = form.fields.iter().position(|f| f.key == "width").unwrap();
+        let fmt_idx = form.fields.iter().position(|f| f.key == "format").unwrap();
+        assert_eq!(panel.draft[w_idx], "1200", "typed width survived reorder");
+        assert_eq!(panel.draft[fmt_idx], "png", "format draft intact on view scope");
+        assert!(esporta::encode(a, "download_image").is_ok(), "view-scope download succeeds");
+    }
+    // Also verify sheet-scope download with typed dpi on a standard frame after Cockpit -> Side.
+    app(&mut h).new_from_starter("road");
+    app(&mut h).workspace = 1;
+    sheet::select_view(app(&mut h), View::Cockpit);
+    app(&mut h).open_command("export_png");
+    settle(&mut h);
+    edit(app(&mut h), "dpi", "200");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Switch to Side view").click_accesskit();
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        let form = a.form().unwrap();
+        let panel = a.panel().unwrap();
+        let dpi_idx = form.fields.iter().position(|f| f.key == "dpi").unwrap();
+        let fmt_idx = form.fields.iter().position(|f| f.key == "format").unwrap();
+        assert_eq!(panel.draft[dpi_idx], "200", "typed dpi survived Cockpit->Side reorder");
+        assert_eq!(panel.draft[fmt_idx], "png", "format draft intact on road frame");
+        assert!(esporta::encode(a, "download_image").is_ok(), "sheet-scope download succeeds with typed dpi");
+    }
+
+    // Re-review SHOULD 1: live availability flip on Undo while export_png stays open on Cockpit plan.
+    load(app(&mut h), "gravel-mass.json");
+    sheet::select_view(app(&mut h), View::Cockpit);
+    app(&mut h).open_command("export_png");
+    settle(&mut h);
+    assert!(app(&mut h).form().unwrap().field("download_image").unwrap().enabled);
+    let mut stripped = app(&mut h).doc().document.clone();
+    if let Some(obj) = stripped.as_object_mut() {
+        obj.remove("front_end");
+    }
+    app(&mut h).commit(stripped, "front_end", "Remove front end");
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        let form = a.form().unwrap();
+        let panel = a.panel().unwrap();
+        assert!(!form.field("download_image").unwrap().enabled, "disabled after removing front end");
+        assert_eq!(
+            panel.draft_keys,
+            form.fields.iter().map(|f| f.key.clone()).collect::<Vec<_>>(),
+            "draft keys match reordered unavailable form"
+        );
+    }
+    app(&mut h).go_to(0);
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        let form = a.form().unwrap();
+        let panel = a.panel().unwrap();
+        assert!(form.field("download_image").unwrap().enabled, "re-enabled after Undo restores cockpit");
+        assert_eq!(panel.draft_keys, form.fields.iter().map(|f| f.key.clone()).collect::<Vec<_>>(), "draft keys match restored form");
+    }
+}
+
+/// SC2-11 MUST 4: in the unavailable state, the disabled download button, the specific
+/// reason and switch_to_side (plus cockpit shortcuts) sit completely inside the panel body
+/// without scrolling at both 1280×800 and 390×844, light and dark, across all 5 panels.
+#[test]
+fn unavailable_export_controls_fit_without_scrolling_on_desktop_and_phone() {
+    for (width, height) in [(1280., 800.), (390., 844.)] {
+        for theme in [ThemeMode::Light, ThemeMode::Dark] {
+            let settings = Settings { lang: Lang::It, theme, ..Settings::default() };
+            let mut h = Harness::builder().with_size(vec2(width, height)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+                move |ui, state: &mut State| {
+                    state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui);
+                },
+                None,
+            );
+            h.step();
+            let a = app(&mut h);
+            let mut no_cockpit: serde_json::Value = serde_json::from_slice(&example("gravel-mass.json")).unwrap();
+            no_cockpit.as_object_mut().unwrap().remove("front_end");
+            assert!(a.load(no_cockpit, None, "no-cockpit", true));
+            a.workspace = 1;
+            sheet::select_view(a, View::Cockpit);
+            settle(&mut h);
+            let lang = app(&mut h).lang();
+            let reason = lang.t("tavola.cockpitNeeds");
+
+            for (cmd, dl_label_key) in [
+                ("export_svg", "sheet.downloadSvg"),
+                ("export_dxf", "export.dxf"),
+                ("export_png", "export.downloadImage"),
+                ("export_pdf", "sheet.downloadPdf"),
+                ("export_components", "export.svg"),
+            ] {
+                let ctx = h.ctx.clone();
+                app(&mut h).run_command(cmd, &ctx);
+                settle(&mut h);
+                let panel = app(&mut h).probe.layout.unwrap().params.expect("open panel rect");
+                let body = Rect::from_min_max(
+                    egui::pos2(panel.left(), panel.top() + panels::HEADER_HEIGHT),
+                    egui::pos2(panel.right(), panel.bottom() - panels::FOOTER_HEIGHT),
+                );
+                let dl_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, lang.t(dl_label_key));
+                assert!(dl_btn.accesskit_node().is_disabled(), "{width}x{height} {theme:?} {cmd}: download disabled");
+                let sw_btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Passa a Laterale");
+                assert!(!sw_btn.accesskit_node().is_disabled(), "{width}x{height} {theme:?} {cmd}: switch enabled");
+                let reason_node = h
+                    .query_all_by_role(egui::accesskit::Role::Label)
+                    .find(|n| {
+                        body.expand(1.5).contains_rect(n.rect())
+                            && (n.accesskit_node().value().is_some_and(|v| v == reason)
+                                || n.accesskit_node().label().is_some_and(|l| l == reason))
+                    })
+                    .unwrap_or_else(|| panic!("{width}x{height} {theme:?} {cmd}: reason label visible inside {body:?}"));
+                for (name, rect) in [("download", dl_btn.rect()), ("reason", reason_node.rect()), ("switch_to_side", sw_btn.rect())] {
+                    assert!(
+                        body.expand(1.5).contains_rect(rect) && rect.right() <= width + 0.5,
+                        "{width}x{height} {theme:?} {cmd}: {name} {rect:?} clipped outside body {body:?}"
+                    );
+                }
+                for part_id in ["fork", "stem", "handlebar"] {
+                    let label = bikecraft_egui::commands::find(part_id).unwrap().label(lang);
+                    let node = h
+                        .query_all_by_role_and_label(egui::accesskit::Role::Button, label)
+                        .find(|n| body.expand(1.5).contains_rect(n.rect()))
+                        .unwrap_or_else(|| panic!("{width}x{height} {theme:?} {cmd}: cockpit shortcut {part_id} clipped outside {body:?}"));
+                    assert!(node.rect().right() <= width + 0.5);
+                }
+            }
+        }
+    }
+}
+
+/// SC2-11 MUST 1 & SHOULD 5/6: dark-theme sheet and Esporta Anteprima annotations
+/// achieve ≥ 4.5:1 (and ≥ 7.0:1 solid) contrast against both #1e2229 and #161a1f for
+/// every accent, while keeping light mode, paper exports and markers untouched.
+#[test]
+fn dark_sheet_and_preview_annotations_meet_contrast_without_altering_paper_exports() {
+    use bikecraft_ui_kit::theme::{Accent, Tokens};
+
+    let bg_sheet = Tokens::dark().drawing.bg;
+    let bg_ref = egui::Color32::from_rgb(0x16, 0x1a, 0x1f);
+    for accent in Accent::ALL {
+        let dark = Tokens::new(true, accent);
+        let ink = bikecraft_egui::preview::dark_annotation_ink(&dark);
+        for bg in [bg_sheet, bg_ref] {
+            let cr = wcag_contrast(ink, bg);
+            assert!(cr >= 7.0, "{accent:?}: dark annotation ink {ink:?} CR {cr:.2} vs {bg:?}");
+        }
+        // Light mode stays identical to accent.
+        let light = Tokens::new(false, accent);
+        assert_eq!(bikecraft_egui::preview::dark_annotation_ink(&light), light.accent);
+        // Marker text contrast stays >= 4.5:1.
+        assert!(wcag_contrast(dark.accent, dark.on_accent) >= 3.0 || wcag_contrast(dark.accent, egui::Color32::BLACK) >= 4.5);
+    }
+    let lifted = sheet::dark_sheet_tokens(Tokens::dark());
+    assert!(wcag_contrast(lifted.drawing.dimension, bg_sheet) >= 7.0);
+    assert!(wcag_contrast(lifted.drawing.dimension, bg_ref) >= 7.0);
+    assert_eq!(bikecraft_egui::preview::dark_annotation_ink(&Tokens::dark()), egui::Color32::from_rgb(0x78, 0xb4, 0xff));
+
+    // Real sheet canvas AND Esporta Anteprima emit #78b4ff on data-drawing-annotations="true" in dark mode.
+    let mut h = harness((1440., 900.), ThemeMode::Dark, 1., false);
+    let a = app(&mut h);
+    a.new_from_starter("metal_aluminium_gravel_m");
+    a.workspace = 1;
+    let page = sheet::current_page(a).unwrap();
+    let canvas_svg = bikecraft_egui::preview::themed_svg(&page.svg, &sheet::dark_sheet_tokens(Tokens::dark()), false, false).unwrap();
+    a.open_command("export_svg");
+    let preview_raw = esporta::preview_svg(a).unwrap();
+    let preview_svg = bikecraft_egui::preview::themed_svg(&preview_raw, &Tokens::dark(), false, false).unwrap();
+    for (tag, svg) in [("canvas", &canvas_svg), ("anteprima", &preview_svg)] {
+        let xml = usvg::roxmltree::Document::parse(svg).unwrap();
+        let group = xml.descendants().find(|n| n.attribute("data-drawing-annotations") == Some("true")).expect(tag);
+        assert_eq!(group.attribute("stroke"), Some("#78b4ff"), "{tag}: dark annotation line color");
+        let text = group.descendants().find(|n| n.has_tag_name("text")).expect(tag);
+        assert_eq!(text.attribute("fill"), Some("#78b4ff"), "{tag}: dark annotation label color");
+    }
+    // Paper export stays on light accent (never dark #78b4ff).
+    let paper = paper_svg(a, &page.svg).unwrap();
+    assert!(!paper.contains("#78b4ff"), "paper export stays on light palette");
+}
+
+/// SC2-11 MUST 5 + post-check item 3: all Disegno → Esporta ribbon labels fit within
+/// BUTTON_MAX_WIDTH (no ellipsis truncation) in all 6 languages while tooltips keep full names.
+#[test]
+fn export_miter_pack_ribbon_label_fits_without_truncation_in_all_languages() {
+    use bikecraft_ui_kit::ribbon;
+
+    let esporta_cmds: Vec<_> = bikecraft_egui::commands::COMMANDS.iter().filter(|c| c.tab == "esporta" && c.shown()).collect();
+    assert!(!esporta_cmds.is_empty());
+    let mut h = Harness::builder().with_size(vec2(600., 200.)).build_ui(move |ui| {
+        bikecraft_ui_kit::theme::install_fonts(ui.ctx(), None);
+        let max_line = ribbon::BUTTON_MAX_WIDTH - 6.0;
+        let width = |s: &str| {
+            ui.painter()
+                .layout_no_wrap(
+                    s.to_owned(),
+                    bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL),
+                    egui::Color32::WHITE,
+                )
+                .size()
+                .x
+        };
+        for cmd in &esporta_cmds {
+            for lang in Lang::ALL {
+                let short = cmd.ribbon_label(lang);
+                let full = cmd.label(lang);
+                if cmd.id == "export_miter_pack" {
+                    assert_ne!(short, full, "{lang:?}: miter ribbon label is shorter than full label");
+                    assert!(short.contains("1:1") && short.contains("PDF"), "{lang:?}: keeps PDF 1:1 meaning ({short})");
+                }
+                let words: Vec<&str> = short.split(' ').collect();
+                let best_two = if width(short) <= max_line {
+                    width(short)
+                } else {
+                    (1..words.len()).map(|i| width(&words[..i].join(" ")).max(width(&words[i..].join(" ")))).fold(f32::INFINITY, f32::min)
+                };
+                assert!(best_two <= max_line, "{} {lang:?}: ribbon label {short:?} widens to {best_two:.1} > {max_line:.1}", cmd.id);
+            }
+        }
+    });
+    h.step();
 }

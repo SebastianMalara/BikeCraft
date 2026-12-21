@@ -1,0 +1,50 @@
+{
+  "diagram.exp.side": {
+    "it": "Passa a Laterale",
+    "en": "Switch to Side view",
+    "de": "Zur Seitenansicht wechseln",
+    "es": "Cambiar a la vista lateral",
+    "fr": "Passer à la vue latérale",
+    "pt": "Mudar para a vista lateral"
+  },
+  "diagram.exp.batch": {
+    "it": "PDF multipagina e ZIP iniziano dalla tavola attiva.",
+    "en": "Multi-page PDF and ZIP start from the active sheet.",
+    "de": "Mehrseitiges PDF und ZIP beginnen mit dem aktiven Blatt.",
+    "es": "El PDF multipágina y el ZIP empiezan por la lámina activa.",
+    "fr": "Le PDF multipage et le ZIP commencent par la planche active.",
+    "pt": "O PDF multipágina e o ZIP começam pela folha ativa."
+  },
+  "diagram.exp.miter": {
+    "it": "Dime (PDF 1:1)",
+    "en": "Miters (PDF 1:1)",
+    "de": "Schablonen (PDF 1:1)",
+    "es": "Plantillas (PDF 1:1)",
+    "fr": "Gabarits (PDF 1:1)",
+    "pt": "Moldes (PDF 1:1)"
+  },
+  "diagram.exp.csv": {
+    "it": "Tabella CSV",
+    "en": "Construction table",
+    "de": "CSV-Tabelle",
+    "es": "Tabla CSV",
+    "fr": "Tableau CSV",
+    "pt": "Tabela CSV"
+  },
+  "diagram.exp.bom": {
+    "it": "Distinta base",
+    "en": "Bill of materials",
+    "de": "Stückliste",
+    "es": "Lista de materiales",
+    "fr": "Liste matières",
+    "pt": "Lista de materiais"
+  },
+  "diagram.exp.add": {
+    "it": "Aggiungi al progetto",
+    "en": "Add to project",
+    "de": "Zum Projekt hinzufügen",
+    "es": "Añadir al proyecto",
+    "fr": "Ajouter au projet",
+    "pt": "Adicionar ao projeto"
+  }
+}

@@ -53,8 +53,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
                 .into_iter()
                 .filter(|c| c.shown())
                 .map(|c| {
-                    let label = c.label(lang).to_string();
-                    let mut tooltip = label.clone();
+                    let label = c.ribbon_label(lang).to_string();
+                    let mut tooltip = c.label(lang).to_string();
                     if let Some(s) = c.shortcut {
                         tooltip = format!("{tooltip} ({})", s.text(mac));
                     }

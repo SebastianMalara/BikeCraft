@@ -174,11 +174,14 @@ pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
 /// Remember the height the panel's content took (header, body content and
 /// footer). When it changed, the frame is laid out again before it is shown, so
 /// the panel never opens cut short of its last field.
-fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32) {
+fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32, had_focus: Option<usize>) {
     let Some(p) = app.panel_mut() else { return };
     let wanted = wanted.ceil();
     if p.measured.is_none_or(|m| (m - wanted).abs() > 0.5) {
         p.measured = Some(wanted);
+        if p.focus.is_none() {
+            p.focus = had_focus;
+        }
         ctx.request_discard("parameter panel height");
     }
 }
@@ -327,6 +330,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
+    let had_focus = app.panel().and_then(|p| p.focus);
     let out =
         egui::ScrollArea::vertical().id_salt(("params-scroll", opened, seat_plan)).auto_shrink([false, false]).show(&mut child, |ui| {
             if is_primary {
@@ -360,6 +364,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         app,
         ui.ctx(),
         (body.top() - rect.top()) + out.content_size.y + pinned_height + extra + (rect.bottom() - body.bottom()),
+        had_focus,
     );
     card::resize_handles(app, ui, rect, false);
     let foot_inner =
@@ -513,6 +518,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         pinned_schematic(app, &mut child, form);
         let drawing = form_diagram(app, &mut child, form, opened, body.height(), layout.is_some_and(|l| l.forced_sheet));
         let pinned_height = child.cursor().top() - pinned_top;
+        let had_focus = app.panel().and_then(|p| p.focus);
         let out = egui::ScrollArea::vertical().id_salt(("window-scroll", opened)).auto_shrink([false, false]).show(&mut child, |ui| {
             form_panel(app, ui, form, rect.width() >= 460.0, drawing);
         });
@@ -526,6 +532,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             app,
             ui.ctx(),
             (body.top() - rect.top()) + pinned_height + out.content_size.y + extra + (rect.bottom() - body.bottom()),
+            had_focus,
         );
         if !modal {
             card::resize_handles(app, ui, rect, true);
@@ -1613,14 +1620,28 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         t.text_dim = t.text;
     }
     let lang = app.lang();
+    let stale_draft = match app.panel() {
+        None => true,
+        Some(p) if p.draft.len() != form.fields.len() => true,
+        Some(p) if p.draft_keys.len() == p.draft.len() => {
+            let mut mismatch = false;
+            for (i, f) in form.fields.iter().enumerate() {
+                if p.draft_keys[i] != f.key {
+                    mismatch = true;
+                    break;
+                }
+            }
+            mismatch
+        }
+        _ => false,
+    };
+    if stale_draft {
+        // Fields came, went or reordered (My parts arrived, a newer revision or view appeared).
+        app.refresh_draft();
+    }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
-        // Fields came or went (My parts arrived, a newer revision appeared).
-        app.refresh_draft();
-        draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
-        if draft.len() != form.fields.len() {
-            return;
-        }
+        return;
     }
     let focus_retry = if let Some((failed, message)) = &form.deferred {
         let id = Id::unique(("deferred-panel", app.panel().map(|p| p.opened)));
@@ -1705,9 +1726,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let label_w = if lettered && row_letter.is_none() { label_w + 24.0 } else { label_w };
         let id = Id::NULL.with(("form-field", &f.key));
         let top = ui.cursor().top();
-        if focus == Some(i) && form.diagram.is_none() {
-            ui.memory_mut(|m| m.request_focus(id));
-        }
         let letter = row_letter.filter(|_| lettered).map(|l| l.to_string());
         let result_letter =
             letter.as_deref().filter(|_| (accessory || form.diagram.is_some()) && (matches!(f.kind, Kind::Info) || !f.enabled && !driving));
@@ -1821,11 +1839,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     });
                     for (value, label) in options {
                         let active = if f.behaviour == Behaviour::Selector { &f.value } else { &*text };
-                        let chip = ui.selectable_label(active == value, label);
+                        let chip = if f.behaviour == Behaviour::Instant {
+                            ui.button(label.as_str())
+                        } else {
+                            ui.selectable_label(active == value, label)
+                        };
                         ui.ctx().accesskit_node_builder(chip.id, |n| n.set_role(egui::Role::Button));
                         if chip.clicked() && active != value {
                             if f.behaviour == Behaviour::Selector {
                                 events.push(FormEvent::Select(f.key.clone(), value.clone()));
+                            } else if f.behaviour == Behaviour::Instant {
+                                events.push(FormEvent::Instant(f.key.clone(), value.clone()));
                             } else {
                                 *text = value.clone();
                             }
@@ -1919,6 +1943,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let cb = ui.checkbox(&mut on, "").labelled_by(label).accessible_name(&f.label);
+                        input_id = cb.id;
                         if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
                             if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
                                 let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
@@ -2112,6 +2137,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         // A row the form points to (the first problem, a preview) comes into view.
         if focus == Some(i) {
+            if form.diagram.is_none() {
+                ui.memory_mut(|m| m.request_focus(input_id));
+                ui.ctx().request_repaint();
+            }
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
@@ -2196,6 +2225,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     focus_next_frame(app, ui, idx);
                 }
             }
+            FormEvent::Instant(k, v) if k == crate::forms::esporta::COCKPIT_SHORTCUTS => app.run_command(&v, ui.ctx()),
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
             FormEvent::Action(k) => app.form_action(&k),
             FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "add_tube") => {

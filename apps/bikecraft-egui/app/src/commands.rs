@@ -405,6 +405,19 @@ impl Command {
         lang.t(self.label)
     }
 
+    /// Short ribbon label when the full command name would truncate at the
+    /// ribbon button's maximum width; tooltips and search keep [`Self::label`].
+    pub fn ribbon_label(&self, lang: Lang) -> &'static str {
+        let full = self.label(lang);
+        let key = match self.id {
+            "export_miter_pack" => "diagram.exp.miter",
+            "export_csv" => "diagram.exp.csv",
+            "export_bom" => "diagram.exp.bom",
+            _ => return full,
+        };
+        crate::forms::esporta::deferred_text(lang, key, full)
+    }
+
     /// The plan phase of a stub panel ("" when the command is live: it has a
     /// panel in [`crate::forms::REGISTRY`], or it is the primary dimensions).
     pub fn phase(&self) -> &'static str {
