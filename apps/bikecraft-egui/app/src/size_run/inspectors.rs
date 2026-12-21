@@ -8,6 +8,11 @@ pub(super) struct Link {
     part: String,
 }
 
+pub(super) fn inspection_link(ui: &mut Ui, label: impl Into<String>) -> egui::Response {
+    let text = egui::RichText::new(label).line_height(Some(24.));
+    ui.add(egui::Link::new(text))
+}
+
 impl Link {
     pub fn new(command: &'static str, part: &str) -> Self {
         Self { command, part: part.into() }
@@ -31,17 +36,14 @@ impl Link {
             if self.command == "assisted_fit" && !self.part.is_empty() {
                 panel.sel.insert("target_bike".into(), self.part.clone());
             }
-            app.reset_draft();
             if self.command == "assisted_fit" {
-                if let Some(form) = app.form() {
-                    for (i, f) in form.fields.iter().enumerate() {
-                        if let Some(n) = f.key.strip_prefix("measurement:").and_then(|k| measurements[k].as_f64()) {
-                            let text = app.settings.units.format(n, app.lang());
-                            app.panel_mut().unwrap().draft[i] = text;
-                        }
+                for (key, value) in measurements.as_object().into_iter().flatten() {
+                    if let Some(mm) = value.as_f64() {
+                        panel.sel.insert(format!("size_run:{key}"), mm.to_string());
                     }
                 }
             }
+            app.reset_draft();
         }
     }
 }
@@ -129,7 +131,7 @@ pub(super) fn diagnostics(ui: &mut Ui, l: Lang, row: &Value, link: &mut Option<L
         ui.horizontal_wrapped(|ui| {
             ui.label(description(l, code, w)).on_hover_text(w["path"].as_str().unwrap_or_default());
             for dest in links(code, w) {
-                if ui.link(dest.label(l)).clicked() {
+                if inspection_link(ui, dest.label(l)).clicked() {
                     *link = Some(dest);
                 }
             }
@@ -137,7 +139,20 @@ pub(super) fn diagnostics(ui: &mut Ui, l: Lang, row: &Value, link: &mut Option<L
     }
 }
 
-pub(super) fn fit(ui: &mut Ui, l: Lang, row: &Value, cell: &mut Value, link: &mut Option<Link>) {
+pub(super) fn contact_letter(key: &str) -> char {
+    match key {
+        "saddle_height" => 'A',
+        "saddle_x" => 'B',
+        "saddle_z" => 'C',
+        "bar_x" => 'D',
+        "bar_z" => 'E',
+        "hands_x" => 'F',
+        "hands_z" => 'G',
+        _ => 'H',
+    }
+}
+
+pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value, cell: &mut Value, link: &mut Option<Link>) {
     let post = &row["post"];
     if post["insertion_mm"].is_number() {
         ui.horizontal_wrapped(|ui| {
@@ -165,17 +180,21 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, row: &Value, cell: &mut Value, link: &mu
         });
     }
     ui.collapsing(l.t("run.contacts"), |ui| {
+        let mut fields = Vec::new();
         for target in row["fit"].as_array().into_iter().flatten() {
             let name = target["id"].as_str().unwrap();
             ui.horizontal_wrapped(|ui| {
-                if ui.link(l.t(&format!("fit.target.{name}"))).clicked() {
+                if inspection_link(ui, l.t(&format!("fit.target.{name}"))).clicked() {
                     *link = Some(Link::new("assisted_fit", name));
                 }
                 for (i, k) in target["inputs"].as_array().unwrap().iter().enumerate() {
                     let k = k.as_str().unwrap();
                     let at = &target["current_mm"][i];
-                    let label = format!("{} · {}", l.t(&format!("fit.input.{k}")), mm(l, at));
-                    input(ui, l, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
+                    let name = l.t(&format!("fit.input.{k}"));
+                    let letter = contact_letter(k);
+                    let label = format!("{letter} {name} · {}", mm(l, at));
+                    let field = input(ui, l, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
+                    fields.push((k, name, field.id));
                 }
             });
             let s = &target["suggestion"];
@@ -199,12 +218,67 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, row: &Value, cell: &mut Value, link: &mu
                 ui.label(l.t("run.fit_target"));
             }
         }
+        crate::forms::diagram::size_run_guide(ui, options, l, "size_run_contacts", &fields);
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_size_inspection_switches_once_and_keeps_the_named_draft() {
+        let ctx = egui::Context::default();
+        let mut app = BikeCraftApp::new(&ctx, Default::default(), false);
+        app.new_from_starter("metal_endurance_road_m");
+        let mut draft = Editor::open(&app);
+        let mut request = json!({
+            "document": app.doc().document,
+            "rules": draft.rules,
+            "selected": [-1, 1],
+            "action": "preview"
+        });
+        let preview = size_run::run(&request, app.engine.resources()).unwrap();
+        request["expected"] = preview["expected"].clone();
+        request["action"] = json!("apply");
+        let family = size_run::run(&request, app.engine.resources()).unwrap()["document"].clone();
+        let small = size_run::activate(&family, -1).unwrap();
+        let large = size_run::activate(&family, 1).unwrap();
+        app.commit(large.clone(), "size_run", "");
+        let start = app.doc().history.current();
+
+        app.open_command("size_run");
+        draft.inspect = -1;
+        draft.rules["rows"]["-1"]["fit"]["saddle_height"] = json!(724.);
+        draft.destination = Some(Link::new("assisted_fit", "saddle_height"));
+        assert_eq!(app.doc().document, large);
+        assert_eq!(app.doc().history.current(), start);
+
+        assert_eq!(draft.use_saved_member(&mut app, &ctx), Some(true));
+        assert_eq!(app.doc().history.current(), start + 1);
+        assert_eq!(frame(&app.doc().document)["geometry"], frame(&small)["geometry"]);
+        assert_eq!(active(&app.doc().document).unwrap()["label"], "S");
+        let panel = app.panel().unwrap();
+        assert_eq!(panel.sel["target_bike"], "saddle_height");
+        let index = app.form().unwrap().fields.iter().position(|f| f.key == "measurement:saddle_height").unwrap();
+        assert_eq!(panel.draft[index], app.settings.units.format(724., app.lang()));
+
+        assert!(!app.panel_pending());
+        app.panel_mut().unwrap().draft[index] = "725".into();
+        assert!(app.panel_pending());
+        app.reset_draft();
+        app.open_command("size_run");
+        assert_eq!(app.panel().unwrap().cmd, "size_run");
+        let resumed = app.doc_mut().paused_run.take().unwrap();
+        assert_eq!(resumed.inspect, -1);
+        assert_eq!(resumed.rules["rows"]["-1"]["fit"]["saddle_height"], 724.);
+        assert!(resumed.destination.is_none());
+        assert_eq!(app.doc().history.current(), start + 1);
+        app.close_panel();
+        assert_eq!(app.doc().history.current(), start + 1);
+        app.go_to(start);
+        assert_eq!(app.doc().document, large);
+    }
+
     #[test]
     fn diagnostic_links_target_real_commands_and_the_named_tube() {
         let w = json!({"detail":{"member":"down_tube","other":"top_tube"}});
@@ -221,7 +295,7 @@ mod tests {
         app.close_panel();
         Link::new("assisted_fit", "saddle_height").open(&mut app, &ctx, &json!({"saddle_height":724.}));
         assert_eq!(app.panel().unwrap().sel["target_bike"], "saddle_height");
-        assert!(app.panel_pending());
+        assert!(!app.panel_pending());
         assert_eq!(before, app.doc().document);
         for code in [
             "post_range",

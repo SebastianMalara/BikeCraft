@@ -105,8 +105,11 @@ pub(crate) struct CardContent {
 }
 
 pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
-    if app.panel().is_some_and(|p| matches!(p.cmd, crate::app::DRIVE_CONFIG | "size_run")) {
+    if app.panel().is_some_and(|p| p.cmd == crate::app::DRIVE_CONFIG) {
         return CardContent { modal: true, ..Default::default() };
+    }
+    if let Some(panel) = app.panel().filter(|p| p.cmd == "size_run") {
+        return CardContent { height: panel.measured.unwrap_or(520.0), wide: true, tall: true, ..Default::default() };
     }
     if app.panel().is_some_and(|p| p.study.is_some()) {
         return CardContent { height: 560.0, wide: true, drawing: true, tall: true, ..Default::default() };
@@ -184,6 +187,9 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
 
 pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
+        if p.cmd == "size_run" {
+            return true;
+        }
         // The slider strip and chips stay folded on phones, but leave the
         // controls the same scrollable space as an expanded drawing.
         if crate::forms::studi::persists(p.cmd) || matches!(p.cmd, "from_catalog" | "rear_triangle") && panel_has_drawing(app) {
@@ -198,7 +204,7 @@ pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
 /// Remember the height the panel's content took (header, body content and
 /// footer). When it changed, the frame is laid out again before it is shown, so
 /// the panel never opens cut short of its last field.
-fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32, had_focus: Option<usize>) {
+pub(crate) fn remember_height(app: &mut BikeCraftApp, ctx: &egui::Context, wanted: f32, had_focus: Option<usize>) {
     let Some(p) = app.panel_mut() else { return };
     let wanted = wanted.ceil();
     if p.measured.is_none_or(|m| (m - wanted).abs() > 0.5) {
@@ -532,7 +538,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             if !modal {
                 card::resize_handles(app, ui, rect, true);
             }
-            crate::size_run::show(app, &mut child, ui, foot);
+            diagram::size_run_window(app, &mut child, ui, foot, rect.height() - body.height());
             if !forced_sheet {
                 close_box(app, ui);
             }

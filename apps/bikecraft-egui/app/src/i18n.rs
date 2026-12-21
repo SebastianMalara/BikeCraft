@@ -122,6 +122,7 @@ shell_files!(
     "shell-diagram-esporta-sheet.json",
     "shell-diagram-fit.json",
     "shell-diagram-parts.json",
+    "shell-diagram-size-run.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -524,15 +525,16 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
+        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun."];
         assert!(
-            it.len() > 100
-                && it.keys().all(|k| ["mine.", "diagram.", "slide.", "parts.review."].iter().any(|prefix| k.starts_with(prefix))),
-            "{} My parts keys",
+            it.len() > 100 && it.keys().all(|k| deferred_prefixes.iter().any(|prefix| k.starts_with(prefix))),
+            "{} deferred shell keys",
             it.len()
         );
         assert!(it.contains_key("slide.fit") && it.contains_key("diagram.slider_fit.slider_position_mm"));
         assert!(it.contains_key("diagram.primary.svg"), "the panel diagrams are in the same file");
         assert!(it.contains_key("parts.review.assumedWheels"), "Parts review assumptions load with the Parts module");
+        assert!(it.contains_key("run.sizeRun.base") && it.contains_key("diagram.size_run.svg"));
         #[derive(Deserialize)]
         struct LangFile {
             shell: HashMap<String, String>,
@@ -543,10 +545,11 @@ mod tests {
             let path = format!("{}/web-i18n/lang.{}.json", env!("OUT_DIR"), l.code());
             let text = std::fs::read_to_string(&path).unwrap();
             let file: LangFile = serde_json::from_str(&text).unwrap();
+            assert!(file.shell.keys().all(|key| !key.starts_with("run.sizeRun.")), "{path}: Size Run text must load on demand");
             let own = |t: &Table| t.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
             let mut web = file.shell.clone();
             let parts = parts_file(l);
-            assert_eq!(parts.len(), it.len(), "{}: My parts keys", l.code());
+            assert_eq!(parts.len(), it.len(), "{}: deferred shell keys", l.code());
             web.extend(parts);
             assert_eq!(web, own(shell(l).unwrap()), "{path}: shell");
             assert_eq!(file.studio, own(studio(l).unwrap()), "{path}: studio");

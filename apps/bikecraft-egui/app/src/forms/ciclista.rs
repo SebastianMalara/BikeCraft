@@ -1010,16 +1010,16 @@ fn fit(ctx: &Ctx) -> Form {
     let inputs_match = last["params"]["scheme"] == *scheme;
     form.diagram = Some("guide_fit");
     let mut letters = 'A'..='E';
+    let mut prefills_match = true;
     for input in inputs {
         let Some(id) = input["id"].as_str().filter(|id| used.contains(id)) else {
             continue;
         };
-        let mut field = ctx.num(
-            &format!("measurement:{id}"),
-            "p4.measure",
-            Unit::Mm,
-            last["params"]["measurements"][id].as_f64().filter(|_| inputs_match),
-        );
+        // Size Run supplies a starting measurement in model units for the selected member.
+        let saved = last["params"]["measurements"][id].as_f64().filter(|_| inputs_match);
+        let seeded = (mode == "bike").then(|| ctx.sel(&format!("size_run:{id}"), "").parse::<f64>().ok()).flatten();
+        prefills_match &= seeded.is_none() || seeded == saved;
+        let mut field = ctx.num(&format!("measurement:{id}"), "p4.measure", Unit::Mm, seeded.or(saved));
         field.label = input_label(id);
         if mode != "custom" {
             field.letter = letters.next();
@@ -1030,7 +1030,7 @@ fn fit(ctx: &Ctx) -> Form {
         form.push(field);
     }
     form.push(button(ctx, "compare", "fit.calculate"));
-    if inputs_match && last["params"]["target"] == target && last["revision"] == ctx.app.doc().history.revision() {
+    if inputs_match && prefills_match && last["params"]["target"] == target && last["revision"] == ctx.app.doc().history.revision() {
         let row = &last["row"];
         let rows = row["axes"]
             .as_array()
@@ -1132,6 +1132,15 @@ fn fit_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     params["target"] = json!(target);
     let state = json!({"revision":revision,"params":params,"row":row,"readings":result["readings"]});
     store(app, &last_key, &state);
+    if mode == "bike" {
+        if let Some(panel) = app.panel_mut() {
+            for field in &form.fields {
+                if let Some(id) = field.key.strip_prefix("measurement:") {
+                    panel.sel.remove(&format!("size_run:{id}"));
+                }
+            }
+        }
+    }
     Ok(None)
 }
 

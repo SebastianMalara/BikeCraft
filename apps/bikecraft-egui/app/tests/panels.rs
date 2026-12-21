@@ -613,6 +613,14 @@ fn size_run_cancel_and_one_step_creation_preserve_the_base() {
     assert_eq!(app(&mut h).doc().history.current(), start);
     assert_eq!(app(&mut h).doc().document, base);
     run(&mut h, "size_run");
+    h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").focus();
+    settle(&mut h);
+    h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+    h.event(Event::Text("abc".into()));
+    settle(&mut h);
+    h.get_by_role_and_label(egui::Role::Alert, Lang::En.t("run.sizeRun.number"));
+    h.get_by_role_and_label(egui::Role::Button, "Reset").click_accesskit();
+    settle(&mut h);
     h.get_by_role_and_label(egui::Role::Button, "Create 4 sizes").click();
     settle(&mut h);
     let a = app(&mut h);
@@ -633,12 +641,14 @@ fn size_run_accepts_the_first_override_and_resets_it_on_reopen() {
     let mut h = project(Vec2::new(1650., 962.), "metal_endurance_road_l");
     for reset in [false, true] {
         run(&mut h, "size_run");
+        h.query_all_by_role_and_label(egui::Role::Button, "S").last().unwrap().focus();
+        settle(&mut h);
         h.key_press(egui::Key::Enter);
         settle(&mut h);
         if reset {
-            h.get_by_role_and_label(egui::Role::Button, "Reset to rule").click();
+            h.get_by_role_and_label(egui::Role::Button, "Reset to rule").click_accesskit();
         } else {
-            h.get_by_role_and_label(egui::Role::CheckBox, "Stack").click();
+            h.get_by_role_and_label(egui::Role::CheckBox, "A Stack").click_accesskit();
         }
         settle(&mut h);
         let start = app(&mut h).doc().history.current();
@@ -658,7 +668,9 @@ fn size_run_asks_for_missing_custom_frame_inputs() {
     app(&mut h).open_sample();
     settle(&mut h);
     run(&mut h, "size_run");
-    h.get_by_label("Enter the base size and choose a family or enter the steps in mm.");
+    let reason = Lang::En.t("run.sizeRun.complete");
+    h.get_by_role_and_label(egui::Role::Label, reason);
+    h.get_by_role_and_label(egui::Role::Status, reason);
 }
 
 #[test]
@@ -680,15 +692,17 @@ fn configure_keeps_cadence_clear_of_the_scale_at_laptop_widths() {
 fn size_run_duplicate_can_be_corrected_without_refocusing() {
     let mut h = project(Vec2::new(1650., 962.), "metal_endurance_road_m");
     run(&mut h, "size_run");
+    h.get_by_role_and_label(egui::Role::Button, "XS").focus();
+    settle(&mut h);
     h.key_press(egui::Key::ArrowDown);
     settle(&mut h);
     h.key_press(egui::Key::Enter);
     settle(&mut h);
-    h.get_by_role_and_label(egui::Role::TextInput, "Size").click();
+    h.get_by_role_and_label(egui::Role::TextInput, "Size").focus();
     settle(&mut h);
     h.event(Event::Text("M".into()));
     settle(&mut h);
-    h.get_by_label("Duplicate or invalid size. Choose a unique name.");
+    assert!(h.query_by_role_and_label(egui::Role::Alert, Lang::En.t("run.invalidLabel")).is_some());
     h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
     h.event(Event::Text("53".into()));
     settle(&mut h);
@@ -698,9 +712,44 @@ fn size_run_duplicate_can_be_corrected_without_refocusing() {
 }
 
 #[test]
+fn size_run_phone_tab_scrolls_to_the_disclosures_and_footer() {
+    let mut h = project(Vec2::new(390., 844.), "road");
+    run(&mut h, "size_run");
+    h.get_by_role_and_label(egui::Role::TextInput, "Base size").focus();
+    settle(&mut h);
+    let disclosures = [Lang::En.t("run.angleLimits"), Lang::En.t("run.targets")];
+    let mut seen = [false; 2];
+    for _ in 0..28 {
+        h.key_press(egui::Key::Tab);
+        settle(&mut h);
+        let clip = body(params(&mut h)).shrink2(Vec2::new(0., 6.));
+        for (i, label) in disclosures.iter().enumerate() {
+            let item = h.get_by_role_and_label(egui::Role::DisclosureTriangle, label);
+            if item.is_focused() {
+                assert!(clip.contains_rect(item.rect()), "{label}: {:?}", item.rect());
+                seen[i] = true;
+            }
+        }
+        if h.get_by_role_and_label(egui::Role::Button, "Cancel").is_focused() {
+            break;
+        }
+    }
+    assert_eq!(seen, [true; 2]);
+    assert!(h.get_by_role_and_label(egui::Role::Button, "Cancel").is_focused());
+    h.key_press_modifiers(Modifiers::SHIFT, egui::Key::Tab);
+    settle(&mut h);
+    let rider = h.get_by_role_and_label(egui::Role::DisclosureTriangle, disclosures[1]);
+    assert!(rider.is_focused());
+    let bounds = rider.rect();
+    assert!(body(params(&mut h)).shrink2(Vec2::new(0., 6.)).contains_rect(bounds), "{bounds:?}");
+}
+
+#[test]
 fn size_run_arrows_reveal_the_selected_size_on_a_short_screen() {
     let mut h = project(Vec2::new(640., 360.), "metal_endurance_road_m");
     run(&mut h, "size_run");
+    h.get_by_role_and_label(egui::Role::Button, "XS").focus();
+    settle(&mut h);
     h.key_press(egui::Key::ArrowDown);
     for _ in 0..24 {
         h.step();

@@ -20,6 +20,7 @@ mod slider;
 mod solve_modes;
 pub(super) mod studies;
 pub(super) mod tubes;
+pub(super) use crate::size_run::panel_diagram as size_run;
 
 pub(super) use checks::{show_form as show_check, stacked_table};
 
@@ -788,8 +789,16 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             || (study && width >= 240.0)
             || (posture && width >= 248.0)
             || frame);
-    let tab_badges =
-        spec.badges_below || slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur || study || frame;
+    let tab_badges = spec.badges_below
+        || slots.len() <= 6
+        || id.starts_with("size_run")
+        || beam
+        || id == "wheels"
+        || tube_profile
+        || rider
+        || derailleur
+        || study
+        || frame;
     let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture)
         || frame && !id.starts_with("special_") && (id == "frame_vents" || width < 300.0 || slots.len() > 8);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
@@ -875,7 +884,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(fork_art(lang, &slots.iter().map(|slot| slot.key).collect::<Vec<_>>()))
         } else if id == "wheels" {
             Cow::Owned(wheels_svg(lang, spec.context.unwrap_or(""), slots))
-        } else if id == "tube_sections" || id == "import_frame" {
+        } else if matches!(id, "tube_sections" | "import_frame" | "size_run_contacts") {
             Cow::Owned(visible_svg(text(lang, id, "svg"), slots))
         } else if id == "stem" {
             Cow::Owned(text(lang, id, "svg").replace("{spacers}", text(lang, id, "spacers")))
@@ -1006,6 +1015,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         || beam
         || id == "wheels"
         || id == "import_frame"
+        || id.starts_with("size_run")
         || id == "rear"
         || id == "fork"
         || id == "headset"
