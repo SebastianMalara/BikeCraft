@@ -47,52 +47,6 @@ fn method_label(c: &Ctx, method: &Value) -> String {
     method.as_str().map_or_else(|| c.t("joints.unset"), |m| c.t(&format!("joints.method.{m}")))
 }
 
-/// Longitudinal section. Exaggerate the gap and wall so even a TIG gap
-/// remains visible. Numeric values stay in the linked controls.
-pub(super) fn section(c: &Ctx, key: &str, method: Option<Method>, letters: [char; 2]) -> Field {
-    let welded = matches!(method, Some(Method::Tig | Method::FilletBrazed));
-    let mut svg = String::from(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120">
-<g stroke="#324539" stroke-width="1.5" fill="#c6d9cd">
-<path d="M24 60H277" stroke-dasharray="6 4" stroke-width="1"/>"##,
-    );
-    let marks = if welded {
-        svg.push_str(r#"<path d="M54 9H88V111H54ZM100 40H266V50H100ZM100 70H266V80H100Z"/>"#);
-        svg.push_str(if method == Some(Method::Tig) {
-            r##"<path d="M88 25Q107 22 107 40H88ZM88 95Q107 98 107 80H88Z" fill="#809186"/>"##
-        } else {
-            r##"<path d="M88 10Q88 40 122 40H88ZM88 110Q88 80 122 80H88Z" fill="#ac7141"/>"##
-        });
-        svg.push_str(
-            r##"<path d="M88 60h12m-8-3-4 3 4 3m4-6 4 3-4 3M100 60h27M106 32l34-12h29m-58 6-5 6 8 1" stroke="#88562f" fill="none"/>"##,
-        );
-        [(letters[0], [0.47, 0.5]), (letters[1], [0.61, 0.17])]
-    } else {
-        // Upper arrow: insertion / overlap. Right arrow: radial clearance.
-        let shell = key == "bb_shell";
-        svg.push_str(if shell {
-            r#"<path d="M66 31H218V42H66ZM66 78H218V89H66Z"/>"#
-        } else {
-            r#"<path d="M66 31H218V42H66ZM66 78H218V89H66ZM66 48H264V54H66ZM66 66H264V72H66Z"/>"#
-        });
-        if method == Some(Method::Bonded) {
-            svg.push_str(r##"<path d="M66 45H218M66 75H218" stroke="#ac7141" stroke-width="5"/>"##);
-        }
-        if matches!(method, Some(Method::LuggedBrazed | Method::Bonded)) {
-            svg.push_str(r#"<path d="M34 10H66V110H34Z"/>"#);
-        }
-        svg.push_str(r##"<path d="M66 29V15H218V29M73 11l-7 4 7 4M211 11l7 4-7 4" fill="none" stroke="#88562f"/>"##);
-        svg.push_str(if shell {
-            r##"<path d="M218 31H249V89H218M245 38l4-7 4 7M245 82l4 7 4-7" fill="none" stroke="#88562f"/>"##
-        } else {
-            r##"<path d="M203 32v10l-3-5m3 5 3-5M203 64V48l-3 5m3-5 3 5M203 64L235 101H248" fill="none" stroke="#88562f"/>"##
-        });
-        [(letters[0], [0.47, 0.13]), (letters[1], if shell { [0.9, 0.5] } else { [0.87, 0.84] })]
-    };
-    svg.push_str("</g></svg>");
-    Field::new(key, c.t("joints.illustration"), Kind::Diagram { svg, height: 126., marks: marks.to_vec() }, "")
-}
-
 fn reset(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == "reset_joint" {
         instant(app, "joint_method", "")
@@ -106,9 +60,7 @@ fn reset(app: &mut BikeCraftApp, key: &str) -> Outcome {
 fn parameters(c: &Ctx, f: &mut Form, prefix: &str, method: &str, values: &Map<String, Value>) {
     let Some(m) = METHODS.into_iter().find(|m| m.id() == method) else { return };
     let units = c.units;
-    let letters = if prefix == "d." || f.field("d.section").is_none() { ['A', 'B'] } else { ['C', 'D'] };
-    let marks = if matches!(m, Method::Tig | Method::FilletBrazed) { letters } else { [letters[1], letters[0]] };
-    f.push(section(c, &format!("{prefix}section"), Some(m), marks));
+    let letters = if prefix == "d." { ['D', 'E'] } else { ['F', 'G'] };
     for (&(_, key, _, lo, hi), letter) in NUMBERS.iter().filter(|n| n.0 == m).zip(letters) {
         let v = values.get(key).and_then(|v| v["value"].as_f64());
         let label = if m == Method::Tig && key == "fillet_radius_mm" { "joints.weld".to_string() } else { format!("joints.{key}") };
@@ -161,7 +113,7 @@ fn default_values(stored: &Value, method: &str) -> Map<String, Value> {
 }
 
 fn build(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { diagram: Some("frame_joints"), ..Form::default() };
     let report = report(c.app);
     let r = match report.as_ref() {
         Ok(r) => r,
@@ -179,7 +131,9 @@ fn build(c: &Ctx) -> Form {
     f.push(Field::new("frame_heading", c.t("joints.default"), Kind::Heading, "").icon("wrench"));
     let stored = &r["default"];
     let default_method = stored["method"].as_str().unwrap_or_default();
-    f.push(c.choice("frame_method", "joints.method", methods(c.t("joints.unset")), default_method).behaviour(Behaviour::Instant));
+    f.push(
+        c.choice("frame_method", "joints.method", methods(c.t("joints.unset")), default_method).behaviour(Behaviour::Instant).letter('A'),
+    );
     if !default_method.is_empty() {
         let mut values = default_values(stored, default_method);
         if let Some(row) = r["joints"].as_array().and_then(|j| {
@@ -200,24 +154,28 @@ fn build(c: &Ctx) -> Form {
         let id = row["id"].as_str().unwrap_or_default();
         let overridden = r["overrides"][id].is_object();
         let title = if overridden { "joints.override" } else { "joints.joint" };
+        f.dimension_view("frame_joint_override");
         f.push(Field::new("joint_heading", c.t(title), Kind::Heading, "").icon("wrench"));
         let options = rows
             .iter()
             .map(|j| (j["id"].as_str().unwrap_or_default().to_string(), joint_label(c, j["id"].as_str().unwrap_or_default())))
             .collect();
-        f.push(c.choice("joint", "joints.joint", options, id).behaviour(Behaviour::Selector));
+        f.push(c.choice("joint", "joints.joint", options, id).behaviour(Behaviour::Selector).letter('B'));
         let own = r["overrides"][id]["method"].as_str().unwrap_or_default();
         let inherit = format!("{} ({})", c.t("joints.default"), method_label(c, &stored["method"]));
-        f.push(c.choice("joint_method", "joints.method", methods(inherit), own).behaviour(Behaviour::Instant));
+        f.push(c.choice("joint_method", "joints.method", methods(inherit), own).behaviour(Behaviour::Instant).letter('C'));
         if overridden {
             f.push(Field::new("reset_joint", c.t("joints.reset"), Kind::Button, ""));
         }
-        if let (Some(method), Some(values)) = (row["method"].as_str(), row["parameters"].as_object()) {
-            let geometry = match super::officina::joint_angle(c.app, id) {
-                Ok(Some(angle)) => format!("{} · {}°", joint_label(c, id), c.lang.number(angle, 1)),
-                other => format!("{} · {}", c.t("joints.missing"), other.err().unwrap_or_else(|| c.t("joints.noCut"))),
+        {
+            let (geometry, angle) = match super::officina::joint_angle(c.app, id) {
+                Ok(Some(angle)) => (format!("{} · {}°", joint_label(c, id), c.lang.number(angle, 1)), angle.to_string()),
+                other => (format!("{} · {}", c.t("joints.missing"), other.err().unwrap_or_else(|| c.t("joints.noCut"))), String::new()),
             };
-            f.heading(&geometry);
+            f.push(Field::new("j.angle", geometry, Kind::Info, "").letter('H'));
+            f.push(Field::new("j.angle_raw", "", Kind::Hidden, angle));
+        }
+        if let (Some(method), Some(values)) = (row["method"].as_str(), row["parameters"].as_object()) {
             parameters(c, &mut f, "j.", method, values);
         }
     }

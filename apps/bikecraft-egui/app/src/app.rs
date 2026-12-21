@@ -1067,11 +1067,13 @@ impl BikeCraftApp {
         let revision = d.history.revision().to_string();
         let id = d.id;
         #[cfg(not(target_family = "wasm"))]
+        let checkpoint = self.frame_save_checkpoint();
+        #[cfg(not(target_family = "wasm"))]
         if !ask {
             if let Some(path) = d.path.clone() {
                 match io::write_now(&path, &bytes) {
                     Ok(()) => {
-                        let _ = self.tx.send(Msg::Saved { doc: id, label: String::new(), path: Some(path), revision });
+                        let _ = self.tx.send(Msg::Saved { doc: id, label: String::new(), path: Some(path), revision, checkpoint });
                     }
                     Err(e) => self.toast(e, true),
                 }
@@ -1080,7 +1082,20 @@ impl BikeCraftApp {
         }
         let _ = ask;
         let name = io::file_name_for(&d.name(self.lang()));
+        #[cfg(not(target_family = "wasm"))]
+        let revision = (revision, checkpoint);
         io::pick_save(self.tx.clone(), ctx.clone(), id, d.path.clone(), name, bytes, revision);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn frame_save_checkpoint(&self) -> Option<io::FrameSaveCheckpoint> {
+        let d = self.doc();
+        let p = d.panel.as_ref().filter(|p| frame_panel_session(p.cmd))?;
+        let session = p.session.as_ref()?;
+        if session.rev != d.history.revision() || !d.history.dirty() {
+            return None;
+        }
+        d.history.save_checkpoint().map(|checkpoint| (p.opened, checkpoint))
     }
 
     /// Record a change as a new undo step (dropping any redo steps). `kind` and
@@ -1834,9 +1849,10 @@ impl BikeCraftApp {
             }
             return false;
         }
-        match crate::forms::apply(self, cmd, &form, &draft, &sel) {
+        match crate::forms::apply_with_focus(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
                 if (cmd == "rear_triangle" && form.field("slide.state").is_some())
+                    || frame_panel_session(cmd)
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
@@ -1880,7 +1896,12 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Err(e) => {
+            Err((field, e)) => {
+                if cmd == "sleeves" {
+                    if let Some(p) = self.panel_mut() {
+                        p.focus = field;
+                    }
+                }
                 self.set_panel_error(Some(e));
                 false
             }
@@ -2100,6 +2121,7 @@ impl BikeCraftApp {
                 if key == crate::form_ui::WINDOW_APPLY
                     || key.starts_with("slide.")
                     || cmd == "from_catalog"
+                    || frame_panel_session(cmd)
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
@@ -2587,6 +2609,8 @@ impl BikeCraftApp {
                     label,
                     path,
                     revision,
+                    #[cfg(not(target_family = "wasm"))]
+                    checkpoint,
                     #[cfg(target_family = "wasm")]
                     bytes,
                 } => {
@@ -2594,6 +2618,14 @@ impl BikeCraftApp {
                     let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
                     let d = &mut self.docs[i];
+                    #[cfg(not(target_family = "wasm"))]
+                    if let Some((opened, checkpoint)) = checkpoint {
+                        if d.history.restore_save_checkpoint(checkpoint) {
+                            if let Some(p) = d.panel.as_mut().filter(|p| p.opened == opened) {
+                                p.session = Some(PanelSession { rev: d.history.revision().to_owned(), edits: Vec::new() });
+                            }
+                        }
+                    }
                     d.history.set_saved(revision);
                     if let Some(p) = path {
                         let name = d.name(lang);
@@ -3287,6 +3319,101 @@ fn focus_ring(ctx: &egui::Context, params: Option<(egui::Id, Rect)>) {
 mod tests {
     use super::*;
 
+    #[cfg(not(target_family = "wasm"))]
+    fn sleeve_length(app: &mut BikeCraftApp, value: &str) {
+        let panel = app.panel_mut().unwrap();
+        let i = panel.draft_keys.iter().position(|key| key == "seat_sleeve.length_mm").unwrap();
+        panel.draft[i] = value.into();
+        assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn frame_save_acknowledgement_restores_folded_sleeve_edit() {
+        let ctx = egui::Context::default();
+        let mut app = BikeCraftApp::new(&ctx, Settings::default(), false);
+        app.open_sample();
+        app.open_command("sleeves");
+        let initial = app.doc().document.clone();
+        let on = app.panel().unwrap().draft_keys.iter().position(|key| key == "seat_sleeve.on").unwrap();
+        app.panel_mut().unwrap().draft[on] = "true".into();
+        sleeve_length(&mut app, "50");
+        let saved = app.doc().document.clone();
+        let revision = app.doc().history.revision().to_owned();
+        let checkpoint = Some(app.frame_save_checkpoint().expect("the panel owns the pending save"));
+        let doc = app.doc().id;
+
+        sleeve_length(&mut app, "52");
+        assert_eq!(app.doc().history.steps().len(), 2);
+        app.tx.send(Msg::Saved { doc, label: "test".into(), path: None, revision, checkpoint }).unwrap();
+        app.pump(&ctx);
+        sleeve_length(&mut app, "54");
+        let latest = app.doc().document.clone();
+        assert_eq!(app.doc().history.steps().len(), 3);
+        assert!(app.doc().history.dirty());
+
+        app.go_to(1);
+        assert_eq!(app.doc().document, saved);
+        assert!(!app.doc().history.dirty());
+        app.go_to(0);
+        assert_eq!(app.doc().document, initial);
+        assert!(app.doc().history.dirty());
+        app.go_to(2);
+        assert_eq!(app.doc().document, latest);
+        assert!(app.doc().history.dirty());
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn frame_save_keeps_a_when_the_folded_edit_returns_to_the_predecessor() {
+        let ctx = egui::Context::default();
+        let mut app = BikeCraftApp::new(&ctx, Settings::default(), false);
+        app.open_sample();
+        app.open_command("lock");
+        app.form_instant("frame_locked", "true");
+        let saved = app.doc().document.clone();
+        let revision = app.doc().history.revision().to_owned();
+        let checkpoint = app.frame_save_checkpoint();
+        assert!(checkpoint.is_some());
+        app.form_instant("frame_locked", "false");
+        assert_eq!(app.doc().history.steps().len(), 1);
+        let doc = app.doc().id;
+        app.tx.send(Msg::Saved { doc, label: "test".into(), path: None, revision, checkpoint }).unwrap();
+        app.pump(&ctx);
+        app.form_instant("lock:reach", "true");
+        assert_eq!(app.doc().history.steps().len(), 3);
+        app.go_to(1);
+        assert_eq!(app.doc().document, saved);
+        assert!(!app.doc().history.dirty());
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn failed_and_cancelled_frame_saves_leave_ordinary_folding() {
+        let ctx = egui::Context::default();
+        for cancelled in [false, true] {
+            let mut app = BikeCraftApp::new(&ctx, Settings::default(), false);
+            app.open_sample();
+            app.open_command("sleeves");
+            let initial = app.doc().document.clone();
+            let on = app.panel().unwrap().draft_keys.iter().position(|key| key == "seat_sleeve.on").unwrap();
+            app.panel_mut().unwrap().draft[on] = "true".into();
+            sleeve_length(&mut app, "50");
+            let pending = app.frame_save_checkpoint().expect("save captured the current step");
+            sleeve_length(&mut app, "52");
+
+            drop(pending);
+            let result = if cancelled { Msg::SaveCancelled { doc: app.doc().id } } else { Msg::Failed("write failed".into()) };
+            app.tx.send(result).unwrap();
+            app.pump(&ctx);
+            sleeve_length(&mut app, "54");
+            assert_eq!(app.doc().history.steps().len(), 2);
+            app.go_to(0);
+            assert_eq!(app.doc().document, initial);
+            assert!(!app.doc().history.dirty());
+        }
+    }
+
     #[test]
     fn dates() {
         assert_eq!(date(0), "1970-01-01");
@@ -3321,4 +3448,9 @@ mod tests {
         v.pan(egui::vec2(40.0, -20.0));
         assert!((c[0] - v.center[0] - 1.0).abs() < 1e-4 && (v.center[1] - c[1] - 0.5).abs() < 1e-4);
     }
+}
+
+/// The frame and tube forms fold committed actions and Apply into their opening's history step.
+fn frame_panel_session(cmd: &str) -> bool {
+    matches!(cmd, "lock" | "special" | "features" | "vents" | "joints" | "sleeves")
 }

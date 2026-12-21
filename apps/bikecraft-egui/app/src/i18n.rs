@@ -105,6 +105,7 @@ shell_files!(
     "shell-diagram-references.json",
     "shell-diagram-solve-modes.json",
     "shell-diagram-special.json",
+    "shell-diagram-frame.json",
     "shell-diagram-add-tube.json",
     "shell-diagram-seating.json",
     "shell-diagram-wheels.json",

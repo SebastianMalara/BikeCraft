@@ -262,21 +262,23 @@ fn sections(c: &Ctx) -> Form {
 }
 
 fn sleeves(c: &Ctx) -> Form {
-    let mut f = Form { schematic: true, highlight: vec![("bb", "seat_top")], ..Default::default() };
-    for (key, title, datum, anchor, letters) in [
-        ("seat_sleeve", "sleeve.titleUpper", "sleeve.datumUpper", Anchor::Point("seat_top"), ['A', 'D']),
-        ("seat_sleeve_lower", "sleeve.titleLower", "sleeve.datumLower", Anchor::Point("bb"), ['B', 'E']),
+    let mut f = Form { diagram: Some("frame_sleeves"), ..Default::default() };
+    for (key, title, datum, view, [on, length, wall, setback, gap]) in [
+        ("seat_sleeve", "sleeve.titleUpper", "sleeve.datumUpper", "frame_sleeve_upper", ['A', 'B', 'C', 'D', 'E']),
+        ("seat_sleeve_lower", "sleeve.titleLower", "sleeve.datumLower", "frame_sleeve_lower", ['F', 'G', 'H', 'I', 'J']),
     ] {
+        f.dimension_view(view);
         let s = &c.geometry()[key];
         f.heading(&c.t(title));
-        let on = s.is_object();
-        f.push(c.check(&format!("{key}.on"), if key == "seat_sleeve" { "sleeve.addUpper" } else { "sleeve.addLower" }, on));
-        f.push(super::giunzioni::section(c, &format!("{key}.section"), None, letters));
+        f.push(
+            c.check(&format!("{key}.on"), if key == "seat_sleeve" { "sleeve.addUpper" } else { "sleeve.addLower" }, s.is_object())
+                .letter(on),
+        );
         let n = |k: &str, d: f64| Some(s[k].as_f64().unwrap_or(d));
-        f.push(c.num(&format!("{key}.length_mm"), "sleeve.length", Unit::Mm, n("length_mm", 60.0)).at(anchor));
-        f.push(c.num(&format!("{key}.wall_mm"), "sleeve.wall", Unit::Mm, n("wall_mm", 1.5)));
-        f.push(c.num(&format!("{key}.setback_mm"), datum, Unit::Mm, n("setback_mm", 0.0)));
-        f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)).letter(letters[1]));
+        f.push(c.num(&format!("{key}.length_mm"), "sleeve.length", Unit::Mm, n("length_mm", 60.0)).letter(length));
+        f.push(c.num(&format!("{key}.wall_mm"), "sleeve.wall", Unit::Mm, n("wall_mm", 1.5)).letter(wall));
+        f.push(c.num(&format!("{key}.setback_mm"), datum, Unit::Mm, n("setback_mm", 0.0)).letter(setback));
+        f.push(c.num(&format!("{key}.radial_gap_mm"), "sleeve.gap", Unit::Mm, n("radial_gap_mm", 0.0)).letter(gap));
     }
     seat_slot(c, &mut f);
     gussets(c, &mut f);
@@ -293,25 +295,36 @@ fn gusset_at<'a>(geometry: &'a Value, joint: &str) -> &'a Value {
 
 /// #244: a plate or wrap gusset at the head-tube and BB joints.
 fn gussets(c: &Ctx, f: &mut Form) {
-    f.heading(&c.t("gusset.title"));
-    for joint in GUSSET_JOINTS {
+    for (joint, view, letters) in [
+        ("top_head", "frame_gusset_top", ['Q', 'R', 'S', 'T', 'U', 'V']),
+        ("down_head", "frame_gusset_head", ['W', 'X', 'Y', 'Z', '1', '2']),
+        ("down_bb", "frame_gusset_bb", ['3', '4', '5', '6', '7', '8']),
+    ] {
+        f.dimension_view(view);
+        f.heading(&c.t(&format!("gusset.add.{joint}")));
         let g = gusset_at(c.geometry(), joint);
         let key = |k: &str| format!("gusset.{joint}.{k}");
-        f.push(c.check(&key("on"), &format!("gusset.add.{joint}"), g.is_object()));
+        f.push(c.check(&key("on"), &format!("gusset.add.{joint}"), g.is_object()).letter(letters[0]));
         let options = |name: &str, values: [&str; 2]| -> Vec<(String, String)> {
             values.iter().map(|v| (v.to_string(), c.t(&format!("gusset.{name}.{v}")))).collect()
         };
-        f.push(c.choice(&key("form"), "gusset.form", options("form", ["plate", "wrap"]), g["form"].as_str().unwrap_or("plate")));
-        f.push(c.choice(
-            &key("outline"),
-            "gusset.outline",
-            options("outline", ["triangle", "concave"]),
-            g["outline"].as_str().unwrap_or("triangle"),
-        ));
+        f.push(
+            c.choice(&key("form"), "gusset.form", options("form", ["plate", "wrap"]), g["form"].as_str().unwrap_or("plate"))
+                .letter(letters[1]),
+        );
+        f.push(
+            c.choice(
+                &key("outline"),
+                "gusset.outline",
+                options("outline", ["triangle", "concave"]),
+                g["outline"].as_str().unwrap_or("triangle"),
+            )
+            .letter(letters[2]),
+        );
         let n = |k: &str, d: f64| Some(g[k].as_f64().unwrap_or(d));
-        f.push(c.num(&key("length_mm"), "gusset.length", Unit::Mm, n("length_mm", 60.0)));
-        f.push(c.num(&key("height_mm"), "gusset.height", Unit::Mm, n("height_mm", 40.0)));
-        f.push(c.num(&key("thickness_mm"), "gusset.thickness", Unit::Mm, n("thickness_mm", 1.2)));
+        f.push(c.num(&key("length_mm"), "gusset.length", Unit::Mm, n("length_mm", 60.0)).letter(letters[3]));
+        f.push(c.num(&key("height_mm"), "gusset.height", Unit::Mm, n("height_mm", 40.0)).letter(letters[4]));
+        f.push(c.num(&key("thickness_mm"), "gusset.thickness", Unit::Mm, n("thickness_mm", 1.2)).letter(letters[5]));
     }
 }
 
@@ -340,17 +353,18 @@ fn gussets_value(d: &Draft) -> Value {
 
 /// #243: the seat-tube slot, its relief hole and the clamp, from the top end.
 fn seat_slot(c: &Ctx, f: &mut Form) {
+    f.dimension_view("frame_slot");
     let s = &c.geometry()["seat_slot"];
     f.heading(&c.t("slot.title"));
-    f.push(c.check("seat_slot.on", "slot.add", s.is_object()));
+    f.push(c.check("seat_slot.on", "slot.add", s.is_object()).letter('K'));
     let n = |k: &str, d: f64| Some(s[k].as_f64().unwrap_or(d));
-    f.push(c.num("seat_slot.length_mm", "slot.length", Unit::Mm, n("length_mm", 40.0)).at(Anchor::Point("seat_top")));
-    f.push(c.num("seat_slot.width_mm", "slot.width", Unit::Mm, n("width_mm", 2.5)));
-    f.push(c.num("seat_slot.angle_deg", "slot.angle", Unit::Deg, n("angle_deg", 180.0)));
-    f.push(c.num("seat_slot.relief_diameter_mm", "slot.relief", Unit::Mm, n("relief_diameter_mm", 5.0)));
+    f.push(c.num("seat_slot.length_mm", "slot.length", Unit::Mm, n("length_mm", 40.0)).letter('L'));
+    f.push(c.num("seat_slot.width_mm", "slot.width", Unit::Mm, n("width_mm", 2.5)).letter('M'));
+    f.push(c.num("seat_slot.angle_deg", "slot.angle", Unit::Deg, n("angle_deg", 180.0)).letter('N'));
+    f.push(c.num("seat_slot.relief_diameter_mm", "slot.relief", Unit::Mm, n("relief_diameter_mm", 5.0)).letter('O'));
     let clamp = s["clamp"].as_str().unwrap_or("collar");
     let options = ["collar", "binder_bosses"].iter().map(|k| (k.to_string(), c.t(&format!("slot.clamp.{k}")))).collect();
-    f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp));
+    f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp).letter('P'));
     for w in c.scene()["seat_slot"]["warnings"].as_array().into_iter().flatten() {
         let member = w["member"].as_str().unwrap_or("");
         let name = c.t(&format!("cables.tube.{member}"));
@@ -673,6 +687,11 @@ fn apply_catalog(d: &Draft) -> Outcome {
         doc = d.engine().operation("part.apply", payload)?;
     }
     Ok(Some(doc))
+}
+
+/// Use a field path reported by the core to reveal the corresponding measurement.
+pub(super) fn sleeve_error_field(d: &Draft, message: &str) -> Option<usize> {
+    d.form.fields.iter().position(|f| f.key.contains('.') && message.contains(&f.key))
 }
 
 fn apply_sleeves(d: &Draft) -> Outcome {

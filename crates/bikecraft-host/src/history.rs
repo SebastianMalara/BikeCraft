@@ -19,6 +19,16 @@ pub struct Step {
     pub detail: String,
     pub document: Value,
     pub revision: String,
+    #[cfg(not(target_family = "wasm"))]
+    sequence: u64,
+}
+
+/// The step a save captured before an open panel could fold another edit into it.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug)]
+pub struct SaveCheckpoint {
+    step: Step,
+    predecessor: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -28,6 +38,8 @@ pub struct History {
     /// Revision of the file on disk (or of an untouched new project), if any.
     saved: Option<String>,
     limit: usize,
+    #[cfg(not(target_family = "wasm"))]
+    sequence: u64,
 }
 
 impl History {
@@ -43,9 +55,13 @@ impl History {
                 detail: detail.into(),
                 document,
                 revision,
+                #[cfg(not(target_family = "wasm"))]
+                sequence: 0,
             }],
             current: 0,
             limit: DEFAULT_LIMIT,
+            #[cfg(not(target_family = "wasm"))]
+            sequence: 0,
         }
     }
 
@@ -87,11 +103,17 @@ impl History {
             return false;
         }
         self.steps.truncate(self.current + 1);
+        #[cfg(not(target_family = "wasm"))]
+        {
+            self.sequence += 1;
+        }
         self.steps.push(Step {
             kind: kind.into(),
             detail: detail.into(),
             document,
             revision,
+            #[cfg(not(target_family = "wasm"))]
+            sequence: self.sequence,
         });
         if self.steps.len() > self.limit {
             let drop = self.steps.len() - self.limit;
@@ -133,6 +155,46 @@ impl History {
     /// The current document was written to disk.
     pub fn mark_saved(&mut self) {
         self.saved = Some(self.steps[self.current].revision.clone());
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn save_checkpoint(&self) -> Option<SaveCheckpoint> {
+        let predecessor = self.steps.get(self.current.checked_sub(1)?)?;
+        Some(SaveCheckpoint { step: self.steps[self.current].clone(), predecessor: predecessor.sequence })
+    }
+
+    /// Reinsert a saved tip folded out by later edits. Return true when the
+    /// fold had returned to the predecessor and the caller can resume folding.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn restore_save_checkpoint(&mut self, checkpoint: SaveCheckpoint) -> bool {
+        if self.steps.iter().any(|step| step.sequence == checkpoint.step.sequence) {
+            return false;
+        }
+        let Some(predecessor) = self.steps.iter().position(|step| step.sequence == checkpoint.predecessor) else {
+            return false;
+        };
+        let index = predecessor + 1;
+        if self.steps.get(index).is_some_and(|step| step.revision == checkpoint.step.revision) {
+            return false;
+        }
+        let collapsed = index == self.steps.len() && self.current == predecessor;
+        if collapsed {
+            // Folding B back to the predecessor removed the tip altogether.
+            // Keep B current, with the on-disk A immediately before it.
+            let mut successor = self.steps[predecessor].clone();
+            self.sequence += 1;
+            successor.sequence = self.sequence;
+            successor.kind.clone_from(&checkpoint.step.kind);
+            successor.detail.clear();
+            self.steps.push(successor);
+            self.current = index;
+        }
+        self.steps.insert(index, checkpoint.step);
+        self.current += usize::from(index <= self.current);
+        let excess = self.steps.len().saturating_sub(self.limit);
+        self.steps.drain(..excess);
+        self.current = self.current.saturating_sub(excess);
+        collapsed
     }
 
     /// A save of the document with `revision` finished (it may have started before
