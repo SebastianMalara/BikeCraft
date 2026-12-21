@@ -11,7 +11,7 @@ use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use bikecraft_egui::store::Memory;
 use egui::Vec2;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 
@@ -308,4 +308,64 @@ fn missing_geometry_field_is_localized_and_clears_on_import() {
     assert_eq!(a.templates.as_ref().unwrap().error.as_deref(), Some("The geometry template is missing the evidence field."));
     a.template_file("next.json".into(), br#"{"template_version":1,"kind":"notes","data":{}}"#.to_vec());
     assert!(a.templates.as_ref().unwrap().error.is_none());
+}
+
+#[test]
+fn project_import_choices_close_before_the_parent_menu() {
+    let mut h = session();
+    app(&mut h).open_sample();
+    settle(&mut h);
+    h.get_by_label("Project menu").click();
+    settle(&mut h);
+    for label in ["Save as…", "Import…", "Save as template…", "Revisions", "Encrypted sharing", "Close project"] {
+        assert!(h.get_by_label(label).rect().height() >= 24.0);
+    }
+    h.get_by_label("Import…").click();
+    settle(&mut h);
+    for label in ["Import geometry: exported file…", "Import geometry: share link…", ".bcad file…", "CSV table…"] {
+        assert!(h.get_by_label(label).rect().height() >= 24.0);
+    }
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.query_by_label("CSV table…").is_none());
+    assert!(h.get_by_label("Import…").is_focused());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.get_by_label("Project menu").is_focused());
+}
+
+#[test]
+fn closing_an_edited_project_from_the_menu_can_be_cancelled() {
+    let mut h = session();
+    let a = app(&mut h);
+    a.open_sample();
+    a.open_command("primary");
+    a.panel_mut().unwrap().draft[0] = "390".into();
+    assert!(a.apply_panel());
+    a.close_panel();
+    settle(&mut h);
+    h.get_by_label("Project menu").click();
+    settle(&mut h);
+    h.get_by_label("Close project").click();
+    settle(&mut h);
+    h.get_by_label("Cancel").click();
+    settle(&mut h);
+    assert!(app(&mut h).doc().dirty());
+    assert!(h.get_by_label("Project menu").is_focused());
+}
+
+#[test]
+fn unavailable_search_does_not_dismiss_on_enter() {
+    let mut h = session();
+    h.key_press(egui::Key::S);
+    settle(&mut h);
+    app(&mut h).search = "Save as".into();
+    settle(&mut h);
+    assert!(h.get_by_label("Save as…").accesskit_node().is_disabled());
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert_eq!(app(&mut h).search, "Save as");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(app(&mut h).search.is_empty());
 }
