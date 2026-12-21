@@ -82,6 +82,8 @@ pub(crate) struct Spec<'a> {
     pub min_height: Option<f32>,
     /// Use a row of letters below the drawing, for example in a mobile sheet.
     pub chips: bool,
+    /// Put every badge below the drawing, even on views that normally overlay them.
+    pub badges_below: bool,
     /// What the form has left for the whole of it, caption and chip row included.
     pub room: f32,
     /// The panel reads its fields on the frame axes (see [`Slot::framed`]).

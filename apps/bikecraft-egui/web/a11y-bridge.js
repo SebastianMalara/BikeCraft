@@ -58,7 +58,8 @@ export function connect(action) {
     if (event.defaultPrevented || event.isComposing) return;
     const { key, code, ctrlKey, metaKey, altKey, shiftKey, repeat } = event;
     const history = (ctrlKey || metaKey) && !altKey && key.toLowerCase() === "z";
-    if (!["Enter", "Tab", "Escape"].includes(key) && !history) return;
+    const tabs = event.target.matches('[role="tab"][aria-controls]') && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(key);
+    if (!["Enter", "Tab", "Escape"].includes(key) && !history && !tabs) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
     canvas.dispatchEvent(new KeyboardEvent("keydown", {
@@ -174,7 +175,11 @@ export function update(delta) {
     const at = positions.get(parent) || 0;
     if (parent.children[at] !== el) parent.insertBefore(el, parent.children[at] || null);
     positions.set(parent, at + 1);
-    if (n.role === "combobox") attr(el, "aria-controls", n.expanded && popup ? domId(popup) : null);
+    if (n.role === "combobox") {
+      attr(el, "aria-controls", n.expanded && popup ? domId(popup) : null);
+    } else if (n.controls.length || el.hasAttribute("aria-controls")) {
+      attr(el, "aria-controls", n.controls.filter(id => nodes.has(id)).map(domId).join(" "));
+    }
     // The listbox is a logical child of the combo. Put it outside so its
     // selected option is not counted twice in the value.
     for (const child of n.children) render(child, n.role === "combobox" ? tree : el);

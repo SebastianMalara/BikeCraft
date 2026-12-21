@@ -1,0 +1,414 @@
+{
+  "diagram.parts_alignment.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><g stroke-dasharray=\"4 3\"><path d=\"M75 105V41M190 117V24M149 99H248M149 50H248\"/></g><circle cx=\"75\" cy=\"105\" r=\"3\"/><circle cx=\"190\" cy=\"99\" r=\"3\"/><path data-d=\"source\" d=\"M75 105h31m-31 0-19 18m19-18V74\"/><path data-d=\"target\" d=\"M190 99h32m-32 0-19 18m19-18V71\"/><path data-d=\"roll_deg\" d=\"M157 57C151 40 211 36 220 50C225 61 197 68 170 63m0 0 9-5m-9 5 8 6\"/><path data-d=\"offset_mm\" d=\"M243 97V51m-5 8 5-8 5 8M238 89l5 8 5-8\"/></svg>"
+  },
+  "diagram.parts_alignment.marks": {
+    "*": "source .17 .73;target .54 .83;roll_deg .52 .33;offset_mm .9 .50"
+  },
+  "diagram.parts_alignment.source": {
+    "en": "Origin of the chosen source datum before alignment.",
+    "it": "Origine del riferimento sorgente scelto prima dell’allineamento.",
+    "fr": "Origine du repère source choisi avant l’alignement.",
+    "de": "Ursprung des gewählten Quellbezugs vor der Ausrichtung.",
+    "es": "Origen del datum de origen elegido antes de alinear.",
+    "pt": "Origem da referência de origem escolhida antes do alinhamento."
+  },
+  "diagram.parts_alignment.target": {
+    "en": "Origin of the chosen target datum. The offset is measured from here.",
+    "it": "Origine del riferimento di destinazione scelto. L’offset si misura da qui.",
+    "fr": "Origine du repère cible choisi. Le décalage se mesure depuis ce point.",
+    "de": "Ursprung des gewählten Zielbezugs. Hier beginnt der Versatz.",
+    "es": "Origen del datum de destino elegido. El desplazamiento se mide desde aquí.",
+    "pt": "Origem da referência de destino escolhida. O deslocamento é medido a partir daqui."
+  },
+  "diagram.parts_alignment.roll_deg": {
+    "en": "Positive roll follows the right-hand rule about target +Z, anticlockwise when seen from +Z.",
+    "it": "Il rollio positivo segue la mano destra attorno a +Z della destinazione, in senso antiorario guardando da +Z.",
+    "fr": "Le roulis positif suit la règle de la main droite autour de +Z cible, dans le sens antihoraire vu depuis +Z.",
+    "de": "Positives Rollen um Ziel-+Z nach der Rechte-Hand-Regel, von +Z aus gegen den Uhrzeigersinn.",
+    "es": "El giro positivo sigue la regla de la mano derecha alrededor de +Z del destino, antihorario visto desde +Z.",
+    "pt": "A rotação positiva segue a regra da mão direita em torno de +Z do destino, no sentido anti-horário visto de +Z."
+  },
+  "diagram.parts_alignment.offset_mm": {
+    "en": "Positive offset moves the aligned origin along target +Z. Negative offset moves it along −Z.",
+    "it": "Un offset positivo sposta l’origine allineata lungo +Z della destinazione. Un offset negativo la sposta lungo −Z.",
+    "fr": "Un décalage positif déplace l’origine alignée selon +Z cible. Un décalage négatif la déplace selon −Z.",
+    "de": "Positiver Versatz verschiebt den ausgerichteten Ursprung entlang Ziel-+Z, negativer Versatz entlang −Z.",
+    "es": "Un desplazamiento positivo mueve el origen alineado por +Z del destino. Uno negativo lo mueve por −Z.",
+    "pt": "Um deslocamento positivo move a origem alinhada ao longo de +Z do destino. Um negativo move-a ao longo de −Z."
+  },
+  "diagram.parts_round.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><ellipse cx=\"70\" cy=\"75\" rx=\"33\" ry=\"33\"/><ellipse cx=\"70\" cy=\"75\" rx=\"25\" ry=\"25\"/><path d=\"M145 42h105v66H145zM145 50h105m-105 50h105\"/><path data-d=\"diameter_mm\" d=\"M33 42h37m-37 66h37M37 42v66m-4-7 4 7 4-7m-8-52 4-7 4 7\"/><path data-d=\"wall_mm\" d=\"M70 42v8m-4-12 4 4 4-4m-8 16 4-4 4 4\"/><path data-d=\"length_mm\" d=\"M145 27v18m105-18v18M145 31h105m-7-4 7 4-7 4m-91-8-7 4 7 4\"/></svg>"
+  },
+  "diagram.parts_round.marks": {
+    "*": "diameter_mm .10 .52;wall_mm .23 .21;length_mm .66 .17"
+  },
+  "diagram.parts_round.view": {
+    "en": "Round section",
+    "it": "Sezione tonda",
+    "fr": "Section ronde",
+    "de": "Rundquerschnitt",
+    "es": "Sección circular",
+    "pt": "Secção circular"
+  },
+  "diagram.parts_round.diameter_mm": {
+    "en": "Outside diameter through the centre of the round section.",
+    "it": "Diametro esterno attraverso il centro della sezione tonda.",
+    "fr": "Diamètre extérieur passant par le centre de la section ronde.",
+    "de": "Außendurchmesser durch die Mitte des Rundquerschnitts.",
+    "es": "Diámetro exterior que pasa por el centro de la sección circular.",
+    "pt": "Diâmetro externo através do centro da secção circular."
+  },
+  "diagram.parts_round.wall_mm": {
+    "en": "Radial thickness between the inner and outer walls.",
+    "it": "Spessore radiale tra parete interna ed esterna.",
+    "fr": "Épaisseur radiale entre les parois intérieure et extérieure.",
+    "de": "Radiale Dicke zwischen Innen- und Außenwand.",
+    "es": "Espesor radial entre la pared interior y la exterior.",
+    "pt": "Espessura radial entre as paredes interior e exterior."
+  },
+  "diagram.parts_round.length_mm": {
+    "en": "Axial distance between the two end faces.",
+    "it": "Distanza assiale tra le due facce terminali.",
+    "fr": "Distance axiale entre les deux faces d’extrémité.",
+    "de": "Axialer Abstand zwischen den beiden Stirnflächen.",
+    "es": "Distancia axial entre las dos caras de extremo.",
+    "pt": "Distância axial entre as duas faces de extremidade."
+  },
+  "diagram.parts_plate.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path d=\"M80 34h94l27 34-27 31H80zM80 116h121v9H80z\"/><circle cx=\"102\" cy=\"67\" r=\"9\"/><circle cx=\"165\" cy=\"67\" r=\"5\"/><path data-d=\"plate_length_mm\" d=\"M80 22h121M80 18v16m121-16v50\"/><path data-d=\"plate_height_mm\" d=\"M57 34v65m-5-65h28m-28 65h28\"/><path data-d=\"plate_thickness_mm\" d=\"M219 116v9m-18-9h23m-23 9h23\"/></svg>"
+  },
+  "diagram.parts_plate.marks": {
+    "*": "plate_length_mm .47 .15;plate_height_mm .17 .47;plate_thickness_mm .78 .83"
+  },
+  "diagram.parts_plate.view": {
+    "en": "Plate outline and section",
+    "it": "Profilo e sezione della piastra",
+    "fr": "Contour et section de la plaque",
+    "de": "Plattenkontur und Querschnitt",
+    "es": "Contorno y sección de la placa",
+    "pt": "Contorno e secção da placa"
+  },
+  "diagram.parts_plate.plate_length_mm": {
+    "en": "Overall length of the plate in the side view.",
+    "it": "Lunghezza totale della piastra in vista laterale.",
+    "fr": "Longueur totale de la plaque en vue latérale.",
+    "de": "Gesamtlänge der Platte in Seitenansicht.",
+    "es": "Longitud total de la placa en vista lateral.",
+    "pt": "Comprimento total da placa em vista lateral."
+  },
+  "diagram.parts_plate.plate_height_mm": {
+    "en": "Overall height of the plate in the side view.",
+    "it": "Altezza totale della piastra in vista laterale.",
+    "fr": "Hauteur totale de la plaque en vue latérale.",
+    "de": "Gesamthöhe der Platte in Seitenansicht.",
+    "es": "Altura total de la placa en vista lateral.",
+    "pt": "Altura total da placa em vista lateral."
+  },
+  "diagram.parts_plate.plate_thickness_mm": {
+    "en": "Distance between the flat faces of the plate.",
+    "it": "Distanza tra le facce piane della piastra.",
+    "fr": "Distance entre les faces planes de la plaque.",
+    "de": "Abstand zwischen den flachen Plattenseiten.",
+    "es": "Distancia entre las caras planas de la placa.",
+    "pt": "Distância entre as faces planas da placa."
+  },
+  "diagram.parts_post_stock.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path d=\"M93 63h114v20H93zM207 60h18v26h-18\"/><path data-d=\"stock_length\" d=\"M93 48h132M93 44v19m132-19v16\"/></svg>"
+  },
+  "diagram.parts_post_stock.marks": {
+    "*": "stock_length .53 .30"
+  },
+  "diagram.parts_post_stock.view": {
+    "en": "Seatpost stock length",
+    "it": "Lunghezza del reggisella grezzo",
+    "fr": "Longueur brute de la tige de selle",
+    "de": "Sattelstützen-Rohlänge",
+    "es": "Longitud de la tija sin cortar",
+    "pt": "Comprimento bruto do espigão de selim"
+  },
+  "diagram.parts_post_stock.stock_length": {
+    "en": "Overall length of the uncut seatpost along its axis.",
+    "it": "Lunghezza totale del reggisella non tagliato lungo il suo asse.",
+    "fr": "Longueur totale de la tige de selle non coupée, suivant son axe.",
+    "de": "Gesamtlänge der ungekürzten Sattelstütze entlang ihrer Achse.",
+    "es": "Longitud total de la tija sin cortar a lo largo de su eje.",
+    "pt": "Comprimento total do espigão de selim sem corte ao longo do seu eixo."
+  },
+  "diagram.parts_bar_width.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path d=\"M80 109c-17-40-13-61 20-61l28 12h44l28-12c33 0 37 21 20 61M88 109c-16-37-11-54 12-54l27 12h46l27-12c23 0 28 17 12 54\"/><path data-d=\"outside_width\" d=\"M69 29h162M69 24v54m162-54v54\"/><path data-d=\"tail_width\" d=\"M84 123h132M84 109v20m132-20v20\"/></svg>"
+  },
+  "diagram.parts_bar_width.marks": {
+    "*": "outside_width .5 .17;tail_width .5 .88"
+  },
+  "diagram.parts_bar_width.view": {
+    "en": "Handlebar width",
+    "it": "Larghezza del manubrio",
+    "fr": "Largeur du cintre",
+    "de": "Lenkerbreite",
+    "es": "Anchura del manillar",
+    "pt": "Largura do guiador"
+  },
+  "diagram.parts_bar_width.outside_width": {
+    "en": "Span across the outermost edges of the bar.",
+    "it": "Distanza tra i bordi più esterni del manubrio.",
+    "fr": "Distance entre les bords les plus extérieurs du cintre.",
+    "de": "Abstand zwischen den äußersten Lenkerkanten.",
+    "es": "Distancia entre los bordes más exteriores del manillar.",
+    "pt": "Distância entre as arestas mais exteriores do guiador."
+  },
+  "diagram.parts_bar_width.tail_width": {
+    "en": "Span across the ends of the drops.",
+    "it": "Distanza trasversale tra le estremità delle pieghe.",
+    "fr": "Distance transversale entre les extrémités des drops.",
+    "de": "Querabstand zwischen den Enden der Lenkerbögen.",
+    "es": "Distancia transversal entre los extremos de las curvas.",
+    "pt": "Distância transversal entre as pontas das curvas."
+  },
+  "diagram.parts_fork_clearance.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 145\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path d=\"M97 127V55Q97 31 119 27h62q22 4 22 28v72M118 127V88a32 32 0 0 1 64 0v39\"/><path data-d=\"tire_clearance\" d=\"M118 86h64m-57-4-7 4 7 4m50-8 7 4-7 4\"/></svg>"
+  },
+  "diagram.parts_fork_clearance.marks": {
+    "*": "tire_clearance .50 .65"
+  },
+  "diagram.parts_fork_clearance.view": {
+    "en": "Fork tyre clearance",
+    "it": "Passaggio pneumatico nella forcella",
+    "fr": "Dégagement du pneu dans la fourche",
+    "de": "Reifenfreiheit in der Gabel",
+    "es": "Paso de neumático en la horquilla",
+    "pt": "Folga do pneu na forqueta"
+  },
+  "diagram.parts_fork_clearance.tire_clearance": {
+    "en": "Published maximum tyre section width between the fork blades.",
+    "it": "Larghezza massima dichiarata della sezione dello pneumatico tra i foderi della forcella.",
+    "fr": "Largeur maximale publiée de la section du pneu entre les fourreaux.",
+    "de": "Veröffentlichte maximale Reifenquerschnittsbreite zwischen den Gabelbeinen.",
+    "es": "Anchura máxima publicada de la sección del neumático entre los brazos de la horquilla.",
+    "pt": "Largura máxima publicada da secção do pneu entre os braços da forqueta."
+  },
+  "diagram.fork.view": {
+    "it": "Forcella",
+    "en": "Fork",
+    "de": "Gabel",
+    "es": "Horquilla",
+    "fr": "Fourche",
+    "pt": "Forqueta"
+  },
+  "diagram.wheels.view": {
+    "it": "Ruote",
+    "en": "Wheels",
+    "de": "Laufräder",
+    "es": "Ruedas",
+    "fr": "Roues",
+    "pt": "Rodas"
+  },
+  "diagram.rear.view": {
+    "it": "Carro posteriore",
+    "en": "Rear end",
+    "de": "Hinterbau",
+    "es": "Parte trasera",
+    "fr": "Arrière du cadre",
+    "pt": "Traseira"
+  },
+  "diagram.import_frame.view": {
+    "it": "Telaio",
+    "en": "Frame",
+    "de": "Rahmen",
+    "es": "Cuadro",
+    "fr": "Cadre",
+    "pt": "Quadro"
+  },
+  "diagram.tube_sections.view": {
+    "it": "Sezioni",
+    "en": "Sections",
+    "de": "Querschnitte",
+    "es": "Secciones",
+    "fr": "Sections",
+    "pt": "Secções"
+  },
+  "diagram.headset.view": {
+    "it": "Serie sterzo",
+    "en": "Headset",
+    "de": "Steuersatz",
+    "es": "Juego de dirección",
+    "fr": "Jeu de direction",
+    "pt": "Caixa de direção"
+  },
+  "diagram.stem.view": {
+    "it": "Attacco",
+    "en": "Stem",
+    "de": "Vorbau",
+    "es": "Potencia",
+    "fr": "Potence",
+    "pt": "Avanço"
+  },
+  "diagram.saddle.view": {
+    "it": "Sella",
+    "en": "Saddle",
+    "de": "Sattel",
+    "es": "Sillín",
+    "fr": "Selle",
+    "pt": "Selim"
+  },
+  "diagram.cranks.view": {
+    "it": "Pedivelle",
+    "en": "Cranks",
+    "de": "Kurbeln",
+    "es": "Bielas",
+    "fr": "Manivelles",
+    "pt": "Braços do pedaleiro"
+  },
+  "diagram.pedals.view": {
+    "it": "Pedali",
+    "en": "Pedals",
+    "de": "Pedale",
+    "es": "Pedales",
+    "fr": "Pédales",
+    "pt": "Pedais"
+  },
+  "diagram.chain.view": {
+    "it": "Catena o cinghia",
+    "en": "Chain or belt",
+    "de": "Kette oder Riemen",
+    "es": "Cadena o correa",
+    "fr": "Chaîne ou courroie",
+    "pt": "Corrente ou correia"
+  },
+  "diagram.chainrings.view": {
+    "it": "Corone e pignoni",
+    "en": "Chainrings and cogs",
+    "de": "Kettenblätter und Ritzel",
+    "es": "Platos y piñones",
+    "fr": "Plateaux et pignons",
+    "pt": "Pratos e carretos"
+  },
+  "diagram.chainrings-cassette.view": {
+    "it": "Corone e pignoni",
+    "en": "Chainrings and cogs",
+    "de": "Kettenblätter und Ritzel",
+    "es": "Platos y piñones",
+    "fr": "Plateaux et pignons",
+    "pt": "Pratos e carretos"
+  },
+  "diagram.handlebar-flat.view": {
+    "it": "Manubrio piatto",
+    "en": "Flat handlebar",
+    "de": "Flachlenker",
+    "es": "Manillar plano",
+    "fr": "Cintre plat",
+    "pt": "Guiador plano"
+  },
+  "diagram.handlebar-drop.view": {
+    "it": "Manubrio da corsa",
+    "en": "Drop handlebar",
+    "de": "Rennlenker",
+    "es": "Manillar de carretera",
+    "fr": "Cintre de route",
+    "pt": "Guiador de estrada"
+  },
+  "diagram.seatpost-rigid.view": {
+    "it": "Reggisella",
+    "en": "Seatpost",
+    "de": "Sattelstütze",
+    "es": "Tija de sillín",
+    "fr": "Tige de selle",
+    "pt": "Espigão de selim"
+  },
+  "diagram.seatpost-dropper.view": {
+    "it": "Reggisella",
+    "en": "Seatpost",
+    "de": "Sattelstütze",
+    "es": "Tija de sillín",
+    "fr": "Tige de selle",
+    "pt": "Espigão de selim"
+  },
+  "diagram.motor-none.view": {
+    "it": "Motore e batteria",
+    "en": "Motor and battery",
+    "de": "Motor und Akku",
+    "es": "Motor y batería",
+    "fr": "Moteur et batterie",
+    "pt": "Motor e bateria"
+  },
+  "diagram.derailleur_front.view": {
+    "de": "Vorne",
+    "en": "Front",
+    "es": "Delantera",
+    "fr": "Avant",
+    "it": "Anteriore",
+    "pt": "Dianteira"
+  },
+  "diagram.derailleur_rear.view": {
+    "de": "Hinten",
+    "en": "Rear",
+    "es": "Trasera",
+    "fr": "Arrière",
+    "it": "Posteriore",
+    "pt": "Traseira"
+  },
+  "diagram.cable_guide.view": {
+    "it": "Passaggio cavi",
+    "en": "Cable routing",
+    "de": "Zugführung",
+    "es": "Guiado de cables",
+    "fr": "Passage des câbles",
+    "pt": "Passagem de cabos"
+  },
+  "parts.review.spacerStack": {
+    "it": "Altezza dei distanziali",
+    "en": "Spacer stack height",
+    "de": "Höhe der Distanzringe",
+    "es": "Altura de los espaciadores",
+    "fr": "Hauteur des entretoises",
+    "pt": "Altura dos espaçadores"
+  },
+  "parts.review.assemblyVersion": {
+    "it": "Versione del formato di assieme",
+    "en": "Assembly format version",
+    "de": "Version des Baugruppenformats",
+    "es": "Versión del formato de conjunto",
+    "fr": "Version du format d’assemblage",
+    "pt": "Versão do formato do conjunto"
+  },
+  "parts.review.assumedTire": {
+    "it": "Pneumatico generico ipotizzato",
+    "en": "Generic assumed tyre",
+    "de": "Angenommener Standardreifen",
+    "es": "Neumático genérico supuesto",
+    "fr": "Pneu générique supposé",
+    "pt": "Pneu genérico presumido"
+  },
+  "parts.review.assumedWheels": {
+    "it": "Il telaio diventa un assieme con ruote generiche ipotizzate.",
+    "en": "The frame becomes an assembly with assumed generic wheels.",
+    "de": "Aus dem Rahmen wird eine Baugruppe mit angenommenen Standardlaufrädern.",
+    "es": "El cuadro pasa a ser un conjunto con ruedas genéricas supuestas.",
+    "fr": "Le cadre devient un assemblage avec des roues génériques supposées.",
+    "pt": "O quadro passa a ser um conjunto com rodas genéricas presumidas."
+  },
+  "parts.review.assumedFrontEnd": {
+    "it": "Sono state aggiunte quote generiche ipotizzate per l’avantreno.",
+    "en": "Generic assumed dimensions were added for the front end.",
+    "de": "Für den Vorderbau wurden angenommene Standardmaße hinzugefügt.",
+    "es": "Se han añadido cotas genéricas supuestas para el tren delantero.",
+    "fr": "Des cotes génériques supposées ont été ajoutées pour le train avant.",
+    "pt": "Foram adicionadas cotas genéricas presumidas para o conjunto dianteiro."
+  },
+  "parts.review.frontHubFit": {
+    "it": "La verifica del mozzo anteriore controlla solo la battuta: il diametro del perno della forcella è sconosciuto.",
+    "en": "The front hub fit check covers only over-locknut spacing because the fork axle diameter is unknown.",
+    "de": "Die Prüfung der Vorderradnabe erfasst nur die Einbaubreite, da der Gabelachsdurchmesser unbekannt ist.",
+    "es": "La comprobación del buje delantero solo cubre la distancia entre contratuercas porque se desconoce el diámetro del eje de la horquilla.",
+    "fr": "Le contrôle du moyeu avant porte uniquement sur l’entraxe, car le diamètre de l’axe de fourche est inconnu.",
+    "pt": "A verificação do cubo dianteiro abrange apenas a distância entre contraporcas porque o diâmetro do eixo da forqueta é desconhecido."
+  },
+  "parts.review.genericFork": {
+    "it": "Forcella generica",
+    "en": "Generic fork",
+    "de": "Standardgabel",
+    "es": "Horquilla genérica",
+    "fr": "Fourche générique",
+    "pt": "Forqueta genérica"
+  }
+}

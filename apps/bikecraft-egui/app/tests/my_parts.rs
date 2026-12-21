@@ -818,8 +818,18 @@ fn a_typed_trim_survives_the_next_choice() {
     choose(&mut a, "mine.pick", &format!("{}|ready", bikecraft_core::parts::part_id(&part).unwrap()));
     act(&mut a, "mine.open");
     choose(&mut a, "mine.slot", "down_tube");
+    let cut = |a: &BikeCraftApp| {
+        assert_eq!(field(a, "mine.trim").letter, Some('K'));
+        let Kind::Diagram { svg, marks, .. } = field(a, "mine.trim_diagram").kind else { panic!("missing stock diagram") };
+        assert_eq!(marks[0].0, 'K');
+        (svg, marks[0].1[0])
+    };
+    let (forward_svg, forward_mark) = cut(&a);
+    assert!(!forward_svg.contains("scale(-1 1)") && forward_mark < 0.5);
     typ(&mut a, "mine.trim", "12,5");
     choose(&mut a, "mine.reverse", "true");
+    let (reverse_svg, reverse_mark) = cut(&a);
+    assert!(reverse_svg.contains("translate(400 0) scale(-1 1)") && reverse_mark > 0.5);
     assert_eq!(field(&a, "mine.trim").value, "12,5");
     act(&mut a, "mine.review");
     let trim = table(&a, "mine.changes").into_iter().find(|r| r[0] == t("mine.trim")).unwrap();
@@ -2029,4 +2039,46 @@ fn a_failed_load_keeps_try_again_while_the_start_waits() {
     deferred::freeze(&c, &mut form);
     assert!(form.field("parts.retry").unwrap().enabled);
     assert!(!form.field("view").unwrap().enabled);
+}
+
+#[test]
+fn hidden_measured_draft_obeys_cancel_discard_and_apply() {
+    let draft = fixture("tube-datasheet.bcpart.json");
+    for answer in [None, Some(false), Some(true)] {
+        let mut a = app();
+        let initial = stored(std::slice::from_ref(&draft));
+        a.store.set(KEY, &initial).unwrap();
+        open_mine(&mut a);
+        choose(&mut a, "mine.pick", &format!("{}|{}", id(&draft), draft["status"].as_str().unwrap()));
+        act(&mut a, "mine.open");
+        typ(&mut a, "rec.maker", "Edited manufacturer");
+        let project_step = a.doc().history.current();
+        a.open_command("parts_library");
+        assert_eq!(field(&a, "view").value, "shapes");
+        assert!(a.panel_holds());
+        if answer == Some(true) {
+            a.open_command("fork");
+        } else {
+            a.dismiss_panel();
+        }
+        assert!(a.pending_cmd.is_some());
+        a.answer_pending(answer);
+        match answer {
+            None => {
+                assert_eq!(field(&a, "view").value, "shapes");
+                choose(&mut a, "view", "mine");
+                assert_eq!(field(&a, "rec.maker").value, "Edited manufacturer");
+                assert_eq!(a.store.get(KEY).unwrap().as_deref(), Some(initial.as_str()));
+            }
+            Some(false) => {
+                assert!(a.panel().is_none());
+                assert_eq!(a.store.get(KEY).unwrap().as_deref(), Some(initial.as_str()));
+            }
+            Some(true) => {
+                assert_eq!(a.panel().unwrap().cmd, "fork");
+                assert_eq!(only(&a, "draft")["record"]["maker"], "Edited manufacturer");
+            }
+        }
+        assert_eq!(a.doc().history.current(), project_step);
+    }
 }

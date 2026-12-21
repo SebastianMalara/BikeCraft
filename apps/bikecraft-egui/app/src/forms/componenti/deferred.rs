@@ -96,6 +96,34 @@ pub fn build(c: &Ctx, form: &mut Form) {
 }
 
 #[inline(never)]
+pub(super) fn shapes(c: &Ctx, form: &mut Form) {
+    form.read_only = true;
+    if ready(c.app) {
+        super::lazy_parts_shapes::library(c, form);
+    } else {
+        waiting(c, form);
+    }
+}
+
+#[inline(never)]
+pub(super) fn shapes_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if ready(app) {
+        super::lazy_parts_shapes::library_action(app, key)
+    } else {
+        Ok(None)
+    }
+}
+
+#[inline(never)]
+pub(super) fn catalog_details(c: &Ctx, form: &mut Form, snapshot: &Value) {
+    if ready(c.app) {
+        super::lazy_parts_shapes::catalog_details(c, form, snapshot);
+    } else {
+        waiting(c, form);
+    }
+}
+
+#[inline(never)]
 pub fn instant_choice(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     if ready(app) {
         return my_parts::instant_choice(app, key, value);
@@ -219,6 +247,9 @@ pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
     let asking = app.panel().map(|p| p.cmd);
     app.open_command("from_catalog");
     let here = ready(app);
+    if app.panel().is_some_and(|p| p.cmd == "from_catalog") {
+        app.form_select("view", "mine".into());
+    }
     let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else {
         // The panel asks about its typed values first: they stay, and Apply
         // or Discard goes on with Add your own.
@@ -270,7 +301,9 @@ fn editing(p: &ParamPanel) -> Option<Value> {
 
 /// Whether the open My parts editor holds unsaved work.
 pub fn dirty(app: &BikeCraftApp) -> bool {
-    app.panel().and_then(editing).is_some_and(|edit| edit["dirty"] == true || app.panel_pending())
+    app.panel().and_then(editing).is_some_and(|edit| {
+        edit["dirty"] == true || app.panel().is_some_and(|p| p.sel.get("view").is_some_and(|v| v == "mine")) && app.panel_pending()
+    })
 }
 
 /// Whether panel `p`, in any tab, holds My parts work that closing its tab
@@ -278,7 +311,8 @@ pub fn dirty(app: &BikeCraftApp) -> bool {
 /// typed ones included.
 pub fn unsaved(p: &ParamPanel) -> bool {
     let typed = p.draft.iter().zip(&p.draft_base).any(|(d, base)| d.trim() != base.trim());
-    p.sel.contains_key(PENDING) || editing(p).is_some_and(|edit| edit["dirty"] == true || typed)
+    p.sel.contains_key(PENDING)
+        || editing(p).is_some_and(|edit| edit["dirty"] == true || p.sel.get("view").is_some_and(|v| v == "mine") && typed)
 }
 
 /// The panel selector of an action asked for before My parts was here, or
@@ -478,9 +512,13 @@ pub(crate) fn slide_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         return action(app, key);
     }
     if key == "slide.pick" {
+        let asking = app.panel().map(|p| p.cmd);
         app.open_command("from_catalog");
         if app.panel().is_some_and(|p| p.cmd == "from_catalog") {
+            app.form_select("view", "catalog".into());
             app.form_select("slot", "rear_dropout".into());
+        } else if let Some(cmd) = asking.filter(|_| app.pending_cmd == Some("from_catalog")) {
+            app.pending_action = Some((cmd, key.into()));
         }
         return Ok(None);
     }
