@@ -265,9 +265,10 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
-fn waiting(ui: &mut Ui, lang: Lang, status: Status) {
+fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
     let t = theme::tokens(ui.ctx());
     let failed = status == Status::Failed;
+    let mut retry = None;
     egui::Frame::new()
         .fill(t.drawing.bg)
         .stroke(egui::Stroke::new(1.0, t.border))
@@ -284,12 +285,17 @@ fn waiting(ui: &mut Ui, lang: Lang, status: Status) {
                     n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
                     n.set_live_atomic();
                 });
-                if failed && widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true).clicked() {
-                    deferred::retry_module();
-                    ui.ctx().request_repaint();
+                if failed {
+                    let response = widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true);
+                    if response.clicked() {
+                        deferred::retry_module();
+                        ui.ctx().request_repaint();
+                    }
+                    retry = Some(response);
                 }
             });
         });
+    retry
 }
 
 /// The strip's button: full width, bordered, with a chevron that points down while it is
@@ -365,6 +371,111 @@ fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
     }
     waiting(ui, lang, status);
     Some(status)
+}
+
+pub(crate) fn colour_well_id(key: &str) -> Id {
+    Id::NULL.with(("color-sc2-well", key))
+}
+
+pub(crate) fn colour_active_id(opened: u64) -> Id {
+    Id::NULL.with(("color-sc2-active", opened))
+}
+
+/// Announce the picker's loading or failure state through the persistent screen-reader
+/// regions, and clear them when the picker leaves that state, so no stale message stays
+/// exposed (post-check MUST 04). `region` is 1 for the polite status region, 2 for the
+/// assertive alert region, 0 to clear whichever of the two this popup last used.
+fn set_wait_announcement(app: &mut BikeCraftApp, ui: &Ui, opened: u64, region: u8, message: &str) {
+    let id = Id::NULL.with(("color-sc2-wait-region", opened));
+    let last = ui.data(|d| d.get_temp::<u8>(id)).unwrap_or(0);
+    if region == last {
+        return;
+    }
+    if last == 1 {
+        app.announcements.status("");
+    } else if last == 2 {
+        app.announcements.alert("");
+    }
+    match region {
+        1 => app.announcements.status(message),
+        2 => app.announcements.alert(message),
+        _ => {}
+    }
+    ui.data_mut(|d| d.insert_temp(id, region));
+}
+
+/// The only entry to the deferred colour controls. Merely opening Colori does not fetch.
+#[inline(never)]
+pub(crate) fn colour_popup(app: &mut BikeCraftApp, ui: &mut Ui, form: &Form, draft: &mut [String], opened: u64) {
+    let active_id = colour_active_id(opened);
+    let status_id = Id::NULL.with(("color-sc2-wait-status", opened));
+    let Some(key) = ui.data(|d| d.get_temp::<String>(active_id)) else {
+        set_wait_announcement(app, ui, opened, 0, "");
+        ui.data_mut(|d| d.remove_temp::<u8>(status_id));
+        return;
+    };
+    let well_id = colour_well_id(&key);
+    let focus_id = well_id.with("focus");
+    let status = deferred::status_for(app.lang());
+    let mut close = false;
+    if status == Status::Ready {
+        set_wait_announcement(app, ui, opened, 0, "");
+        ui.data_mut(|d| d.remove_temp::<u8>(status_id));
+        close = panel_diagram::color_sc2::popup(app, ui, form, draft, opened, &key, focus_id);
+    } else {
+        // Loading and failure stay modal: the backdrop blocks the panel footer and the
+        // canvas until the picker is ready, Escape or an outside tap closes only this
+        // popup and returns focus to the well, and the centred note keeps Retry inside
+        // the viewport (post-check MUSTs 03-04).
+        let failed = status == Status::Failed;
+        let message = app.lang().t(if failed { "diagram.failed" } else { "diagram.loading" }).to_owned();
+        set_wait_announcement(app, ui, opened, if failed { 2 } else { 1 }, &message);
+        // A renewed failure must refocus Retry even after the first one consumed the
+        // one-shot flag, including when a retry fails again within a frame or two:
+        // track the wait state across frames (post-check MUST 04).
+        let last_status = ui.data(|d| d.get_temp::<u8>(status_id)).unwrap_or(0);
+        let wait_id = Id::NULL.with(("color-sc2-wait", opened));
+        let response = egui::Modal::new(wait_id).backdrop_color(app.tokens.modal_scrim()).show(ui.ctx(), |ui| {
+            let retry = waiting(ui, app.lang(), status);
+            // Expose the wait state as a named modal to assistive technology: the DOM
+            // mirror then hides the background actions while it is up (MUST 03).
+            if let Some(dialog) = ui.stack().iter().find(|s| s.kind() == Some(egui::UiKind::Modal)) {
+                ui.ctx().accesskit_node_builder(dialog.unique_id, |n| {
+                    n.set_modal();
+                    n.set_label(message.as_str());
+                });
+            }
+            let focus = ui.data(|d| d.get_temp::<bool>(focus_id)).unwrap_or(false);
+            if failed && (focus || last_status != 2) {
+                if let Some(retry) = retry {
+                    retry.request_focus();
+                    ui.data_mut(|d| d.insert_temp(focus_id, false));
+                }
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(status_id, if failed { 2u8 } else { 1u8 }));
+        if response.should_close() {
+            close = true;
+        }
+    }
+    if close {
+        set_wait_announcement(app, ui, opened, 0, "");
+        ui.data_mut(|d| {
+            d.remove_temp::<String>(active_id);
+            d.remove_temp::<bool>(focus_id);
+            d.remove_temp::<u8>(status_id);
+        });
+        ui.memory_mut(|memory| memory.request_focus(well_id));
+    }
+}
+
+/// True while the colour picker is open in a loading or failure state: the panel
+/// footer and the form events must not commit or discard behind the wait modal
+/// (post-check MUST 03).
+pub(crate) fn colour_wait_active(app: &BikeCraftApp, ctx: &egui::Context, opened: u64) -> bool {
+    app.panel().is_some_and(|p| p.cmd == "colours")
+        && ctx.data(|d| d.get_temp::<String>(colour_active_id(opened))).is_some()
+        && deferred::status_for(app.lang()) != Status::Ready
 }
 
 /// The diagram `spec.id` with a letter per slot and the lit field's datum under it (the

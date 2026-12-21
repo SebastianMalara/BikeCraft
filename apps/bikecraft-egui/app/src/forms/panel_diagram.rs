@@ -15,6 +15,7 @@ pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
 pub(super) mod cockpit;
+pub(super) mod color_sc2;
 pub(super) mod fit;
 pub(super) mod frame;
 mod slider;
