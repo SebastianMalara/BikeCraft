@@ -160,7 +160,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     app.probe.doc_tabs = drawn.tabs;
     for a in actions {
         match a {
-            TabAction::Home => app.screen = Screen::Home,
+            TabAction::Home => app.request_home_tab(),
             TabAction::Select(i) => app.switch_to(i),
             TabAction::Close(i) => app.request_close(i),
             TabAction::New => app.send(Action::New),

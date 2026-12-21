@@ -1,8 +1,84 @@
 //! Stay plan selector and labels shared by the panel and canvas.
 use super::{Behaviour, Ctx, Field, Form, Kind};
 use crate::{app::BikeCraftApp, i18n::Lang, settings::Units};
+use bikecraft_host::history::History;
 use bikecraft_presentation::stay_plane::Plan;
 use serde_json::Value;
+
+/// Geometry identity of the row inserted by the latest actual stay edit.
+#[derive(Clone, Debug)]
+pub(crate) struct BendKey {
+    pub family: &'static str,
+    pub side: &'static str,
+    pub index: usize,
+    pub fraction: f64,
+}
+
+/// A stay preview and its last-applied baseline. This is deliberately separate
+/// from the legacy `session_revert` history-revert path.
+#[derive(Clone, Debug)]
+pub(crate) struct StaySession {
+    pub baseline_doc: Value,
+    pub original_history: History,
+    pub saved_revision: Option<String>,
+    pub details: Vec<String>,
+    pub new_bend: Option<BendKey>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EditKind {
+    Add,
+    Remove,
+    Change,
+    Other,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct EditContext {
+    pub before_doc: Value,
+    pub before_scene: Value,
+    pub family: &'static str,
+    pub side: &'static str,
+}
+
+pub(crate) fn session_pending(app: &BikeCraftApp) -> bool {
+    let Some(panel) = app.panel().filter(|p| family(p.cmd).is_some()) else { return false };
+    app.panel_pending() || panel.stay_session.as_ref().is_some_and(|session| app.doc().document != session.baseline_doc)
+}
+
+pub(crate) fn end_session(app: &mut BikeCraftApp) {
+    if app.panel().is_some_and(|p| family(p.cmd).is_some()) {
+        if let Some(panel) = app.panel_mut() {
+            panel.stay_session = None;
+            panel.session = None;
+            panel.session_revert = None;
+        }
+    }
+}
+
+pub(crate) fn saved(app: &mut BikeCraftApp, revision: String) {
+    if let Some(session) = app.panel_mut().and_then(|p| p.stay_session.as_mut()) {
+        session.saved_revision = Some(revision);
+    }
+}
+
+/// Restore only the displayed document. History, including redo and the latest
+/// saved marker, is already the original or last-applied state and is untouched.
+pub(crate) fn discard(app: &mut BikeCraftApp) -> bool {
+    if app.panel().is_none_or(|panel| family(panel.cmd).is_none()) {
+        return false;
+    }
+    app.cancel_drag();
+    let baseline = app.panel().and_then(|p| p.stay_session.as_ref().map(|s| s.baseline_doc.clone()));
+    let changed = baseline.is_some();
+    if let Some(document) = baseline {
+        app.doc_mut().document = document;
+        app.redraw();
+    }
+    end_session(app);
+    app.reset_draft();
+    changed
+}
 
 pub(super) fn view(c: &Ctx, f: &mut Form) {
     let choice = c.sel("diagram_view", "side");
@@ -66,7 +142,7 @@ pub(crate) fn clearance_labels(
 ) -> impl Iterator<Item = (String, bool)> + '_ {
     [false, true].into_iter().take(1 + usize::from(chain)).map(move |ring| {
         let bounds = projection.gaps.iter().find(|g| g.drive == drive && g.ring == ring).map(|g| [g.lower, g.upper]);
-        clearance_label(lang, units, ring, bounds, projection.ring.is_some(), projection.nominal_tyre)
+        clearance_label(lang, units, ring, bounds, projection.ring.is_some(), projection.nominal_tyre, true)
     })
 }
 
@@ -80,26 +156,51 @@ pub(crate) fn clearances(lang: Lang, units: Units, scene: &Value, role: &str) ->
         .take(1 + usize::from(chain))
         .map(|ring| {
             let bounds = bikecraft_presentation::stay_plane::clearance(scene, role, ring);
-            clearance_label(lang, units, ring, bounds, have_ring, false).0
+            clearance_label(lang, units, ring, bounds, have_ring, false, false).0
         })
         .collect()
 }
 
-fn clearance_label(lang: Lang, units: Units, ring: bool, bounds: Option<[f64; 2]>, have_ring: bool, nominal_tyre: bool) -> (String, bool) {
-    let label = lang.t(if ring {
+fn clearance_label(
+    lang: Lang,
+    units: Units,
+    ring: bool,
+    bounds: Option<[f64; 2]>,
+    have_ring: bool,
+    nominal_tyre: bool,
+    canvas: bool,
+) -> (String, bool) {
+    let label = lang.t(if canvas {
+        if ring {
+            "plan.sc2.ring"
+        } else if nominal_tyre {
+            "plan.sc2.nominalTyre"
+        } else {
+            "plan.sc2.fittedTyre"
+        }
+    } else if ring {
         "plan.ring"
     } else if nominal_tyre {
         "plan.nominalTyre"
     } else {
         "rear.target.tyre"
     });
+    let badge = if ring { "I" } else { "H" };
     let Some([low, high]) = bounds else {
-        let reason = lang.t(if ring && !have_ring { "plan.noRing" } else { "plan.na" });
-        return (format!("{label} · {reason}"), false);
+        let reason = lang.t(if ring && !have_ring {
+            "plan.noRing"
+        } else if canvas {
+            "plan.sc2.unavailable"
+        } else {
+            "plan.na"
+        });
+        return (if canvas { format!("{badge} · {label}: {reason}") } else { format!("{label} · {reason}") }, false);
     };
-    let precision = if units == Units::Inches { 3 } else { 2 };
-    let number = |mm| format!("{:.*}", precision, units.show(mm));
-    let distance = if high - low > 0.05 { format!("{}…{}", number(low), number(high)) } else { number(low) };
+    let precision = if units == Units::Inches { 3 } else { 1 };
+    let number = |mm| lang.number(units.show(mm), precision);
+    let low_text = number(low);
+    let high_text = number(high);
+    let distance = if low_text != high_text { format!("{low_text}…{high_text}") } else { low_text };
     let status = if low < 0.0 {
         lang.t("plan.interference")
     } else if low < if ring { 2.0 } else { 4.0 } {
@@ -107,10 +208,51 @@ fn clearance_label(lang: Lang, units: Units, ring: bool, bounds: Option<[f64; 2]
     } else {
         ""
     };
-    let value = format!("{label} {distance} {}", units.suffix());
+    let value = if canvas {
+        format!("{badge} · {label}: {distance} {}", units.suffix())
+    } else {
+        format!("{label} {distance} {}", units.suffix())
+    };
     if status.is_empty() {
         (value, false)
     } else {
         (format!("⚠ {value} · {status}"), true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearance_text_is_exact_localized_and_startup_safe() {
+        let (italian, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, true, true);
+        assert!(!warn);
+        assert_eq!(italian, "H · Luce pneumatico posteriore (nominale): 22,2…23,2 mm");
+        let (fitted, _) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, false, true);
+        assert_eq!(fitted, "H · Luce pneumatico posteriore (effettivo): 22,2…23,2 mm");
+        let (ring, _) = clearance_label(Lang::It, Units::Millimetres, true, None, false, false, true);
+        assert_eq!(ring, "I · Luce corona: Nessuna corona selezionata");
+        let (interference, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([-1.0, 2.0]), false, true, true);
+        assert!(warn && interference.contains("Interferenza"));
+
+        let expected = [
+            (Lang::It, "Luce pneumatico posteriore (nominale)"),
+            (Lang::En, "Rear tyre clearance (nominal)"),
+            (Lang::De, "Hinterradreifen-Abstand (Nennmaß)"),
+            (Lang::Es, "Holgura del neumático trasero (nominal)"),
+            (Lang::Fr, "Garde au pneu arrière (nominal)"),
+            (Lang::Pt, "Folga do pneu traseiro (nominal)"),
+        ];
+        for (lang, wording) in expected {
+            for units in [Units::Millimetres, Units::Inches] {
+                let (canvas, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, true);
+                let (side, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, false);
+                assert!(canvas.contains(wording), "{lang:?} {units:?}: {canvas}");
+                assert!(!canvas.contains('?'), "{lang:?} {units:?}: {canvas}");
+                assert!(!side.contains('?'), "{lang:?} {units:?}: {side}");
+                assert!(!side.contains("plan.sc2"), "cold side view must use startup keys");
+            }
+        }
     }
 }

@@ -767,6 +767,9 @@ fn plan_fixture(h: &mut Harness<'static, State>) {
     run(h, "chainstays");
     let a = app(h);
     a.form_action("add_bend");
+    assert!(a.apply_panel(), "commit the fixture bend before isolated drag tests");
+    a.close_panel();
+    a.open_command("chainstays");
     a.form_select("diagram_view", "plan".into());
     settle(h);
     assert_eq!(app(h).probe.handles.len(), 1);
@@ -833,6 +836,7 @@ fn chainstay_plan_drag_snaps_rejects_and_cancels_then_commits_one_step() {
     plan_motion(&mut h, candidate, false);
     plan_press(&mut h, candidate, false);
     settle(&mut h);
+    assert!(app(&mut h).apply_panel(), "Apply commits the drag preview");
     let a = app(&mut h);
     assert_eq!(bend(a)["offset_y_mm"], start - 2.5);
     assert_eq!(a.doc().history.steps().len(), history + 1);
@@ -957,12 +961,13 @@ fn chainstay_plan_handle_nudges_with_the_keyboard() {
     assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "focus stays on the bend during a fine nudge");
     assert_eq!(bend(app(&mut h))["offset_y_mm"], original - 0.4);
     press(&mut h, egui::Key::ArrowDown, Modifiers::NONE, 0.05);
-    assert_eq!(app(&mut h).doc().history.current(), start + 1);
+    assert_eq!(app(&mut h).doc().history.current(), start, "nudges are previews before Apply");
     press(&mut h, egui::Key::ArrowDown, Modifiers::NONE, 0.8);
     let a = app(&mut h);
-    assert_eq!(a.doc().history.current(), start + 2, "a pause starts a new undo step");
-    a.go_to(start + 1);
-    assert!((bend(a)["offset_y_mm"].as_f64().unwrap() - (original - 0.9)).abs() < 1e-8);
+    assert_eq!(a.doc().history.current(), start, "a pause does not create a history step");
+    assert!((bend(a)["offset_y_mm"].as_f64().unwrap() - (original - 1.4)).abs() < 1e-8);
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.current(), start + 1, "all nudges commit as one session step");
     a.go_to(start);
     assert_eq!(bend(a)["offset_y_mm"], original);
 }
@@ -1020,14 +1025,14 @@ fn plan_bend_pills_have_readable_contrast_in_both_themes() {
         settle(&mut h);
         let tokens = app(&mut h).tokens;
         for bend in ["B1", "B2"] {
-            let text = plan_text(&h, |s| s == bend).unwrap();
+            let text = plan_text(&h, |s| s == bend || s.starts_with(&format!("{bend} ·"))).unwrap();
             let text_rect = Rect::from_min_size(text.pos, text.galley.size());
             let background = h
                 .output()
                 .shapes
                 .iter()
                 .find_map(|clipped| match &clipped.shape {
-                    egui::Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.rect.width() < 50.0 => Some(rect.fill),
+                    egui::Shape::Rect(rect) if rect.rect.contains_rect(text_rect) && rect.rect.width() < 100.0 => Some(rect.fill),
                     _ => None,
                 })
                 .expect("bend label background pill");
@@ -1071,7 +1076,7 @@ fn seatstay_plan_edits_share_one_undo_step() {
     run(&mut h, "seatstays");
     app(&mut h).form_select("diagram_view", "plan".into());
     settle(&mut h);
-    assert!(plan_text(&h, |s| s.trim_start_matches("⚠ ").starts_with(Lang::En.t("plan.nominalTyre")) && s.contains(" mm")).is_some());
+    assert!(plan_text(&h, |s| s.contains(Lang::En.t("plan.sc2.nominalTyre")) && s.contains(" mm")).is_some());
     assert!(plan_text(&h, |s| s.contains(Lang::En.t("plan.noRing"))).is_none());
     let a = app(&mut h);
     a.form_instant("per_side", "true");
@@ -1095,7 +1100,7 @@ fn seatstay_plan_edits_share_one_undo_step() {
     let rear = &bikecraft_egui::engine::geometry(&a.doc().document)["rear_triangle"];
     assert_eq!(rear["stays"]["seat_left"]["bends"][0]["radius_mm"], 90.0);
     assert!(rear["stays"]["seat_drive"]["bends"].as_array().unwrap().is_empty());
-    assert_eq!(a.doc().history.current(), before + 1);
+    assert_eq!(a.doc().history.current(), before + 2, "side mode and the stay session are independent steps");
     a.go_to(before);
     assert_eq!(a.doc().document, initial);
     h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
@@ -1110,13 +1115,9 @@ fn seatstay_plan_edits_share_one_undo_step() {
 fn plan_clearances_stay_visible_at_rest_and_update_on_keyboard_edits() {
     let mut h = harness(Vec2::new(1650.0, 962.0));
     plan_fixture(&mut h);
-    let (tyre, ring) = (Lang::En.t("rear.target.tyre"), Lang::En.t("plan.ring"));
+    let (tyre, ring) = (Lang::En.t("plan.sc2.fittedTyre"), Lang::En.t("plan.sc2.ring"));
     let reading = |h: &Harness<'static, State>, label: &str| {
-        plan_text(h, |s| s.trim_start_matches("⚠ ").starts_with(label) && s.contains(" mm"))
-            .expect("visible numeric clearance")
-            .galley
-            .text()
-            .to_owned()
+        plan_text(h, |s| s.contains(label) && s.contains(" mm")).expect("visible numeric clearance").galley.text().to_owned()
     };
     let initial = [reading(&h, tyre), reading(&h, ring)];
     let at = app(&mut h).probe.handles[0].center();
@@ -1130,7 +1131,7 @@ fn plan_clearances_stay_visible_at_rest_and_update_on_keyboard_edits() {
     run(&mut nominal, "chainstays");
     app(&mut nominal).form_select("diagram_view", "plan".into());
     settle(&mut nominal);
-    assert!(reading(&nominal, Lang::En.t("plan.nominalTyre")).contains(" mm"));
+    assert!(reading(&nominal, Lang::En.t("plan.sc2.nominalTyre")).contains(" mm"));
     assert!(plan_text(&nominal, |s| s.contains(Lang::En.t("plan.noRing"))).is_some());
 }
 
@@ -1193,8 +1194,8 @@ fn plan_warns_about_zero_and_colours_only_warning_rows() {
     plan_motion(&mut h, target, false);
     let tokens = app(&mut h).tokens;
     let label = |key| Lang::En.t(key);
-    for (key, colour) in [("rear.target.tyre", tokens.drawing.frame), ("plan.ring", tokens.warning)] {
-        let line = plan_text(&h, |s| s.trim_start_matches("⚠ ").starts_with(label(key)) && s.contains(" mm")).unwrap();
+    for (key, colour) in [("plan.sc2.fittedTyre", tokens.drawing.frame), ("plan.sc2.ring", tokens.warning)] {
+        let line = plan_text(&h, |s| s.contains(label(key)) && s.contains(" mm")).unwrap();
         assert_eq!(line.galley.job.sections[0].format.color, colour);
         assert_eq!(line.galley.text().starts_with("⚠ "), colour == tokens.warning);
     }

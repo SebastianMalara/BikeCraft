@@ -1,15 +1,334 @@
 //! Project's overhead view uses the same stay projection as the drawing sheet.
-//! Online it loads on first use: only `plan_door.rs` may call in here.
+//! Online it loads on first use through the guarded `plan_door.rs` and `forms/diagram.rs` doors.
 use super::{drag_to, finish_drag, handle_size, navigate, start_drag};
 use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf};
+use crate::forms::componenti::deferred::{self, Status};
 use crate::forms::tubi::plan;
 use bikecraft_presentation::stay_plane::{self, Plan};
 use bikecraft_ui_kit::theme;
 use egui::{pos2, vec2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::sync::Arc;
 
 type CachedPlan = ((u64, u64, bool, bool), Option<Arc<CanvasPlan>>);
+
+#[inline(never)]
+fn context(app: &BikeCraftApp) -> plan::EditContext {
+    let family = app.panel().and_then(|p| plan::family(p.cmd)).expect("stay panel");
+    let side = plan::selected_side(app, family);
+    plan::EditContext { before_doc: app.doc().document.clone(), before_scene: app.doc().drawing.scene.clone(), family, side }
+}
+
+#[inline(never)]
+fn ensure_session(app: &mut BikeCraftApp) {
+    if app.panel().and_then(|p| p.stay_session.as_ref()).is_some() {
+        return;
+    }
+    let doc = app.doc();
+    let session = plan::StaySession {
+        baseline_doc: doc.document.clone(),
+        original_history: doc.history.clone(),
+        saved_revision: None,
+        details: Vec::new(),
+        new_bend: None,
+    };
+    let panel = app.panel_mut().expect("stay panel");
+    panel.session = None;
+    panel.session_revert = None;
+    panel.stay_session = Some(Box::new(session));
+}
+
+/// Capture the baseline before a canvas drag changes the displayed document.
+#[inline(never)]
+pub(crate) fn begin(app: &mut BikeCraftApp) {
+    ensure_session(app);
+}
+
+fn document_rows(document: &Value, role: &str) -> Vec<Value> {
+    crate::engine::geometry(document)["rear_triangle"]["stays"][role]["bends"].as_array().cloned().unwrap_or_default()
+}
+
+fn scene_rows(scene: &Value, role: &str) -> Vec<Value> {
+    scene["effective_geometry"]["rear_triangle"]["stays"][role]["bends"].as_array().cloned().unwrap_or_default()
+}
+
+fn number(bend: &Value, key: &str) -> f64 {
+    bend[key].as_f64().unwrap_or(0.0)
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-6
+}
+
+fn same_bend(a: &Value, b: &Value) -> bool {
+    ["fraction", "offset_y_mm", "offset_z_mm", "radius_mm"].iter().all(|key| close(number(a, key), number(b, key)))
+}
+
+fn same_without_fraction(a: &Value, b: &Value) -> bool {
+    ["offset_y_mm", "offset_z_mm", "radius_mm"].iter().all(|key| close(number(a, key), number(b, key)))
+}
+
+fn set_key(app: &mut BikeCraftApp, key: Option<plan::BendKey>) {
+    if let Some(session) = app.panel_mut().and_then(|p| p.stay_session.as_mut()) {
+        session.new_bend = key;
+    }
+}
+
+fn track_add(app: &mut BikeCraftApp, ctx: &plan::EditContext) {
+    let role = format!("{}_{}", ctx.family, ctx.side);
+    let after = document_rows(&app.doc().document, &role);
+    let mut before = document_rows(&ctx.before_doc, &role);
+    before.extend(scene_rows(&ctx.before_scene, &role));
+    if crate::engine::geometry(&ctx.before_doc)["rear_triangle"].is_null() {
+        // A cloned actual edit materializes implicit rows without adding a bend.
+        // Comparing the real Add result with this baseline distinguishes the
+        // inherited row from the inserted one, without predicting its fraction.
+        let member = format!("{}stay_{}", ctx.family, ctx.side);
+        if let Ok(materialized) = app.engine.stay_edit(&ctx.before_doc, &ctx.before_scene, &member, json!({"set_per_side": true})) {
+            before = document_rows(&materialized, &role);
+        }
+    }
+    let unmatched: Vec<usize> =
+        after.iter().enumerate().filter(|(_, bend)| !before.iter().any(|old| same_bend(old, bend))).map(|(index, _)| index).collect();
+    let key = (unmatched.len() == 1).then(|| plan::BendKey {
+        family: ctx.family,
+        side: ctx.side,
+        index: unmatched[0],
+        fraction: number(&after[unmatched[0]], "fraction"),
+    });
+    set_key(app, key);
+}
+
+fn removed_index(before: &[Value], after: &[Value]) -> Option<usize> {
+    if before.len() != after.len() + 1 {
+        return None;
+    }
+    let prefix = before.iter().zip(after).take_while(|(a, b)| same_bend(a, b)).count();
+    let suffix = before[prefix..].iter().rev().zip(after[prefix..].iter().rev()).take_while(|(a, b)| same_bend(a, b)).count();
+    (prefix + suffix == after.len()).then_some(prefix)
+}
+
+fn reconcile_key(app: &mut BikeCraftApp, mut key: plan::BendKey, before: &[Value], after: &[Value]) {
+    if after.get(key.index).is_some_and(|bend| close(number(bend, "fraction"), key.fraction)) {
+        set_key(app, Some(key));
+        return;
+    }
+    if let Some(index) = after.iter().position(|bend| close(number(bend, "fraction"), key.fraction)) {
+        key.index = index;
+        set_key(app, Some(key));
+        return;
+    }
+    if let Some(old) = before.get(key.index) {
+        let mut candidates = after.iter().enumerate().filter(|(_, bend)| same_without_fraction(old, bend));
+        if let Some((index, bend)) = candidates.next() {
+            if candidates.next().is_none() {
+                key.index = index;
+                key.fraction = number(bend, "fraction");
+                set_key(app, Some(key));
+                return;
+            }
+        }
+    }
+    set_key(app, None);
+}
+
+fn track_change(app: &mut BikeCraftApp, ctx: &plan::EditContext, kind: plan::EditKind) {
+    let Some(key) = app.panel().and_then(|p| p.stay_session.as_ref()).and_then(|s| s.new_bend.clone()) else { return };
+    let role = format!("{}_{}", key.family, key.side);
+    let before = document_rows(&ctx.before_doc, &role);
+    let after = document_rows(&app.doc().document, &role);
+    if kind == plan::EditKind::Remove {
+        if let Some(index) = removed_index(&before, &after) {
+            if index == key.index || close(number(&before[index], "fraction"), key.fraction) {
+                set_key(app, None);
+                return;
+            }
+        }
+    }
+    reconcile_key(app, key, &before, &after);
+}
+
+#[inline(never)]
+fn preview(app: &mut BikeCraftApp, next: Value, detail: String, kind: plan::EditKind, ctx: plan::EditContext) -> bool {
+    ensure_session(app);
+    let changed = app.panel().and_then(|p| p.stay_session.as_ref()).is_some_and(|session| session.baseline_doc != next);
+    app.doc_mut().document = next;
+    app.redraw();
+    if !detail.is_empty() {
+        if let Some(session) = app.panel_mut().and_then(|p| p.stay_session.as_mut()) {
+            if session.details.last() != Some(&detail) {
+                session.details.push(detail);
+            }
+        }
+    }
+    match kind {
+        plan::EditKind::Add => track_add(app, &ctx),
+        plan::EditKind::Remove | plan::EditKind::Change => track_change(app, &ctx, kind),
+        plan::EditKind::Other => {}
+    }
+    app.reset_draft();
+    if kind == plan::EditKind::Add {
+        focus_new(app);
+    }
+    changed
+}
+
+#[inline(never)]
+pub(crate) fn new_bend_index(app: &BikeCraftApp) -> Option<usize> {
+    let panel = app.panel()?;
+    let key = panel.stay_session.as_ref()?.new_bend.clone()?;
+    let family = plan::family(panel.cmd)?;
+    if plan::selected_side(app, family) != key.side {
+        return None;
+    }
+    let role = format!("{}_{}", key.family, key.side);
+    let rows = scene_rows(&app.doc().drawing.scene, &role);
+    if rows.get(key.index).is_some_and(|bend| close(number(bend, "fraction"), key.fraction)) {
+        return Some(key.index);
+    }
+    let mut matches = rows.iter().enumerate().filter(|(_, bend)| close(number(bend, "fraction"), key.fraction));
+    let (index, _) = matches.next()?;
+    matches.next().is_none().then_some(index)
+}
+
+#[inline(never)]
+pub(crate) fn new_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
+    app.panel().and_then(|p| plan::family(p.cmd))?;
+    let index = label.strip_prefix('B')?.parse::<usize>().ok()?.checked_sub(1)?;
+    if new_bend_index(app) != Some(index) || deferred::status_for(app.lang()) != Status::Ready {
+        return None;
+    }
+    Some(format!("{label} · {}", app.lang().t("plan.sc2.newBend")))
+}
+
+fn focus_new(app: &mut BikeCraftApp) {
+    let Some(index) = new_bend_index(app) else { return };
+    let key = format!("bend:{index}:offset_y_mm");
+    let Some(form) = app.form() else { return };
+    let Some(field) = form.fields.iter().position(|field| field.key == key) else { return };
+    if let Some(panel) = app.panel_mut() {
+        panel.focus = Some(field);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> bool {
+    let Some(family) = app.panel().and_then(|p| plan::family(p.cmd)) else { return false };
+    if app.panel_pending() {
+        app.panel_mut().unwrap().error = Some(app.lang().t("plan.pending").into());
+        return false;
+    }
+    let side = plan::selected_side(app, family);
+    let (edit, kind) = match key {
+        "add_bend" => (json!({"view": if family == "chain" { "top" } else { "seat_plan" }}), plan::EditKind::Add),
+        key => {
+            let Some(index) = key.strip_prefix("remove_bend:").and_then(|index| index.parse::<usize>().ok()) else { return false };
+            (json!({"remove": index}), plan::EditKind::Remove)
+        }
+    };
+    let ctx = context(app);
+    let doc = app.doc();
+    let result = app.engine.stay_edit(&doc.document, &doc.drawing.scene, &format!("{family}stay_{side}"), edit);
+    match result {
+        Ok(next) => {
+            let detail = if kind == plan::EditKind::Add {
+                app.lang().t("plan.add").to_string()
+            } else {
+                let index = key.trim_start_matches("remove_bend:").parse::<usize>().unwrap_or(0) + 1;
+                app.lang().f("rear.stay.removeBend", &[("index", &index.to_string())])
+            };
+            preview(app, next, detail, kind, ctx);
+            true
+        }
+        Err(error) => {
+            app.panel_mut().unwrap().error = Some(error);
+            false
+        }
+    }
+}
+
+fn commit_session(app: &mut BikeCraftApp, next: Value, cmd: &str, detail: &str) {
+    ensure_session(app);
+    let mut session = app.panel_mut().and_then(|p| p.stay_session.take()).expect("stay session");
+    if !detail.is_empty() && session.details.last() != Some(&detail.to_string()) {
+        session.details.push(detail.to_string());
+    }
+    let named = session.details.join(" · ");
+    let mut history = session.original_history.clone();
+    let changed = history.commit(next.clone(), cmd, &named);
+    if let Some(revision) = session.saved_revision.clone() {
+        history.set_saved(revision);
+    }
+    if !changed {
+        let doc = app.doc_mut();
+        doc.history = history;
+        doc.document = next;
+        plan::end_session(app);
+        app.redraw();
+        return;
+    }
+    session.baseline_doc = next.clone();
+    session.new_bend = None;
+    {
+        let doc = app.doc_mut();
+        doc.history = history;
+        doc.document = next;
+    }
+    app.panel_mut().unwrap().stay_session = Some(session);
+    app.redraw();
+}
+
+#[inline(never)]
+pub(crate) fn apply(app: &mut BikeCraftApp) -> bool {
+    let Some(panel) = app.panel() else { return false };
+    let (cmd, sel, draft) = (panel.cmd, panel.sel.clone(), panel.draft.clone());
+    let form = crate::forms::build(app, cmd, &sel);
+    if draft.len() != form.fields.len() {
+        app.reset_draft();
+        return true;
+    }
+    let pending = plan::session_pending(app);
+    match crate::forms::apply(app, cmd, &form, &draft, &sel) {
+        Ok(applied) => {
+            let next = applied.as_ref().map(|applied| applied.0.clone()).unwrap_or_else(|| app.doc().document.clone());
+            let detail = applied.as_ref().map(|applied| applied.1.clone()).unwrap_or_default();
+            if !pending && applied.is_none() {
+                app.reset_draft();
+                return true;
+            }
+            commit_session(app, next, cmd, &detail);
+            app.reset_draft();
+            true
+        }
+        Err(error) => {
+            app.panel_mut().unwrap().error = Some(error);
+            false
+        }
+    }
+}
+
+#[inline(never)]
+pub(crate) fn preview_numeric(app: &mut BikeCraftApp) -> bool {
+    let Some(panel) = app.panel() else { return false };
+    let (cmd, sel, draft) = (panel.cmd, panel.sel.clone(), panel.draft.clone());
+    let form = crate::forms::build(app, cmd, &sel);
+    if draft.len() != form.fields.len() {
+        app.reset_draft();
+        return true;
+    }
+    let ctx = context(app);
+    match crate::forms::apply(app, cmd, &form, &draft, &sel) {
+        Ok(Some((next, detail))) => {
+            preview(app, next, detail, plan::EditKind::Change, ctx);
+            true
+        }
+        Ok(None) => true,
+        Err(error) => {
+            app.panel_mut().unwrap().error = Some(error);
+            false
+        }
+    }
+}
 
 struct CanvasPlan {
     projection: Plan,
@@ -121,7 +440,42 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         // Leave room for the narrow canvas's wrapped clearance and side labels.
         fit_area.min.y += 85.0_f32.min(fit_area.height() * 0.3);
     }
+    let narrow = free.width() < 480.0;
+    // Keep the projection above the view bar / status strip: the covered rects that
+    // intrude into the lower half of the canvas (the Fit View control on a phone).
+    let safe_bottom = covered
+        .iter()
+        .filter(|r| r.intersects(free) && r.min.y > free.center().y)
+        .map(|r| r.min.y)
+        .fold(free.bottom(), f32::min);
+    if narrow {
+        fit_area.max.y = fit_area.max.y.min(safe_bottom - 4.0);
+    }
+    let mut banners_bottom = free.top();
+    if narrow {
+        // Narrow canvas: the wrapped clearance/warning banners stack tall and would reach
+        // into the fitted projection, letting the H/I and bend badges overdraw the text.
+        // Measure the stack and fit the projection below it (every stay family), but keep
+        // a minimum height so a tall stack (expanded sheet) cannot push it under the strip.
+        let reserve = banner_stack_height(app, ui, free, title, side, family, projection);
+        banners_bottom = free.top() + reserve;
+        let want = fit_area.min.y.max(banners_bottom + 6.0);
+        let cap = (fit_area.max.y - 76.0).max(fit_area.min.y);
+        fit_area.min.y = want.min(cap);
+    }
+    // Re-fit the projection when the canvas area moves: on a phone the schematic sheet
+    // opening or closing takes the top of the canvas, and a stale fit would leave the
+    // projection hidden under it. Small moves are ignored so a pan, a zoom and minor
+    // panel changes are kept.
+    let fit_key = Id::NULL.with(("stay-fit", app.doc().id, family, side));
+    let area_moved = ui
+        .data(|d| d.get_temp::<Rect>(fit_key))
+        .is_some_and(|prev| (prev.min - fit_area.min).length() > 24.0 || (prev.max - fit_area.max).length() > 24.0);
+    if area_moved {
+        app.doc_mut().plan_view = None;
+    }
     let xf = *app.doc_mut().plan_view.get_or_insert_with(|| ViewXf::fit(content, fit_area.shrink2(vec2(12.0, 28.0)), work));
+    ui.data_mut(|d| d.insert_temp(fit_key, fit_area));
     let to_screen = |[x, y]: [f32; 2]| work.center() + vec2((x - xf.center[0]) * xf.scale, (y - xf.center[1]) * xf.scale);
     ui.painter().rect_filled(work, 0.0, app.tokens.drawing.bg);
     if let Some(image) = &plan.image {
@@ -144,8 +498,20 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
     let text = format!("{} · {}", side_label(side), lang.t(mode));
     banner_y = banner(&painter, free, banner_y.max(top_side.bottom()), &text, ink, bg).bottom() + 4.0;
-    for (text, warn) in plan::clearance_labels(lang, unit, projection, side == "drive", chain) {
-        banner_y = banner(&painter, free, banner_y, &text, if warn { warning } else { ink }, bg).bottom() + 2.0;
+    let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, side == "drive", chain).collect();
+    for (index, (text, warn)) in clearance_rows.iter().enumerate() {
+        let rect = banner(&painter, free, banner_y, text, if *warn { warning } else { ink }, bg);
+        let response = ui.interact(rect, ui.unique_id().with(("stay-clearance", index)), Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+        banner_y = rect.bottom() + 2.0;
+    }
+    let mut placed: Vec<Rect> = Vec::new();
+    let mut layout = BadgeLayout { free, active: narrow, floor_y: if narrow { banners_bottom + 2.0 } else { free.top() }, obstacles: covered, placed: &mut placed };
+    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
+        let index = usize::from(gap.ring);
+        let Some((text, warn)) = clearance_rows.get(index) else { continue };
+        let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
+        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
     }
 
     let scene = &app.doc().drawing.scene;
@@ -183,8 +549,11 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
             notices.push(format!("B{} · {warning}", index + 1));
         }
     }
-    for text in notices {
-        banner_y = warning_banner(app, &painter, free, banner_y, &text).bottom() + 4.0;
+    for (index, text) in notices.into_iter().enumerate() {
+        let rect = warning_banner(app, &painter, free, banner_y, &text);
+        let response = ui.interact(rect, ui.unique_id().with(("stay-warning", index)), Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+        banner_y = rect.bottom() + 4.0;
     }
 
     if touch_navigation {
@@ -228,7 +597,8 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
         painter.circle(at, 6.0, bg, Stroke::new(if highlighted { 2.0 } else { 1.5 }, accent));
         painter.line_segment([at - vec2(0.0, 3.0), at + vec2(0.0, 3.0)], Stroke::new(1.0, accent));
-        bend_label(&painter, free, at, index + 1, ink, bg);
+        let label = new_heading(app, &format!("B{}", index + 1)).unwrap_or_else(|| format!("B{}", index + 1));
+        bend_label(&painter, at, &label, ink, bg, &mut layout);
 
         if dragging {
             let live = app.doc().drawing.scene["effective_geometry"]["rear_triangle"]["stays"][&role]["bends"][index]["offset_y_mm"]
@@ -251,6 +621,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         if !drag_active && resp.drag_started_by(PointerButton::Primary) {
             if let Some(origin) = ui.input(|i| i.pointer.press_origin()) {
                 let target = DragTarget::PlanBend { id, scale: xf.scale, ghost: projection.centerline.clone() };
+                begin(app);
                 start_drag(app, target, origin, offset, *vertex);
                 drag_to(app, ui.ctx(), pos.unwrap_or(origin), xf.scale);
                 ui.ctx().request_repaint();
@@ -268,9 +639,8 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
                             .data(|d| d.get_temp::<NudgeGroup>(nudge_group_id()))
                             .filter(|group| group.widget == resp.id && group.generation == app.generation && time - group.time <= 0.65);
                         let start = group.map_or(offset, |group| group.start);
-                        let previous = app.doc().history.current();
                         let changed = record_bend(app, next, &id, start, group.is_some());
-                        if changed && app.doc().history.current() >= previous && app.doc().history.can_undo() {
+                        if changed {
                             ui.data_mut(|d| {
                                 d.insert_temp(nudge_group_id(), NudgeGroup { widget: resp.id, generation: app.generation, time, start })
                             });
@@ -329,7 +699,7 @@ pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f6
     record_bend(app, document, id, from, false);
 }
 
-fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, replace: bool) -> bool {
+fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, _replace: bool) -> bool {
     let (member, index) = id.trim_start_matches("bend:").split_once(':').expect("stay bend ID");
     let (family, side) = member.split_once("stay_").expect("stay member ID");
     let index: usize = index.parse().expect("bend index");
@@ -339,21 +709,18 @@ fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, rep
     } else {
         lang.t("plan.linked")
     };
-    if family == "seat" {
-        let detail = format!("{side_label} B{} · {}", index + 1, lang.t("plan.lateral"));
-        return app.commit_form_session(document, "seatstays", &detail);
-    }
-
     let next = crate::engine::geometry(&document)["rear_triangle"]["stays"][format!("{family}_{side}")]["bends"][index]["offset_y_mm"]
         .as_f64()
         .unwrap_or(from);
     let units = app.settings.units;
-    app.record_step(
-        document,
-        "node",
-        &format!("{side_label} B{} · {} → {}", index + 1, length(lang, units, from), length(lang, units, next)),
-        replace,
-    )
+    let detail = format!("{side_label} B{} · {} → {}", index + 1, length(lang, units, from), length(lang, units, next));
+    let ctx = plan::EditContext {
+        before_doc: app.doc().document.clone(),
+        before_scene: app.doc().drawing.scene.clone(),
+        family: if family == "chain" { "chain" } else { "seat" },
+        side: if side == "left" { "left" } else { "drive" },
+    };
+    preview(app, document, detail, plan::EditKind::Other, ctx)
 }
 
 fn limit(lang: crate::i18n::Lang, error: &str) -> String {
@@ -398,17 +765,140 @@ fn hud(app: &BikeCraftApp, painter: &Painter, free: Rect, pointer: Pos2, offset:
     painter.galley(at + vec2(8.0, 6.0), galley, ink);
 }
 
-fn bend_label(painter: &Painter, free: Rect, at: Pos2, number: usize, ink: Color32, bg: Color32) {
+/// Height of the stacked title/mode/clearance/warning banners on a narrow canvas, so the
+/// projection can be fitted below them instead of letting the badges overdraw the text.
+/// Mirrors the banner texts `show` draws; kept generous so the reserve never under-fits.
+fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, side: &str, family: &str, projection: &Plan) -> f32 {
+    let chain = family == "chain";
+    let lang = app.lang();
+    let unit = app.settings.units;
+    let painter = ui.painter();
+    let font = theme::font_semibold(banner_font(free));
+    let max_w = banner_wrap(free);
+    let side_label = |s: &str| lang.t(if s == "drive" { "plan.driveR" } else { "plan.leftL" });
+    let mut texts: Vec<String> = vec![title.to_owned()];
+    let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
+    texts.push(format!("{} · {}", side_label(side), lang.t(mode)));
+    for (text, _) in plan::clearance_labels(lang, unit, projection, side == "drive", chain) {
+        texts.push(text);
+    }
+    let scene = &app.doc().drawing.scene;
+    let role = format!("{family}_{side}");
+    let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
+    let bends = config["bends"].as_array().cloned().unwrap_or_default();
+    let active = app.plan_bend_dragging();
+    let pending = !active && app.panel_pending();
+    let notice = if plan::locked(scene) {
+        Some(lang.t("plan.locked").to_owned())
+    } else if let Some(code) = config["catalog_tube"]["code"].as_str() {
+        Some(lang.f("plan.catalogue", &[("code", code)]))
+    } else if bends.is_empty() {
+        Some(lang.t("plan.straight").to_owned())
+    } else if pending {
+        Some(lang.t("plan.pending").to_owned())
+    } else {
+        None
+    };
+    if let Some(n) = notice {
+        texts.push(format!("⚠ {n}"));
+    } else {
+        for (index, bend) in bends.iter().enumerate() {
+            let y = bend["offset_y_mm"].as_f64().unwrap_or(0.0);
+            let z = plan::vertical_offset(bend["offset_z_mm"].as_f64().unwrap_or(0.0));
+            let warning = if y == 0.0 || projection.bend_vertices.get(index).is_none_or(Option::is_none) {
+                Some(lang.t("plan.sideOnly").to_owned())
+            } else if z != 0.0 {
+                Some(lang.f("plan.compound", &[("value", &length(lang, unit, z))]))
+            } else {
+                None
+            };
+            if let Some(warning) = warning {
+                texts.push(format!("⚠ B{} · {warning}", index + 1));
+            }
+        }
+    }
+    let mut h = 8.0_f32;
+    for (i, text) in texts.iter().enumerate() {
+        let galley = painter.layout(text.clone(), font.clone(), Color32::WHITE, max_w);
+        h += galley.size().y + banner_vpad(free);
+        h += if i == 0 { 6.0 } else { 4.0 };
+    }
+    h
+}
+
+/// Where a badge may sit on a narrow canvas: below the banner stack, inside the
+/// canvas, and clear of the panels/status strip and of the badges already placed.
+/// Wide canvases keep the exact anchor (`active` is false).
+struct BadgeLayout<'a> {
+    free: Rect,
+    active: bool,
+    floor_y: f32,
+    obstacles: &'a [Rect],
+    placed: &'a mut Vec<Rect>,
+}
+
+impl BadgeLayout<'_> {
+    /// Nudge a badge below the banner stack, inside the canvas, and clear of the
+    /// obstacles and the badges already placed; record the settled rect.
+    fn settle(&mut self, mut rect: Rect) -> Rect {
+        let size = rect.size();
+        if rect.min.y < self.floor_y {
+            rect.min.y = self.floor_y;
+        }
+        for _ in 0..16 {
+            let hit = self.obstacles.iter().chain(self.placed.iter()).find(|r| r.intersects(rect)).copied();
+            let Some(hit) = hit else { break };
+            let down = Rect::from_min_size(pos2(rect.min.x, hit.bottom() + 4.0), size);
+            let up = Rect::from_min_size(pos2(rect.min.x, hit.min.y - size.y - 4.0), size);
+            let down_ok = down.max.y <= self.free.bottom() && !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(down));
+            rect = if down_ok { down } else { up };
+            if rect.min.y < self.floor_y {
+                rect.min.y = self.floor_y;
+            }
+        }
+        let max = (self.free.max - size).max(self.free.min);
+        let rect = Rect::from_min_size(rect.min.clamp(self.free.min, max), size);
+        self.placed.push(rect);
+        rect
+    }
+}
+
+fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, colors: (Color32, Color32), layout: &mut BadgeLayout) {
+    let (ink, bg) = colors;
+    let free = layout.free;
     if !free.contains(at) {
         return;
     }
-    let galley = painter.layout_no_wrap(format!("B{number}"), theme::font_semibold(12.0), ink);
+    let mut end = pos2((at.x + 18.0).min(free.right() - 12.0), (at.y - 18.0).max(free.top() + 12.0));
+    let mut rect = Rect::from_center_size(end, vec2(24.0, 24.0));
+    if layout.active {
+        rect = layout.settle(rect);
+        end = rect.center();
+    }
+    painter.line_segment([at, end], Stroke::new(1.0, ink.gamma_multiply(0.65)));
+    painter.circle(at, 4.0, bg, Stroke::new(1.5, ink));
+    painter.rect_filled(rect, 5.0, bg);
+    painter.rect_stroke(rect, 5.0, Stroke::new(1.0, ink), egui::StrokeKind::Inside);
+    let galley = painter.layout_no_wrap(badge.to_string(), theme::font_semibold(12.0), ink);
+    painter.galley(rect.center() - galley.size() / 2.0, galley, ink);
+    let response = ui.interact(rect, ui.unique_id().with(("stay-gap", badge)), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+}
+
+fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color32, layout: &mut BadgeLayout) {
+    let free = layout.free;
+    if !free.contains(at) {
+        return;
+    }
+    let galley = painter.layout_no_wrap(label.to_string(), theme::font_semibold(12.0), ink);
     let size = galley.size() + vec2(10.0, 4.0);
     let right = at.x + 9.0;
     let x = if right + size.x <= free.right() { right } else { at.x - 9.0 - size.x };
     let max = (free.max - size).max(free.min);
-    let at = pos2(x, at.y - size.y / 2.0).clamp(free.min, max);
-    let rect = Rect::from_min_size(at, size);
+    let mut rect = Rect::from_min_size(pos2(x, at.y - size.y / 2.0).clamp(free.min, max), size);
+    if layout.active {
+        rect = layout.settle(rect);
+    }
     painter.rect_filled(rect, 5.0, bg);
     painter.galley(rect.min + vec2(5.0, 2.0), galley, ink);
 }
@@ -427,10 +917,17 @@ fn warning_banner(app: &BikeCraftApp, painter: &Painter, free: Rect, y: f32, tex
     banner(painter, free, y, &format!("⚠ {text}"), app.tokens.warning, app.tokens.drawing.bg)
 }
 
+/// Banner text metrics: compact on a narrow canvas so the wrapped stack stays
+/// short enough to leave the projection room above the status strip.
+fn banner_font(free: Rect) -> f32 { if free.width() < 480.0 { 12.0 } else { 13.0 } }
+fn banner_vpad(free: Rect) -> f32 { if free.width() < 480.0 { 6.0 } else { 8.0 } }
+fn banner_wrap(free: Rect) -> f32 { (free.width() - if free.width() < 480.0 { 24.0 } else { 36.0 }).max(1.0) }
+
 fn banner(painter: &Painter, free: Rect, y: f32, text: &str, ink: Color32, bg: Color32) -> Rect {
-    let galley = painter.layout(text.to_owned(), theme::font_semibold(13.0), ink, (free.width() - 36.0).max(1.0));
-    let rect = Rect::from_min_size(pos2(free.left() + 12.0, y), galley.size() + vec2(14.0, 8.0));
+    let vpad = banner_vpad(free);
+    let galley = painter.layout(text.to_owned(), theme::font_semibold(banner_font(free)), ink, banner_wrap(free));
+    let rect = Rect::from_min_size(pos2(free.left() + 12.0, y), galley.size() + vec2(14.0, vpad));
     painter.rect_filled(rect, 5.0, bg);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, ink);
+    painter.galley(rect.min + vec2(7.0, vpad / 2.0), galley, ink);
     rect
 }

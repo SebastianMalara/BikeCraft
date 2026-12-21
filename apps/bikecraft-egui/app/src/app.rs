@@ -210,8 +210,10 @@ pub struct ParamPanel {
     /// the current one): later edits of the same open panel fold into it.
     pub session: Option<PanelSession>,
     /// Reusable opt-in revert snapshot for panels whose action buttons mutate the
-    /// document before Apply (e.g. Passaggio cavi, SC2-14 stay bends).
+    /// document before Apply (e.g. Passaggio cavi). Stay panels use StaySession instead.
     pub session_revert: Option<Box<SessionRevert>>,
+    /// Stay previews use a separate document-only baseline, never the legacy revert path.
+    pub(crate) stay_session: Option<Box<crate::forms::tubi::plan::StaySession>>,
 }
 
 /// Snapshot held while a panel session has unapplied action mutations.
@@ -534,6 +536,10 @@ pub struct BikeCraftApp {
     /// changes: `(its panel, its key)`, pressed again after Apply or Discard
     /// (a pinned part's Update, Add your own).
     pub pending_action: Option<(&'static str, String)>,
+    /// Destinations held while a stay-specific pending prompt is open.
+    pub pending_tab: Option<usize>,
+    pub pending_home: bool,
+    pub pending_close: Option<usize>,
     /// Dimensioni principali and the Riferimenti panel read the frame axes instead
     /// of the ground (Studio's reference select; back to the ground on load).
     pub reference_frame: bool,
@@ -692,6 +698,9 @@ impl BikeCraftApp {
             pending_reading: None,
             pending_tube: None,
             pending_action: None,
+            pending_tab: None,
+            pending_home: false,
+            pending_close: None,
             reference_frame: false,
             view3d: false,
             wgpu: None,
@@ -1005,6 +1014,11 @@ impl BikeCraftApp {
         // run or is stopped.
         let i = if crate::forms::componenti::deferred::parked(self) { self.active } else { i };
         if i < self.docs.len() && i != self.active {
+            if crate::workspace::plan_door::stay_pending(self) {
+                self.pending_tab = Some(i);
+                self.pending_cmd = Some(DISMISS);
+                return;
+            }
             self.cancel_drag();
             self.revert_and_close_panel();
             self.active = i;
@@ -1019,6 +1033,11 @@ impl BikeCraftApp {
 
     /// Close tab `i`, asking first when it has unsaved changes.
     pub fn request_close(&mut self, i: usize) {
+        if i == self.active && crate::workspace::plan_door::stay_pending(self) {
+            self.pending_close = Some(i);
+            self.pending_cmd = Some(DISMISS);
+            return;
+        }
         if i == self.active {
             self.revert_and_close_panel();
         }
@@ -1065,6 +1084,11 @@ impl BikeCraftApp {
     /// Save document `i`: straight to its file on native, else through the dialog
     /// (a download in the browser). The result arrives as `Msg::Saved`.
     pub fn save_doc(&mut self, i: usize, ctx: &egui::Context, ask: bool) {
+        if i == self.active && crate::workspace::plan_door::stay_pending(self) {
+            let message = self.lang().t("plan.pending").to_string();
+            self.toast(message, true);
+            return;
+        }
         crate::workspace::clear_plan_nudges(ctx);
         let Some(d) = self.docs.get(i) else { return };
         // The committed document, byte-identical to what Studio would save.
@@ -1230,6 +1254,12 @@ impl BikeCraftApp {
 
     /// Undo or redo to history step `index`.
     pub fn go_to(&mut self, index: usize) {
+        if crate::workspace::plan_door::stay_pending(self) {
+            let message = self.lang().t("plan.pending").to_string();
+            self.set_panel_error(Some(message));
+            return;
+        }
+        crate::workspace::plan_door::end_stay(self);
         self.cancel_drag();
         let d = self.doc_mut();
         if d.history.go_to(index) {
@@ -1510,7 +1540,10 @@ impl BikeCraftApp {
     /// unsaved work, or a change waiting for the library's lock.
     pub fn panel_holds(&self) -> bool {
         use crate::forms::componenti::deferred;
-        (self.panel_pending() && !crate::forms::componenti::in_saved_shapes(self)) || deferred::dirty(self) || deferred::parked(self)
+        (self.panel_pending() && !crate::forms::componenti::in_saved_shapes(self))
+            || crate::workspace::plan_door::stay_pending(self)
+            || deferred::dirty(self)
+            || deferred::parked(self)
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -1577,9 +1610,11 @@ impl BikeCraftApp {
     /// (`Some(false)`) or Cancel (`None`, the typed values stay).
     pub fn answer_pending(&mut self, answer: Option<bool>) {
         let Some(next) = self.pending_cmd else { return };
+        let (tab, home, close) = (self.pending_tab, self.pending_home, self.pending_close);
         let go = match answer {
             Some(true) => self.apply_panel(),
             Some(false) => {
+                crate::workspace::plan_door::discard_stay(self);
                 self.revert_session_if_unapplied();
                 crate::forms::diagram::clear_all_cockpit_drafts(self);
                 true
@@ -1592,6 +1627,22 @@ impl BikeCraftApp {
             return;
         }
         if go {
+            if tab.is_some() || home || close.is_some() {
+                self.doc_mut().panel = None;
+                self.pending_cmd = None;
+                self.pending_action = None;
+                self.pending_tab = None;
+                self.pending_home = false;
+                self.pending_close = None;
+                if let Some(index) = tab {
+                    self.switch_to(index);
+                } else if home {
+                    self.screen = Screen::Home;
+                } else if let Some(index) = close {
+                    self.request_close(index);
+                }
+                return;
+            }
             if next == DISMISS && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
                 self.close_panel();
             } else {
@@ -1605,6 +1656,9 @@ impl BikeCraftApp {
         }
         self.pending_cmd = None;
         self.pending_action = None;
+        self.pending_tab = None;
+        self.pending_home = false;
+        self.pending_close = None;
     }
 
     /// A change that waited for the library's lock has run: go where the user
@@ -1623,7 +1677,7 @@ impl BikeCraftApp {
         }
     }
 
-    /// Apply the active panel and close only when no other wheel side holds a draft.
+/// Apply the active panel and close only when no other wheel side holds a draft.
     pub fn finish_panel(&mut self) -> bool {
         crate::forms::diagram::remember_cockpit_draft(self);
         if !self.apply_panel() || crate::forms::diagram::return_to_pending_wheel_side(self) {
@@ -1633,12 +1687,30 @@ impl BikeCraftApp {
         true
     }
 
+    /// Top-bar Start tab: go to Start, asking first when a stay preview is
+    /// pending, so the visible tab cannot bypass the prompt that guards keyboard
+    /// Home. One-way: unlike `Action::Home` it never toggles back to Work, so
+    /// clicking the already-selected Start tab stays on Start.
+    pub fn request_home_tab(&mut self) {
+        let going_home = !(self.screen == Screen::Home && self.has_doc());
+        if going_home && crate::workspace::plan_door::stay_pending(self) {
+            self.pending_home = true;
+            self.pending_cmd = Some(DISMISS);
+            return;
+        }
+        self.screen = Screen::Home;
+    }
+
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
     /// asks first while it has edits it has not applied, as opening another
     /// command does, and so does Parts with unsaved measured work; a change waiting
     /// for the library's lock runs first. Every other panel closes at once.
     pub fn dismiss_panel(&mut self) {
         use crate::forms::componenti::deferred;
+        if crate::workspace::plan_door::stay_pending(self) {
+            self.pending_cmd = Some(DISMISS);
+            return;
+        }
         let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
         if study || deferred::dirty(self) || deferred::parked(self) {
             self.pending_reading = None;
@@ -1664,7 +1736,7 @@ impl BikeCraftApp {
         }
         self.pending_cmd = None;
         self.pending_action = None;
-        // Return focus to the Compatibility CTA that opened Configura, when still visible.
+// Return focus to the Compatibility CTA that opened Configura, when still visible.
         let mut focus_restored = false;
         if let Some(id) = cta_opener {
             if self.ctx.read_response(id).is_some() {
@@ -1687,6 +1759,9 @@ impl BikeCraftApp {
                 self.ctx.request_repaint();
             }
         }
+        self.pending_tab = None;
+        self.pending_home = false;
+        self.pending_close = None;
     }
 
     pub(crate) fn commit_special(&mut self, next: Value, summary: &str, dropped: bool) {
@@ -1741,6 +1816,9 @@ impl BikeCraftApp {
         }
         if p.cmd == "special" {
             return crate::forms::telaio::apply_special_panel(self);
+        }
+        if crate::forms::tubi::plan::family(p.cmd).is_some() {
+            return crate::workspace::plan_door::apply_stay(self);
         }
         if crate::forms::has_form(p.cmd) {
             return self.apply_form();
@@ -2083,10 +2161,14 @@ impl BikeCraftApp {
     /// An instant field of a form panel (mode, lock, reference) changed.
     pub fn form_instant(&mut self, key: &str, value: &str) {
         let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
-        self.cancel_drag();
-        if key == "per_side" && crate::forms::tubi::plan::family(cmd).is_some() && self.panel_pending() {
+        let independent_stay = key == "per_side" && crate::forms::tubi::plan::family(cmd).is_some();
+        if independent_stay && crate::workspace::plan_door::stay_pending(self) {
             self.set_panel_error(Some(self.lang().t("plan.pending").into()));
             return;
+        }
+        self.cancel_drag();
+        if independent_stay {
+            crate::workspace::plan_door::end_stay(self);
         }
         if cmd == "saddle" && key == "position_control" && self.panel_pending() {
             let lang = self.lang();
@@ -2165,6 +2247,11 @@ impl BikeCraftApp {
         if crate::forms::componenti::deferred::parked(self) && !self.form().is_some_and(|f| f.field(key).is_some_and(|f| f.enabled)) {
             return;
         }
+        if key == "unlock_catalog" && crate::workspace::plan_door::stay_pending(self) {
+            let message = self.lang().t("plan.pending").to_string();
+            self.set_panel_error(Some(message));
+            return;
+        }
         self.cancel_drag();
         self.announcements.retry();
         if key == "edit_profile" {
@@ -2190,6 +2277,20 @@ impl BikeCraftApp {
         }
         // The step is named after the button pressed ("Add bend").
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
+        if crate::forms::tubi::plan::family(cmd).is_some() {
+            if key == "add_bend" || key.starts_with("remove_bend:") {
+                crate::workspace::plan_door::stay_action(self, key);
+                return;
+            }
+            if key == "unlock_catalog" {
+                if crate::workspace::plan_door::stay_pending(self) {
+                    let message = self.lang().t("plan.pending").to_string();
+                    self.set_panel_error(Some(message));
+                    return;
+                }
+                crate::workspace::plan_door::end_stay(self);
+            }
+        }
         let revert_before = if cmd == "routing"
             && matches!(key, "add_guide" | "add_route" | "add_steering_route" | "add_bottle_mount" | "remove_item")
             && self.panel().is_some_and(|p| p.session_revert.is_none())
@@ -2477,6 +2578,11 @@ impl BikeCraftApp {
         match action {
             Action::Home => {
                 let going_home = !(self.screen == Screen::Home && self.has_doc());
+                if going_home && crate::workspace::plan_door::stay_pending(self) {
+                    self.pending_home = true;
+                    self.pending_cmd = Some(DISMISS);
+                    return;
+                }
                 if going_home {
                     self.revert_and_close_panel();
                 }
@@ -2710,6 +2816,7 @@ impl BikeCraftApp {
                     let clear_colour_session = i == self.active && self.docs[i].panel.as_ref().is_some_and(|p| p.cmd == "colours");
                     let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
+                    crate::workspace::plan_door::stay_saved(self, doc, revision.clone());
                     let d = &mut self.docs[i];
                     #[cfg(not(target_family = "wasm"))]
                     if let Some((opened, checkpoint)) = checkpoint {

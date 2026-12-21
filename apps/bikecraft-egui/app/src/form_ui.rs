@@ -398,6 +398,14 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                 primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
             } else if let Some(form) = &form {
                 form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
+                // On a phone stay-plan sheet the pinned schematic leaves a very short
+                // scroll viewport; egui's focus scroll aligns against min_rect() rather
+                // than the clip rect, so the last control (Aggiungi piega) can stop just
+                // short of fully visible. Extra bottom room lets the focus scroll bring
+                // it fully into view above the fixed footer. Other panels are unaffected.
+                if mode == ParamsMode::Sheet && crate::forms::tubi::plan::active(app) {
+                    ui.add_space(56.0);
+                }
             } else if let Some(id) = target {
                 reading_form(app, ui, id, mode == ParamsMode::Sheet);
             } else {
@@ -444,10 +452,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         stop_button(app, &mut f);
         return;
     }
-    let blocked = crate::forms::componenti::cockpit_blocked(app);
+let blocked = crate::forms::componenti::cockpit_blocked(app);
     let shis_reapply =
         cmd_id == "headset" && app.form().is_some_and(|form| form.field("headset_preset").is_some_and(|field| field.value != "custom"));
-    let pending = app.panel_pending() || shis_reapply;
+    let pending = app.panel_pending() || shis_reapply || crate::workspace::plan_door::stay_pending(app);
     if cmd_id == "add_tube" {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
         let width = [cancel, done]
@@ -483,9 +491,13 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     if !colour_wait && apply.clicked() {
         app.apply_panel();
     }
-    let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
+let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
     if !colour_wait && cancel.clicked() {
-        app.close_panel();
+        if crate::forms::tubi::plan::family(cmd_id).is_some() {
+            crate::workspace::plan_door::discard_stay_and_close(app);
+        } else {
+            app.close_panel();
+        }
     }
 }
 
@@ -656,12 +668,19 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 app.dismiss_panel();
             }
         } else {
-            let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending() || app.has_session_revert();
+            let can_apply = form.field(WINDOW_APPLY).is_some()
+                || app.panel_pending()
+                || app.has_session_revert()
+                || crate::workspace::plan_door::stay_pending(app);
             if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
                 apply_form_panel(app, form);
             }
             if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                app.dismiss_panel();
+                if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
+                    crate::workspace::plan_door::discard_stay_and_close(app);
+                } else {
+                    app.dismiss_panel();
+                }
             }
         }
         if !forced_sheet && app.panel().is_some() {
@@ -1003,6 +1022,7 @@ enum FormEvent {
     Instant(String, String),
     Action(String),
     Apply,
+    Preview,
 }
 
 /// Keep the thumbnail above the scrolling fields at every card height.
@@ -1919,7 +1939,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 widgets::lettered_value_row(ui, id, result_letter.unwrap(), &f.label, &value, label_w);
             }
             Kind::Hidden => (),
-            Kind::Heading => widgets::section_icon(ui, f.icon, &f.label),
+            Kind::Heading => {
+                let label = crate::forms::diagram::stay_heading(app, &f.label).unwrap_or_else(|| f.label.clone());
+                widgets::section_icon(ui, f.icon, &label);
+            }
             // A read-only row: the label takes all the room its value leaves.
             Kind::Info if f.key == "slide.controls" => {
                 if let Some(position) = crate::forms::componenti::deferred::slide_control(ui, lang, &f.value) {
@@ -1976,7 +1999,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     });
                 }
                 if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    events.push(FormEvent::Apply);
+                    if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
+                        events.push(FormEvent::Preview);
+                    } else {
+                        events.push(FormEvent::Apply);
+                    }
                 }
                 ui.add_space(ROW_STEP - size::ROW_HEIGHT);
             }
@@ -2415,12 +2442,19 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
     }
     // Bring a newly focused form control into view, without following a canvas bend handle.
+    // `scroll_to_me(None)` only scrolls the control's nearest edge into the viewport, so a
+    // control below a short scroll viewport (the 390x844 stay sheet with the schematic
+    // open) would show just its top border. When the control sits inside the scroll
+    // content and extends below the visible clip, center it instead so it is fully
+    // visible. Controls above the clip (the pinned schematic) keep the original `None`.
     if let Some(r) = ui
         .memory(|m| m.focused())
         .and_then(|id| ui.ctx().read_response(id))
         .filter(|r| r.gained_focus() && (!compact_stay_switch || r.layer_id == ui.layer_id()))
     {
-        r.scroll_to_me(None);
+        let clip = ui.clip_rect();
+        let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
+        r.scroll_to_me(if below_viewport { Some(egui::Align::Center) } else { None });
     }
     // Phone keyboard inset: when the viewport changes size, scroll the focused Colori input
     // back into view. A field clipped below the footer stops emitting IME output (egui sets
@@ -2501,6 +2535,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             FormEvent::Instant(k, v) if k == crate::forms::esporta::COCKPIT_SHORTCUTS => app.run_command(&v, ui.ctx()),
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
             FormEvent::Action(k) => app.form_action(&k),
+            FormEvent::Preview => {
+                crate::workspace::plan_door::preview_stay_numeric(app);
+            }
             FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "add_tube") => {
                 if app.apply_panel() {
                     crate::workspace::close_add_tube(app, ui.ctx());

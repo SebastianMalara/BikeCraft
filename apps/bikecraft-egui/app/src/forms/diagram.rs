@@ -45,6 +45,17 @@ use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
 
+/// Localized `Nuova` heading for the row identified by the lazy stay editor.
+/// Until its module and active-language text are ready, the ordinary B label stays.
+#[inline(never)]
+pub(crate) fn stay_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
+    if deferred::module_here() {
+        crate::workspace::chainstay_plan::new_heading(app, label)
+    } else {
+        None
+    }
+}
+
 /// Result of a deferred check diagram (`forms/panel_diagram/checks.rs`).
 pub(crate) struct CheckShown {
     pub datum: Option<(usize, Id)>,

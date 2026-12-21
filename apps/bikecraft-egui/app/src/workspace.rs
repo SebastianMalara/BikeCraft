@@ -18,8 +18,8 @@ use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
 
 pub(crate) mod card;
-mod chainstay_plan;
-mod plan_door;
+pub(crate) mod chainstay_plan;
+pub(crate) mod plan_door;
 pub(crate) use plan_door::clear_nudges as clear_plan_nudges;
 
 pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: &[(&str, Rect)]) {
@@ -114,6 +114,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // Another workspace's panel (kept for its typed values) stays hidden here.
     let shown = app.panel_shown();
     let params_open = shown && !content.modal;
+    let plan = crate::forms::tubi::plan::active(app);
+    // When the stay plan is active, cap the expanded sheet at the collapsed share so the
+    // narrow canvas below keeps enough height for the projection, its banners and badges.
     let mut layout = panels::layout(&Request {
         work: panel_area,
         prefs,
@@ -123,7 +126,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_content: content.height,
         params_drawing: content.drawing,
         params_tall: content.tall,
-        params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app),
+        params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app) && !plan,
     });
     app.probe.canvas = Some(work);
 
@@ -158,7 +161,6 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     if ws.id == "progetto" {
         covered.push(view_bar);
     }
-    let plan = crate::forms::tubi::plan::active(app);
     if !plan && matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. })) {
         app.cancel_drag();
     }
@@ -1112,6 +1114,17 @@ fn handle_size(ui: &Ui) -> f32 {
 }
 
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
+    let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
+    if !plan_bend && crate::workspace::plan_door::stay_pending(app) {
+        let message = app.lang().t("plan.pending").to_string();
+        if let Some(panel) = app.panel_mut() {
+            panel.error = Some(message);
+        }
+        return;
+    }
+    if !plan_bend {
+        crate::workspace::plan_door::end_stay(app);
+    }
     let d = app.doc();
     app.drag = Some(Drag {
         target,
