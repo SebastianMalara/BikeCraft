@@ -1,12 +1,4 @@
 {
-  "study.powerClearance": {
-    "it": "Studio degli ingombri. Il progetto corrente non cambia.",
-    "en": "Clearance study. The current project stays unchanged.",
-    "de": "Bauraumstudie. Das aktuelle Projekt bleibt unverändert.",
-    "es": "Estudio de holguras. El proyecto actual no cambia.",
-    "fr": "Étude d’encombrement. Le projet en cours reste inchangé.",
-    "pt": "Estudo de folgas. O projeto atual permanece inalterado."
-  },
   "study.source": {
     "it": "Telaio di studio",
     "en": "Study frame",

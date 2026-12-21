@@ -422,14 +422,15 @@ fn drawing_without_rider(drawing: &Drawing) -> Vec<raster::Prepared> {
 
 /// A drawing node on screen. As in Studio's drawing-handles.js `mount`, nodes
 /// that would coincide move around the anchor and keep a leader to it.
-struct Handle {
+/// Shared with the deferred motor envelopes, whose markers stay clear of these.
+pub(crate) struct Handle {
     node: Node,
-    at: egui::Pos2,
+    pub(crate) at: egui::Pos2,
     origin: egui::Pos2,
-    radius: f32,
+    pub(crate) radius: f32,
 }
 
-fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32) -> Vec<Handle> {
+pub(crate) fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32) -> Vec<Handle> {
     let drawing = &app.doc().drawing;
     let mut out: Vec<Handle> = Vec::new();
     for node in drawing.nodes.iter().chain(&drawing.component_nodes) {
@@ -718,6 +719,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let lang = app.lang();
     let vb = app.doc().drawing.view_box;
     let canvas_resp = navigate(app, ui, work, covered, 0);
+    let mut covered = covered.to_vec();
     let xf = *app.doc_mut().views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
     let sheet = xf.to_screen(work, vb);
     paint_raster(app, ui, work, work, xf.visible(work));
@@ -765,6 +767,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let project = |p: [f32; 3]| to_screen([p[0], -p[2]]);
     let markers = features::markers(app);
     features::paint(app, &painter, &markers, project);
+    covered.extend(crate::forms::diagram::power_unit_canvas(app, ui, &painter, uncovered, &to_screen));
 
     // Clicking a tube selects it (and opens its dimension); the empty canvas clears.
     let handles = handles(app, &to_screen, scale);

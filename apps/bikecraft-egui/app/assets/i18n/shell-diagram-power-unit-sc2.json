@@ -1,0 +1,74 @@
+{
+  "diagram.pu.intro": {
+    "it": "Applica aggiorna il progetto corrente e gli inviluppi 2D nella vista laterale. Salva scrive le modifiche nel file.",
+    "en": "Apply updates the current project and its 2D side-view envelopes. Save writes those changes to the file.",
+    "de": "Anwenden aktualisiert das aktuelle Projekt und seine 2D-Umrisse in der Seitenansicht. Speichern schreibt die Änderungen in die Datei.",
+    "es": "Aplicar actualiza el proyecto actual y sus envolventes 2D en la vista lateral. Guardar escribe los cambios en el archivo.",
+    "fr": "Appliquer met à jour le projet actuel et ses enveloppes 2D dans la vue latérale. Enregistrer écrit les modifications dans le fichier.",
+    "pt": "Aplicar atualiza o projeto atual e os envelopes 2D na vista lateral. Salvar grava as alterações no arquivo."
+  },
+  "diagram.pu.appliedEnvelopes": {
+    "it": "Gli inviluppi 2D sono ora visibili nella vista laterale.",
+    "en": "The 2D envelopes are now visible in the side view.",
+    "de": "Die 2D-Umrisse sind jetzt in der Seitenansicht sichtbar.",
+    "es": "Las envolventes 2D ya son visibles en la vista lateral.",
+    "fr": "Les enveloppes 2D sont maintenant visibles dans la vue de côté.",
+    "pt": "Os invólucros 2D agora estão visíveis na vista lateral."
+  },
+  "diagram.pu.repairMount": {
+    "it": "Il supporto salvato non è più disponibile. Scegli un altro supporto o Senza batteria, poi Applica.",
+    "en": "The saved support is no longer available. Choose another support or No battery, then Apply.",
+    "de": "Die gespeicherte Auflage ist nicht mehr verfügbar. Wähle eine andere Auflage oder Kein Akku und dann Anwenden.",
+    "es": "El soporte guardado ya no está disponible. Elige otro soporte o Sin batería y después Aplica.",
+    "fr": "Le support enregistré n’est plus disponible. Choisissez un autre support ou Sans batterie, puis Appliquer.",
+    "pt": "O suporte salvo não está mais disponível. Escolha outro suporte ou Sem bateria e depois Aplicar."
+  },
+  "diagram.pu.unavailableMount": {
+    "it": "Supporto salvato non disponibile",
+    "en": "Saved support unavailable",
+    "de": "Gespeicherte Auflage nicht verfügbar",
+    "es": "Soporte guardado no disponible",
+    "fr": "Support enregistré indisponible",
+    "pt": "Suporte salvo indisponível"
+  },
+  "diagram.pu.range": {
+    "it": "{state} · da {lower} a {upper} {unit}",
+    "en": "{state} · from {lower} to {upper} {unit}",
+    "de": "{state} · von {lower} bis {upper} {unit}",
+    "es": "{state} · de {lower} a {upper} {unit}",
+    "fr": "{state} · de {lower} à {upper} {unit}",
+    "pt": "{state} · de {lower} a {upper} {unit}"
+  },
+  "diagram.pu.motor": {
+    "it": "Motore",
+    "en": "Motor",
+    "de": "Motor",
+    "es": "Motor",
+    "fr": "Moteur",
+    "pt": "Motor"
+  },
+  "diagram.pu.battery": {
+    "it": "Batteria",
+    "en": "Battery",
+    "de": "Batterie",
+    "es": "Batería",
+    "fr": "Batterie",
+    "pt": "Bateria"
+  },
+  "diagram.pu.motorLegend": {
+    "it": "Motore · tratteggio lungo",
+    "en": "Motor · long dashes",
+    "de": "Motor · lange Striche",
+    "es": "Motor · guiones largos",
+    "fr": "Moteur · longs tirets",
+    "pt": "Motor · traços longos"
+  },
+  "diagram.pu.batteryLegend": {
+    "it": "Batteria · tratteggio breve",
+    "en": "Battery · short dashes",
+    "de": "Batterie · kurze Striche",
+    "es": "Batería · guiones cortos",
+    "fr": "Batterie · tirets courts",
+    "pt": "Bateria · traços curtos"
+  }
+}

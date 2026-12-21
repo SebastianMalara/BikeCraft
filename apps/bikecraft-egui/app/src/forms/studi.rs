@@ -17,7 +17,13 @@ const SAVED: &str = "diagram.studies.saved";
 const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
 
 pub(crate) fn persists(cmd: &str) -> bool {
-    PROJECT_STUDIES.contains(&cmd)
+    PROJECT_STUDIES.contains(&cmd) || cmd == "power_unit"
+}
+
+/// The saved motor row, shared by the panel and the on-demand canvas door.
+pub(crate) fn saved_power(document: &Value) -> Option<&Value> {
+    let row = &engine::frame(document)["studies"]["power_unit"];
+    row["configuration"].is_object().then_some(row)
 }
 
 pub(crate) fn study_text(lang: crate::i18n::Lang, key: &str, fallback: &str) -> &'static str {
@@ -807,8 +813,23 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 &[("none", "power.none"), ("rear_rack", "power.rack")]
             };
             // Picking a support checks it at once, with the other typed values (`instant`).
-            let options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect();
             let mount = config["battery_mount"].as_str().unwrap_or_default();
+            let mut options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect::<Vec<_>>();
+            let offered = mounts.iter().any(|(value, _)| *value == mount);
+            let invalid_host = solved.as_ref().err().is_some_and(|error| error.contains("rear rack") || error.contains("down tube"));
+            if invalid_host || !offered {
+                // Keep an invalid saved mount visible and repairable after a frame change.
+                let fallback = if mount == "rear_rack" { ctx.t("special.power.rackError") } else { ctx.t("power.noDownTube") };
+                if !offered {
+                    let label =
+                        if ctx.lang.has("diagram.pu.unavailableMount") { ctx.t("diagram.pu.unavailableMount") } else { fallback.clone() };
+                    options.push((mount.to_owned(), label.to_owned()));
+                }
+                let repair = if ctx.lang.has("diagram.pu.repairMount") { ctx.t("diagram.pu.repairMount") } else { fallback };
+                if shown_error.is_none() {
+                    form.notes.push(repair.to_owned());
+                }
+            }
             let mut choice = ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant);
             if mount == "none" {
                 choice = choice.hint(ctx.t("power.noBatteryHint"));
@@ -886,9 +907,11 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
                     let target = ctx.t(&format!("special.power.{target}"));
                     let label = lang.f("special.pair", &[("first", &part), ("second", &target)]);
                     let state = ctx.t(&format!("special.power.{}", row["status"].as_str().unwrap_or_default()));
-                    let lower = row["lower_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
-                    let upper = row["upper_mm"].as_f64().map_or("—".to_owned(), |v| ctx.lang.number(v, 2));
-                    rows.push(vec![label, lang.f("special.power.bounds", &[("state", &state), ("lower", &lower), ("upper", &upper)])]);
+                    let value = match (row["lower_mm"].as_f64(), row["upper_mm"].as_f64()) {
+                        (Some(lower), Some(upper)) => super::diagram::power_range(ctx.lang, ctx.units, &state, lower, upper),
+                        _ => "—".to_owned(),
+                    };
+                    rows.push(vec![label, value]);
                 }
             }
             rows
@@ -902,10 +925,10 @@ fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
         // A stored study that fails keeps its configuration, so an edit can repair it.
-        match preview(ctx, study, &inputs) {
-            Ok(baseline) => inputs[CONFIG] = baseline.result[CONFIG].clone(),
-            Err(_) if study != Study::Power || ctx.sel.contains_key(POWER_PREVIEW) => {}
-            Err(error) => return Err(error),
+        // A saved power configuration can have lost its host: validate the edited
+        // candidate instead of rejecting the baseline.
+        if let Ok(baseline) = preview(ctx, study, &inputs) {
+            inputs[CONFIG] = baseline.result[CONFIG].clone();
         }
     }
     for (field, mut value) in edits {
@@ -1001,10 +1024,26 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         app.announcements.status(message);
         return Ok(None);
     }
+    inputs[CONFIG] = solved.result[CONFIG].clone();
+    let mut next = app.doc().document.clone();
+    let frame = if next.get("assembly_version").is_some() { &mut next["frame"] } else { &mut next };
+    frame["studies"]["power_unit"] = inputs;
     if let Some(panel) = app.panel_mut() {
-        panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
+        panel.sel.remove(POWER_PREVIEW);
     }
-    app.reset_draft();
+    app.commit_form_session(next, "power_unit", "");
+    let message = study_text(app.lang(), SAVED, "done");
+    // The toast is what AccessKit announces, so it names the visible envelope state
+    // when the deferred drawing can actually paint it: once per Apply, not per repaint.
+    let lang = app.lang();
+    let text = if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready
+        && lang.has("diagram.pu.motorLegend")
+    {
+        format!("{message} {}", lang.t("diagram.pu.appliedEnvelopes"))
+    } else {
+        message.to_owned()
+    };
+    app.toast(text, false);
     Ok(None)
 }
 
