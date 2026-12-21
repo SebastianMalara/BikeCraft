@@ -1,0 +1,470 @@
+{
+  "run.sizeRun.base": {
+    "it": "Taglia base",
+    "en": "Base size",
+    "de": "Grundgröße",
+    "es": "Talla base",
+    "fr": "Taille de base",
+    "pt": "Tamanho base"
+  },
+  "run.sizeRun.suggested": {
+    "it": "M suggerita",
+    "en": "Suggested M",
+    "de": "Vorschlag M",
+    "es": "M sugerida",
+    "fr": "M proposée",
+    "pt": "M sugerido"
+  },
+  "run.sizeRun.catalogue": {
+    "it": "Variazioni da catalogo",
+    "en": "Catalogue steps",
+    "de": "Katalogschritte",
+    "es": "Incrementos de catálogo",
+    "fr": "Écarts du catalogue",
+    "pt": "Incrementos do catálogo"
+  },
+  "run.sizeRun.smaller": {
+    "it": "Taglie minori (−)",
+    "en": "Smaller sizes (−)",
+    "de": "Kleinere Größen (−)",
+    "es": "Tallas menores (−)",
+    "fr": "Tailles inférieures (−)",
+    "pt": "Tamanhos menores (−)"
+  },
+  "run.sizeRun.larger": {
+    "it": "Taglie maggiori (+)",
+    "en": "Larger sizes (+)",
+    "de": "Größere Größen (+)",
+    "es": "Tallas mayores (+)",
+    "fr": "Tailles supérieures (+)",
+    "pt": "Tamanhos maiores (+)"
+  },
+  "run.sizeRun.count": {
+    "it": "Numero",
+    "en": "Count",
+    "de": "Anzahl",
+    "es": "Cantidad",
+    "fr": "Nombre",
+    "pt": "Quantidade"
+  },
+  "run.sizeRun.unused": {
+    "it": "Riga non usata",
+    "en": "Row unused",
+    "de": "Zeile ungenutzt",
+    "es": "Fila sin usar",
+    "fr": "Ligne inutilisée",
+    "pt": "Linha não utilizada"
+  },
+  "run.sizeRun.reset": {
+    "it": "Ripristina",
+    "en": "Reset",
+    "de": "Zurücksetzen",
+    "es": "Restablecer",
+    "fr": "Réinitialiser",
+    "pt": "Repor"
+  },
+  "run.sizeRun.manual": {
+    "it": "Manuale",
+    "en": "Manual",
+    "de": "Manuell",
+    "es": "Manual",
+    "fr": "Manuel",
+    "pt": "Manual"
+  },
+  "run.sizeRun.inherited": {
+    "it": "Da catalogo",
+    "en": "From catalogue",
+    "de": "Aus Katalog",
+    "es": "Del catálogo",
+    "fr": "Du catalogue",
+    "pt": "Do catálogo"
+  },
+  "run.sizeRun.seat": {
+    "it": "Lunghezza piantone",
+    "en": "Seat tube length",
+    "de": "Sitzrohrlänge",
+    "es": "Longitud del tubo de sillín",
+    "fr": "Longueur du tube de selle",
+    "pt": "Comprimento do tubo do selim"
+  },
+  "run.sizeRun.stepHint": {
+    "it": "Schema di un passo. Nella riga −, 10 mm sottraggono 10 mm per taglia. Nella riga + si sommano.",
+    "en": "One size step. In the − row, 10 mm subtracts 10 mm per size. The + row adds it.",
+    "de": "Ein Größenschritt. In Zeile − werden 10 mm je Größe abgezogen, in Zeile + addiert.",
+    "es": "Un paso de talla. En la fila −, 10 mm restan 10 mm por talla. La fila + los suma.",
+    "fr": "Un pas de taille. Sur la ligne −, 10 mm sont retirés par taille. La ligne + les ajoute.",
+    "pt": "Um passo de tamanho. Na linha −, 10 mm são subtraídos por tamanho. Na linha + são somados."
+  },
+  "run.sizeRun.complete": {
+    "it": "Per creare la serie, indica la taglia base e scegli il catalogo o completa le variazioni delle righe in uso.",
+    "en": "To create the run, enter a base size and choose a catalogue or complete the steps for each active row.",
+    "de": "Für die Größenreihe Grundgröße eingeben und Katalog wählen oder alle Schritte der aktiven Zeilen ausfüllen.",
+    "es": "Para crear la serie, indica la talla base y elige un catálogo o completa los incrementos de las filas activas.",
+    "fr": "Pour créer la gamme, indiquez la taille de base et choisissez un catalogue ou complétez les écarts des lignes actives.",
+    "pt": "Para criar a série, indique o tamanho base e escolha um catálogo ou preencha os incrementos das linhas ativas."
+  },
+  "run.sizeRun.select": {
+    "it": "Includi almeno una nuova taglia.",
+    "en": "Include at least one new size.",
+    "de": "Mindestens eine neue Größe einschließen.",
+    "es": "Incluye al menos una talla nueva.",
+    "fr": "Incluez au moins une nouvelle taille.",
+    "pt": "Inclua pelo menos um tamanho novo."
+  },
+  "run.sizeRun.failed": {
+    "it": "Correggi o escludi le taglie non risolte.",
+    "en": "Fix or exclude unsolved sizes.",
+    "de": "Ungelöste Größen korrigieren oder ausschließen.",
+    "es": "Corrige o excluye las tallas sin resolver.",
+    "fr": "Corrigez ou excluez les tailles non résolues.",
+    "pt": "Corrija ou exclua os tamanhos não resolvidos."
+  },
+  "run.sizeRun.switch": {
+    "it": "Passa a {size} e apri {tool}",
+    "en": "Switch to {size} and open {tool}",
+    "de": "Zu {size} wechseln und {tool} öffnen",
+    "es": "Cambiar a {size} y abrir {tool}",
+    "fr": "Passer à {size} et ouvrir {tool}",
+    "pt": "Mudar para {size} e abrir {tool}"
+  },
+  "run.sizeRun.inspectUnavailable": {
+    "it": "Per aprire lo strumento, includi e risolvi questa taglia.",
+    "en": "Include and solve this size to open the tool.",
+    "de": "Diese Größe zum Öffnen des Werkzeugs einschließen und lösen.",
+    "es": "Incluye y resuelve esta talla para abrir la herramienta.",
+    "fr": "Incluez et résolvez cette taille pour ouvrir l’outil.",
+    "pt": "Inclua e resolva este tamanho para abrir a ferramenta."
+  },
+  "run.sizeRun.clearLink": {
+    "it": "Annulla apertura",
+    "en": "Cancel inspection",
+    "de": "Prüfung abbrechen",
+    "es": "Cancelar inspección",
+    "fr": "Annuler l’inspection",
+    "pt": "Cancelar inspeção"
+  },
+  "run.sizeRun.coincident": {
+    "it": "Le variazioni immesse sono tutte a zero.",
+    "en": "All entered steps are zero.",
+    "de": "Alle eingegebenen Schritte sind null.",
+    "es": "Todos los incrementos introducidos son cero.",
+    "fr": "Tous les écarts saisis sont nuls.",
+    "pt": "Todos os incrementos introduzidos são zero."
+  },
+  "diagram.size_run.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 190\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M117 135L174 81L299 79L315 118L208 174Z M208 174L174 81\" stroke-dasharray=\"3 5\" stroke-width=\"2\"/><path d=\"M117 135L168 60L322 58L342 114L208 174Z M208 174L168 60\" stroke-width=\"2.7\"/><path d=\"M117 135L160 37L347 35L367 110L208 174Z M208 174L160 37\" stroke-dasharray=\"10 5\" stroke-width=\"2\"/><circle cx=\"208\" cy=\"174\" r=\"5\" fill=\"#657568\"/><circle cx=\"117\" cy=\"135\" r=\"3\" fill=\"#657568\"/><path data-d=\"down_stack\" d=\"M299 79H403M322 58H403M390 58V79m-4 -21h8m-8 21h8\"/><path data-d=\"up_stack\" d=\"M322 58H445M347 35H445M432 35V58m-4 -23h8m-8 23h8\"/><path data-d=\"down_reach\" d=\"M299 79V20M322 58V20M299 25H322m-23 -4v8m23 -8v8\"/><path data-d=\"up_reach\" d=\"M322 58V15M347 35V15M322 15H347m-25 -4v8m25 -8v8\"/><path data-d=\"down_seat\" d=\"M174 81L142 92M168 60L136 71M142 92L136 71m-4 2l8 -3m-2 23l8 -3\"/><path data-d=\"up_seat\" d=\"M168 60L119 76M160 37L111 53M119 76L111 53m-4 2l8 -3m0 25l8 -3\"/><path d=\"M105 99H117M99 48H111m-6 -6v12\"/></svg>"
+  },
+  "diagram.size_run.marks": {
+    "*": "down_stack 0.8208 0.4316;down_reach 0.6167 0.0789;down_seat 0.3104 0.5158;up_stack 0.9563 0.2316;up_reach 0.7542 0.0789;up_seat 0.1979 0.3632"
+  },
+  "diagram.size_run.down_stack": {
+    "it": "− Differenza verticale fra le sommità dello sterzo.",
+    "en": "− Vertical difference between the head-tube tops.",
+    "de": "− Vertikaler Abstand der Steuerrohroberkanten.",
+    "es": "− Diferencia vertical entre los extremos superiores de los tubos de dirección.",
+    "fr": "− Écart vertical entre les sommets des douilles de direction.",
+    "pt": "− Diferença vertical entre os topos dos tubos de direção."
+  },
+  "diagram.size_run.down_reach": {
+    "it": "− Differenza orizzontale fra le sommità dello sterzo.",
+    "en": "− Horizontal difference between the head-tube tops.",
+    "de": "− Horizontaler Abstand der Steuerrohroberkanten.",
+    "es": "− Diferencia horizontal entre los extremos superiores de los tubos de dirección.",
+    "fr": "− Écart horizontal entre les sommets des douilles de direction.",
+    "pt": "− Diferença horizontal entre os topos dos tubos de direção."
+  },
+  "diagram.size_run.down_seat": {
+    "it": "− Differenza di lunghezza lungo l’asse del piantone, dal movimento centrale alla sua sommità.",
+    "en": "− Length difference along the seat-tube axis, from the bottom bracket to its top.",
+    "de": "− Längenunterschied entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
+    "es": "− Diferencia de longitud por el eje del tubo de sillín desde el pedalier hasta su extremo superior.",
+    "fr": "− Écart de longueur le long de l’axe du tube de selle, du pédalier à son sommet.",
+    "pt": "− Diferença de comprimento pelo eixo do tubo do selim, do movimento central ao topo."
+  },
+  "diagram.size_run.up_stack": {
+    "it": "+ Differenza verticale fra le sommità dello sterzo.",
+    "en": "+ Vertical difference between the head-tube tops.",
+    "de": "+ Vertikaler Abstand der Steuerrohroberkanten.",
+    "es": "+ Diferencia vertical entre los extremos superiores de los tubos de dirección.",
+    "fr": "+ Écart vertical entre les sommets des douilles de direction.",
+    "pt": "+ Diferença vertical entre os topos dos tubos de direção."
+  },
+  "diagram.size_run.up_reach": {
+    "it": "+ Differenza orizzontale fra le sommità dello sterzo.",
+    "en": "+ Horizontal difference between the head-tube tops.",
+    "de": "+ Horizontaler Abstand der Steuerrohroberkanten.",
+    "es": "+ Diferencia horizontal entre los extremos superiores de los tubos de dirección.",
+    "fr": "+ Écart horizontal entre les sommets des douilles de direction.",
+    "pt": "+ Diferença horizontal entre os topos dos tubos de direção."
+  },
+  "diagram.size_run.up_seat": {
+    "it": "+ Differenza di lunghezza lungo l’asse del piantone, dal movimento centrale alla sua sommità.",
+    "en": "+ Length difference along the seat-tube axis, from the bottom bracket to its top.",
+    "de": "+ Längenunterschied entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
+    "es": "+ Diferencia de longitud por el eje del tubo de sillín desde el pedalier hasta su extremo superior.",
+    "fr": "+ Écart de longueur le long de l’axe du tube de selle, du pédalier à son sommet.",
+    "pt": "+ Diferença de comprimento pelo eixo do tubo do selim, do movimento central ao topo."
+  },
+  "diagram.size_run_angles.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M108 152L155 72L315 60L342 113L214 170Z M214 170L155 72 M342 113L365 152\" stroke-width=\"2.5\"/><circle cx=\"214\" cy=\"170\" r=\"4\" fill=\"#657568\"/><path data-d=\"head_angle_limit\" d=\"M320.2 70.2A48 48 0 0 0 311.8 75.7\"/><path data-d=\"seat_angle_limit\" d=\"M184.1 120.3A58 58 0 0 1 196.9 114.6\"/><path data-d=\"head_angle_limit\" d=\"M342 113L296 56\" stroke-dasharray=\"4 3\"/><path data-d=\"seat_angle_limit\" d=\"M214 170L182 66\" stroke-dasharray=\"4 3\"/></svg>"
+  },
+  "diagram.size_run_angles.marks": {
+    "*": "head_angle_limit 0.6083 0.3410;seat_angle_limit 0.3521 0.5409"
+  },
+  "diagram.size_run_angles.head_angle_limit": {
+    "it": "Scarto massimo tra l’asse dello sterzo della base e l’asse limite tratteggiato.",
+    "en": "Maximum change between the base steering axis and the dashed limit axis.",
+    "de": "Maximale Abweichung zwischen der Basis-Lenkachse und der gestrichelten Grenzachse.",
+    "es": "Variación máxima entre el eje de dirección base y el eje límite discontinuo.",
+    "fr": "Écart maximal entre l’axe de direction de base et l’axe limite en pointillé.",
+    "pt": "Variação máxima entre o eixo de direção da base e o eixo limite tracejado."
+  },
+  "diagram.size_run_angles.seat_angle_limit": {
+    "it": "Scarto massimo tra l’asse del piantone della base e l’asse limite tratteggiato.",
+    "en": "Maximum change between the base seat-tube axis and the dashed limit axis.",
+    "de": "Maximale Abweichung zwischen der Basis-Sitzrohrachse und der gestrichelten Grenzachse.",
+    "es": "Variación máxima entre el eje base del tubo de sillín y el eje límite discontinuo.",
+    "fr": "Écart maximal entre l’axe du tube de selle de base et l’axe limite en pointillé.",
+    "pt": "Variação máxima entre o eixo do tubo do selim da base e o eixo limite tracejado."
+  },
+  "diagram.size_run_targets.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M99 197H381 M207 196H232L215 183L215 150L206 111L218 71L239 88L263 111L280 118 M218 71L219 50 M206 111L222 150L230 180L244 196H230 M205 85L196 111L211 132\" stroke-width=\"2.3\"/><circle cx=\"221\" cy=\"39\" r=\"13\"/><path d=\"M126 136H205\" stroke-width=\"2.5\"/><path data-d=\"height\" d=\"M165 26H223M165 196V26m-5 0h10m-10 170h10\"/><path data-d=\"height_step\" d=\"M306 26V58m-5 -32h10m-10 32h10M221 26H306\"/><path data-d=\"clearance\" d=\"M184 111V136M179 111H206M179 136H201\"/></svg>"
+  },
+  "diagram.size_run_targets.marks": {
+    "*": "height 0.2396 0.4318;height_step 0.6813 0.1955;clearance 0.3500 0.5773"
+  },
+  "diagram.size_run_targets.height": {
+    "it": "Dal pavimento alla sommità del capo.",
+    "en": "Floor to the top of the head.",
+    "de": "Vom Boden bis zum Scheitel.",
+    "es": "Del suelo a la parte superior de la cabeza.",
+    "fr": "Du sol au sommet de la tête.",
+    "pt": "Do chão ao topo da cabeça."
+  },
+  "diagram.size_run_targets.height_step": {
+    "it": "Differenza di statura fra due taglie vicine.",
+    "en": "Height difference between two adjacent sizes.",
+    "de": "Größenunterschied in der Körperhöhe zwischen zwei Nachbargrößen.",
+    "es": "Diferencia de estatura entre dos tallas consecutivas.",
+    "fr": "Différence de stature entre deux tailles voisines.",
+    "pt": "Diferença de estatura entre dois tamanhos consecutivos."
+  },
+  "diagram.size_run_targets.clearance": {
+    "it": "Luce verticale tra il cavallo e il tubo superiore.",
+    "en": "Vertical clearance between the crotch and top tube.",
+    "de": "Senkrechter Abstand zwischen Schritt und Oberrohr.",
+    "es": "Distancia vertical entre la entrepierna y el tubo superior.",
+    "fr": "Dégagement vertical entre l’entrejambe et le tube supérieur.",
+    "pt": "Distância vertical entre a entreperna e o tubo superior."
+  },
+  "diagram.size_run_rider.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M99 197H381 M207 196H232L215 183L215 150L206 111L218 71L239 88L263 111L280 118 M218 71L219 50 M206 111L222 150L230 180L244 196H230 M205 85L196 111L211 132\" stroke-width=\"2.3\"/><circle cx=\"221\" cy=\"39\" r=\"13\"/><path data-d=\"inseam\" d=\"M199 111H151V196m-5 -85h10m-10 85h10\"/><path data-d=\"arm\" d=\"M222 63L244 79L269 103L285 110\"/><path data-d=\"torso\" d=\"M190 108L203 73m-5 -2l10 4m-23 32l10 4\"/><path data-d=\"foot\" d=\"M204 205H243m-39 -4v8m39 -8v8\"/><path data-d=\"lower\" d=\"M327 194V52m-5 0h10m-10 142h10\"/><path data-d=\"upper\" d=\"M382 194V24m-5 0h10m-10 170h10\"/></svg>"
+  },
+  "diagram.size_run_rider.marks": {
+    "*": "inseam 0.2771 0.7091;arm 0.5792 0.4045;torso 0.3750 0.3773;foot 0.5417 0.9182;lower 0.7250 0.4500;upper 0.8354 0.3364"
+  },
+  "diagram.size_run_rider.inseam": {
+    "it": "Dal pavimento al cavallo.",
+    "en": "Floor to the crotch.",
+    "de": "Vom Boden bis zum Schritt.",
+    "es": "Del suelo a la entrepierna.",
+    "fr": "Du sol à l’entrejambe.",
+    "pt": "Do chão à entreperna."
+  },
+  "diagram.size_run_rider.arm": {
+    "it": "Dalla spalla alla presa della mano.",
+    "en": "Shoulder to hand grip.",
+    "de": "Von der Schulter bis zum Handgriff.",
+    "es": "Del hombro al agarre de la mano.",
+    "fr": "De l’épaule à la prise de la main.",
+    "pt": "Do ombro até à pega da mão."
+  },
+  "diagram.size_run_rider.torso": {
+    "it": "Sviluppo del busto dal bacino alla spalla.",
+    "en": "Torso length from hip to shoulder.",
+    "de": "Rumpflänge von der Hüfte bis zur Schulter.",
+    "es": "Longitud del torso de la cadera al hombro.",
+    "fr": "Longueur du buste de la hanche à l’épaule.",
+    "pt": "Comprimento do tronco da anca ao ombro."
+  },
+  "diagram.size_run_rider.foot": {
+    "it": "Dal tallone alla punta del piede.",
+    "en": "Heel to the tip of the foot.",
+    "de": "Von der Ferse bis zur Fußspitze.",
+    "es": "Del talón a la punta del pie.",
+    "fr": "Du talon à la pointe du pied.",
+    "pt": "Do calcanhar à ponta do pé."
+  },
+  "diagram.size_run_rider.lower": {
+    "it": "Estremo inferiore della statura adatta alla taglia.",
+    "en": "Lower rider-height bound for this size.",
+    "de": "Untergrenze der Körperhöhe für diese Größe.",
+    "es": "Estatura mínima para esta talla.",
+    "fr": "Stature minimale pour cette taille.",
+    "pt": "Estatura mínima para este tamanho."
+  },
+  "diagram.size_run_rider.upper": {
+    "it": "Estremo superiore della statura adatta alla taglia.",
+    "en": "Upper rider-height bound for this size.",
+    "de": "Obergrenze der Körperhöhe für diese Größe.",
+    "es": "Estatura máxima para esta talla.",
+    "fr": "Stature maximale pour cette taille.",
+    "pt": "Estatura máxima para este tamanho."
+  },
+  "diagram.size_run_overrides.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M108 152L155 72L315 60L342 113L214 170Z M214 170L155 72 M342 113L365 152\" stroke-width=\"2.5\"/><circle cx=\"214\" cy=\"170\" r=\"4\" fill=\"#657568\"/><circle cx=\"365\" cy=\"152\" r=\"37\" stroke-dasharray=\"4 3\"/><circle cx=\"108\" cy=\"152\" r=\"37\" stroke-dasharray=\"4 3\"/><path data-d=\"stack\" d=\"M315 60H277V170H214\"/><path data-d=\"reach\" d=\"M214 170V37H315V60\"/><path data-d=\"seat_length\" d=\"M200 178L140 79\"/><path data-d=\"head_angle\" d=\"M342 113H300 M325 113A17 17 0 0 1 332 99\"/><path data-d=\"seat_angle\" d=\"M214 170H164 M193 170A21 21 0 0 1 203 152\"/><path data-d=\"wheel_bsd\" d=\"M365 122V182m-5 -60h10m-10 60h10\"/><path data-d=\"front_tire_height\" d=\"M365 115H408m-43 7h43m-6 -7v7\"/><path data-d=\"rear_tire_height\" d=\"M108 115H66m42 7H66m6 -7v7\"/></svg>"
+  },
+  "diagram.size_run_overrides.marks": {
+    "*": "stack 0.5479 0.5682;reach 0.5167 0.1182;seat_length 0.3104 0.5364;head_angle 0.6562 0.4273;seat_angle 0.4210 0.6909;wheel_bsd 0.7979 0.6773;front_tire_height 0.8771 0.4909;rear_tire_height 0.1146 0.4864"
+  },
+  "diagram.size_run_overrides.stack": {
+    "it": "Dal movimento alla sommità dello sterzo, in verticale.",
+    "en": "Vertical distance from the bottom bracket to the head-tube top.",
+    "de": "Vertikaler Abstand vom Tretlager bis zur Steuerrohroberkante.",
+    "es": "Del pedalier al extremo superior de la dirección, en vertical.",
+    "fr": "Du pédalier au sommet de la douille, à la verticale.",
+    "pt": "Do movimento central ao topo da direção, na vertical."
+  },
+  "diagram.size_run_overrides.reach": {
+    "it": "Dal movimento alla sommità dello sterzo, in orizzontale.",
+    "en": "Horizontal distance from the bottom bracket to the head-tube top.",
+    "de": "Horizontaler Abstand vom Tretlager bis zur Steuerrohroberkante.",
+    "es": "Del pedalier al extremo superior de la dirección, en horizontal.",
+    "fr": "Du pédalier au sommet de la douille, à l’horizontale.",
+    "pt": "Do movimento central ao topo da direção, na horizontal."
+  },
+  "diagram.size_run_overrides.seat_length": {
+    "it": "Dal movimento alla sommità del piantone, lungo il suo asse.",
+    "en": "Along the seat-tube axis from the bottom bracket to its top.",
+    "de": "Entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
+    "es": "Del pedalier al extremo del tubo de sillín por su eje.",
+    "fr": "Du pédalier au sommet du tube de selle, le long de son axe.",
+    "pt": "Do movimento central ao topo do tubo do selim, ao longo do eixo."
+  },
+  "diagram.size_run_overrides.head_angle": {
+    "it": "Scarto massimo dell’angolo tra asse dello sterzo e orizzontale rispetto alla base.",
+    "en": "Maximum change from the base head angle, measured from horizontal to the steering axis.",
+    "de": "Maximale Änderung des Steuerwinkels zur Basis, gemessen zwischen Horizontale und Lenkachse.",
+    "es": "Variación máxima del ángulo de dirección respecto a la base, entre la horizontal y el eje de dirección.",
+    "fr": "Écart maximal de l’angle de direction par rapport à la base, mesuré entre l’horizontale et l’axe de direction.",
+    "pt": "Variação máxima do ângulo de direção em relação à base, entre a horizontal e o eixo de direção."
+  },
+  "diagram.size_run_overrides.seat_angle": {
+    "it": "Scarto massimo dell’angolo tra asse del piantone e orizzontale rispetto alla base.",
+    "en": "Maximum change from the base seat angle, measured from horizontal to the seat-tube axis.",
+    "de": "Maximale Änderung des Sitzwinkels zur Basis, zwischen Horizontale und Sitzrohrachse.",
+    "es": "Variación máxima del ángulo del tubo de sillín respecto a la base, entre la horizontal y su eje.",
+    "fr": "Écart maximal de l’angle du tube de selle par rapport à la base, entre l’horizontale et son axe.",
+    "pt": "Variação máxima do ângulo do tubo do selim em relação à base, entre a horizontal e o seu eixo."
+  },
+  "diagram.size_run_overrides.wheel_bsd": {
+    "it": "Diametro di calettamento del tallone sul cerchio.",
+    "en": "Diameter at the rim’s tyre bead seat.",
+    "de": "Durchmesser am Felgenwulstsitz.",
+    "es": "Diámetro del asiento del talón en la llanta.",
+    "fr": "Diamètre au siège de talon de la jante.",
+    "pt": "Diâmetro do assento do talão no aro."
+  },
+  "diagram.size_run_overrides.front_tire_height": {
+    "it": "Altezza radiale anteriore dal tallone al battistrada.",
+    "en": "Front radial height from tyre bead to tread.",
+    "de": "Radiale Höhe vorn vom Reifenwulst bis zur Lauffläche.",
+    "es": "Altura radial delantera del talón a la banda de rodadura.",
+    "fr": "Hauteur radiale avant du talon à la bande de roulement.",
+    "pt": "Altura radial dianteira do talão à banda de rodagem."
+  },
+  "diagram.size_run_overrides.rear_tire_height": {
+    "it": "Altezza radiale posteriore dal tallone al battistrada.",
+    "en": "Rear radial height from tyre bead to tread.",
+    "de": "Radiale Höhe hinten vom Reifenwulst bis zur Lauffläche.",
+    "es": "Altura radial trasera del talón a la banda de rodadura.",
+    "fr": "Hauteur radiale arrière du talon à la bande de roulement.",
+    "pt": "Altura radial traseira do talão à banda de rodagem."
+  },
+  "diagram.size_run_contacts.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M105 151L166 96L318 95L335 130L208 158Z M208 158L166 96L145 44m-18 0h37M318 95L305 57L342 52L369 48\" stroke-width=\"2.5\"/><circle cx=\"208\" cy=\"158\" r=\"5\" fill=\"#657568\"/><circle cx=\"145\" cy=\"44\" r=\"3\" fill=\"#657568\"/><circle cx=\"342\" cy=\"52\" r=\"3\" fill=\"#657568\"/><circle cx=\"369\" cy=\"48\" r=\"3\" fill=\"#657568\"/><path d=\"M196 158H427m-8 -5l8 5-8 5M208 168V23m-5 8l5 -8 5 8\" stroke-dasharray=\"4 3\"/>\n<path data-optional=\"1\" data-d=\"saddle_height\" d=\"M208 158L145 44\"/>\n\n<path data-optional=\"1\" data-d=\"saddle_x\" d=\"M145 44V23H208\"/>\n\n<path data-optional=\"1\" data-d=\"saddle_z\" d=\"M145 44H89V158H208\"/>\n\n<path data-optional=\"1\" data-d=\"bar_x\" d=\"M208 158V184H342V52\"/>\n\n<path data-optional=\"1\" data-d=\"bar_z\" d=\"M342 52H394V158\"/>\n\n<path data-optional=\"1\" data-d=\"hands_x\" d=\"M208 158V207H369V48\"/>\n\n<path data-optional=\"1\" data-d=\"hands_z\" d=\"M369 48H440V158\"/>\n</svg>"
+  },
+  "diagram.size_run_contacts.marks": {
+    "*": "saddle_height 0.3625 0.5091;saddle_x 0.3583 0.0682;saddle_z 0.1417 0.4682;bar_x 0.5708 0.7818;bar_z 0.8125 0.5091;hands_x 0.7000 0.9409;hands_z 0.9417 0.4091"
+  },
+  "diagram.size_run_contacts.saddle_height": {
+    "it": "Distanza diretta dal centro del movimento al riferimento sella, nel piano laterale.",
+    "en": "Direct side-view distance from the bottom bracket centre to the saddle reference.",
+    "de": "Direkter Abstand von der Tretlagermitte zum Sattelreferenzpunkt in der Seitenansicht.",
+    "es": "Distancia directa lateral del centro del pedalier a la referencia del sillín.",
+    "fr": "Distance directe en vue latérale du centre du pédalier au repère de selle.",
+    "pt": "Distância lateral direta do centro do movimento à referência do selim."
+  },
+  "diagram.size_run_contacts.saddle_x": {
+    "it": "X del riferimento sella dal movimento, negativo verso il retro.",
+    "en": "Saddle reference X from the bottom bracket, negative rearward.",
+    "de": "X des Sattelreferenzpunkts ab Tretlager, nach hinten negativ.",
+    "es": "X de la referencia del sillín desde el pedalier, negativo hacia atrás.",
+    "fr": "X du repère de selle depuis le pédalier, négatif vers l’arrière.",
+    "pt": "X da referência do selim a partir do movimento, negativo para trás."
+  },
+  "diagram.size_run_contacts.saddle_z": {
+    "it": "Z del riferimento sella dal movimento, positivo verso l’alto.",
+    "en": "Saddle reference Z from the bottom bracket, positive upward.",
+    "de": "Z des Sattelreferenzpunkts ab Tretlager, nach oben positiv.",
+    "es": "Z de la referencia del sillín desde el pedalier, positivo hacia arriba.",
+    "fr": "Z du repère de selle depuis le pédalier, positif vers le haut.",
+    "pt": "Z da referência do selim a partir do movimento, positivo para cima."
+  },
+  "diagram.size_run_contacts.bar_x": {
+    "it": "X del centro manubrio dal movimento, positivo in avanti.",
+    "en": "Handlebar centre X from the bottom bracket, positive forward.",
+    "de": "X der Lenkermitte ab Tretlager, nach vorn positiv.",
+    "es": "X del centro del manillar desde el pedalier, positivo hacia delante.",
+    "fr": "X du centre du cintre depuis le pédalier, positif vers l’avant.",
+    "pt": "X do centro do guiador a partir do movimento, positivo para a frente."
+  },
+  "diagram.size_run_contacts.bar_z": {
+    "it": "Z del centro manubrio dal movimento, positivo verso l’alto.",
+    "en": "Handlebar centre Z from the bottom bracket, positive upward.",
+    "de": "Z der Lenkermitte ab Tretlager, nach oben positiv.",
+    "es": "Z del centro del manillar desde el pedalier, positivo hacia arriba.",
+    "fr": "Z du centre du cintre depuis le pédalier, positif vers le haut.",
+    "pt": "Z do centro do guiador a partir do movimento, positivo para cima."
+  },
+  "diagram.size_run_contacts.hands_x": {
+    "it": "X della presa sinistra dal movimento, positivo in avanti.",
+    "en": "Left hand grip X from the bottom bracket, positive forward.",
+    "de": "X des linken Handgriffs ab Tretlager, nach vorn positiv.",
+    "es": "X del agarre izquierdo desde el pedalier, positivo hacia delante.",
+    "fr": "X de la prise gauche depuis le pédalier, positif vers l’avant.",
+    "pt": "X da pega esquerda a partir do movimento, positivo para a frente."
+  },
+  "diagram.size_run_contacts.hands_z": {
+    "it": "Z della presa sinistra dal movimento, positivo verso l’alto.",
+    "en": "Left hand grip Z from the bottom bracket, positive upward.",
+    "de": "Z des linken Handgriffs ab Tretlager, nach oben positiv.",
+    "es": "Z del agarre izquierdo desde el pedalier, positivo hacia arriba.",
+    "fr": "Z de la prise gauche depuis le pédalier, positif vers le haut.",
+    "pt": "Z da pega esquerda a partir do movimento, positivo para cima."
+  },
+  "run.sizeRun.number": {
+    "it": "Inserisci un numero valido in mm.",
+    "en": "Enter a valid number in mm.",
+    "de": "Gültige Zahl in mm eingeben.",
+    "es": "Introduce un número válido en mm.",
+    "fr": "Saisissez un nombre valide en mm.",
+    "pt": "Introduza um número válido em mm."
+  },
+  "run.sizeRun.groundLocked": {
+    "it": "Impossibile raggiungere le quote al suolo con il modo di calcolo o i blocchi attivi.",
+    "en": "The active driving mode or locks prevent solving the ground dimensions.",
+    "de": "Der aktive Berechnungsmodus oder die Sperren verhindern das Lösen der Bodenmaße.",
+    "es": "El modo de cálculo o los bloqueos activos impiden resolver las cotas al suelo.",
+    "fr": "Le mode de calcul ou les verrous actifs empêchent de résoudre les cotes au sol.",
+    "pt": "O modo de cálculo ou os bloqueios ativos impedem resolver as cotas ao solo."
+  },
+  "run.sizeRun.deltaFrom": {
+    "it": "Δ rispetto alla taglia precedente ({size})",
+    "en": "Δ from the previous size ({size})",
+    "de": "Δ zur vorherigen Größe ({size})",
+    "es": "Δ con respecto a la talla anterior ({size})",
+    "fr": "Δ par rapport à la taille précédente ({size})",
+    "pt": "Δ em relação ao tamanho anterior ({size})"
+  }
+}

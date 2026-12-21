@@ -3,11 +3,13 @@
 use crate::{app::BikeCraftApp, engine::frame, export_job, i18n::Lang};
 use bikecraft_core::{projects, size_run};
 use bikecraft_sheet_pdf::job::Job;
-use bikecraft_ui_kit::{theme, widgets};
+use bikecraft_ui_kit::theme;
 use egui::{pos2, vec2, Align2, Rect, Ui};
 use serde_json::{json, Value};
 
 mod inspectors;
+#[path = "forms/panel_diagram/size_run.rs"]
+pub(crate) mod panel_diagram;
 pub use bikecraft_core::size_run::active;
 use inspectors::Link;
 
@@ -25,7 +27,8 @@ pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
         ui.strong(lang.t("run.size"));
         for m in members {
             let label = m["label"].as_str().unwrap_or_default();
-            if ui.selectable_label(m["id"] == f["active"], label).clicked() && m["id"] != f["active"] {
+            if ui.add(egui::Button::selectable(m["id"] == f["active"], label).min_size(vec2(24., 24.))).clicked() && m["id"] != f["active"]
+            {
                 switch = m["id"].as_i64();
             }
         }
@@ -50,6 +53,9 @@ pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
 #[derive(Default)]
 pub struct Editor {
     rules: Value,
+    manual: [Option<[String; 3]>; 2],
+    suggested_base: bool,
+    apply_revision: Option<String>,
     sources: Vec<(String, String)>,
     excluded: Vec<i64>,
     inspect: i64,
@@ -67,15 +73,21 @@ pub struct Editor {
     invalid_label: bool,
 }
 
-fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value) -> bool {
+fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value, invalid: bool) -> bool {
     let mut s = v.as_str().unwrap_or_default().to_owned();
-    let l = ui.label(label);
-    let input = egui::TextEdit::singleline(&mut s).id(egui::Id::unique(("size-label", member))).desired_width(68.);
-    let changed = ui.add(input).labelled_by(l.id).changed();
-    if changed {
+    let label = ui.label(label);
+    let mut input = egui::TextEdit::singleline(&mut s).id(egui::Id::unique(("size-label", member))).desired_width(68.);
+    if invalid {
+        input = input.text_color(theme::tokens(ui.ctx()).error);
+    }
+    let field = ui.add_sized(vec2(72., 24.), input).labelled_by(label.id);
+    if invalid {
+        ui.ctx().accesskit_node_builder(field.id, |node| node.set_invalid(egui::accesskit::Invalid::True));
+    }
+    if field.changed() {
         *v = json!(s);
     }
-    changed
+    field.changed()
 }
 
 fn measure(l: Lang, n: &mut f64) -> egui::DragValue<'_> {
@@ -85,16 +97,26 @@ fn measure(l: Lang, n: &mut f64) -> egui::DragValue<'_> {
         .custom_parser(|s| crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-")))
 }
 
-fn input(ui: &mut Ui, l: Lang, label: &str, v: &mut Value, default: f64) {
+fn numeric_field(response: egui::Response) -> egui::Response {
+    // The Studio web accessibility bridge exposes sliders and their bounds.
+    #[cfg(target_family = "wasm")]
+    response.ctx.accesskit_node_builder(response.id, |node| node.set_role(egui::Role::Slider));
+    response
+}
+
+fn input(ui: &mut Ui, l: Lang, label: &str, v: &mut Value, default: f64) -> egui::Response {
     let mut on = v.is_number();
-    let id = ui.checkbox(&mut on, label).id;
+    let toggle = ui.checkbox(&mut on, label);
     if on {
         let mut n = v.as_f64().unwrap_or(default);
-        if ui.add(measure(l, &mut n)).labelled_by(id).changed() || v.is_null() {
+        let field = numeric_field(ui.add(measure(l, &mut n)).labelled_by(toggle.id));
+        if field.changed() || v.is_null() {
             *v = json!(n);
         }
+        field
     } else {
-        *v = Value::Null
+        *v = Value::Null;
+        toggle
     }
 }
 
@@ -103,9 +125,15 @@ impl Editor {
         let doc = &app.doc().document;
         let f = frame(doc);
         let mut rules = f["size_family"]["rules"].clone();
+        let mut suggested_base = false;
         if rules.is_null() {
-            let starter = f["geometry"]["source_id"].as_str().and_then(projects::size_steps);
-            rules = json!({"base":starter.map(|s|s.1).unwrap_or_default(),"source":starter.map(|s|s.0),
+            let source = f["geometry"]["source_id"].as_str();
+            let starter = source.and_then(projects::size_steps);
+            let stored =
+                f["size_family"]["members"].as_array().into_iter().flatten().find(|m| m["id"] == 0).and_then(|m| m["label"].as_str());
+            let base = stored.or(starter.filter(|s| Some(s.0) != source).map(|s| s.1));
+            suggested_base = base.is_none();
+            rules = json!({"base":base.unwrap_or("M"),"source":starter.map(|s|s.0),
                 "height":doc["rider"]["body_measurements"]["height_mm"],"smaller":2,"larger":2,"rows":{}});
         }
         let sources = app
@@ -115,87 +143,7 @@ impl Editor {
             .filter(|s| s.size.as_deref() == Some("M"))
             .filter_map(|s| Some((s.archetype?, s.label.trim_end_matches(" M").to_owned())))
             .collect();
-        Self { inspect: -rules["smaller"].as_i64().unwrap_or(0), sources, rules, ..Default::default() }
-    }
-
-    fn setup(&mut self, ui: &mut Ui, l: Lang) {
-        let r = &mut self.rules;
-        ui.horizontal_wrapped(|ui| {
-            if text(ui, l.t("run.base"), 0, &mut r["base"]) {
-                self.edited_label = 0;
-            }
-            if self.invalid_label && self.edited_label == 0 {
-                ui.colored_label(theme::tokens(ui.ctx()).error, l.t("run.invalidLabel"));
-            }
-            for (key, name) in [("smaller", "run.below"), ("larger", "run.above")] {
-                let mut n = r[key].as_i64().unwrap_or(2);
-                let label = ui.label(l.t(name));
-                if ui.add(egui::DragValue::new(&mut n).range(0..=12)).labelled_by(label.id).changed() {
-                    r[key] = json!(n)
-                }
-            }
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.label(l.t("run.steps"));
-            let current = self.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
-            egui::ComboBox::from_id_salt("size-source").selected_text(current).show_ui(ui, |ui| {
-                for (id, name) in &self.sources {
-                    if ui.selectable_label(r["source"] == *id, name).clicked() {
-                        r["source"] = json!(id);
-                        r["down"] = Value::Null;
-                        r["up"] = Value::Null;
-                    }
-                }
-            });
-        });
-        let mut steps = r["source"].as_str().and_then(projects::size_steps).map(|s| s.2).unwrap_or_default();
-        // L→M uses the upper catalogue step. S→M uses the lower one.
-        let base = r["base"].as_str().unwrap_or_default().trim_start_matches('X');
-        if base == "L" {
-            steps[0] = steps[1]
-        } else if base == "S" {
-            steps[1] = steps[0]
-        }
-        ui.horizontal_wrapped(|ui| {
-            for (key, sign, i) in [("down", "−", 0), ("up", "+", 1)] {
-                ui.label(sign);
-                let mut vals = serde_json::from_value::<[f64; 3]>(r[key].clone()).unwrap_or(steps[i]);
-                let mut changed = false;
-                for (n, title) in vals.iter_mut().zip(["Stack", "Reach", l.t("run.seat")]) {
-                    let id = ui.label(title).id;
-                    if ui.add(measure(l, n)).labelled_by(id).changed() {
-                        changed = true;
-                    }
-                }
-                if changed {
-                    r[key] = json!(vals);
-                }
-            }
-        });
-        ui.collapsing(l.t("run.angleLimits"), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                input(ui, l, l.t("run.ha"), &mut r["head_angle_limit"], 0.);
-                input(ui, l, l.t("run.sa"), &mut r["seat_angle_limit"], 0.);
-            });
-        });
-        ui.collapsing(l.t("run.targets"), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                for (k, name, initial) in
-                    [("height", "run.height", 1756.), ("height_step", "run.interval", 50.), ("clearance", "run.room", 50.)]
-                {
-                    input(ui, l, l.t(name), &mut r[k], initial);
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                for (group, name) in [
-                    (Value::Null, "—"),
-                    (json!("male"), l.t("riderProfile.prefill.groupMale")),
-                    (json!("female"), l.t("riderProfile.prefill.groupFemale")),
-                ] {
-                    ui.selectable_value(&mut r["group"], group, name);
-                }
-            });
-        });
+        Self { inspect: -rules["smaller"].as_i64().unwrap_or(0), sources, rules, suggested_base, ..Default::default() }
     }
 
     fn selected(&self) -> Vec<i64> {
@@ -206,23 +154,47 @@ impl Editor {
     }
 
     fn request_key(&self, app: &BikeCraftApp) -> String {
-        format!("size:{}:{}:{:?}:{}", app.doc().history.revision(), self.rules, self.selected(), self.apply)
+        format!(
+            "size:{}:{}:{}:{}:{:?}:{}:{}",
+            app.doc().id,
+            app.panel().unwrap().opened,
+            app.doc().history.revision(),
+            self.rules,
+            self.selected(),
+            self.missing_steps(),
+            self.apply
+        )
+    }
+
+    fn missing_steps(&self) -> bool {
+        [("smaller", "down"), ("larger", "up")].iter().enumerate().any(|(i, &(count, step))| {
+            self.rules[count].as_i64().is_some_and(|n| n > 0)
+                && self.rules[step].is_null()
+                && (self.rules["source"].is_null() || self.manual[i].is_some())
+        })
     }
 
     fn update(&mut self, app: &BikeCraftApp, ui: &Ui) -> Option<Value> {
+        if self.apply_revision.as_deref().is_some_and(|rev| rev != app.doc().history.revision()) {
+            self.apply = false;
+            self.apply_revision = None;
+            self.reply = Value::Null;
+        }
         let selected = self.selected();
         let key = self.request_key(app);
         if self.key == key {
             return None;
         }
-        // A custom frame has no catalogue label or increments to preview.
-        if self.rules["base"].as_str().is_none_or(|s| s.trim().is_empty())
-            || (self.rules["source"].is_null()
-                && [("smaller", "down"), ("larger", "up")]
-                    .iter()
-                    .any(|&(count, step)| self.rules[count].as_i64().is_some_and(|n| n > 0) && self.rules[step].is_null()))
-        {
+        if self.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) || self.missing_steps() {
             self.reply = Value::Null;
+            self.oversized = None;
+            self.invalid_label = false;
+            self.error.clear();
+            self.key = key;
+            return None;
+        }
+        // Keep the last rows available so an excluded size can be included again.
+        if selected.is_empty() {
             self.oversized = None;
             self.invalid_label = false;
             self.error.clear();
@@ -247,7 +219,7 @@ impl Editor {
         self.error.clear();
         match result.and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string())) {
             Ok(reply) if reply["invalid_label"] == true => self.invalid_label = true,
-            Ok(mut reply) if self.apply => {
+            Ok(mut reply) if self.apply && reply["document"].is_object() => {
                 let d = reply["document"].take();
                 let bytes = bikecraft_host::project::save(&d);
                 if bytes.len() > bikecraft_host::project::MAX_PROJECT_BYTES {
@@ -263,24 +235,28 @@ impl Editor {
         if self.apply {
             self.destination = None;
             self.apply = false;
+            self.apply_revision = None;
             self.key = self.request_key(app);
         }
         None
     }
 
-    fn comparison(&mut self, ui: &mut Ui, l: Lang, first_preview: bool) {
-        let Some(rows) = self.reply["rows"].as_array() else { return };
+    fn comparison(&mut self, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
+        use egui::{Key, Modifiers};
+        let Some(rows) = self.reply["rows"].as_array().filter(|rows| !rows.is_empty()) else { return };
+        let row_focus = ui.make_persistent_id("size-run-row");
         let index = rows.iter().position(|v| v["id"] == self.inspect).unwrap_or(0);
         let mut focus = index;
-        let mut inspect = !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if !ui.ctx().egui_wants_keyboard_input() {
-            if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
-                focus = (index + 1).min(rows.len() - 1)
+        let mut inspect = false;
+        if ui.data(|d| d.get_temp::<egui::Id>(row_focus)).is_some_and(|id| ui.memory(|m| m.has_focus(id))) {
+            if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown)) {
+                focus = (index + 1).min(rows.len() - 1);
             }
-            if ui.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
-                focus = index.saturating_sub(1)
+            if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowUp)) {
+                focus = index.saturating_sub(1);
             }
         }
+        let arrow_focus = (focus != index).then_some(focus);
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.all, l.t("run.all"));
             ui.checkbox(&mut self.ground, l.t("run.ground"));
@@ -288,10 +264,17 @@ impl Editor {
         });
         overlay(ui, l, rows, focus, self.ground, self.all);
         let wide = ui.available_width() > 595.;
-        egui::Grid::new("sizes").spacing(vec2(9., 3.)).show(ui, |ui| {
+        let room_column = ui.available_width() >= 420.;
+        let column_limit = if room_column { f32::INFINITY } else { (ui.available_width() - 24.) / 3. };
+        egui::Grid::new("sizes").max_col_width(column_limit).spacing(vec2(9., 3.)).show(ui, |ui| {
             ui.label("mm");
-            for col in [l.t("run.size"), "Stack", "Reach", l.t("run.room")] {
-                ui.strong(col);
+            ui.strong(l.t("run.size"));
+            if room_column {
+                ui.strong("Stack");
+                ui.strong("Reach");
+                ui.strong(l.t("run.room"));
+            } else {
+                ui.strong("Stack / Reach");
             }
             if wide {
                 for col in ["run.seat", "run.head", "run.stand"] {
@@ -304,30 +287,47 @@ impl Editor {
                 let id = row["id"].as_i64().unwrap();
                 let mut on = !self.excluded.contains(&id);
                 let label = row["label"].as_str().unwrap();
-                if id == 0 {
+                let include = if id == 0 {
                     ui.label(l.t("run.base"));
-                } else if ui.checkbox(&mut on, "").on_hover_text(label).changed() {
-                    self.excluded.retain(|n| *n != id);
-                    if !on {
-                        self.excluded.push(id)
+                    None
+                } else {
+                    let check = ui.add_sized(vec2(24., 24.), egui::Checkbox::without_text(&mut on));
+                    if check.changed() {
+                        self.excluded.retain(|n| *n != id);
+                        if !on {
+                            self.excluded.push(id);
+                        }
                     }
+                    Some(check)
+                };
+                let size = ui.add(egui::Button::selectable(i == focus, label).min_size(vec2(24., 24.)));
+                if let Some(include) = include {
+                    include.labelled_by(size.id);
                 }
-                let size = ui.selectable_label(i == focus, label);
-                // Open on the selected size so Enter inspects it instead of closing the dialog.
-                if first_preview && i == index {
+                if arrow_focus == Some(i) {
                     size.request_focus();
                 }
-                if size.clicked() || size.has_focus() {
+                if size.has_focus() {
+                    ui.data_mut(|d| d.insert_temp(row_focus, size.id));
+                    ui.memory_mut(|m| {
+                        m.set_focus_lock_filter(size.id, egui::EventFilter { vertical_arrows: true, ..Default::default() });
+                    });
+                    inspect |= ui.input(|i| i.key_pressed(Key::Enter));
+                }
+                if arrow_focus.is_none() && (size.clicked() || size.has_focus()) {
                     focus = i;
-                    inspect |= size.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 }
-                if i == focus && i != index {
-                    size.scroll_to_me(None);
+                if i == focus && i != index || size.gained_focus() {
+                    size.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
                 }
-                for key in ["stack", "reach"] {
-                    ui.label(mm(l, &row["solved"][key]));
+                let [stack, reach] = ["stack", "reach"].map(|key| mm(l, &row["solved"][key]));
+                if room_column {
+                    ui.label(stack);
+                    ui.label(reach);
+                    ui.label(mm(l, &row["rider"]["room"]));
+                } else {
+                    ui.label(format!("{stack} / {reach}"));
                 }
-                ui.label(mm(l, &row["rider"]["room"]));
                 if wide {
                     for k in ["seat_length", "head_length", "standover"] {
                         ui.label(mm(l, &row["solved"][k]));
@@ -350,8 +350,9 @@ impl Editor {
                     "run.review"
                 };
                 let count = row["warnings"].as_array().map_or(0, Vec::len);
-                if ui.selectable_label(false, format!("{} · {count}", l.t(status))).clicked() {
-                    focus = i
+                let status = egui::Button::selectable(false, format!("{} · {count}", l.t(status))).min_size(vec2(24., 24.));
+                if ui.add(status).clicked() {
+                    focus = i;
                 }
                 ui.end_row();
             }
@@ -379,6 +380,9 @@ impl Editor {
         let label = row["label"].as_str().unwrap();
         ui.horizontal_wrapped(|ui| {
             ui.strong(label);
+            if !room_column && row["rider"]["room"].is_number() {
+                ui.label(format!("{} {} mm", l.t("run.room"), mm(l, &row["rider"]["room"])));
+            }
             if row["repeated"] == true {
                 ui.label(l.t("run.repeat"));
             }
@@ -390,11 +394,15 @@ impl Editor {
             ui.label(l.t("run.stale"));
         }
         if let Some(e) = row["error"]["message"].as_str() {
-            ui.label(e);
+            ui.label(if e.starts_with("Cannot satisfy ground dimensions with the active driving mode or locks") {
+                l.t("run.sizeRun.groundLocked")
+            } else {
+                e
+            });
             ui.horizontal_wrapped(|ui| {
                 for cmd in ["lock", "solve_modes", "primary", "tube_catalog"] {
                     let link = Link::new(cmd, "");
-                    if ui.link(link.label(l)).clicked() {
+                    if inspectors::inspection_link(ui, link.label(l)).clicked() {
                         self.destination = Some(link);
                     }
                 }
@@ -402,11 +410,16 @@ impl Editor {
         }
         ui.horizontal_wrapped(|ui| {
             for (k, name) in [("stack", "Stack"), ("reach", "Reach"), ("seat_length", l.t("run.seat"))] {
-                let delta = if focus == 0 { rows[1]["delta"][k].as_f64().map(|n| -n) } else { row["delta"][k].as_f64() };
+                let delta = row["delta"][k].as_f64();
                 let delta = delta.map_or_else(String::new, |n| format!(" (Δ {})", l.signed_number(n, 1)));
                 ui.label(format!("{name} {} → {}{delta}", mm(l, &row["targets"][k]), mm(l, &row["solved"][k])));
             }
         });
+        if row["delta"].is_object() {
+            if let Some(previous) = focus.checked_sub(1).and_then(|i| rows[i]["label"].as_str()) {
+                ui.label(l.f("run.sizeRun.deltaFrom", &[("size", previous)]));
+            }
+        }
         let toe = &row["toe"];
         let status = match toe["status"].as_str() {
             Some("overlap") => "run.hit",
@@ -471,27 +484,26 @@ impl Editor {
                 }
                 if self.inspect != 0 {
                     ui.horizontal_wrapped(|ui| {
-                        if text(ui, l.t("run.size"), self.inspect, &mut cell["label"]) {
+                        let invalid = self.invalid_label && self.edited_label == self.inspect;
+                        if text(ui, l.t("run.size"), self.inspect, &mut cell["label"], invalid) {
                             self.edited_label = self.inspect;
-                        }
-                        if self.invalid_label && self.edited_label == self.inspect {
-                            ui.colored_label(theme::tokens(ui.ctx()).error, l.t("run.invalidLabel"));
                         }
                         if cell["label"] == "" {
                             cell["label"] = Value::Null;
                         }
                     });
-                    egui::Grid::new("member-overrides").show(ui, |ui| {
-                        for (key, name) in [
-                            ("stack", "Stack"),
-                            ("reach", "Reach"),
-                            ("seat_length", l.t("run.seat")),
-                            ("head_angle", l.t("run.ha")),
-                            ("seat_angle", l.t("run.sa")),
-                            ("wheel_bsd", "BSD"),
-                            ("front_tire_height", l.t("geometry.field.front_tire_height")),
-                            ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
-                        ] {
+                    let mut fields = Vec::new();
+                    for (key, name) in [
+                        ("stack", "Stack"),
+                        ("reach", "Reach"),
+                        ("seat_length", l.t("run.seat")),
+                        ("head_angle", l.t("run.ha")),
+                        ("seat_angle", l.t("run.sa")),
+                        ("wheel_bsd", "BSD"),
+                        ("front_tire_height", l.t("geometry.field.front_tire_height")),
+                        ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
+                    ] {
+                        ui.horizontal_wrapped(|ui| {
                             let initial = match key {
                                 "wheel_bsd" => 584.,
                                 "front_tire_height" | "rear_tire_height" => row["solved"][key].as_f64().unwrap_or(32.),
@@ -503,7 +515,9 @@ impl Editor {
                                 row["origins"][key] == "manual"
                             };
                             let was = cell[key].is_number();
-                            ui.horizontal(|ui| input(ui, l, name, &mut cell[key], initial));
+                            let letter = char::from(b'A' + fields.len() as u8);
+                            let field = input(ui, l, &format!("{letter} {name}"), &mut cell[key], initial);
+                            fields.push((key, name, field.id));
                             if cell[key].is_number() {
                                 if let Some(keys) = cell.get_mut("reset").and_then(Value::as_array_mut) {
                                     keys.retain(|k| k != key);
@@ -515,9 +529,9 @@ impl Editor {
                             {
                                 reset_field(cell, key);
                             }
-                            ui.end_row();
-                        }
-                    });
+                        });
+                    }
+                    crate::forms::diagram::size_run_guide(ui, options, l, "size_run_overrides", &fields);
                     for key in ["previous", "current", "targets"] {
                         ui.label(format!(
                             "{} · {} / {} / {}",
@@ -534,27 +548,35 @@ impl Editor {
                         ));
                     }
                 }
+                let mut fields = Vec::new();
                 ui.horizontal_wrapped(|ui| {
                     for (k, n) in [("inseam", 800.), ("arm", 620.), ("torso", 560.), ("foot", 260.)] {
-                        let label = l.t(&format!("riderProfile.field.{k}_mm"));
+                        let name = l.t(&format!("riderProfile.field.{k}_mm"));
+                        let letter = char::from(b'A' + fields.len() as u8);
+                        let label = format!("{letter} {name}");
                         let shown = if row["rider"]["origins"][k] == "ansur2" {
                             format!("{label} · ANSUR II {}", mm(l, &row["rider"][k]))
                         } else {
-                            label.to_owned()
+                            label
                         };
-                        input(ui, l, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
+                        let field = input(ui, l, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
+                        fields.push((k, name, field.id));
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
                     for (k, key, sign) in [("lower", "run.lower", -1.), ("upper", "run.upper", 1.)] {
                         let halfway = row["rider"]["height"].as_f64().unwrap_or(1700.) + sign * half_step;
-                        input(ui, l, l.t(key), &mut cell[k], halfway);
+                        let name = l.t(key);
+                        let letter = char::from(b'A' + fields.len() as u8);
+                        let field = input(ui, l, &format!("{letter} {name}"), &mut cell[k], halfway);
+                        fields.push((k, name, field.id));
                         if row["rider"][k].is_object() {
                             ui.label(format!("{} {} mm", l.t("run.room"), mm(l, &row["rider"][k]["room"])));
                         }
                     }
                 });
-                inspectors::fit(ui, l, row, cell, &mut self.destination);
+                crate::forms::diagram::size_run_guide(ui, options, l, "size_run_rider", &fields);
+                inspectors::fit(ui, l, options, row, cell, &mut self.destination);
                 inspectors::diagnostics(ui, l, row, &mut self.destination);
             });
         });
@@ -633,123 +655,35 @@ fn overlay(ui: &mut Ui, l: Lang, rows: &[Value], focus: usize, ground: bool, all
     }
 }
 
-pub fn show(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect) {
-    let lang = app.lang();
-    let mut state =
-        app.panel_mut().unwrap().sizes.take().or_else(|| app.doc_mut().paused_run.take()).unwrap_or_else(|| Box::new(Editor::open(app)));
-    let mut footer = ui
-        .new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12., 10.))).layout(egui::Layout::right_to_left(egui::Align::Center)));
-    if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-        app.close_panel();
-        return;
-    }
-    let first_preview = state.key.is_empty();
-    let applying = state.apply;
-    if let Some(next) = state.update(app, body) {
-        if let Some(link) = state.destination.take() {
-            match size_run::activate(&next, state.inspect) {
-                Ok(doc) => {
-                    app.close_panel();
-                    app.commit(doc, "size_run", "");
-                    link.open(app, ui.ctx(), &state.rules["rows"][state.inspect.to_string()]["fit"]);
-                }
-                Err(e) => app.toast(e.message, true),
-            }
-        } else {
-            app.close_panel();
-            app.commit(next, "size_run", "");
-        }
-        return;
+impl Editor {
+    fn saved_member<'a>(&self, doc: &'a Value) -> Option<&'a Value> {
+        frame(doc)["size_family"]["members"].as_array()?.iter().find(|m| m["id"] == self.inspect)
     }
 
-    let selected = state.selected();
-    let count = selected.len();
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(body, |ui| {
-        ui.spacing_mut().interact_size.y = 24.;
-        if state.apply {
-            ui.disable();
+    fn current_base(&self, doc: &Value) -> bool {
+        self.inspect == 0 && active(doc).is_none()
+    }
+
+    // True closes the draft into a saved-member inspection. False creates the selected member first.
+    fn use_saved_member(&mut self, app: &mut BikeCraftApp, ctx: &egui::Context) -> Option<bool> {
+        let doc = &app.doc().document;
+        if self.saved_member(doc).is_none() && !self.current_base(doc) {
+            return Some(false);
         }
-        state.setup(ui, lang);
-        if !state.error.is_empty() {
-            ui.colored_label(app.tokens.error, &state.error);
-        } else if state.reply.is_null() && state.key == state.request_key(app) {
-            ui.label(lang.t("run.setup"));
-        }
-        if let Some(document) = state.oversized.as_ref().filter(|_| state.key == state.request_key(app)) {
-            let download = ui.button(lang.t("run.download"));
-            if applying {
-                download.scroll_to_me(Some(egui::Align::Center));
-            }
-            if download.clicked() {
-                let job = Job::FamilyRecovery { document: document.clone(), limit: bikecraft_host::project::MAX_PROJECT_BYTES };
-                if let Err(e) = export_job::save(app, export_job::Export::encode("family.zip", job), None) {
-                    app.toast(e, true)
+        if active(doc).is_some_and(|m| m["id"] != self.inspect) {
+            match size_run::activate(doc, self.inspect).map_err(|e| e.message).and_then(|d| app.engine.validate(&d).map(|_| d)) {
+                Ok(next) => app.commit(next, "size_run", app.lang().t("run.size")),
+                Err(e) => {
+                    app.toast(e, true);
+                    return None;
                 }
             }
         }
-        state.comparison(ui, lang, first_preview);
-    });
-    let fresh = state.key == state.request_key(app);
-    if !fresh {
-        footer.label(lang.t("run.loading"));
-        ui.ctx().request_repaint();
+        let link = self.destination.take().unwrap();
+        app.close_panel();
+        link.open(app, ctx, &self.rules["rows"][self.inspect.to_string()]["fit"]);
+        self.key.clear();
+        app.doc_mut().paused_run = Some(Box::new(std::mem::take(self)));
+        Some(true)
     }
-    let enabled = fresh && !state.apply && !state.invalid_label && state.error.is_empty() && state.reply["can_apply"] == true;
-    let create = if count == 1 { lang.t("run.one").to_owned() } else { lang.f("run.create", &[("n", &count.to_string())]) };
-    let mut create = create;
-    if let Some(link) = &state.destination {
-        let saved = state.reply["expected"]["members"][state.inspect.to_string()].is_string();
-        let name = state.reply["rows"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|r| r["id"] == state.inspect)
-            .and_then(|r| r["label"].as_str())
-            .unwrap_or_default();
-        let title = link.label(lang);
-        if !saved && selected.contains(&state.inspect) && state.reply["can_apply"] == true {
-            create = format!("{create} → {name} · {title}");
-        } else {
-            let id = if saved { state.inspect } else { 0 };
-            let doc = &app.doc().document;
-            let mark = frame(doc)["size_family"]["members"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|m| m["id"] == id)
-                .and_then(|m| m["label"].as_str())
-                .unwrap_or(lang.t("run.base"));
-            let label = format!("{} · {mark} → {title}", lang.t("run.pause"));
-            if widgets::button(&mut footer, &label, widgets::Kind::Primary, fresh).clicked() {
-                if active(doc).is_some_and(|m| m["id"] != id) {
-                    match size_run::activate(doc, id).map_err(|e| e.message).and_then(|d| app.engine.validate(&d).map(|_| d)) {
-                        Ok(next) => app.commit(next, "size_run", lang.t("run.size")),
-                        Err(e) => {
-                            app.toast(e, true);
-                            app.panel_mut().unwrap().sizes = Some(state);
-                            return;
-                        }
-                    }
-                }
-                let link = state.destination.take().unwrap();
-                state.key.clear();
-                app.close_panel();
-                link.open(app, ui.ctx(), &state.rules["rows"][state.inspect.to_string()]["fit"]);
-                app.doc_mut().paused_run = Some(state);
-                return;
-            }
-        }
-        if footer.button("×").on_hover_text(lang.t("run.resume")).clicked() {
-            state.destination = None;
-        }
-        if saved || !selected.contains(&state.inspect) || state.reply["can_apply"] != true {
-            app.panel_mut().unwrap().sizes = Some(state);
-            return;
-        }
-    }
-    if widgets::button(&mut footer, &create, widgets::Kind::Primary, enabled).clicked() {
-        state.apply = true;
-        ui.ctx().request_repaint();
-    }
-    app.panel_mut().unwrap().sizes = Some(state);
 }

@@ -313,6 +313,21 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
 }
 
+/// Keep Size Run’s editor out of startup along with its diagram assets.
+#[inline(never)]
+pub(crate) fn size_run_window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect, inset: f32) {
+    if ready(body, app.lang()).is_none() {
+        panel_diagram::size_run::window(app, body, ui, foot, inset);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn size_run_guide(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, id: &str, fields: &[(&str, &str, Id)]) {
+    if ready(ui, lang).is_none() {
+        panel_diagram::size_run::guide(ui, options, lang, id, fields);
+    }
+}
+
 /// Deferred door for all `check_*` Verifiche diagrams (tabs, deterministic slot routing,
 /// and rendering live inside `panel_diagram::checks`, costing startup WASM zero bytes).
 #[inline(never)]
