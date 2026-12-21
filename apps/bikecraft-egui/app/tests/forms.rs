@@ -147,10 +147,13 @@ fn every_panel_builds_on_every_openable_example() {
             a.open_command(cmd);
             let form = a.form().unwrap_or_else(|| panic!("{}: {cmd} has no form", path.display()));
             assert!(!form.fields.is_empty() || !form.notes.is_empty(), "{}: {cmd} empty", path.display());
-            // Every number shown parses back, and letters are unique.
+            // Every number shown parses back, and each drawing owns distinct letters.
             let units = a.settings.units;
             let mut letters = Vec::new();
             for f in &form.fields {
+                if *cmd == "features" && matches!(f.kind, Kind::PanelDiagram(_)) {
+                    letters.clear();
+                }
                 if let Kind::Number { unit, .. } = f.kind {
                     if !f.value.is_empty() {
                         assert!(forms::parse(units, unit, &f.value).is_some(), "{}: {cmd}.{} = {:?}", path.display(), f.key, f.value);
@@ -309,8 +312,10 @@ fn rear_sections_and_sleeves_edit_as_one_step() {
     set(a, "seat_sleeve.length_mm", "80");
     apply_one(a);
     assert_eq!(geo(a)["seat_sleeve"]["length_mm"], 80.0);
+    let after_first_apply = steps(a);
     set(a, "seat_sleeve.on", "false");
-    apply_one(a);
+    assert!(a.apply_panel());
+    assert!(steps(a) <= after_first_apply, "repeat Apply stays in the opening's history step");
     assert!(geo(a)["seat_sleeve"].is_null());
     // Undo walks back over all of them.
     a.go_to(0);
@@ -1441,8 +1446,33 @@ fn seat_slot_is_edited_with_the_sleeves_and_warns_at_the_joint() {
     assert_eq!((notes.len(), warnings), (3, 3), "{notes:?}");
     assert!(notes[0].contains("32,5") && notes[0].contains("Orizzontale"), "{notes:?}");
     set(a, "seat_slot.on", "false");
-    apply_one(a);
+    assert!(a.apply_panel());
+    assert!(steps(a) <= 2, "repeat Apply stays in the opening's history step");
     assert!(geo(a)["seat_slot"].is_null());
+}
+
+#[test]
+fn blank_sleeve_measurement_reveals_its_group_and_keeps_other_drafts() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("sleeves");
+    let row = |a: &BikeCraftApp, key: &str| a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
+    let initial = a.doc().document.clone();
+    set(a, "seat_sleeve.on", "true");
+    set(a, "seat_sleeve.length_mm", "55");
+    set(a, "seat_sleeve_lower.on", "true");
+    let gap = row(a, "seat_sleeve_lower.radial_gap_mm");
+    set(a, "seat_sleeve_lower.radial_gap_mm", "");
+    assert!(!a.apply_panel());
+    assert_eq!(a.panel().unwrap().focus, Some(gap));
+    assert_eq!(a.doc().document, initial);
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(a.panel().unwrap().draft[gap], "");
+    set(a, "seat_sleeve_lower.radial_gap_mm", "0");
+    apply_one(a);
+    assert_eq!(geo(a)["seat_sleeve"]["length_mm"], 55.0);
+    assert_eq!(geo(a)["seat_sleeve_lower"]["radial_gap_mm"], 0.0);
 }
 
 /// #244: a gusset per joint is edited next to the sleeves, drawn from the
@@ -1466,6 +1496,7 @@ fn gussets_are_edited_with_the_sleeves_and_offered_flat() {
     for id in ["gusset:top_head", "gusset:down_bb"] {
         assert!(offered.iter().any(|(j, _)| j == id), "{offered:?}");
     }
+    a.close_panel();
     a.open_command("sleeves");
     set(a, "gusset.top_head.on", "false");
     set(a, "gusset.down_bb.on", "false");

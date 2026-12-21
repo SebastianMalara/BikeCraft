@@ -248,15 +248,16 @@ pub const LOCKABLE: &[&str] =
     &["reach", "stack", "head_angle", "seat_angle", "head_length", "seat_length", "chainstay", "bb_drop", "rear_old", "bb_width"];
 
 fn lock(c: &Ctx) -> Form {
-    let mut f = Form::default();
-    f.push(c.check("frame_locked", "inspector.lock", c.locked()).behaviour(Behaviour::Instant));
+    let mut f = Form { diagram: Some("frame_lock"), ..Form::default() };
+    f.push(c.check("frame_locked", "inspector.lock", c.locked()).behaviour(Behaviour::Instant).letter('A'));
     f.heading(&c.t("geometry.locked"));
     let locked: Vec<&str> = c.scene()["constraints"]["locked_fields"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    for key in LOCKABLE {
+    for (letter, key) in ('B'..).zip(LOCKABLE) {
         f.push(
             c.check(&format!("lock:{key}"), &format!("geometry.field.{key}"), locked.contains(key))
                 .behaviour(Behaviour::Instant)
-                .enabled(!c.locked()),
+                .enabled(!c.locked())
+                .letter(letter),
         );
     }
     f.notes.push(c.t("geometry.lockFormHelp"));
@@ -722,7 +723,7 @@ fn cargo_preset(presets: &[Value], config: &Value) -> String {
 }
 
 fn special(c: &Ctx) -> Form {
-    let mut f = Form::default();
+    let mut f = Form { diagram: Some("frame_special"), ..Form::default() };
     let (active, variant, config) = current_special(&c.app.doc().document);
     let chosen = c.sel("family", active);
     let options = (active.is_empty())
@@ -730,14 +731,19 @@ fn special(c: &Ctx) -> Form {
         .into_iter()
         .chain(families().map(|fam| (fam["id"].as_str().unwrap_or("").to_string(), c.t(fam["label_key"].as_str().unwrap_or("")))))
         .collect();
-    f.push(c.choice("family", "special.catalog.title", options, &chosen).behaviour(Behaviour::Selector).enabled(!special_locked(c.app)));
+    f.push(
+        c.choice("family", "special.catalog.title", options, &chosen)
+            .behaviour(Behaviour::Selector)
+            .enabled(!special_locked(c.app))
+            .letter('S'),
+    );
     let Some(fam) = family_def(&chosen) else { return f };
     f.diagram = match chosen.as_str() {
         "tandem" => Some("special_tandem"),
         "longtail" => Some("special_longtail"),
         "long_john" => Some("special_cargo"),
         "wheel_deck" => Some("special_wheel_deck"),
-        _ => None,
+        _ => f.diagram,
     };
     let same = active == chosen;
     let variants = fam["variants"]
@@ -884,7 +890,13 @@ fn special_result(d: &Draft) -> Result<Option<(Value, String, bool)>, String> {
             e
         }
     })?;
-    let next = app.engine.settle(&result["document"])?;
+    let mut next = result["document"].clone();
+    if active != family && generated_frame_name(app, source, active) {
+        let path = if next["frame"].is_object() { &mut next["frame"] } else { &mut next };
+        path["geometry"]["name"] = json!(lang.t(fam["label_key"].as_str().unwrap_or_default()));
+        path["evidence"]["name"] = engine::frame(source)["evidence"]["name"].clone();
+    }
+    let next = app.engine.settle(&next)?;
     let (family, variant, _) = current_special(&next);
     let label = family_def(family).and_then(|f| f["label_key"].as_str()).map_or(family, |k| lang.t(k));
     let summary = format!("{label} ({})", variant_label(lang, variant));
@@ -898,4 +910,31 @@ fn special_result(d: &Draft) -> Result<Option<(Value, String, bool)>, String> {
                 .flatten()
                 .any(|key| key.as_str().is_some_and(|key| source.get(key).is_some_and(|part| !part.is_null()) && next[key].is_null())));
     Ok(Some((next, summary, dropped)))
+}
+
+/// Starter titles carry assumed-name provenance. Imported and explicitly named
+/// projects keep their title even when it happens to match a starter.
+fn generated_frame_name(app: &BikeCraftApp, doc: &Value, active: &str) -> bool {
+    let frame = engine::frame(doc);
+    let evidence = &frame["evidence"];
+    let source = frame["geometry"]["source_id"].as_str().unwrap_or_default();
+    if evidence["name"]["basis"] != "assumed"
+        || !(evidence["source_id"]["note"] == "Created as a new project."
+            || source.starts_with("metal_")
+                && evidence["source_id"]["basis"] == "declared"
+                && evidence["source_id"]["reference"].is_string())
+    {
+        return false;
+    }
+    let Some(name) = frame["geometry"]["name"].as_str() else { return false };
+    if let Some(key) = family_def(active).and_then(|f| f["label_key"].as_str()) {
+        return bikecraft_core::projects::STARTER_LANGUAGES.into_iter().filter_map(Lang::from_code).any(|lang| lang.t(key) == name);
+    }
+    app.starters.iter().any(|(id, title, _)| {
+        (source == "user-project" || id == source)
+            && (title == name
+                || bikecraft_core::projects::STARTER_LANGUAGES
+                    .into_iter()
+                    .any(|lang| bikecraft_core::projects::starter_title(id, lang).is_ok_and(|title| title == name)))
+    })
 }

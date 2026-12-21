@@ -1,7 +1,7 @@
 //! #232: Tubi › Officina › Joints. The panel lists every resolved joint of the
 //! project, an old project reads "method not set" without any edit, and the
 //! frame default and per-joint overrides change through `project.joining` as
-//! one undo step each, with the core's limits and incompatibilities enforced.
+//! one undo step per panel opening, with the core's limits and incompatibilities enforced.
 
 use std::{fs, path::Path};
 
@@ -74,15 +74,15 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     assert_eq!(filler, "er70s_2");
     set(&mut a, "d.gap_mm", "0.15");
     assert!(a.apply_panel(), "{:?}", error(&a));
-    assert_eq!(steps(&a), s0 + 2);
+    assert_eq!(steps(&a), s0 + 1);
     assert_eq!(joining(&a)["default"]["gap_mm"], 0.15);
     // One fillet-brazed head joint.
     a.form_select("joint", "top_head".into());
     a.form_instant("joint_method", "fillet_brazed");
-    assert_eq!(steps(&a), s0 + 3, "{:?}", error(&a));
+    assert_eq!(steps(&a), s0 + 1, "{:?}", error(&a));
     set(&mut a, "j.fillet_radius_mm", "8");
     assert!(a.apply_panel(), "{:?}", error(&a));
-    assert_eq!(steps(&a), s0 + 4);
+    assert_eq!(steps(&a), s0 + 1);
     assert_eq!(joining(&a)["joints"]["top_head"], json!({"method": "fillet_brazed", "fillet_radius_mm": 8.0}));
     let rows = table(&a);
     let top = rows.iter().find(|r| r[0] == "Top tube → head tube").unwrap();
@@ -95,10 +95,10 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     set(&mut a, "j.fillet_radius_mm", "16");
     assert!(!a.apply_panel());
     assert!(error(&a).is_some_and(|e| e.contains("fillet_radius_mm must be 0–15 mm")), "{:?}", error(&a));
-    assert_eq!(steps(&a), s0 + 4);
+    assert_eq!(steps(&a), s0 + 1);
     // Back to the frame default removes the override.
     a.form_instant("joint_method", "");
-    assert_eq!(steps(&a), s0 + 5);
+    assert_eq!(steps(&a), s0 + 1);
     assert!(joining(&a)["joints"].is_null());
     // Clearing the default leaves the document without `joining`, as before.
     a.form_instant("frame_method", "");
@@ -138,39 +138,35 @@ fn a_lugged_default_chooses_its_socket_cut() {
 #[test]
 fn diagrams_follow_the_method_and_reset_in_one_step() {
     let mut a = open(rear_frame());
-    let diagram = |a: &BikeCraftApp, key: &str| {
-        let form = a.form().unwrap();
-        let field = form.field(key).unwrap();
-        assert_eq!(field.label, "Illustration, not to scale");
-        let Kind::Diagram { svg, marks, .. } = &field.kind else { panic!() };
-        usvg::roxmltree::Document::parse(svg).unwrap();
-        for (letter, _) in marks {
-            assert_eq!(form.fields.iter().filter(|f| f.letter == Some(*letter)).count(), 1);
-        }
-        svg.clone()
-    };
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("frame_joints"));
+    let Kind::Choice(methods) = &form.field("frame_method").unwrap().kind else { panic!("methods") };
+    assert_eq!(methods.len(), 6);
     a.form_instant("frame_method", "tig");
-    let tig = diagram(&a, "d.section");
     assert_eq!(a.form().unwrap().field("d.fillet_radius_mm").unwrap().label, "TIG bead radius");
     a.form_instant("joint_method", "fillet_brazed");
     let f = a.form().unwrap();
     assert_eq!(f.field("joint_heading").unwrap().label, "This joint (override)");
-    assert_ne!(diagram(&a, "j.section"), tig);
+    assert!(f.fields.iter().any(|field| matches!(field.kind, Kind::PanelDiagram("frame_joint_override"))));
     assert_eq!(f.field("j.fillet_radius_mm").unwrap().label, "Fillet radius");
-    assert!(f.fields.iter().any(|field| field.label.contains('°')));
+    assert!(f.field("j.angle").unwrap().label.contains('°'));
     let count = steps(&a);
     a.form_action("reset_joint");
-    assert_eq!(steps(&a), count + 1);
+    assert_eq!(steps(&a), count);
     assert!(a.form().unwrap().field("reset_joint").is_none());
-    assert_eq!(diagram(&a, "j.section"), tig);
     for (method, key) in [("lugged_brazed", "socket_depth_mm"), ("bonded", "socket_depth_mm"), ("sleeved", "overlap_mm")] {
         a.form_instant("frame_method", method);
-        assert_ne!(diagram(&a, "d.section"), tig);
-        assert_eq!(a.form().unwrap().field(&format!("d.{key}")).unwrap().letter, Some('B'));
+        assert_eq!(a.form().unwrap().field(&format!("d.{key}")).unwrap().letter, Some('E'));
     }
+    a.go_to(0);
+    assert!(joining(&a).is_null());
+    a.go_to(1);
+    assert_eq!(joining(&a)["default"]["method"], "sleeved");
     a.open_command("sleeves");
-    diagram(&a, "seat_sleeve.section");
-    diagram(&a, "seat_sleeve_lower.section");
+    let sleeves = a.form().unwrap();
+    assert_eq!(sleeves.diagram, Some("frame_sleeves"));
+    assert_eq!(sleeves.field("seat_sleeve.radial_gap_mm").unwrap().letter, Some('E'));
+    assert_eq!(sleeves.field("seat_sleeve_lower.radial_gap_mm").unwrap().letter, Some('J'));
     a.open_command("rear");
     let rear = a.form().unwrap();
     assert_eq!(rear.diagram, Some("rear"));

@@ -984,20 +984,20 @@
     "pt": "Pinos de mudança"
   },
   "pair.from": {
-    "it": "A · Dal nodo sterzo",
-    "en": "A · From head-tube joint",
-    "de": "A · Ab Steuerrohrknoten",
-    "es": "A · Desde la unión de dirección",
-    "fr": "A · Depuis le raccord de direction",
-    "pt": "A · Desde a junção da direção"
+    "it": "Dal nodo sterzo",
+    "en": "From head-tube joint",
+    "de": "Ab Steuerrohrknoten",
+    "es": "Desde la unión de dirección",
+    "fr": "Depuis le raccord de direction",
+    "pt": "Desde a junção da direção"
   },
   "pair.angle": {
-    "it": "B · Attorno al tubo ±",
-    "en": "B · Around tube ±",
-    "de": "B · Um das Rohr ±",
-    "es": "B · Alrededor del tubo ±",
-    "fr": "B · Autour du tube ±",
-    "pt": "B · À volta do tubo ±"
+    "it": "Attorno al tubo ±",
+    "en": "Around tube ±",
+    "de": "Um das Rohr ±",
+    "es": "Alrededor del tubo ±",
+    "fr": "Autour du tube ±",
+    "pt": "À volta do tubo ±"
   },
   "pair.right": {
     "it": "Destra",

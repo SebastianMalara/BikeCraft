@@ -19,6 +19,14 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "vents", frame_lock: false, build: vents, apply: no_apply, instant: vents_instant, action: vents_action },
 ];
 
+fn build(c: &Ctx) -> Form {
+    super::diagram::frame_report(c, false)
+}
+
+fn vents(c: &Ctx) -> Form {
+    super::diagram::frame_report(c, true)
+}
+
 /// Host tubes in list order; mounts may also sit on the fork blades.
 const TUBES: &[&str] = &[
     "down_tube",
@@ -157,6 +165,15 @@ fn selected<'a>(app: &'a BikeCraftApp, sel: &BTreeMap<String, String>) -> Option
     (at < all.len()).then(|| all.swap_remove(at))
 }
 
+pub(super) fn placement_diagram(app: &BikeCraftApp) -> Option<(&Value, f64)> {
+    let item = selected(app, &app.panel()?.sel)?;
+    Some((&item.report["placement"], item.report["tube_length_mm"].as_f64()?))
+}
+
+pub(super) fn preset_host(app: &BikeCraftApp, id: &str) -> Option<&'static str> {
+    presets(app).iter().find(|p| p["id"] == id)?["parameters"]["tube"].as_str()
+}
+
 /// The built-in presets of the two feature families.
 fn presets(app: &BikeCraftApp) -> &'static [Value] {
     static PRESETS: OnceLock<Vec<Value>> = OnceLock::new();
@@ -238,13 +255,26 @@ pub fn summary(c: &Ctx, p: &Value) -> String {
     format!("{at} {}{} · {around}", if offset < 0.0 { "" } else { "+" }, c.mm(Some(offset)))
 }
 
-fn build(c: &Ctx) -> Form {
+#[inline(never)]
+pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Default::default() };
     if c.app.doc().document["special_frame"].is_object() {
         f.notes.push(c.t("componenti.special"));
         return f;
     }
+    f.diagram = Some("frame_feature");
     let all = items(c.app);
+    let list = presets(c.app);
+    let mut choices: Vec<(String, String)> =
+        list.iter().map(|p| (p["id"].as_str().unwrap_or("").into(), preset_name(c, p["id"].as_str().unwrap_or("")))).collect();
+    choices.sort_by(|a, b| a.1.cmp(&b.1));
+    // The default is the library's first preset, the one "add" takes when nothing is picked.
+    let preset = c.sel("preset", list.first().and_then(|p| p["id"].as_str()).unwrap_or(""));
+    f.push(c.choice("preset", "features.preset", choices, &preset).behaviour(Behaviour::Selector).letter('A'));
+    if let Some(host) = preset_host(c.app, &preset) {
+        f.info("preset_host", &c.t("features.tube"), tube_label(c, host));
+    }
+    f.push(Field::new("add", c.t("features.add"), Kind::Button, ""));
     let rows: Vec<Vec<String>> = all
         .iter()
         .map(|i| {
@@ -262,14 +292,6 @@ fn build(c: &Ctx) -> Form {
         let columns = ["features.tube", "features.item", "features.type", "features.station", "features.angle"];
         f.push(Field::new("list", c.t("cmd.features"), Kind::Table { columns: columns.iter().map(|k| c.t(k)).collect(), rows }, ""));
     }
-    let list = presets(c.app);
-    let mut choices: Vec<(String, String)> =
-        list.iter().map(|p| (p["id"].as_str().unwrap_or("").into(), preset_name(c, p["id"].as_str().unwrap_or("")))).collect();
-    choices.sort_by(|a, b| a.1.cmp(&b.1));
-    // The default is the library's first preset, the one "add" takes when nothing is picked.
-    let preset = c.sel("preset", list.first().and_then(|p| p["id"].as_str()).unwrap_or(""));
-    f.push(c.choice("preset", "features.preset", choices, &preset).behaviour(Behaviour::Selector));
-    f.push(Field::new("add", c.t("features.add"), Kind::Button, ""));
     let Some(item) = selected(c.app, c.sel) else {
         f.notes.push(c.t("features.empty"));
         return f;
@@ -279,8 +301,39 @@ fn build(c: &Ctx) -> Form {
     f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
     f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
     editor(c, &mut f, &item);
+    let mut detail = false;
+    for field in &mut f.fields {
+        if let Kind::PanelDiagram(view) = field.kind {
+            detail = matches!(view, "frame_boss" | "frame_guide" | "frame_port");
+        }
+        field.letter =
+            field.letter.or_else(|| feature_letter(&field.key).map(|letter| if detail { (letter as u8 + 9) as char } else { letter }));
+    }
     f.notes.push(c.t("features.help"));
     f
+}
+
+fn feature_letter(key: &str) -> Option<char> {
+    Some(match key {
+        "tube" | "count" | "kind" | "from_head" => 'B',
+        "axial" | "spacing_mm" | "length_mm" | "pair_angle" => 'C',
+        "joint" | "percent" | "boss_diameter_mm" | "width_mm" => 'D',
+        "offset_mm" | "boss_height_mm" | "opening_mm" => 'E',
+        "around" | "bore_diameter_mm" | "channels" | "pair.flat_deg" => 'F',
+        "perimeter_mm" | "face_offset_mm" | "angle_deg" | "stand_off_mm" | "r.spacing" => 'G',
+        "r.station" | "slot_angle_deg" => 'H',
+        "r.surface" | "end_radius_mm" => 'I',
+        "r.angle" | "tool_axis" => 'J',
+        "tilt_along_deg" | "pair.lever_length_mm" => 'K',
+        "tilt_side_deg" | "pair.lever_width_mm" => 'L',
+        "r.tool" | "pair.start_deg" => 'M',
+        "r.opening" | "pair.end_deg" => 'N',
+        "pair.lock_deg" => 'O',
+        "r.limit" => 'P',
+        "lever_deg" => 'Q',
+        "steering_deg" => 'R',
+        _ => return None,
+    })
 }
 
 pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
@@ -307,6 +360,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     let p = &v["placement"];
     let pair = &v["trunnions"];
     let controls = |k: &str, u| number(c, &format!("pair.{k}"), &format!("pair.{k}"), u, pair[k].as_f64());
+    f.dimension_view("frame_pair");
     f.heading(&c.t("features.preset.down-tube-shifters"));
     f.push(number(c, "from_head", "pair.from", Unit::Mm, p["offset_mm"].as_f64().map(|d| -d)));
     f.push(number(c, "pair_angle", "pair.angle", Unit::Deg, p["angle_deg"].as_f64()));
@@ -314,17 +368,20 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     if let Some(svg) = section::placement_view(c, &b[0]["placement"], Some(&b[1]["placement"])) {
         f.push(Field::new("r.section", c.t("pair.view"), Kind::Diagram { svg, height: 175., marks: vec![] }, ""));
     }
-    for i in 0..2 {
-        let side = if i == 0 { "right" } else { "left" };
-        f.info(
-            &format!("r.{side}"),
-            &c.t(&format!("pair.{side}")),
-            format!(
-                "{:+.1}° · {} {}",
-                b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(),
-                c.t("pair.edge"),
-                mm(c, &b[i]["edge_mm"])
-            ),
+    for (i, side, letter) in [(0, "right", 'S'), (1, "left", 'T')] {
+        f.push(
+            Field::new(
+                format!("r.{side}"),
+                c.t(&format!("pair.{side}")),
+                Kind::Info,
+                format!(
+                    "{:+.1}° · {} {}",
+                    b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(),
+                    c.t("pair.edge"),
+                    mm(c, &b[i]["edge_mm"])
+                ),
+            )
+            .letter(letter),
         );
     }
     for (key, label) in [("coaxial", "pair.axes"), ("supported", "pair.support")] {
@@ -370,12 +427,17 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
             }
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
         }
-        for run in m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number()) {
+        let entries = m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number());
+        for (letter, run) in ('U'..).zip(entries) {
             let id = run["fittings"][0].as_str().unwrap_or_default();
-            f.info(
-                &format!("r.{id}"),
-                &c.t("pair.entry"),
-                format!("{id} · {}° → BB", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+            f.push(
+                Field::new(
+                    format!("r.{id}"),
+                    c.t("pair.entry"),
+                    Kind::Info,
+                    format!("{id} · {}° → BB", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+                )
+                .letter(letter),
             );
         }
     }
@@ -388,6 +450,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
         f.info("r.bar", "", c.t("pair.tip"));
     }
     if pair["routing"] != "adapters" {
+        f.dimension_view("frame_lever");
         f.heading(&c.t("pair.check"));
         for k in ["lever_length_mm", "lever_width_mm"] {
             f.push(controls(k, Unit::Mm));
@@ -417,6 +480,7 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
     }
     let p = item.placement();
     let n = |key: &str| p[key].as_f64();
+    f.dimension_view("frame_placement");
     f.heading(&c.t("features.placement"));
     if !item.value["placement"].is_object() {
         f.notes.push(c.t("features.legacy"));
@@ -456,8 +520,36 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
             f.push(Field::new("r.axis", "", Kind::Diagram { svg: section::tool_view(c, angle), height: 92., marks: vec![] }, ""));
         }
     }
+    if r.is_object() {
+        f.heading(&c.t("features.resolved"));
+        f.info("r.station", &c.t("features.station"), mm(c, &r["station_mm"]));
+        let xyz: Vec<String> =
+            (0..3).map(|i| super::format(c.lang, c.units, Unit::Mm, r["surface_mm"][i].as_f64().unwrap_or(f64::NAN))).collect();
+        f.info("r.surface", &c.t("features.surface"), format!("{} {}", xyz.join(" · "), c.units.suffix()));
+        f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))));
+        let reference = &r["reference"];
+        if let Some(status) = reference["miter_status"].as_str() {
+            let edge = mm(c, &reference["edge_station_mm"]);
+            let status = match status {
+                "lateral_contact" => "lateral_contact",
+                "target_end_contact" => "target_end_contact",
+                "incomplete" => "incomplete",
+                _ => "unknown",
+            };
+            let status = c.t(&format!("diagram.frame_placement.status.{status}"));
+            let basis = match reference["cut_basis"].as_str() {
+                Some("socket_mouth") => "socket_mouth",
+                Some("zero_gap_outer_cut") => "zero_gap_outer_cut",
+                Some("method_outer_cut") => "method_outer_cut",
+                _ => "unknown_basis",
+            };
+            let basis = c.t(&format!("diagram.frame_placement.status.{basis}"));
+            f.info("r.miter", &c.t("features.miter"), format!("{edge} · {status} · {basis}"));
+        }
+    }
     let num = |key: &str| v[key].as_f64();
     if item.mount {
+        f.dimension_view("frame_boss");
         f.heading(&c.t(&format!("features.type.{}", item.kind())));
         let equipment = EQUIPMENT.iter().map(|(k, l)| ((*k).into(), c.t(l))).collect();
         f.push(c.choice("equipment", "attachment.equipment", equipment, v["equipment"].as_str().unwrap_or("bottle")));
@@ -472,8 +564,9 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
         f.push(number(c, "boss_diameter_mm", "attachment.bossDiameter", Unit::Mm, Some(num("boss_diameter_mm").unwrap_or(10.0))));
         f.push(number(c, "boss_height_mm", "attachment.bossHeight", Unit::Mm, Some(num("boss_height_mm").unwrap_or(6.0))));
     } else {
-        f.heading(&c.t(&format!("features.type.{}", item.kind())));
         let kind = v["kind"].as_str().unwrap_or("guide");
+        f.dimension_view(if kind == "port" { "frame_port" } else { "frame_guide" });
+        f.heading(&c.t(&format!("features.type.{}", item.kind())));
         f.push(c.choice("kind", "cables.guide.type", options(c, "cables.kind.", KINDS), kind).behaviour(Behaviour::Instant));
         if kind == "port" {
             f.push(c.choice(
@@ -507,15 +600,6 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
         }
     }
     if r.is_object() {
-        f.heading(&c.t("features.resolved"));
-        f.info("r.station", &c.t("features.station"), mm(c, &r["station_mm"]));
-        let xyz: Vec<String> =
-            (0..3).map(|i| super::format(c.lang, c.units, Unit::Mm, r["surface_mm"][i].as_f64().unwrap_or(f64::NAN))).collect();
-        f.info("r.surface", &c.t("features.surface"), format!("{} {}", xyz.join(" · "), c.units.suffix()));
-        f.info("r.angle", &c.t("features.angle"), r["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))));
-        if let Some(status) = r["reference"]["miter_status"].as_str() {
-            f.info("r.miter", &c.t("features.miter"), status.replace('_', " "));
-        }
         let tool = &item.report["tool"];
         if let Some(angle) = tool["tool_angle_deg"].as_f64() {
             f.info("r.tool", &c.t("features.toolAngle"), format!("{}°", c.lang.number(angle, 1)));
@@ -554,7 +638,10 @@ fn preset_name(c: &Ctx, id: &str) -> String {
 /// Write one record back: `value` replaces the feature `id` (or is added),
 /// `None` removes it. One engine edit, one undo step.
 fn save(app: &BikeCraftApp, mount: bool, id: &str, value: Option<Value>) -> Outcome {
-    let doc = &app.doc().document;
+    save_in(app, &app.doc().document, mount, id, value)
+}
+
+fn save_in(app: &BikeCraftApp, doc: &Value, mount: bool, id: &str, value: Option<Value>) -> Outcome {
     let rows = if mount { &doc["accessories"] } else { &doc["cables"]["guides"] };
     let mut list: Vec<Value> = rows.as_array().cloned().unwrap_or_default();
     let at = list.iter().position(|r| r["id"] == id);
@@ -797,6 +884,10 @@ fn select(app: &mut BikeCraftApp, key: String) {
 }
 
 fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        super::componenti::deferred::retry_module();
+        return Ok(None);
+    }
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let (mount, id, record) = match key {
         "add" => {
@@ -810,7 +901,18 @@ fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
         "duplicate" => {
             let Some(item) = selected(app, &sel) else { return Ok(None) };
-            (item.mount, fresh(app, item.mount)?, item.value.clone())
+            let panel = app.panel().unwrap();
+            let form = super::build(app, "features", &sel);
+            let edited = super::apply(app, "features", &form, &panel.draft, &sel)?.map(|(doc, _)| doc);
+            let doc = edited.as_ref().unwrap_or(&app.doc().document);
+            let mount = item.mount;
+            let id = fresh(app, mount)?;
+            let rows = if mount { &doc["accessories"] } else { &doc["cables"]["guides"] };
+            let mut record = find(rows, item.id()).clone();
+            record["id"] = json!(id);
+            let out = save_in(app, doc, mount, &id, Some(record))?;
+            select(app, format!("{}:{id}", if mount { "m" } else { "g" }));
+            return Ok(out);
         }
         "delete" => {
             let Some(item) = selected(app, &sel) else { return Ok(None) };
@@ -842,12 +944,14 @@ fn no_apply(_: &Draft) -> Outcome {
 /// Vents and drains (#229): each tube's sealing and what vents it, one
 /// proposed vent per sealed tube without one, the low points that take a
 /// drain, and the heat advisories. Adding vents or drains is one edit.
-fn vents(c: &Ctx) -> Form {
+#[inline(never)]
+pub(super) fn panel_diagram_vents(c: &Ctx) -> Form {
     let mut f = Form { window: true, ..Default::default() };
     if c.app.doc().document["special_frame"].is_object() {
         f.notes.push(c.t("componenti.special"));
         return f;
     }
+    f.diagram = Some("frame_vents");
     let report = &c.scene()["venting"];
     let Some(tubes) = report["tubes"].as_array() else {
         f.notes.push(c.t("features.vents.unavailable"));
@@ -872,27 +976,44 @@ fn vents(c: &Ctx) -> Form {
         })
         .collect();
     let columns = ["features.tube", "features.vents.sealing", "features.vents.ventedBy"].iter().map(|k| c.t(k)).collect();
+    for (key, action, label) in
+        [("proposed_vents", "add_vents", "features.vents.add"), ("proposed_drains", "add_drains", "features.vents.addDrains")]
+    {
+        let count = report[key].as_array().map_or(0, Vec::len);
+        if count > 0 {
+            f.push(Field::new(action, format!("{} ({count})", c.t(label)), Kind::Button, ""));
+        }
+    }
     f.push(Field::new("tubes", c.t("cmd.vents"), Kind::Table { columns, rows }, ""));
     // Marks: the user decides for the stays; any tube can be overridden.
     f.heading(&c.t("features.vents.marks"));
     let layout = &c.app.doc().document["cables"]["sealed_tubes"];
+    let mut letters = 'A'..='Z';
     for r in tubes {
         let tube = r["tube"].as_str().unwrap_or("");
         let mark = layout[tube].as_bool().map_or("auto", |s| if s { "sealed" } else { "open" });
         let options = ["auto", "sealed", "open"].iter().map(|o| ((*o).to_string(), c.t(&format!("features.vents.mark.{o}")))).collect();
-        f.push(Field::new(format!("seal:{tube}"), tube_label(c, tube), Kind::Choice(options), mark).behaviour(Behaviour::Instant));
+        f.push(
+            Field::new(format!("seal:{tube}"), tube_label(c, tube), Kind::Choice(options), mark)
+                .behaviour(Behaviour::Instant)
+                .letter(letters.next().unwrap()),
+        );
     }
-    let proposed = report["proposed_vents"].as_array().map_or(0, Vec::len);
     f.heading(&c.t("features.vents.proposed"));
     for r in tubes.iter().filter(|r| r["proposal"].is_object()) {
         let tube = r["tube"].as_str().unwrap_or("");
         let p = &r["proposal"];
         let hidden = c.t(&format!("features.vents.hidden.{}", p["hidden"].as_str().unwrap_or("")));
         let host = tube_label(c, p["guide"]["tube"].as_str().unwrap_or(tube));
-        f.info(&format!("vent:{tube}"), &tube_label(c, tube), format!("{hidden} · {host} · {}", summary(c, &p["guide"]["placement"])));
-    }
-    if proposed > 0 {
-        f.push(Field::new("add_vents", format!("{} ({proposed})", c.t("features.vents.add")), Kind::Button, ""));
+        f.push(
+            Field::new(
+                format!("vent:{tube}"),
+                format!("{} → {host}", tube_label(c, tube)),
+                Kind::Info,
+                format!("{hidden} · {host} · {}", summary(c, &p["guide"]["placement"])),
+            )
+            .letter(letters.next().unwrap()),
+        );
     }
     for key in ["unvented", "uncertain"] {
         let list: Vec<String> = report[key].as_array().into_iter().flatten().filter_map(Value::as_str).map(|t| tube_label(c, t)).collect();
@@ -905,12 +1026,23 @@ fn vents(c: &Ctx) -> Form {
     for r in report["low_points"].as_array().into_iter().flatten() {
         let tube = r["tube"].as_str().unwrap_or("");
         let drains = ids(&r["drains"]);
-        let state = if drains.is_empty() { c.t("features.vents.noDrain") } else { drains };
-        f.info(&format!("low:{tube}"), &tube_label(c, tube), format!("{} · {state}", c.mm(r["station_mm"].as_f64())));
-    }
-    let drains = report["proposed_drains"].as_array().map_or(0, Vec::len);
-    if drains > 0 {
-        f.push(Field::new("add_drains", format!("{} ({drains})", c.t("features.vents.addDrains")), Kind::Button, ""));
+        let station = c.mm(r["station_mm"].as_f64());
+        let state = if !drains.is_empty() {
+            drains
+        } else if r["blocked_by_hole"] == true && c.lang.has("diagram.frame_vents.blocked") {
+            c.t("diagram.frame_vents.blocked")
+        } else {
+            c.t("features.vents.noDrain")
+        };
+        f.push(
+            Field::new(
+                format!("low:{tube}"),
+                tube_label(c, tube),
+                Kind::Info,
+                if ids(&r["drains"]).is_empty() { format!("{station} · {state}") } else { state },
+            )
+            .letter(letters.next().unwrap()),
+        );
     }
     for w in report["warnings"].as_array().into_iter().flatten() {
         let tube = w["tube"].as_str().unwrap_or("");
@@ -940,6 +1072,10 @@ fn vents_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
 
 /// Add every proposed vent, or every proposed drain, in one edit.
 fn vents_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        super::componenti::deferred::retry_module();
+        return Ok(None);
+    }
     let list = match key {
         "add_vents" => "proposed_vents",
         "add_drains" => "proposed_drains",

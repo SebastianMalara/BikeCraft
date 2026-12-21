@@ -464,6 +464,28 @@ pub(crate) fn tube_preview(app: &BikeCraftApp, ctx: &egui::Context) -> Option<([
     }
 }
 
+/// Defer the feature editors and vent report along with their illustrations.
+#[inline(never)]
+pub(super) fn frame_report(c: &Ctx, vents: bool) -> Form {
+    let status = deferred::module_status();
+    if status == Status::Ready {
+        return if vents { super::features::panel_diagram_vents(c) } else { super::features::panel_diagram_features(c) };
+    }
+    let mut form = Form { window: !vents, read_only: true, ..Form::default() };
+    deferred::waiting_form(&mut form, status, c.t("diagram.loading"), c.t("diagram.failed"), c.t("parts.retry"));
+    form
+}
+
+#[inline(never)]
+pub(crate) fn frame_group(app: &BikeCraftApp, ui: &mut Ui, form: &Form, opened: u64) -> Option<(usize, &'static str)> {
+    if deferred::status_for(app.lang()) == Status::Ready {
+        Some(panel_diagram::frame::group(app, ui, form, opened))
+    } else {
+        let root = form.diagram?;
+        Some(if root == "frame_sleeves" { (1, "frame_sleeve_upper") } else { (0, root) })
+    }
+}
+
 /// Deferred miter wrap zoom lightbox (`panel_diagram::tubes::show_miter_zoom_body`).
 /// Shares `show_modal` with `import_review` so it adds zero duplicate `Modal::show` code or exports.
 #[inline(never)]

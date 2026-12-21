@@ -85,9 +85,10 @@ fn a_new_axial_reference_keeps_seat_tube_bosses_in_place() {
 }
 
 #[test]
-fn presets_add_edit_duplicate_and_delete_with_one_undo_step_each() {
+fn presets_add_edit_duplicate_and_delete_fold_into_one_session() {
     let mut h = harness();
     let a = app(&mut h);
+    let initial = a.doc().document.clone();
     let steps = a.doc().history.steps().len();
     add(a, "bottle-bosses-m5-64");
     // Built-in preset names follow the interface language, not the library's Italian.
@@ -149,8 +150,18 @@ fn presets_add_edit_duplicate_and_delete_with_one_undo_step_each() {
     assert!(mount(a, "attacco-1").get("bore_diameter_mm").is_none());
     assert_eq!(solved(a, "mounts", "attacco-1")["tube_hole_mm"], 7.0);
 
-    // Duplicate: a fresh ID, the same record otherwise, selected.
+    // A bad draft stays open, and a valid draft applies to both records atomically.
+    let before = a.doc().document.clone();
+    set(a, "spacing_mm", "bad");
     a.form_action("duplicate");
+    assert!(error(a).is_some());
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.panel().unwrap().sel["item"], "m:attacco-1");
+    assert!(a.panel().unwrap().draft.iter().any(|text| text == "bad"));
+    set(a, "spacing_mm", "65");
+    a.form_action("duplicate");
+    assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!(mount(a, "attacco-1")["spacing_mm"], 65.0);
     let copy = mount(a, "attacco-2").clone();
     let mut expected = mount(a, "attacco-1").clone();
     expected["id"] = json!("attacco-2");
@@ -160,10 +171,45 @@ fn presets_add_edit_duplicate_and_delete_with_one_undo_step_each() {
     assert!(mount(a, "attacco-2").is_null());
     assert!(mount(a, "attacco-1").is_object());
 
-    // Each step undoes alone.
-    let index = a.doc().history.current();
-    a.go_to(index - 1);
-    assert!(mount(a, "attacco-2").is_object());
+    let latest = a.doc().document.clone();
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    a.go_to(steps - 1);
+    assert_eq!(a.doc().document, initial);
+    a.go_to(steps);
+    assert_eq!(a.doc().document, latest);
+}
+
+#[test]
+fn duplicate_at_capacity_preserves_the_valid_source_draft() {
+    let mut h = harness();
+    let a = app(&mut h);
+    add(a, "bottle-bosses-m5-64");
+    let source = mount(a, "attacco-1").clone();
+    let mounts: Vec<_> = (1..=24)
+        .map(|i| {
+            let mut record = source.clone();
+            record["id"] = json!(format!("attacco-{i}"));
+            record
+        })
+        .collect();
+    let full = a.engine.operation("assembly.accessories", json!({"document": a.doc().document,"mounts": mounts})).unwrap();
+    a.commit(full, "features", "Full list");
+    a.form_select("item", "m:attacco-1".into());
+    set(a, "spacing_mm", "65");
+    let form = a.form().unwrap();
+    let panel = a.panel().unwrap();
+    let draft = panel.draft.clone();
+    let selection = panel.sel.clone();
+    let edited = forms::apply(a, "features", &form, &draft, &selection).unwrap().unwrap().0;
+    assert_eq!(edited["accessories"][0]["spacing_mm"], 65.0);
+    let revision = a.doc().history.revision().to_owned();
+
+    a.form_action("duplicate");
+    assert_eq!(error(a).as_deref(), Some(a.lang().t("componenti.mountLimit")));
+    assert_eq!(a.doc().history.revision(), revision);
+    assert_eq!(mount(a, "attacco-1")["spacing_mm"], 64.0);
+    assert_eq!(a.panel().unwrap().sel, selection);
+    assert_eq!(a.panel().unwrap().draft, draft);
 }
 
 #[test]
@@ -407,14 +453,24 @@ fn vents_are_previewed_added_in_one_step_and_never_twice() {
     a.form_instant("seal:top_tube", "auto");
     assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
 
-    // Drains at the low points, also in one step.
+    // One opening folds the explicit mark and both proposed actions together.
+    a.close_panel();
+    a.open_command("vents");
+    let initial = a.doc().document.clone();
+    let before = a.doc().history.current();
+    a.form_instant("seal:top_tube", "open");
+    a.form_action("add_vents");
     let drains = venting(a)["proposed_drains"].as_array().unwrap().len();
     assert!(drains >= 2, "{drains}");
-    let before = a.doc().history.current();
     a.form_action("add_drains");
     assert_eq!(a.doc().history.current(), before + 1);
     assert_eq!(venting(a)["proposed_drains"], json!([]));
     assert_eq!(venting(a)["low_points"][0]["drains"], json!(["drain-bb-shell"]));
+    let latest = a.doc().document.clone();
+    a.go_to(before);
+    assert_eq!(a.doc().document, initial);
+    a.go_to(before + 1);
+    assert_eq!(a.doc().document, latest);
 }
 
 #[test]
@@ -537,10 +593,12 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
             }
         );
     }
-    // The four routing choices of one panel session are one undo step.
-    assert_eq!(a.doc().history.steps().len(), applied + 1, "one session, one step");
+    // Adding the shifters, editing their placement and routing all fold together.
+    assert_eq!(a.doc().history.steps().len(), applied, "one session, one step");
+    a.go_to(applied - 2);
+    assert!(a.doc().document["accessories"].as_array().is_none_or(|mounts| mounts.iter().all(|mount| mount["id"] != id)));
     a.go_to(applied - 1);
-    assert_ne!(mount(a, id)["trunnions"]["routing"], "continuous");
+    assert_eq!(mount(a, id)["trunnions"]["routing"], "stops");
     assert_eq!(mount(a, id)["trunnions"]["flat_deg"], 20.);
 }
 

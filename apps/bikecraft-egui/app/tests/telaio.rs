@@ -481,6 +481,50 @@ fn special_footer_keeps_untouched_frames_and_folds_changed_applies() {
 }
 
 #[test]
+fn starter_conversion_names_follow_the_family_and_preserve_explicit_names() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    for code in bikecraft_core::projects::STARTER_LANGUAGES {
+        a.settings.lang = bikecraft_egui::i18n::Lang::from_code(code).unwrap();
+        let starter = a.engine.new_project("road", code).unwrap();
+        let old = engine::geometry(&starter)["name"].clone();
+        let bytes = bikecraft_host::project::save(&starter);
+        let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+        assert!(a.load(reopened, None, "opened", true));
+        a.open_command("special");
+        a.form_select("family", "tandem".into());
+        assert!(a.apply_panel(), "{code}: {:?}", a.panel().unwrap().error);
+        let expected = a
+            .form()
+            .unwrap()
+            .field("family")
+            .and_then(|f| match &f.kind {
+                bikecraft_egui::forms::Kind::Choice(choices) => {
+                    choices.iter().find(|(id, _)| id == "tandem").map(|(_, label)| label.clone())
+                }
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(a.doc_name(), expected, "{code}");
+        a.go_to(0);
+        assert_eq!(engine::geometry(&a.doc().document)["name"], old);
+        a.go_to(1);
+        assert_eq!(a.doc_name(), expected);
+        let bytes = bikecraft_host::project::save(&a.doc().document);
+        let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+        assert_eq!(engine::geometry(&reopened)["name"], expected);
+        a.close_panel();
+        let mut named = starter;
+        named["evidence"]["name"]["basis"] = json!("declared");
+        assert!(a.load(named, None, "opened", true));
+        a.open_command("special");
+        a.form_select("family", "tandem".into());
+        assert!(a.apply_panel());
+        assert_eq!(engine::geometry(&a.doc().document)["name"], old);
+    }
+}
+
+#[test]
 fn special_cargo_custom_configuration_can_return_to_preset_zero() {
     let mut h = with_sample();
     let a = app(&mut h);

@@ -53,7 +53,17 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "references" => "diagram_open_references",
         "solve_modes" => "diagram_open_solve_modes",
         "wheels" => "diagram_open_wheels",
-        "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => "diagram_open_special",
+        "lock" | "frame_lock" => "diagram_open_frame_lock",
+        "features" | "frame_feature" | "frame_placement" | "frame_boss" | "frame_guide" | "frame_port" | "frame_pair" | "frame_lever" => {
+            "diagram_open_features"
+        }
+        "vents" | "frame_vents" => "diagram_open_vents",
+        "joints" | "frame_joints" | "frame_joint_override" => "diagram_open_joints",
+        "sleeves" | "frame_sleeve_upper" | "frame_sleeve_lower" | "frame_slot" | "frame_gusset_top" | "frame_gusset_head"
+        | "frame_gusset_bb" => "diagram_open_sleeves",
+        "frame_special" | "special" | "special_tandem" | "special_longtail" | "special_cargo" | "special_wheel_deck" => {
+            "diagram_open_special"
+        }
         "sections" | "seatstays" | "chainstays" | "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend"
         | "stay_bend-seat" => TUBE_DIAGRAM_OPEN,
         "motor" | "motor-outer" | "motor-rack" | "motor-none" => "diagram_open_motor",
@@ -160,6 +170,11 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                 | "add_tube"
                 | "beam"
                 | "profile"
+                | "lock"
+                | "features"
+                | "vents"
+                | "joints"
+                | "sleeves"
         ) || crate::forms::componenti::accessory_panel(p.cmd)
             || crate::forms::studi::persists(p.cmd)
             || matches!(p.cmd, "stem" | "handlebar") && crate::forms::componenti::mounted_cockpit(&app.doc().document)
@@ -340,8 +355,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
-    let out =
-        egui::ScrollArea::vertical().id_salt(("params-scroll", opened, seat_plan)).auto_shrink([false, false]).show(&mut child, |ui| {
+    let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
+    let out = egui::ScrollArea::vertical()
+        .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
+        .auto_shrink([false, false])
+        .show(&mut child, |ui| {
             if is_primary {
                 primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
             } else if let Some(form) = &form {
@@ -956,6 +974,18 @@ fn letters_shown(form: &crate::forms::Form) -> bool {
     form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
 }
 
+pub(crate) fn frame_input_id(ui: &Ui, opened: u64, f: &crate::forms::Field) -> Id {
+    ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("frame-input", opened, &f.key)))).unwrap_or_else(|| Id::NULL.with(("form-field", &f.key)))
+}
+
+fn sleeve_outline_hidden(form: &crate::forms::Form, draft: &[String], key: &str) -> bool {
+    key.strip_suffix(".outline").is_some_and(|base| gusset_is_wrap(form, draft, base))
+}
+
+fn gusset_is_wrap(form: &crate::forms::Form, draft: &[String], base: &str) -> bool {
+    draft_value(form, draft, &format!("{base}.form")) == Some("wrap")
+}
+
 /// Keep the measurement group for the focused row in view, even as its fields scroll.
 fn active_measurement_group(
     app: &BikeCraftApp,
@@ -1100,6 +1130,11 @@ fn form_diagram(
     chips: bool,
 ) -> Option<FormDiagram> {
     let (mut id, mut start) = match form.diagram {
+        Some("frame_feature" | "frame_joints" | "frame_sleeves") => {
+            let (start, id) = diagram::frame_group(app, ui, form, opened)?;
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-group-start", opened)), start));
+            (id, start)
+        }
         Some(id) => (id, 0),
         None => active_measurement_group(app, ui, &form.fields, opened, chips)?,
     };
@@ -1120,6 +1155,7 @@ fn form_diagram(
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
     let accessory = id.starts_with("acc_");
     let guide = id.starts_with("guide_");
+    let frame = id.starts_with("frame_") || id.starts_with("special_");
     let check = id.starts_with("check_");
     let drivetrain = check
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
@@ -1396,6 +1432,9 @@ fn form_diagram(
         let focused_id = ui.memory(|m| m.focused());
         for (i, f) in form.fields[start..].iter().take_while(|f| !matches!(f.kind, Kind::PanelDiagram(_))).enumerate() {
             let Some(letter) = f.letter else { continue };
+            if id.starts_with("frame_gusset_") && sleeve_outline_hidden(form, &draft, &f.key) {
+                continue;
+            }
             if id.starts_with("slider_") && f.key.starts_with("kickstand.") {
                 continue;
             }
@@ -1413,14 +1452,18 @@ fn form_diagram(
             } else {
                 diagram::field_key(id, &f.key)
             };
-            let field = if matches!(f.kind, Kind::Choice(_)) && f.enabled {
+            let field = if frame {
+                frame_input_id(ui, opened, f)
+            } else if matches!(f.kind, Kind::Choice(_)) && f.enabled {
                 ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("diagram-choice", opened, &f.key)))).unwrap_or(Id::NULL)
             } else {
                 Id::NULL.with(("form-field", &f.key))
             };
             let is_focused = field != Id::NULL && focused_id == Some(field);
             let is_hovered = field != Id::NULL && ui.ctx().read_response(field).is_some_and(|r| r.contains_pointer());
-            let enabled = if accessory {
+            let enabled = if frame {
+                f.enabled
+            } else if accessory {
                 true
             } else if drivetrain || id == "saddle" || id.starts_with("saddle-") || id.starts_with("seatpost-") {
                 f.enabled
@@ -1446,7 +1489,13 @@ fn form_diagram(
             } else {
                 indices.push(Some(start + i));
                 // Each point starts with its localized heading immediately before X.
-                let name = if id == "guide_photo" && i > 0 { &form.fields[start + i - 1].label } else { &f.label };
+                let name = if id == "guide_photo" && i > 0 {
+                    &form.fields[start + i - 1].label
+                } else if id.starts_with("frame_gusset_") && state_text == "wrap" && f.key.ends_with(".height_mm") {
+                    app.lang().t("diagram.frame_wrap.height")
+                } else {
+                    &f.label
+                };
                 slots.push(Slot {
                     letter,
                     name,
@@ -1477,6 +1526,7 @@ fn form_diagram(
     // The phone needs room for the strip, up to two chip rows, the caption, and an editable row.
     let (aspect, max_height, desktop_floor) = match id {
         _ if guide => (0.59, 160.0, 130.0),
+        _ if id.starts_with("frame_") => (0.50, 156.0, 100.0),
         _ if accessory => (0.66, 190.0, 153.0),
         _ if study => (0.66, 210.0, 130.0),
         _ if grouped && !part_rows => (0.55, DIAGRAM_HEIGHT, 134.0),
@@ -1736,6 +1786,19 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         ui.spacing_mut().item_spacing.y = 0.0;
     }
     let opened = app.panel().map(|p| p.opened).unwrap_or_default();
+    let frame = form.diagram.is_some_and(|id| id.starts_with("frame_") || id.starts_with("special_"));
+    let sleeve_group = (form.diagram == Some("frame_sleeves")).then(|| {
+        let id = Id::NULL.with(("frame-group-start", opened));
+        let start = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(1);
+        let end = form
+            .fields
+            .iter()
+            .enumerate()
+            .skip(start)
+            .find(|(_, f)| matches!(f.kind, Kind::PanelDiagram(_)))
+            .map_or(form.fields.len(), |(i, _)| i);
+        start..end
+    });
     let compact_stay_switch = wide && app.panel().is_some_and(|p| p.cmd == "seatstays");
     let row_spacing = ui.spacing().item_spacing.y;
     if compact_stay_switch {
@@ -1756,6 +1819,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             skip_to = i + assisted::COUNT;
             continue;
         }
+        if sleeve_group.as_ref().is_some_and(|group| !group.contains(&i) || sleeve_outline_hidden(form, &draft, &f.key)) {
+            continue;
+        }
         let row_letter = effective_field_letter(form, &draft, i, f);
         if form.diagram == Some("cable_route") {
             if let Some(wp) = route_waypoint_prefix(&f.key) {
@@ -1765,6 +1831,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
         }
+        let wrap_height = sleeve_group.is_some()
+            && f.key.strip_suffix(".height_mm").is_some_and(|base| gusset_is_wrap(form, &draft, base))
+            && lang.has("diagram.frame_wrap.height");
         let text = &mut draft[i];
         if matches!(f.kind, Kind::Hidden | Kind::PanelDiagram(_)) || form.window && f.key == WINDOW_APPLY {
             continue;
@@ -1790,6 +1859,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             _ if result_letter.is_some() => {
                 let value = match &f.kind {
+                    Kind::Check if frame => lang.t(if f.value == "true" { "p4.on" } else { "p4.off" }).to_owned(),
                     Kind::Choice(options) => {
                         options.iter().find(|(v, _)| v == &f.value).map(|(_, l)| l.clone()).unwrap_or_else(|| f.value.clone())
                     }
@@ -1831,7 +1901,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                 let row = widgets::Row {
                     letter: letter.as_deref(),
-                    label: &f.label,
+                    label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
                     unit: crate::forms::unit_text(units, *unit),
                     label_width: label_w,
                     invalid,
@@ -2001,8 +2071,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 // A lone checkbox needs little room: the label takes the rest of the row.
                 form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let cb = ui.checkbox(&mut on, "").labelled_by(label).accessible_name(&f.label);
+                        let cb = if frame {
+                            ui.add_sized(vec2(24.0, 24.0), egui::Checkbox::without_text(&mut on))
+                        } else {
+                            ui.checkbox(&mut on, "")
+                        }
+                        .labelled_by(label)
+                        .accessible_name(&f.label);
                         input_id = cb.id;
+                        if frame {
+                            input_rect = Some(cb.rect);
+                        }
                         if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
                             if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
                                 let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
@@ -2132,6 +2211,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
         });
+        if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
+        }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));
         }

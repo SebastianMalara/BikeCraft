@@ -552,20 +552,34 @@ pub type Applied = Option<(Value, String)>;
 
 /// The typed values that differ from the shown ones, parsed and range-checked.
 fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Result<Vec<(&'a Field, Value)>, String> {
+    changed_with_focus(app, form, draft).map_err(|(_, message)| message)
+}
+
+fn changed_with_focus<'a>(
+    app: &BikeCraftApp,
+    form: &'a Form,
+    draft: &'a [String],
+) -> Result<Vec<(&'a Field, Value)>, (Option<usize>, String)> {
     let lang = app.lang();
     let units = app.settings.units;
     let mut out = Vec::new();
-    for (f, text) in form.fields.iter().zip(draft) {
+    for (i, (f, text)) in form.fields.iter().zip(draft).enumerate() {
         if f.behaviour != Behaviour::Draft || !f.enabled || text.trim() == f.value.trim() {
             continue;
         }
         let value = match &f.kind {
             Kind::Number { unit, min, max } => {
-                if text.trim().is_empty() {
+                let required_sleeve_value = form.diagram == Some("frame_sleeves")
+                    && f.key.split_once('.').is_some_and(|(sleeve, key)| {
+                        matches!(sleeve, "seat_sleeve" | "seat_sleeve_lower")
+                            && matches!(key, "setback_mm" | "radial_gap_mm")
+                            && form.fields.iter().zip(draft).any(|(field, value)| field.key == format!("{sleeve}.on") && value == "true")
+                    });
+                if text.trim().is_empty() && !required_sleeve_value {
                     Value::Null
                 } else {
-                    let v =
-                        parse(units, *unit, text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]))?;
+                    let v = parse(units, *unit, text)
+                        .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
                     if let (Some(lo), Some(hi)) = (min, max) {
                         let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
@@ -580,7 +594,7 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
                             };
                             let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
-                            return Err(lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)]));
+                            return Err((Some(i), lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)])));
                         }
                     }
                     json!(v)
@@ -687,17 +701,32 @@ fn describe(app: &BikeCraftApp, form: &Form, draft: &[String], edits: &[(&Field,
 
 /// Apply the draft of panel `cmd`. `Ok(None)`: nothing to change.
 pub fn apply(app: &BikeCraftApp, cmd: &str, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Applied, String> {
+    apply_with_focus(app, cmd, form, draft, sel).map_err(|(_, message)| message)
+}
+
+pub(crate) fn apply_with_focus(
+    app: &BikeCraftApp,
+    cmd: &str,
+    form: &Form,
+    draft: &[String],
+    sel: &BTreeMap<String, String>,
+) -> Result<Applied, (Option<usize>, String)> {
     let Some(p) = panel(cmd) else { return Ok(None) };
-    let edits = changed(app, form, draft)?;
+    let edits = changed_with_focus(app, form, draft)?;
     let add_tube = cmd == "add_tube";
     if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() {
         return Ok(None);
     }
     let d = Draft { app, cmd, form, draft, sel, edits };
-    Ok((p.apply)(&d)?.map(|next| {
-        let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
-        (next, detail)
-    }))
+    Ok((p.apply)(&d)
+        .map_err(|message| {
+            let field = (cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
+            (field, message)
+        })?
+        .map(|next| {
+            let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
+            (next, detail)
+        }))
 }
 
 /// An instant field changed to `value`: the new document (and the history

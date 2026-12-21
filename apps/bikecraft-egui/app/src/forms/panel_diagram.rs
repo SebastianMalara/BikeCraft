@@ -15,6 +15,7 @@ pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
 pub(super) mod fit;
+pub(super) mod frame;
 mod slider;
 mod solve_modes;
 pub(super) mod studies;
@@ -27,7 +28,9 @@ pub(super) use checks::{show_form as show_check, stacked_table};
 pub(super) fn draft_state(app: &crate::app::BikeCraftApp, id: &str, form: &super::Form, draft: &[String]) -> String {
     use crate::form_ui::draft_value;
 
-    if id.starts_with("guide_") {
+    if frame::family(id) {
+        frame::draft_state(app, id, form, draft)
+    } else if id.starts_with("guide_") {
         fit::state(form, draft, app.settings.units)
     } else if id.starts_with("acc_") {
         accessories::draft_state(form, draft)
@@ -489,6 +492,9 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     if spec.id.starts_with("guide_") {
         return fit::caption(lang, spec, slot);
     }
+    if frame::family(spec.id) {
+        return frame::caption(lang, spec, slot);
+    }
     if spec.id.starts_with("acc_") {
         return accessories::caption(lang, spec, slot);
     }
@@ -766,6 +772,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let accessory = id.starts_with("acc_");
     let tubes_sc2 = tubes::is_tubes_diagram(id);
     let guide = id.starts_with("guide_");
+    let frame = frame::family(id);
     let drive =
         guide || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
     let tube_profile = id.starts_with("tube_profile-");
@@ -779,9 +786,12 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             || tube_profile
             || shoes
             || (study && width >= 240.0)
-            || (posture && width >= 248.0));
-    let tab_badges = spec.badges_below || slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur || study;
-    let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture);
+            || (posture && width >= 248.0)
+            || frame);
+    let tab_badges =
+        spec.badges_below || slots.len() <= 6 || beam || id == "wheels" || tube_profile || rider || derailleur || study || frame;
+    let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture)
+        || frame && !id.starts_with("special_") && (id == "frame_vents" || width < 300.0 || slots.len() > 8);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
@@ -800,7 +810,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     };
     let focused = ui.memory(|mem| {
         slots.iter().position(|s| {
-            (s.enabled || seating || drive || tube_profile)
+            (s.enabled || seating || drive || tube_profile || frame)
                 && (s.focused
                     || s.field != Id::NULL && mem.has_focus(s.field)
                     || (driving || on_drawing || tab_badges) && s.enabled && mem.has_focus(state.with(s.letter)))
@@ -827,7 +837,15 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
                     ui.data_mut(|d| d.insert_temp(selected_id, Some(i)));
                 }
             }
-            let focused_caption = focused.map(|i| (i, hidden_caption(ui, ui.cursor().min, &caption(lang, spec, Some(&slots[i])))));
+            let focused_caption = focused.map(|i| {
+                let datum = caption(lang, spec, Some(&slots[i]));
+                let id = if frame {
+                    ui.label(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(theme::tokens(ui.ctx()).text)).id
+                } else {
+                    hidden_caption(ui, ui.cursor().min, &datum)
+                };
+                (i, id)
+            });
             return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
@@ -891,6 +909,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Owned(derailleur_svg(lang, id, spec.state, slots, lit.map(|i| slots[i].key)))
         } else if accessory {
             Cow::Owned(accessories::svg(lang, spec, slots, lit.map(|i| slots[i].key)))
+        } else if frame {
+            Cow::Owned(frame::svg(lang, spec, slots, lit, chips))
         } else if tubes_sc2 {
             Cow::Owned(tubes::svg(lang, spec, slots))
         } else if guide {
@@ -918,7 +938,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         } else {
             Cow::Borrowed(text(lang, id, "svg"))
         };
-        if let Some(i) = lit {
+        if let Some(i) = lit.filter(|_| !frame || id.starts_with("special_")) {
             let weight = if handlebar {
                 3.6
             } else if seating || beam || rider {
@@ -951,9 +971,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns, tube_profile, tab_badges)
     } else {
-        letters(ui, state, slots, lit, seating || drive || tube_profile, tube_profile, tab_badges, |i| {
+        letters(ui, state, slots, lit, seating || drive || tube_profile || frame, tube_profile || frame, tab_badges, |i| {
             let img = img?;
-            let [x, mut y] = mark(&marks, slots[i].key)?;
+            let [x, mut y] = if frame { frame::position(lang, spec, &slots[i]) } else { mark(&marks, slots[i].key) }?;
             if id == "wheels" && spec.state == "tyre_only" {
                 y *= 200.0 / 116.0;
             }
@@ -967,7 +987,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         .new_child(egui::UiBuilder::new().max_rect(rect))
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
-    if derailleur || accessory || tubes_sc2 || guide || study {
+    if derailleur || accessory || tubes_sc2 || guide || study || frame {
         if let Some(i) = lit {
             let badge_id = state.with(slots[i].letter);
             if ui.ctx().has_accesskit_node(badge_id) && ui.ctx().has_accesskit_node(caption_id) {
@@ -993,6 +1013,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         || tube_profile
         || rider
         || study
+        || frame
     {
         hover.or_else(hovered_field)
     } else {

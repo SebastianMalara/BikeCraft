@@ -133,6 +133,8 @@ fn a_save_that_finishes_after_more_edits_leaves_them_unsaved() {
         label: "x.json".into(),
         path: None,
         revision: rev0,
+        #[cfg(not(target_family = "wasm"))]
+        checkpoint: None,
         #[cfg(target_family = "wasm")]
         bytes,
     })

@@ -55,6 +55,9 @@ pub enum Action {
 }
 
 /// What a picked file is for.
+#[cfg(not(target_family = "wasm"))]
+pub type FrameSaveCheckpoint = (u64, bikecraft_host::history::SaveCheckpoint);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
     Project,
@@ -90,6 +93,8 @@ pub enum Msg {
         label: String,
         path: Option<PathBuf>,
         revision: String,
+        #[cfg(not(target_family = "wasm"))]
+        checkpoint: Option<FrameSaveCheckpoint>,
         #[cfg(target_family = "wasm")]
         bytes: Vec<u8>,
     },
@@ -162,7 +167,15 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current:
 /// Save); a browser cannot tell whether the file reached the disk, so the save
 /// counts as done once the download starts. The result comes back as [`Msg::Saved`].
 #[cfg(not(target_family = "wasm"))]
-pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
+pub fn pick_save(
+    tx: Sender<Msg>,
+    ctx: egui::Context,
+    doc: u64,
+    current: Option<PathBuf>,
+    name: String,
+    bytes: Vec<u8>,
+    (revision, checkpoint): (String, Option<FrameSaveCheckpoint>),
+) {
     if no_dialogs() {
         let _ = tx.send(Msg::SaveCancelled { doc });
         ctx.request_repaint();
@@ -176,7 +189,7 @@ pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, current: Option<
     spawn(async move {
         let msg = match dialog.save_file().await {
             Some(handle) => match handle.write(&bytes).await {
-                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision },
+                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision, checkpoint },
                 Err(e) => Msg::Failed(e.to_string()),
             },
             None => Msg::SaveCancelled { doc },
