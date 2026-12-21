@@ -26,6 +26,8 @@ use crate::settings::Units;
 pub mod ciclista;
 pub mod componenti;
 pub(crate) mod diagram;
+#[cfg(not(target_family = "wasm"))]
+pub use diagram::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_joint};
 pub mod features;
 pub mod giunzioni;
 pub mod ispezione;
@@ -75,8 +77,8 @@ pub enum Kind {
     Choice(Vec<(String, String)>),
     /// Wrapping buttons for short options (stations and presets).
     Chips(Vec<(String, String)>),
-    /// A pair of short selectors, both visible.
-    Switch([(&'static str, String); 2]),
+    /// A row of short selectors, all visible.
+    Switch(Vec<(&'static str, String)>),
     Check,
     Text,
     /// A read-only value.

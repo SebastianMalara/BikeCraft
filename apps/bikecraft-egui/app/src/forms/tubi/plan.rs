@@ -6,7 +6,7 @@ use serde_json::Value;
 
 pub(super) fn view(c: &Ctx, f: &mut Form) {
     let choice = c.sel("diagram_view", "side");
-    let options = [("side", c.t("plan.side")), ("plan", c.t("plan.plan"))];
+    let options = vec![("side", c.t("plan.side")), ("plan", c.t("plan.plan"))];
     f.push(Field::new("diagram_view", c.t("plan.view"), Kind::Switch(options), &choice).behaviour(Behaviour::Selector));
     if choice == "plan" {
         f.schematic = false; // The Project canvas hosts the stay plan.

@@ -207,6 +207,20 @@ pub struct ParamPanel {
     /// What this panel session's instant edits did so far (while its step is still
     /// the current one): later edits of the same open panel fold into it.
     pub session: Option<PanelSession>,
+    /// Reusable opt-in revert snapshot for panels whose action buttons mutate the
+    /// document before Apply (e.g. Passaggio cavi, SC2-14 stay bends).
+    pub session_revert: Option<Box<SessionRevert>>,
+}
+
+/// Snapshot held while a panel session has unapplied action mutations.
+#[derive(Clone)]
+pub struct SessionRevert {
+    /// Document to restore on revert (pre-session or last-applied state).
+    pub doc: Value,
+    /// History detail to restore when reverting back to a mid-session applied state.
+    pub detail: String,
+    /// Active history revision when the snapshot was recorded; any Undo/Redo/chip jump clears it.
+    pub rev: String,
 }
 
 /// The instant edits of one open panel that make one history step.
@@ -985,6 +999,7 @@ impl BikeCraftApp {
         let i = if crate::forms::componenti::deferred::parked(self) { self.active } else { i };
         if i < self.docs.len() && i != self.active {
             self.cancel_drag();
+            self.revert_and_close_panel();
             self.active = i;
             self.pending_cmd = None;
             self.pending_action = None;
@@ -997,6 +1012,9 @@ impl BikeCraftApp {
 
     /// Close tab `i`, asking first when it has unsaved changes.
     pub fn request_close(&mut self, i: usize) {
+        if i == self.active {
+            self.revert_and_close_panel();
+        }
         let Some((id, dirty)) = self.docs.get(i).map(|d| (d.id, d.dirty())) else { return };
         // Another tab waits for the change in view to run or be stopped.
         if i != self.active && crate::forms::componenti::deferred::parked(self) {
@@ -1146,15 +1164,57 @@ impl BikeCraftApp {
         self.reset_draft();
     }
 
+    /// Whether the open panel holds an active unapplied session-revert snapshot.
+    pub fn has_session_revert(&self) -> bool {
+        self.has_doc()
+            && self
+                .panel()
+                .and_then(|p| p.session_revert.as_ref())
+                .is_some_and(|r| r.rev == self.doc().history.revision() && self.doc().history.dirty() && !self.doc().history.can_redo())
+    }
+
+    #[inline(never)]
+    fn revert_and_close_panel(&mut self) {
+        if self.has_doc() && self.revert_session_if_unapplied() {
+            self.close_panel();
+        }
+    }
+
+    /// Revert unapplied session additions back to the saved snapshot (popping the temporary tip
+    /// cleanly when nothing was applied yet). Returns true when a revert occurred.
+    #[inline(never)]
+    pub(crate) fn revert_session_if_unapplied(&mut self) -> bool {
+        let valid = self.has_session_revert() && self.doc().history.can_undo();
+        let Some((cmd, revert)) = self.panel_mut().and_then(|p| Some((p.cmd, p.session_revert.take()?))).filter(|_| valid) else {
+            return false;
+        };
+        let steps_before = self.doc().history.steps().len();
+        self.doc_mut().history.replace_unsaved_tip(revert.doc, cmd, &revert.detail);
+        let steps_after = self.doc().history.steps().len();
+        let new_rev = self.doc().history.revision().to_string();
+        if let Some(p) = self.panel_mut() {
+            if steps_after < steps_before {
+                p.session = None;
+            } else if let Some(s) = p.session.as_mut() {
+                s.rev = new_rev;
+            }
+        }
+        self.recorded(true);
+        true
+    }
+
     /// Undo or redo to history step `index`.
     pub fn go_to(&mut self, index: usize) {
         self.cancel_drag();
         let d = self.doc_mut();
         if d.history.go_to(index) {
             d.document = d.history.document().clone();
-            if let Some(p) = d.panel.as_mut().filter(|p| p.cmd == "special") {
-                p.sel.clear();
-                p.session = None;
+            if let Some(p) = d.panel.as_mut() {
+                p.session_revert = None;
+                if p.cmd == "special" {
+                    p.sel.clear();
+                    p.session = None;
+                }
             }
             let id = d.id;
             self.toasts.retain(|toast| toast.undo != Some(id));
@@ -1341,6 +1401,7 @@ impl BikeCraftApp {
             self.pending_tube = Some(member.into());
             return;
         }
+        self.revert_session_if_unapplied();
         self.cancel_pick();
         self.doc_mut().selected = Some(member.into());
         let target = crate::workspace::part_reading(member);
@@ -1370,6 +1431,7 @@ impl BikeCraftApp {
             self.pending_reading = Some(id);
             return;
         }
+        self.revert_session_if_unapplied();
         self.cancel_pick();
         self.doc_mut().selected = None;
         self.doc_mut().panel = Some(ParamPanel { focus: Some(0), ..ParamPanel::new("dimension", Some(id), self.workspace) });
@@ -1428,6 +1490,7 @@ impl BikeCraftApp {
             self.pending_cmd = Some(cmd);
             return;
         }
+        self.revert_session_if_unapplied();
         self.cancel_pick();
         // The highlight belongs to the panel that set it (the stays panels set it again).
         self.doc_mut().selected = None;
@@ -1467,7 +1530,10 @@ impl BikeCraftApp {
         let Some(next) = self.pending_cmd else { return };
         let go = match answer {
             Some(true) => self.apply_panel(),
-            Some(false) => true,
+            Some(false) => {
+                self.revert_session_if_unapplied();
+                true
+            }
             None => false,
         };
         if go {
@@ -1514,6 +1580,7 @@ impl BikeCraftApp {
     }
 
     pub fn close_panel(&mut self) {
+        self.revert_session_if_unapplied();
         self.cancel_drag();
         self.cancel_pick();
         if self.has_doc() {
@@ -1773,10 +1840,18 @@ impl BikeCraftApp {
                 } else {
                     self.commit(next, cmd, &detail);
                 }
+                if let Some(p) = self.panel_mut() {
+                    p.session_revert = None;
+                }
+                self.reset_draft();
                 true
             }
             Ok(None) => {
-                if cmd == "derailleurs" {
+                let reset = cmd == "derailleurs" || self.has_session_revert();
+                if let Some(p) = self.panel_mut() {
+                    p.session_revert = None;
+                }
+                if reset {
                     self.reset_draft();
                 }
                 true
@@ -1978,6 +2053,15 @@ impl BikeCraftApp {
     pub fn run_action(&mut self, cmd: &'static str, key: &str) {
         // The step is named after the button pressed ("Add bend").
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
+        let revert_before = if cmd == "routing"
+            && matches!(key, "add_guide" | "add_route" | "add_steering_route" | "add_bottle_mount" | "remove_item")
+            && self.panel().is_some_and(|p| p.session_revert.is_none())
+        {
+            let h = &self.doc().history;
+            Some((self.doc().document.clone(), h.steps()[h.current()].detail.clone()))
+        } else {
+            None
+        };
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
                 if key == crate::form_ui::WINDOW_APPLY
@@ -2004,10 +2088,28 @@ impl BikeCraftApp {
                             | "inspection"
                     )
                 {
-                    if matches!(key, "mount_front" | "mount_seat") || (cmd == "routing" && matches!(key, "add_guide" | "add_route")) {
+                    if matches!(key, "mount_front" | "mount_seat")
+                        || (cmd == "routing"
+                            && (matches!(key, "add_guide" | "add_route")
+                                || (matches!(key, "add_steering_route" | "add_bottle_mount")
+                                    && !self.probe.layout.is_some_and(|l| l.forced_sheet))))
+                    {
                         self.settings.flags.insert(crate::form_ui::diagram_open_key(cmd).into(), true);
                     }
                     self.commit_form_session(next, cmd, &name);
+                    if cmd == "routing"
+                        && matches!(key, "add_guide" | "add_route" | "add_steering_route" | "add_bottle_mount" | "remove_item")
+                    {
+                        let rev = self.doc().history.revision().to_string();
+                        if let Some(p) = self.panel_mut() {
+                            if let Some(r) = &mut p.session_revert {
+                                r.rev = rev;
+                            } else if let Some((doc, detail)) = revert_before {
+                                p.session_revert = Some(Box::new(SessionRevert { doc, detail, rev }));
+                            }
+                        }
+                        self.reset_draft();
+                    }
                 } else {
                     self.commit(next, cmd, &name);
                 }
@@ -2226,9 +2328,16 @@ impl BikeCraftApp {
         }
         match action {
             Action::Home => {
-                self.screen = if self.screen == Screen::Home && self.has_doc() { Screen::Work } else { Screen::Home };
+                let going_home = !(self.screen == Screen::Home && self.has_doc());
+                if going_home {
+                    self.revert_and_close_panel();
+                }
+                self.screen = if going_home { Screen::Home } else { Screen::Work };
             }
-            Action::New => self.screen = Screen::Home,
+            Action::New => {
+                self.revert_and_close_panel();
+                self.screen = Screen::Home;
+            }
             Action::Open => {
                 io::pick_open(self.tx.clone(), ctx.clone(), Purpose::Project, self.docs.get(self.active).and_then(|d| d.path.clone()))
             }
@@ -2828,6 +2937,7 @@ impl BikeCraftApp {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
+        let was_text_edit = ctx.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("was-text-edit")).unwrap_or(false));
         // From the command table. On macOS the native menu has the same key
         // equivalents and wins; the app still handles the ones the menu lacks.
         // egui matches modifiers logically (an extra Shift still matches), so the
@@ -2897,10 +3007,17 @@ impl BikeCraftApp {
                 if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
+                } else if self.panel_mut().and_then(|p| p.sel.remove("preview_zoom")).is_some() {
+                    if let Some(p) = self.panel_mut() {
+                        p.sel.insert("z_ret".into(), String::new());
+                    }
+                    ctx.request_repaint();
                 } else if let Some(badge) = self.panel_mut().and_then(|p| p.slider_badge.take()) {
                     ctx.memory_mut(|m| m.request_focus(badge));
                     ctx.request_repaint();
-                } else if self.panel_shown() && crate::workspace::card_owns_escape(self, ctx) {
+                } else if self.panel_shown()
+                    && if self.has_session_revert() { !typing && !was_text_edit } else { crate::workspace::card_owns_escape(self, ctx) }
+                {
                     self.dismiss_panel();
                 } else if typing {
                     ctx.memory_mut(|m| {
@@ -3002,6 +3119,9 @@ impl BikeCraftApp {
 
         let bar = Rect::from_min_size(screen.min, egui::vec2(screen.width(), theme::size::APP_BAR_HEIGHT));
         crate::chrome::app_bar(self, ui, bar);
+        if self.screen == Screen::Home {
+            self.revert_and_close_panel();
+        }
         let below = Rect::from_min_max(egui::pos2(screen.left(), bar.bottom()), screen.max);
         match self.screen {
             Screen::Home => crate::home::show(self, ui, below),
@@ -3070,6 +3190,8 @@ impl BikeCraftApp {
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]
         io::web::set_unsaved(self.docs.iter().any(Doc::dirty));
+        let editing_end = ctx.text_edit_focused();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("was-text-edit"), editing_end));
         focus_ring(&ctx, self.probe.params_focus);
         self.frames += 1;
     }
