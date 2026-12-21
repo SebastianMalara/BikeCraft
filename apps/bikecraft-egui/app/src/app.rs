@@ -1649,6 +1649,8 @@ impl BikeCraftApp {
         if self.has_doc() && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
             crate::forms::componenti::parts_tabs::restore_invoker(&self.ctx);
         }
+        let closing_cmd = self.panel().map(|p| p.cmd);
+        let cta_opener = self.ctx.data_mut(|d| d.remove_temp::<Option<egui::Id>>(egui::Id::NULL.with("drive-compat-cta-opener"))).flatten();
         self.revert_session_if_unapplied();
         self.cancel_drag();
         self.cancel_pick();
@@ -1658,6 +1660,29 @@ impl BikeCraftApp {
         }
         self.pending_cmd = None;
         self.pending_action = None;
+        // Return focus to the Compatibility CTA that opened Configura, when still visible.
+        let mut focus_restored = false;
+        if let Some(id) = cta_opener {
+            if self.ctx.read_response(id).is_some() {
+                self.ctx.memory_mut(|m| m.request_focus(id));
+                self.ctx.request_repaint();
+                focus_restored = true;
+            }
+        }
+        // When the CTA is gone (Configura replaced the Compatibility panel), fall back
+        // to the ribbon control so keyboard and screen-reader users land on a visible opener.
+        // Persist across several frames: DialogFocus::begin can reclaim focus when the
+        // modal layer changes, so re-request until the opener has rendered and focus sticks.
+        if !focus_restored {
+            let ribbon_cmd = match closing_cmd {
+                Some("drive_compat") | Some(DRIVE_CONFIG) => Some("drive_compat"),
+                _ => None,
+            };
+            if let Some(cmd) = ribbon_cmd {
+                self.ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("focus-ribbon-command"), Some((cmd.to_string(), 4u8))));
+                self.ctx.request_repaint();
+            }
+        }
     }
 
     pub(crate) fn commit_special(&mut self, next: Value, summary: &str, dropped: bool) {
@@ -1896,7 +1921,8 @@ impl BikeCraftApp {
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
-                        "stem"
+                        "fork"
+                            | "stem"
                             | "headset"
                             | "handlebar"
                             | "routing"
@@ -2174,6 +2200,7 @@ impl BikeCraftApp {
                 if key == "mount_front" {
                     crate::forms::diagram::clear_cockpit_draft(self);
                 }
+                let refit = matches!(key, "mount_front" | "mount_seat") && next != self.doc().document;
                 if key == crate::form_ui::WINDOW_APPLY
                     || key.starts_with("slide.")
                     || cmd == "from_catalog"
@@ -2181,7 +2208,8 @@ impl BikeCraftApp {
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
-                        "stem"
+                        "fork"
+                            | "stem"
                             | "headset"
                             | "handlebar"
                             | "routing"
@@ -2225,6 +2253,9 @@ impl BikeCraftApp {
                     }
                 } else {
                     self.commit(next, cmd, &name);
+                }
+                if refit {
+                    self.doc_mut().views[0] = None;
                 }
             }
             Ok(None) => {}
@@ -3157,7 +3188,12 @@ impl BikeCraftApp {
                     ctx.memory_mut(|m| m.request_focus(badge));
                     ctx.request_repaint();
                 } else if self.panel_shown()
-                    && if self.has_session_revert() { !typing && !was_text_edit } else { crate::workspace::card_owns_escape(self, ctx) }
+                    && (self.panel().is_some_and(|p| p.cmd == "drive_compat")
+                        || if self.has_session_revert() {
+                            !typing && !was_text_edit
+                        } else {
+                            crate::workspace::card_owns_escape(self, ctx)
+                        })
                 {
                     self.dismiss_panel();
                 } else if typing {

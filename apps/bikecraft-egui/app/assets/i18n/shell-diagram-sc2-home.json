@@ -1,0 +1,80 @@
+{
+  "diagram.drive_compat.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"180\" viewBox=\"0 0 360 180\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path data-d=\"comparison\" d=\"M20 30H90M20 30l8-5m-8 5 8 5M90 45H20m70-5-8-5m8 5-8 5\"/><path data-d=\"chainline\" d=\"M140 15V55M200 15V55M140 35H200m-8-5 8 5-8 5M200 35h-60m8-5-8 5 8 5\"/><path data-d=\"chainline_spec\" d=\"M260 15V55M320 15V55M260 35H320m-8-5 8 5-8 5M320 35h-60m8-5-8 5 8 5\"/><path data-d=\"links\" d=\"M20 95h70v20H20zM28 95v20m14-20v20m14-20v20m14-20v20M20 130h70m-70 0 8-5m-8 5 8 5m54-5-8-5m8 5-8 5\"/><circle data-d=\"sprocket_overlap\" cx=\"155\" cy=\"105\" r=\"18\"/><circle data-d=\"sprocket_overlap\" cx=\"185\" cy=\"105\" r=\"18\"/><path data-d=\"sprocket_overlap\" d=\"M165 93a18 18 0 0 1 0 24M175 93a18 18 0 0 0 0 24\"/><circle data-d=\"cable_pull\" cx=\"280\" cy=\"105\" r=\"14\"/><circle data-d=\"cable_pull\" cx=\"320\" cy=\"105\" r=\"9\"/><path data-d=\"cable_pull\" d=\"M280 91a14 14 0 0 1 14 14M320 96a9 9 0 0 0-9 9M294 105h18m-6-4 6 4-6 4\"/><path data-d=\"capacity_front\" d=\"M260 140v20m0-20-6 8m6-8 6 8M320 140v20m0-20-6 8m6-8 6 8M260 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/><path data-d=\"capacity_rear\" d=\"M140 150H200M140 150l8-5m-8 5 8 5M200 160h-60m60-5-8-5m8 5-8 5M148 145v10m44-10v10M140 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/></svg>"
+  },
+  "diagram.drive_compat.marks": {
+    "*": "comparison 0.15 0.21;chainline 0.47 0.19;chainline_spec 0.81 0.19;links 0.15 0.62;sprocket_overlap 0.47 0.58;capacity_front 0.81 0.86;capacity_rear 0.47 0.86;cable_pull 0.83 0.58"
+  },
+  "diagram.drive_compat.legend": {
+    "it": "Le lettere collegano ogni controllo numerico alla sua riga. Attiva una lettera per vedere valori e riferimento di misura.",
+    "en": "Letters link each numeric check to its row. Activate a letter to see its values and measurement datum.",
+    "de": "Buchstaben verknüpfen jede numerische Prüfung mit ihrer Zeile. Aktiviere einen Buchstaben für Werte und Messbezug.",
+    "es": "Las letras vinculan cada control numérico con su fila. Activa una letra para ver valores y referencia de medida.",
+    "fr": "Les lettres relient chaque contrôle numérique à sa ligne. Activez une lettre pour voir les valeurs et le référentiel de mesure.",
+    "pt": "As letras ligam cada verificação numérica à sua linha. Ative uma letra para ver valores e referência de medição."
+  },
+  "diagram.drive_compat.caption.chainline": {
+    "it": "{label}: progetto {required} · effettivo {actual} · {status}. Distanza con segno tra il piano della linea catena anteriore e quello posteriore.",
+    "en": "{label}: required {required} · actual {actual} · {status}. Signed distance between the front and rear chainline planes.",
+    "de": "{label}: Soll {required} · Ist {actual} · {status}. Vorzeichenbehafteter Abstand zwischen vorderer und hinterer Kettenlinienebene.",
+    "es": "{label}: requerido {required} · real {actual} · {status}. Distancia con signo entre los planos de la línea de cadena delantera y trasera.",
+    "fr": "{label}: requis {required} · réel {actual} · {status}. Distance signée entre les plans de ligne de chaîne avant et arrière.",
+    "pt": "{label}: exigido {required} · real {actual} · {status}. Distância com sinal entre os planos da linha de corrente dianteira e traseira."
+  },
+  "diagram.drive_compat.caption.chainline_spec": {
+    "it": "{label}: progetto {required} mm · catalogo {actual} mm · {status}. Confronto tra il datum della corona anteriore del progetto e la linea catena dichiarata dal componente (stesso riferimento di misura).",
+    "en": "{label}: project {required} mm · catalogue {actual} mm · {status}. Comparison between the project's front chainring datum and the component's declared chainline (same measurement datum).",
+    "de": "{label}: Projekt {required} mm · Katalog {actual} mm · {status}. Vergleich zwischen dem Kettenblatt-Bezug des Projekts und der deklarierten Kettenlinie des Bauteils (gleicher Messbezug).",
+    "es": "{label}: proyecto {required} mm · catálogo {actual} mm · {status}. Comparación entre el datum del plato delantero del proyecto y la línea de cadena declarada por el componente (misma referencia de medida).",
+    "fr": "{label}: projet {required} mm · catalogue {actual} mm · {status}. Comparaison entre le référentiel du plateau avant du projet et la ligne de chaîne déclarée par le composant (même référentiel de mesure).",
+    "pt": "{label}: projeto {required} mm · catálogo {actual} mm · {status}. Comparação entre o datum da coroa dianteira do projeto e a linha de corrente declarada pelo componente (mesma referência de medição)."
+  },
+  "diagram.drive_compat.caption.sprocket_overlap": {
+    "it": "{label}: {status}. Le corone anteriori e posteriori si sovrappongono sullo stesso piano: i cerchi primitivi si intersecano. Regola la distanza dei centri dove il telaio lo consente, oppure usa pignoni compatibili più piccoli che restino complanari.",
+    "en": "{label}: {status}. Front and rear sprockets overlap on the same plane: their pitch circles intersect. Adjust the center distance where the frame allows it, or use smaller compatible sprockets that stay coplanar.",
+    "de": "{label}: {status}. Vorder- und Hinterradritzel überlappen sich auf derselben Ebene: ihre Teilkreise schneiden sich. Passe den Achsabstand an, wo der Rahmen es erlaubt, oder verwende kleinere kompatible Ritzel, die komplanar bleiben.",
+    "es": "{label}: {status}. Los piñones delanteros y traseros se superponen en el mismo plano: sus círculos primitivos se intersectan. Ajusta la distancia entre centros donde el cuadro lo permita, o usa piñones compatibles más pequeños que permanezcan coplanares.",
+    "fr": "{label}: {status}. Les pignons avant et arrière se chevauchent sur le même plan : leurs cercles primitifs se croisent. Réglez l'entraxe où le cadre le permet, ou utilisez des pignons compatibles plus petits qui restent coplanaires.",
+    "pt": "{label}: {status}. Os pinhões dianteiros e traseiros sobrepõem-se no mesmo plano: os seus círculos primitivos intersectam-se. Ajuste a distância entre centros onde o quadro permitir, ou use pinhões compatíveis menores que permaneçam coplanares."
+  },
+  "diagram.drive_compat.caption.capacity_front": {
+    "it": "{label}: richiesto {required} denti · componente {actual} denti · {status}. Differenziale anteriore = (corona max − corona min), in denti.",
+    "en": "{label}: required {required} teeth · component {actual} teeth · {status}. Front spread = (largest chainring − smallest chainring), in teeth.",
+    "de": "{label}: erforderlich {required} Zähne · Komponente {actual} Zähne · {status}. Vorderer Differenz = (größtes − kleinstes Kettenblatt), in Zähnen.",
+    "es": "{label}: requerido {required} dientes · componente {actual} dientes · {status}. Diferencial delantero = (plato grande − plato pequeño), en dientes.",
+    "fr": "{label}: requis {required} dents · composant {actual} dents · {status}. Différentiel avant = (grand plateau − petit plateau), en dents.",
+    "pt": "{label}: exigido {required} dentes · componente {actual} dentes · {status}. Diferencial dianteiro = (coroa grande − coroa pequena), em dentes."
+  },
+  "diagram.drive_compat.caption.capacity_rear": {
+    "it": "{label}: richiesto {required} denti · componente {actual} denti · {status}. Capacità totale = (corona max − corona min) + (pignone max − pignone min), in denti.",
+    "en": "{label}: required {required} teeth · component {actual} teeth · {status}. Total capacity = (largest chainring − smallest chainring) + (largest sprocket − smallest sprocket), in teeth.",
+    "de": "{label}: erforderlich {required} Zähne · Komponente {actual} Zähne · {status}. Gesamtkapazität = (größtes − kleinstes Kettenblatt) + (größtes − kleinstes Ritzel), in Zähnen.",
+    "es": "{label}: requerido {required} dientes · componente {actual} dientes · {status}. Capacidad total = (plato grande − plato pequeño) + (piñón grande − piñón pequeño), en dientes.",
+    "fr": "{label}: requis {required} dents · composant {actual} dents · {status}. Capacité totale = (grand plateau − petit plateau) + (grand pignon − petit pignon), en dents.",
+    "pt": "{label}: exigido {required} dentes · componente {actual} dentes · {status}. Capacidade total = (coroa grande − coroa pequena) + (pinhão grande − pinhão pequeno), em dentes."
+  },
+  "diagram.drive_compat.caption.links": {
+    "it": "{label}: maglie minime {required} · maglie attuali {actual} · {status}. Confronto per la stessa trasmissione e modalità di dimensionamento.",
+    "en": "{label}: minimum {required} links · actual {actual} links · {status}. Comparison for the same drivetrain and sizing mode.",
+    "de": "{label}: mindestens {required} Glieder · tatsächlich {actual} Glieder · {status}. Vergleich für denselben Antrieb und dieselbe Auslegungsart.",
+    "es": "{label}: mínimo {required} eslabones · reales {actual} eslabones · {status}. Comparación para la misma transmisión y modo de dimensionado.",
+    "fr": "{label}: minimum {required} maillons · réels {actual} maillons · {status}. Comparaison pour la même transmission et le même mode de dimensionnement.",
+    "pt": "{label}: mínimo de {required} elos · reais {actual} elos · {status}. Comparação para a mesma transmissão e modo de dimensionamento."
+  },
+  "diagram.drive_compat.caption.cable_pull": {
+    "it": "{label}: componente {actual} · richiesto {required} · {status}. Eccezione di tiro del cavo: verifica le velocità, senza considerarla automaticamente compatibile.",
+    "en": "{label}: component {actual} · required {required} · {status}. Cable-pull exception: verify the speeds; do not treat it as automatically compatible.",
+    "de": "{label}: Komponente {actual} · erforderlich {required} · {status}. Ausnahme beim Kabelzug: Geschwindigkeiten prüfen, nicht automatisch als kompatibel behandeln.",
+    "es": "{label}: componente {actual} · requerido {required} · {status}. Excepción de tiro del cable: comprueba las velocidades; no la des por compatible automáticamente.",
+    "fr": "{label}: composant {actual} · requis {required} · {status}. Exception de tirage de câble : vérifiez les vitesses sans la considérer automatiquement compatible.",
+    "pt": "{label}: componente {actual} · exigido {required} · {status}. Exceção de puxada do cabo: verifique as velocidades sem a considerar automaticamente compatível."
+  },
+  "diagram.drive_compat.caption.comparison": {
+    "it": "{label}: progetto {required} · catalogo/componente {actual} · {status}. Confronta i due valori nella stessa unità e sullo stesso riferimento.",
+    "en": "{label}: project {required} · catalogue/component {actual} · {status}. Compare both values in the same unit and against the same datum.",
+    "de": "{label}: Projekt {required} · Katalog/Komponente {actual} · {status}. Vergleiche beide Werte in derselben Einheit und mit demselben Bezug.",
+    "es": "{label}: proyecto {required} · catálogo/componente {actual} · {status}. Compara ambos valores en la misma unidad y con la misma referencia.",
+    "fr": "{label}: projet {required} · catalogue/composant {actual} · {status}. Comparez les deux valeurs dans la même unité et avec le même référentiel.",
+    "pt": "{label}: projeto {required} · catálogo/componente {actual} · {status}. Compare os dois valores na mesma unidade e com a mesma referência."
+  }
+}

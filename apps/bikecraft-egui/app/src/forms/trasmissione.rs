@@ -1241,18 +1241,112 @@ fn compat_values(c: &Ctx, project: &str, catalog: &str) -> String {
     format!("{}: {project} · {}: {catalog}", c.t("driveCompat.project"), c.t("driveCompat.catalog"))
 }
 
+pub(crate) const COMPAT_CONFIGURE: &str = "open_configurator";
+
+#[derive(Clone, Copy)]
+enum CompatKind {
+    Comparison,
+    Chainline,
+    ChainlineSpec,
+    Links,
+    SprocketOverlap,
+    CapacityFront,
+    CapacityRear,
+    CablePull,
+}
+
+impl CompatKind {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Comparison => "comparison",
+            Self::Chainline => "chainline",
+            Self::ChainlineSpec => "chainline_spec",
+            Self::Links => "links",
+            Self::SprocketOverlap => "sprocket_overlap",
+            Self::CapacityFront => "capacity_front",
+            Self::CapacityRear => "capacity_rear",
+            Self::CablePull => "cable_pull",
+        }
+    }
+}
+
+struct CompatRow {
+    cells: Vec<String>,
+    mark: Option<(CompatKind, String, String)>,
+}
+
+/// One numeric table row and the values its diagram caption explains.
+pub(crate) struct CompatMark<'a> {
+    pub row: usize,
+    pub letter: char,
+    pub kind: &'a str,
+    pub label: &'a str,
+    pub required: &'a str,
+    pub actual: &'a str,
+    pub status: &'a str,
+}
+
+pub(crate) fn compat_row_id(row: usize) -> egui::Id {
+    egui::Id::NULL.with(("drive-compat-row", row))
+}
+
+pub(crate) fn compat_caption_id(row: usize) -> egui::Id {
+    egui::Id::NULL.with(("drive-compat-caption", row))
+}
+
+/// Hidden fields carry row metadata without changing the shared `Form` shape or the table.
+pub(crate) fn compat_marks(form: &Form) -> Vec<CompatMark<'_>> {
+    let table_rows: Option<&Vec<Vec<String>>> = form.fields.iter().find_map(|f| match &f.kind {
+        Kind::Table { rows, .. } => Some(rows),
+        _ => None,
+    });
+    form.fields
+        .iter()
+        .filter_map(|f| {
+            let (row, kind) = f.key.strip_prefix("compat_row:")?.split_once(':')?;
+            let row: usize = row.parse().ok()?;
+            let status = table_rows.and_then(|rows| rows.get(row)).and_then(|cells| cells.get(1)).map_or("", String::as_str);
+            Some(CompatMark {
+                row,
+                letter: f.letter?,
+                kind,
+                label: &f.label,
+                required: &f.value,
+                actual: f.hint.as_deref().unwrap_or(""),
+                status,
+            })
+        })
+        .collect()
+}
+
+fn numeric_value(v: &Value) -> bool {
+    match v {
+        Value::Number(_) => true,
+        Value::Array(values) => !values.is_empty() && values.iter().all(numeric_value),
+        Value::Object(values) => ["min", "max"].into_iter().filter_map(|key| values.get(key)).any(numeric_value),
+        _ => false,
+    }
+}
+
+fn compat_letter(index: usize) -> char {
+    // Long reports reuse the alphabets; stable row ids and full accessible names keep marks distinct.
+    let base = if (index / 26).is_multiple_of(2) { b'A' } else { b'a' };
+    char::from_u32(base as u32 + (index % 26) as u32).expect("ASCII letter")
+}
+
 /// Each check that is not met or still unknown, failures first: the check, its
 /// status, and in one wrapping column the part, both values and what to do, so
 /// the table still reads in a narrow panel.
-fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
+fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
     // drivetrain-wizard.js: reportRows and checkValues.
     let sizing = &drivetrain["metrics"]["sizing"];
     let reports =
         drivetrain["catalog"].as_object().into_iter().flatten().map(|(k, v)| (k.as_str(), v)).chain([("gates", &sizing["gates"])]);
     let mut result = Vec::new();
     for (slot, report) in reports {
-        let part = record(report["id"].as_str().unwrap_or(""));
-        let part = if part.is_null() { value(&report["id"]) } else { bikecraft_core::drive_config::product_name(part) };
+        let rec = record(report["id"].as_str().unwrap_or(""));
+        let component_kind = rec["kind"].as_str().unwrap_or("");
+        let part = if rec.is_null() { value(&report["id"]) } else { bikecraft_core::drive_config::product_name(rec) };
         for (key, check) in report["checks"].as_object().into_iter().flatten() {
             let verdict = match check["status"].as_str() {
                 Some("compatible" | "verified") => continue,
@@ -1263,10 +1357,16 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
             let copy = check_label(key);
             let label = if copy.is_empty() { key.replace('_', " ") } else { c.t(copy) };
             if check["reason"] == "check_cable_pull" {
-                let what = c
-                    .lang
-                    .f("driveCompat.cablePull", &[("speeds", &fit_value(&check["component"])), ("count", &fit_value(&check["required"]))]);
-                result.push((1, vec![label, c.t("driveCompat.toVerify"), format!("{part}\n{what}")]));
+                let required = fit_value(&check["required"]);
+                let actual = fit_value(&check["component"]);
+                let what = c.lang.f("driveCompat.cablePull", &[("speeds", &actual), ("count", &required)]);
+                result.push((
+                    1,
+                    CompatRow {
+                        cells: vec![label, c.t("driveCompat.toVerify"), format!("{part}\n{what}")],
+                        mark: Some((CompatKind::CablePull, required, actual)),
+                    },
+                ));
                 continue;
             }
             let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
@@ -1286,8 +1386,24 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
                 _ => 2,
             };
             let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
-            let values = compat_values(c, &shown(&check["required"]), &shown(&check["component"]));
-            result.push((rank, vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), format!("{part}\n{values}\n{what}")]));
+            let required = shown(&check["required"]);
+            let actual = shown(&check["component"]);
+            let values = compat_values(c, &required, &actual);
+            let numeric = !matches!(key.as_str(), "mount" | "shift_ecosystem")
+                && (!copy.is_empty() || numeric_value(&check["required"]) || numeric_value(&check["component"]));
+            let mark = numeric.then(|| {
+                let kind = match key.as_str() {
+                    "chainline" => CompatKind::ChainlineSpec,
+                    "capacity" if component_kind == "front_derailleur" => CompatKind::CapacityFront,
+                    "capacity" => CompatKind::CapacityRear,
+                    _ => CompatKind::Comparison,
+                };
+                (kind, required.clone(), actual.clone())
+            });
+            result.push((
+                rank,
+                CompatRow { cells: vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), format!("{part}\n{values}\n{what}")], mark },
+            ));
         }
     }
     if let Some(status @ ("not_coplanar" | "overlapping_sprockets" | "below_minimum")) = sizing["status"].as_str() {
@@ -1309,26 +1425,56 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<Vec<String>> {
         let pair = c.lang.f("sizing.pair", &[("front", &value(&sizing["front_teeth"])), ("rear", &value(&sizing["rear_teeth"]))]);
         let what = c.lang.f(message, &[("pair", &pair)]);
         let values = compat_values(c, &required, &actual);
-        result.push((0, vec![c.t(label), c.t("driveWizard.verdict.error"), format!("{values}\n{what}")]));
+        let kind = match status {
+            "not_coplanar" => CompatKind::Chainline,
+            "overlapping_sprockets" => CompatKind::SprocketOverlap,
+            _ => CompatKind::Links,
+        };
+        result.push((
+            0,
+            CompatRow {
+                cells: vec![c.t(label), c.t("driveWizard.verdict.error"), format!("{values}\n{what}")],
+                mark: Some((kind, required, actual)),
+            },
+        ));
     }
     result.sort_by_key(|(rank, _)| *rank);
     result.into_iter().map(|(_, row)| row).collect()
 }
 
 fn compatibility(c: &Ctx) -> Form {
-    let mut f = Form { read_only: true, ..Form::default() };
-    if installed(c, &mut f) {
-        let drivetrain = &c.scene()["drivetrain"];
-        let checked = drivetrain["catalog"].as_object().is_some_and(|o| o.values().any(|r| r["checks"].is_object()))
-            || drivetrain["metrics"]["sizing"]["gates"]["checks"].is_object();
-        let open = compatibility_rows(c, drivetrain);
-        if !checked && open.is_empty() {
-            f.notes.push(c.lang.f("driveCompat.nothing", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
-        } else if open.is_empty() {
-            f.notes.push(c.t("driveWizard.compatible"));
-        } else {
-            f.notes.push(c.lang.f("driveCompat.open", &[("count", &open.len().to_string())]));
-            f.push(rows(c, &["p3.check", "p3.fit_status", "driveCompat.what"], open));
+    let mut f = Form { read_only: true, diagram: Some("drive_compat"), ..Form::default() };
+    let configure = c.lang.f("cad.open", &[("panel", c.lang.t(&format!("cmd.{}", configurator::CMD)))]);
+    f.push(Field::new(COMPAT_CONFIGURE, configure, Kind::Button, ""));
+    if !c.scene()["drivetrain"]["parameters"].is_object() {
+        f.notes.push(c.lang.f("driveWizard.missingHelp", &[("setup", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+        return f;
+    }
+    let drivetrain = &c.scene()["drivetrain"];
+    let checked = drivetrain["catalog"].as_object().is_some_and(|o| o.values().any(|r| r["checks"].is_object()))
+        || drivetrain["metrics"]["sizing"]["gates"]["checks"].is_object();
+    let open = compatibility_rows(c, drivetrain);
+    if !checked && open.is_empty() {
+        f.notes.push(c.lang.f("driveCompat.nothing", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
+    } else if open.is_empty() {
+        f.notes.push(c.t("driveWizard.compatible"));
+    } else {
+        f.notes.push(c.lang.f("driveCompat.open", &[("count", &open.len().to_string())]));
+        let mut table = Vec::new();
+        let mut metadata = Vec::new();
+        for (row_index, row) in open.into_iter().enumerate() {
+            if let Some((kind, required, actual)) = row.mark {
+                metadata.push(
+                    Field::new(format!("compat_row:{row_index}:{}", kind.key()), row.cells[0].clone(), Kind::Hidden, required)
+                        .letter(compat_letter(metadata.len()))
+                        .hint(actual),
+                );
+            }
+            table.push(row.cells);
+        }
+        f.push(rows(c, &["p3.check", "p3.fit_status", "driveCompat.what"], table));
+        for field in metadata {
+            f.push(field);
         }
     }
     f
