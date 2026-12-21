@@ -198,6 +198,71 @@ pub(crate) struct Shown {
     pub stand_in: bool,
 }
 
+/// SC2-16 forms and edits stay behind the same lazy door as their strings and artwork.
+#[inline(never)]
+pub(crate) fn cockpit_headset(c: &Ctx, form: &mut Form) {
+    if deferred::status_for(c.lang) == Status::Ready {
+        panel_diagram::cockpit::headset_form(c, form);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn cockpit_handlebar(c: &Ctx, form: &mut Form) {
+    if deferred::status_for(c.lang) == Status::Ready {
+        panel_diagram::cockpit::handlebar_form(c, form);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn cockpit_wheels(c: &Ctx, form: &mut Form, side: &'static str) {
+    if deferred::status_for(c.lang) == Status::Ready {
+        panel_diagram::cockpit::wheels_form(c, form, side);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn cockpit_apply_mounted(d: &Draft<'_>) -> Option<Outcome> {
+    (deferred::status_for(d.app.lang()) == Status::Ready).then(|| panel_diagram::cockpit::apply_mounted(d))
+}
+
+#[inline(never)]
+pub(crate) fn cockpit_apply_wheels(d: &Draft<'_>) -> Option<Outcome> {
+    (deferred::status_for(d.app.lang()) == Status::Ready).then(|| panel_diagram::cockpit::apply_wheels(d))
+}
+
+#[inline(never)]
+pub(crate) fn remember_cockpit_draft(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::remember_cockpit_draft(app);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn restore_cockpit_draft(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::restore_cockpit_draft(app);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn clear_cockpit_draft(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::clear_cockpit_draft(app);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn clear_all_cockpit_drafts(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::clear_all_cockpit_drafts(app);
+    }
+}
+
+#[inline(never)]
+pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
+    deferred::module_here() && panel_diagram::cockpit::return_to_pending_wheel_side(app)
+}
+
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
 fn waiting(ui: &mut Ui, lang: Lang, status: Status) {

@@ -700,3 +700,409 @@ fn frame_only_shape_review_labels_the_wheels_added_by_assembly_promotion() {
     }
     assert_eq!(a.doc().history.current(), at);
 }
+
+fn draft(a: &BikeCraftApp, key: &str) -> String {
+    let p = a.panel().unwrap();
+    let i = p.draft_keys.iter().position(|candidate| candidate == key).unwrap_or_else(|| panic!("missing draft {key}"));
+    p.draft[i].clone()
+}
+
+fn shis_option(a: &BikeCraftApp, code: &str) -> String {
+    options(a, "headset_preset").into_iter().find(|(_, label)| label.contains(code)).unwrap_or_else(|| panic!("missing SHIS {code}")).0
+}
+
+#[test]
+fn shis_pick_reapply_and_fatto_share_one_validated_session() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.doc_mut().document["frame"]["geometry"]["lower_headset_stack"] = json!(12);
+    a.doc_mut().document["front_end"]["upper_headset_stack_mm"] = json!(8);
+    let opening = a.doc().history.current();
+    a.open_command("headset");
+    assert_eq!(a.form().unwrap().field("headset_preset").unwrap().value, "custom", "equal heights without a snapshot are Custom");
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["component_presets"]["headset"]["id"], "cane-creek-hellbender-70-baa1187r");
+    assert_eq!(engine::geometry(&a.doc().document)["lower_headset_stack"], 12.0);
+    assert_eq!(a.doc().document["front_end"]["upper_headset_stack_mm"], 8.0);
+    let committed = a.doc().history.steps().len();
+    set(a, "spacer_stack_mm", "25");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), committed, "spacer folds into the same session");
+    assert_eq!(a.form().unwrap().field("headset_preset").unwrap().value, cane, "C does not change preset identity");
+    assert!(a.apply_panel(), "same-preset reapply must not hit the empty-edit return");
+    assert_eq!(a.doc().history.steps().len(), committed);
+    assert_eq!(a.doc().document["front_end"]["spacer_stack_mm"], 25.0);
+
+    set(a, "headset_preset", "custom");
+    set(a, "upper_headset_stack_mm", "9");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.form().unwrap().field("headset_preset").unwrap().value, "custom", "edited A/B loses preset identity");
+    let ritchey = shis_option(a, "IS42/28.6 | IS42/30");
+    set(a, "headset_preset", &ritchey);
+    assert!(a.finish_panel(), "Fatto runs the pending SHIS transaction: {:?}", a.panel().unwrap().error);
+    assert!(a.panel().is_none());
+    assert_eq!(a.doc().document["component_presets"]["headset"]["id"], "ritchey-comp-integrated-is-straight");
+    assert_eq!(a.doc().history.current(), opening + 1, "mount/edit/reapply/Fatto is one undo step");
+}
+
+#[test]
+fn headset_mount_edit_apply_and_undo_are_one_step() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    let before = a.doc().document.clone();
+    let opening = a.doc().history.current();
+    a.open_command("headset");
+    a.form_action("mount_front");
+    assert!(a.doc().document["front_end"].is_object());
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    set(a, "spacer_stack_mm", "22");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), opening + 1, "mount and Apply share one history step");
+    assert_eq!(a.doc().document["front_end"]["spacer_stack_mm"], 22.0);
+    a.go_to(opening);
+    assert_eq!(a.doc().document, before, "one Undo removes mount and Apply together");
+}
+
+#[test]
+fn headset_fatto_keeps_an_incompatible_pick_open_with_its_draft() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.doc_mut().document["front_end"]["steerer_diameter_mm"] = json!(31.8);
+    a.doc_mut().document["front_end"]["stem_steerer_clamp_diameter_mm"] = json!(31.8);
+    a.open_command("headset");
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    let before = a.doc().document.clone();
+    assert!(!a.finish_panel());
+    assert_eq!(a.panel().unwrap().cmd, "headset");
+    assert_eq!(draft(a, "headset_preset"), cane);
+    assert_eq!(a.doc().document, before);
+    assert!(a.panel().unwrap().error.as_deref().unwrap_or_default().contains("headset standard"), "{:?}", a.panel().unwrap().error);
+}
+
+#[test]
+fn road_drop_default_survives_rename_save_and_assembly_promotion() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    for id in ["road", "metal_endurance_road_s", "metal_endurance_road_m", "metal_endurance_road_l"] {
+        a.new_from_starter(id);
+        assert!(a.doc().document["front_end"].is_null(), "Home remains frame-only for {id}");
+        if id == "road" {
+            let document = &mut a.doc_mut().document;
+            if document.get("frame").is_some() {
+                document["frame"]["geometry"]["name"] = json!("Renamed road");
+            } else {
+                document["geometry"]["name"] = json!("Renamed road");
+            }
+            let bytes = bikecraft_host::project::save(&a.doc().document);
+            let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+            assert!(a.load(reopened, None, "opened", true));
+            a.open_command("saddle");
+            a.form_action("mount_seat");
+        }
+        assert_eq!(engine::geometry(&a.doc().document)["source_id"], if id == "road" { "road" } else { id });
+        a.open_command("handlebar");
+        a.form_action("mount_front");
+        assert_eq!(a.doc().document["front_end"]["handlebar_kind"], "drop", "{id}");
+    }
+    a.new_from_starter("blank");
+    a.open_command("handlebar");
+    a.form_action("mount_front");
+    assert_eq!(a.doc().document["front_end"]["handlebar_kind"], "flat");
+}
+
+#[test]
+fn flat_rise_and_upsweep_are_linked_with_width_and_grip_precedence() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.doc_mut().document["front_end"]["handlebar_kind"] = json!("flat");
+    a.open_command("handlebar");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("handlebar-flat-upsweep"));
+    for (key, letter) in [
+        ("handlebar_width_mm", 'A'),
+        ("handlebar_sweep_deg", 'B'),
+        ("handlebar_rise_mm", 'C'),
+        ("handlebar_upsweep_deg", 'D'),
+        ("handlebar_clamp_diameter_mm", 'E'),
+        ("hand_offset_x_mm", 'F'),
+        ("hand_offset_z_mm", 'G'),
+    ] {
+        assert_eq!(form.field(key).unwrap().letter, Some(letter), "{key}");
+    }
+    set(a, "handlebar_upsweep_deg", "10");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let expected = 360.0 * 10_f64.to_radians().tan();
+    assert!((a.doc().document["front_end"]["handlebar_rise_mm"].as_f64().unwrap() - expected).abs() < 1e-6);
+    let grip_rise = |a: &BikeCraftApp| {
+        let datums = &a.doc().drawing.scene["front_end"]["datums"];
+        datums["handlebar_left"][2].as_f64().unwrap() - datums["handlebar_center"][2].as_f64().unwrap()
+    };
+    assert!(
+        (grip_rise(a) - expected).abs() < 0.01,
+        "scene grip datum: {} expected {} delta {}",
+        grip_rise(a),
+        expected,
+        grip_rise(a) - expected
+    );
+    set(a, "handlebar_width_mm", "800");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!((a.doc().document["front_end"]["handlebar_rise_mm"].as_f64().unwrap() - expected).abs() < 1e-6, "width-only preserves Rise");
+    assert!((grip_rise(a) - expected).abs() < 0.01);
+    set(a, "handlebar_rise_mm", "50");
+    set(a, "handlebar_upsweep_deg", "20");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["front_end"]["handlebar_rise_mm"], 50.0, "Rise wins when both are edited");
+    let before = a.doc().document.clone();
+    set(a, "handlebar_upsweep_deg", "100");
+    assert!(!a.apply_panel());
+    assert_eq!(a.doc().document, before);
+}
+
+#[test]
+fn etrto_quickfill_preserves_height_and_honors_size_then_manual_precedence() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let rear = a.doc().document["wheels"]["rear"].clone();
+    a.open_command("wheels");
+    set(a, "etrto", "45-584");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let front = &a.doc().document["wheels"]["front"];
+    assert_eq!(front["tire_width_mm"], 45.0);
+    assert_eq!(front["tire_bsd_mm"], 584.0);
+    assert_eq!(front["rim_bsd_mm"], 584.0);
+    assert_eq!(front["tire_height_mm"], 42.0, "mounted height is independent");
+    assert_eq!(a.doc().document["wheels"]["rear"], rear);
+
+    set(a, "etrto", "50-622");
+    set(a, "wheel_size", "559");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["wheels"]["front"]["tire_width_mm"], 50.0);
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_bsd_mm"], 559.0, "size beats ETRTO for BSD");
+    set(a, "etrto", "55-622");
+    set(a, "wheel_size", "584");
+    set(a, "tire_bsd_mm", "507");
+    set(a, "rim_bsd_mm", "507");
+    set(a, "tire_height_mm", "47");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let front = &a.doc().document["wheels"]["front"];
+    assert_eq!(front["tire_width_mm"], 55.0);
+    assert_eq!(front["tire_bsd_mm"], 507.0);
+    assert_eq!(front["rim_bsd_mm"], 507.0);
+    assert_eq!(front["tire_height_mm"], 47.0, "manual dimensions win last");
+    let before = a.doc().document.clone();
+    let steps = a.doc().history.steps().len();
+    set(a, "etrto", "42-622-x");
+    assert!(!a.apply_panel());
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.steps().len(), steps);
+}
+
+fn pending_wheel_scenario(a: &mut BikeCraftApp) {
+    let front = a.doc().document["wheels"]["front"].clone();
+    a.open_command("wheels");
+    set(a, "etrto", "45-584");
+    a.form_select("side", "rear".into());
+    set(a, "etrto", "50-559");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["wheels"]["front"], front, "rear Apply never commits front");
+    assert_eq!(a.doc().document["wheels"]["rear"]["rim_bsd_mm"], 559.0);
+}
+
+fn assert_returns_to_pending_front(a: &mut BikeCraftApp) {
+    assert_eq!(a.panel().unwrap().cmd, "wheels");
+    assert_eq!(a.panel().unwrap().sel.get("side").map(String::as_str), Some("front"));
+    assert_eq!(draft(a, "etrto"), "45-584");
+    assert!(a.panel().unwrap().error.is_some());
+}
+
+#[test]
+fn fatto_and_panel_replacement_return_to_the_other_pending_wheel_side() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    pending_wheel_scenario(a);
+    assert!(!a.finish_panel());
+    assert_returns_to_pending_front(a);
+    a.open_command("fork");
+    assert_returns_to_pending_front(a);
+    let front = a.doc().document["wheels"]["front"].clone();
+    a.close_panel();
+    assert!(a.panel().is_none());
+    assert_eq!(a.doc().document["wheels"]["front"], front, "Cancel discards only the pending draft");
+
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    pending_wheel_scenario(a);
+    a.open_command("fork");
+    assert_returns_to_pending_front(a);
+}
+
+#[test]
+fn frame_only_front_etrto_has_a_read_only_width_datum_and_no_hidden_width_commit() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("wheels");
+    let form = a.form().unwrap();
+    assert_eq!(form.fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABC");
+    assert!(matches!(form.field("tire_width_mm").unwrap().kind, Kind::Info));
+    assert_eq!(form.field("tire_width_mm").unwrap().letter, Some('C'));
+    set(a, "etrto", "42-584");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let geometry = engine::geometry(&a.doc().document);
+    assert_eq!(geometry["front_bsd"], 584.0);
+    assert_eq!(geometry["front_tire_height"], 42.0);
+    assert!(a.form().unwrap().field("tire_width_mm").unwrap().value.contains("42"));
+    set(a, "etrto", "50-622");
+    set(a, "front_tire_height", "45");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(engine::geometry(&a.doc().document)["front_tire_height"], 45.0, "manual height overrides the estimate");
+    a.open_command("fork");
+    a.form_action("mount_front");
+    assert_eq!(a.doc().document["wheels"]["front"]["tire_width_mm"], 35.0, "frame-only front width is not carried into assembly");
+}
+
+#[test]
+fn upsweep_rejects_angles_beyond_the_width_bound() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.doc_mut().document["front_end"]["handlebar_kind"] = json!("flat");
+    a.open_command("handlebar");
+    // At 720 mm the bound is atan(150/360) ~ 22.6°; 195° used to wrap through
+    // the tangent and silently commit a 96.5 mm rise displayed as 15°.
+    let before = a.doc().document.clone();
+    set(a, "handlebar_upsweep_deg", "195");
+    assert!(!a.apply_panel(), "195° must be refused, not wrapped through tan");
+    assert_eq!(a.doc().document, before);
+    assert!(a.panel().unwrap().error.as_deref().unwrap_or_default().contains("Upsweep"), "{:?}", a.panel().unwrap().error);
+    set(a, "handlebar_upsweep_deg", "370");
+    assert!(!a.apply_panel(), "360° + 10° must not sneak through either");
+    assert_eq!(a.doc().document, before);
+    let max = (150.0f64 / 360.0).atan().to_degrees();
+    set(a, "handlebar_upsweep_deg", &format!("{:.4}", max - 0.01));
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let rise = a.doc().document["front_end"]["handlebar_rise_mm"].as_f64().unwrap();
+    assert!((149.0..150.0).contains(&rise), "{rise}");
+    let before = a.doc().document.clone();
+    set(a, "handlebar_upsweep_deg", &format!("{:.4}", max + 0.01));
+    assert!(!a.apply_panel(), "past the bound the rise would exceed 150 mm");
+    assert_eq!(a.doc().document, before);
+}
+
+#[test]
+fn shis_picker_offers_only_documented_interfaces_with_both_codes() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("headset");
+    for (value, label) in options(a, "headset_preset") {
+        if value == "custom" {
+            continue;
+        }
+        let (upper, lower) = label.split_once(" | ").unwrap_or_else(|| panic!("option without both SHIS codes: {label:?}"));
+        assert!(!upper.is_empty() && !lower.is_empty(), "meaningless SHIS label: {label:?}");
+        assert!(upper.contains('/') && lower.contains('/'), "meaningless SHIS label: {label:?}");
+    }
+    shis_option(a, "ZS44/28.6 | EC44/40");
+    shis_option(a, "IS42/28.6 | IS42/30");
+}
+
+#[test]
+fn shis_saved_interface_conflict_shows_custom() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.doc_mut().document["frame"]["geometry"]["lower_headset_stack"] = json!(12);
+    a.doc_mut().document["front_end"]["upper_headset_stack_mm"] = json!(8);
+    a.open_command("headset");
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.form().unwrap().field("headset_preset").unwrap().value, cane, "matching snapshot, interfaces and A/B identify the preset");
+    a.close_panel();
+    // Same id, version and A/B stacks, but a conflicting saved upper SHIS code.
+    a.doc_mut().document["component_presets"]["headset"]["interfaces"]["upper_shis"] = json!("ZS44/30");
+    a.open_command("headset");
+    assert_eq!(
+        a.form().unwrap().field("headset_preset").unwrap().value,
+        "custom",
+        "a saved interface that conflicts with the catalogue entry is Custom"
+    );
+}
+
+#[test]
+fn etrto_preview_shows_the_effective_values_the_apply_commits() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("wheels");
+    // Mounted front (default side): ETRTO 50-622 with the 559 preset picked.
+    set(a, "etrto", "50-622");
+    set(a, "wheel_size", "559");
+    let preview = a.form().unwrap().field("etrto_preview").unwrap().value.clone();
+    assert!(preview.contains("559"), "the preset BSD must win in the preview: {preview}");
+    assert!(!preview.contains("622"), "the preview must not show the superseded ETRTO BSD: {preview}");
+    assert!(preview.contains("50"), "{preview}");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_bsd_mm"], 559.0);
+    assert_eq!(a.doc().document["wheels"]["front"]["tire_width_mm"], 50.0);
+    // Manual dimensions win last, in the preview exactly as in the commit.
+    set(a, "etrto", "55-622");
+    set(a, "tire_bsd_mm", "507");
+    set(a, "rim_bsd_mm", "507");
+    let preview = a.form().unwrap().field("etrto_preview").unwrap().value.clone();
+    assert!(preview.contains("507"), "{preview}");
+    assert!(!preview.contains("622"), "{preview}");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["wheels"]["front"]["tire_bsd_mm"], 507.0);
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_bsd_mm"], 507.0);
+}
+
+#[test]
+fn frame_only_preview_shows_the_effective_height_and_nominal_width() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("wheels");
+    // A manual height override B with the ETRTO field untouched.
+    set(a, "front_tire_height", "46");
+    let form = a.form().unwrap();
+    let preview = form.field("etrto_preview").unwrap().value.clone();
+    assert!(preview.contains("46"), "a manual B override must appear in the preview: {preview}");
+    let datum = form.field("tire_width_mm").unwrap().value.clone();
+    assert!(datum.contains("46"), "the C datum follows the effective B: {datum}");
+    // ETRTO typed with a size preset: the preset BSD wins in the preview.
+    let base = a.form().unwrap().field("wheel_size").unwrap().value.clone();
+    let pick = if base == "584" { "559" } else { "584" };
+    set(a, "etrto", "42-622");
+    set(a, "wheel_size", pick);
+    let preview = a.form().unwrap().field("etrto_preview").unwrap().value.clone();
+    assert!(preview.contains(pick), "the preset BSD must win in the preview: {preview}");
+    assert!(!preview.contains("622"), "the preview must not show the superseded ETRTO BSD: {preview}");
+    assert!(preview.contains("42"), "{preview}");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let geometry = engine::geometry(&a.doc().document);
+    assert_eq!(geometry["front_bsd"], pick.parse::<f64>().unwrap());
+    assert_eq!(geometry["front_tire_height"], 46.0, "manual B beats the ETRTO estimate");
+}
+
+#[test]
+fn etrto_cleared_is_an_invalid_live_draft_and_apply_refuses_it() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("wheels");
+    let before = a.doc().document.clone();
+    // Another draft in flight must survive the refused blank.
+    set(a, "tire_width_mm", "55");
+    // Explicit blank input: the live preview must show the format error at
+    // once, the same refusal Apply gives, not the saved dimensions.
+    set(a, "etrto", "");
+    let preview = a.form().unwrap().field("etrto_preview").unwrap().value.clone();
+    assert!(preview.contains("two positive numbers"), "a cleared ETRTO must show the format error in the live preview: {preview}");
+    assert!(!a.apply_panel(), "Apply must refuse a cleared ETRTO");
+    assert_eq!(a.doc().document, before, "a refused blank keeps the saved dimensions");
+    assert!(a.panel().unwrap().error.is_some(), "the refusal is shown");
+    assert_eq!(draft(a, "etrto"), "", "the blank draft is kept for correction");
+    assert_eq!(draft(a, "tire_width_mm"), "55", "other drafts survive the failure");
+}

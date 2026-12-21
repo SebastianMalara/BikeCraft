@@ -1082,7 +1082,7 @@ fn wheels_letters_and_history_follow_the_open_panel() {
     frame_only.as_object_mut().unwrap().remove("wheels");
     assert!(a.load(frame_only, None, "test", true));
     a.open_command("wheels");
-    for (side, expected) in [("front", "AC"), ("rear", "ACD")] {
+    for (side, expected) in [("front", "ABC"), ("rear", "ABC")] {
         a.form_select("side", side.into());
         let form = a.form().unwrap();
         assert_eq!(form.diagram, Some("wheels"));
@@ -1222,8 +1222,8 @@ fn handlebar_diagram_remaps_only_on_apply_and_undoes_the_opening() {
     set(app(&mut h), "handlebar_kind", "drop");
     settle(&mut h);
     let form = app(&mut h).form().unwrap();
-    assert_eq!(form.diagram, Some("handlebar-flat"));
-    assert_eq!(form.field("handlebar_clamp_diameter_mm").unwrap().letter, Some('D'));
+    assert_eq!(form.diagram, Some("handlebar-flat-upsweep"));
+    assert_eq!(form.field("handlebar_clamp_diameter_mm").unwrap().letter, Some('E'));
     assert!(h.query_by_label(lang.t("diagram.handlebar.pending")).is_some());
 
     assert!(app(&mut h).apply_panel());

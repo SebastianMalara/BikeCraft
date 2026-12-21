@@ -101,6 +101,7 @@ shell_files!(
     "shell-diagrams.json",
     "shell-diagram-rear.json",
     "shell-diagram-front.json",
+    "shell-diagram-cockpit-sc2.json",
     "shell-diagrams-tubes.json",
     "shell-diagram-motor.json",
     "shell-diagram-studies.json",

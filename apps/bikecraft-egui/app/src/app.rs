@@ -189,6 +189,8 @@ pub struct ParamPanel {
     pub slider_badge: Option<egui::Id>,
     /// Selector values of a [`crate::forms`] panel (which tube, which side).
     pub sel: std::collections::BTreeMap<String, String>,
+    /// SC2-16 drafts retained by field and wheel side across form rebuilds.
+    pub pending_drafts: std::collections::BTreeMap<String, String>,
     /// The suspension kinematics window's draft (K1), when [`KINEMATICS`] is open.
     pub study: Option<KinematicsPanel>,
     /// Which opening this is: the body's scroll position belongs to one opening,
@@ -1312,6 +1314,7 @@ impl BikeCraftApp {
     /// picked stays on its field while the form has it, a choice while it
     /// still offers it.
     pub fn refresh_draft(&mut self) {
+        crate::forms::diagram::remember_cockpit_draft(self);
         let edits: Vec<(String, String)> = self
             .panel()
             .map(|p| {
@@ -1320,6 +1323,7 @@ impl BikeCraftApp {
             })
             .unwrap_or_default();
         self.reset_draft();
+        crate::forms::diagram::restore_cockpit_draft(self);
         if edits.is_empty() {
             return;
         }
@@ -1413,6 +1417,9 @@ impl BikeCraftApp {
     /// panel the tube waits for the answer and the highlight stays where it is,
     /// so Cancel leaves the panel and its own highlight.
     pub fn open_tube(&mut self, member: &str) {
+        if crate::forms::diagram::return_to_pending_wheel_side(self) {
+            return;
+        }
         if self.panel_holds() {
             self.pending_cmd = Some("tube_inspector");
             self.pending_tube = Some(member.into());
@@ -1441,6 +1448,9 @@ impl BikeCraftApp {
         }
         if !self.has_doc() || self.panel().is_some_and(|p| p.target == Some(id)) {
             self.set_params_collapsed(false);
+            return;
+        }
+        if crate::forms::diagram::return_to_pending_wheel_side(self) {
             return;
         }
         if self.panel_holds() {
@@ -1483,6 +1493,7 @@ impl BikeCraftApp {
         self.panel().is_some_and(|p| {
             (p.cmd == "special" && !p.sel.is_empty())
                 || (p.cmd == "add_tube" && p.sel.contains_key("remove"))
+                || (crate::forms::componenti::cockpit_panel(p.cmd) && !p.pending_drafts.is_empty())
                 || p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown)
         })
     }
@@ -1505,6 +1516,9 @@ impl BikeCraftApp {
                 self.form_select("view", "shapes".into());
             }
             self.set_params_collapsed(false);
+            return;
+        }
+        if crate::forms::diagram::return_to_pending_wheel_side(self) {
             return;
         }
         if self.panel_holds() {
@@ -1559,10 +1573,16 @@ impl BikeCraftApp {
             Some(true) => self.apply_panel(),
             Some(false) => {
                 self.revert_session_if_unapplied();
+                crate::forms::diagram::clear_all_cockpit_drafts(self);
                 true
             }
             None => false,
         };
+        if go && crate::forms::diagram::return_to_pending_wheel_side(self) {
+            self.pending_cmd = None;
+            self.pending_action = None;
+            return;
+        }
         if go {
             if next == DISMISS && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
                 self.close_panel();
@@ -1595,6 +1615,16 @@ impl BikeCraftApp {
         }
     }
 
+    /// Apply the active panel and close only when no other wheel side holds a draft.
+    pub fn finish_panel(&mut self) -> bool {
+        crate::forms::diagram::remember_cockpit_draft(self);
+        if !self.apply_panel() || crate::forms::diagram::return_to_pending_wheel_side(self) {
+            return false;
+        }
+        self.close_panel();
+        true
+    }
+
     /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
     /// asks first while it has edits it has not applied, as opening another
     /// command does, and so does Parts with unsaved measured work; a change waiting
@@ -1611,6 +1641,7 @@ impl BikeCraftApp {
     }
 
     pub fn close_panel(&mut self) {
+        crate::forms::diagram::clear_all_cockpit_drafts(self);
         if self.has_doc() && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
             crate::forms::componenti::parts_tabs::restore_invoker(&self.ctx);
         }
@@ -1816,6 +1847,10 @@ impl BikeCraftApp {
 
     /// Apply the draft of a [`crate::forms`] panel as one undo step.
     fn apply_form(&mut self) -> bool {
+        if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
+            self.set_panel_error(Some(message));
+            return false;
+        }
         let Some(p) = self.panel() else { return false };
         let (cmd, sel, draft) = (p.cmd, p.sel.clone(), p.draft.clone());
         if cmd == "from_catalog" {
@@ -1851,12 +1886,14 @@ impl BikeCraftApp {
         }
         match crate::forms::apply_with_focus(self, cmd, &form, &draft, &sel) {
             Ok(Some((next, detail))) => {
+                crate::forms::diagram::clear_cockpit_draft(self);
                 if (cmd == "rear_triangle" && form.field("slide.state").is_some())
                     || frame_panel_session(cmd)
                     || crate::forms::componenti::accessory_panel(cmd)
                     || matches!(
                         cmd,
                         "stem"
+                            | "headset"
                             | "handlebar"
                             | "routing"
                             | "saddle"
@@ -1914,6 +1951,10 @@ impl BikeCraftApp {
         // was clicked: nothing in it changes meanwhile.
         if crate::forms::componenti::deferred::parked(self) {
             return;
+        }
+        let wheel_side = key == "side" && self.panel().is_some_and(|p| p.cmd == "wheels");
+        if wheel_side {
+            crate::forms::diagram::remember_cockpit_draft(self);
         }
         if (key == "view" || key.starts_with("mine.")) && self.panel().is_some_and(|p| p.cmd == "from_catalog") {
             // My parts folds the typed values into its working copy first.
@@ -1998,6 +2039,9 @@ impl BikeCraftApp {
             self.refresh_draft();
         } else {
             self.reset_draft();
+        }
+        if wheel_side {
+            crate::forms::diagram::restore_cockpit_draft(self);
         }
     }
 
@@ -2105,6 +2149,10 @@ impl BikeCraftApp {
 
     /// Press button `key` of panel `cmd`: its change becomes one undo step.
     pub fn run_action(&mut self, cmd: &'static str, key: &str) {
+        if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
+            self.set_panel_error(Some(message));
+            return;
+        }
         // The step is named after the button pressed ("Add bend").
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
         let revert_before = if cmd == "routing"
@@ -2118,6 +2166,9 @@ impl BikeCraftApp {
         };
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
+                if key == "mount_front" {
+                    crate::forms::diagram::clear_cockpit_draft(self);
+                }
                 if key == crate::form_ui::WINDOW_APPLY
                     || key.starts_with("slide.")
                     || cmd == "from_catalog"
@@ -2126,6 +2177,7 @@ impl BikeCraftApp {
                     || matches!(
                         cmd,
                         "stem"
+                            | "headset"
                             | "handlebar"
                             | "routing"
                             | "saddle"
@@ -2732,6 +2784,9 @@ impl BikeCraftApp {
 
     pub(crate) fn starter_document(&self, id: &str) -> Result<Value, String> {
         let mut doc = self.engine.new_project(id, self.lang().code())?;
+        if id == "road" {
+            doc["geometry"]["source_id"] = Value::String("road".into());
+        }
         if let Some((_, name, _)) = self.starters.iter().find(|(preset, _, _)| preset == id && id.starts_with("metal_")) {
             doc["geometry"]["name"] = Value::String(name.clone());
         }
