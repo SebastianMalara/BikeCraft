@@ -1,0 +1,42 @@
+{
+  "plan.sc2.nominalTyre": {
+    "it": "Luce pneumatico posteriore (nominale)",
+    "en": "Rear tyre clearance (nominal)",
+    "de": "Hinterradreifen-Abstand (Nennmaß)",
+    "es": "Holgura del neumático trasero (nominal)",
+    "fr": "Garde au pneu arrière (nominal)",
+    "pt": "Folga do pneu traseiro (nominal)"
+  },
+  "plan.sc2.fittedTyre": {
+    "it": "Luce pneumatico posteriore (effettivo)",
+    "en": "Rear tyre clearance (fitted)",
+    "de": "Hinterradreifen-Abstand (montiert)",
+    "es": "Holgura del neumático trasero (montado)",
+    "fr": "Garde au pneu arrière (monté)",
+    "pt": "Folga do pneu traseiro (montado)"
+  },
+  "plan.sc2.ring": {
+    "it": "Luce corona",
+    "en": "Chainring clearance",
+    "de": "Kettenblattabstand",
+    "es": "Holgura del plato",
+    "fr": "Garde au plateau",
+    "pt": "Folga da coroa"
+  },
+  "plan.sc2.unavailable": {
+    "it": "Non disponibile",
+    "en": "Not available",
+    "de": "Nicht verfügbar",
+    "es": "No disponible",
+    "fr": "Indisponible",
+    "pt": "Não disponível"
+  },
+  "plan.sc2.newBend": {
+    "it": "Nuova",
+    "en": "New",
+    "de": "Neu",
+    "es": "Nueva",
+    "fr": "Nouveau",
+    "pt": "Nova"
+  }
+}

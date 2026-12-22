@@ -1,8 +1,8 @@
 //! The door to Project's stay plan view (#269). Online, `build-web.sh` moves
 //! every function whose path holds `chainstay_plan` into the second module, with
 //! My parts ([`crate::forms::componenti::deferred`]), which loads on first use:
-//! the build fails when anything but the functions here calls into it, since a
-//! call before the load would stop the app. Natively it is always here.
+//! the build fails when an unguarded caller enters it, since a call before the
+//! load would stop the app. `forms/diagram.rs` is the other guarded door. Natively it is always here.
 //!
 //! Keep `chainstay_plan` out of the names here and in their arguments' types.
 
@@ -18,7 +18,7 @@ use crate::forms::componenti::deferred::{self, Status};
 /// note has Try again, as My parts does.
 #[inline(never)]
 pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, free: Rect, covered: &[Rect]) {
-    let status = deferred::module_status();
+    let status = deferred::status_for(app.lang());
     if status == Status::Ready {
         return chainstay_plan::show(app, ui, work, fit_area, free, covered);
     }
@@ -73,5 +73,67 @@ pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f6
 pub(crate) fn clear_nudges(ctx: &egui::Context) {
     if deferred::module_here() {
         chainstay_plan::clear_nudges(ctx);
+    }
+}
+
+pub(crate) fn stay_pending(app: &BikeCraftApp) -> bool {
+    crate::forms::tubi::plan::session_pending(app)
+}
+
+pub(crate) fn end_stay(app: &mut BikeCraftApp) {
+    crate::forms::tubi::plan::end_session(app);
+}
+
+pub(crate) fn stay_saved(app: &mut BikeCraftApp, doc: u64, revision: String) {
+    if app.has_doc() && app.doc().id == doc {
+        crate::forms::tubi::plan::saved(app, revision);
+    }
+}
+
+pub(crate) fn discard_stay(app: &mut BikeCraftApp) -> bool {
+    crate::forms::tubi::plan::discard(app)
+}
+
+pub(crate) fn discard_stay_and_close(app: &mut BikeCraftApp) {
+    discard_stay(app);
+    app.close_panel();
+}
+
+fn stay_wait(app: &mut BikeCraftApp) -> bool {
+    deferred::status_for(app.lang());
+    let message = app.lang().t("plan.loading").to_string();
+    if let Some(panel) = app.panel_mut() {
+        panel.error = Some(message);
+    }
+    false
+}
+
+#[inline(never)]
+pub(crate) fn stay_action(app: &mut BikeCraftApp, key: &str) -> bool {
+    if deferred::module_here() {
+        chainstay_plan::action(app, key)
+    } else {
+        stay_wait(app)
+    }
+}
+
+#[inline(never)]
+pub(crate) fn apply_stay(app: &mut BikeCraftApp) -> bool {
+    if !stay_pending(app) && app.panel().is_some_and(|p| p.stay_session.is_none()) {
+        return true;
+    }
+    if deferred::module_here() {
+        chainstay_plan::apply(app)
+    } else {
+        stay_wait(app)
+    }
+}
+
+#[inline(never)]
+pub(crate) fn preview_stay_numeric(app: &mut BikeCraftApp) -> bool {
+    if deferred::module_here() {
+        chainstay_plan::preview_numeric(app)
+    } else {
+        stay_wait(app)
     }
 }

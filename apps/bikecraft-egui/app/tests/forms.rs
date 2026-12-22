@@ -1724,7 +1724,10 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     assert!(a.load(doc, None, "test", false));
     a.open_command("chainstays");
     let button = a.form().unwrap().field("add_bend").expect("add_bend button").label.clone();
+    let initial_steps = steps(a);
     a.form_action("add_bend");
+    assert_eq!(steps(a), initial_steps, "Add is a preview before Apply");
+    assert!(a.apply_panel());
     // The step is named after the button, not just the panel.
     let step = bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
     assert!(step.contains(&button), "{step}");
@@ -1732,9 +1735,9 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     for (field, text) in [("offset_y_mm", "-12.5"), ("radius_mm", "105"), ("offset_z_mm", "3"), ("fraction", "57")] {
         set(a, &format!("bend:0:{field}"), text);
     }
-    apply_one(a);
+    assert!(a.apply_panel());
     let bends = geo(a)["rear_triangle"]["stays"].clone();
-    assert_eq!(steps(a), before + 1);
+    assert_eq!(steps(a), before, "repeated Apply folds into the same session step");
     let bend = &bends["chain_drive"]["bends"][0];
     assert_eq!(bend["offset_y_mm"], -12.5);
     assert_eq!(bend["radius_mm"], 105.0);
@@ -1756,6 +1759,8 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
         )
         .unwrap();
     a.commit(catalogued, "test", "");
+    a.close_panel();
+    a.open_command("chainstays");
     assert!(a.form().unwrap().field("unlock_catalog").is_some());
     assert!(a.form().unwrap().field("bend:0:offset_y_mm").is_none());
     a.form_action("unlock_catalog");
@@ -1770,8 +1775,10 @@ fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
     let doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
     assert!(a.load(doc, None, "test", false));
     a.open_command("chainstays");
+    let original = a.doc().document.clone();
     a.form_action("add_bend");
     a.form_action("add_bend");
+    assert!(a.apply_panel(), "commit the two Adds as one session step");
     let before = a.doc().document.clone();
     let step = a.doc().history.current();
     let form = a.form().unwrap();
@@ -1783,6 +1790,7 @@ fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
     assert!(a.panel_pending());
     a.reset_draft();
     a.form_action("remove_bend:0");
+    assert_eq!(a.doc().history.current(), step, "Remove is a preview before Apply");
     let stays = &geo(a)["rear_triangle"]["stays"];
     let left = stays["chain_left"]["bends"].as_array().unwrap();
     let drive = stays["chain_drive"]["bends"].as_array().unwrap();
@@ -1790,9 +1798,10 @@ fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
     assert_eq!(drive.len(), 1);
     let before_stays = &engine::geometry(&before)["rear_triangle"]["stays"];
     assert_eq!(drive[0], before_stays["chain_drive"]["bends"][1]);
-    assert_eq!(a.doc().history.current(), step + 1);
-    a.go_to(step);
-    assert_eq!(a.doc().document, before);
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.current(), step, "Remove folds into the same session step");
+    a.go_to(step - 1);
+    assert_eq!(a.doc().document, original);
 }
 
 #[test]

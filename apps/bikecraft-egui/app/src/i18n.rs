@@ -130,8 +130,9 @@ shell_files!(
     "shell-diagram-fit.json",
     "shell-diagram-parts.json",
     "shell-diagram-size-run.json",
-    "shell-diagram-color-sc2.json",
+"shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
+    "shell-diagram-stays-sc2.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -534,7 +535,7 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
-        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun."];
+        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun.", "plan.sc2."];
         assert!(
             it.len() > 100 && it.keys().all(|k| deferred_prefixes.iter().any(|prefix| k.starts_with(prefix))),
             "{} deferred shell keys",
@@ -544,6 +545,7 @@ mod tests {
         assert!(it.contains_key("diagram.primary.svg"), "the panel diagrams are in the same file");
         assert!(it.contains_key("parts.review.assumedWheels"), "Parts review assumptions load with the Parts module");
         assert!(it.contains_key("run.sizeRun.base") && it.contains_key("diagram.size_run.svg"));
+        assert!(it.contains_key("plan.sc2.nominalTyre"), "stay clearance text loads with the deferred plan module");
         #[derive(Deserialize)]
         struct LangFile {
             shell: HashMap<String, String>,
@@ -555,6 +557,7 @@ mod tests {
             let text = std::fs::read_to_string(&path).unwrap();
             let file: LangFile = serde_json::from_str(&text).unwrap();
             assert!(file.shell.keys().all(|key| !key.starts_with("run.sizeRun.")), "{path}: Size Run text must load on demand");
+            assert!(file.shell.keys().all(|key| !key.starts_with("plan.sc2.")), "{path}: stay text must load on demand");
             let own = |t: &Table| t.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
             let mut web = file.shell.clone();
             let parts = parts_file(l);
