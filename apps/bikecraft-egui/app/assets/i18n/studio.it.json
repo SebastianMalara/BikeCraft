@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Ripristina le quote salvate",
   "catalogPreset.rotor": "Rotore",
   "catalogPreset.rotorFit": "L’attacco del rotore non corrisponde al mozzo.",
-  "catalogPreset.shisFit": "Lo standard della serie sterzo non corrisponde alla forcella.",
+  "catalogPreset.shisFit": "Lo standard della serie sterzo non corrisponde al cannotto nel modello (può essere un valore predefinito o inserito a mano).",
   "catalogPreset.standard": "Standard",
   "catalogPreset.steererFit": "Il serraggio dell’attacco deve corrispondere al cannotto.",
   "catalogPreset.stock": "Lunghezza totale del reggisella",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Inizio",
   "miter.pack.end.end": "Fine",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "dime-intestature-{project}-{paper}"
+  "file.miterPackName": "dime-intestature-{project}-{paper}",
+  "headset.declareWithoutFork": "Puoi impostare lo standard anche senza forcella. Montala per controllare il cannotto e impostare B e C."
 }

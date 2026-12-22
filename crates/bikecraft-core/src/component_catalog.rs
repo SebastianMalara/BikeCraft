@@ -26,6 +26,171 @@ fn matches_if_known(a: Option<f64>, b: Option<f64>) -> bool {
     a.zip(b).is_none_or(|(a, b)| matching_dimensions(a, b))
 }
 
+/// The band a declared SHIS nominal and a checked fork dimension must agree
+/// within (D9): a verified 39.8 mm seat accepts a `/40` code.
+pub const SHIS_FIT_BAND_MM: f64 = 0.25;
+
+/// The fork dimension a declared SHIS mate is checked against.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ShisDatum {
+    /// Upper end: the fork steerer diameter.
+    Steerer,
+    /// Lower end: the fork crown-race seat.
+    CrownRaceSeat,
+}
+
+/// The outcome of checking one declared end against the fork data.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ShisMateFit {
+    /// The mate agrees with the checked dimension within the band.
+    Match {
+        datum: ShisDatum,
+        declared: f64,
+        actual: f64,
+    },
+    /// The mate conflicts with a published catalogue dimension beyond the band.
+    Mismatch {
+        datum: ShisDatum,
+        declared: f64,
+        actual: f64,
+    },
+    /// The dimension is not published (a mount default or a hand-typed value):
+    /// warn, never refuse.
+    Warning {
+        datum: ShisDatum,
+        declared: f64,
+        actual: f64,
+    },
+    /// No dimension to check against: the missing datum is named.
+    Unknown { datum: ShisDatum },
+}
+
+/// One declared end: the bore check against the frame head tube, then the mate.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct ShisEndFit {
+    /// The declared bore disagrees with the frame `head_id` beyond the band.
+    pub bore_warning: bool,
+    pub mate: ShisMateFit,
+}
+
+/// The fit of a manual `headset_standard` declaration against the fork data.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct ManualShisFit {
+    pub upper: Option<ShisEndFit>,
+    pub lower: Option<ShisEndFit>,
+}
+
+impl ManualShisFit {
+    /// A published mismatch refuses the Apply; warnings and missing data never do.
+    pub fn refused(&self) -> bool {
+        [self.upper, self.lower]
+            .iter()
+            .flatten()
+            .any(|end| matches!(end.mate, ShisMateFit::Mismatch { .. }))
+    }
+}
+
+/// The bore and mate of an offered SHIS code (`ZS44/28.6` → 44.0, 28.6).
+fn shis_code(code: &str) -> Option<(f64, f64)> {
+    let (bore, mate) = code.split_once('/')?;
+    let bore = ["IS", "ZS", "EC"]
+        .iter()
+        .find_map(|prefix| bore.strip_prefix(prefix))?
+        .parse()
+        .ok()?;
+    Some((bore, mate.parse().ok()?))
+}
+
+/// Check a manual SHIS declaration against the fork data of `document`.
+///
+/// `applying` is the catalogue fork snapshot being applied right now (the
+/// `component.catalog_apply` fork path): its published dimensions are what the
+/// model will carry, so they can refuse. Without it the document's own bound
+/// fork snapshot and modelled values are used (the app's Apply path): only a
+/// published dimension of the bound snapshot can refuse, and a model steerer
+/// hand-edited away from its published value downgrades the upper check to a
+/// warning (D9). Missing data never refuses.
+pub fn manual_shis_fit(
+    document: &Value,
+    declaration: &Value,
+    applying: Option<&Value>,
+) -> ManualShisFit {
+    let frame = document
+        .get("frame")
+        .filter(|v| v.is_object())
+        .unwrap_or(document);
+    let head_id = frame["geometry"]["head_id"].as_f64();
+    let bound = applying.or_else(|| {
+        let binding = &document["component_presets"]["fork"];
+        is_snapshot(binding).then_some(binding)
+    });
+    let published = |pointer: &str| {
+        bound
+            .and_then(|snapshot| snapshot.pointer(pointer))
+            .and_then(Value::as_f64)
+    };
+    let model_steerer = document["front_end"]["steerer_diameter_mm"].as_f64();
+    let end = |code: Option<&Value>,
+               datum: ShisDatum,
+               actual: Option<f64>,
+               verified: bool|
+     -> Option<ShisEndFit> {
+        let (bore, mate) = shis_code(code?.as_str()?)?;
+        let bore_warning = head_id.is_some_and(|id| (bore - id).abs() > SHIS_FIT_BAND_MM);
+        let mate = match actual {
+            Some(actual) if (mate - actual).abs() <= SHIS_FIT_BAND_MM => ShisMateFit::Match {
+                datum,
+                declared: mate,
+                actual,
+            },
+            Some(actual) if verified => ShisMateFit::Mismatch {
+                datum,
+                declared: mate,
+                actual,
+            },
+            Some(actual) => ShisMateFit::Warning {
+                datum,
+                declared: mate,
+                actual,
+            },
+            None => ShisMateFit::Unknown { datum },
+        };
+        Some(ShisEndFit { bore_warning, mate })
+    };
+    // Upper: the published steerer of the bound (or applying) fork snapshot;
+    // a model steerer hand-edited away from it counts as hand-typed (D9).
+    let upper_published = published("/interfaces/upper_steerer")
+        .or_else(|| published("/parameters/steerer_diameter_mm"));
+    let (upper_actual, upper_verified) = if applying.is_some() {
+        (upper_published, true)
+    } else if let (Some(published), Some(model)) = (upper_published, model_steerer) {
+        if (model - published).abs() > SHIS_FIT_BAND_MM {
+            (Some(model), false)
+        } else {
+            (Some(published), true)
+        }
+    } else {
+        (upper_published.or(model_steerer), upper_published.is_some())
+    };
+    // Lower: only the bound snapshot publishes a crown-race seat; the model
+    // carries no such dimension, so without it there is nothing to check.
+    let lower_actual = published("/interfaces/crown_race_seat");
+    ManualShisFit {
+        upper: end(
+            declaration.get("upper"),
+            ShisDatum::Steerer,
+            upper_actual,
+            upper_verified,
+        ),
+        lower: end(
+            declaration.get("lower"),
+            ShisDatum::CrownRaceSeat,
+            lower_actual,
+            lower_actual.is_some(),
+        ),
+    }
+}
+
 fn apply_derailleur(
     document: &Value,
     slot: &str,
@@ -281,6 +446,21 @@ pub(crate) fn apply(
         }
         _ => {}
     }
+    // A manual declaration already on the frame is checked against the
+    // catalogue fork being applied (D9): its published dimensions can refuse.
+    // A bound catalogue headset wins every check (D3), so it skips this.
+    if slot == "fork" && !is_snapshot(&bindings["headset"]) {
+        let declaration = &doc["frame"]["headset_standard"];
+        if declaration
+            .as_object()
+            .is_some_and(|fields| !fields.is_empty())
+        {
+            let fit = manual_shis_fit(&doc, declaration, Some(snapshot));
+            if fit.refused() {
+                return fail("Manual headset standard does not match the catalog fork");
+            }
+        }
+    }
     if slot == "hub_rear"
         && measures
             .get("axle_diameter_mm")
@@ -374,6 +554,13 @@ pub(crate) fn apply(
     if doc["component_presets"].is_null() {
         doc["component_presets"] = json!({});
     }
+    if slot == "headset" {
+        // A catalogue headset wins over a manual declaration (D3): the same
+        // step that binds it removes the declaration from the frame.
+        if let Some(frame) = doc.get_mut("frame").and_then(Value::as_object_mut) {
+            frame.remove("headset_standard");
+        }
+    }
     let bindings = doc["component_presets"].as_object_mut().unwrap();
     for other in crate::component_library::overlapping_wheel_slots(slot) {
         bindings.remove(*other);
@@ -463,5 +650,169 @@ mod tests {
         );
         let err = apply(&doc, "headset", &headset, &Value::Null, &resources).unwrap_err();
         assert_eq!(err.message, "Catalog headset SHIS does not match the fork");
+    }
+
+    #[test]
+    fn manual_declaration_fit_follows_fork_data_provenance() {
+        let (doc, _) = fixture();
+        // A bound catalogue fork publishes both dimensions: a verified 39.8 mm
+        // seat accepts the /40 code within the shared band (D9).
+        let mut bound = doc.clone();
+        bound["component_presets"] = json!({"fork": snapshot(
+            "fork",
+            json!({"steerer_diameter_mm": 28.6}),
+            json!({"upper_steerer": 28.6, "crown_race_seat": 39.8}),
+        )});
+        let fit = manual_shis_fit(
+            &bound,
+            &json!({"upper": "ZS44/28.6", "lower": "IS52/40"}),
+            None,
+        );
+        assert!(!fit.refused());
+        assert!(matches!(fit.upper.unwrap().mate, ShisMateFit::Match { .. }));
+        assert!(matches!(fit.lower.unwrap().mate, ShisMateFit::Match { .. }));
+        // The bore check compares each end with the single frame head_id (44).
+        assert!(!fit.upper.unwrap().bore_warning);
+        assert!(fit.lower.unwrap().bore_warning);
+
+        // A published dimension beyond the band refuses.
+        let fit = manual_shis_fit(&bound, &json!({"lower": "EC44/30"}), None);
+        assert!(fit.refused());
+        assert!(matches!(
+            fit.lower.unwrap().mate,
+            ShisMateFit::Mismatch { .. }
+        ));
+
+        // A model steerer hand-edited away from its published value downgrades
+        // the upper check to a warning: never a refusal (D9).
+        let mut edited = bound.clone();
+        edited["front_end"]["steerer_diameter_mm"] = json!(31.8);
+        let fit = manual_shis_fit(&edited, &json!({"upper": "ZS44/28.6"}), None);
+        assert!(!fit.refused());
+        assert!(matches!(
+            fit.upper.unwrap().mate,
+            ShisMateFit::Warning { .. }
+        ));
+
+        // No bound fork: the modelled steerer is a default or hand-typed, so it
+        // can only warn; the crown-race seat has no datum at all.
+        let fit = manual_shis_fit(
+            &doc,
+            &json!({"upper": "ZS44/28.6", "lower": "IS52/40"}),
+            None,
+        );
+        assert!(!fit.refused());
+        assert!(matches!(fit.upper.unwrap().mate, ShisMateFit::Match { .. }));
+        assert!(matches!(
+            fit.lower.unwrap().mate,
+            ShisMateFit::Unknown { .. }
+        ));
+        let mut typed = doc.clone();
+        typed["front_end"]["steerer_diameter_mm"] = json!(31.8);
+        let fit = manual_shis_fit(&typed, &json!({"upper": "ZS44/28.6"}), None);
+        assert!(!fit.refused());
+        assert!(matches!(
+            fit.upper.unwrap().mate,
+            ShisMateFit::Warning { .. }
+        ));
+
+        // The applying path judges the incoming snapshot's published dimensions.
+        let fork = snapshot(
+            "fork",
+            json!({"steerer_diameter_mm": 28.6}),
+            json!({"crown_race_seat": 30.}),
+        );
+        let fit = manual_shis_fit(&doc, &json!({"lower": "IS52/40"}), Some(&fork));
+        assert!(fit.refused());
+        let fork = snapshot(
+            "fork",
+            json!({"steerer_diameter_mm": 28.6}),
+            json!({"crown_race_seat": 39.8}),
+        );
+        let fit = manual_shis_fit(&doc, &json!({"lower": "IS52/40"}), Some(&fork));
+        assert!(!fit.refused());
+        // No published datum on the incoming snapshot: nothing to refuse with.
+        let fork = snapshot("fork", json!({"steerer_diameter_mm": 28.6}), json!({}));
+        let fit = manual_shis_fit(&doc, &json!({"lower": "IS52/40"}), Some(&fork));
+        assert!(!fit.refused());
+        assert!(matches!(
+            fit.lower.unwrap().mate,
+            ShisMateFit::Unknown { .. }
+        ));
+    }
+
+    #[test]
+    fn catalog_fork_apply_checks_a_saved_manual_declaration() {
+        let (doc, resources) = fixture();
+        let mut doc = doc;
+        doc["frame"]["headset_standard"] = json!({"lower": "IS52/40"});
+        let parameters = json!({
+            "fork_length": 400., "fork_offset": 50., "steerer_diameter_mm": 28.6,
+            "fork_hub_old_mm": 100., "fork_axle_diameter_mm": 10.,
+        });
+        // A verified 39.8 mm seat accepts /40 through the catalogue entry point.
+        let fork = snapshot("fork", parameters.clone(), json!({"crown_race_seat": 39.8}));
+        let applied = apply(&doc, "fork", &fork, &Value::Null, &resources).unwrap();
+        assert_eq!(
+            applied["document"]["frame"]["headset_standard"]["lower"],
+            "IS52/40"
+        );
+        // A published 30 mm seat refuses the /40 declaration.
+        let fork = snapshot("fork", parameters, json!({"crown_race_seat": 30.}));
+        let err = apply(&doc, "fork", &fork, &Value::Null, &resources).unwrap_err();
+        assert_eq!(
+            err.message,
+            "Manual headset standard does not match the catalog fork"
+        );
+        // A bound catalogue headset wins every check (D3): the manual
+        // declaration is not consulted while it stands, so the fork whose
+        // published seat matches the catalogue headset applies even though the
+        // manual /40 declaration would refuse it.
+        let mut with_headset = doc.clone();
+        with_headset["component_presets"] = json!({"headset": snapshot(
+            "headset",
+            json!({"upper_headset_stack_mm": 10., "lower_headset_stack": 12.}),
+            json!({"upper_shis": "ZS44/28.6", "lower_shis": "EC44/30"}),
+        )});
+        let fork = snapshot(
+            "fork",
+            json!({
+                "fork_length": 400., "fork_offset": 50., "steerer_diameter_mm": 28.6,
+                "fork_hub_old_mm": 100., "fork_axle_diameter_mm": 10.,
+            }),
+            json!({"crown_race_seat": 30.}),
+        );
+        let applied = apply(&with_headset, "fork", &fork, &Value::Null, &resources).unwrap();
+        assert_eq!(
+            applied["document"]["frame"]["headset_standard"]["lower"],
+            "IS52/40"
+        );
+    }
+
+    #[test]
+    fn catalog_headset_apply_removes_the_manual_declaration() {
+        let (doc, resources) = fixture();
+        let mut doc = doc;
+        doc["frame"]["headset_standard"] = json!({"upper": "ZS44/28.6", "lower": "EC44/30"});
+        let headset = snapshot(
+            "headset",
+            json!({"upper_headset_stack_mm": 10., "lower_headset_stack": 12.}),
+            json!({"upper_shis": "ZS44/28.6", "lower_shis": "EC44/30"}),
+        );
+        let applied = apply(&doc, "headset", &headset, &Value::Null, &resources).unwrap();
+        assert!(applied["document"]["frame"]
+            .get("headset_standard")
+            .is_none());
+        assert_eq!(
+            applied["document"]["component_presets"]["headset"]["id"],
+            "headset"
+        );
+        // The declaration alone never blocks applying a catalogue headset.
+        let mut bare = doc.clone();
+        bare["frame"]
+            .as_object_mut()
+            .unwrap()
+            .remove("headset_standard");
+        assert!(apply(&bare, "headset", &headset, &Value::Null, &resources).is_ok());
     }
 }

@@ -835,8 +835,8 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
     }
     let draft = Draft { app, cmd: "special", form: &form, draft: &p.draft, sel: &p.sel, edits: Vec::new() };
     match special_result(&draft) {
-        Ok(Some((next, summary, dropped))) => {
-            app.commit_special(next, &summary, dropped);
+        Ok(Some((next, summary, dropped, headset_dropped))) => {
+            app.commit_special(next, &summary, dropped, headset_dropped);
             true
         }
         Ok(None) => {
@@ -851,7 +851,7 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
     }
 }
 
-fn special_result(d: &Draft) -> Result<Option<(Value, String, bool)>, String> {
+fn special_result(d: &Draft) -> Result<Option<(Value, String, bool, bool)>, String> {
     let app = d.app;
     let lang = app.lang();
     if special_locked(app) {
@@ -909,7 +909,10 @@ fn special_result(d: &Draft) -> Result<Option<(Value, String, bool)>, String> {
                 .into_iter()
                 .flatten()
                 .any(|key| key.as_str().is_some_and(|key| source.get(key).is_some_and(|part| !part.is_null()) && next[key].is_null())));
-    Ok(Some((next, summary, dropped)))
+    // D12: a conversion that drops the saved headset standard must say so,
+    // on frame-only documents too (the parts notice above needs an assembly).
+    let headset_dropped = result["reset"].as_array().into_iter().flatten().any(|key| key.as_str() == Some("headset_standard"));
+    Ok(Some((next, summary, dropped, headset_dropped)))
 }
 
 /// Starter titles carry assumed-name provenance. Imported and explicitly named

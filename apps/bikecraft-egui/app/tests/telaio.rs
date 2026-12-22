@@ -1022,3 +1022,65 @@ fn profile_bend_keeps_the_pinned_titanium_and_its_joining_check() {
     let error = bikecraft_core::joining::apply(&doc(a), Some(&brazed), a.engine.resources()).unwrap_err();
     assert!(error.message.contains("fillet_brazed cannot join titanium"), "{}", error.message);
 }
+
+/// D12: a frame-type change that drops the saved headset standard must say so
+/// in the notice after Apply, on frame-only documents too; one Undo restores
+/// the declaration. A conversion that keeps the bore stays silent.
+#[test]
+fn frame_type_drop_notices_the_removed_headset_standard() {
+    // The notice exists in all six languages.
+    for lang in bikecraft_egui::i18n::Lang::ALL {
+        assert!(lang.has("special.headsetDropped"), "missing special.headsetDropped in {}", lang.code());
+    }
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let notice = a.lang().t("special.headsetDropped").to_string();
+    let standard = |a: &BikeCraftApp| engine::frame(&doc(a))["headset_standard"].clone();
+
+    // Declare a standard on the frame-only sample, then set the head tube
+    // bore to 34 (EC34) through the sections panel: a bore no cargo family
+    // keeps, so the conversion must drop the declaration.
+    let declare_and_bore_34 = |a: &mut BikeCraftApp| {
+        a.open_command("headset");
+        set(a, "headset_upper", "ZS44/28.6");
+        set(a, "headset_lower", "EC44/40");
+        assert!(a.apply_panel(), "declare: {:?}", a.panel().unwrap().error);
+        assert_eq!(standard(a)["upper"], json!("ZS44/28.6"));
+        a.open_command("sections");
+        set(a, "head_id", "34");
+        assert!(a.apply_panel(), "bore: {:?}", a.panel().unwrap().error);
+        assert_eq!(geo(a)["head_id"], json!(34.0));
+        assert_eq!(standard(a)["lower"], json!("EC44/40"), "a plain geometry edit keeps the declaration");
+    };
+    declare_and_bore_34(a);
+
+    // Long-john clears the bore: the declaration drops and the notice says so.
+    a.open_command("special");
+    a.form_select("family", "long_john".into());
+    let before = doc(a);
+    let n = steps(a);
+    assert!(a.apply_panel(), "long_john: {:?}", a.panel().unwrap().error);
+    assert_eq!(steps(a), n + 1, "one undo step");
+    assert_ne!(geo(a)["head_id"], json!(34.0), "premise: Long-john replaces the bore");
+    assert!(standard(a).is_null(), "the declaration is dropped");
+    let toast = a.toasts.last().unwrap().text.clone();
+    assert!(toast.contains(&notice), "the notice names the removed standard: {toast}");
+    // One Undo restores the declaration byte for byte; redo drops it again.
+    let last = a.doc().history.current();
+    a.go_to(last - 1);
+    assert_eq!(bytes(&doc(a)), bytes(&before), "undo restores the document");
+    assert_eq!(standard(a)["upper"], json!("ZS44/28.6"), "undo restores the declaration");
+    a.go_to(last);
+    assert!(standard(a).is_null(), "redo drops it again");
+
+    // A conversion that keeps the bore carries the declaration and stays silent.
+    a.open_sample();
+    declare_and_bore_34(a);
+    a.open_command("special");
+    a.form_select("family", "tandem".into());
+    assert!(a.apply_panel(), "tandem: {:?}", a.panel().unwrap().error);
+    assert_eq!(geo(a)["head_id"], json!(34.0), "premise: tandem keeps the bore");
+    assert_eq!(standard(a)["upper"], json!("ZS44/28.6"), "the declaration rides along");
+    let toast = a.toasts.last().unwrap().text.clone();
+    assert!(!toast.contains(&notice), "no notice when the bore is kept: {toast}");
+}

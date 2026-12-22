@@ -453,8 +453,15 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
 let blocked = crate::forms::componenti::cockpit_blocked(app);
-    let shis_reapply =
-        cmd_id == "headset" && app.form().is_some_and(|form| form.field("headset_preset").is_some_and(|field| field.value != "custom"));
+    // D11: a saved catalogue selection stays eligible only while the catalogue
+    // mode wins the draft (D6); a manual edit gates the reapply out.
+    let shis_reapply = cmd_id == "headset"
+        && app.form().is_some_and(|form| {
+            form.field("headset_preset").is_some_and(|field| field.value != "custom")
+                && app.panel().is_some_and(|p| {
+                    diagram::cockpit_headset_mode(app, &form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue
+                })
+        });
     let pending = app.panel_pending() || shis_reapply || crate::workspace::plan_door::stay_pending(app);
     if cmd_id == "add_tube" {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));

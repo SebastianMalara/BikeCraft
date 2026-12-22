@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Restaurar medidas guardadas",
   "catalogPreset.rotor": "Disco",
   "catalogPreset.rotorFit": "El anclaje del disco no coincide con el buje.",
-  "catalogPreset.shisFit": "El estándar de la dirección no coincide con la horquilla.",
+  "catalogPreset.shisFit": "El estándar de la dirección no coincide con el tubo de dirección del modelo (puede ser un valor predeterminado o introducido a mano).",
   "catalogPreset.standard": "Estándar",
   "catalogPreset.steererFit": "La abrazadera de la potencia debe coincidir con el tubo de dirección.",
   "catalogPreset.stock": "Longitud total de la tija",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Inicio",
   "miter.pack.end.end": "Final",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "plantillas-entallado-{project}-{paper}"
+  "file.miterPackName": "plantillas-entallado-{project}-{paper}",
+  "headset.declareWithoutFork": "Puedes definir el estándar incluso sin horquilla. Montala para comprobar el tubo de dirección y ajustar B y C."
 }
