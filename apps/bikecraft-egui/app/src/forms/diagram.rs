@@ -624,6 +624,52 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
 }
 
+#[inline(never)]
+pub(crate) fn power_range(lang: Lang, units: crate::settings::Units, state: &str, lower: f64, upper: f64) -> String {
+    let status = deferred::status_for(lang);
+    if status == Status::Ready && lang.has("diagram.pu.range") {
+        panel_diagram::power_unit::range(lang, units, state, lower, upper)
+    } else {
+        lang.t(if status == Status::Loading { "diagram.loading" } else { "diagram.failed" }).to_owned()
+    }
+}
+
+/// Saved motor envelopes load only for a project that contains their row.
+#[inline(never)]
+pub(crate) fn power_unit_canvas(
+    app: &mut BikeCraftApp,
+    ui: &Ui,
+    painter: &egui::Painter,
+    uncovered: Rect,
+    project: &dyn Fn([f32; 2]) -> egui::Pos2,
+) -> Vec<Rect> {
+    app.probe.power_unit.clear();
+    app.probe.power_unit_legend = None;
+    if super::studi::saved_power(&app.doc().document).is_none() {
+        return Vec::new();
+    }
+    let lang = app.lang();
+    let status = deferred::status_for(lang);
+    if status == Status::Ready && lang.has("diagram.pu.motorLegend") {
+        return panel_diagram::power_unit::canvas(app, ui, painter, uncovered, project);
+    }
+    let status = if status == Status::Ready { Status::Failed } else { status };
+    // The open motor panel carries the shared retry for this load state; the canvas
+    // keeps its own only while no panel covers it, so one actionable Riprova shows.
+    if app.panel_shown() && app.panel().is_some_and(|p| p.cmd == "power_unit") {
+        return Vec::new();
+    }
+    let width = (uncovered.width() - 16.0).clamp(80.0, 320.0);
+    let area = egui::Area::new(Id::NULL.with(("power-unit-status", app.doc().id)))
+        .order(egui::Order::Middle)
+        .fixed_pos(uncovered.min + vec2(8.0, 8.0))
+        .show(ui.ctx(), |ui| {
+            ui.set_width(width);
+            waiting(ui, lang, status);
+        });
+    vec![area.response.rect]
+}
+
 // The form and its preview can use the same second module as the sketch.
 #[inline(never)]
 pub(super) fn add_tube(c: &Ctx) -> Form {

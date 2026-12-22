@@ -592,7 +592,17 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         };
         let draw = |app: &mut BikeCraftApp, child: &mut Ui| {
             if app.panel().is_some_and(|p| p.cmd == "power_unit") {
-                child.label(egui::RichText::new(lang.t("study.powerClearance")).size(size::FONT_SMALL).color(t.text));
+                let fallback = if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Failed
+                {
+                    "diagram.failed"
+                } else {
+                    "diagram.loading"
+                };
+                child.label(
+                    egui::RichText::new(crate::forms::studi::study_text(lang, "diagram.pu.intro", fallback))
+                        .size(size::FONT_SMALL)
+                        .color(t.text),
+                );
             }
             pinned_schematic(app, child, form);
             let sheet = layout.is_some_and(|l| l.forced_sheet);

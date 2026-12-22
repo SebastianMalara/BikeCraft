@@ -18,6 +18,7 @@ pub(super) mod cockpit;
 pub(super) mod color_sc2;
 pub(super) mod fit;
 pub(super) mod frame;
+pub(super) mod power_unit;
 mod sc2_home;
 mod slider;
 mod solve_modes;
@@ -807,7 +808,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         || study
         || frame;
     let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture)
-        || frame && !id.starts_with("special_") && (id == "frame_vents" || width < 300.0 || slots.len() > 8);
+        || frame && !id.starts_with("special_") && (id == "frame_vents" || width < 300.0 || slots.len() > 8)
+        || matches!(id, "motor" | "motor-outer" | "motor-rack" | "motor-none") && badges_overlap(ui, lang, id, width, spec, slots);
     let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
     let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
     let below = below(ui, lang, spec, slots, chips, columns);
@@ -1170,6 +1172,32 @@ fn import_badges_overlap(lang: Lang, view: ImportView, width: f32, room: f32, sl
             return true;
         }
         placed.push(r);
+    }
+    false
+}
+
+/// True when two 24 pt letter badges at the motor drawing's marks would intersect at this
+/// width, so `show` uses the disjoint chip row instead. Mirrors the picture `form_svg`
+/// fits from the 560 x 250 art and the clamping `badge_with_size` applies to each badge.
+fn badges_overlap(ui: &Ui, lang: Lang, id: &str, width: f32, spec: &Spec, slots: &[Slot]) -> bool {
+    let floor = spec.min_height.unwrap_or(MIN_LETTERS);
+    let below = caption_height(ui, lang, spec, slots) + ui.spacing().item_spacing.y + 4.0;
+    let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    let (inner_w, inner_h) = ((width - 8.0).max(1.0), (height - 8.0).max(1.0));
+    let (img_w, img_h) = if inner_w * 250.0 > inner_h * 560.0 {
+        (inner_h * 560.0 / 250.0, inner_h)
+    } else {
+        (inner_w, inner_w * 250.0 / 560.0)
+    };
+    let marks = text(lang, id, "marks");
+    let mut placed: Vec<[f32; 2]> = Vec::with_capacity(slots.len());
+    for slot in slots {
+        let Some([x, y]) = mark(marks, slot.key) else { continue };
+        let c = [(x * img_w).clamp(12.0, (img_w - 12.0).max(12.0)), (y * img_h).clamp(12.0, (img_h - 12.0).max(12.0))];
+        if placed.iter().any(|o| (o[0] - c[0]).abs() < 24.0 && (o[1] - c[1]).abs() < 24.0) {
+            return true;
+        }
+        placed.push(c);
     }
     false
 }

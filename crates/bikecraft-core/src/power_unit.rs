@@ -93,6 +93,17 @@ impl Default for Configuration {
     }
 }
 
+/// Validate the optional project row without requiring its host to exist yet.
+/// A later frame edit must leave the saved values repairable in the panel.
+pub(crate) fn validate_saved(value: &Value) -> CoreResult<()> {
+    if value.as_object().is_none_or(|row| row.len() != 1) || !value["configuration"].is_object() {
+        return Err(CoreError::validation("Invalid saved power-unit study"));
+    }
+    let config: Configuration = serde_json::from_value(value["configuration"].clone())
+        .map_err(|error| CoreError::validation(error.to_string()))?;
+    config.validate()
+}
+
 impl Configuration {
     fn validate(&self) -> CoreResult<()> {
         for (key, value, lo, hi) in [

@@ -431,6 +431,9 @@ pub struct Probe {
     pub toasts: Vec<Rect>,
     /// Inline bottom-bar toast fallback rectangle when no floating canvas zone was clear.
     pub toast_fallback: Option<Rect>,
+    /// Motor/battery clearance envelopes and their legend on the side canvas.
+    pub power_unit: Vec<Rect>,
+    pub power_unit_legend: Option<Rect>,
 }
 
 static NEXT_DOC_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1090,7 +1093,8 @@ impl BikeCraftApp {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn frame_save_checkpoint(&self) -> Option<io::FrameSaveCheckpoint> {
+    #[doc(hidden)]
+    pub fn frame_save_checkpoint(&self) -> Option<io::FrameSaveCheckpoint> {
         let d = self.doc();
         // Colours folds like the frame panels, so an in-flight save protects its
         // captured step the same way.
@@ -3561,7 +3565,7 @@ mod tests {
     }
 }
 
-/// The frame and tube forms fold committed actions and Apply into their opening's history step.
+/// These panel forms fold committed actions and Apply into their opening's history step.
 fn frame_panel_session(cmd: &str) -> bool {
-    matches!(cmd, "lock" | "special" | "features" | "vents" | "joints" | "sleeves")
+    matches!(cmd, "lock" | "special" | "features" | "vents" | "joints" | "sleeves" | "power_unit")
 }

@@ -168,13 +168,21 @@ fn every_panel_builds_on_every_openable_example() {
             assert!(!a.panel_pending(), "{}: {cmd} pending when opened", path.display());
             let before = steps(a);
             // The drivetrain window's proposal is itself the edit on a project without one.
+            // The first motor Apply likewise saves its default configuration; later no-op Applies do not add a step.
             let adds_drivetrain = cmd == &"drive_wizard" && !a.doc().document["drivetrain"].is_object();
+            let adds_power_unit =
+                cmd == &"power_unit" && !bikecraft_egui::engine::frame(&a.doc().document)["studies"]["power_unit"].is_object();
             if cmd == &"add_tube" {
                 a.dismiss_panel();
             } else {
                 assert!(a.apply_panel());
             }
-            assert_eq!(steps(a), before + usize::from(adds_drivetrain), "{}: {cmd} applied without changes", path.display());
+            assert_eq!(
+                steps(a),
+                before + usize::from(adds_drivetrain || adds_power_unit),
+                "{}: {cmd} applied without changes",
+                path.display()
+            );
         }
         a.close_panel();
         let last = a.docs.len() - 1;

@@ -419,7 +419,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
 fn validate_studies(value: &Value) -> CoreResult<()> {
     let bad = "Invalid saved study inputs";
     let studies = object(value, bad)?;
-    only(studies, &["long_john", "longtail", "tandem"])?;
+    only(studies, &["long_john", "longtail", "tandem", "power_unit"])?;
     let inputs = |value: &Value, keys: &[&str]| {
         let row = object(value, bad)?;
         only(row, keys)?;
@@ -459,6 +459,9 @@ fn validate_studies(value: &Value) -> CoreResult<()> {
                 inputs(row, &["configuration", "geometry"])?;
             }
         }
+    }
+    if let Some(power_unit) = studies.get("power_unit") {
+        crate::power_unit::validate_saved(power_unit)?;
     }
     Ok(())
 }

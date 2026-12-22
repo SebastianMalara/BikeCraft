@@ -7,6 +7,7 @@ use bikecraft_egui::{
     engine::Engine,
     forms::{self, Kind},
     i18n::Lang,
+    io::{Action, Msg},
     settings::{Settings, ThemeMode},
 };
 use egui::{Id, Key, Vec2};
@@ -22,6 +23,60 @@ const PREVIEW: &str = "window.apply";
 fn example(name: &str) -> Value {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
     serde_json::from_slice(&fs::read(dir.join(format!("{name}.json"))).unwrap()).unwrap()
+}
+
+fn power_frame(document: &Value) -> &Value {
+    document.get("frame").filter(|frame| frame.is_object()).unwrap_or(document)
+}
+
+fn power_frame_mut(document: &mut Value) -> &mut Value {
+    if document.get("assembly_version").is_some() {
+        &mut document["frame"]
+    } else {
+        document
+    }
+}
+
+fn power_row(document: &Value) -> &Value {
+    &power_frame(document)["studies"]["power_unit"]
+}
+
+fn custom_power_configuration() -> Value {
+    let (sin, cos) = 15.0f64.to_radians().sin_cos();
+    json!({
+        "kind": "motor_gearbox",
+        "housing_length_mm": 300.0, "housing_width_mm": 140.0, "housing_height_mm": 160.0,
+        "housing_center_x_mm": 25.0, "housing_center_z_mm": -30.0, "rotation_deg": 15.0,
+        "output_x_mm": 20.0, "output_z_mm": 5.0, "output_chainline_mm": 55.0,
+        "battery_mount": "downtube_outer", "battery_length_mm": 400.0,
+        "battery_width_mm": 80.0, "battery_height_mm": 90.0,
+        "battery_station_pct": 60.0, "battery_gap_mm": 10.0,
+        "mount_tolerance_mm": 0.8,
+        "mount_pairs": [
+            {"unit_mm": [0.0, 0.0, 0.0], "frame_mm": [0.0, 0.0, 0.0]},
+            {"unit_mm": [10.0, 0.0, 0.0], "frame_mm": [10.0 * cos, 0.0, -10.0 * sin]}
+        ],
+        "source": "Round-trip fixture"
+    })
+}
+
+fn apply_power_configuration(app: &mut BikeCraftApp, configuration: &Value) -> Value {
+    apply_power_configuration_session(app, configuration, true)
+}
+
+fn apply_power_configuration_session(app: &mut BikeCraftApp, configuration: &Value, new_step: bool) -> Value {
+    app.open_command("power_unit");
+    app.panel_mut().unwrap().sel.insert("study.preview.project".into(), json!({"configuration": configuration}).to_string());
+    app.reset_draft();
+    let before = app.doc().document.clone();
+    let history = app.doc().history.steps().len();
+    app.form_action(PREVIEW);
+    assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), history + usize::from(new_step));
+    let mut expected = before.clone();
+    power_frame_mut(&mut expected)["studies"]["power_unit"] = json!({"configuration": configuration});
+    assert_eq!(app.doc().document, expected, "Apply changes only the saved motor row");
+    before
 }
 
 fn run(engine: &Engine, operation: &str, payload: Value) -> Value {
@@ -92,13 +147,9 @@ fn study_readings_match_studio_payloads() {
         assert!(a.panel().unwrap().error.is_none(), "{cmd}: {:?}", a.panel().unwrap().error);
         assert!(!a.panel_pending(), "{cmd}");
         check_number(&a, row, expected.pointer(pointer).unwrap(), tolerance);
-        assert_eq!(a.doc().history.steps().len(), before + usize::from(cmd != "power_unit"));
+        assert_eq!(a.doc().history.steps().len(), before + 1, "{cmd}");
         assert_eq!(a.doc().document["geometry"], doc["geometry"]);
-        if cmd == "power_unit" {
-            assert_eq!(a.doc().document, doc);
-        } else {
-            assert!(a.doc().document["studies"][cmd].is_object());
-        }
+        assert!(a.doc().document["studies"][cmd].is_object(), "{cmd}");
     }
 
     let doc = example("longtail-559-406-frame");
@@ -528,7 +579,8 @@ fn motor_study_draws_its_numbers() {
         }
         assert_eq!(places.len(), keys, "{id}");
         assert_eq!(marks.split(';').count(), keys, "{id}: no letter without a field");
-        // 24 pt letters in a picture 520 x 232 pt (the window is at least 560 pt wide).
+        // The marks keep 24 pt letters disjoint in a 520 x 232 pt picture; narrower
+        // pictures fall back to the disjoint chip row (checked rendered below).
         for (i, a) in places.iter().enumerate() {
             for b in &places[i + 1..] {
                 let (dx, dy) = ((a[0] - b[0]).abs() * 520.0, (a[1] - b[1]).abs() * 232.0);
@@ -557,6 +609,27 @@ fn motor_study_draws_its_numbers() {
         assert!(h.ctx.memory(|m| m.has_focus(Id::NULL.with(("form-field", key)))), "{key} takes the focus");
         assert!(h.query_by_label(lang.t(&format!("diagram.motor.{key}"))).is_some(), "{key}: its datum is under the drawing");
         assert_eq!(h.get_by_role_and_label(egui::Role::Button, &name(0)).rect().min, top, "{key}: the drawing does not scroll away");
+    }
+    // The rendered card, not the marks alone: every letter target measures at least
+    // 24 pt and no two targets intersect, at the default width and across the
+    // supported resized widths (narrow cards use the chip row, wide ones the drawing).
+    let intersects = |a: &egui::Rect, b: &egui::Rect| a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y;
+    let mut prefs = h.state().as_ref().unwrap().prefs();
+    for width in [304.0f32, 248.0, 360.0, 420.0, 560.0] {
+        prefs.wide_card.size = Some([width, 720.0]);
+        h.state_mut().as_mut().unwrap().set_prefs(prefs);
+        settle(&mut h);
+        let mut rects = Vec::new();
+        for i in 0..lettered.len() {
+            let r = h.get_by_role_and_label(egui::Role::Button, &name(i)).rect();
+            assert!(r.width() >= 24.0 && r.height() >= 24.0, "{width}: {} target is {:?}", lettered[i].0, r.size());
+            rects.push(r);
+        }
+        for (i, a) in rects.iter().enumerate() {
+            for b in &rects[i + 1..] {
+                assert!(!intersects(a, b), "{width}: {a:?} intersects {b:?}");
+            }
+        }
     }
 }
 
@@ -620,6 +693,346 @@ fn motor_drawing_letters_are_chips_on_a_phone() {
     // A row of chips is a row: the letters are lined up, not spread over the picture.
     let rows: std::collections::BTreeSet<i32> = rects.iter().map(|r| r.center().y as i32).collect();
     assert!(rows.len() <= 3, "{rows:?}");
+}
+
+#[test]
+fn motor_production_file_round_trip_matrix() {
+    let configuration = custom_power_configuration();
+    let mut a = app();
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    apply_power_configuration(&mut a, &configuration);
+    let applied = a.doc().document.clone();
+
+    // Production frame-only save -> open preserves the complete row.
+    let reopened = bikecraft_host::project::open(&bikecraft_host::project::save(&applied), a.engine.resources()).unwrap();
+    assert!(bikecraft_host::json::same(power_row(&reopened), power_row(&applied)));
+    let mut panel = app();
+    assert!(panel.load(reopened.clone(), None, "opened", true));
+    panel.open_command("power_unit");
+    let shown = panel.form().unwrap().field("housing_length_mm").unwrap().value.replace(',', ".").parse::<f64>().unwrap();
+    assert_eq!(shown, 300.0);
+
+    // Promotion and a second Apply inside the assembly keep the row in `frame`.
+    let assembly = bikecraft_core::assembly::promote_document(&reopened).unwrap();
+    let reopened_assembly = bikecraft_host::project::open(&bikecraft_host::project::save(&assembly), a.engine.resources()).unwrap();
+    assert!(bikecraft_host::json::same(power_row(&reopened_assembly), power_row(&applied)));
+    assert!(reopened_assembly["studies"]["power_unit"].is_null(), "no root-level duplicate");
+    let mut second = configuration.clone();
+    second["housing_length_mm"] = json!(333.0);
+    second["source"] = json!("Assembly round-trip");
+    let mut assembled = app();
+    assert!(assembled.load(reopened_assembly, None, "opened", true));
+    apply_power_configuration(&mut assembled, &second);
+    let assembled = assembled.doc().document.clone();
+    let reopened_second = bikecraft_host::project::open(&bikecraft_host::project::save(&assembled), a.engine.resources()).unwrap();
+    assert!(bikecraft_host::json::same(power_row(&reopened_second), power_row(&assembled)));
+
+    // A legacy file stays legacy until an explicit Apply; no row is fabricated.
+    let legacy = example("albarda-m");
+    let legacy = bikecraft_host::project::open(&bikecraft_host::project::save(&legacy), a.engine.resources()).unwrap();
+    assert!(power_row(&legacy).is_null());
+    let legacy = bikecraft_host::project::open(&bikecraft_host::project::save(&legacy), a.engine.resources()).unwrap();
+    assert!(power_row(&legacy).is_null());
+
+    // Malformed rows are rejected by the production opener, not normalized away.
+    let mut malformed_rows = vec![json!([])];
+    let mut unknown = power_row(&applied).clone();
+    unknown["configuration"]["unknown_field"] = json!(1);
+    malformed_rows.push(unknown);
+    let mut mount = power_row(&applied).clone();
+    mount["configuration"]["battery_mount"] = json!("hub_motor");
+    malformed_rows.push(mount);
+    let mut dimension = power_row(&applied).clone();
+    dimension["configuration"]["housing_length_mm"] = json!(1);
+    malformed_rows.push(dimension);
+    let mut pairs = power_row(&applied).clone();
+    pairs["configuration"]["mount_pairs"] = json!([{"unit_mm": [0, 0, 0], "frame_mm": [0, 0, 0]}]);
+    malformed_rows.push(pairs);
+    for row in malformed_rows {
+        let mut malformed = applied.clone();
+        power_frame_mut(&mut malformed)["studies"]["power_unit"] = row;
+        assert!(bikecraft_host::project::open(&bikecraft_host::project::save(&malformed), a.engine.resources()).is_err());
+    }
+}
+
+#[test]
+fn motor_saved_mount_is_repairable_after_file_reopen() {
+    for (fixture, invalid_mount) in [("no-downtube-study", "downtube_outer"), ("albarda-m", "rear_rack")] {
+        let mut base = app();
+        assert!(base.load(example(fixture), None, "opened", true));
+        let mut document = base.doc().document.clone();
+        let mut configuration = custom_power_configuration();
+        configuration["battery_mount"] = json!(invalid_mount);
+        power_frame_mut(&mut document)["studies"]["power_unit"] = json!({"configuration": configuration});
+        let reopened = bikecraft_host::project::open(&bikecraft_host::project::save(&document), base.engine.resources())
+            .unwrap_or_else(|error| panic!("{fixture}: host validation belongs to the study, not file parsing: {error:?}"));
+        let mut a = app();
+        assert!(a.load(reopened, None, "opened", true), "{fixture}");
+        a.open_command("power_unit");
+        let form = a.form().unwrap();
+        let mount = form.field("battery_mount").unwrap();
+        assert_eq!(mount.value, invalid_mount, "{fixture}");
+        let Kind::Choice(options) = &mount.kind else { panic!("choice") };
+        assert!(options.iter().any(|(value, _)| value == invalid_mount), "{fixture}: invalid current mount is visible");
+        let repair = a.lang().t("diagram.pu.repairMount");
+        assert!(form.notes.iter().any(|note| note == repair), "{fixture}: {form:?}", form = form.notes);
+
+        // Invalid Apply is atomic: committed bytes and history do not move.
+        let committed = a.doc().document.clone();
+        let history = a.doc().history.steps().len();
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_some(), "{fixture}");
+        assert_eq!(a.doc().document, committed, "{fixture}");
+        assert_eq!(a.doc().history.steps().len(), history, "{fixture}");
+
+        // Choosing a valid support repairs the candidate; Apply then commits it.
+        a.form_instant("battery_mount", "none");
+        assert!(a.panel().unwrap().error.is_none(), "{fixture}: {:?}", a.panel().unwrap().error);
+        let geometry = power_frame(&a.doc().document)["geometry"].clone();
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_none(), "{fixture}: {:?}", a.panel().unwrap().error);
+        assert_eq!(power_row(&a.doc().document)["configuration"]["battery_mount"], json!("none"));
+        assert_eq!(a.doc().history.steps().len(), history + 1, "{fixture}");
+        assert_eq!(power_frame(&a.doc().document)["geometry"], geometry, "{fixture}");
+    }
+}
+
+#[test]
+fn motor_envelopes_follow_history_and_clear_phone_readings() {
+    let mut h = harness(Vec2::new(390.0, 844.0), Settings::default(), false);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.open_command("power_unit");
+        set(a, "housing_length_mm", "300");
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    }
+    settle(&mut h);
+    let applied = h.state().as_ref().unwrap().doc().history.current();
+    {
+        let a = h.state().as_ref().unwrap();
+        assert_eq!(a.probe.power_unit.len(), 2, "housing and battery");
+        assert!(a.probe.power_unit_legend.is_some());
+        for key in ["diagram.pu.motorLegend", "diagram.pu.batteryLegend"] {
+            assert!(h.query_by_role_and_label(egui::Role::Image, a.lang().t(key)).is_some(), "{key}");
+        }
+    }
+    h.state_mut().as_mut().unwrap().go_to(applied - 1);
+    settle(&mut h);
+    assert!(h.state().as_ref().unwrap().probe.power_unit.is_empty(), "Undo removes the envelopes");
+    h.state_mut().as_mut().unwrap().go_to(applied);
+    settle(&mut h);
+    assert_eq!(h.state().as_ref().unwrap().probe.power_unit.len(), 2, "Redo restores them");
+    h.state_mut().as_mut().unwrap().close_panel();
+    settle(&mut h);
+    let a = h.state().as_ref().unwrap();
+    assert_eq!(a.probe.power_unit.len(), 2, "the closed panel leaves the saved envelopes");
+    let legend = a.probe.power_unit_legend.expect("legend");
+    for (_, reading) in &a.probe.readings {
+        assert!(!reading.intersects(legend), "reading overlaps the legend");
+        assert!(a.probe.power_unit.iter().all(|envelope| !reading.intersects(*envelope)), "reading overlaps an envelope");
+    }
+}
+
+#[test]
+fn motor_envelope_without_down_tube_draws_housing_only() {
+    let mut h = harness(Vec2::new(1280.0, 800.0), Settings::default(), false);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(example("no-downtube-study"), None, "opened", true));
+        a.open_command("power_unit");
+        assert_eq!(a.form().unwrap().field("battery_mount").unwrap().value, "none");
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    }
+    settle(&mut h);
+    let a = h.state().as_ref().unwrap();
+    assert_eq!(a.probe.power_unit.len(), 1, "only the housing has an envelope");
+    assert!(a.probe.power_unit_legend.is_some());
+    assert_eq!(power_row(&a.doc().document)["configuration"]["battery_mount"], json!("none"));
+}
+
+#[test]
+fn motor_envelope_on_applied_wheel_deck_draws_housing_only() {
+    let mut h = harness(Vec2::new(1280.0, 800.0), Settings::default(), false);
+    let document = {
+        let a = h.state_mut().as_mut().unwrap();
+        a.open_sample();
+        let before = a.doc().document.clone();
+        a.engine
+            .operation(
+                "project.special_frame.apply",
+                json!({
+                    "document": before, "family": "wheel_deck", "variant": "diamond", "change_type": true,
+                    "configuration": {"deck_length_mm": 830, "deck_height_mm": 605, "front_bsd": 406, "head_angle": 74.9}
+                }),
+            )
+            .unwrap()
+    };
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(document, None, "opened", true));
+        a.open_command("power_unit");
+        assert_eq!(a.form().unwrap().field("battery_mount").unwrap().value, "none");
+        a.form_action(PREVIEW);
+        assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    }
+    settle(&mut h);
+    assert_eq!(h.state().as_ref().unwrap().probe.power_unit.len(), 1, "cargo draws the housing only");
+}
+
+#[test]
+fn motor_completed_save_is_a_history_boundary() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    let ctx = h.ctx.clone();
+    let mut first = custom_power_configuration();
+    first["housing_length_mm"] = json!(301.0);
+    let original = {
+        let a = h.state_mut().as_mut().unwrap();
+        a.open_sample();
+        apply_power_configuration(a, &first)
+    };
+    settle(&mut h);
+    let (id, revision, saved) = {
+        let a = h.state().as_ref().unwrap();
+        (a.doc().id, a.doc().history.revision().to_string(), a.doc().document.clone())
+    };
+    #[cfg(target_family = "wasm")]
+    let bytes = bikecraft_host::project::save(&saved);
+    h.state()
+        .as_ref()
+        .unwrap()
+        .tx
+        .send(Msg::Saved {
+            doc: id,
+            label: "motor.json".into(),
+            path: None,
+            revision,
+            #[cfg(not(target_family = "wasm"))]
+            checkpoint: None,
+            #[cfg(target_family = "wasm")]
+            bytes,
+        })
+        .unwrap();
+    settle(&mut h);
+    assert!(!h.state().as_ref().unwrap().doc().dirty(), "A is clean after Save");
+
+    let mut second = custom_power_configuration();
+    second["housing_length_mm"] = json!(302.0);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        apply_power_configuration_session(a, &second, true);
+    }
+    assert!(h.state().as_ref().unwrap().doc().dirty(), "B is a new unsaved step");
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    {
+        let a = h.state().as_ref().unwrap();
+        assert!(bikecraft_host::json::same(&a.doc().document, &saved), "Undo returns to clean A");
+        assert!(!a.doc().dirty());
+    }
+    h.state_mut().as_mut().unwrap().run(Action::Redo, &ctx);
+    assert!(h.state().as_ref().unwrap().doc().dirty(), "Redo returns to dirty B");
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "the next Undo reaches P");
+}
+
+#[test]
+fn motor_failed_and_cancelled_saves_keep_session_folding() {
+    for cancelled in [false, true] {
+        let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+        let ctx = h.ctx.clone();
+        let mut first = custom_power_configuration();
+        first["housing_length_mm"] = json!(311.0);
+        let original = {
+            let a = h.state_mut().as_mut().unwrap();
+            a.open_sample();
+            apply_power_configuration(a, &first)
+        };
+        settle(&mut h);
+        let id = h.state().as_ref().unwrap().doc().id;
+        let history = h.state().as_ref().unwrap().doc().history.steps().len();
+        if cancelled {
+            h.state().as_ref().unwrap().tx.send(Msg::SaveCancelled { doc: id }).unwrap();
+        } else {
+            h.state().as_ref().unwrap().tx.send(Msg::Failed("save failed".into())).unwrap();
+        }
+        settle(&mut h);
+        let mut second = custom_power_configuration();
+        second["housing_length_mm"] = json!(312.0);
+        {
+            let a = h.state_mut().as_mut().unwrap();
+            apply_power_configuration_session(a, &second, false);
+        }
+        assert_eq!(h.state().as_ref().unwrap().doc().history.steps().len(), history, "B folds after {cancelled}");
+        h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+        assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "Undo reaches P after {cancelled}");
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn motor_in_flight_save_preserves_clean_a_and_then_p() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    let ctx = h.ctx.clone();
+    let mut first = custom_power_configuration();
+    first["housing_length_mm"] = json!(321.0);
+    let original = {
+        let a = h.state_mut().as_mut().unwrap();
+        a.open_sample();
+        apply_power_configuration(a, &first)
+    };
+    settle(&mut h);
+    let (id, revision, saved) = {
+        let a = h.state().as_ref().unwrap();
+        (a.doc().id, a.doc().history.revision().to_string(), a.doc().document.clone())
+    };
+    let checkpoint = h.state().as_ref().unwrap().frame_save_checkpoint();
+    assert!(checkpoint.is_some(), "the motor panel captures A before B folds it");
+    let mut second = custom_power_configuration();
+    second["housing_length_mm"] = json!(322.0);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        apply_power_configuration_session(a, &second, false);
+    }
+    #[cfg(target_family = "wasm")]
+    let bytes = bikecraft_host::project::save(&saved);
+    h.state()
+        .as_ref()
+        .unwrap()
+        .tx
+        .send(Msg::Saved {
+            doc: id,
+            label: "motor.json".into(),
+            path: None,
+            revision,
+            #[cfg(not(target_family = "wasm"))]
+            checkpoint,
+            #[cfg(target_family = "wasm")]
+            bytes,
+        })
+        .unwrap();
+    settle(&mut h);
+    let mut third = custom_power_configuration();
+    third["housing_length_mm"] = json!(323.0);
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        apply_power_configuration_session(a, &third, false);
+    }
+
+    // From C, two consecutive Undos reach clean A and then P.
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    {
+        let a = h.state().as_ref().unwrap();
+        assert!(bikecraft_host::json::same(&a.doc().document, &saved), "first Undo reaches A");
+        assert!(!a.doc().dirty(), "A is clean");
+    }
+    // In a separate assertion, Redo from A reaches dirty C.
+    h.state_mut().as_mut().unwrap().run(Action::Redo, &ctx);
+    assert!(h.state().as_ref().unwrap().doc().dirty(), "Redo from A reaches dirty C");
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "second Undo reaches P");
 }
 
 #[test]
