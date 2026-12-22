@@ -531,6 +531,7 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
         }
     }
     componenti::deferred::freeze(&c, &mut form);
+    componenti::freeze_cockpit(&c, &mut form);
     form
 }
 
@@ -714,7 +715,9 @@ pub(crate) fn apply_with_focus(
     let Some(p) = panel(cmd) else { return Ok(None) };
     let edits = changed_with_focus(app, form, draft)?;
     let add_tube = cmd == "add_tube";
-    if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() {
+    let shis_reapply =
+        cmd == "headset" && form.fields.iter().zip(draft).any(|(field, text)| field.key == "headset_preset" && text.trim() != "custom");
+    if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() && !shis_reapply {
         return Ok(None);
     }
     let d = Draft { app, cmd, form, draft, sel, edits };

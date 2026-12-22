@@ -41,7 +41,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "fork" => "diagram_open_fork",
         "headset" => "diagram_open_headset",
         "stem" => "diagram_open_stem",
-        "handlebar" | "handlebar-flat" | "handlebar-drop" => "diagram_open_handlebar",
+        "handlebar" | "handlebar-flat" | "handlebar-flat-upsweep" | "handlebar-drop" => "diagram_open_handlebar",
         "saddle" | "saddle-detached" | "saddle-height" | "saddle-xy" | "saddle-clamp" => "diagram_open_saddle",
         "seatpost"
         | "seatpost-rigid"
@@ -415,7 +415,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         stop_button(app, &mut f);
         return;
     }
-    let pending = app.panel_pending();
+    let blocked = crate::forms::componenti::cockpit_blocked(app);
+    let shis_reapply =
+        cmd_id == "headset" && app.form().is_some_and(|form| form.field("headset_preset").is_some_and(|field| field.value != "custom"));
+    let pending = app.panel_pending() || shis_reapply;
     if cmd_id == "add_tube" {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
         let width = [cancel, done]
@@ -439,11 +442,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         }
         return;
     }
-    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !special_locked || !pending).clicked() && app.apply_panel() {
-        app.close_panel();
+    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !blocked && (!special_locked || !pending)).clicked() {
+        app.finish_panel();
         return;
     }
-    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked).clicked() {
+    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked && !blocked).clicked() {
         app.apply_panel();
     }
     if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -1539,7 +1542,7 @@ fn form_diagram(
         "rear" => (1.2, REAR_DIAGRAM_HEIGHT, 216.0),
         "headset" => (0.8, 184.0, 144.0),
         "stem" => (0.65, 184.0, 136.0),
-        "handlebar-flat" | "handlebar-drop" => (0.83, 240.0, 180.0),
+        "handlebar-flat" | "handlebar-flat-upsweep" | "handlebar-drop" => (0.83, 240.0, 180.0),
         "add_tube" => (0.60, 170.0, 114.0),
         "saddle"
         | "saddle-detached"
@@ -1588,7 +1591,7 @@ fn form_diagram(
         "stem" => 104.0,
         "wheels" if state_text == "tyre_only" => 104.0,
         "wheels" => 168.0,
-        "handlebar-flat" | "handlebar-drop" => 180.0,
+        "handlebar-flat" | "handlebar-flat-upsweep" | "handlebar-drop" => 180.0,
         "cable_guide" | "cable_guide-placed" | "cable_route" => 180.0,
         "tube_profile-section" => 151.0,
         "tube_profile-path" => 162.0,

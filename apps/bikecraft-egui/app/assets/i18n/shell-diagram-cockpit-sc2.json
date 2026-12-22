@@ -1,0 +1,152 @@
+{
+  "diagram.cockpit.shis": {
+    "it": "Standard SHIS",
+    "en": "SHIS standard",
+    "de": "SHIS-Standard",
+    "es": "Estándar SHIS",
+    "fr": "Standard SHIS",
+    "pt": "Padrão SHIS"
+  },
+  "diagram.cockpit.custom": {
+    "it": "Personalizzato",
+    "en": "Custom",
+    "de": "Benutzerdefiniert",
+    "es": "Personalizado",
+    "fr": "Personnalisé",
+    "pt": "Personalizado"
+  },
+  "diagram.cockpit.shisHint": {
+    "it": "Applica imposta lo stack inferiore A e quello superiore B; i distanziali C restano indipendenti. Il controllo riguarda le interfacce note della forcella: verifica anche le sedi del telaio.",
+    "en": "Apply sets lower stack A and upper stack B; spacer stack C stays independent. Only known fork interfaces are checked; also verify the frame bores.",
+    "de": "Anwenden setzt unteren Stack A und oberen Stack B; Spacer C bleiben unabhängig. Geprüft werden nur bekannte Gabelschnittstellen; auch die Steuerrohrbohrungen prüfen.",
+    "es": "Aplicar define la pila inferior A y la superior B; los espaciadores C son independientes. Solo se comprueban las interfaces conocidas de la horquilla; verifica también los alojamientos del cuadro.",
+    "fr": "Appliquer définit le stack inférieur A et supérieur B ; les entretoises C restent indépendantes. Seules les interfaces connues de la fourche sont vérifiées ; contrôlez aussi les alésages du cadre.",
+    "pt": "Aplicar define o stack inferior A e o superior B; os espaçadores C ficam independentes. Só as interfaces conhecidas da suspensão são verificadas; confira também os furos do quadro."
+  },
+  "diagram.cockpit.shisValues": {
+    "it": "Preset selezionato",
+    "en": "Selected preset",
+    "de": "Ausgewählter Preset",
+    "es": "Preset seleccionado",
+    "fr": "Préréglage sélectionné",
+    "pt": "Predefinição selecionada"
+  },
+  "diagram.cockpit.openFork": {
+    "it": "Apri Forcella",
+    "en": "Open Fork",
+    "de": "Gabel öffnen",
+    "es": "Abrir horquilla",
+    "fr": "Ouvrir la fourche",
+    "pt": "Abrir suspensão"
+  },
+  "diagram.cockpit.upsweep": {
+    "it": "Upsweep",
+    "en": "Upsweep",
+    "de": "Upsweep",
+    "es": "Upsweep",
+    "fr": "Upsweep",
+    "pt": "Upsweep"
+  },
+  "diagram.cockpit.upsweepRange": {
+    "it": "Upsweep deve essere tra 0° e {max}° per questa larghezza, con rialzo inferiore a 150 mm.",
+    "en": "Upsweep must be between 0° and {max}° at this width, keeping rise below 150 mm.",
+    "de": "Upsweep muss bei dieser Breite zwischen 0° und {max}° liegen, mit einer Höhe unter 150 mm.",
+    "es": "El upsweep debe estar entre 0° y {max}° con este ancho, manteniendo la altura por debajo de 150 mm.",
+    "fr": "L’upsweep doit être compris entre 0° et {max}° à cette largeur, avec une hauteur inférieure à 150 mm.",
+    "pt": "O upsweep deve estar entre 0° e {max}° nesta largura, mantendo a altura abaixo de 150 mm."
+  },
+  "diagram.cockpit.etrto": {
+    "it": "ETRTO — larghezza nominale gomma – diametro sede tallone, mm",
+    "en": "ETRTO — nominal tyre width – bead-seat diameter, mm",
+    "de": "ETRTO — nominelle Reifenbreite – Wulstsitzdurchmesser, mm",
+    "es": "ETRTO — ancho nominal del neumático – diámetro de asiento del talón, mm",
+    "fr": "ETRTO — largeur nominale du pneu – diamètre de siège de tringle, mm",
+    "pt": "ETRTO — largura nominal do pneu – diâmetro do assento do talão, mm"
+  },
+  "diagram.cockpit.etrtoHint": {
+    "it": "Esempio 42-622. Applica compila i campi mostrati nell’anteprima; le quote manuali hanno la precedenza.",
+    "en": "Example 42-622. Apply quick-fills the fields shown in the preview; manual dimensions take precedence.",
+    "de": "Beispiel 42-622. Anwenden füllt die in der Vorschau gezeigten Felder; manuelle Maße haben Vorrang.",
+    "es": "Ejemplo 42-622. Aplicar completa los campos mostrados en la vista previa; las cotas manuales tienen prioridad.",
+    "fr": "Exemple 42-622. Appliquer remplit les champs affichés dans l’aperçu ; les cotes manuelles sont prioritaires.",
+    "pt": "Exemplo 42-622. Aplicar preenche os campos mostrados na Prévia; as cotas manuais têm precedência."
+  },
+  "diagram.cockpit.preview": {
+    "it": "Anteprima Applica",
+    "en": "Apply preview",
+    "de": "Anwenden-Vorschau",
+    "es": "Vista previa de aplicar",
+    "fr": "Aperçu de Appliquer",
+    "pt": "Prévia de Aplicar"
+  },
+  "diagram.cockpit.etrtoPreviewMounted": {
+    "it": "Larghezza D: {w} mm · BSD gomma A: {a} mm · BSD cerchio B: {b} mm · altezza C: {h} mm.",
+    "en": "Width D: {w} mm · tyre BSD A: {a} mm · rim BSD B: {b} mm · height C: {h} mm.",
+    "de": "Breite D: {w} mm · Reifen-BSD A: {a} mm · Felgen-BSD B: {b} mm · Höhe C: {h} mm.",
+    "es": "Anchura D: {w} mm · BSD de neumático A: {a} mm · BSD de llanta B: {b} mm · altura C: {h} mm.",
+    "fr": "Largeur D : {w} mm · BSD pneu A : {a} mm · BSD jante B : {b} mm · hauteur C : {h} mm.",
+    "pt": "Largura D: {w} mm · BSD do pneu A: {a} mm · BSD do aro B: {b} mm · altura C: {h} mm."
+  },
+  "diagram.cockpit.etrtoPreviewFront": {
+    "it": "Larghezza nominale C: {w} mm (non salvata) · BSD A: {b} mm · altezza stimata B: {h} mm (modificabile).",
+    "en": "Nominal width C: {w} mm (not stored) · BSD A: {b} mm · estimated height B: {h} mm (editable).",
+    "de": "Nominale Breite C: {w} mm (nicht gespeichert) · BSD A: {b} mm · geschätzte Höhe B: {h} mm (bearbeitbar).",
+    "es": "Anchura nominal C: {w} mm (no guardada) · BSD A: {b} mm · altura estimada B: {h} mm (editable).",
+    "fr": "Largeur nominale C : {w} mm (non stockée) · BSD A : {b} mm · hauteur estimée B : {h} mm (modifiable).",
+    "pt": "Largura nominal C: {w} mm (não armazenada) · BSD A: {b} mm · altura estimada B: {h} mm (editável)."
+  },
+  "diagram.cockpit.etrtoPreviewRear": {
+    "it": "Larghezza C: {w} mm · BSD A: {b} mm · altezza stimata B: {h} mm (modificabile).",
+    "en": "Width C: {w} mm · BSD A: {b} mm · estimated height B: {h} mm (editable).",
+    "de": "Breite C: {w} mm · BSD A: {b} mm · geschätzte Höhe B: {h} mm (bearbeitbar).",
+    "es": "Anchura C: {w} mm · BSD A: {b} mm · altura estimada B: {h} mm (editable).",
+    "fr": "Largeur C : {w} mm · BSD A : {b} mm · hauteur estimée B : {h} mm (modifiable).",
+    "pt": "Largura C: {w} mm · BSD A: {b} mm · altura estimada B: {h} mm (editável)."
+  },
+  "diagram.cockpit.etrtoInvalid": {
+    "it": "Usa due numeri positivi nel formato larghezza-BSD, ad esempio 42-622.",
+    "en": "Enter two positive numbers as width-BSD, for example 42-622.",
+    "de": "Gib zwei positive Zahlen als Breite-BSD ein, zum Beispiel 42-622.",
+    "es": "Introduce dos números positivos como anchura-BSD, por ejemplo 42-622.",
+    "fr": "Saisissez deux nombres positifs au format largeur-BSD, par exemple 42-622.",
+    "pt": "Digite dois números positivos no formato largura-BSD, por exemplo 42-622."
+  },
+  "diagram.cockpit.nominalWidth": {
+    "it": "Larghezza nominale (non salvata)",
+    "en": "Nominal width (not stored)",
+    "de": "Nominale Breite (nicht gespeichert)",
+    "es": "Anchura nominal (no guardada)",
+    "fr": "Largeur nominale (non stockée)",
+    "pt": "Largura nominal (não armazenada)"
+  },
+  "diagram.cockpit.nominalWidthHint": {
+    "it": "Solo anteprima: con il solo telaio la ruota anteriore non salva una larghezza dedicata. Al montaggio la larghezza deriva dalla ruota posteriore (35 mm di riserva): verificala separatamente. B resta l'altezza stimata modificabile.",
+    "en": "Preview only: a frame-only front wheel stores no dedicated width. When mounted, its width comes from the rear wheel (35 mm fallback): review it separately. B remains the editable estimated height.",
+    "de": "Nur Vorschau: Ein freies Vorderrad speichert keine eigene Breite. Bei der Montage stammt die Breite vom Hinterrad (35-mm-Ersatzwert): bitte separat prüfen. B bleibt die bearbeitbare geschätzte Höhe.",
+    "es": "Solo vista previa: una rueda delantera sin montar no guarda una anchura propia. Al montarla, la anchura viene de la rueda trasera (35 mm por defecto): revísala por separado. B sigue siendo la altura estimada editable.",
+    "fr": "Aperçu uniquement : une roue avant non montée ne stocke aucune largeur dédiée. Au montage, la largeur vient de la roue arrière (repli 35 mm) : vérifiez-la séparément. B reste la hauteur estimée modifiable.",
+    "pt": "Apenas prévia: uma roda dianteira desmontada não armazena uma largura própria. Na montagem, a largura vem da roda traseira (35 mm de reserva): verifique separadamente. B continua a ser a altura estimada editável."
+  },
+  "diagram.cockpit.pendingSide": {
+    "it": "La ruota {side} ha modifiche non applicate. Applica vale solo per il lato selezionato: applica o annulla questo lato prima di chiudere.",
+    "en": "The {side} wheel has unapplied edits. Apply works only on the selected side: apply or cancel this side before closing.",
+    "de": "Das Laufrad {side} hat nicht angewendete Änderungen. Anwenden gilt nur für die ausgewählte Seite: diese Seite anwenden oder abbrechen, bevor du schließt.",
+    "es": "La rueda {side} tiene cambios sin aplicar. Aplicar solo actúa en el lado seleccionado: aplica o cancela este lado antes de cerrar.",
+    "fr": "La roue {side} a des modifications non appliquées. Appliquer ne concerne que le côté sélectionné : appliquez ou annulez ce côté avant de fermer.",
+    "pt": "A roda {side} tem edições não aplicadas. Aplicar só afeta o lado selecionado: aplique ou cancele este lado antes de fechar."
+  },
+  "diagram.handlebar-flat-upsweep.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"16\" stroke=\"none\" fill=\"#24392d\">\n<text x=\"44\" y=\"23\" font-weight=\"bold\">{bar}</text><text x=\"8\" y=\"57\" font-size=\"15\">{front}</text><text x=\"12\" y=\"157\">{top}</text>\n<text x=\"311\" y=\"45\" text-anchor=\"end\">{up}</text><text x=\"309\" y=\"154\" text-anchor=\"end\">{ahead}</text>\n</g>\n<path data-d=\"handlebar_kind\" d=\"M44 30H90\"/>\n<path d=\"M321 67V37l-4 5m4-5l4 5M320 178v-28l-4 5m4-5l4 5\" stroke=\"#24392d\"/>\n<path d=\"M10 137H330\" stroke=\"#a5b6a8\"/>\n<path d=\"M39 76L170 101L301 76M39 235L170 194L301 235\" stroke=\"#c6d9cd\" stroke-width=\"9\"/>\n<rect x=\"149\" y=\"92\" width=\"42\" height=\"18\" rx=\"3\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<rect x=\"149\" y=\"186\" width=\"42\" height=\"16\" rx=\"3\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path d=\"M39 76L170 101L301 76M39 235L170 194L301 235\" stroke=\"#24392d\"/>\n<path d=\"M170 96v10m-5-5h10M170 189v10m-5-5h10\" stroke=\"#24392d\"/>\n<circle cx=\"301\" cy=\"76\" r=\"3.6\" fill=\"#24392d\"/><circle cx=\"301\" cy=\"235\" r=\"3.6\" fill=\"#24392d\"/>\n<path d=\"M170 194H58\" stroke=\"#963a00\" stroke-dasharray=\"4 3\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"16\" stroke=\"none\" fill=\"#24392d\"><text x=\"108\" y=\"185\">0°</text><text x=\"213\" y=\"90\">Ø</text></g>\n<path data-d=\"handlebar_width_mm\" d=\"M39 235v28m262-28v28M39 261H301m-255-4l-7 4 7 4m248-8l7 4-7 4\"/>\n<path data-d=\"handlebar_sweep_deg\" d=\"M58 194a112 112 0 0 0 5.1 33.4l-5-4m5 4l1-6\"/>\n<path data-d=\"handlebar_rise_mm\" d=\"M39 76H68v25h81m-86-25h10m-10 25h10\"/>\n<path data-d=\"handlebar_upsweep_deg\" d=\"M170 101H39M110 101A60 60 0 0 1 114 87\"/>\n<path data-d=\"handlebar_clamp_diameter_mm\" d=\"M168 92h37v18h-37m32-18h10m-10 18h10\"/>\n<path data-d=\"hand_offset_x_mm\" d=\"M301 235h17v-25l-4 5m4-5l4 5m-4-5h-17m-4 0h8m-4-4v8\"/>\n<path data-d=\"hand_offset_z_mm\" d=\"M301 76h15V57l-4 5m4-5l4 5m-4-5h-15m-4 0h8m-4-4v8\"/>\n</svg>"
+  },
+  "diagram.handlebar-flat-upsweep.marks": {
+    "*": "handlebar_kind 0.0647 0.0693;handlebar_width_mm 0.5000 0.8577;handlebar_sweep_deg 0.1059 0.6642;handlebar_rise_mm 0.1265 0.4270;handlebar_upsweep_deg 0.3000 0.3000;handlebar_clamp_diameter_mm 0.6912 0.4197;hand_offset_x_mm 0.8147 0.6971;hand_offset_z_mm 0.9147 0.3832"
+  },
+  "diagram.handlebar-flat-upsweep.handlebar_upsweep_deg": {
+    "it": "Angolo nel fronte dall'orizzontale al segmento serraggio–presa. Il backsweep B resta nel piano; C è il rialzo in mm collegato.",
+    "en": "Front-view angle from horizontal to the clamp-to-grip line. Backsweep B stays in plan; C is the linked rise in mm.",
+    "de": "Winkel in der Vorderansicht von der Horizontalen zur Linie Klemmung–Griff. Rückbiegung B bleibt in der Draufsicht; C ist die verbundene Höhe in mm.",
+    "es": "Ángulo en vista frontal desde la horizontal hasta la línea abrazadera–agarre. El backsweep B permanece en planta; C es la altura vinculada en mm.",
+    "fr": "Angle de face entre l’horizontale et la ligne serrage–prise. Le backsweep B reste en vue de dessus ; C est la hauteur liée en mm.",
+    "pt": "Ângulo de frente entre a horizontal e a linha aperto–pegada. O backsweep B fica na vista de topo; C é a altura ligada em mm."
+  }
+}

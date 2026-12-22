@@ -51,7 +51,7 @@ fn edit(app: &BikeCraftApp, name: &str, key: &str, value: Value) -> Outcome {
     app.engine.operation(name, json!({"document":app.doc().document,(key):value})).map(Some)
 }
 
-fn geometry(app: &BikeCraftApp, fields: &[(&str, Value)], extra: Map<String, Value>) -> Outcome {
+pub(super) fn geometry(app: &BikeCraftApp, fields: &[(&str, Value)], extra: Map<String, Value>) -> Outcome {
     let doc = app.doc();
     app.engine.geometry_edit(&doc.document, &doc.drawing.scene, fields, app.reference_frame, extra).map(Some)
 }
@@ -68,6 +68,32 @@ fn selector(c: &Ctx, key: &str, label: &str, options: Vec<(String, String)>, def
     let value = c.sel(key, default);
     let value = if options.iter().any(|(k, _)| k == &value) { &value } else { default };
     c.choice(key, label, options, value).behaviour(Behaviour::Selector)
+}
+
+pub(crate) fn cockpit_panel(cmd: &str) -> bool {
+    matches!(cmd, "headset" | "handlebar" | "wheels")
+}
+
+pub(crate) fn cockpit_blocked(app: &BikeCraftApp) -> bool {
+    app.panel().is_some_and(|p| cockpit_panel(p.cmd)) && deferred::status_for(app.lang()) != deferred::Status::Ready
+}
+
+pub(crate) fn cockpit_block_error(app: &BikeCraftApp) -> Option<String> {
+    cockpit_blocked(app).then(|| {
+        let key = if deferred::status_for(app.lang()) == deferred::Status::Failed { "diagram.failed" } else { "diagram.loading" };
+        app.lang().t(key).to_string()
+    })
+}
+
+pub(crate) fn freeze_cockpit(c: &Ctx, form: &mut Form) {
+    if !cockpit_blocked(c.app) {
+        return;
+    }
+    for field in &mut form.fields {
+        field.enabled = false;
+    }
+    let key = if deferred::status_for(c.lang) == deferred::Status::Failed { "diagram.failed" } else { "diagram.loading" };
+    form.notes.insert(0, c.t(key));
 }
 
 fn action(c: &Ctx, form: &mut Form, key: &str, label: &str) {
@@ -111,7 +137,7 @@ fn side(c: &Ctx, form: &mut Form) -> &'static str {
     side
 }
 
-fn selected_side(sel: &BTreeMap<String, String>) -> &'static str {
+pub(super) fn selected_side(sel: &BTreeMap<String, String>) -> &'static str {
     if sel.get("side").is_some_and(|s| s == "rear") {
         "rear"
     } else {
@@ -211,6 +237,9 @@ fn headset(c: &Ctx) -> Form {
         for (letter, key) in [('B', "upper_headset_stack_mm"), ('C', "spacer_stack_mm")] {
             form.push(c.num(key, &format!("front.{key}"), Unit::Mm, front[key].as_f64()).letter(letter));
         }
+        if !cockpit_blocked(c.app) {
+            super::diagram::cockpit_headset(c, &mut form);
+        }
     }
     inspector(c, &mut form, &["headset"]);
     form
@@ -290,6 +319,9 @@ fn handlebar(c: &Ctx) -> Form {
     }) {
         form.push(c.num(key, &format!("front.{key}"), Unit::Mm, front[key].as_f64()).letter(letter));
     }
+    if !drop && !cockpit_blocked(c.app) {
+        super::diagram::cockpit_handlebar(c, &mut form);
+    }
     inspector(c, &mut form, &["handlebar"]);
     form
 }
@@ -301,19 +333,34 @@ fn mount(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == "parts.retry" {
         return deferred::action(app, key);
     }
+    if key == "open_fork" {
+        app.open_command("fork");
+        return Ok(None);
+    }
     if let Some(outcome) = deferred::pinned_action(app, key) {
         return outcome;
     }
-    // Studio's mountParts uses the assembly operation with no changes.
     let name = match key {
         "mount_front" => "assembly.front_end",
         "mount_seat" => "assembly.seating",
         _ => return Ok(None),
     };
-    app.engine.operation(name, json!({"document":app.doc().document})).map(Some)
+    let source = engine::geometry(&app.doc().document)["source_id"].as_str();
+    let road = key == "mount_front" && (source == Some("road") || source.is_some_and(|id| id.starts_with("metal_endurance_road_")));
+    let changes = if road { json!({"handlebar_kind":"drop"}) } else { json!({}) };
+    app.engine.operation(name, json!({"document":app.doc().document,"changes":changes})).map(Some)
 }
 
 fn apply_mounted(d: &Draft<'_>) -> Outcome {
+    if cockpit_panel(d.cmd) {
+        if let Some(outcome) = super::diagram::cockpit_apply_mounted(d) {
+            return outcome;
+        }
+    }
+    apply_mounted_base(d)
+}
+
+fn apply_mounted_base(d: &Draft<'_>) -> Outcome {
     // Studio's previewPayload and frontEndChanges: frame dimensions stay in
     // changes; front-end edits go in front_end_changes, with a merged suspension.
     let mut frame = Vec::new();
@@ -353,7 +400,7 @@ fn apply_mounted(d: &Draft<'_>) -> Outcome {
     }
 }
 
-fn localize_cockpit_bore_error(d: &Draft<'_>, err: String) -> String {
+pub(super) fn localize_cockpit_bore_error(d: &Draft<'_>, err: String) -> String {
     let (key, mating) = if err.contains("Stem steerer clamp diameter must match steerer diameter") {
         ("diagram.stem.err_steerer_clamp", "steerer_diameter_mm")
     } else if err.contains("Stem bar clamp diameter must match handlebar clamp diameter") {
@@ -375,7 +422,7 @@ fn localize_cockpit_bore_error(d: &Draft<'_>, err: String) -> String {
 
 /// Studio's previewPayload keeps ground-position handles fixed in the two
 /// cockpit modes when a front-end or wheel edit moves the front contact.
-fn keep_cockpit_targets(scene: &Value, extra: &mut Map<String, Value>) {
+pub(super) fn keep_cockpit_targets(scene: &Value, extra: &mut Map<String, Value>) {
     if scene["constraints"]["frame_locked"] == true
         || !matches!(scene["constraints"]["mode"].as_str(), Some("handlebar_xy" | "hand_polar"))
         || scene["constraints"]["locked_fields"].as_array().into_iter().flatten().any(|v| v == "reach" || v == "stack")
@@ -604,7 +651,7 @@ fn apply_seating(d: &Draft<'_>) -> Outcome {
     geometry(d.app, &[], extra).map_err(|err| localize_seating_error(d.app.lang(), err))
 }
 
-const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "650b / 27.5″"), (559, "26″"), (406, "20″"), (451, "20″")];
+pub(super) const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "650b / 27.5″"), (559, "26″"), (406, "20″"), (451, "20″")];
 
 fn wheels(c: &Ctx) -> Form {
     let mut form = Form::default();
@@ -659,6 +706,9 @@ fn wheels(c: &Ctx) -> Form {
             form.push(c.geo("rear_tire_width", Unit::Mm).enabled(!c.locked()).letter('D'));
         }
     }
+    if !cockpit_blocked(c.app) {
+        super::diagram::cockpit_wheels(c, &mut form, side);
+    }
     let bsd_help = c.t("wheelGuide.bsd");
     let height_help = c.t("wheelGuide.height");
     for field in &mut form.fields {
@@ -673,6 +723,13 @@ fn wheels(c: &Ctx) -> Form {
 }
 
 fn apply_wheels(d: &Draft<'_>) -> Outcome {
+    if let Some(outcome) = super::diagram::cockpit_apply_wheels(d) {
+        return outcome;
+    }
+    apply_wheels_base(d)
+}
+
+fn apply_wheels_base(d: &Draft<'_>) -> Outcome {
     // Studio's previewPayload separates the frame-only wheel fields from the
     // two mounted wheels, whose inputChanges are nested by position.
     let side = selected_side(d.sel);
@@ -1727,7 +1784,7 @@ const CATALOG_SLOTS: &[&str] = &[
     "cassette",
 ];
 
-fn string<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(super) fn string<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or("")
 }
 
@@ -1758,7 +1815,7 @@ pub(super) fn registry(app: &BikeCraftApp) -> &'static Value {
     REGISTRY.get_or_init(|| app.engine.query("component.library", json!({})).unwrap_or_default())
 }
 
-fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
+pub(super) fn catalog_rows(app: &BikeCraftApp) -> &'static [Value] {
     static ROWS: OnceLock<Vec<Value>> = OnceLock::new();
     ROWS.get_or_init(|| {
         // The curated facts in Studio's component references are extracted from
@@ -1822,7 +1879,7 @@ fn library_snapshot(preset: &Value, reference: Option<&Value>) -> Option<Value> 
         "parameters":preset["parameters"],"interfaces":interfaces,"sources":sources}))
 }
 
-fn snapshot_name(row: &Value) -> String {
+pub(super) fn snapshot_name(row: &Value) -> String {
     ["brand", "model", "variant"].iter().map(|k| string(row, k)).filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 

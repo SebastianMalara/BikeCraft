@@ -14,6 +14,7 @@ use crate::i18n::Lang;
 pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
+pub(super) mod cockpit;
 pub(super) mod fit;
 pub(super) mod frame;
 mod slider;
@@ -1842,7 +1843,7 @@ mod tests {
     }
     #[test]
     fn handlebar_schematics_have_six_captions_and_separate_targets() {
-        for (id, count) in [("handlebar-flat", 7), ("handlebar-drop", 10)] {
+        for (id, count) in [("handlebar-flat", 7), ("handlebar-flat-upsweep", 8), ("handlebar-drop", 10)] {
             let guides = annotated(text(Lang::It, id, "svg"));
             let marks = text(Lang::It, id, "marks");
             let keys: Vec<_> = marks.split(';').map(|entry| entry.split_once(' ').unwrap().0).collect();
@@ -2049,10 +2050,13 @@ mod tests {
             assert!(art.iter().any(|(guide, _)| guide == key), "{key} guide");
             assert!(mark(marks, key).is_some(), "{key} mark");
         }
-        for letters in ["AC", "ACD", "ABCDEFGHIJ"] {
-            let slots: Vec<_> = ('A'..)
-                .zip(keys)
-                .filter(|(letter, _)| letters.contains(*letter))
+        let tyre = &["tire_bsd_mm", "tire_height_mm", "tire_width_mm"][..];
+        for (letters, fields, mounted) in
+            [("AC", &tyre[..2], false), ("ACD", tyre, false), ("ABC", tyre, false), ("ABCDEFGHIJ", &keys[..], true)]
+        {
+            let slots: Vec<_> = letters
+                .chars()
+                .zip(fields.iter().copied())
                 .map(|(letter, key)| Slot {
                     letter,
                     key,
@@ -2065,8 +2069,12 @@ mod tests {
                 })
                 .collect();
             let svg = wheels_svg(Lang::It, "Anteriore", &slots);
-            assert_eq!(annotated(&svg).len(), letters.len());
-            assert_eq!(svg.contains("data-mounted"), letters.contains('B'));
+            let guides = annotated(&svg);
+            assert_eq!(guides.len(), letters.len());
+            assert_eq!(svg.contains("data-mounted"), mounted);
+            if letters == "ABC" {
+                assert!(guides.iter().any(|(key, _)| key == "tire_width_mm"), "frame-only front C draws nominal width");
+            }
             assert!(!svg.contains('{'));
         }
         let captions = ["idle", "tyre_only", "diameter", "section", "hub", "bounds", "mismatch", "channel", "radial", "reference"];
