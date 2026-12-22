@@ -320,10 +320,40 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         }
         y += (tiles.len().div_ceil(cols)) as f32 * (size::FILE_TILE_HEIGHT + gap) + 14.0;
 
-        // Recent
+        // Recent: phones keep one row by default, with the complete local list one tap away.
+        let recent_all: Vec<_> = app.recent_projects().cloned().collect();
+        let recent_expanded_id = egui::Id::NULL.with("home-recent-expanded");
+        let mut recent_expanded = icons_only && ui.data(|d| d.get_temp::<bool>(recent_expanded_id)).unwrap_or(false);
         sp::section_title(ui, pos2(left, y), lang.t("recent"));
+        if icons_only && !recent_all.is_empty() {
+            let count = recent_all.len().to_string();
+            let label = lang.f(if recent_expanded { "home.sc2.recentLess" } else { "home.sc2.recentAll" }, &[("count", &count)]);
+            let text_w = ui.painter().layout_no_wrap(label.clone(), theme::font_medium(size::FONT_BUTTON), t.text).size().x;
+            let toggle_w = (text_w + 24.0).max(64.0);
+            let toggle_rect = Rect::from_min_size(pos2(left + width - toggle_w, y - 2.0), vec2(toggle_w, size::CONTROL_HEIGHT));
+            let mut toggle_ui =
+                ui.new_child(egui::UiBuilder::new().max_rect(toggle_rect).layout(egui::Layout::top_down(egui::Align::Center)));
+            let toggle = bikecraft_ui_kit::widgets::button(&mut toggle_ui, &label, bikecraft_ui_kit::widgets::Kind::Quiet, true);
+            ui.ctx().accesskit_node_builder(toggle.id, |node| {
+                node.set_label(format!("{} · {label}", lang.t("recent")));
+                node.set_expanded(recent_expanded);
+            });
+            if toggle.clicked() {
+                recent_expanded = !recent_expanded;
+                ui.data_mut(|d| d.insert_temp(recent_expanded_id, recent_expanded));
+            }
+        }
         y += 30.0;
-        let recent: Vec<_> = app.recent_projects().take(5).cloned().collect();
+        let take = if icons_only {
+            if recent_expanded {
+                recent_all.len()
+            } else {
+                1
+            }
+        } else {
+            5
+        };
+        let recent: Vec<_> = recent_all.into_iter().take(take).collect();
         if recent.is_empty() {
             // Wrapped to the content width (two lines on a phone).
             let note = ui.painter().layout(lang.t("no_recent").to_owned(), theme::font(size::FONT_BODY), t.text_dim, width);
@@ -345,16 +375,26 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         // the inseam each metal size suits, and the wizard's suggestion from your measurements.
         sp::section_title(ui, pos2(left, y), lang.t("starters"));
         y += 30.0;
-        let guide = ui.painter().layout(lang.t("startWizard.card.note").to_owned(), theme::font(size::FONT_SMALL), t.text_dim, width);
+        let guide = ui.painter().layout(lang.t("startWizard.card.note").to_owned(), theme::font(size::FONT_SMALL), t.text, width);
         let gh = guide.size().y;
-        ui.painter().galley(pos2(left, y), guide, t.text_dim);
+        ui.painter().galley(pos2(left, y), guide, t.text);
         y += gh + 2.0;
         let find_text = lang.t("startWizard.card.find");
         let find_w = ui.painter().layout_no_wrap(find_text.into(), theme::font(size::FONT_SMALL), t.accent).size().x + 6.0;
-        let find = ui.put(
-            Rect::from_min_size(pos2(left, y), vec2(find_w.min(width), 20.0)),
-            egui::Link::new(egui::RichText::new(find_text).size(size::FONT_SMALL)),
-        );
+        let find = ui
+            .put(
+                Rect::from_min_size(pos2(left, y), vec2(find_w.min(width).max(24.0), 24.0)),
+                egui::Link::new(egui::RichText::new(find_text).size(size::FONT_SMALL).color(t.file_primary_ink).underline()),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if find.has_focus() {
+            ui.painter().rect_stroke(
+                find.rect.expand(2.0),
+                egui::CornerRadius::same(4),
+                egui::Stroke::new(2.0, t.accent),
+                egui::StrokeKind::Inside,
+            );
+        }
         if find.clicked() {
             app.wizard = Some(crate::wizard::Wizard::new());
         }
@@ -368,24 +408,43 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
         };
         let cw = (width - gap * (cols as f32 - 1.0)) / cols as f32;
         let starters = app.starters.clone();
+        let cargo = app.examples.iter().find(|(name, _)| name.starts_with("Longtail")).map(|(name, doc)| (*name, doc.clone()));
+        let cargo_count = usize::from(cargo.is_some());
+        let starter_count = starters.len() + cargo_count;
         let card_h = STARTER_HEIGHT;
-        for (i, (id, label, desc)) in starters.iter().enumerate() {
+        for i in 0..starter_count {
+            let (id, label, desc, document) = if i < cargo_count {
+                let (name, doc) = cargo.as_ref().expect("cargo card");
+                ("", *name, lang.t("home.sc2.longtailHelp"), Some(doc.clone()))
+            } else {
+                let (id, label, desc) = &starters[i - cargo_count];
+                (id.as_str(), label.as_str(), desc.as_str(), None)
+            };
             let r =
                 Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (card_h + gap)), vec2(cw, card_h));
-            let sub = match crate::sizing::card_line(lang, app.settings.units, app.engine.resources(), id) {
-                Some(line) => format!("{desc}\n{line}"),
-                None => desc.clone(),
+            let sub = if document.is_some() {
+                desc.to_owned()
+            } else {
+                match crate::sizing::card_line(lang, app.settings.units, app.engine.resources(), id) {
+                    Some(line) => format!("{desc}\n{line}"),
+                    None => desc.to_owned(),
+                }
             };
             if sp::tile(ui, r, "bike", label, &sub, false).clicked() {
-                app.new_from_starter(id);
+                if let Some(doc) = document {
+                    app.load(doc, None, "example", true);
+                } else {
+                    app.new_from_starter(id);
+                }
             }
         }
-        y += starters.len().div_ceil(cols) as f32 * (card_h + gap) + 14.0;
+        y += starter_count.div_ceil(cols) as f32 * (card_h + gap) + 14.0;
 
         // Examples
         sp::section_title(ui, pos2(left, y), lang.t("examples"));
         y += 30.0;
-        let examples: Vec<(&str, serde_json::Value)> = app.examples.clone();
+        let examples: Vec<(&str, serde_json::Value)> =
+            app.examples.iter().filter(|(name, _)| !name.starts_with("Longtail")).cloned().collect();
         for (i, (name, doc)) in examples.iter().enumerate() {
             let r = Rect::from_min_size(pos2(left + (i % cols) as f32 * (cw + gap), y + (i / cols) as f32 * (72.0 + gap)), vec2(cw, 72.0));
             if sp::tile(ui, r, "book-open", name, lang.t("example"), false).clicked() {

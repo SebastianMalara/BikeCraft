@@ -29,7 +29,7 @@ const TUBE_DIAGRAM_OPEN: &str = "tube_diagram_open";
 const DIAGRAM_HEIGHT: f32 = 150.0;
 const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
 fn is_check_cmd(cmd: &str) -> bool {
-    matches!(cmd, "mass" | "tolerances" | "steering" | "lean" | "fork_travel" | "uci" | "inspection")
+    matches!(cmd, "mass" | "tolerances" | "steering" | "lean" | "fork_travel" | "uci" | "inspection" | "drive_compat")
 }
 
 pub(crate) fn diagram_open_key(id: &str) -> &'static str {
@@ -79,6 +79,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "chain" => "diagram_open_chain",
         "pedals" => "diagram_open_pedals",
         "derailleurs" | "derailleur_front" | "derailleur_rear" => "diagram_open_derailleurs",
+        "drive_compat" => "diagram_open_drive_compat",
         "posture" => "diagram_open_posture",
         "shoes" | "shoes-platform" | "shoes-clipless" => "diagram_open_shoes",
         "slider_fit" | "slider_shell" | "rear_triangle" | "from_catalog" => "diagram_open_slider",
@@ -272,7 +273,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         crate::forms::trasmissione::drive_door::window(app, ui, title, icon);
         return;
     }
-    let form = app.form();
+    let mut form = app.form();
     if let Some(form) = form.as_ref().filter(|form| form.window) {
         window(app, ui, title, icon, Some(form));
         return;
@@ -300,7 +301,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         app.set_prefs(p);
     }
     let xb = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-    if widgets::icon_button_at(ui, xb, "x", lang.t("close"), t.icon, t.hover).clicked() {
+    let close = widgets::icon_button_at(ui, xb, "x", lang.t("close"), t.icon, t.hover);
+    if cmd_id == "drive_compat" && collapsed {
+        card::focus_on_open(app, ui, &close);
+    }
+    if close.clicked() {
         // A change waiting for the library's lock runs first.
         app.dismiss_panel();
         return;
@@ -349,10 +354,33 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         n.set_role(egui::Role::Region);
         n.set_label(title);
     });
-    card::focus_on_open(app, &child, &child.response());
     child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
     body_scroll_style(&mut child);
     let diagram_top = child.cursor().top();
+    let compatibility_cta = if cmd_id == "drive_compat" {
+        form.as_mut().and_then(|form| {
+            let field = form.fields.first_mut()?;
+            if field.key != crate::forms::trasmissione::COMPAT_CONFIGURE {
+                return None;
+            }
+            let response = widgets::wide_button(&mut child, &field.label, field.enabled);
+            field.kind = Kind::Hidden;
+            Some(response)
+        })
+    } else {
+        None
+    };
+    if let Some(cta) = compatibility_cta.as_ref() {
+        if cta.clicked() {
+            // Remember the CTA so focus returns here when Configura closes.
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::NULL.with("drive-compat-cta-opener"), Some(cta.id)));
+            app.form_action(crate::forms::trasmissione::COMPAT_CONFIGURE);
+            return;
+        }
+        card::focus_on_open(app, &child, cta);
+    } else {
+        card::focus_on_open(app, &child, &child.response());
+    }
     let drawing = form.as_ref().and_then(|form| {
         pinned_schematic(app, &mut child, form);
         form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet)
@@ -406,7 +434,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     f.spacing_mut().item_spacing.x = 6.0;
     // Nothing to edit (a result table, a list of checks): one Close button.
     if matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only) {
-        if widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
+        // Compatibility keeps its inline header Close, including while collapsed.
+        if cmd_id != "drive_compat" && widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
             app.close_panel();
         }
         return;
@@ -601,12 +630,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         // A closed strip or a note stands in for a drawing: the panel keeps the height the drawing
         // would take, or it would settle short of it and the drawing could not open again.
         let extra = ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("panel-extra"))).unwrap_or_default();
-        remember_height(
-            app,
-            ui.ctx(),
-            (body.top() - rect.top()) + content_height + extra + (rect.bottom() - body.bottom()),
-            had_focus,
-        );
+        remember_height(app, ui.ctx(), (body.top() - rect.top()) + content_height + extra + (rect.bottom() - body.bottom()), had_focus);
         if !modal {
             card::resize_handles(app, ui, rect, true);
         }
@@ -1171,7 +1195,7 @@ fn form_diagram(
     let accessory = id.starts_with("acc_");
     let guide = id.starts_with("guide_");
     let frame = id.starts_with("frame_") || id.starts_with("special_");
-    let check = id.starts_with("check_");
+    let check = id.starts_with("check_") || id == "drive_compat";
     let drivetrain = check
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let part_rows = form.fields.get(start).is_some_and(|f| f.key.starts_with("part:"));
@@ -2537,7 +2561,8 @@ fn form_table(
         Some(("uci", "rules", _)) => 2,
         _ => 0,
     };
-    if kind != 0 {
+    let compat = check.filter(|(cmd, _, _)| *cmd == "drive_compat").map(|(_, _, form)| crate::forms::trasmissione::compat_marks(form));
+    if kind != 0 || compat.is_some() {
         natural[0] += 26.0;
         least[0] += 26.0;
     }
@@ -2562,10 +2587,12 @@ fn form_table(
             _ => None,
         }
     };
-    let stacked_cold = !fits && pick.is_none() && is_check;
+    let drive_compat_narrow = check.map(|(cmd, _, _)| cmd == "drive_compat").unwrap_or(false) && ui.available_width() < 520.0;
+    let stacked_cold = (!fits && pick.is_none() && is_check) || drive_compat_narrow;
     if stacked_cold {
         if let Some((cmd, key, form)) = check {
-            if diagram::stacked_table(ui, cmd, key, form, columns, rows) {
+            // Compatibility keeps the startup renderer so deferred loading cannot move row focus.
+            if cmd != "drive_compat" && diagram::stacked_table(ui, cmd, key, form, columns, rows) {
                 return None;
             }
         }
@@ -2586,29 +2613,92 @@ fn form_table(
                 }
             });
         };
-        let cell = |ui: &mut Ui, i: usize, a11y: &str, rich: egui::RichText, role| {
-            let w = if stacked_cold { ui.available_width() } else { widths[i] };
-            let align = if i == 0 || stacked_cold { egui::Align::Min } else { egui::Align::Max };
-            ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(align), |ui| {
-                ui.set_width(w);
-                let label = ui.add(egui::Label::new(rich).wrap());
-                ui.ctx().accesskit_node_builder(label.id, |node| {
-                    node.set_role(role);
-                    node.set_label(a11y);
-                    node.set_column_index(i);
+        let cell =
+            |ui: &mut Ui, i: usize, a11y: &str, rich: egui::RichText, role, mark: Option<&crate::forms::trasmissione::CompatMark<'_>>| {
+                let w = if stacked_cold {
+                    // Constrain to the visible clip width so long localized strings
+                    // wrap inside the panel instead of overflowing its right edge.
+                    ui.available_width().min(ui.clip_rect().width()).max(1.0)
+                } else {
+                    widths[i]
+                };
+                let align = if i == 0 || stacked_cold { egui::Align::Min } else { egui::Align::Max };
+                ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(align), |ui| {
+                    ui.set_width(w);
+                    if let Some(mark) = mark {
+                        ui.horizontal_top(|ui| {
+                            let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
+                            let id = crate::forms::trasmissione::compat_row_id(mark.row);
+                            let letter = mark.letter.to_string();
+                            let response = badge_with(ui, id, rect, rect.center(), (&letter, a11y, true), false, false, true);
+                            if response.clicked() {
+                                response.request_focus();
+                            }
+                            // A diagram chip tap stores the target row id; scroll it into view
+                            // and move keyboard focus to the row button once it is visible.
+                            // Persist across frames: DialogFocus::begin can reclaim focus when
+                            // the modal layer changes, so re-request until focus sticks.
+                            let scroll_to = ui.data(|d| d.get_temp::<Option<Id>>(egui::Id::NULL.with("drive-compat-scroll-to"))).flatten();
+                            if scroll_to == Some(id) {
+                                ui.scroll_to_rect(response.rect, Some(egui::Align::Center));
+                                response.request_focus();
+                                ui.data_mut(|d| d.remove_temp::<Option<Id>>(egui::Id::NULL.with("drive-compat-scroll-to")));
+                                ui.data_mut(|d| d.insert_temp(egui::Id::NULL.with("drive-compat-focus-persist"), Some((id, 4u8))));
+                            }
+                            // Re-request focus on the persisted row while it is being rendered.
+                            let persist =
+                                ui.data(|d| d.get_temp::<Option<(Id, u8)>>(egui::Id::NULL.with("drive-compat-focus-persist"))).flatten();
+                            if let Some((persist_id, frames)) = persist {
+                                if persist_id == id {
+                                    response.request_focus();
+                                    if frames > 1 {
+                                        ui.data_mut(|d| {
+                                            d.insert_temp(egui::Id::NULL.with("drive-compat-focus-persist"), Some((id, frames - 1)))
+                                        });
+                                    } else {
+                                        ui.data_mut(|d| {
+                                            d.remove_temp::<Option<(Id, u8)>>(egui::Id::NULL.with("drive-compat-focus-persist"))
+                                        });
+                                    }
+                                }
+                            }
+                            let caption = ui.data(|d| d.get_temp::<Id>(crate::forms::trasmissione::compat_caption_id(mark.row)));
+                            if let Some(caption) = caption.filter(|caption| ui.ctx().has_accesskit_node(*caption)) {
+                                ui.ctx().accesskit_node_builder(response.id, |node| {
+                                    node.push_described_by(caption.accesskit_id());
+                                });
+                            }
+                            let label_w = (w - 30.0).max(1.0);
+                            ui.allocate_ui_with_layout(vec2(label_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                                ui.set_width(label_w);
+                                let label = ui.add(egui::Label::new(rich).wrap());
+                                ui.ctx().accesskit_node_builder(label.id, |node| {
+                                    node.set_role(role);
+                                    node.set_label(a11y);
+                                    node.set_column_index(i);
+                                });
+                            });
+                        });
+                    } else {
+                        let label = ui.add(egui::Label::new(rich).wrap());
+                        ui.ctx().accesskit_node_builder(label.id, |node| {
+                            node.set_role(role);
+                            node.set_label(a11y);
+                            node.set_column_index(i);
+                        });
+                        if !fits && !stacked_cold && !a11y.is_empty() {
+                            label.on_hover_text(a11y);
+                        }
+                    }
                 });
-                if !fits && !stacked_cold && !a11y.is_empty() {
-                    label.on_hover_text(a11y);
-                }
-            });
-        };
+            };
         ui.spacing_mut().item_spacing = vec2(GAP, 4.0);
         let mut nb = String::new();
         if !stacked_cold {
             ui.horizontal_top(|ui| {
                 table_row(ui, 0, None);
                 for (i, c) in columns.iter().enumerate() {
-                    cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim), egui::Role::ColumnHeader);
+                    cell(ui, i, c, egui::RichText::new(c).size(size::FONT_SMALL).color(t.text_dim), egui::Role::ColumnHeader, None);
                 }
             });
         }
@@ -2645,7 +2735,8 @@ fn form_table(
                         buf.push_str(s);
                         (&buf[start..], buf.as_str())
                     };
-                    cell(ui, i, a11y, egui::RichText::new(vis).size(size::FONT_BODY), egui::Role::Cell);
+                    let mark = if i == 0 { compat.as_ref().and_then(|marks| marks.iter().find(|mark| mark.row == n)) } else { None };
+                    cell(ui, i, a11y, egui::RichText::new(vis).size(size::FONT_BODY), egui::Role::Cell, mark);
                 }
             });
             let r = line.response.rect.expand2(vec2(4.0, 2.0));

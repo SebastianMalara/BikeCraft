@@ -18,6 +18,7 @@ pub(super) mod cockpit;
 pub(super) mod color_sc2;
 pub(super) mod fit;
 pub(super) mod frame;
+mod sc2_home;
 mod slider;
 mod solve_modes;
 pub(super) mod studies;
@@ -25,6 +26,7 @@ pub(super) mod tubes;
 pub(super) use crate::size_run::panel_diagram as size_run;
 
 pub(super) use checks::{show_form as show_check, stacked_table};
+pub(super) use sc2_home::show_form as show_drive_compat;
 
 /// Resolve the drawing from the draft only after the shared module has loaded.
 #[inline(never)]
@@ -492,6 +494,9 @@ fn derailleur_svg(lang: Lang, id: &str, state: &str, slots: &[Slot], lit_key: Op
 
 /// The datum or idle hint, with the qualifier for this view.
 fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
+    if spec.id == "drive_compat" {
+        return slot.map_or_else(|| Cow::Borrowed(text(lang, "drive_compat", "legend")), |slot| Cow::Owned(slot.name.to_owned()));
+    }
     if spec.id.starts_with("guide_") {
         return fit::caption(lang, spec, slot);
     }
@@ -1021,6 +1026,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         || id == "rear"
         || id == "fork"
         || id == "headset"
+        || id == "drive_compat"
         || drive
         || tube_profile
         || rider

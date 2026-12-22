@@ -82,6 +82,8 @@ shell_files!(
     // The bike wizard and size guide of the Start page (#188, #196).
     "shell-wizard.json",
     "shell-sizes.json",
+    // SC2-17 Home copy; its Compatibility diagram table below stays deferred.
+    "shell-sc2-home.json",
     // Project archive, encrypted sharing and templates (Start page, File commands).
     "shell-archivio.json",
     // Joining methods per joint (#232).
@@ -128,6 +130,7 @@ shell_files!(
     "shell-diagram-parts.json",
     "shell-diagram-size-run.json",
     "shell-diagram-color-sc2.json",
+    "shell-diagram-sc2-home.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

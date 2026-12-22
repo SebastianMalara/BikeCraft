@@ -87,6 +87,18 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         }
     }
 
+    // A closed Compatibility/Configura panel asks for focus on its ribbon opener.
+    // Persist across frames: DialogFocus::begin can reclaim focus when the modal
+    // layer changes, so re-request until the opener has rendered and focus sticks.
+    let ribbon_focus = ui.data_mut(|d| d.remove_temp::<Option<(String, u8)>>(egui::Id::NULL.with("focus-ribbon-command"))).flatten();
+    if let Some((cmd, frames)) = ribbon_focus {
+        ribbon::focus_command(ui, &r, &cmd);
+        if frames > 1 {
+            ui.data_mut(|d| d.insert_temp(egui::Id::NULL.with("focus-ribbon-command"), Some((cmd, frames - 1))));
+        }
+        ui.ctx().request_repaint();
+    }
+
     // The canvas fills the whole work area, between the ribbon and the status bar
     // (§3.7 rule 0). The bottom tables, when open, lie over it like the panels.
     let full_work_h = area.height() - ribbon::height() - history_bar::HEIGHT;

@@ -1,0 +1,26 @@
+{
+  "home.sc2.longtailHelp": {
+    "it": "Telaio cargo Longtail 559/406, solo telaio.",
+    "en": "Longtail 559/406 cargo frame, frame only.",
+    "de": "Longtail-559/406-Lastenradrahmen, nur Rahmen.",
+    "es": "Cuadro cargo Longtail 559/406, solo cuadro.",
+    "fr": "Cadre cargo Longtail 559/406, cadre seul.",
+    "pt": "Quadro de carga Longtail 559/406, apenas quadro."
+  },
+  "home.sc2.recentAll": {
+    "it": "Tutti ({count})",
+    "en": "All ({count})",
+    "de": "Alle ({count})",
+    "es": "Todos ({count})",
+    "fr": "Tous ({count})",
+    "pt": "Todos ({count})"
+  },
+  "home.sc2.recentLess": {
+    "it": "Meno",
+    "en": "Less",
+    "de": "Weniger",
+    "es": "Menos",
+    "fr": "Moins",
+    "pt": "Menos"
+  }
+}

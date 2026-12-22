@@ -518,6 +518,9 @@ pub(crate) fn show_check(
 ) -> CheckShown {
     let at = ui.cursor().top();
     let Some(status) = ready(ui, app.lang()) else {
+        if form.diagram == Some("drive_compat") {
+            return panel_diagram::show_drive_compat(app, ui, form, draft, opened, body_h, chips);
+        }
         return panel_diagram::show_check(app, ui, form, draft, opened, body_h, chips);
     };
     let failed = status == Status::Failed;
