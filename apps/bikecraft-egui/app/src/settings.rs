@@ -483,18 +483,37 @@ pub fn window(
                     );
                 });
                 widgets::setting_row(body_ui, lang.t("accent"), None, |ui| {
+                    let name_of = |a: Accent| {
+                        lang.t(match a {
+                            Accent::Blue => "colorSc2.accent.blue",
+                            Accent::Teal => "colorSc2.accent.teal",
+                            Accent::Green => "colorSc2.accent.green",
+                            Accent::Orange => "colorSc2.accent.orange",
+                            Accent::Violet => "colorSc2.accent.violet",
+                        })
+                    };
+                    let mut shown = name_of(s.accent);
                     for a in Accent::ALL.iter().rev() {
+                        let name = name_of(*a);
                         let col = theme::Tokens::new(t.dark, *a).accent;
                         let (r, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
-                        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, s.accent == *a, format!("{a:?}")));
+                        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, s.accent == *a, name));
                         ui.painter().circle_filled(r.center(), 9.0, col);
                         if s.accent == *a {
                             ui.painter().circle_stroke(r.center(), 11.5, Stroke::new(2.0, t.text));
                         }
+                        if resp.has_focus() {
+                            ui.painter().circle_stroke(r.center(), 12.5, Stroke::new(2.0, t.accent));
+                        }
+                        if resp.hovered() || resp.has_focus() {
+                            shown = name;
+                        }
                         if resp.clicked() {
                             s.accent = *a;
+                            shown = name;
                         }
                     }
+                    ui.label(shown);
                 });
                 widgets::setting_row(body_ui, lang.t("ui_scale"), Some(lang.t("ui_scale_hint")), |ui| {
                     let opts: Vec<(u32, String)> =

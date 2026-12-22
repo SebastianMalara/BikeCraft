@@ -72,6 +72,7 @@ shell_files!(
     "shell-esporta.json",
     "shell-modello.json",
     "shell-genera.json",
+    "shell-color-sc2.json",
     // K1 suspension kinematics: the study window of the `kinematics` command.
     "shell-kinematics.json",
     // Wave 2 group H: CSV import, Settings navigation and search, tube procurement BOM.
@@ -126,6 +127,7 @@ shell_files!(
     "shell-diagram-fit.json",
     "shell-diagram-parts.json",
     "shell-diagram-size-run.json",
+    "shell-diagram-color-sc2.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

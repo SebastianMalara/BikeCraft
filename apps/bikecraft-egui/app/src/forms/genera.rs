@@ -3,10 +3,12 @@
 //! (STEP, single bodies, preview mesh, reports), with the Generated tree group.
 
 use bikecraft_core::appearance::{self, Appearance, Art, Mark};
+use bikecraft_ui_kit::theme;
+use egui::Color32;
 use serde_json::{json, Value};
 
 use super::{no_action, no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
-use crate::{app::BikeCraftApp, engine};
+use crate::{app::BikeCraftApp, engine, i18n::Lang};
 
 pub(crate) const APPEARANCE_PREVIEW: &str = "appearance.preview";
 
@@ -68,9 +70,86 @@ fn appearance_preview(c: &Ctx, form: &mut Form, look: &Appearance) {
 }
 
 /// The colour an unpainted frame shows in the 3D view: the theme's frame material.
-fn theme_colour(c: &Ctx) -> String {
-    let [r, g, b, _] = c.app.tokens.model_materials()[0].to_array();
-    format!("#{r:02x}{g:02x}{b:02x}")
+fn theme_colour(app: &BikeCraftApp) -> Color32 {
+    app.tokens.model_materials()[0]
+}
+
+fn parse_hex_colour(text: &str) -> Option<Color32> {
+    let text = text.trim();
+    (text.len() == 7 && text.starts_with('#') && text[1..].chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| Color32::from_hex(text).ok())
+        .flatten()
+}
+
+fn field_text<'a>(form: &'a Form, draft: &'a [String], key: &str) -> Option<(&'a Field, &'a str)> {
+    let index = form.fields.iter().position(|f| f.key == key)?;
+    Some((&form.fields[index], draft.get(index)?.as_str()))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ColourSource {
+    Own,
+    Base,
+    Theme,
+}
+
+/// Resolve one field against its fallback. Clear wins over committed paint;
+/// malformed input keeps the committed value, then the fallback.
+fn resolve_field(form: &Form, draft: &[String], key: &str, fallback: (Color32, ColourSource)) -> (Color32, ColourSource, bool) {
+    let Some((field, text)) = field_text(form, draft, key) else { return (fallback.0, fallback.1, false) };
+    let committed = parse_hex_colour(&field.value);
+    if text.trim() == field.value.trim() {
+        if let Some(colour) = committed {
+            return (colour, ColourSource::Own, false);
+        }
+        return (fallback.0, fallback.1, false);
+    }
+    if text.trim().is_empty() {
+        return (fallback.0, fallback.1, false);
+    }
+    if let Some(colour) = parse_hex_colour(text) {
+        return (colour, ColourSource::Own, false);
+    }
+    if let Some(colour) = committed {
+        return (colour, ColourSource::Own, true);
+    }
+    (fallback.0, fallback.1, true)
+}
+
+/// The live colour, inheritance hint and format state shared by the form and its wells.
+#[derive(Clone, Debug)]
+pub(crate) struct ColourResolution {
+    pub color: Color32,
+    pub hex: String,
+    pub hint: Option<String>,
+    pub invalid: bool,
+}
+
+pub(crate) fn resolve_colour(app: &BikeCraftApp, lang: Lang, form: &Form, draft: &[String], key: &str) -> ColourResolution {
+    let theme = theme_colour(app);
+    let (base, base_source, base_invalid) = resolve_field(form, draft, "base", (theme, ColourSource::Theme));
+    let (color, source, invalid) = if key == "base" {
+        (base, base_source, base_invalid)
+    } else {
+        let inherited = if base_source == ColourSource::Own { ColourSource::Base } else { ColourSource::Theme };
+        resolve_field(form, draft, key, (base, inherited))
+    };
+    let hint = if invalid {
+        None
+    } else if key == "base" {
+        if source == ColourSource::Theme {
+            Some(lang.f("appearance_inherits_theme", &[("colour", &theme::hex(theme))]))
+        } else {
+            Some(lang.t("appearance_hex_format").to_owned())
+        }
+    } else {
+        match source {
+            ColourSource::Own => None,
+            ColourSource::Base => Some(lang.f("appearance_inherits_base", &[("colour", &theme::hex(base))])),
+            ColourSource::Theme => Some(lang.f("appearance_inherits_default", &[("colour", &theme::hex(theme))])),
+        }
+    };
+    ColourResolution { color, hex: theme::hex(color), hint, invalid }
 }
 
 /// Colour fields show the accepted format and, when blank, the colour they
@@ -79,21 +158,17 @@ fn colours(c: &Ctx) -> Form {
     let mut form = Form::default();
     let look = read(c.app).unwrap_or_default();
     appearance_preview(c, &mut form, &look);
-    let theme = theme_colour(c);
-    let base_hint = match &look.base {
-        Some(_) => c.t("appearance_hex_format"),
-        None => c.lang.f("appearance_inherits_theme", &[("colour", &theme)]),
-    };
-    form.push(Field::new("base", c.t("appearance.frameColour"), Kind::Text, look.base.clone().unwrap_or_default()).hint(base_hint));
+    form.push(Field::new("base", c.t("appearance.frameColour"), Kind::Text, look.base.clone().unwrap_or_default()));
     form.heading(&c.t("appearance.partColours"));
     for &part in PARTS {
-        let own = look.colors.get(part).cloned();
-        let field = Field::new(part, part_label(c, part), Kind::Text, own.clone().unwrap_or_default());
-        form.push(match (&own, &look.base) {
-            (Some(_), _) => field,
-            (None, Some(base)) => field.hint(c.lang.f("appearance_inherits_base", &[("colour", base)])),
-            (None, None) => field.hint(c.lang.f("appearance_inherits_default", &[("colour", &theme)])),
-        });
+        form.push(Field::new(part, part_label(c, part), Kind::Text, look.colors.get(part).cloned().unwrap_or_default()));
+    }
+    let draft: Vec<String> = form.fields.iter().map(|f| f.value.clone()).collect();
+    for index in 0..form.fields.len() {
+        if form.fields[index].key == "base" || PARTS.contains(&form.fields[index].key.as_str()) {
+            let hint = resolve_colour(c.app, c.lang, &form, &draft, &form.fields[index].key).hint;
+            form.fields[index].hint = hint;
+        }
     }
     form.notes.push(c.t("appearance_hex_help"));
     form
@@ -1323,8 +1398,11 @@ fn step_native_note(lang: crate::i18n::Lang, step: bool, online: bool) -> Option
 
 #[cfg(test)]
 mod tests {
-    use super::step_native_note;
+    use super::{resolve_colour, step_native_note};
+    use crate::app::BikeCraftApp;
+    use crate::forms::Form;
     use crate::i18n::Lang;
+    use crate::settings::Settings;
 
     #[test]
     fn step_native_note_is_omitted_on_online_and_kept_on_selfhost() {
@@ -1338,5 +1416,50 @@ mod tests {
             );
             assert_eq!(step_native_note(lang, true, false), None, "Native executable has STEP buttons ({})", lang.code());
         }
+    }
+
+    #[test]
+    fn draft_base_drives_blank_part_wells_and_hints_before_apply() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        app.open_sample();
+        app.open_command("colours");
+        let index = app.form().unwrap().fields.iter().position(|f| f.key == "base").unwrap();
+        app.panel_mut().unwrap().draft[index] = "#275583".into();
+        assert!(app.apply_panel());
+        let document = app.doc().document.clone();
+        let form: Form = app.form().unwrap();
+        let mut draft: Vec<String> = form.fields.iter().map(|f| f.value.clone()).collect();
+        let set = |draft: &mut [String], key: &str, value: &str| {
+            let index = form.fields.iter().position(|f| f.key == key).unwrap();
+            draft[index] = value.into();
+        };
+        let resolve = |app: &BikeCraftApp, form: &Form, draft: &[String], key: &str| resolve_colour(app, app.lang(), form, draft, key);
+
+        set(&mut draft, "base", "");
+        let theme = app.tokens.model_materials()[0];
+        let base = resolve(&app, &form, &draft, "base");
+        let part = resolve(&app, &form, &draft, "top_tube");
+        assert_eq!(base.color, theme);
+        assert_eq!(part.color, theme);
+        assert!(part.hint.unwrap().contains(&bikecraft_ui_kit::theme::hex(theme)));
+
+        set(&mut draft, "base", "#c0392b");
+        let part = resolve(&app, &form, &draft, "top_tube");
+        assert_eq!(part.hex, "#c0392b");
+        assert!(part.hint.unwrap().contains("#c0392b"));
+
+        set(&mut draft, "base", "#zz");
+        let base = resolve(&app, &form, &draft, "base");
+        let part = resolve(&app, &form, &draft, "top_tube");
+        assert!(base.invalid);
+        assert_eq!(base.hex, "#275583");
+        assert_eq!(part.hex, "#275583");
+        assert!(part.hint.unwrap().contains("#275583"));
+
+        set(&mut draft, "base", "  #c0392b  ");
+        let base = resolve(&app, &form, &draft, "base");
+        assert!(!base.invalid);
+        assert_eq!(base.hex, "#c0392b");
+        assert_eq!(app.doc().document, document, "resolving a draft never applies it");
     }
 }

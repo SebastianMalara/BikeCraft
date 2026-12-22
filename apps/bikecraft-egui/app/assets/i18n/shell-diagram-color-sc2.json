@@ -1,0 +1,117 @@
+{
+  "diagram.color_sc2.data": {
+    "*": "diagram.color_sc2.hue,0,360;diagram.color_sc2.saturation,0,100;diagram.color_sc2.value,0,100|diagram.color_sc2.numeric|diagram.color_sc2.clear|diagram.color_sc2.paint.steel,#275583;diagram.color_sc2.paint.red,#c0392b;diagram.color_sc2.paint.orange,#d87530;diagram.color_sc2.paint.green,#2e7d32;diagram.color_sc2.paint.yellow,#f2c14e;diagram.color_sc2.paint.white,#f5f5f5;diagram.color_sc2.paint.black,#20242a;diagram.color_sc2.paint.bronze,#8e7350"
+  },
+  "diagram.color_sc2.choosePart": {
+    "it": "Scegli il colore · {part}",
+    "en": "Choose colour · {part}",
+    "de": "Farbe wählen · {part}",
+    "es": "Elige el color · {part}",
+    "fr": "Choisir la couleur · {part}",
+    "pt": "Escolha a cor · {part}"
+  },
+  "diagram.color_sc2.hue": {
+    "it": "Tonalità",
+    "en": "Hue",
+    "de": "Farbton",
+    "es": "Matiz",
+    "fr": "Teinte",
+    "pt": "Matiz"
+  },
+  "diagram.color_sc2.saturation": {
+    "it": "Saturazione",
+    "en": "Saturation",
+    "de": "Sättigung",
+    "es": "Saturación",
+    "fr": "Saturation",
+    "pt": "Saturação"
+  },
+  "diagram.color_sc2.value": {
+    "it": "Luminosità",
+    "en": "Brightness",
+    "de": "Helligkeit",
+    "es": "Brillo",
+    "fr": "Luminosité",
+    "pt": "Brilho"
+  },
+  "diagram.color_sc2.numeric": {
+    "it": "valore numerico",
+    "en": "numeric value",
+    "de": "Zahlenwert",
+    "es": "valor numérico",
+    "fr": "valeur numérique",
+    "pt": "valor numérico"
+  },
+  "diagram.color_sc2.clear": {
+    "it": "Usa il colore ereditato",
+    "en": "Use inherited colour",
+    "de": "Geerbte Farbe verwenden",
+    "es": "Usar el color heredado",
+    "fr": "Utiliser la couleur héritée",
+    "pt": "Usar a cor herdada"
+  },
+  "diagram.color_sc2.paint.steel": {
+    "it": "Blu acciaio",
+    "en": "Steel blue",
+    "de": "Stahlblau",
+    "es": "Azul acero",
+    "fr": "Bleu acier",
+    "pt": "Azul-aço"
+  },
+  "diagram.color_sc2.paint.red": {
+    "it": "Rosso corsa",
+    "en": "Racing red",
+    "de": "Rennrot",
+    "es": "Rojo competición",
+    "fr": "Rouge course",
+    "pt": "Vermelho de competição"
+  },
+  "diagram.color_sc2.paint.orange": {
+    "it": "Arancio",
+    "en": "Orange",
+    "de": "Orange",
+    "es": "Naranja",
+    "fr": "Orange",
+    "pt": "Laranja"
+  },
+  "diagram.color_sc2.paint.green": {
+    "it": "Verde bosco",
+    "en": "Forest green",
+    "de": "Waldgrün",
+    "es": "Verde bosque",
+    "fr": "Vert forêt",
+    "pt": "Verde-floresta"
+  },
+  "diagram.color_sc2.paint.yellow": {
+    "it": "Giallo sabbia",
+    "en": "Sand yellow",
+    "de": "Sandgelb",
+    "es": "Amarillo arena",
+    "fr": "Jaune sable",
+    "pt": "Amarelo-areia"
+  },
+  "diagram.color_sc2.paint.white": {
+    "it": "Bianco perlato",
+    "en": "Pearl white",
+    "de": "Perlweiß",
+    "es": "Blanco perlado",
+    "fr": "Blanc nacré",
+    "pt": "Branco pérola"
+  },
+  "diagram.color_sc2.paint.black": {
+    "it": "Nero carbonio",
+    "en": "Carbon black",
+    "de": "Carbon-schwarz",
+    "es": "Negro carbono",
+    "fr": "Noir carbone",
+    "pt": "Preto carbono"
+  },
+  "diagram.color_sc2.paint.bronze": {
+    "it": "Bronzo naturale",
+    "en": "Natural bronze",
+    "de": "Naturbronze",
+    "es": "Bronce natural",
+    "fr": "Bronze naturel",
+    "pt": "Bronze natural"
+  }
+}

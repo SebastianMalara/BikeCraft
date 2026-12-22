@@ -1,0 +1,42 @@
+{
+  "colorSc2.accent.blue": {
+    "it": "Blu",
+    "en": "Blue",
+    "de": "Blau",
+    "es": "Azul",
+    "fr": "Bleu",
+    "pt": "Azul"
+  },
+  "colorSc2.accent.teal": {
+    "it": "Petrolio",
+    "en": "Teal",
+    "de": "Petrol",
+    "es": "Verde azulado",
+    "fr": "Sarcelle",
+    "pt": "Azul-petróleo"
+  },
+  "colorSc2.accent.green": {
+    "it": "Verde",
+    "en": "Green",
+    "de": "Grün",
+    "es": "Verde",
+    "fr": "Vert",
+    "pt": "Verde"
+  },
+  "colorSc2.accent.orange": {
+    "it": "Arancione",
+    "en": "Orange",
+    "de": "Orange",
+    "es": "Naranja",
+    "fr": "Orange",
+    "pt": "Laranja"
+  },
+  "colorSc2.accent.violet": {
+    "it": "Viola",
+    "en": "Violet",
+    "de": "Violett",
+    "es": "Violeta",
+    "fr": "Violet",
+    "pt": "Violeta"
+  }
+}

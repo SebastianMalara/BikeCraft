@@ -1092,7 +1092,9 @@ impl BikeCraftApp {
     #[cfg(not(target_family = "wasm"))]
     fn frame_save_checkpoint(&self) -> Option<io::FrameSaveCheckpoint> {
         let d = self.doc();
-        let p = d.panel.as_ref().filter(|p| frame_panel_session(p.cmd))?;
+        // Colours folds like the frame panels, so an in-flight save protects its
+        // captured step the same way.
+        let p = d.panel.as_ref().filter(|p| frame_panel_session(p.cmd) || p.cmd == "colours")?;
         let session = p.session.as_ref()?;
         if session.rev != d.history.revision() || !d.history.dirty() {
             return None;
@@ -1232,6 +1234,8 @@ impl BikeCraftApp {
                 p.session_revert = None;
                 if p.cmd == "special" || crate::forms::studi::persists(p.cmd) {
                     p.sel.clear();
+                    p.session = None;
+                } else if p.cmd == "colours" {
                     p.session = None;
                 }
             }
@@ -1904,6 +1908,7 @@ impl BikeCraftApp {
                             | "chain"
                             | "pedals"
                             | "derailleurs"
+                            | "colours"
                             | "profile"
                             | "posture"
                             | "shoes"
@@ -2667,6 +2672,7 @@ impl BikeCraftApp {
                     bytes,
                 } => {
                     let Some(i) = self.doc_index(doc) else { continue };
+                    let clear_colour_session = i == self.active && self.docs[i].panel.as_ref().is_some_and(|p| p.cmd == "colours");
                     let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
                     self.toast(format!("{}: {shown}", lang.t("saved")), false);
                     let d = &mut self.docs[i];
@@ -2679,6 +2685,11 @@ impl BikeCraftApp {
                         }
                     }
                     d.history.set_saved(revision);
+                    if clear_colour_session {
+                        if let Some(p) = d.panel.as_mut() {
+                            p.session = None;
+                        }
+                    }
                     if let Some(p) = path {
                         let name = d.name(lang);
                         d.path = Some(p.clone());
@@ -3063,26 +3074,35 @@ impl BikeCraftApp {
         // equivalents and wins; the app still handles the ones the menu lacks.
         // egui matches modifiers logically (an extra Shift still matches), so the
         // Shift shortcuts go first: ⇧⌘Z is Redo, not Undo; ⌃⇧Tab is the previous tab.
+        // The colour picker popup is modal in every state (loading, failure, ready): its
+        // open commands wait until it closes, and Escape never reaches the panel below.
+        // Gated on the active-well temp alone so the held-loading state is covered too.
+        let colour_popup_open = self.panel().is_some_and(|p| {
+            p.cmd == "colours" && ctx.data(|d| d.get_temp::<String>(crate::forms::diagram::colour_active_id(p.opened))).is_some()
+        });
         let shifted = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| s.shift));
         let plain = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| !s.shift));
-        for c in shifted.chain(plain) {
-            let Some(s) = c.shortcut else { continue };
-            if cfg!(target_os = "macos") && self.menu_handles(c.id) {
-                continue;
+        if !colour_popup_open {
+            for c in shifted.chain(plain) {
+                let Some(s) = c.shortcut else { continue };
+                if cfg!(target_os = "macos") && self.menu_handles(c.id) {
+                    continue;
+                }
+                if matches!(c.id, "undo" | "redo") {
+                    continue;
+                }
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
+                    self.run_command(c.id, ctx);
+                }
             }
-            if matches!(c.id, "undo" | "redo") {
-                continue;
+            // ⌘+ also arrives as Plus on some layouts.
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+                self.run(Action::ZoomIn, ctx);
             }
-            if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
-                self.run_command(c.id, ctx);
-            }
-        }
-        // ⌘+ also arrives as Plus on some layouts.
-        if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
-            self.run(Action::ZoomIn, ctx);
         }
         // An open list or menu takes Esc first and closes itself; the window under it stays.
-        if (self.drag.is_some() || !egui::Popup::is_any_open(ctx))
+        if !colour_popup_open
+            && (self.drag.is_some() || !egui::Popup::is_any_open(ctx))
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape) || i.consume_key(Modifiers::SHIFT, Key::Escape))
         {
             if let Some(drag) = &self.drag {

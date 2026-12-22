@@ -442,14 +442,20 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         }
         return;
     }
-    if widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !blocked && (!special_locked || !pending)).clicked() {
+    // While the colour picker waits for its module, the wait modal owns the input:
+    // the footer buttons stay visible but must not commit or discard behind it (MUST 03).
+    let colour_wait = cmd_id == "colours" && crate::forms::diagram::colour_wait_active(app, f.ctx(), opened);
+    let done = widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !blocked && (!special_locked || !pending));
+    if !colour_wait && done.clicked() {
         app.finish_panel();
         return;
     }
-    if widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked && !blocked).clicked() {
+    let apply = widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked && !blocked);
+    if !colour_wait && apply.clicked() {
         app.apply_panel();
     }
-    if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+    let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
+    if !colour_wait && cancel.clicked() {
         app.close_panel();
     }
 }
@@ -1843,6 +1849,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let wrap_height = sleeve_group.is_some()
             && f.key.strip_suffix(".height_mm").is_some_and(|base| gusset_is_wrap(form, &draft, base))
             && lang.has("diagram.frame_wrap.height");
+        let colour_row = (app.panel().is_some_and(|p| p.cmd == "colours") && matches!(f.kind, Kind::Text))
+            .then(|| crate::forms::genera::resolve_colour(app, lang, form, &draft, &f.key));
         let text = &mut draft[i];
         if matches!(f.kind, Kind::Hidden | Kind::PanelDiagram(_)) || form.window && f.key == WINDOW_APPLY {
             continue;
@@ -2118,17 +2126,61 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
             }
             Kind::Text => {
-                // A colour field (#RRGGBB) shows its colour, or the one its hint says it inherits.
-                let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
                 let mut left = false;
-                form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
-                    let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
-                    left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
-                    if let Some(colour) = swatch {
-                        let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                        ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
-                    }
-                });
+                if let Some(resolved) = &colour_row {
+                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
+                        let width = (ui.available_width() - 28.0).max(24.0);
+                        left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
+                        let rect = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover()).0;
+                        let well_id = diagram::colour_well_id(&f.key);
+                        let name = if lang.has("diagram.color_sc2.choosePart") {
+                            lang.f("diagram.color_sc2.choosePart", &[("part", &f.label)])
+                        } else {
+                            format!("{} {}", lang.t("catalogPreset.choose"), f.label)
+                        };
+                        let response = widgets::icon_button_id(ui, well_id, rect, "circle-dot", &name, t.icon, t.hover);
+                        response.widget_info(|| {
+                            let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone());
+                            info.current_text_value = Some(resolved.hex.clone());
+                            info
+                        });
+                        ui.painter().rect(
+                            rect.shrink(2.0),
+                            CornerRadius::same(2),
+                            resolved.color,
+                            Stroke::new(1.0, t.control_border),
+                            StrokeKind::Inside,
+                        );
+                        if resolved.invalid {
+                            ui.painter().line_segment([rect.left_top(), rect.right_bottom()], Stroke::new(1.5, t.error));
+                        }
+                        let active =
+                            ui.data(|d| d.get_temp::<String>(diagram::colour_active_id(opened))).as_deref() == Some(f.key.as_str());
+                        if active {
+                            ui.data_mut(|d| d.insert_temp(well_id.with("rect"), rect));
+                        }
+                        if response.clicked() {
+                            response.request_focus();
+                            ui.data_mut(|d| {
+                                d.insert_temp(diagram::colour_active_id(opened), f.key.clone());
+                                d.insert_temp(well_id.with("focus"), true);
+                                d.insert_temp(well_id.with("rect"), rect);
+                                d.insert_temp(well_id.with("armed"), false);
+                            });
+                        }
+                    });
+                } else {
+                    // Other colour fields keep their original read-only preview.
+                    let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
+                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
+                        let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
+                        left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
+                        if let Some(colour) = swatch {
+                            let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                            ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
+                        }
+                    });
+                }
                 // An instant text acts once the typing is done: Tab, Enter or a click away.
                 if left && f.behaviour == Behaviour::Instant && text.trim() != f.value.trim() {
                     events.push(FormEvent::Instant(f.key.clone(), text.clone()));
@@ -2254,7 +2306,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 ui.ctx().accesskit_node_builder(input_id, |n| n.push_described_by(caption.accesskit_id()));
             }
         }
-        if let Some(reason) = &f.error {
+        let colour_error =
+            colour_row.as_ref().filter(|resolved| resolved.invalid && f.error.is_none()).map(|_| lang.t("appearance_hex_help"));
+        if let Some(reason) = f.error.as_deref().or(colour_error) {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
             if f.key == "slider_position_mm" {
                 if let Kind::Number { min: Some(b), max: Some(c), .. } = f.kind {
@@ -2276,7 +2330,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 });
             }
         }
-        let live_hint = if app.panel().is_some_and(|p| p.cmd == "derailleurs") && f.letter.is_some() {
+        let live_hint = if let Some(resolved) = &colour_row {
+            resolved.hint.clone()
+        } else if app.panel().is_some_and(|p| p.cmd == "derailleurs") && f.letter.is_some() {
             let front = form.diagram == Some("derailleur_front");
             let family = draft_value(form, &draft, "family").unwrap_or("none");
             let cage_on = draft_value(form, &draft, "show_cage") != Some("false");
@@ -2332,6 +2388,22 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     {
         r.scroll_to_me(None);
     }
+    // Phone keyboard inset: when the viewport changes size, scroll the focused Colori input
+    // back into view. A field clipped below the footer stops emitting IME output (egui sets
+    // it only for a visible rect), so the web text agent loses DOM focus to the canvas and
+    // typing no longer reaches the field (post-check MUST 05).
+    if app.panel().is_some_and(|p| p.cmd == "colours") {
+        let viewport_id = Id::NULL.with("sc2-color-viewport");
+        let size = ui.ctx().content_rect().size();
+        let previous = ui.data(|d| d.get_temp::<egui::Vec2>(viewport_id));
+        ui.data_mut(|d| d.insert_temp(viewport_id, size));
+        if previous.is_some_and(|p| p != size) {
+            if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| r.layer_id == ui.layer_id()) {
+                ui.scroll_to_rect(r.rect, Some(egui::Align::Center));
+                ui.ctx().request_repaint();
+            }
+        }
+    }
     if bend_drag {
         return; // The preview fields never become unapplied form edits.
     }
@@ -2343,6 +2415,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if sketch.is_some() {
         section::sync_fields(app, form, &mut draft);
+    }
+    if app.panel().is_some_and(|p| p.cmd == "colours") {
+        diagram::colour_popup(app, ui, form, &mut draft, opened);
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove("z_ret");
@@ -2397,6 +2472,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     crate::workspace::close_add_tube(app, ui.ctx());
                 }
             }
+            // Behind the colour wait modal no form event may commit (post-check MUST 03).
+            FormEvent::Apply if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
             FormEvent::Apply => apply_form_panel(app, form),
         }
     }
