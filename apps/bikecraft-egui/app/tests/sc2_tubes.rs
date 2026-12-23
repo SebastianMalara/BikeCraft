@@ -406,6 +406,65 @@ fn routing_steering_direct_add_guide_only_fallback_and_plot() {
 }
 
 #[test]
+fn pending_navigation_labels_the_action_that_keeps_the_preview() {
+    for lang in ALL_LANGS {
+        let mut h = harness_in(Vec2::new(390.0, 844.0), lang);
+        let a = app(&mut h);
+        a.new_from_starter("blank");
+        a.open_command("chainstays");
+        a.form_instant("per_side", "true");
+        assert!(a.staged_panel());
+        a.open_command("seatstays");
+        settle(&mut h);
+        h.get_by_role_and_label(egui::Role::Button, lang.t("panel.stay")).click();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.panel().map(|p| p.cmd), Some("chainstays"));
+        assert!(a.pending_cmd.is_none() && a.staged_panel());
+        a.open_command("seatstays");
+        settle(&mut h);
+        h.key_press(Key::Escape);
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.panel().map(|p| p.cmd), Some("chainstays"));
+        assert!(a.pending_cmd.is_none() && a.staged_panel());
+    }
+}
+
+#[test]
+fn routing_row_actions_reveal_the_invalid_field_without_changing_the_project() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It);
+        let a = app(&mut h);
+        a.open_sample();
+        a.open_command("routing");
+        a.form_action("add_guide");
+        assert!(a.apply_panel());
+        a.settings.flags.insert("diagram_open_routing".into(), false);
+        settle(&mut h);
+        let a = app(&mut h);
+        let index = a.panel().unwrap().draft_keys.iter().position(|key| key == "g.distance_mm").unwrap();
+        let baseline = a.doc().document.clone();
+        let history = steps(a);
+        let selection = a.panel().unwrap().sel.clone();
+        a.panel_mut().unwrap().draft[index].clear();
+        for action in ["add_route", "add_guide", "remove_item"] {
+            app(&mut h).form_action(action);
+            settle(&mut h);
+            let a = app(&mut h);
+            assert_eq!(a.doc().document, baseline);
+            assert_eq!(steps(a), history);
+            assert_eq!(a.panel().unwrap().sel, selection);
+            assert!(a.panel().unwrap().draft[index].is_empty());
+            let panel = a.probe.layout.unwrap().params.unwrap();
+            let field = h.get_by_role_and_label(egui::Role::TextInput, "Distanza lungo il tubo");
+            assert!(field.is_focused(), "{size:?} {action}");
+            assert!(field.rect().bottom() <= panel.bottom() - bikecraft_ui_kit::panels::FOOTER_HEIGHT, "{size:?} {action}");
+        }
+    }
+}
+
+#[test]
 fn routing_discard_preserves_history_on_each_exit_path() {
     // Test all 6 exit paths (MUST 1): Annulla/×/Esc, command switch, tab switch, Home.
     for path in ["annulla", "esc", "command", "tab", "home", "apply_keeps"] {

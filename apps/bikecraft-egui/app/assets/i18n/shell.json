@@ -8,12 +8,12 @@
     "pt": "Estes controlos alteram o projeto imediatamente. Use Desfazer para reverter."
   },
   "panel.unapplied": {
-    "it": "Modifiche del pannello non applicate",
-    "en": "Panel changes not applied",
-    "de": "Änderungen im Bedienfeld nicht angewendet",
-    "es": "Cambios del panel sin aplicar",
-    "fr": "Modifications du panneau non appliquées",
-    "pt": "Alterações do painel não aplicadas"
+    "it": "Salvata la versione confermata. Le modifiche del pannello restano da applicare.",
+    "en": "Saved the confirmed version. Panel changes still need to be applied.",
+    "de": "Bestätigte Version gespeichert. Die Änderungen im Bedienfeld müssen noch angewendet werden.",
+    "es": "Se guardó la versión confirmada. Los cambios del panel siguen pendientes de aplicar.",
+    "fr": "Version confirmée enregistrée. Les modifications du panneau restent à appliquer.",
+    "pt": "A versão confirmada foi guardada. As alterações do painel ainda estão por aplicar."
   },
   "panel.applyOtherSide": {
     "it": "Applica e passa all'altro lato",

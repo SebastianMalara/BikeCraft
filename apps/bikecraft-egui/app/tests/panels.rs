@@ -429,6 +429,35 @@ fn assert_bar_fits(h: &Harness<'static, State>, at: &str) {
 }
 
 #[test]
+fn pending_repair_footer_fits_in_every_locale() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        for lang in Lang::ALL {
+            let mut h = harness_in(size, lang, false);
+            let a = app(&mut h);
+            a.new_from_starter("blank");
+            run(&mut h, "primary");
+            let a = app(&mut h);
+            a.panel_mut().unwrap().draft[0].clear();
+            a.open_command("solve_modes");
+            a.answer_pending(Some(true));
+            assert_eq!(a.pending_cmd, Some("solve_modes"), "{size:?} {lang:?}");
+            settle(&mut h);
+            let panel = params(&mut h);
+            let height = |key| {
+                let button = h.get_by_role_and_label(egui::Role::Button, lang.t(key));
+                assert!(panel.contains_rect(button.rect()), "{size:?} {lang:?} {key}: {:?} outside {panel:?}", button.rect());
+                button.rect().center().y
+            };
+            let apply = height("apply");
+            for key in ["cancel", "done"] {
+                assert_eq!(height(key), apply, "{size:?} {lang:?} {key}");
+            }
+            assert!(height("panel.stay") <= apply, "{size:?} {lang:?}");
+        }
+    }
+}
+
+#[test]
 fn the_phone_layout_keeps_start_and_the_project_usable() {
     // Start at phone width: the rail keeps its icons and the cards one readable column.
     let mut h = harness(PHONE);

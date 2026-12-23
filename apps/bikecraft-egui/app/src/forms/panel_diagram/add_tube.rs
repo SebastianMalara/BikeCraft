@@ -242,7 +242,7 @@ pub(in crate::forms) fn preview(app: &BikeCraftApp, ctx: &egui::Context) -> Opti
             return None;
         }
         let edits = super::super::changed(app, &form, &p.draft).ok()?;
-        let d = Draft { app, cmd: "add_tube", form: &form, draft: &p.draft, sel: &p.sel, edits };
+        let d = Draft { app, cmd: "add_tube", form: &form, draft: &p.draft, sel: &p.sel, edits, error_field: Default::default() };
         let next = apply(&d).ok()??;
         let tube = extra_tubes(&engine::geometry(&next)["topology"]).last()?;
         let id = format!("extra_tube_{}", tube["id"].as_str()?);

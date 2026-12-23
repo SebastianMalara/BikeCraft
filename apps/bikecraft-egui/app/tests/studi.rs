@@ -905,6 +905,7 @@ fn motor_completed_save_is_a_history_boundary() {
             label: "motor.json".into(),
             path: None,
             revision,
+            pending: false,
 
             #[cfg(target_family = "wasm")]
             bytes,
@@ -1002,6 +1003,7 @@ fn motor_in_flight_save_preserves_clean_a_and_then_p() {
             label: "motor.json".into(),
             path: None,
             revision,
+            pending: false,
 
             #[cfg(target_family = "wasm")]
             bytes,

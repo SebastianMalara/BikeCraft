@@ -316,9 +316,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
 
     // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
     // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
-    let (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
-    let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
-    ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+    let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
+    let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
+    let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &[done_label, "apply", "cancel"]);
     let mut body = Rect::from_min_max(
         pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
         pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -437,10 +437,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         had_focus,
     );
     card::resize_handles(app, ui, rect, false);
-    let foot_inner =
-        Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
-    let mut f = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
-    f.spacing_mut().item_spacing.x = 6.0;
+    let mut f = footer_row(ui, foot_inner);
     // Nothing to edit (a result table, a list of checks): one Close button.
     if matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only) {
         // Compatibility keeps its inline header Close, including while collapsed.
@@ -490,7 +487,6 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     // While the colour picker waits for its module, the wait modal owns the input:
     // the footer buttons stay visible but must not commit or discard behind it (MUST 03).
     let colour_wait = cmd_id == "colours" && crate::forms::diagram::colour_wait_active(app, f.ctx(), opened);
-    let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
     let done = widgets::button(&mut f, lang.t(done_label), widgets::Kind::Primary, !blocked && (!special_locked || !pending));
     if !colour_wait && done.clicked() {
         app.finish_panel();
@@ -504,7 +500,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     if !colour_wait && cancel.clicked() {
         app.close_panel();
     }
-    pending_stay(app, &mut f);
+    pending_stay(app, &mut f, recovery);
 }
 
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
@@ -570,9 +566,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 return;
             }
         }
-        let (left_pad, right_pad) = card::side_pads(layout, rect, modal);
-        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
-        ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+        let pads @ (left_pad, right_pad) = card::side_pads(layout, rect, modal);
+        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &["apply", "cancel"]);
         let mut body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -664,10 +659,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         if !modal {
             card::resize_handles(app, ui, rect, true);
         }
-        let foot_inner =
-            Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
-        let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        footer.spacing_mut().item_spacing.x = 6.0;
+        let mut footer = footer_row(ui, foot_inner);
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
@@ -684,7 +676,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 app.close_panel();
             }
         }
-        pending_stay(app, &mut footer);
+        pending_stay(app, &mut footer, recovery);
         if !forced_sheet && app.panel().is_some() {
             close_box(app, ui);
         }
@@ -723,9 +715,8 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         card::controls(app, ui, rect, title, true);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
-        let (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, false);
-        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
-        ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+        let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, false);
+        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &["kinematics.apply", "kinematics.detach", "cancel"]);
         let body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -737,13 +728,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             study.window.body(ui, lang, &tr, tyre);
         });
         card::resize_handles(app, ui, rect, true);
-        let foot_inner =
-            Rect::from_min_max(pos2(foot.left() + left_pad, foot.top() + 10.0), pos2(foot.right() - right_pad, foot.bottom() - 10.0));
-        let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(foot_inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        footer.spacing_mut().item_spacing.x = 6.0;
+        let mut footer = footer_row(ui, foot_inner);
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
-        pending_stay(app, &mut footer);
+        pending_stay(app, &mut footer, recovery);
         (action, close, cancel)
     };
     // The panel may have closed or changed meanwhile (a shortcut, a tab switch).
@@ -787,8 +775,45 @@ fn stop_button(app: &mut BikeCraftApp, ui: &mut Ui) {
     ui.add(egui::Label::new(waiting).truncate());
 }
 
-fn pending_stay(app: &mut BikeCraftApp, ui: &mut Ui) {
-    if app.pending_repair && widgets::button(ui, app.lang().t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
+const FOOTER_GAP: f32 = 6.0;
+
+fn footer_rows(app: &BikeCraftApp, ui: &Ui, rect: Rect, (left, right): (f32, f32), labels: &[&str]) -> (Rect, Rect, Option<Rect>) {
+    let mut foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+    let row = Rect::from_min_max(foot.min + vec2(left, 10.0), foot.max - vec2(right, 10.0));
+    let recovery = if app.pending_repair {
+        let lang = app.lang();
+        let font = theme::font_medium(size::FONT_BUTTON);
+        let needed = labels
+            .iter()
+            .copied()
+            .chain(std::iter::once("panel.stay"))
+            .map(|key| (ui.painter().layout_no_wrap(lang.t(key).to_owned(), font.clone(), app.tokens.text).size().x + 24.0).max(64.0))
+            .sum::<f32>()
+            + FOOTER_GAP * labels.len() as f32;
+        (needed > row.width()).then(|| {
+            let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
+            foot.min.y -= extra;
+            row.translate(vec2(0.0, -extra))
+        })
+    } else {
+        None
+    };
+    ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, app.tokens.border));
+    (foot, row, recovery)
+}
+
+fn footer_row(ui: &mut Ui, rect: Rect) -> Ui {
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    row.spacing_mut().item_spacing.x = FOOTER_GAP;
+    row
+}
+
+fn pending_stay(app: &mut BikeCraftApp, ui: &mut Ui, recovery: Option<Rect>) {
+    if !app.pending_repair {
+        return;
+    }
+    let mut separate = recovery.map(|rect| footer_row(ui, rect));
+    if widgets::button(separate.as_mut().unwrap_or(ui), app.lang().t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
         app.answer_pending(None);
     }
 }

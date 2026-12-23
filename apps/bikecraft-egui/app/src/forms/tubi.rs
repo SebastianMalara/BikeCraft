@@ -96,14 +96,20 @@ pub(super) fn number_field(c: &Ctx, key: &str, label: &str, unit: Unit, v: Optio
 pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64, f64)) -> Result<f64, String> {
     let lang = d.app.lang();
     let units = d.app.settings.units;
-    let Some(f) = d.form.field(key) else { return exact.ok_or_else(|| key.to_string()) };
+    let Some((index, f)) = d.form.fields.iter().enumerate().find(|(_, field)| field.key == key) else {
+        return exact.ok_or_else(|| key.to_string());
+    };
     let unit = f.unit().unwrap_or(Unit::Plain);
-    let text = d.text(key).unwrap_or_default();
+    let text = d.draft[index].trim();
     let v = match exact {
         Some(v) if text == f.value.trim() => v,
-        _ => parse(units, unit, &text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", &text)]))?,
+        _ => parse(units, unit, text).ok_or_else(|| {
+            d.error_field.set(Some(index));
+            lang.f("field_invalid", &[("field", &f.label), ("text", text)])
+        })?,
     };
     if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
+        d.error_field.set(Some(index));
         let u = crate::forms::unit_text(units, unit);
         let (a, b) = (format!("{}{u}", format(lang, units, unit, range.0)), format!("{}{u}", format(lang, units, unit, range.1)));
         return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));

@@ -101,7 +101,18 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         }
         r -= b + gap;
     } else {
-        if bar_icon(ui, cell(r - b), "settings", &tip(app, ui, "settings"), true, &t) {
+        let settings = widgets::icon_button_id(
+            ui,
+            Id::NULL.with("app-settings-invoker"),
+            cell(r - b),
+            "settings",
+            &tip(app, ui, "settings"),
+            t.app_bar_text,
+            t.bar_highlight(22),
+        );
+        if settings.clicked() {
+            settings.request_focus();
+            app.dialog_opener(settings.id);
             app.send(Action::Settings);
         }
         r -= b + gap;
@@ -273,7 +284,15 @@ fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
 fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let t = app.tokens;
     let lang = app.lang();
-    let trigger = widgets::icon_button_at(ui, rect, "chevron-down", lang.t("phone_bar.menu"), t.app_bar_text, t.bar_highlight(22));
+    let trigger = widgets::icon_button_id(
+        ui,
+        Id::NULL.with("app-settings-invoker"),
+        rect,
+        "chevron-down",
+        lang.t("phone_bar.menu"),
+        t.app_bar_text,
+        t.bar_highlight(22),
+    );
     let trigger_id = trigger.id;
     let screen = ui.ctx().content_rect();
     let max_w = (screen.width() - 24.0).clamp(200.0, 260.0);
@@ -318,6 +337,10 @@ fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
         app.dialog_opener(trigger_id);
         app.open_templates();
     } else if let Some(action) = chosen {
+        if matches!(action, Action::Settings) {
+            trigger.request_focus();
+            app.dialog_opener(trigger_id);
+        }
         app.send(action);
     }
 }
@@ -612,7 +635,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 if widgets::button(ui, lang.t("discard"), widgets::Kind::Secondary, true).clicked() {
                     answer = Some(Some(false));
                 }
-                if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+                if widgets::button(ui, lang.t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
                     answer = Some(None);
                 }
             });
@@ -907,7 +930,7 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
             lead: match t.kind {
                 ToastKind::Info => Lead::Info,
                 ToastKind::Success => Lead::Done,
-                ToastKind::Error => Lead::Error,
+                ToastKind::Warning | ToastKind::Error => Lead::Error,
             },
             left: (1.0 - (t.paused_at.unwrap_or(now) - t.at) / life(t)) as f32,
             action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| lang.t(t.undo_label.unwrap_or("undo"))),

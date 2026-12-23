@@ -945,6 +945,44 @@ fn settings_window_keeps_its_modal_layout() {
 }
 
 #[test]
+fn settings_returns_focus_to_the_invoker_across_layouts() {
+    use bikecraft_egui::i18n::Lang;
+    use egui::{Id, Key, Role};
+
+    let phone = vec2(390.0, 844.0);
+    let desktop = vec2(1440.0, 900.0);
+    let invoker = Id::NULL.with("app-settings-invoker");
+    for (before, after) in [(phone, phone), (desktop, desktop), (phone, desktop), (desktop, phone)] {
+        for by_key in [false, true] {
+            let mut hs = harness(before, Settings { lang: Lang::It, ..Settings::default() }, false);
+            open_project(&mut hs, 0, false);
+            if before == phone {
+                hs.get_by_role_and_label(Role::Button, "Altre azioni").click();
+                settle(&mut hs);
+                hs.get_by_role_and_label(Role::Button, "Impostazioni").click();
+            } else {
+                hs.ctx.read_response(invoker).unwrap().request_focus();
+                hs.key_press(Key::Enter);
+            }
+            settle(&mut hs);
+            assert!(hs.state().as_ref().unwrap().settings_open);
+            hs.set_size(after);
+            let lang = if before == after { Lang::It } else { Lang::Fr };
+            hs.state_mut().as_mut().unwrap().settings.lang = lang;
+            settle(&mut hs);
+            if by_key {
+                hs.key_press(Key::Escape);
+            } else {
+                hs.get_by_role_and_label(Role::Button, lang.t("ok")).click();
+            }
+            settle(&mut hs);
+            assert!(!hs.state().as_ref().unwrap().settings_open);
+            assert_eq!(hs.ctx.memory(|m| m.focused()), Some(invoker), "{before:?} {after:?} {by_key}");
+        }
+    }
+}
+
+#[test]
 fn the_wizard_blocks_the_card_and_gets_escape_first() {
     let mut hs = harness(vec2(1650.0, 962.0), Settings::default(), false);
     open_project(&mut hs, 0, true);

@@ -530,11 +530,15 @@ fn cancel_then_save(cmd: &'static str, edit: impl Fn(&mut Harness<'static, State
         settle(&mut h);
         assert_ne!(app(&mut h).doc().document, before, "{cmd}, {preset}");
         assert_eq!(history(app(&mut h)), before_history);
+        app(&mut h).toasts.clear();
         app(&mut h).save_doc(index, &ctx, false);
         settle(&mut h);
         assert_eq!(fs::read(&path).unwrap(), baseline, "Save with pending edits: {cmd}, {preset}");
         assert!(app(&mut h).staged_panel());
-        assert!(app(&mut h).toasts.iter().any(|toast| toast.text == Lang::It.t("panel.unapplied")));
+        let toasts = &app(&mut h).toasts;
+        assert_eq!(toasts.len(), 1);
+        assert_eq!(toasts[0].text, Lang::It.t("panel.unapplied"));
+        assert_eq!(toasts[0].kind, bikecraft_egui::app::ToastKind::Warning);
         cancel(&mut h);
         app(&mut h).save_doc(index, &ctx, false);
         settle(&mut h);

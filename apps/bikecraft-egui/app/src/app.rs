@@ -468,6 +468,7 @@ impl Doc {
 pub enum ToastKind {
     Info,
     Success,
+    Warning,
     Error,
 }
 
@@ -1086,9 +1087,6 @@ impl BikeCraftApp {
 
     fn save_project(&mut self, i: usize, ctx: &egui::Context, ask: bool, close: bool) {
         let pending = self.doc_panel_pending(i);
-        if pending {
-            self.toast(self.lang().t("panel.unapplied"), false);
-        }
         crate::workspace::clear_plan_nudges(ctx);
         let Some(d) = self.docs.get(i) else { return };
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1103,7 +1101,7 @@ impl BikeCraftApp {
         if !ask {
             if let Some(path) = d.path.clone() {
                 let message = match io::write_now(&path, &bytes) {
-                    Ok(()) => Msg::Saved { doc: id, request, label: String::new(), path: Some(path), revision },
+                    Ok(()) => Msg::Saved { doc: id, request, label: String::new(), path: Some(path), revision, pending },
                     Err(error) => Msg::SaveFailed { doc: id, request, error },
                 };
                 let _ = self.tx.send(message);
@@ -1112,7 +1110,7 @@ impl BikeCraftApp {
         }
         let _ = ask;
         let name = io::file_name_for(&d.name(self.lang()));
-        io::pick_save(self.tx.clone(), ctx.clone(), (id, request), d.path.clone(), name, bytes, revision);
+        io::pick_save(self.tx.clone(), ctx.clone(), (id, request, pending), d.path.clone(), name, bytes, revision);
     }
 
     pub(crate) fn doc_panel_pending(&self, i: usize) -> bool {
@@ -2024,6 +2022,7 @@ impl BikeCraftApp {
             Ok(candidate) => Ok(candidate.map(|(next, _)| next)),
             Err((field, error)) => {
                 self.panel_mut().unwrap().focus = field;
+                self.ctx.request_repaint();
                 Err(error)
             }
         }
@@ -2963,12 +2962,17 @@ impl BikeCraftApp {
                     label,
                     path,
                     revision,
+                    pending,
                     #[cfg(target_family = "wasm")]
                     bytes,
                 } => {
                     let Some(i) = self.doc_index(doc) else { continue };
-                    let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
-                    self.toast(format!("{}: {shown}", lang.t("saved")), false);
+                    if pending {
+                        self.notify(lang.t("panel.unapplied"), ToastKind::Warning);
+                    } else {
+                        let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
+                        self.toast(format!("{}: {shown}", lang.t("saved")), false);
+                    }
                     let d = &mut self.docs[i];
                     let close_revision = d.history.revision() == revision;
                     d.history.set_saved(revision);
@@ -3726,7 +3730,7 @@ mod tests {
 
         sleeve_length(&mut app, "52");
         assert_eq!(app.doc().history.steps().len(), 3);
-        app.tx.send(Msg::Saved { doc, request: 0, label: "test".into(), path: None, revision }).unwrap();
+        app.tx.send(Msg::Saved { doc, request: 0, label: "test".into(), path: None, revision, pending: false }).unwrap();
         app.pump(&ctx);
         sleeve_length(&mut app, "54");
         let latest = app.doc().document.clone();
@@ -3759,7 +3763,7 @@ mod tests {
         assert!(app.apply_panel());
         assert_eq!(app.doc().history.steps().len(), 3);
         let doc = app.doc().id;
-        app.tx.send(Msg::Saved { doc, request: 0, label: "test".into(), path: None, revision }).unwrap();
+        app.tx.send(Msg::Saved { doc, request: 0, label: "test".into(), path: None, revision, pending: false }).unwrap();
         app.pump(&ctx);
         app.form_instant("lock:reach", "true");
         assert!(app.apply_panel());
@@ -3819,7 +3823,7 @@ mod tests {
         app.open_command("lock");
         let doc = app.doc().id;
         let revision = app.doc().history.revision().to_owned();
-        let saved = |request| Msg::Saved { doc, request, label: "test".into(), path: None, revision: revision.clone() };
+        let saved = |request| Msg::Saved { doc, request, label: "test".into(), path: None, revision: revision.clone(), pending: false };
         app.close_after_save = Some((doc, 1));
         app.tx.send(saved(2)).unwrap();
         app.pump(&ctx);

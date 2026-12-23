@@ -833,7 +833,8 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
         app.reset_draft();
         return false;
     }
-    let draft = Draft { app, cmd: "special", form: &form, draft: &p.draft, sel: &p.sel, edits: Vec::new() };
+    let draft =
+        Draft { app, cmd: "special", form: &form, draft: &p.draft, sel: &p.sel, edits: Vec::new(), error_field: Default::default() };
     match special_result(&draft) {
         Ok(Some((next, summary, dropped, headset_dropped))) => {
             app.commit_special(next, &summary, dropped, headset_dropped);

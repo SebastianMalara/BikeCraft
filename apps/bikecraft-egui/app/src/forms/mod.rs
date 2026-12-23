@@ -670,6 +670,8 @@ pub struct Draft<'a> {
     pub sel: &'a BTreeMap<String, String>,
     /// The changed fields with their parsed values (never empty).
     pub edits: Vec<(&'a Field, Value)>,
+    /// The field rejected by a shared reader during panel-specific validation.
+    error_field: std::cell::Cell<Option<usize>>,
 }
 
 impl Draft<'_> {
@@ -786,14 +788,14 @@ pub(crate) fn apply_with_focus(
     if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() && !shis_reapply {
         return Ok(None);
     }
-    let d = Draft { app, cmd, form, draft, sel, edits };
+    let d = Draft { app, cmd, form, draft, sel, edits, error_field: Default::default() };
     Ok((p.apply)(&d)
         .map_err(|message| {
-            let field = match cmd {
+            let field = d.error_field.get().or_else(|| match cmd {
                 "sleeves" => tubi::sleeve_error_field(&d, &message),
                 "headset" => diagram::cockpit_headset_error_field(&d, &message),
                 _ => None,
-            };
+            });
             (field, message)
         })?
         .map(|next| {

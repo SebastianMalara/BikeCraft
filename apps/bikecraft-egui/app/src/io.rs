@@ -90,6 +90,7 @@ pub enum Msg {
         label: String,
         path: Option<PathBuf>,
         revision: String,
+        pending: bool,
         #[cfg(target_family = "wasm")]
         bytes: Vec<u8>,
     },
@@ -171,7 +172,7 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current:
 pub fn pick_save(
     tx: Sender<Msg>,
     ctx: egui::Context,
-    (doc, request): (u64, u64),
+    (doc, request, pending): (u64, u64, bool),
     current: Option<PathBuf>,
     name: String,
     bytes: Vec<u8>,
@@ -190,7 +191,9 @@ pub fn pick_save(
     spawn(async move {
         let msg = match dialog.save_file().await {
             Some(handle) => match handle.write(&bytes).await {
-                Ok(()) => Msg::Saved { doc, request, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision },
+                Ok(()) => {
+                    Msg::Saved { doc, request, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision, pending }
+                }
                 Err(e) => Msg::SaveFailed { doc, request, error: e.to_string() },
             },
             None => Msg::SaveCancelled { doc, request },
@@ -212,14 +215,14 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current
 pub fn pick_save(
     tx: Sender<Msg>,
     ctx: egui::Context,
-    (doc, request): (u64, u64),
+    (doc, request, pending): (u64, u64, bool),
     _current: Option<PathBuf>,
     name: String,
     bytes: Vec<u8>,
     revision: String,
 ) {
     let msg = match web::download(&bytes, &name) {
-        Ok(()) => Msg::Saved { doc, request, label: name, path: None, revision, bytes },
+        Ok(()) => Msg::Saved { doc, request, label: name, path: None, revision, pending, bytes },
         Err(error) => Msg::SaveFailed { doc, request, error },
     };
     let _ = tx.send(msg);

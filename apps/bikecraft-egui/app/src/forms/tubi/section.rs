@@ -290,7 +290,7 @@ fn sorted_positions<'a>(c: &Ctx, p: &'a Profile, d: &Draft) -> (Vec<(f64, &'a St
 pub(crate) fn profile_state(app: &BikeCraftApp, form: &Form, draft: &[String]) -> Option<ProfileViewState> {
     let c = super::super::ciclista::context(app);
     let p = profile_model(&c);
-    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![], error_field: Default::default() };
     let (positions, selected, ..) = sorted_positions(&c, &p, &d);
     let (_, row) = positions.get(selected)?;
     let station_key = row.key.clone();
@@ -306,7 +306,7 @@ pub(crate) fn profile_state(app: &BikeCraftApp, form: &Form, draft: &[String]) -
 pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[String]) -> Form {
     let c = super::super::ciclista::context(app);
     let p = profile_model(&c);
-    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![], error_field: Default::default() };
     let (positions, selected, stock, trim, length) = sorted_positions(&c, &p, &d);
     let Some((_, row)) = positions.get(selected) else { return form.clone() };
     let key = &row.key;
