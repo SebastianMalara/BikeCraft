@@ -6,11 +6,11 @@
 use bikecraft_ui_kit::history_bar;
 use bikecraft_ui_kit::panels::{self, Edge, Request};
 use bikecraft_ui_kit::ribbon::{self, Ribbon};
-use bikecraft_ui_kit::theme::{self, size, Tokens};
+use bikecraft_ui_kit::theme::{self, Tokens, size};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use crate::app::{mac, BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP};
+use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP, mac};
 use crate::commands::{self, WORKSPACES};
 use crate::engine::{Drawing, Engine, Node};
 use crate::raster;
@@ -1106,16 +1106,12 @@ fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<eg
 }
 
 fn handle_size(ui: &Ui) -> f32 {
-    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) {
-        44.0
-    } else {
-        24.0
-    }
+    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) { 44.0 } else { 24.0 }
 }
 
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
     let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
-    if !plan_bend && crate::workspace::plan_door::stay_pending(app) {
+    if !plan_bend && app.panel_pending() {
         let message = app.lang().t("plan.pending").to_string();
         if let Some(panel) = app.panel_mut() {
             panel.error = Some(message);

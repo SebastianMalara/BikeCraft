@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::app::BikeCraftApp;
 use crate::engine::{self, Engine};
@@ -234,8 +234,8 @@ pub struct Form {
     /// Open as a window (studies, wizards, labs; UI plan §3.4) instead of the
     /// parameter panel. Rendered in the panel until the window host lands (U3 P5).
     pub window: bool,
-    /// Nothing in the panel can be edited (results, checks): its footer has a
-    /// single Close button instead of Done, Apply and Cancel.
+    /// There are no edits to apply (results, checks or immediate view controls).
+    /// The footer has a single Close button.
     pub read_only: bool,
     /// Used at the bench, with gloves or on a tablet: its buttons are
     /// [`bikecraft_ui_kit::theme::size::BENCH_HEIGHT`] tall.
@@ -395,6 +395,42 @@ pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
 /// field only changed the view, or the button opened something else).
 pub type Outcome = Result<Option<Value>, String>;
 
+/// How a panel confirms edits. Read-only states may still offer named tool actions.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Confirmation {
+    Draft,
+    Tool,
+    Custom,
+}
+
+pub fn confirmation(cmd: &str) -> Option<Confirmation> {
+    use Confirmation::{Custom, Draft, Tool};
+    Some(match cmd {
+        "dimension" | "size_run" | "kinematics" | "drive_wizard" => Custom,
+        "references" | "import_geometry" | "gear_table" | "drive_compat" | "show_rider" | "steering" | "lean" | "fork_travel" | "uci"
+        | "project_checks" | "connections" | "beam" | "standard_dims" | "reset_dims" | "drawing_settings" | "visible_parts"
+        | "multi_sheet" | "view_side" | "view_chainstay" | "view_seatstay" | "view_cockpit" | "separate_window" | "vs_revision"
+        | "vs_photo" | "deltas" | "miters" | "miter_templates" | "export_miter_pack" | "cnc" | "frame_bag" | "export_svg"
+        | "export_dxf" | "export_png" | "export_pdf" | "export_csv" | "export_components" | "export_bom" | "orbit" | "measure3d"
+        | "generate_step" | "open_solidcraft" | "open_freecad" | "export_step" | "export_bodies" | "export_mesh" | "export_reports" => Tool,
+        "primary" | "rear" | "topology" | "special" | "sources" | "add_tube" | "lock" | "solve_modes" | "features" | "vents"
+        | "tube_catalog" | "profile" | "sections" | "sleeves" | "material" | "seatstays" | "chainstays" | "rear_triangle" | "routing"
+        | "joints" | "fork" | "headset" | "stem" | "handlebar" | "saddle" | "seatpost" | "wheels" | "brakes" | "bottles" | "fenders"
+        | "pump" | "rack" | "bags" | "from_catalog" | "chainrings" | "cranks" | "chain" | "chainline" | "derailleurs" | "pedals"
+        | "drive_lab" | "rider_profile" | "posture" | "shoes" | "assisted_fit" | "mass" | "tolerances" | "inspection" | "long_john"
+        | "longtail" | "tandem" | "power_unit" | "add_dim" | "add_note" | "paper" | "title_block" | "tube_stock" | "cut_list"
+        | "section" | "colours" | "decals" => Draft,
+        _ => return None,
+    })
+}
+
+#[test]
+fn registered_panels_declare_confirmation() {
+    for cmd in commands().into_iter().chain(["primary", "dimension", "size_run", "kinematics"]) {
+        assert!(confirmation(cmd).is_some(), "{cmd}");
+    }
+}
+
 /// One command's panel.
 pub struct Panel {
     pub cmd: &'static str,
@@ -505,11 +541,32 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
     let Some(p) = panel(cmd) else { return Form::default() };
     let mut form = (p.build)(&c);
-    if form.window && !form.read_only && !window_has_apply_target(&form) {
+    if form.window
+        && !form.read_only
+        && !window_has_apply_target(&form)
+        && !(cmd == "vents" && form.fields.iter().any(|f| f.key.starts_with("seal:")))
+    {
         form.read_only = true;
     }
     if let Some(preview) = esporta::preview_field(app, cmd, sel) {
         form.fields.insert(0, preview);
+    }
+    if form.fields.iter().any(|f| {
+        f.enabled
+            && matches!(
+                f.key.as_str(),
+                "mount_front"
+                    | "mount_seat"
+                    | "catalog_apply"
+                    | "catalog_restore"
+                    | "mine.apply"
+                    | "drivetrain_grid"
+                    | "make_active"
+                    | "estimates"
+                    | "save_rider"
+            )
+    }) {
+        form.notes.push(c.t("panel.immediate").to_owned());
     }
     let mut form = form.letter();
     // Locking the frame freezes its geometry; the reference, the lock itself and
@@ -556,11 +613,9 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
     changed_with_focus(app, form, draft).map_err(|(_, message)| message)
 }
 
-fn changed_with_focus<'a>(
-    app: &BikeCraftApp,
-    form: &'a Form,
-    draft: &'a [String],
-) -> Result<Vec<(&'a Field, Value)>, (Option<usize>, String)> {
+type FormError = (Option<usize>, String);
+
+fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Result<Vec<(&'a Field, Value)>, FormError> {
     let lang = app.lang();
     let units = app.settings.units;
     let mut out = Vec::new();
@@ -587,11 +642,7 @@ fn changed_with_focus<'a>(
                         if !inside {
                             let u = unit_text(units, *unit);
                             let read = |v| {
-                                if f.key == "slider_position_mm" {
-                                    lang.number(units.show(v), 6)
-                                } else {
-                                    format(lang, units, *unit, v)
-                                }
+                                if f.key == "slider_position_mm" { lang.number(units.show(v), 6) } else { format(lang, units, *unit, v) }
                             };
                             let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };

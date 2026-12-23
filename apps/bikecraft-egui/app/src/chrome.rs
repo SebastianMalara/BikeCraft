@@ -6,9 +6,9 @@ use bikecraft_ui_kit::app_bar::{self, DocTab, TabAction};
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::toast::{self, Lead};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, Align2, CornerRadius, Frame, Id, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use egui::{Align2, CornerRadius, Frame, Id, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use crate::app::{mac, now_ms, BikeCraftApp, Prompt, Screen, ToastKind};
+use crate::app::{BikeCraftApp, Prompt, Screen, ToastKind, mac, now_ms};
 use crate::commands::{self, Hit, WORKSPACES};
 use crate::i18n::Lang;
 use crate::io::Action;
@@ -597,7 +597,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     // While a change waits for the library's lock, the panel says so and the
     // destination waits with it: no question yet.
-    if app.pending_cmd.is_some() && !crate::forms::componenti::deferred::parked(app) {
+    if app.pending_cmd.is_some() && !app.pending_repair && !crate::forms::componenti::deferred::parked(app) {
         let mut answer = None;
         egui::Modal::new(Id::NULL.with("pending")).show(&ctx, |ui| {
             ui.set_width(360.0);
@@ -642,8 +642,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                         lang.t("save_ellipsis")
                     };
                     if widgets::button(ui, save_label, widgets::Kind::Primary, true).clicked() {
-                        app.close_after_save = Some(id);
-                        app.save_doc(i, &ctx, false);
+                        app.save_and_close(i, &ctx);
                         done = true;
                     }
                     if widgets::button(ui, lang.t("dont_save"), widgets::Kind::Secondary, true).clicked() {
@@ -660,7 +659,8 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             }
         }
         Some(Prompt::Quit) => {
-            let dirty: Vec<String> = app.docs.iter().filter(|d| d.dirty()).map(|d| d.name(lang)).collect();
+            let dirty: Vec<String> =
+                app.docs.iter().enumerate().filter(|(i, _)| app.doc_needs_save_or_discard(*i)).map(|(_, d)| d.name(lang)).collect();
             if dirty.is_empty() {
                 app.quit_now(&ctx);
                 return;
@@ -917,11 +917,7 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut order: Vec<usize> = (0..items.len()).rev().collect();
     order.sort_by_key(|&i| {
         let urgent = items[i].lead == Lead::Error || items[i].action.is_some();
-        if urgent {
-            0u8
-        } else {
-            1u8
-        }
+        if urgent { 0u8 } else { 1u8 }
     });
 
     let modal_active = ui.ctx().memory(|m| m.top_modal_layer().is_some());

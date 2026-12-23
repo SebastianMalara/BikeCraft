@@ -1,4 +1,36 @@
 {
+  "panel.immediate": {
+    "it": "Questi comandi modificano subito il progetto. Per tornare indietro, usa la cronologia.",
+    "en": "These controls change the project immediately. Use Undo to reverse them.",
+    "de": "Diese Bedienelemente ändern das Projekt sofort. Zum Rückgängigmachen den Verlauf verwenden.",
+    "es": "Estos controles cambian el proyecto de inmediato. Usa Deshacer para revertirlos.",
+    "fr": "Ces commandes modifient le projet immédiatement. Utilisez l’historique pour revenir en arrière.",
+    "pt": "Estes controlos alteram o projeto imediatamente. Use Desfazer para reverter."
+  },
+  "panel.unapplied": {
+    "it": "Modifiche del pannello non applicate",
+    "en": "Panel changes not applied",
+    "de": "Änderungen im Bedienfeld nicht angewendet",
+    "es": "Cambios del panel sin aplicar",
+    "fr": "Modifications du panneau non appliquées",
+    "pt": "Alterações do painel não aplicadas"
+  },
+  "panel.applyOtherSide": {
+    "it": "Applica e passa all'altro lato",
+    "en": "Apply and switch to the other side",
+    "de": "Anwenden und zur anderen Seite wechseln",
+    "es": "Aplicar y pasar al otro lado",
+    "fr": "Appliquer et passer à l’autre côté",
+    "pt": "Aplicar e mudar para o outro lado"
+  },
+  "panel.stay": {
+    "it": "Resta nel pannello",
+    "en": "Stay in the panel",
+    "de": "Im Bedienfeld bleiben",
+    "es": "Permanecer en el panel",
+    "fr": "Rester dans le panneau",
+    "pt": "Permanecer no painel"
+  },
   "warning_one": {
     "it": "avviso",
     "en": "warning",

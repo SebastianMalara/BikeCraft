@@ -6,9 +6,9 @@ use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::Vec2;
-use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -454,6 +454,8 @@ fn finished_frame_readings_keep_their_revision_and_reach_the_workshop_export() {
     app.open_command("inspection");
     run(&mut app, "remove");
     assert!(app.doc().document["frame"].get("inspection").is_none());
+    assert_eq!(app.doc().history.current(), 2);
+    assert!(app.apply_panel());
     assert_eq!(app.doc().history.current(), 3);
 }
 
@@ -497,7 +499,7 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     assert_eq!(f.diagram, Some("check_mass"));
     assert!(f.fields.iter().all(|field| field.letter.is_none()));
 
-    // Enable -> add calculated load (1000 mm^3 * 1 g/cm^3 / 1000 = 1 g unit mass, qty 2 = 2 g total) -> edit -> Apply again = 1 session step!
+    // Enable and add the calculated load in one confirmation.
     let before_mass = app.doc().document.clone();
     run(&mut app, "enable");
     let f = app.form().unwrap();
@@ -518,15 +520,18 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
         app.doc().drawing.scene["mass_properties"]["loads"].as_array().unwrap().iter().find(|r| r["label"] == "Cube").unwrap();
     assert!((report_load["unit_mass_g"].as_f64().unwrap() - 1.0).abs() < 1e-6, "1000 mm^3 * 1 g/cm^3 / 1000 = 1 g");
     assert!((report_load["known_mass_g"].as_f64().unwrap() - 2.0).abs() < 1e-6, "qty 2 * 1 g = 2 g");
-    // Second Apply in same open session folds into the same single undo step.
+    let first_mass = app.doc().document.clone();
+    // The following quantity change has its own confirmation.
     app.form_select("item", "load:load_1".into());
     set(&mut app, "quantity", "3");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), 2, "Enable + two Applies in one session = 1 undo step");
+    assert_eq!(app.doc().history.steps().len(), 3);
     let after_mass = app.doc().document.clone();
     app.go_to(0);
     assert_eq!(app.doc().document, before_mass);
     app.go_to(1);
+    assert_eq!(app.doc().document, first_mass);
+    app.go_to(2);
     assert_eq!(app.doc().document, after_mass);
 
     // Built-in component omits quantity (letter I) so zero orphaned mark exists.
@@ -534,7 +539,7 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     let comp_letters: String = app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect();
     assert!(!comp_letters.contains('I') && comp_letters == "ABCDEFGHJKLM", "{comp_letters}");
 
-    // Tolerances: 6 letters A..F, edit -> Apply -> Clear on doc with ground_uncertainty:null collapses to net-zero!
+    // Tolerances shows all six letters. Clearing the confirmed tolerances is independently undoable.
     app.close_panel();
     app.open_command("tolerances");
     assert_eq!(app.form().unwrap().diagram, Some("check_tolerances"));
@@ -554,7 +559,9 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().history.steps().len(), steps_before_tol + 1);
     run(&mut app, "remove");
-    assert_eq!(app.doc().history.steps().len(), steps_before_tol, "edit -> Apply -> Clear returning to opening doc collapses net-zero");
+    assert_eq!(app.doc().history.steps().len(), steps_before_tol + 1);
+    assert!(app.apply_panel());
+    assert_eq!(app.doc().history.steps().len(), steps_before_tol + 2);
 
     // Steering on a bare frame (no drivetrain): explains drivetrain dependency and offers direct Configure drivetrain CTA
     // with pending-edit guard; once a drivetrain exists without shoes, offers Configure shoes CTA.
@@ -617,19 +624,23 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     let oct: String = app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect();
     assert_eq!(oct, "ABCDEFGHIJKLMNOPQRST");
 
-    // Collaudo: diagram + letters A..H + two Applies in one session = 1 undo step, reopen = new step!
+    // Each changed inspection Apply records an independently undoable reading.
     app.open_command("inspection");
     assert_eq!(app.form().unwrap().diagram, Some("check_inspection"));
     assert_eq!(app.form().unwrap().fields.iter().filter_map(|field| field.letter).collect::<String>(), "ABCDEFGH");
     let steps_before_insp = app.doc().history.steps().len();
     set(&mut app, "m:reach", "384");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let first = app.doc().document.clone();
     set(&mut app, "m:reach", "384.5");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 1, "two Applies in one Collaudo session = 1 step");
+    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 2);
+    app.go_to(steps_before_insp);
+    assert_eq!(app.doc().document, first);
+    app.go_to(steps_before_insp + 1);
     app.close_panel();
     app.open_command("inspection");
     set(&mut app, "m:stack", "554");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 2, "reopened Collaudo session = distinct step");
+    assert_eq!(app.doc().history.steps().len(), steps_before_insp + 3, "the reopened inspection adds one more confirmation");
 }

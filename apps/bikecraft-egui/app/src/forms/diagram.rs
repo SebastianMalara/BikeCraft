@@ -37,10 +37,10 @@
 
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, CursorIcon, Id, Rect, Sense, Ui};
+use egui::{CursorIcon, Id, Rect, Sense, Ui, pos2, vec2};
 
 use super::componenti::deferred::{self, Status};
-use super::{panel_diagram, Ctx, Draft, Form, HeadsetMode, Outcome};
+use super::{Ctx, Draft, Form, HeadsetMode, Outcome, panel_diagram};
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
@@ -50,11 +50,7 @@ use std::collections::BTreeMap;
 /// Until its module and active-language text are ready, the ordinary B label stays.
 #[inline(never)]
 pub(crate) fn stay_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
-    if deferred::module_here() {
-        crate::workspace::chainstay_plan::new_heading(app, label)
-    } else {
-        None
-    }
+    if deferred::module_here() { crate::workspace::chainstay_plan::new_heading(app, label) } else { None }
 }
 
 /// Result of a deferred check diagram (`forms/panel_diagram/checks.rs`).
@@ -246,11 +242,7 @@ pub(crate) fn cockpit_apply_wheels(d: &Draft<'_>) -> Option<Outcome> {
 /// announces it (MUST 7). None while the deferred module is not linked.
 #[inline(never)]
 pub(crate) fn cockpit_headset_error_field(d: &Draft<'_>, message: &str) -> Option<usize> {
-    if deferred::module_here() {
-        panel_diagram::cockpit::headset_error_field(d, message)
-    } else {
-        None
-    }
+    if deferred::module_here() { panel_diagram::cockpit::headset_error_field(d, message) } else { None }
 }
 
 #[inline(never)]
@@ -280,11 +272,7 @@ pub(crate) fn watch_headset_mode(app: &mut BikeCraftApp) {
 /// module is not linked, when no picker exists to win.
 #[inline(never)]
 pub(crate) fn cockpit_headset_mode(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> HeadsetMode {
-    if deferred::module_here() {
-        panel_diagram::cockpit::headset_mode(app, form, draft, sel)
-    } else {
-        HeadsetMode::None
-    }
+    if deferred::module_here() { panel_diagram::cockpit::headset_mode(app, form, draft, sel) } else { HeadsetMode::None }
 }
 
 #[inline(never)]
@@ -388,11 +376,7 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
 /// Keep the draft-to-drawing formatting with the rest of the deferred artwork.
 #[inline(never)]
 pub(crate) fn drawing_state(app: &BikeCraftApp, id: &str, form: &Form, draft: &[String]) -> String {
-    if deferred::status_for(app.lang()) == Status::Ready {
-        panel_diagram::draft_state(app, id, form, draft)
-    } else {
-        String::new()
-    }
+    if deferred::status_for(app.lang()) == Status::Ready { panel_diagram::draft_state(app, id, form, draft) } else { String::new() }
 }
 
 /// Show the view picker only after the accessory diagrams and their labels are ready.
@@ -602,11 +586,7 @@ fn show_modal(ctx: &egui::Context, id: Id, body: &mut dyn FnMut(&mut Ui)) -> (bo
 /// Study tabs use the same deferred text and module as the drawing.
 #[inline(never)]
 pub(crate) fn study_tabs(ui: &mut Ui, lang: Lang, active: &str, fields: &[super::Field]) -> Option<(&'static str, usize)> {
-    if deferred::status_for(lang) == Status::Ready {
-        panel_diagram::studies::tabs(ui, lang, active, fields)
-    } else {
-        None
-    }
+    if deferred::status_for(lang) == Status::Ready { panel_diagram::studies::tabs(ui, lang, active, fields) } else { None }
 }
 
 #[inline(never)]
@@ -623,20 +603,12 @@ pub(crate) fn study_error(lang: Lang, form: &super::Form, error: &str) -> String
 /// Keep the results row in the form while the drawing module loads. Its formatting uses the regular language table.
 #[inline(never)]
 pub(super) fn study_readings(ctx: &Ctx, study: super::studi::Study, result: &Value) -> Vec<Vec<String>> {
-    if deferred::module_here() {
-        panel_diagram::studies::readings(ctx, study, result)
-    } else {
-        Vec::new()
-    }
+    if deferred::module_here() { panel_diagram::studies::readings(ctx, study, result) } else { Vec::new() }
 }
 
 #[inline(never)]
 pub(crate) fn study_focused_row(ui: &Ui, fields: &[super::Field], opened: u64) -> Option<usize> {
-    if deferred::module_here() {
-        panel_diagram::studies::focused_row(ui, fields, opened)
-    } else {
-        None
-    }
+    if deferred::module_here() { panel_diagram::studies::focused_row(ui, fields, opened) } else { None }
 }
 
 /// Lazy door for the import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list,
@@ -825,7 +797,7 @@ pub(crate) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) -> bool {
 #[inline(never)]
 pub(crate) fn tubes_decorate(app: &BikeCraftApp, mode: &str, f: &mut Form) {
     if deferred::status_for(app.lang()) == Status::Ready {
-        let base = app.has_session_revert().then(|| app.panel().and_then(|p| p.session_revert.as_deref()).map(|r| &r.doc)).flatten();
+        let base = app.staged_panel().then(|| app.doc().history.document());
         panel_diagram::tubes::decorate(app, mode, base, f);
     }
 }
@@ -839,13 +811,7 @@ pub(crate) fn tubes_routing_action(app: &mut BikeCraftApp, key: &str) -> Option<
     let default_mount = (key == "add_bottle_mount").then(|| super::componenti::default_accessory("bottles", "", &app.doc().document));
     let (out, open_bottle) = panel_diagram::tubes::routing_action(app, key, default_mount);
     if let Some(mount_id) = open_bottle {
-        if app.apply_panel() {
-            app.reset_draft();
-            app.open_command("bottles");
-            if !mount_id.is_empty() {
-                app.form_select("mount", mount_id);
-            }
-        }
+        app.open_bottles_from_routing(mount_id);
         return Some(Ok(None));
     }
     out

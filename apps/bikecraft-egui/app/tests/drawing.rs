@@ -203,11 +203,9 @@ fn clicking_the_empty_drawing_keeps_the_open_tubes_highlight() {
     click(&mut h, pts[0] + (pts[1] - pts[0]) * 0.5);
     assert_eq!(app(&mut h).doc().selected.as_deref(), Some("down_tube"));
     let empty = Pos2::new(1330.0, 200.0);
-    assert!(app(&mut h)
-        .probe
-        .parts
-        .iter()
-        .all(|(_, p)| p.windows(2).all(|w| (w[0] - empty).length() > 40.0 && (w[1] - empty).length() > 40.0)));
+    assert!(
+        app(&mut h).probe.parts.iter().all(|(_, p)| p.windows(2).all(|w| (w[0] - empty).length() > 40.0 && (w[1] - empty).length() > 40.0))
+    );
     click(&mut h, empty);
     let a = app(&mut h);
     assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the highlight stays");
@@ -391,6 +389,7 @@ fn locked_component_can_open_its_panel_and_cannot_drag() {
     let a = app(&mut h);
     a.open_command("lock");
     a.form_instant("frame_locked", "true");
+    assert!(a.apply_panel());
     a.close_panel();
     settle(&mut h);
     let (point, _) = component_handle(&mut h, "component/wheel.front/front_bsd");
@@ -497,7 +496,7 @@ fn switching_tabs_during_a_drag_keeps_the_shown_and_saved_document_equal() {
 }
 
 #[test]
-fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
+fn section_handle_stages_one_step_and_invalid_wall_stays_in_draft() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_project();
     let a = app(&mut h);
@@ -514,6 +513,9 @@ fn section_handle_commits_one_step_and_invalid_wall_stays_in_draft() {
     let at = h.get_by_label(&handle).rect().center();
     let before = app(&mut h).form().unwrap().field("s1.width_mm").unwrap().value.clone();
     drag(&mut h, at, at + egui::vec2(-16., 0.));
+    assert_eq!(steps(&mut h).len(), count);
+    assert!(app(&mut h).panel_pending());
+    assert!(app(&mut h).apply_panel());
     assert_eq!(steps(&mut h).len(), count + 1);
     let a = app(&mut h);
     a.open_command("profile");

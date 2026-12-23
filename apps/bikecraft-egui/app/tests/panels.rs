@@ -9,8 +9,8 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_ui_kit::panels;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, Vec2};
-use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
+use egui_kittest::kittest::{By, NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -147,7 +147,7 @@ fn a_workspace_panel_closes_when_its_workspace_is_left() {
     assert!(a.panel().is_none(), "the 3D report panel closed with its workspace");
     assert!(a.probe.layout.is_some_and(|l| l.params.is_none()) && a.probe.window.is_none(), "nothing drawn over the sheet");
 
-    // A Progetto panel with typed values waits hidden and comes back with Progetto.
+    // Leaving Project asks before discarding the active panel's typed values.
     run(&mut h, "primary");
     app(&mut h).panel_mut().unwrap().draft[0] = "401".into();
     assert!(app(&mut h).panel_pending());
@@ -155,11 +155,12 @@ fn a_workspace_panel_closes_when_its_workspace_is_left() {
     settle(&mut h);
     let a = app(&mut h);
     assert!(a.panel().is_some_and(|p| p.cmd == "primary"), "typed values are kept");
-    assert!(a.probe.layout.is_some_and(|l| l.params.is_none()), "but the panel is hidden in Drawing");
-    h.get_by_role_and_label(egui::Role::Tab, "Project").click();
+    assert_eq!(bikecraft_egui::commands::WORKSPACES[a.workspace].id, "progetto");
+    assert!(a.pending_cmd.is_some());
+    a.answer_pending(None);
     settle(&mut h);
     let a = app(&mut h);
-    assert!(a.probe.layout.is_some_and(|l| l.params.is_some()), "back in Project, the panel shows again");
+    assert!(a.probe.layout.is_some_and(|l| l.params.is_some()), "Stay keeps the panel in Project");
     assert_eq!(a.panel().unwrap().draft[0], "401");
 
     // Progetto's 3D view keeps a 3D panel open from its own view bar.
@@ -332,8 +333,10 @@ fn inspectors_wrap_at_their_minimum_width() {
         // Dropout plates (Fit plate, Export DXF and its note) and per-side chainstays.
         run(&mut h, "rear_triangle");
         app(&mut h).form_action("seed");
+        assert!(app(&mut h).apply_panel());
         run(&mut h, "chainstays");
         app(&mut h).form_instant("per_side", "true");
+        assert!(app(&mut h).apply_panel());
         settle(&mut h);
         let (mut rows, mut choices) = (0, 0);
         for cmd in std::iter::once("primary").chain(bikecraft_egui::forms::commands()) {
@@ -1100,7 +1103,7 @@ fn seatstay_plan_edits_share_one_undo_step() {
     let rear = &bikecraft_egui::engine::geometry(&a.doc().document)["rear_triangle"];
     assert_eq!(rear["stays"]["seat_left"]["bends"][0]["radius_mm"], 90.0);
     assert!(rear["stays"]["seat_drive"]["bends"].as_array().unwrap().is_empty());
-    assert_eq!(a.doc().history.current(), before + 2, "side mode and the stay session are independent steps");
+    assert_eq!(a.doc().history.current(), before + 1, "side mode and bend edits are confirmed together");
     a.go_to(before);
     assert_eq!(a.doc().document, initial);
     h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
@@ -1642,8 +1645,7 @@ fn csv_import_review_fits_phone_and_diagrams_both_wheels_separately() {
             "RearTireW": { "field": "rear_tire_width", "unit": "mm" }
         }
     });
-    let custom_csv =
-        "Reach,Stack,HA,HT,SA,ST,CS,Drop,RearOLD,BBWidth,BBBore,SeatBendH,LHS,FrontBSD,FrontTireH,RearBSD,RearTireH,RearTireW\n\
+    let custom_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,RearOLD,BBWidth,BBBore,SeatBendH,LHS,FrontBSD,FrontTireH,RearBSD,RearTireH,RearTireW\n\
 390,590,71,150,73.5,490,430,72,142,68,34,180,12,622,40,584,47,48\n";
     app(&mut h).settings.flags.insert("import_diagram_open".into(), true);
     app(&mut h).review_csv(
@@ -1785,8 +1787,7 @@ fn csv_import_review_fits_phone_and_diagrams_both_wheels_separately() {
             "RTW": { "field": "rear_tire_width", "unit": "mm" }
         }
     });
-    let all_31_csv =
-        "Reach,Stack,HA,HT,SA,ST,CS,Drop,SBH,SBO,SJI,SSD,TJI,DJI,OLD,BBW,BBOD,BBB,HOD,HUOD,HID,SOD,SW,FL,FO,LHS,FBSD,FTH,RBSD,RTH,RTW\n\
+    let all_31_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,SBH,SBO,SJI,SSD,TJI,DJI,OLD,BBW,BBOD,BBB,HOD,HUOD,HID,SOD,SW,FL,FO,LHS,FBSD,FTH,RBSD,RTH,RTW\n\
 390,590,71,150,73.5,490,430,72,180,10,30,40,20,25,142,68,40,34,38,38,34,31.8,0.9,405,45,12,622,40,584,47,48\n";
     app(&mut h).review_csv(
         "all-31.csv".into(),
@@ -1858,11 +1859,7 @@ fn wcag_contrast_ratios_hold_in_light_and_dark_themes() {
     let lum = |c: egui::Color32| {
         let ch = |v: u8| {
             let s = f64::from(v) / 255.0;
-            if s <= 0.04045 {
-                s / 12.92
-            } else {
-                ((s + 0.055) / 1.055).powf(2.4)
-            }
+            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
         };
         0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
     };
@@ -1966,6 +1963,8 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     assert!(!app(&mut h).form().unwrap().read_only, "mass after enable is editable");
     assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).count(), 1);
     assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &cancel).count(), 1);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    settle(&mut h);
 
     // Editable Kind::W window (tolerances): Apply commits in one undo step; Cancel & Esc discard drafts.
     run(&mut h, "tolerances");
@@ -2007,8 +2006,7 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     assert!(app(&mut h).panel().is_none(), "Esc dismisses window");
     assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Esc adds no history step");
 
-    // Collaudo telaio (inspection): two Applies in one open session fold into ONE undo step;
-    // one Undo returns straight to the pre-session empty reading.
+    // Collaudo telaio gives each changed measurement confirmation its own revision.
     run(&mut h, "inspection");
     assert!(!app(&mut h).form().unwrap().read_only, "inspection is editable");
     assert!(app(&mut h).doc().document["frame"].get("inspection").is_none());
@@ -2020,19 +2018,18 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
     settle(&mut h);
     assert_eq!(app(&mut h).doc().history.steps().len(), insp_steps_before + 1, "first Apply pushes one step");
+    let first_inspection = app(&mut h).doc().document.clone();
     let head_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "m:head_angle").expect("m:head_angle");
     app(&mut h).panel_mut().unwrap().draft[head_idx] = "73".into();
     settle(&mut h);
     h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
     settle(&mut h);
-    assert_eq!(
-        app(&mut h).doc().history.steps().len(),
-        insp_steps_before + 1,
-        "second Apply in same Collaudo session folds into one undo step"
-    );
+    assert_eq!(app(&mut h).doc().history.steps().len(), insp_steps_before + 2, "second Apply has its own undo step");
+    app(&mut h).go_to(insp_cur_before + 1);
+    assert_eq!(app(&mut h).doc().document, first_inspection);
     app(&mut h).go_to(insp_cur_before);
     settle(&mut h);
-    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "one Undo returns to pre-session empty Collaudo reading");
+    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "two Undos restore the empty Collaudo reading");
 
     // Le mie parti keeps its own Close footer even when a draft input (e.g., mine.trim) is pending.
     run(&mut h, "from_catalog");

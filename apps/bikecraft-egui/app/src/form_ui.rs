@@ -3,16 +3,16 @@
 //! [`crate::forms`] panel, with the lettered schematic of the real frame.
 
 use bikecraft_ui_kit::panels::{self, ParamsMode};
-use bikecraft_ui_kit::theme::{self, size, Tokens};
+use bikecraft_ui_kit::theme::{self, Tokens, size};
 use bikecraft_ui_kit::widgets;
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands;
 use crate::engine::Engine;
 use crate::forms::diagram::{self, Slot, Spec};
 use crate::forms::tubi::section;
-use crate::forms::{ciclista::assisted, Behaviour, Kind};
+use crate::forms::{Behaviour, Kind, ciclista::assisted};
 use crate::workspace::{card, panel_header, window_moves};
 
 /// An action a window uses as its Apply button when its edits are local to the
@@ -328,6 +328,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
     let footer_status = match cmd_id {
+        _ if app.pending_repair && error.is_none() => Some((lang.t("pending_title"), t.text_dim)),
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
         "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" | "derailleurs" => error.map(|message| (message, t.error)),
@@ -452,17 +453,17 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         stop_button(app, &mut f);
         return;
     }
-let blocked = crate::forms::componenti::cockpit_blocked(app);
+    let blocked = crate::forms::componenti::cockpit_blocked(app);
     // D11: a saved catalogue selection stays eligible only while the catalogue
     // mode wins the draft (D6); a manual edit gates the reapply out.
     let shis_reapply = cmd_id == "headset"
         && app.form().is_some_and(|form| {
             form.field("headset_preset").is_some_and(|field| field.value != "custom")
-                && app.panel().is_some_and(|p| {
-                    diagram::cockpit_headset_mode(app, &form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue
-                })
+                && app
+                    .panel()
+                    .is_some_and(|p| diagram::cockpit_headset_mode(app, &form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
         });
-    let pending = app.panel_pending() || shis_reapply || crate::workspace::plan_door::stay_pending(app);
+    let pending = app.panel_pending() || shis_reapply;
     if cmd_id == "add_tube" {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
         let width = [cancel, done]
@@ -489,23 +490,21 @@ let blocked = crate::forms::componenti::cockpit_blocked(app);
     // While the colour picker waits for its module, the wait modal owns the input:
     // the footer buttons stay visible but must not commit or discard behind it (MUST 03).
     let colour_wait = cmd_id == "colours" && crate::forms::diagram::colour_wait_active(app, f.ctx(), opened);
-    let done = widgets::button(&mut f, lang.t("done"), widgets::Kind::Primary, !blocked && (!special_locked || !pending));
+    let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
+    let done = widgets::button(&mut f, lang.t(done_label), widgets::Kind::Primary, !blocked && (!special_locked || !pending));
     if !colour_wait && done.clicked() {
         app.finish_panel();
         return;
     }
     let apply = widgets::button(&mut f, lang.t("apply"), widgets::Kind::Secondary, pending && !special_locked && !blocked);
     if !colour_wait && apply.clicked() {
-        app.apply_panel();
+        apply_form_panel(app, form.as_ref());
     }
-let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
+    let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
     if !colour_wait && cancel.clicked() {
-        if crate::forms::tubi::plan::family(cmd_id).is_some() {
-            crate::workspace::plan_door::discard_stay_and_close(app);
-        } else {
-            app.close_panel();
-        }
+        app.close_panel();
     }
+    pending_stay(app, &mut f);
 }
 
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &str, form: Option<&crate::forms::Form>) {
@@ -578,10 +577,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
         );
-        if let Some(error) = app.panel().and_then(|p| p.error.as_ref()) {
-            let galley = ui.painter().layout(error.clone(), theme::font(size::FONT_SMALL), t.error, body.width());
+        let error = app.panel().and_then(|p| p.error.as_deref());
+        let status_text = error.map(|text| (text, t.error)).or_else(|| app.pending_repair.then(|| (lang.t("pending_title"), t.text_dim)));
+        if let Some((error, ink)) = status_text {
+            let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
             let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
-            ui.painter().with_clip_rect(status).galley(status.min, galley, t.error);
+            ui.painter().with_clip_rect(status).galley(status.min, galley, ink);
             let response = ui.interact(status, ui.scope_id().with("window-error"), Sense::hover());
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, error));
             response.on_hover_text(error);
@@ -670,26 +671,20 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
-        } else if form.read_only && !app.has_session_revert() {
+        } else if form.read_only && !app.staged_panel() {
             if widgets::button(&mut footer, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
                 app.dismiss_panel();
             }
         } else {
-            let can_apply = form.field(WINDOW_APPLY).is_some()
-                || app.panel_pending()
-                || app.has_session_revert()
-                || crate::workspace::plan_door::stay_pending(app);
+            let can_apply = form.field(WINDOW_APPLY).is_some() || app.panel_pending();
             if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, can_apply).clicked() {
-                apply_form_panel(app, form);
+                apply_form_panel(app, Some(form));
             }
             if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
-                    crate::workspace::plan_door::discard_stay_and_close(app);
-                } else {
-                    app.dismiss_panel();
-                }
+                app.close_panel();
             }
         }
+        pending_stay(app, &mut footer);
         if !forced_sheet && app.panel().is_some() {
             close_box(app, ui);
         }
@@ -752,7 +747,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
     let tr = move |key: &str| lang.t(key);
     let tyre = tyre_radius(&app.doc().document);
     let Some(mut study) = app.panel_mut().and_then(|p| p.study.take()) else { return };
-    let (action, dismiss) = {
+    let (action, dismiss, cancel) = {
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
@@ -780,16 +775,23 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         footer.spacing_mut().item_spacing.x = 6.0;
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
-        (action, close || cancel)
+        pending_stay(app, &mut footer);
+        (action, close, cancel)
     };
     // The panel may have closed or changed meanwhile (a shortcut, a tab switch).
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == crate::app::KINEMATICS && p.study.is_none()) {
         p.study = Some(study);
     }
     if action == crate::kinematics::Footer::Apply {
-        app.apply_kinematics();
+        if app.pending_repair {
+            app.answer_pending(Some(true));
+        } else {
+            app.apply_kinematics();
+        }
     } else if action == crate::kinematics::Footer::Detach {
         app.detach_kinematics();
+    } else if cancel {
+        app.close_panel();
     } else if dismiss {
         app.dismiss_panel();
     }
@@ -817,8 +819,16 @@ fn stop_button(app: &mut BikeCraftApp, ui: &mut Ui) {
     ui.add(egui::Label::new(waiting).truncate());
 }
 
-fn apply_form_panel(app: &mut BikeCraftApp, form: &crate::forms::Form) {
-    if form.window && form.field(WINDOW_APPLY).is_some() {
+fn pending_stay(app: &mut BikeCraftApp, ui: &mut Ui) {
+    if app.pending_repair && widgets::button(ui, app.lang().t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
+        app.answer_pending(None);
+    }
+}
+
+fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
+    if app.pending_repair {
+        app.answer_pending(Some(true));
+    } else if form.is_some_and(|f| f.window && f.field(WINDOW_APPLY).is_some()) {
         app.form_action(WINDOW_APPLY);
     } else {
         app.apply_panel();
@@ -1114,11 +1124,7 @@ struct FormDiagram {
 /// Current value of `key` in `draft` (before Apply) or its committed field value.
 pub(crate) fn draft_value<'a>(form: &'a crate::forms::Form, draft: &'a [String], key: &str) -> Option<&'a str> {
     let i = form.fields.iter().position(|f| f.key == key)?;
-    if draft.len() == form.fields.len() {
-        Some(draft[i].as_str())
-    } else {
-        Some(form.fields[i].value.as_str())
-    }
+    if draft.len() == form.fields.len() { Some(draft[i].as_str()) } else { Some(form.fields[i].value.as_str()) }
 }
 
 /// Waypoint key prefix (`w0`, `nw1`, …) for route waypoint fields (`{wp}.x`, `{wp}.channel`, …).
@@ -1169,11 +1175,7 @@ fn effective_field_letter(form: &crate::forms::Form, draft: &[String], i: usize,
         return Some(letter);
     };
     let is_guide = draft_value(form, draft, &format!("{wp}.type")) == Some("guide");
-    if f.key.ends_with(".channel") {
-        is_guide.then_some(letter)
-    } else {
-        (!is_guide).then_some(letter)
-    }
+    if f.key.ends_with(".channel") { is_guide.then_some(letter) } else { (!is_guide).then_some(letter) }
 }
 
 /// Bend key prefix (`b0`, `nb0`, …) for profile bend fields (`{b}.fraction`, …).
@@ -1685,7 +1687,7 @@ fn form_diagram(
     };
     let tube_ends = (id == "add_tube").then(|| {
         let end = |host, fraction, default_host, default_fraction| {
-            use crate::forms::{parse, telaio::tube_draft_value, Unit};
+            use crate::forms::{Unit, parse, telaio::tube_draft_value};
             let host = tube_draft_value(app, host).unwrap_or(default_host);
             let fraction = tube_draft_value(app, fraction)
                 .and_then(|v| parse(app.settings.units, Unit::Pct, v))
@@ -2482,11 +2484,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if bend_drag {
         return; // The preview fields never become unapplied form edits.
     }
-    if let Some((index, value, commit)) = resize {
+    if let Some((index, value)) = resize {
         draft[index] = value;
-        if commit {
-            events.push(FormEvent::Apply);
-        }
     }
     if sketch.is_some() {
         section::sync_fields(app, form, &mut draft);
@@ -2552,7 +2551,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             // Behind the colour wait modal no form event may commit (post-check MUST 03).
             FormEvent::Apply if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
-            FormEvent::Apply => apply_form_panel(app, form),
+            FormEvent::Apply => apply_form_panel(app, Some(form)),
         }
     }
 }
@@ -2771,11 +2770,7 @@ fn form_table(
                     let start = if stacked_cold {
                         buf.push_str(columns.get(i).map_or("", String::as_str));
                         buf.push_str(":\u{00a0}");
-                        if i == 0 {
-                            buf.len()
-                        } else {
-                            0
-                        }
+                        if i == 0 { buf.len() } else { 0 }
                     } else {
                         0
                     };
@@ -3123,11 +3118,7 @@ fn label_column(ui: &Ui, form: &crate::forms::Form, lettered: bool, base: f32) -
         .map(|f| {
             let w = ui.painter().layout_no_wrap(f.label.clone(), font.clone(), theme::TEXTURE_TINT).size().x;
             // An unlettered row of a lettered form has the letter's room as well.
-            if lettered && f.letter.is_none() {
-                w - 24.0
-            } else {
-                w
-            }
+            if lettered && f.letter.is_none() { w - 24.0 } else { w }
         })
         .fold(0.0, f32::max);
     let badge = if lettered { 24.0 } else { 0.0 };

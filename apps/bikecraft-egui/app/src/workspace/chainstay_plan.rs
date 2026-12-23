@@ -6,8 +6,8 @@ use crate::forms::componenti::deferred::{self, Status};
 use crate::forms::tubi::plan;
 use bikecraft_presentation::stay_plane::{self, Plan};
 use bikecraft_ui_kit::theme;
-use egui::{pos2, vec2, Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui};
-use serde_json::{json, Value};
+use egui::{Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 type CachedPlan = ((u64, u64, bool, bool), Option<Arc<CanvasPlan>>);
@@ -24,18 +24,7 @@ fn ensure_session(app: &mut BikeCraftApp) {
     if app.panel().and_then(|p| p.stay_session.as_ref()).is_some() {
         return;
     }
-    let doc = app.doc();
-    let session = plan::StaySession {
-        baseline_doc: doc.document.clone(),
-        original_history: doc.history.clone(),
-        saved_revision: None,
-        details: Vec::new(),
-        new_bend: None,
-    };
-    let panel = app.panel_mut().expect("stay panel");
-    panel.session = None;
-    panel.session_revert = None;
-    panel.stay_session = Some(Box::new(session));
+    app.panel_mut().unwrap().stay_session = Some(Box::default());
 }
 
 /// Capture the baseline before a canvas drag changes the displayed document.
@@ -151,15 +140,9 @@ fn track_change(app: &mut BikeCraftApp, ctx: &plan::EditContext, kind: plan::Edi
 #[inline(never)]
 fn preview(app: &mut BikeCraftApp, next: Value, detail: String, kind: plan::EditKind, ctx: plan::EditContext) -> bool {
     ensure_session(app);
-    let changed = app.panel().and_then(|p| p.stay_session.as_ref()).is_some_and(|session| session.baseline_doc != next);
-    app.doc_mut().document = next;
-    app.redraw();
-    if !detail.is_empty() {
-        if let Some(session) = app.panel_mut().and_then(|p| p.stay_session.as_mut()) {
-            if session.details.last() != Some(&detail) {
-                session.details.push(detail);
-            }
-        }
+    if let Err(error) = app.stage_panel_document(next, &detail) {
+        app.panel_mut().unwrap().error = Some(error);
+        return false;
     }
     match kind {
         plan::EditKind::Add => track_add(app, &ctx),
@@ -170,7 +153,7 @@ fn preview(app: &mut BikeCraftApp, next: Value, detail: String, kind: plan::Edit
     if kind == plan::EditKind::Add {
         focus_new(app);
     }
-    changed
+    app.staged_panel()
 }
 
 #[inline(never)]
@@ -214,7 +197,7 @@ fn focus_new(app: &mut BikeCraftApp) {
 #[inline(never)]
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> bool {
     let Some(family) = app.panel().and_then(|p| plan::family(p.cmd)) else { return false };
-    if app.panel_pending() {
+    if app.typed_panel_pending() {
         app.panel_mut().unwrap().error = Some(app.lang().t("plan.pending").into());
         return false;
     }
@@ -247,37 +230,6 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> bool {
     }
 }
 
-fn commit_session(app: &mut BikeCraftApp, next: Value, cmd: &str, detail: &str) {
-    ensure_session(app);
-    let mut session = app.panel_mut().and_then(|p| p.stay_session.take()).expect("stay session");
-    if !detail.is_empty() && session.details.last() != Some(&detail.to_string()) {
-        session.details.push(detail.to_string());
-    }
-    let named = session.details.join(" · ");
-    let mut history = session.original_history.clone();
-    let changed = history.commit(next.clone(), cmd, &named);
-    if let Some(revision) = session.saved_revision.clone() {
-        history.set_saved(revision);
-    }
-    if !changed {
-        let doc = app.doc_mut();
-        doc.history = history;
-        doc.document = next;
-        plan::end_session(app);
-        app.redraw();
-        return;
-    }
-    session.baseline_doc = next.clone();
-    session.new_bend = None;
-    {
-        let doc = app.doc_mut();
-        doc.history = history;
-        doc.document = next;
-    }
-    app.panel_mut().unwrap().stay_session = Some(session);
-    app.redraw();
-}
-
 #[inline(never)]
 pub(crate) fn apply(app: &mut BikeCraftApp) -> bool {
     let Some(panel) = app.panel() else { return false };
@@ -287,17 +239,12 @@ pub(crate) fn apply(app: &mut BikeCraftApp) -> bool {
         app.reset_draft();
         return true;
     }
-    let pending = plan::session_pending(app);
     match crate::forms::apply(app, cmd, &form, &draft, &sel) {
         Ok(applied) => {
-            let next = applied.as_ref().map(|applied| applied.0.clone()).unwrap_or_else(|| app.doc().document.clone());
-            let detail = applied.as_ref().map(|applied| applied.1.clone()).unwrap_or_default();
-            if !pending && applied.is_none() {
-                app.reset_draft();
-                return true;
+            if applied.is_some() || app.staged_panel() {
+                app.confirm_preview(applied);
+                plan::end_session(app);
             }
-            commit_session(app, next, cmd, &detail);
-            app.reset_draft();
             true
         }
         Err(error) => {
@@ -443,11 +390,8 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let narrow = free.width() < 480.0;
     // Keep the projection above the view bar / status strip: the covered rects that
     // intrude into the lower half of the canvas (the Fit View control on a phone).
-    let safe_bottom = covered
-        .iter()
-        .filter(|r| r.intersects(free) && r.min.y > free.center().y)
-        .map(|r| r.min.y)
-        .fold(free.bottom(), f32::min);
+    let safe_bottom =
+        covered.iter().filter(|r| r.intersects(free) && r.min.y > free.center().y).map(|r| r.min.y).fold(free.bottom(), f32::min);
     if narrow {
         fit_area.max.y = fit_area.max.y.min(safe_bottom - 4.0);
     }
@@ -506,7 +450,13 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner_y = rect.bottom() + 2.0;
     }
     let mut placed: Vec<Rect> = Vec::new();
-    let mut layout = BadgeLayout { free, active: narrow, floor_y: if narrow { banners_bottom + 2.0 } else { free.top() }, obstacles: covered, placed: &mut placed };
+    let mut layout = BadgeLayout {
+        free,
+        active: narrow,
+        floor_y: if narrow { banners_bottom + 2.0 } else { free.top() },
+        obstacles: covered,
+        placed: &mut placed,
+    };
     for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
         let index = usize::from(gap.ring);
         let Some((text, warn)) = clearance_rows.get(index) else { continue };
@@ -518,7 +468,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
     let bends = config["bends"].as_array().cloned().unwrap_or_default();
     let active = app.plan_bend_dragging();
-    let pending = !active && app.panel_pending();
+    let pending = !active && app.typed_panel_pending();
     let notice = if plan::locked(scene) {
         Some(lang.t("plan.locked").to_owned())
     } else if let Some(code) = config["catalog_tube"]["code"].as_str() {
@@ -639,7 +589,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
                             .data(|d| d.get_temp::<NudgeGroup>(nudge_group_id()))
                             .filter(|group| group.widget == resp.id && group.generation == app.generation && time - group.time <= 0.65);
                         let start = group.map_or(offset, |group| group.start);
-                        let changed = record_bend(app, next, &id, start, group.is_some());
+                        let changed = record_bend(app, next, &id, start);
                         if changed {
                             ui.data_mut(|d| {
                                 d.insert_temp(nudge_group_id(), NudgeGroup { widget: resp.id, generation: app.generation, time, start })
@@ -696,10 +646,10 @@ fn length(lang: crate::i18n::Lang, units: crate::settings::Units, mm: f64) -> St
 
 #[inline(never)]
 pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f64) {
-    record_bend(app, document, id, from, false);
+    record_bend(app, document, id, from);
 }
 
-fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64, _replace: bool) -> bool {
+fn record_bend(app: &mut BikeCraftApp, document: Value, id: &str, from: f64) -> bool {
     let (member, index) = id.trim_start_matches("bend:").split_once(':').expect("stay bend ID");
     let (family, side) = member.split_once("stay_").expect("stay member ID");
     let index: usize = index.parse().expect("bend index");
@@ -787,7 +737,7 @@ fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, sid
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
     let bends = config["bends"].as_array().cloned().unwrap_or_default();
     let active = app.plan_bend_dragging();
-    let pending = !active && app.panel_pending();
+    let pending = !active && app.typed_panel_pending();
     let notice = if plan::locked(scene) {
         Some(lang.t("plan.locked").to_owned())
     } else if let Some(code) = config["catalog_tube"]["code"].as_str() {
@@ -919,9 +869,15 @@ fn warning_banner(app: &BikeCraftApp, painter: &Painter, free: Rect, y: f32, tex
 
 /// Banner text metrics: compact on a narrow canvas so the wrapped stack stays
 /// short enough to leave the projection room above the status strip.
-fn banner_font(free: Rect) -> f32 { if free.width() < 480.0 { 12.0 } else { 13.0 } }
-fn banner_vpad(free: Rect) -> f32 { if free.width() < 480.0 { 6.0 } else { 8.0 } }
-fn banner_wrap(free: Rect) -> f32 { (free.width() - if free.width() < 480.0 { 24.0 } else { 36.0 }).max(1.0) }
+fn banner_font(free: Rect) -> f32 {
+    if free.width() < 480.0 { 12.0 } else { 13.0 }
+}
+fn banner_vpad(free: Rect) -> f32 {
+    if free.width() < 480.0 { 6.0 } else { 8.0 }
+}
+fn banner_wrap(free: Rect) -> f32 {
+    (free.width() - if free.width() < 480.0 { 24.0 } else { 36.0 }).max(1.0)
+}
 
 fn banner(painter: &Painter, free: Rect, y: f32, text: &str, ink: Color32, bg: Color32) -> Rect {
     let vpad = banner_vpad(free);

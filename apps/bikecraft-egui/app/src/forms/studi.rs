@@ -1015,7 +1015,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         if let Some(panel) = app.panel_mut() {
             panel.sel.remove(SOURCE);
         }
-        app.commit_form_session(next, cmd, "");
+        app.commit_step(next, cmd, "");
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
@@ -1031,7 +1031,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if let Some(panel) = app.panel_mut() {
         panel.sel.remove(POWER_PREVIEW);
     }
-    app.commit_form_session(next, "power_unit", "");
+    app.commit_step(next, "power_unit", "");
     let message = study_text(app.lang(), SAVED, "done");
     // The toast is what AccessKit announces, so it names the visible envelope state
     // when the deferred drawing can actually paint it: once per Apply, not per repaint.

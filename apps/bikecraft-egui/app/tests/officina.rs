@@ -12,7 +12,7 @@ use bikecraft_egui::{
     export_job::Export,
     forms::{self, officina, Kind},
     i18n::Lang,
-    io::{Msg, Purpose},
+    io::Msg,
     settings::{Settings, ThemeMode},
     sheet_pdf::{self, job::Job},
 };
@@ -352,7 +352,8 @@ fn state<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
 
 /// The machine profile arrives as the file dialog or the browser sends it.
 fn pick(h: &mut Harness<'static, State>, name: &str, bytes: Vec<u8>) {
-    let msg = Msg::Opened { purpose: Purpose::Panel(officina::CNC_PROFILE), label: name.into(), path: None, bytes };
+    let purpose = state(h).panel_file_purpose(officina::CNC_PROFILE);
+    let msg = Msg::Opened { purpose, label: name.into(), path: None, bytes };
     state(h).tx.send(msg).unwrap();
     settle(h);
 }
@@ -1248,7 +1249,8 @@ fn stock_csv_round_trips_and_rejects_partial_imports() {
     a.store = Box::new(Memory::default());
     assert!(table(a, "inventory.rows").is_empty());
     let send = |h: &mut Harness<'static, State>, bytes| {
-        let msg = Msg::Opened { purpose: Purpose::Panel("inventory.import"), label: name.clone(), path: None, bytes };
+        let purpose = state(h).panel_file_purpose("inventory.import");
+        let msg = Msg::Opened { purpose, label: name.clone(), path: None, bytes };
         state(h).tx.send(msg).unwrap();
         settle(h);
     };

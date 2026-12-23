@@ -12,9 +12,9 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::{Key, Modifiers, Vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -265,7 +265,7 @@ fn a_saved_study_can_be_detached_with_undo() {
 }
 
 #[test]
-fn unapplied_edits_ask_before_the_window_closes() {
+fn cancel_discards_and_escape_asks_before_the_window_closes() {
     let mut h = harness(english(), false);
     app(&mut h).open_command(KINEMATICS);
     settle(&mut h);
@@ -274,13 +274,13 @@ fn unapplied_edits_ask_before_the_window_closes() {
     let revision = app(&mut h).doc().history.revision().to_owned();
     h.get_by_label("Cancel").click();
     settle(&mut h);
-    assert!(study_open(app(&mut h)), "Cancel asks first");
-    assert!(app(&mut h).pending_cmd.is_some());
-    // Cancel in the question keeps the draft.
-    h.get_all_by_label("Cancel").last().unwrap().click();
-    settle(&mut h);
+    assert!(!study_open(app(&mut h)), "Cancel discards directly");
     assert!(app(&mut h).pending_cmd.is_none());
-    assert!(app(&mut h).panel_pending(), "the draft is kept");
+    assert_eq!(app(&mut h).doc().history.revision(), revision);
+    app(&mut h).open_command(KINEMATICS);
+    settle(&mut h);
+    h.get_by_label("Driver sweep angle").set_value_accesskit(-21.0);
+    settle(&mut h);
     // Esc inside the card asks too; Discard closes without an edit.
     h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
     settle(&mut h);

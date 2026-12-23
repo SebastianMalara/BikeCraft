@@ -156,7 +156,9 @@ pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 fn park(app: &mut BikeCraftApp, key: &str, outcome: Outcome) -> Outcome {
     match outcome {
         Err(e) if e == my_parts::WAIT => {
+            let revision = app.doc().history.revision().to_owned();
             if let Some(p) = app.panel_mut() {
+                p.sel.insert(PENDING_REVISION.into(), revision);
                 p.sel.insert(PENDING.into(), key.into());
                 let typed = serde_json::to_string(&p.draft).unwrap_or_default();
                 p.sel.insert(TYPED.into(), typed);
@@ -250,6 +252,7 @@ pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
     if app.panel().is_some_and(|p| p.cmd == "from_catalog") {
         app.form_select("view", "mine".into());
     }
+    let revision = app.doc().history.revision().to_owned();
     let Some(p) = app.panel_mut().filter(|p| p.cmd == "from_catalog") else {
         // The panel asks about its typed values first: they stay, and Apply
         // or Discard goes on with Add your own.
@@ -270,6 +273,7 @@ pub fn add_own(app: &mut BikeCraftApp, slot: &str) -> Outcome {
     // Until My parts is here the start waits in the panel; [`frame`] runs it.
     if !here {
         p.sel.insert(PENDING.into(), "mine.start".into());
+        p.sel.insert(PENDING_REVISION.into(), revision);
     }
     let result = if here { my_parts::action(app, "mine.start") } else { Ok(None) };
     app.reset_draft();
@@ -319,6 +323,7 @@ pub fn unsaved(p: &ParamPanel) -> bool {
 /// waiting for the library's lock; and the typed values it runs with.
 const PENDING: &str = "parts.pending";
 const TYPED: &str = "parts.typed";
+const PENDING_REVISION: &str = "parts.pendingRevision";
 
 /// Once per frame: keeps the context to redraw with when a load finishes,
 /// then presses the button that waited for it or for the library's lock,
@@ -328,6 +333,13 @@ pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     #[cfg(target_family = "wasm")]
     web::keep(ctx);
     let Some((cmd, key)) = app.panel().and_then(|p| Some((p.cmd, p.sel.get(PENDING)?.clone()))) else { return };
+    if app.panel().and_then(|p| p.sel.get(PENDING_REVISION)).is_some_and(|revision| revision != app.doc().history.revision()) {
+        let panel = app.panel_mut().unwrap();
+        for key in [PENDING, TYPED, PENDING_REVISION] {
+            panel.sel.remove(key);
+        }
+        return;
+    }
     // A lock is granted between frames: look again soon.
     ctx.request_repaint_after(std::time::Duration::from_millis(50));
     // A drag rebuilds the document from its start on every move: the change
@@ -337,6 +349,7 @@ pub fn frame(app: &mut BikeCraftApp, ctx: &egui::Context) {
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove(PENDING);
+        p.sel.remove(PENDING_REVISION);
         if let Some(typed) = p.sel.remove(TYPED).and_then(|t| serde_json::from_str(&t).ok()) {
             p.draft = typed;
         }

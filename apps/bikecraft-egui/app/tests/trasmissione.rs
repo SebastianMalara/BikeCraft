@@ -6,9 +6,9 @@ use bikecraft_egui::forms::trasmissione::configurator::DriveConfig;
 use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::{Value, json};
 
 const GRAVEL: &str = include_str!("../../../../examples/gravel-drivetrain.json");
 type State = Option<BikeCraftApp>;
@@ -233,10 +233,16 @@ fn grid_keyboard_move_and_remove_keep_focus_and_announce() {
     let a = app(&mut h);
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    settle_grid(&mut h);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 20);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     settle_grid(&mut h);
     assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 19);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    settle_grid(&mut h);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 20);
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
     settle_grid(&mut h);
     assert_eq!(app(&mut h).doc().document["drivetrain"]["cassette"][4]["teeth"], 21);
@@ -271,18 +277,21 @@ fn grid_add_uses_nearest_free_tooth_and_presets_stay_editable() {
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["chainrings"][0]["teeth"], 50);
     assert_eq!(a.doc().document["drivetrain"]["chainrings"][1]["teeth"], 34);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 3);
+    let before_active = a.doc().document.clone();
     let label = lang.f("driveGrid.ring.chip", &[("count", "34")]);
     h.get_by_label(&label).click();
     settle_grid(&mut h);
     let a = app(&mut h);
     assert_no_error(a);
     assert_eq!(a.doc().document["drivetrain"]["selected_chainring"], 1);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 4);
     let after = a.doc().document.clone();
+    a.go_to(2);
+    assert_eq!(a.doc().document, before_active);
     a.go_to(0);
     assert_eq!(a.doc().document, before);
-    a.go_to(1);
+    a.go_to(3);
     assert_eq!(a.doc().document, after);
 }
 
@@ -505,7 +514,7 @@ fn lab_reproduces_the_core_on_every_openable_example() {
 /// tables: the target as is, take-up and release moved by the offset.
 #[test]
 fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
-    use bikecraft_egui::io::{Msg, Purpose};
+    use bikecraft_egui::io::Msg;
     let mut h = harness();
     let a = app(&mut h);
     let report = studio(a, "drivetrain.lab.analyze", json!({"document":a.doc().document}));
@@ -520,7 +529,8 @@ fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
     study["overrides"]["note"] = json!("Imported");
     let before = (a.doc().document.clone(), a.doc().history.steps().len());
     let bytes = serde_json::to_vec(&json!({"study": study})).unwrap();
-    a.tx.send(Msg::Opened { purpose: Purpose::Panel("import_file"), label: "lab.json".into(), path: None, bytes }).unwrap();
+    let purpose = a.panel_file_purpose("import_file");
+    a.tx.send(Msg::Opened { purpose, label: "lab.json".into(), path: None, bytes }).unwrap();
     for _ in 0..4 {
         h.step();
     }
@@ -530,7 +540,8 @@ fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
     assert_eq!(held["overrides"]["note"], "Imported");
     assert_eq!((a.doc().document.clone(), a.doc().history.steps().len()), before);
     let bad = b"{\"format\":\"other\"}".to_vec();
-    a.tx.send(Msg::Opened { purpose: Purpose::Panel("import_file"), label: "x.json".into(), path: None, bytes: bad }).unwrap();
+    let purpose = a.panel_file_purpose("import_file");
+    a.tx.send(Msg::Opened { purpose, label: "x.json".into(), path: None, bytes: bad }).unwrap();
     for _ in 0..4 {
         h.step();
     }
@@ -1278,7 +1289,7 @@ fn drivetrain_diagram_letters_and_unmounted_gate_follow_the_form() {
 }
 
 #[test]
-fn repeated_crank_applies_undo_to_the_panel_opening() {
+fn repeated_crank_applies_each_have_an_undo_step() {
     let mut h = harness();
     let a = app(&mut h);
     a.open_command("cranks");
@@ -1286,13 +1297,16 @@ fn repeated_crank_applies_undo_to_the_panel_opening() {
     let steps = a.doc().history.steps().len();
     set(a, "crank_length_mm", "166");
     assert!(a.apply_panel());
+    let first = a.doc().document.clone();
     set(a, "cadence_rpm", "92");
     assert!(a.apply_panel());
-    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    assert_eq!(a.doc().history.steps().len(), steps + 2);
     let after = a.doc().document.clone();
     a.go_to(steps - 1);
     assert_eq!(a.doc().document, before);
     a.go_to(steps);
+    assert_eq!(a.doc().document, first);
+    a.go_to(steps + 1);
     assert_eq!(a.doc().document, after);
 }
 
@@ -1374,7 +1388,7 @@ fn derailleurs_front_clamp_keeps_stable_letters_and_explicit_states() {
 }
 
 #[test]
-fn derailleurs_builder_flow_pending_guard_and_single_session_undo() {
+fn derailleurs_builder_flow_pending_guard_and_undo_each_apply() {
     let mut h = harness();
     let a = app(&mut h);
     let lang = a.lang();
@@ -1416,15 +1430,16 @@ fn derailleurs_builder_flow_pending_guard_and_single_session_undo() {
     let height_idx = a.form().unwrap().fields.iter().position(|f| f.key == "mount_height_mm").unwrap();
     assert_eq!(a.panel().unwrap().draft[height_idx], "112", "pending draft preserved");
 
-    // Apply front, then switch to rear and apply rear: one undo step for the whole open session.
+    // Confirm the front and rear adjustments as separate revisions.
     assert!(a.apply_panel());
     assert_eq!(a.doc().history.steps().len(), steps_before + 1);
+    let front = a.doc().document.clone();
     a.form_select("side", "rear_derailleur".into());
     assert_eq!(a.panel().unwrap().sel.get("side").map(String::as_str), Some("rear_derailleur"));
     set(a, "family", "study");
     set(a, "pitch_gap_mm", "10");
     assert!(a.apply_panel());
-    assert_eq!(a.doc().history.steps().len(), steps_before + 1, "front+rear in one session collapse to 1 step");
+    assert_eq!(a.doc().history.steps().len(), steps_before + 2);
     let after_session = a.doc().document.clone();
     assert_eq!(after_session["drivetrain"]["front_derailleur"]["mount_height_mm"], 112.0);
     assert_eq!(after_session["drivetrain"]["rear_derailleur"]["pitch_gap_mm"], 10.0);
@@ -1432,20 +1447,22 @@ fn derailleurs_builder_flow_pending_guard_and_single_session_undo() {
     // Unapplied edit + cancel adds no history step and leaves saved document untouched.
     set(a, "cage_length_mm", "85");
     a.close_panel();
-    assert_eq!(a.doc().history.steps().len(), steps_before + 1);
+    assert_eq!(a.doc().history.steps().len(), steps_before + 2);
     assert_eq!(a.doc().document, after_session);
 
     // Undo restores both sides; Redo restores both sides.
     a.go_to(steps_before - 1);
     assert_eq!(a.doc().document, before_session);
     a.go_to(steps_before);
+    assert_eq!(a.doc().document, front);
+    a.go_to(steps_before + 1);
     assert_eq!(a.doc().document, after_session);
 
     // Reopening starts a fresh session (+1 new undo step).
     a.open_command("derailleurs");
     set(a, "mount_height_mm", "118");
     assert!(a.apply_panel());
-    assert_eq!(a.doc().history.steps().len(), steps_before + 2, "reopened session creates a fresh step");
+    assert_eq!(a.doc().history.steps().len(), steps_before + 3, "the reopened panel adds another confirmation");
 }
 
 #[test]

@@ -204,9 +204,11 @@ fn chosen(app: &mut BikeCraftApp, bytes: &[u8]) {
     let (tx, rx) = std::sync::mpsc::channel();
     let host = std::mem::replace(&mut app.tx, tx);
     app.form_action(IMPORT);
-    assert!(matches!(rx.try_recv(), Ok(Msg::Action(bikecraft_egui::io::Action::PickPanelFile(IMPORT)))));
+    let Ok(Msg::Action(bikecraft_egui::io::Action::PickPanelFile(IMPORT, id))) = rx.try_recv() else {
+        panic!("logo file picker did not start");
+    };
     app.tx = host;
-    app.tx.send(Msg::Opened { purpose: Purpose::Panel(IMPORT), label: "logo.json".into(), path: None, bytes: bytes.to_vec() }).unwrap();
+    app.tx.send(Msg::Opened { purpose: Purpose::Panel(IMPORT, id), label: "logo.json".into(), path: None, bytes: bytes.to_vec() }).unwrap();
 }
 
 #[test]

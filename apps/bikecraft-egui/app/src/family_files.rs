@@ -12,7 +12,7 @@ use bikecraft_core::{
     size_run::{activate, active, single},
 };
 use bikecraft_sheet_pdf::{batch, family, job::Job, table::Table};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn prefix(doc: &Value) -> Option<String> {
     let member = active(doc)?;
@@ -56,15 +56,10 @@ fn check_label(lang: crate::i18n::Lang, code: &str) -> &'static str {
         name => name,
     };
     let key = format!("run.{name}");
-    if lang.has(&key) {
-        lang.t(&key)
-    } else {
-        lang.t("run.review")
-    }
+    if lang.has(&key) { lang.t(&key) } else { lang.t("run.review") }
 }
 
-fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> (Table, String) {
-    let doc = &app.doc().document;
+fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (Table, String) {
     let lang = app.lang();
     let mut columns = [
         lang.t("run.size"),
@@ -138,18 +133,14 @@ fn family_table(app: &BikeCraftApp, selection: Option<&[i64]>) -> (Table, String
 }
 
 fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
-    let (table, csv) = family_table(app, None);
-    if pdf {
-        Ok(Export::encode("family.pdf", Job::Table { table }))
-    } else {
-        Ok(Export::ready("family.csv", csv))
-    }
+    let (table, csv) = family_table(app, app.doc().history.document(), None);
+    if pdf { Ok(Export::encode("family.pdf", Job::Table { table })) } else { Ok(Export::ready("family.csv", csv)) }
 }
 
-fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
+fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
     let lang = app.lang();
     let doc = app.doc();
-    let mut d = activate(&doc.document, id).map_err(|e| e.message)?;
+    let mut d = activate(document, id).map_err(|e| e.message)?;
     let size = active(&d).unwrap()["label"].as_str().unwrap().to_string();
     let hash = revision(&single(&d));
     let label = prefix(&d).ok_or_else(|| lang.t("run.failed").to_owned())?;
@@ -219,11 +210,7 @@ fn member_files(app: &BikeCraftApp, options: &sheet::Options, id: i64) -> Result
                     .filter_map(|c| c["joint"].as_str())
                     .map(|id| {
                         let key = format!("shop.jointLabels.{id}");
-                        if lang.has(&key) {
-                            lang.t(&key)
-                        } else {
-                            id
-                        }
+                        if lang.has(&key) { lang.t(&key) } else { id }
                     })
                     .collect::<Vec<_>>()
                     .join(" / ");
@@ -300,15 +287,17 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let lang = app.lang();
     options.title.clear();
     options.subtitle = lang.t("run.review").into();
-    let ids = &app.doc().sheet.selected_sizes;
-    let members = ids.iter().map(|&id| family::Member { id, files: member_files(app, &options, id) }).collect();
+    let doc = app.doc();
+    let document = doc.history.document();
+    let ids = &doc.sheet.selected_sizes;
+    let members = ids.iter().map(|&id| family::Member { id, files: member_files(app, document, &options, id) }).collect();
     let paper = match options.paper.as_str() {
         "a3" | "letter" => options.paper,
         _ => "a4".into(),
     };
-    let (table, csv) = family_table(app, Some(ids));
+    let (table, csv) = family_table(app, document, Some(ids));
     let package = family::Package {
-        document: app.doc().document.clone(),
+        document: document.clone(),
         members,
         lang: lang.code().into(),
         seam: format!("0° {}", lang.t("shop.labelSeam")),
@@ -327,7 +316,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
     ui.collapsing(lang.t("run.files"), |ui| {
         let mut file = None;
         if ui.button(lang.t("run.copy")).clicked() {
-            let d = &app.doc().document;
+            let d = app.doc().history.document();
             file = Some(Ok(Export::ready(format!("{}.json", prefix(d).unwrap()), bikecraft_host::project::save(&single(d)))));
         }
         ui.horizontal_wrapped(|ui| {
@@ -339,7 +328,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
             }
         });
         let doc = app.doc_mut();
-        let members = frame(&doc.document)["size_family"]["members"].as_array().unwrap();
+        let members = frame(doc.history.document())["size_family"]["members"].as_array().unwrap();
         let ids = &mut doc.sheet.selected_sizes;
         ids.retain(|id| members.iter().any(|m| m["id"] == *id));
         ui.horizontal_wrapped(|ui| {
@@ -412,6 +401,32 @@ mod tests {
     }
 
     #[test]
+    fn archive_uses_the_committed_active_size_during_a_preview() {
+        let mut app = bench_frame();
+        let preview =
+            bikecraft_core::size_run::run(&json!({"action":"preview","document":app.doc().document}), app.engine.resources()).unwrap();
+        let mut result = bikecraft_core::size_run::run(
+            &json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}),
+            app.engine.resources(),
+        )
+        .unwrap();
+        app.commit(result["document"].take(), "size_run", "");
+        let baseline = app.doc().document.clone();
+        let id = active(&baseline).unwrap()["id"].as_i64().unwrap();
+        let hash = revision(&single(&baseline));
+        app.doc_mut().sheet.selected_sizes = vec![id];
+        app.open_command("lock");
+        let (next, detail) = crate::forms::instant(&mut app, "lock", "frame_locked", "true").unwrap().unwrap();
+        app.stage_panel_document(next, &detail).unwrap();
+        assert_ne!(revision(&single(&app.doc().document)), hash);
+        let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+        assert_eq!(package.document, baseline);
+        let drawing = &package.members[0].files.as_ref().unwrap().drawing;
+        assert_eq!(drawing.sheet["revision"], hash);
+        assert!(app.staged_panel());
+    }
+
+    #[test]
     fn family_sheet_breaks_between_translated_checks_and_csv_keeps_codes() {
         let mut app = bench_frame();
         let doc = app.doc().document.clone();
@@ -425,7 +440,7 @@ mod tests {
         let member = members.iter_mut().find(|m| m["id"] == 0).unwrap();
         member["checks"] = json!(["post_bore_unchecked", "sockets_overlap"]);
         app.commit(family, "size_run", "");
-        let (table, csv) = family_table(&app, Some(&[0]));
+        let (table, csv) = family_table(&app, app.doc().history.document(), Some(&[0]));
         let lang = app.lang();
         assert_eq!(table.rows[0][7], format!("{}\n{}", lang.t("run.post_bore_unchecked"), lang.t("run.sockets_overlap")));
         assert!(csv.lines().nth(1).unwrap().ends_with(",\"post_bore_unchecked, sockets_overlap\""));

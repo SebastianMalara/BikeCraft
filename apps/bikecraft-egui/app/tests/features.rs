@@ -6,9 +6,9 @@ use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::forms::{self, features};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
-use egui::{pos2, Vec2};
+use egui::{Vec2, pos2};
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -85,7 +85,7 @@ fn a_new_axial_reference_keeps_seat_tube_bosses_in_place() {
 }
 
 #[test]
-fn presets_add_edit_duplicate_and_delete_fold_into_one_session() {
+fn preset_actions_preview_and_changed_applies_are_undoable() {
     let mut h = harness();
     let a = app(&mut h);
     let initial = a.doc().document.clone();
@@ -102,6 +102,8 @@ fn presets_add_edit_duplicate_and_delete_fold_into_one_session() {
     assert_eq!(m["spacing_mm"], 64.0);
     assert_eq!(m["placement"]["reference"], "start");
     assert!(m.get("distance_mm").is_none() && m.get("clock_deg").is_none());
+    assert_eq!(a.doc().history.steps().len(), steps);
+    assert!(a.apply_panel());
     assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert_eq!(a.panel().unwrap().sel["item"], "m:attacco-1");
 
@@ -172,10 +174,12 @@ fn presets_add_edit_duplicate_and_delete_fold_into_one_session() {
     assert!(mount(a, "attacco-1").is_object());
 
     let latest = a.doc().document.clone();
-    assert_eq!(a.doc().history.steps().len(), steps + 1);
+    assert_eq!(a.doc().history.steps().len(), steps + 2);
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), steps + 3);
     a.go_to(steps - 1);
     assert_eq!(a.doc().document, initial);
-    a.go_to(steps);
+    a.go_to(steps + 2);
     assert_eq!(a.doc().document, latest);
 }
 
@@ -184,6 +188,7 @@ fn duplicate_at_capacity_preserves_the_valid_source_draft() {
     let mut h = harness();
     let a = app(&mut h);
     add(a, "bottle-bosses-m5-64");
+    assert!(a.apply_panel(), "{:?}", error(a));
     let source = mount(a, "attacco-1").clone();
     let mounts: Vec<_> = (1..=24)
         .map(|i| {
@@ -219,6 +224,7 @@ fn ports_keep_routes_and_refuse_deletes_that_would_break_them() {
     add(a, "port-entry-down-tube");
     add(a, "port-exit-down-tube");
     add(a, "vent-2");
+    assert!(a.apply_panel(), "{:?}", error(a));
     assert_eq!(guide(a, "guida-3")["fitting"], "vent");
     let routes = json!([{"id":"percorso-1","purpose":"rear_brake","diameter_mm":5,"bend_radius_mm":30,"routing":"mixed",
         "waypoints":[[300,0,600],{"guide":"guida-1","channel":1},{"guide":"guida-2","channel":1},[-100,0,250]],
@@ -255,6 +261,8 @@ fn ports_keep_routes_and_refuse_deletes_that_would_break_them() {
     a.form_instant("kind", "guide");
     assert!(guide(a, "guida-3").get("fitting").is_none());
 
+    assert!(a.apply_panel(), "{:?}", error(a));
+
     // The Cable routing panel edits a placed port without losing what it does not show.
     a.open_command("routing");
     a.form_select("item", "g:guida-1".into());
@@ -275,6 +283,7 @@ fn legacy_features_migrate_to_the_same_point() {
     let a = app(&mut h);
     a.open_command("bottles");
     a.form_action("add");
+    assert!(a.apply_panel(), "{:?}", error(a));
     let legacy = mount(a, "attacco-1").clone();
     assert!(legacy["distance_mm"].is_number() && legacy.get("placement").is_none());
     let before = point(&solved(a, "mounts", "attacco-1")["bosses"][1]["placement"]["surface_mm"]);
@@ -311,6 +320,7 @@ fn markers_open_the_editor_and_the_tree_groups_features_by_tube() {
     add(a, "bottle-bosses-m5-64");
     add(a, "port-exit-down-tube");
     add(a, "guide-top-tube");
+    assert!(a.apply_panel(), "{:?}", error(a));
     let markers = features::markers(a);
     // Two bosses, one port, one guide.
     assert_eq!(markers.len(), 4, "{markers:?}");
@@ -394,6 +404,8 @@ fn a_bb_standard_sets_the_shell_and_features_sit_on_it() {
     let g = frame_geometry(a);
     assert_eq!(g["bb_standard"], "t47-68");
     assert_eq!((g["bb_width"].as_f64(), g["bb_bore"].as_f64(), g["bb_od"].as_f64()), (Some(68.0), Some(45.92), Some(50.8)));
+    assert_eq!(a.doc().history.current(), before);
+    assert!(a.apply_panel());
     assert_eq!(a.doc().history.current(), before + 1);
     let form = a.form().unwrap();
     let info = |key: &str| form.fields.iter().find(|f| f.key == key).map(|f| f.value.clone()).unwrap_or_default();
@@ -408,6 +420,7 @@ fn a_bb_standard_sets_the_shell_and_features_sit_on_it() {
     assert!(a.apply_panel(), "{:?}", error(a));
     assert_eq!((frame_geometry(a)["bb_standard"].as_str(), frame_geometry(a)["bb_width"].as_f64()), (Some("custom"), Some(70.0)));
     a.form_instant("bb_standard", "generic");
+    assert!(a.apply_panel(), "{:?}", error(a));
     assert!(frame_geometry(a)["bb_standard"].is_null());
 
     // A drain moved onto the shell: centre plane, underneath.
@@ -440,6 +453,8 @@ fn vents_are_previewed_added_in_one_step_and_never_twice() {
     let before = a.doc().history.current();
     a.form_action("add_vents");
     assert!(error(a).is_none(), "{:?}", error(a));
+    assert_eq!((a.doc().history.current(), guides(a)), (before, 2));
+    assert!(a.apply_panel());
     assert_eq!((a.doc().history.current(), guides(a)), (before + 1, 2));
     assert_eq!(venting(a)["proposed_vents"], json!([]));
     assert!(field(&a.form().unwrap(), "add_vents").is_none());
@@ -453,7 +468,7 @@ fn vents_are_previewed_added_in_one_step_and_never_twice() {
     a.form_instant("seal:top_tube", "auto");
     assert_eq!(venting(a)["unvented"], json!(["top_tube", "down_tube"]));
 
-    // One opening folds the explicit mark and both proposed actions together.
+    // The seal and proposals share one preview and confirmation.
     a.close_panel();
     a.open_command("vents");
     let initial = a.doc().document.clone();
@@ -463,6 +478,8 @@ fn vents_are_previewed_added_in_one_step_and_never_twice() {
     let drains = venting(a)["proposed_drains"].as_array().unwrap().len();
     assert!(drains >= 2, "{drains}");
     a.form_action("add_drains");
+    assert_eq!(a.doc().history.current(), before);
+    assert!(a.apply_panel());
     assert_eq!(a.doc().history.current(), before + 1);
     assert_eq!(venting(a)["proposed_drains"], json!([]));
     assert_eq!(venting(a)["low_points"][0]["drains"], json!(["drain-bb-shell"]));
@@ -485,6 +502,7 @@ fn a_frame_without_features_shows_and_adds_its_vents() {
     assert!(proposed >= 1, "{:?}", a.doc().drawing.scene["venting"]);
     let before = a.doc().history.current();
     a.form_action("add_vents");
+    assert!(a.apply_panel(), "{:?}", error(a));
     assert!(error(a).is_none(), "{:?}", error(a));
     assert_eq!(a.doc().history.current(), before + 1);
     assert_eq!(a.doc().document["cables"]["guides"].as_array().map_or(0, Vec::len), proposed);
@@ -593,11 +611,13 @@ fn shifter_pair_shares_selection_and_undo_without_duplicate_stops() {
             }
         );
     }
-    // Adding the shifters, editing their placement and routing all fold together.
-    assert_eq!(a.doc().history.steps().len(), applied, "one session, one step");
+    // The intermediate routing modes remain a preview. The final choice becomes a separate confirmation.
+    assert_eq!(a.doc().history.steps().len(), applied);
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), applied + 1);
     a.go_to(applied - 2);
     assert!(a.doc().document["accessories"].as_array().is_none_or(|mounts| mounts.iter().all(|mount| mount["id"] != id)));
-    a.go_to(applied - 1);
+    a.go_to(applied);
     assert_eq!(mount(a, id)["trunnions"]["routing"], "stops");
     assert_eq!(mount(a, id)["trunnions"]["flat_deg"], 20.);
 }
@@ -610,6 +630,7 @@ fn project_click_routes_shifters_to_features_and_bottles_to_mounts() {
         let mut h = harness();
         let a = app(&mut h);
         add(a, preset);
+        assert!(a.apply_panel(), "{:?}", error(a));
         a.close_panel();
         for _ in 0..4 {
             h.step();

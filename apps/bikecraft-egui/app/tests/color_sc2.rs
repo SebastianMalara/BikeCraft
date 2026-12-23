@@ -2,10 +2,10 @@
 
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::settings::Settings;
-use egui::accesskit::Role;
 use egui::Vec2;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -55,26 +55,26 @@ fn steps(app: &BikeCraftApp) -> usize {
 }
 
 #[test]
-fn repeated_apply_folds_but_undo_redo_and_reopen_start_new_steps() {
+fn repeated_apply_and_reopen_start_new_steps() {
     let mut h = harness();
     let a = app(&mut h);
     open(a);
     let initial = revision(a);
     apply(a, "#111111");
     apply(a, "#222222");
-    assert_eq!(steps(a), 2, "two Apply actions in one opening fold into one step");
+    assert_eq!(steps(a), 3, "two changed Apply actions add two steps");
     let b = revision(a);
 
     a.go_to(0);
-    a.go_to(1);
+    a.go_to(2);
     assert_eq!(revision(a), b);
     apply(a, "#333333");
-    assert_eq!(steps(a), 3, "Undo → Redo clears the old folding session");
+    assert_eq!(steps(a), 4, "a changed Apply after Redo adds another step");
     let c = revision(a);
     a.close_panel();
-    a.go_to(1);
-    assert_eq!(revision(a), b);
     a.go_to(2);
+    assert_eq!(revision(a), b);
+    a.go_to(3);
     assert_eq!(revision(a), c);
     a.go_to(0);
     assert_eq!(revision(a), initial);
@@ -128,7 +128,7 @@ fn completed_save_is_a_history_boundary() {
 }
 
 #[test]
-fn save_a_acknowledged_while_b_is_dirty_clears_the_session() {
+fn save_a_acknowledged_while_b_is_dirty_preserves_both_steps() {
     let mut h = harness();
     let ctx = h.ctx.clone();
     let path = std::env::temp_dir().join(format!("bikecraft-color-inflight-{}.json", std::process::id()));
@@ -150,20 +150,17 @@ fn save_a_acknowledged_while_b_is_dirty_clears_the_session() {
     assert_eq!(revision(a), b);
     assert!(a.doc().dirty(), "acknowledging A never marks newer B clean");
     assert_eq!(std::fs::read(&path).unwrap(), saved_bytes);
-    // The acknowledgement itself clears the Colori folding session: the next Apply starts
-    // a new step with no history navigation in between (go_to would clear it independently).
-    assert!(a.panel().unwrap().session.is_none(), "the Save acknowledgement clears the Colori session");
     let before = steps(a);
     apply(a, "#333333");
     assert_eq!(steps(a), before + 1, "the first Apply after the acknowledgement is separate");
-    // The step the save captured survives the in-flight fold: Undo from C reaches B (dirty),
+    // The step the save captured stays in history during the save: Undo from C reaches B (dirty),
     // then the saved A (clean), and the file on disk never changed.
     let current = a.doc().history.current();
     a.go_to(current - 1);
     assert_eq!(revision(a), b, "undoing from C reaches B");
     assert!(a.doc().dirty());
     a.go_to(current - 2);
-    assert_eq!(revision(a), saved, "the saved step survives the in-flight fold");
+    assert_eq!(revision(a), saved, "the saved step stays in history during the save");
     assert!(!a.doc().dirty(), "undoing to the saved step is clean");
     assert_eq!(std::fs::read(&path).unwrap(), saved_bytes);
     let _ = std::fs::remove_file(path);
