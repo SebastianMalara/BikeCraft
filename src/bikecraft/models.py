@@ -1,8 +1,8 @@
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Any, Literal
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validator
 
 
 class StrictModel(BaseModel):
@@ -34,6 +34,38 @@ class TubeAssignment(StrictModel):
     code: str
     trim_start: float = Field(default=0, ge=0)
     reverse: bool = False
+    revision: Annotated[
+        Annotated[int, Field(strict=True, ge=1, le=2**64 - 1)] | None,
+        WithJsonSchema({"type": ["integer", "null"], "minimum": 1}),
+    ] = Field(default_factory=lambda: None, title="Library Revision", exclude_if=lambda value: value is None)
+
+
+# Advertise the portable envelope inline as Rust does. The core validates the
+# snapshot contents and their link to the assignment.
+PartsUsed = Annotated[
+    dict[str, dict[str, Any]],
+    WithJsonSchema({
+        "type": "object",
+        "additionalProperties": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["origin", "part"],
+            "properties": {
+                "origin": {"enum": ["user", "community"]},
+                "part": {
+                    "type": "object",
+                    "required": ["format", "format_version", "record", "sources"],
+                    "properties": {
+                        "format": {"const": "bikecraft.part"},
+                        "format_version": {"const": 1},
+                        "record": {"type": "object"},
+                        "sources": {"type": "array", "items": {"type": "object"}},
+                    },
+                },
+            },
+        },
+    }),
+]
 
 
 from .tubing import TubeOverride
@@ -101,6 +133,7 @@ class FrameSpec(StrictModel):
     rear_tire_width: float | None = Field(default=None, gt=10, lt=150)
     top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
     down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
+    parts_used: PartsUsed = Field(default_factory=dict, exclude_if=lambda value: not value)
     tube_overrides: dict[Literal['top_tube', 'down_tube', 'seat_tube'], TubeOverride] = Field(default_factory=dict, exclude_if=lambda v: not v)
     seat_sleeve: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     seat_sleeve_lower: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)

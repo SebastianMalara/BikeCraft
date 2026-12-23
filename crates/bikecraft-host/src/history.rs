@@ -160,21 +160,36 @@ impl History {
     #[cfg(not(target_family = "wasm"))]
     pub fn save_checkpoint(&self) -> Option<SaveCheckpoint> {
         let predecessor = self.steps.get(self.current.checked_sub(1)?)?;
-        Some(SaveCheckpoint { step: self.steps[self.current].clone(), predecessor: predecessor.sequence })
+        Some(SaveCheckpoint {
+            step: self.steps[self.current].clone(),
+            predecessor: predecessor.sequence,
+        })
     }
 
     /// Reinsert a saved tip folded out by later edits. Return true when the
     /// fold had returned to the predecessor and the caller can resume folding.
     #[cfg(not(target_family = "wasm"))]
     pub fn restore_save_checkpoint(&mut self, checkpoint: SaveCheckpoint) -> bool {
-        if self.steps.iter().any(|step| step.sequence == checkpoint.step.sequence) {
+        if self
+            .steps
+            .iter()
+            .any(|step| step.sequence == checkpoint.step.sequence)
+        {
             return false;
         }
-        let Some(predecessor) = self.steps.iter().position(|step| step.sequence == checkpoint.predecessor) else {
+        let Some(predecessor) = self
+            .steps
+            .iter()
+            .position(|step| step.sequence == checkpoint.predecessor)
+        else {
             return false;
         };
         let index = predecessor + 1;
-        if self.steps.get(index).is_some_and(|step| step.revision == checkpoint.step.revision) {
+        if self
+            .steps
+            .get(index)
+            .is_some_and(|step| step.revision == checkpoint.step.revision)
+        {
             return false;
         }
         let collapsed = index == self.steps.len() && self.current == predecessor;

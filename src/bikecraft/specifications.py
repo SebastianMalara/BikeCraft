@@ -1,10 +1,14 @@
 """Versioned documents; legacy migration preserves geometry, not invented provenance."""
 from typing import Annotated, Literal
-from pydantic import Field, field_validator, model_validator
+
+from pydantic import ConfigDict, Field, field_validator, model_validator, with_config
+from pydantic.json_schema import SkipJsonSchema
+from typing_extensions import NotRequired, TypedDict
 from .models import FrameSpec, StrictModel
 from .annotations import AnnotationList
 from .appearance import Appearance
 from .inspection import Inspection
+from .saved_numbers import SavedNumber, SavedRange
 
 
 class Units(StrictModel):
@@ -69,6 +73,107 @@ DimensionId = Literal[
 ]
 DimensionStep = Annotated[int, Field(strict=True, ge=-20, le=20)]
 
+# Embedded parts are snapshots rather than fields in the geometry evidence map.
+GEOMETRY_EVIDENCE_FIELDS = tuple(name for name in FrameSpec.model_fields if name != 'parts_used')
+
+
+StudyDimensions = Annotated[dict[str, SavedNumber], Field(max_length=19)]
+ClosedStudy = ConfigDict(extra='forbid', allow_inf_nan=False)
+
+
+@with_config(ClosedStudy)
+class SavedTandem(TypedDict):
+    configuration: StudyDimensions
+
+
+@with_config(ClosedStudy)
+class SavedLongJohn(TypedDict):
+    configuration: StudyDimensions
+    handlebar_deg: Annotated[SavedNumber, SavedRange(-70, 70)]
+
+
+@with_config(ClosedStudy)
+class SavedLongtailInputs(TypedDict):
+    configuration: StudyDimensions
+    geometry: NotRequired[StudyDimensions]
+
+
+@with_config(ClosedStudy)
+class SavedLongtailPreset(TypedDict):
+    source: Literal['preset']
+    preset: SavedLongtailInputs
+    project: NotRequired[SavedLongtailInputs]
+
+
+@with_config(ClosedStudy)
+class SavedLongtailProject(TypedDict):
+    source: Literal['project']
+    preset: NotRequired[SavedLongtailInputs]
+    project: SavedLongtailInputs
+
+
+PowerUnitKind = Literal['mid_drive', 'gearbox', 'motor_gearbox']
+PowerBatteryMount = Literal['none', 'downtube_inner', 'downtube_outer', 'rear_rack']
+MountCoordinate = Annotated[SavedNumber, SavedRange(-1000, 1000)]
+MountPoint = Annotated[list[MountCoordinate], Field(min_length=3, max_length=3)]
+
+
+@with_config(ClosedStudy)
+class PowerMountPair(TypedDict):
+    unit_mm: MountPoint
+    frame_mm: MountPoint
+
+
+PowerMountPairs = (
+    Annotated[list[PowerMountPair], Field(max_length=0)]
+    | Annotated[list[PowerMountPair], Field(min_length=2, max_length=8)]
+)
+
+
+@with_config(ClosedStudy)
+class PowerUnitConfiguration(TypedDict, total=False):
+    kind: PowerUnitKind
+    housing_length_mm: Annotated[SavedNumber, SavedRange(60, 500)]
+    housing_width_mm: Annotated[SavedNumber, SavedRange(40, 250)]
+    housing_height_mm: Annotated[SavedNumber, SavedRange(50, 320)]
+    housing_center_x_mm: Annotated[SavedNumber, SavedRange(-150, 150)]
+    housing_center_z_mm: Annotated[SavedNumber, SavedRange(-150, 150)]
+    rotation_deg: Annotated[SavedNumber, SavedRange(-90, 90)]
+    output_x_mm: Annotated[SavedNumber, SavedRange(-180, 180)]
+    output_z_mm: Annotated[SavedNumber, SavedRange(-180, 180)]
+    output_chainline_mm: Annotated[SavedNumber, SavedRange(15, 120)]
+    battery_mount: PowerBatteryMount
+    battery_length_mm: Annotated[SavedNumber, SavedRange(80, 650)]
+    battery_width_mm: Annotated[SavedNumber, SavedRange(25, 200)]
+    battery_height_mm: Annotated[SavedNumber, SavedRange(25, 250)]
+    battery_station_pct: Annotated[SavedNumber, SavedRange(0, 100)]
+    battery_gap_mm: Annotated[SavedNumber, SavedRange(0, 120)]
+    mount_tolerance_mm: Annotated[SavedNumber, SavedRange(0.05, 5)]
+    mount_pairs: PowerMountPairs
+    source: Annotated[str, Field(max_length=300)]
+
+
+@with_config(ClosedStudy)
+class SavedPowerUnit(TypedDict):
+    configuration: PowerUnitConfiguration
+
+
+@with_config(ClosedStudy)
+class SavedStudies(TypedDict, total=False):
+    long_john: SavedLongJohn
+    longtail: SavedLongtailPreset | SavedLongtailProject
+    tandem: SavedTandem
+    power_unit: SavedPowerUnit
+
+
+@with_config(ClosedStudy)
+class HeadsetStandard(TypedDict, total=False):
+    upper: Literal['IS41/28.6', 'IS42/28.6', 'ZS44/28.6', 'EC34/28.6', 'EC44/28.6', 'ZS56/28.6']
+    lower: Literal[
+        'IS41/30', 'IS42/30', 'IS47/33', 'IS52/40', 'IS52/30', 'ZS44/30', 'ZS55/40', 'ZS56/40',
+        'ZS56/30', 'EC34/30', 'EC44/30', 'EC44/33', 'EC44/40', 'EC49/40', 'EC49/30',
+    ]
+
 
 class SpecDocument(StrictModel):
     schema_version: Literal[1]
@@ -83,6 +188,8 @@ class SpecDocument(StrictModel):
     inspection: Inspection = Field(default_factory=Inspection, exclude_if=Inspection.empty)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
+    studies: SavedStudies | SkipJsonSchema[None] = Field(default_factory=lambda: None, exclude_if=lambda value: value is None)
+    headset_standard: HeadsetStandard | SkipJsonSchema[None] = Field(default_factory=lambda: None, exclude_if=lambda value: not value)
     origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv', 'bikecad_bcad'] = 'native_v1'
 
     @model_validator(mode='before')
@@ -96,6 +203,13 @@ class SpecDocument(StrictModel):
                 return {**value, 'geometry': {**value['geometry'], 'seat_joint_inset': 0}}
         return value
 
+    @field_validator('studies', 'headset_standard', mode='before')
+    @classmethod
+    def saved_metadata_is_an_object(cls, value):
+        if value is None:
+            raise ValueError('Saved metadata must be an object')
+        return value
+
     @field_validator('schema_version', mode='before')
     @classmethod
     def strict_version(cls, value):
@@ -107,11 +221,11 @@ class SpecDocument(StrictModel):
     def complete_evidence(self):
         if not self.geometry.has_down_tube and any(mark.tube == 'down_tube' for mark in self.appearance.marks):
             raise ValueError('The standard down tube is absent from this topology')
-        unknown=set(self.evidence)-set(FrameSpec.model_fields)
+        unknown=set(self.evidence)-set(GEOMETRY_EVIDENCE_FIELDS)
         if unknown: raise ValueError(f'Evidence references unknown fields: {sorted(unknown)}')
         # Copy first: never mutate an evidence mapping owned by the caller.
         evidence=dict(self.evidence)
-        for name in FrameSpec.model_fields:
+        for name in GEOMETRY_EVIDENCE_FIELDS:
             optional_absent = (
                 (name == 'tube_overrides' and not self.geometry.tube_overrides)
                 or (name in {'seat_sleeve', 'seat_sleeve_lower', 'seat_slot'} and getattr(self.geometry, name) is None)
@@ -140,7 +254,8 @@ class SpecDocument(StrictModel):
 def from_geometry(geometry: FrameSpec, *, origin_format='native_v1', evidence=None):
     return SpecDocument(schema_version=1,units=Units(length='mm',angle='deg'),
         conventions=Conventions(coordinates='bb_origin_x_forward_y_left_z_up',seat_angle_reference='bb_to_seat_top_chord'),
-        geometry=geometry,evidence=evidence or {},origin_format=origin_format)
+        geometry=geometry,evidence={key: value for key, value in (evidence or {}).items() if key != 'parts_used'},
+        origin_format=origin_format)
 
 
 def load_document(payload: dict) -> SpecDocument:
@@ -163,9 +278,9 @@ def normalize_document(payload: dict):
 def compare_documents(before: dict, after: dict):
     a,b=load_document(before),load_document(after)
     ga,gb=a.geometry.model_dump(),b.geometry.model_dump()
-    geometry_changes=[{'field':key,'before':ga.get(key),'after':gb.get(key)} for key in FrameSpec.model_fields if ga.get(key)!=gb.get(key)]
+    geometry_changes=[{'field':key,'before':ga.get(key),'after':gb.get(key)} for key in GEOMETRY_EVIDENCE_FIELDS if ga.get(key)!=gb.get(key)]
     evidence_changes=[{'field':key,'before':a.evidence[key].model_dump() if key in a.evidence else None,'after':b.evidence[key].model_dump() if key in b.evidence else None}
-                      for key in FrameSpec.model_fields if a.evidence.get(key)!=b.evidence.get(key)]
+                      for key in GEOMETRY_EVIDENCE_FIELDS if a.evidence.get(key)!=b.evidence.get(key)]
     ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
     constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
     return {**({'drawing_annotations_changed':True} if a.drawing_annotations != b.drawing_annotations else {}),

@@ -1,8 +1,9 @@
 """Parametric generic rear frame construction; dimensions are study geometry."""
 import math
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from typing import Annotated, Literal
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_serializer, model_validator
 from .catalog_stay import CatalogTube
+from .saved_numbers import SavedNumber, SavedRange
 from .stay_deformation import Deformation, validate_all as validate_deformations
 from .stay_section import StaySection, apply as apply_section
 
@@ -41,18 +42,18 @@ MIN_PLATE_WEB_MM=2.0
 
 class HangerArea(StrictModel):
     """Plate kept for a derailleur hanger on the drive plate (#239), axle-relative."""
-    x_mm: float=Field(ge=-200,le=200)
-    z_mm: float=Field(ge=-200,le=200)
-    length_mm: float=Field(ge=2,le=100)
-    height_mm: float=Field(ge=2,le=100)
-    hole_diameter_mm: float=Field(default=0,ge=0,le=200)
+    x_mm: Annotated[SavedNumber, SavedRange(-200, 200)]
+    z_mm: Annotated[SavedNumber, SavedRange(-200, 200)]
+    length_mm: Annotated[SavedNumber, SavedRange(2, 100)]
+    height_mm: Annotated[SavedNumber, SavedRange(2, 100)]
+    hole_diameter_mm: Annotated[SavedNumber, SavedRange(0, 200)] = 0
 
-    @field_validator('*',mode='before')
-    @classmethod
-    def strict_numbers(cls,value):
-        if isinstance(value,bool) or not isinstance(value,(int,float)):
-            raise ValueError('Invalid hanger area dimensions')
-        return value
+    @model_serializer(mode='wrap')
+    def keep_declared_hole(self, handler):
+        data = handler(self)
+        if 'hole_diameter_mm' not in self.model_fields_set:
+            data.pop('hole_diameter_mm', None)
+        return data
 
     @model_validator(mode='after')
     def valid(self):
@@ -62,22 +63,20 @@ class HangerArea(StrictModel):
 
 
 class FittingHole(StrictModel):
-    x_mm: float=Field(ge=-200,le=200)
-    z_mm: float=Field(ge=-200,le=200)
-    diameter_mm: float=Field(ge=1,le=30)
-
-    @field_validator('*',mode='before')
-    @classmethod
-    def strict_numbers(cls,value):
-        if isinstance(value,bool) or not isinstance(value,(int,float)):
-            raise ValueError('Invalid eyelet hole dimensions')
-        return value
+    x_mm: Annotated[SavedNumber, SavedRange(-200, 200)]
+    z_mm: Annotated[SavedNumber, SavedRange(-200, 200)]
+    diameter_mm: Annotated[SavedNumber, SavedRange(1, 30)]
 
 
 class PlateFittings(StrictModel):
     """Optional hanger area and eyelet holes; the mirror of ``dropout_plate.rs``."""
-    hanger: HangerArea|None=Field(default=None,exclude_if=lambda value: value is None)
-    eyelets: list[FittingHole]=Field(default_factory=list,max_length=4,exclude_if=lambda value: not value)
+    hanger: HangerArea | None = None
+    eyelets: list[FittingHole] = Field(default_factory=list, max_length=4)
+
+    @model_serializer(mode='wrap')
+    def keep_declared_fittings(self, handler):
+        data = handler(self)
+        return {key: value for key, value in data.items() if key in self.model_fields_set}
 
     def empty(self):
         return self.hanger is None and not self.eyelets
@@ -259,18 +258,18 @@ KICKSTAND_MARGIN_MM=6.0
 
 class KickstandPlate(StrictModel):
     """A generic kickstand plate between the chain stays (#246); the mirror of ``kickstand_plate.rs``."""
-    front_edge_mm: float
-    hole_spacing_mm: float
-    hole_diameter_mm: float
-    thickness_mm: float
-    length_mm: float|None=Field(default=None,exclude_if=lambda value: value is None)
+    front_edge_mm: SavedNumber
+    hole_spacing_mm: SavedNumber
+    hole_diameter_mm: SavedNumber
+    thickness_mm: SavedNumber
+    length_mm: SavedNumber | None = None
 
-    @field_validator('*',mode='before')
-    @classmethod
-    def strict_numbers(cls,value):
-        if value is not None and (isinstance(value,bool) or not isinstance(value,(int,float))):
-            raise ValueError('Invalid kickstand plate')
-        return value
+    @model_serializer(mode='wrap')
+    def keep_declared_length(self, handler):
+        data = handler(self)
+        if 'length_mm' not in self.model_fields_set:
+            data.pop('length_mm', None)
+        return data
 
     @model_validator(mode='after')
     def valid(self):
@@ -723,7 +722,14 @@ def resolve_dropouts(d,rear_axle,rear_old):
             envelopes[side]=hood.envelope(carrier,reference,sign)
         dropouts['hood_envelopes']=envelopes
     if d.fittings is not None and not d.fittings.empty():
-        dropouts['fittings']=d.fittings.model_dump(mode='json')
+        fittings = {}
+        if d.fittings.hanger is not None:
+            hanger = d.fittings.hanger.model_dump(mode='json')
+            hanger['hole_diameter_mm'] = d.fittings.hanger.hole_diameter_mm
+            fittings['hanger'] = hanger
+        if d.fittings.eyelets:
+            fittings['eyelets'] = [hole.model_dump(mode='json') for hole in d.fittings.eyelets]
+        dropouts['fittings'] = fittings
     return dropouts
 
 

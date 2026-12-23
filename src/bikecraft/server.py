@@ -4,9 +4,10 @@ import logging
 import tempfile
 from typing import Annotated, Any, Literal
 from pathlib import Path
+from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError, ResourceError
-from pydantic import Field, StrictBool, StrictFloat
+from pydantic import Field, PlainValidator, StrictBool, StrictFloat, TypeAdapter
 from .templates import TemplateKind
 from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import AssetDatum, Catalog, DimensionFilter
@@ -1495,8 +1496,26 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result
 
+_GeometryDocument = SpecDocument | AssemblyDocument
+_geometry_document_schema = Draft202012Validator(TypeAdapter(_GeometryDocument).json_schema())
+
+
+def _validate_geometry_document(value):
+    # Validate the advertised input shape without applying Python defaults or
+    # serializing its nested models. The core normalizes the original document.
+    if not _geometry_document_schema.is_valid(value):
+        raise PublicInputError('Check the saved document fields and their types.')
+    return value
+
+
+GeometryDocumentInput = Annotated[
+    dict[str, Any] | _GeometryDocument,
+    PlainValidator(_validate_geometry_document, json_schema_input_type=_GeometryDocument),
+]
+
+
 @mcp.tool()
-def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
+def project_geometry(document: GeometryDocumentInput, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None,
                      seating_changes: dict | None = None, drivetrain_changes: dict | None = None,
                      front_end_changes: dict | None = None, brake_changes: dict | None = None,
@@ -1548,7 +1567,8 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     Set drop_hand_position (tops/hoods/drops) and hand_offset_x_mm/hand_offset_z_mm
     via front_end_changes. Flat bars use the grip reference.
     """
-    payload = {"document": document.model_dump(mode="json"), "mode": mode,
+    saved = document if isinstance(document, dict) else document.model_dump(mode="json")
+    payload = {"document": saved, "mode": mode,
                "values": values, "changes": changes, "constraints": constraints}
     if seating_changes is not None:
         payload["seating_changes"] = seating_changes

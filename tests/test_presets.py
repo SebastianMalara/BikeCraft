@@ -29,6 +29,8 @@ def test_registry_covers_current_numeric_dimensions():
         'bb_standard',
         # The seat slot and the gussets are features, not dimensions (#243, #244).
         'seat_slot','gussets',
+        # Pinned parts are records, not dimensions.
+        'parts_used',
     }
 
 

@@ -190,6 +190,47 @@ mod tests {
     use std::io::BufReader;
 
     #[test]
+    fn advertised_schema_rejects_an_extra_serialized_kinematics_key() {
+        #[derive(serde::Serialize)]
+        struct ExpandedPoint<'a> {
+            #[serde(flatten)]
+            coordinates: &'a Value,
+            unadvertised: i32,
+        }
+
+        let engine = Engine::load(None).unwrap();
+        let registry = Registry::load().unwrap();
+        let tools = registry.list();
+        let geometry = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "project_geometry")
+            .unwrap();
+        let schema = jsonschema::options()
+            .with_draft(jsonschema::Draft::Draft202012)
+            .build(&geometry["inputSchema"])
+            .unwrap();
+        let saved = bikecraft_host::project::parse(include_bytes!(
+            "../../../tests/fixtures/core_contract/v1/saved_studies_assembly.json"
+        ))
+        .unwrap();
+        let mut arguments = engine
+            .run("project.geometry", json!({"document": saved}))
+            .unwrap();
+        assert!(schema.is_valid(&arguments));
+
+        let point = &mut arguments["document"]["suspension_kinematics"]["axle"]["top_out"];
+        *point = serde_json::to_value(ExpandedPoint {
+            coordinates: point,
+            unadvertised: 0,
+        })
+        .unwrap();
+        assert!(point.get("unadvertised").is_some());
+        assert!(!schema.is_valid(&arguments));
+    }
+
+    #[test]
     fn oversized_frame_is_rejected_and_subsequent_request_succeeds() {
         let engine = Engine::load(None).unwrap();
         let registry = Registry::load().unwrap();
@@ -214,6 +255,150 @@ mod tests {
         assert_eq!(frames[0]["error"]["code"], -32600);
         assert_eq!(frames[1]["id"], 2);
         assert_eq!(frames[1]["result"], json!({}));
+    }
+
+    #[test]
+    fn typed_tools_accept_saved_frame_metadata() {
+        let engine = Engine::load(None).unwrap();
+        let registry = Registry::load().unwrap();
+        let bytes =
+            include_bytes!("../../../tests/fixtures/core_contract/v1/saved_studies_assembly.json");
+        let saved = bikecraft_host::project::parse(bytes).unwrap();
+        assert_eq!(bikecraft_host::project::save(&saved), bytes);
+        let tools = [
+            ("project_geometry", false),
+            ("project_geometry", true),
+            ("assembly_solve", true),
+            ("assembly_draw", true),
+        ];
+
+        for (has_studies, has_standard) in
+            [(true, true), (true, false), (false, true), (false, false)]
+        {
+            let mut frame = saved["frame"].clone();
+            let frame_fields = frame.as_object_mut().unwrap();
+            if !has_studies {
+                frame_fields.remove("studies");
+            }
+            if !has_standard {
+                frame_fields.remove("headset_standard");
+            }
+            for (name, wrapped) in tools {
+                let mut document = frame.clone();
+                if wrapped {
+                    document = saved.clone();
+                    document["frame"] = frame.clone();
+                }
+                let request = json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": name, "arguments": {"document": document}}
+                });
+                let reply = handle(
+                    request.to_string().as_bytes(),
+                    &mut State::Ready,
+                    &engine,
+                    &registry,
+                )
+                .unwrap();
+                let result = &reply["result"];
+                assert_eq!(
+                    result["isError"], false,
+                    "{name} (wrapped={wrapped}, studies={has_studies}, headset={has_standard}): {reply}"
+                );
+                let output: Value =
+                    serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+                match name {
+                    "project_geometry" => {
+                        let returned = if wrapped {
+                            &output["document"]["frame"]
+                        } else {
+                            &output["document"]
+                        };
+                        for key in ["studies", "headset_standard"] {
+                            assert_eq!(returned.get(key), frame.get(key), "{name}: {key}");
+                        }
+                        if wrapped {
+                            assert!(bikecraft_host::json::same(
+                                &output["document"]["suspension_kinematics"],
+                                &saved["suspension_kinematics"],
+                            ));
+                        }
+                    }
+                    "assembly_solve" => {
+                        assert!(output["geometry"]["points"]["front_axle"].is_array())
+                    }
+                    "assembly_draw" => assert!(output["svg"].as_str().unwrap().contains("<svg")),
+                    _ => unreachable!(),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn advertised_document_schema_rejects_bad_metadata_and_unknown_keys() {
+        use bikecraft_core::documents::{HEADSET_LOWER_CODES, HEADSET_UPPER_CODES};
+
+        let registry = Registry::load().unwrap();
+        let saved: Value = serde_json::from_str(include_str!(
+            "../../../examples/albarda-custom-assembly.json"
+        ))
+        .unwrap();
+        let tools = registry.list();
+        for (name, wrapped) in [
+            ("project_geometry", false),
+            ("project_geometry", true),
+            ("assembly_solve", true),
+            ("assembly_draw", true),
+        ] {
+            let tool = tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["name"] == name)
+                .unwrap();
+            let schema = &tool["inputSchema"];
+            let ends = &schema["$defs"]["HeadsetStandard"]["properties"];
+            assert_eq!(ends["upper"]["enum"], json!(HEADSET_UPPER_CODES));
+            assert_eq!(ends["lower"]["enum"], json!(HEADSET_LOWER_CODES));
+            let validator = jsonschema::validator_for(schema).unwrap();
+            for (key, value) in [
+                ("unexpected_frame_key", json!(true)),
+                ("studies", json!([])),
+                ("studies", json!({"unknown": {}})),
+                (
+                    "studies",
+                    json!({"tandem": {"configuration": {"boom_x_mm": "731"}}}),
+                ),
+                ("studies", json!({"long_john": {"configuration": {}}})),
+                (
+                    "studies",
+                    json!({"longtail": {"source": "preset", "project": {"configuration": {}}}}),
+                ),
+                (
+                    "studies",
+                    json!({"power_unit": {"configuration": {"battery_mount": "frame"}}}),
+                ),
+                ("headset_standard", json!(null)),
+                ("headset_standard", json!({"top": "ZS44/28.6"})),
+                ("headset_standard", json!({"lower": "ZS44/28.6"})),
+            ] {
+                let mut document = if wrapped {
+                    saved.clone()
+                } else {
+                    saved["frame"].clone()
+                };
+                let frame = if wrapped {
+                    &mut document["frame"]
+                } else {
+                    &mut document
+                };
+                frame[key] = value.clone();
+                assert!(
+                    !validator.is_valid(&json!({"document": document})),
+                    "{name} (wrapped={wrapped}) accepted {key}={value}"
+                );
+            }
+        }
     }
 
     #[test]
