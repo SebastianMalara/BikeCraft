@@ -470,8 +470,9 @@ fn the_phone_layout_keeps_start_and_the_project_usable() {
     run(&mut h, "export_pdf");
     let panel = params(&mut h);
     assert!(Rect::from_min_size(Pos2::ZERO, PHONE).contains_rect(panel), "export panel {panel:?}");
-    let done = h.get_by_label("Done").rect();
-    assert!(panel.contains_rect(done), "Done {done:?} in {panel:?}");
+    let footer = Rect::from_min_max(Pos2::new(panel.left(), body(panel).bottom()), panel.max);
+    let close = h.query_all_by_role_and_label(egui::Role::Button, "Close").filter(|button| footer.contains_rect(button.rect()));
+    assert_eq!(close.count(), 1, "single Close inside the PDF footer {footer:?}");
     assert_bar_fits(&h, "export");
 }
 

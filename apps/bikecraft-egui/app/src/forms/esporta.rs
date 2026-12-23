@@ -173,7 +173,7 @@ fn image_form(c: &Ctx) -> Form {
 }
 
 fn pdf_form(c: &Ctx) -> Form {
-    let mut form = Form::default();
+    let mut form = Form { read_only: true, ..Form::default() };
     let available = unavailable_header(c, &mut form, "download_pdf", "sheet.downloadPdf");
     current_settings(c, &mut form);
     include_standards(c, &mut form);
