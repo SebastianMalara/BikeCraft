@@ -14,9 +14,9 @@ use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::engine::Engine;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_ui_kit::panels::{self, SizeClass};
-use egui::{pos2, vec2, Event, Modifiers, PointerButton, Pos2, Rect, Vec2};
-use egui_kittest::kittest::Queryable;
+use egui::{Event, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 
 type State = Option<BikeCraftApp>;
 
@@ -670,6 +670,218 @@ fn mouse_opening_and_menu_picks_keep_card_keyboard_focus() {
         hs.key_press(egui::Key::Escape);
         settle(&mut hs);
         assert!(hs.state().as_ref().unwrap().panel().is_none(), "{command}: Escape after clicking the menu");
+    }
+}
+
+#[test]
+fn escape_replays_panel_audit_on_desktop_and_phone() {
+    use bikecraft_egui::{commands, i18n::Lang};
+    use egui::{Key, Role};
+    use egui_kittest::kittest::NodeT;
+
+    let lang = Lang::It;
+    let cases = [
+        "references",
+        "topology",
+        "special",
+        "features",
+        "vents",
+        "lock",
+        "solve_modes",
+        "import_geometry",
+        "tube_catalog",
+        "profile",
+        "rear_triangle",
+        "material",
+        "miters",
+        "joints",
+        "routing",
+        "headset",
+        "wheels",
+        "brakes",
+        "bottles",
+        "from_catalog",
+        "chainline",
+        "derailleurs",
+        "rider_profile",
+        "shoes",
+        "show_rider",
+        "mass",
+        "uci",
+        "project_checks",
+        "connections",
+        "inspection",
+        "longtail",
+        "beam",
+        "kinematics",
+    ];
+    fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+        h.state_mut().as_mut().unwrap()
+    }
+    for size in [vec2(1650., 962.), vec2(390., 844.)] {
+        let mut h = harness(size, Settings { lang, ..Settings::default() }, false);
+        open_project(&mut h, 0, false);
+        for id in cases {
+            let source = match id {
+                "longtail" => include_str!("../../../../examples/longtail-559-406-frame.json"),
+                "inspection" => include_str!("../../../../examples/advanced-tubing.json"),
+                _ => include_str!("../../../../examples/gravel-drivetrain.json"),
+            };
+            let a = app(&mut h);
+            a.close_doc(a.active);
+            assert!(a.load(serde_json::from_str(source).unwrap(), None, "opened", true), "{id}");
+            let command = commands::find(id).unwrap();
+            a.tabs[0] = commands::tabs(command.env).iter().position(|tab| *tab == command.tab).unwrap();
+            let label = command.ribbon_label(lang);
+            let group = lang.t(&format!("group.{}", command.group));
+            settle(&mut h);
+            for interaction in ["field", "button", "letter", "background"] {
+                let mut opener = label;
+                let mut opener_at = None;
+                if h.query_by_role_and_label(Role::Button, label).is_none() {
+                    let group_clicked =
+                        h.query_all_by_role_and_label(Role::Button, group).find(|node| node.rect().center().y < 132.).is_some_and(|menu| {
+                            menu.click();
+                            true
+                        });
+                    if group_clicked {
+                        settle(&mut h);
+                        opener = group;
+                    }
+                    if h.query_by_role_and_label(Role::Button, label).is_none()
+                        && h.query_by_role_and_label(Role::Button, lang.t("more")).is_some()
+                    {
+                        if egui::Popup::is_any_open(&h.ctx) {
+                            h.key_press(Key::Escape);
+                            settle(&mut h);
+                        }
+                        opener = lang.t("more");
+                        h.get_by_role_and_label(Role::Button, opener).click();
+                        settle(&mut h);
+                    }
+                    if h.query_by_role_and_label(Role::Button, label).is_none() {
+                        if egui::Popup::is_any_open(&h.ctx) {
+                            h.key_press(Key::Escape);
+                            settle(&mut h);
+                        }
+                        let (_, commands) =
+                            commands::groups(command.env, command.tab).into_iter().find(|(group, _)| *group == command.group).unwrap();
+                        let anchor = commands
+                            .iter()
+                            .find_map(|command| {
+                                h.query_all_by_role_and_label(Role::Button, command.ribbon_label(lang))
+                                    .find(|node| node.rect().center().y < 132.)
+                                    .map(|node| node.rect().center().x)
+                            })
+                            .unwrap_or_else(|| panic!("{id} has no visible group button"));
+                        let y = bikecraft_ui_kit::theme::size::APP_BAR_HEIGHT + bikecraft_ui_kit::ribbon::height() - 9.;
+                        let point = pos2(anchor, y);
+                        h.event(Event::PointerMoved(point));
+                        for pressed in [true, false] {
+                            h.event(Event::PointerButton {
+                                pos: point,
+                                button: PointerButton::Primary,
+                                pressed,
+                                modifiers: Modifiers::NONE,
+                            });
+                        }
+                        settle(&mut h);
+                        opener_at = Some(point);
+                    }
+                }
+                h.get_by_role_and_label(Role::Button, label).click();
+                settle(&mut h);
+                assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some(id), "{id} {size:?} {interaction}");
+                let a = app(&mut h);
+                let layout = a.probe.layout.unwrap();
+                let rect = a.probe.window.or(layout.params).unwrap();
+                let body = Rect::from_min_max(rect.min + vec2(0., panels::HEADER_HEIGHT), rect.max - vec2(0., panels::FOOTER_HEIGHT));
+                let roles = |role| h.query_all_by_role(role).filter(|n| n.rect().is_positive() && body.contains(n.rect().center()));
+                let clicked = match interaction {
+                    "field" => {
+                        let node = [Role::ComboBox, Role::TextInput, Role::CheckBox, Role::RadioButton]
+                            .into_iter()
+                            .find_map(|role| roles(role).next());
+                        node.is_some_and(|node| {
+                            node.click();
+                            true
+                        })
+                    }
+                    "button" if id == "miters" => {
+                        h.get_by_role_and_label(Role::Button, "Calcola dima").focus();
+                        settle(&mut h);
+                        h.get_by_role_and_label(Role::Button, "Calcola dima").click();
+                        true
+                    }
+                    "button" => {
+                        let button = h
+                            .query_by_role_and_label(Role::Button, lang.t("diagram.show"))
+                            .or_else(|| h.query_by_role_and_label(Role::Button, lang.t("diagram.hide")))
+                            .or_else(|| h.query_by_role_and_label(Role::Button, "Sposta pannello"));
+                        button.is_some_and(|button| {
+                            button.click();
+                            true
+                        })
+                    }
+                    "letter" => {
+                        if let Some(show) = h.query_by_role_and_label(Role::Button, lang.t("diagram.show")) {
+                            show.click();
+                            settle(&mut h);
+                        }
+                        h.query_all_by_role(Role::Button)
+                            .find(|node| {
+                                node.accesskit_node().label().is_some_and(|label| {
+                                    label
+                                        .split_once(" — ")
+                                        .is_some_and(|(prefix, _)| prefix.len() == 1 && prefix.as_bytes()[0].is_ascii_uppercase())
+                                }) && rect.contains(node.rect().center())
+                            })
+                            .is_some_and(|node| {
+                                node.click();
+                                true
+                            })
+                    }
+                    _ => {
+                        let point =
+                            roles(Role::Image).next().map_or_else(|| layout.free.min + vec2(8., 28.), |image| image.rect().center());
+                        h.event(Event::PointerMoved(point));
+                        for pressed in [true, false] {
+                            h.event(Event::PointerButton {
+                                pos: point,
+                                button: PointerButton::Primary,
+                                pressed,
+                                modifiers: Modifiers::NONE,
+                            });
+                        }
+                        true
+                    }
+                };
+                settle(&mut h);
+                assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some(id), "{id} {size:?} {interaction} click");
+                let popup = egui::Popup::is_any_open(&h.ctx);
+                let text = h.ctx.text_edit_focused();
+                h.key_press(Key::Escape);
+                settle(&mut h);
+                if popup || text {
+                    assert!(!egui::Popup::is_any_open(&h.ctx) && !h.ctx.text_edit_focused(), "{id} nested control");
+                    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some(id), "{id} nested Escape closed its parent");
+                    h.key_press(Key::Escape);
+                    settle(&mut h);
+                }
+                if app(&mut h).pending_cmd.is_some() {
+                    app(&mut h).answer_pending(Some(false));
+                    settle(&mut h);
+                }
+                assert!(app(&mut h).panel().is_none(), "{id} {size:?} {interaction}, clicked {clicked}");
+                let focused = if let Some(point) = opener_at {
+                    h.ctx.memory(|m| m.focused()).and_then(|id| h.ctx.read_response(id)).is_some_and(|r| r.rect.contains(point))
+                } else {
+                    h.query_all_by_role_and_label(Role::Button, opener).any(|node| node.is_focused())
+                };
+                assert!(focused, "{id} {size:?} {interaction}, opener {opener}");
+                println!("{id}\t{size:?}\t{interaction}\t{clicked}\t{popup}\t{text}");
+            }
+        }
     }
 }
 

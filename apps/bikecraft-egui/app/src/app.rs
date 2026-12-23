@@ -3373,7 +3373,9 @@ impl BikeCraftApp {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
-        let was_text_edit = ctx.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("was-text-edit")).unwrap_or(false));
+        // egui can clear focus at the beginning of the Escape frame.
+        let text_edit = ctx.text_edit_focused() || ctx.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("was-text-edit")).unwrap_or(false));
+        let popup_open = egui::Popup::is_any_open(ctx);
         // From the command table. On macOS the native menu has the same key
         // equivalents and wins; the app still handles the ones the menu lacks.
         // egui matches modifiers logically (an extra Shift still matches), so the
@@ -3404,10 +3406,13 @@ impl BikeCraftApp {
                 self.run(Action::ZoomIn, ctx);
             }
         }
-        // An open list or menu takes Esc first and closes itself; the window under it stays.
+        // Let the active popup consume Esc. A held key must not dismiss its parent.
         if !colour_popup_open
-            && (self.drag.is_some() || !egui::Popup::is_any_open(ctx))
-            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape) || i.consume_key(Modifiers::SHIFT, Key::Escape))
+            && !popup_open
+            && ctx.input_mut(|i| {
+                i.events.iter().any(|event| matches!(event, egui::Event::Key { key: Key::Escape, pressed: true, repeat: false, .. }))
+                    && (i.consume_key(Modifiers::NONE, Key::Escape) || i.consume_key(Modifiers::SHIFT, Key::Escape))
+            })
         {
             if let Some(drag) = &self.drag {
                 let bend = matches!(drag.target, DragTarget::PlanBend { .. });
@@ -3444,14 +3449,11 @@ impl BikeCraftApp {
             } else if self.wizard.is_some() {
                 self.wizard = None;
             } else {
-                // Every Esc that reaches the work area clears the 3D measurement,
-                // however briefly the key was down (the canvas never sees the event).
-                if self.has_doc() {
-                    self.doc_mut().model.clear_measure();
-                }
                 if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
+                } else if self.has_doc() && self.doc().model.measure.a.is_some() {
+                    self.doc_mut().model.clear_measure();
                 } else if self.panel_mut().and_then(|p| p.sel.remove("preview_zoom")).is_some() {
                     if let Some(p) = self.panel_mut() {
                         p.sel.insert("z_ret".into(), String::new());
@@ -3460,21 +3462,14 @@ impl BikeCraftApp {
                 } else if let Some(badge) = self.panel_mut().and_then(|p| p.slider_badge.take()) {
                     ctx.memory_mut(|m| m.request_focus(badge));
                     ctx.request_repaint();
-                } else if self.panel_shown()
-                    && (self.panel().is_some_and(|p| p.cmd == "drive_compat")
-                        || if self.panel().is_some_and(|p| p.cmd == "routing" && self.staged_panel()) {
-                            !typing && !was_text_edit
-                        } else {
-                            crate::workspace::card_owns_escape(self, ctx)
-                        })
-                {
-                    self.dismiss_panel();
-                } else if typing {
+                } else if text_edit {
                     ctx.memory_mut(|m| {
                         if let Some(id) = m.focused() {
                             m.surrender_focus(id);
                         }
                     });
+                } else if self.screen == Screen::Work && self.panel_shown() {
+                    self.dismiss_panel();
                 } else if self.screen == Screen::Home && crate::home::close_drawer_if_open(ctx) {
                     // Closed the expanded phone Home drawer and returned focus to its toggle.
                 } else if self.screen == Screen::Home && self.has_doc() {
@@ -3674,7 +3669,9 @@ impl DialogFocus {
                 }
             } else {
                 while self.stack.last().map(|s| s.0) != modal {
-                    if let Some((_, Some(id))) = self.stack.pop() {
+                    if let Some((_, Some(id))) =
+                        self.stack.pop().filter(|(_, opener)| opener.is_some_and(|id| ctx.read_response(id).is_some()))
+                    {
                         ctx.memory_mut(|m| m.request_focus(id));
                     }
                 }

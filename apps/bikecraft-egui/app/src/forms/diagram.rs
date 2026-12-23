@@ -751,15 +751,15 @@ pub(crate) fn frame_group(app: &BikeCraftApp, ui: &mut Ui, form: &Form, opened: 
 /// Deferred miter wrap zoom lightbox (`panel_diagram::tubes::show_miter_zoom_body`).
 /// Shares `show_modal` with `import_review` so it adds zero duplicate `Modal::show` code or exports.
 #[inline(never)]
-pub(crate) fn show_miter_zoom(app: &mut BikeCraftApp, ui: &mut Ui) -> bool {
+pub(crate) fn show_miter_zoom(app: &mut BikeCraftApp, ui: &mut Ui) {
     if deferred::status_for(app.lang()) != Status::Ready {
-        return false;
+        return;
     }
     let Some(svg) = super::officina::miter_preview_svg(app) else {
         if let Some(p) = app.panel_mut() {
             p.sel.remove("preview_zoom");
         }
-        return false;
+        return;
     };
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
@@ -779,7 +779,6 @@ pub(crate) fn show_miter_zoom(app: &mut BikeCraftApp, ui: &mut Ui) -> bool {
         }
         ctx.request_repaint();
     }
-    true
 }
 
 /// Deferred steering clearance/bend-radius plot (`panel_diagram::tubes::show_steering_plot`).

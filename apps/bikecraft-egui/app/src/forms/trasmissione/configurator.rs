@@ -1080,9 +1080,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
     let lang = app.lang();
     let Some(mut config) = app.panel_mut().and_then(|p| p.drive.take()) else { return };
     let mut outcome = Outcome::None;
-    if crate::form_ui::escape_pressed(&ctx) && crate::form_ui::window_owns_escape(app, &ctx, area.layer()) {
-        outcome = Outcome::Cancel;
-    }
     egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(&ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(placed.size(), Sense::hover());
         app.probe.window = Some(rect);

@@ -277,7 +277,9 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
                 let mut bx = x + 4.0;
                 for (b, w) in group.buttons.iter().zip(&plan.widths).take(plan.shown) {
                     let br = Rect::from_min_size(pos2(bx, groups_row.top() + 2.0), vec2(*w, BUTTON_HEIGHT));
-                    if command_button(ui, &t, b, br, false).clicked() && b.enabled {
+                    let response = command_button(ui, &t, b, br, false);
+                    if response.clicked() && b.enabled {
+                        response.request_focus();
                         actions.push(Action::Command(b.id));
                     }
                     bx += w + BUTTON_GAP;
@@ -408,6 +410,7 @@ fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>
                         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     }
                     if item.clicked() && b.enabled {
+                        ui.memory_mut(|m| m.request_focus(trigger));
                         actions.push(Action::Command(b.id));
                         ui.close();
                     }

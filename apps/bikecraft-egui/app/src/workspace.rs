@@ -83,7 +83,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         match action {
             ribbon::Action::Workspace(i) => app.set_workspace(i),
             ribbon::Action::Tab(i) => app.tabs[app.workspace] = i,
-            ribbon::Action::Command(id) => app.run_command(id, &ui.ctx().clone()),
+            ribbon::Action::Command(id) => {
+                if let Some(opener) = ui.memory(|m| m.focused()) {
+                    app.dialog_opener(opener);
+                }
+                app.run_command(id, ui.ctx());
+            }
         }
     }
 
@@ -136,7 +141,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     fit_area.max.y -= 34.0;
     let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
     let session_id = card_session_id(app);
-    let opened = app.panel().filter(|_| params_open).map_or(0, |p| p.opened);
+    let opened = app.panel().filter(|_| shown).map_or(0, |p| p.opened);
     let ctx = ui.ctx().clone();
     let (previous, mut fallback, opener) = ctx.data(|d| d.get_temp::<CardSession>(session_id)).unwrap_or_default();
     if opened != previous {
@@ -193,12 +198,6 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode);
     }
 
-    // egui releases ordinary widget focus at the start of the Escape frame.
-    // Save whether the last focus belonged to this card before that can happen.
-    let id = card_id(app);
-    let focus_in_card = layout.params.is_some()
-        && ui.memory(|m| m.focused()).and_then(|focused| ui.ctx().read_response(focused)).is_some_and(|r| r.layer_id.id == id);
-    ui.data_mut(|d| d.insert_temp(id.with("focused"), focus_in_card));
     let return_focus = session_id.with("add-tube-return-focus");
     if let Some(closed_at) = ctx.data(|d| d.get_temp::<u64>(return_focus)) {
         // A sheet may disappear in a discarded pass, including after keyboard confirmation.
@@ -232,10 +231,6 @@ pub(crate) fn close_add_tube(app: &mut BikeCraftApp, ctx: &egui::Context) {
 
 fn card_id(app: &BikeCraftApp) -> Id {
     Id::NULL.with(("floating-card", app.doc().id))
-}
-
-pub(crate) fn card_owns_escape(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp(card_id(app).with("focused"))).unwrap_or_default()
 }
 
 fn edited_bounds(app: &BikeCraftApp, work: Rect, fit: Rect, readings: &[(&str, Rect)]) -> Option<Rect> {

@@ -689,19 +689,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             close_box(app, ui);
         }
     };
-    let zoom_open = app.panel().is_some_and(|p| p.sel.contains_key("preview_zoom")) && diagram::show_miter_zoom(app, ui);
+    if app.panel().is_some_and(|p| p.sel.contains_key("preview_zoom")) {
+        diagram::show_miter_zoom(app, ui);
+    }
     if modal {
         let area = egui::Modal::default_area(id).fade_in(false).fixed_pos(placed.min);
-        if !zoom_open
-            && escape_pressed(ctx)
-            && window_owns_escape(app, ctx, area.layer())
-            && !app.panel().is_some_and(|p| p.slider_badge.is_some())
-        {
-            app.dismiss_panel();
-            if app.panel().is_none() {
-                return;
-            }
-        }
         egui::Modal::new(id).area(area).frame(egui::Frame::NONE).show(ctx, |ui| {
             let (rect, _) = ui.allocate_exact_size(placed.size(), Sense::hover());
             show(app, ui, rect);
@@ -709,30 +701,6 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
     } else {
         show(app, ui, placed);
     }
-}
-
-/// Esc pressed this frame without modifiers, even when the shell already
-/// consumed it (an active editor only loses focus there).
-pub(crate) fn escape_pressed(ctx: &egui::Context) -> bool {
-    ctx.input(|i| {
-        i.raw
-            .events
-            .iter()
-            .any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape, pressed: true, modifiers, .. } if modifiers.is_none()))
-    })
-}
-
-/// Nothing else is asking the user: Esc belongs to the window on top. An open
-/// list (a combo box or menu) closes on Esc first and the window keeps its draft.
-pub(crate) fn window_owns_escape(app: &BikeCraftApp, ctx: &egui::Context, layer: egui::LayerId) -> bool {
-    ctx.memory(|m| m.top_modal_layer().is_none_or(|top| top == layer))
-        && !egui::Popup::is_any_open(ctx)
-        && !app.settings_open
-        && !app.about_open
-        && app.link_dialog.is_none()
-        && app.import_review.is_none()
-        && app.prompt.is_none()
-        && app.pending_cmd.is_none()
 }
 
 /// The suspension kinematics study (K1) in the shared window frame: the shell

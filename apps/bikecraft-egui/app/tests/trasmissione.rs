@@ -713,7 +713,8 @@ fn configurator_escape_closes_an_open_list_first_and_keeps_the_draft() {
     }
     assert!(egui::Popup::is_any_open(&h.ctx), "the list is open");
     // Esc closes only the list: the window and its draft stay.
-    h.key_press(Key::Escape);
+    let escape = |pressed| Event::Key { key: Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    h.event(escape(true));
     for _ in 0..3 {
         h.step();
     }
@@ -721,7 +722,13 @@ fn configurator_escape_closes_an_open_list_first_and_keeps_the_draft() {
     let c = app(&mut h).panel_mut().and_then(|p| p.drive.as_deref()).expect("the window stays open");
     assert!(c.has_edits(), "the draft survives");
     assert_eq!(c.state.plan.rings.len(), 3);
-    // With no list open, Esc cancels the window as before.
+    h.event(escape(true));
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(app(&mut h).panel().is_some(), "a held Escape cannot close the parent");
+    h.event(escape(false));
+    // A new press with no list open cancels the window.
     h.key_press(Key::Escape);
     for _ in 0..3 {
         h.step();
