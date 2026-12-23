@@ -74,7 +74,7 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
         "profile" | "tube_profile" | "tube_profile-section" | "tube_profile-path" => "diagram_open_profile",
         "beam" | "beam-rear" => "diagram_open_beam",
         _ if id.starts_with("study_") => "diagram_open_studies",
-        "chainrings" | "chainrings-cassette" => "diagram_open_chainrings",
+        "chainrings" | "chainrings-cassette" | "gear_table" | "guide_gears" => "diagram_open_chainrings",
         "cranks" => "diagram_open_cranks",
         "chain" => "diagram_open_chain",
         "pedals" => "diagram_open_pedals",
@@ -150,6 +150,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
                     | "chainrings"
                     | "cranks"
                     | "chain"
+                    | "gear_table"
                     | "pedals"
                     | "derailleurs"
                     | "posture"
@@ -193,7 +194,9 @@ pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
         }
         // The slider strip and chips stay folded on phones, but leave the
         // controls the same scrollable space as an expanded drawing.
-        if crate::forms::studi::persists(p.cmd) || matches!(p.cmd, "from_catalog" | "rear_triangle") && panel_has_drawing(app) {
+        if crate::forms::studi::persists(p.cmd)
+            || matches!(p.cmd, "from_catalog" | "rear_triangle" | "gear_table") && panel_has_drawing(app)
+        {
             return true;
         }
         p.cmd != "primary"
@@ -406,7 +409,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     } else {
         card::focus_on_open(app, &child, &child.response());
     }
-    let drawing = form.as_ref().and_then(|form| {
+    let sideways = form.as_ref().and_then(|form| form.diagram).is_some_and(|id| on_its_side(id, body.height()));
+    let mut drawing = form.as_ref().filter(|_| !sideways).and_then(|form| {
         pinned_schematic(app, &mut child, form);
         form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet)
     });
@@ -422,6 +426,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             if is_primary {
                 primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
             } else if let Some(form) = &form {
+                if sideways {
+                    drawing = form_diagram(app, ui, form, opened, body.height(), false);
+                }
                 form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
                 // On a phone stay-plan sheet the pinned schematic leaves a very short
                 // scroll viewport; egui's focus scroll aligns against min_rect() rather
@@ -1240,6 +1247,12 @@ fn profile_bend_index(form: &crate::forms::Form, prefix: &str) -> Option<usize> 
         .map(|i| i + 1)
 }
 
+/// A phone on its side leaves the drive panels too little height to pin the drawing: it folds
+/// to one strip, with no row of letters, and scrolls with the fields.
+fn on_its_side(id: &str, body_h: f32) -> bool {
+    body_h < 160.0 && matches!(id, "chain" | "guide_gears")
+}
+
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
 /// the shared door folds the drawing if even that space is too short.
 fn form_diagram(
@@ -1282,7 +1295,8 @@ fn form_diagram(
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let part_rows = form.fields.get(start).is_some_and(|f| f.key.starts_with("part:"));
     let open_key = if part_rows || id == "parts_alignment" { "diagram_open_parts" } else { diagram_open_key(id) };
-    if (drivetrain || guide) && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
+    let strip = chips || on_its_side(id, body_h);
+    if (drivetrain || guide) && strip && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
             app.settings.flags.insert(open_key.into(), true);
             ui.ctx().request_repaint();
@@ -2118,7 +2132,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             Kind::Choice(options) => {
                 let mut chosen = text.clone();
-                let stacked_model = wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
+                // Beside its label on a phone, the drive mode would break inside a word.
+                let stacked_model = form.diagram == Some("chain")
+                    || wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
                 let mut show_combo = |ui: &mut Ui, label: Id| {
                     // The chosen text wraps in the box; the list is as wide as its longest option.
                     let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
@@ -2306,7 +2322,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 // An instant table picks a row: its value is the picked row.
                 let pick = (f.behaviour == Behaviour::Instant).then(|| f.value.parse().ok());
                 let cmd_id = app.panel().map(|p| p.cmd).unwrap_or("");
-                let check = is_check_cmd(cmd_id).then_some((cmd_id, f.key.as_str(), form));
+                // Belt lengths stack too, when their last column would leave the panel.
+                let check = (is_check_cmd(cmd_id) || cmd_id == "chain").then_some((cmd_id, f.key.as_str(), form));
                 if let Some(row) = form_table(ui, columns, rows, pick, check) {
                     events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
                 }
@@ -2500,12 +2517,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     // open) would show just its top border. When the control sits inside the scroll
     // content and extends below the visible clip, center it instead so it is fully
     // visible. Controls above the clip (the pinned schematic) keep the original `None`.
+    // The panel itself takes the focus when it opens: it fills the view, nothing to scroll to.
+    let clip = ui.clip_rect();
     if let Some(r) = ui
         .memory(|m| m.focused())
         .and_then(|id| ui.ctx().read_response(id))
         .filter(|r| r.gained_focus() && (!compact_stay_switch || r.layer_id == ui.layer_id()))
+        .filter(|r| r.rect.top() > clip.top() || r.rect.bottom() < clip.bottom())
     {
-        let clip = ui.clip_rect();
         let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
         r.scroll_to_me(if below_viewport { Some(egui::Align::Center) } else { None });
     }
@@ -2539,7 +2558,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove("z_ret");
-        if slider && p.draft != draft {
+        // A refusal may be about a chain or belt value that a new mode turned off.
+        if (slider || p.cmd == "chain") && p.draft != draft {
             p.error = None;
         }
         if form.field("pack").is_some() && p.draft != draft {
@@ -3278,6 +3298,59 @@ mod tests {
         assert!(super::route_field_visible("w0.type", true));
     }
     use super::*;
+
+    /// On the web the gear table first shows a short loading note, and the click that opens it
+    /// gives the panel the focus. Whenever the table arrives, it opens at its first field.
+    #[test]
+    fn a_panel_that_was_loading_opens_at_its_first_field() {
+        use crate::forms::componenti::deferred::LOADING;
+        use egui_kittest::kittest::Queryable as _;
+
+        // `arrives`: the frame the table replaces the note; 0 is a table that is there at once.
+        let first_field = |size: egui::Vec2, arrives: usize| {
+            let mut h = egui_kittest::Harness::builder().with_size(size).with_step_dt(1.0 / 60.0).build_ui_state(
+                |ui, app: &mut Option<BikeCraftApp>| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            let click = |pressed| egui::Event::PointerButton {
+                pos: pos2(3.0, 3.0),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            h.event(click(true));
+            let app = h.state_mut().as_mut().unwrap();
+            let project = include_str!("../../../../examples/gravel-drivetrain.json");
+            assert!(app.load(serde_json::from_str(project).unwrap(), None, "opened", true));
+            LOADING.set(arrives > 0);
+            app.open_command("gear_table");
+            for frame in 0..40 {
+                if frame == 1 {
+                    h.event(click(false));
+                }
+                if frame == arrives {
+                    LOADING.set(false);
+                }
+                h.step();
+            }
+            let app = h.state().as_ref().unwrap();
+            let label = app.form().unwrap().fields[0].label.clone();
+            let panel = app.probe.layout.as_ref().unwrap().params.unwrap();
+            let input = h
+                .query_all_by(|n| n.role() == egui::accesskit::Role::TextInput && n.label().is_some_and(|l| l.contains(&label)))
+                .next()
+                .unwrap();
+            input.rect().top() - panel.top()
+        };
+        for size in [egui::vec2(1650.0, 962.0), egui::vec2(390.0, 844.0), egui::vec2(844.0, 390.0)] {
+            for arrives in 1..=5 {
+                assert_eq!(first_field(size, arrives), first_field(size, 0), "{size}, table at frame {arrives}");
+            }
+        }
+    }
 
     #[test]
     fn named_recovery_buttons_fit_the_card_in_each_language() {

@@ -2150,5 +2150,29 @@
     "es": "No se pudo cargar el configurador de transmisión. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger le configurateur de transmission. Vérifiez la connexion et réessayez.",
     "pt": "Não foi possível carregar o configurador de transmissão. Verifique a ligação e tente novamente."
+  },
+  "sizing.beltOnly": {
+    "en": "Belt only",
+    "it": "Solo con cinghia",
+    "de": "Nur mit Riemen",
+    "es": "Solo con correa",
+    "fr": "Avec courroie uniquement",
+    "pt": "Só com correia"
+  },
+  "sizing.chainOnly": {
+    "en": "Chain only",
+    "it": "Solo con catena",
+    "de": "Nur mit Kette",
+    "es": "Solo con cadena",
+    "fr": "Avec chaîne uniquement",
+    "pt": "Só com corrente"
+  },
+  "sizing.locked": {
+    "en": "Set by the catalogue belt",
+    "it": "Fissato dalla cinghia a catalogo",
+    "de": "Durch den Katalogriemen festgelegt",
+    "es": "Fijado por la correa del catálogo",
+    "fr": "Fixé par la courroie du catalogue",
+    "pt": "Definido pela correia do catálogo"
   }
 }

@@ -51,7 +51,19 @@ pub(crate) fn module_status() -> Status {
     #[cfg(target_family = "wasm")]
     return web::module_status();
     #[cfg(not(target_family = "wasm"))]
-    Status::Ready
+    {
+        #[cfg(test)]
+        if LOADING.get() {
+            return Status::Loading;
+        }
+        Status::Ready
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's stand-in for the second module still on its way.
+    pub(crate) static LOADING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether the second module is here, without starting its load.

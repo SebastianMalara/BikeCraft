@@ -497,7 +497,7 @@ pub enum Prompt {
 }
 
 pub struct BikeCraftApp {
-    ctx: egui::Context,
+    pub(crate) ctx: egui::Context,
     pub(crate) announcements: crate::a11y::Announcements,
     pub engine: Engine,
     pub settings: Settings,
@@ -1360,6 +1360,15 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
+        let mut kept = Vec::new();
+        if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
+            for (i, text) in p.draft.iter().enumerate() {
+                if form.fields.get(i).is_some_and(|f| !f.enabled) && p.draft_base.get(i) != Some(text) {
+                    kept.push((i, text.clone()));
+                }
+            }
+        }
         let (keys, fields) = self.panel_fields(form);
         let texts: Vec<_> = fields
             .into_iter()
@@ -1390,6 +1399,9 @@ impl BikeCraftApp {
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
+            for (i, text) in kept {
+                p.draft[i] = text;
+            }
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
             // the saved study changes (undo, redo). After its own Apply or
