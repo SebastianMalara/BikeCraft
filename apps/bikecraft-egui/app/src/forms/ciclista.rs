@@ -936,7 +936,7 @@ fn fit_reason(ctx: &Ctx, reason: &str) -> String {
 }
 
 fn fit(ctx: &Ctx) -> Form {
-    let mut form = Form { window: true, ..Form::default() };
+    let mut form = Form { window: true, transient_draft: true, ..Form::default() };
     let mode = ctx.sel("mode", "bike");
     form.push(
         ctx.choice(

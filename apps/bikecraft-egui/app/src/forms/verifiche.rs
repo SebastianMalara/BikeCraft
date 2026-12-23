@@ -448,7 +448,7 @@ fn clearances(ctx: &Ctx, form: &mut Form, name: &str, data: &Value) {
 }
 
 fn steering(ctx: &Ctx) -> Form {
-    let mut form = window();
+    let mut form = Form { transient_draft: true, ..window() };
     let mode = ctx.sel("analysis", "toe");
     form.diagram = Some(match mode.as_str() {
         "front" => "check_steering-front",
@@ -525,7 +525,7 @@ fn steering_pairs(result: &Value) -> &Value {
 }
 
 fn lean(ctx: &Ctx) -> Form {
-    let mut form = window();
+    let mut form = Form { transient_draft: true, ..window() };
     form.diagram = Some("check_lean");
     let args = setting(ctx, "lean");
     let args = if args.is_null() { json!({"side":"right","phase":"lowest","angle_deg":0}) } else { args };
@@ -594,7 +594,7 @@ const FORK_DOMAIN: [(&str, &str, Unit, f64); 5] = [
 ];
 
 fn fork(ctx: &Ctx) -> Form {
-    let mut form = window();
+    let mut form = Form { transient_draft: true, ..window() };
     let mode = ctx.sel("domain", "travel");
     let domain = mode == "domain";
     form.diagram = Some(if domain { "check_fork_domain" } else { "check_fork_travel" });
@@ -640,7 +640,7 @@ fn fork(ctx: &Ctx) -> Form {
 const UCI: [(&str, &str); 2] = [("uci-road-mass-2026-02", "uci.february"), ("uci-road-mass-2026-10-19", "uci.october")];
 
 fn uci(ctx: &Ctx) -> Form {
-    let mut form = window();
+    let mut form = Form { transient_draft: true, ..window() };
     form.diagram = Some("check_uci");
     let profile = ctx.sel("profile", UCI[0].0);
     let args = setting(ctx, &profile);

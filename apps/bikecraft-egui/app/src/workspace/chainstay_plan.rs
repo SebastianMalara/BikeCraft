@@ -239,7 +239,7 @@ pub(crate) fn apply(app: &mut BikeCraftApp) -> bool {
         app.reset_draft();
         return true;
     }
-    match crate::forms::apply(app, cmd, &form, &draft, &sel) {
+    match crate::forms::apply_with_focus(app, cmd, &form, &draft, &sel) {
         Ok(applied) => {
             if applied.is_some() || app.staged_panel() {
                 app.confirm_preview(applied);
@@ -247,10 +247,7 @@ pub(crate) fn apply(app: &mut BikeCraftApp) -> bool {
             }
             true
         }
-        Err(error) => {
-            app.panel_mut().unwrap().error = Some(error);
-            false
-        }
+        Err((field, error)) => app.refuse_panel(field, error),
     }
 }
 
@@ -264,16 +261,13 @@ pub(crate) fn preview_numeric(app: &mut BikeCraftApp) -> bool {
         return true;
     }
     let ctx = context(app);
-    match crate::forms::apply(app, cmd, &form, &draft, &sel) {
+    match crate::forms::apply_with_focus(app, cmd, &form, &draft, &sel) {
         Ok(Some((next, detail))) => {
             preview(app, next, detail, plan::EditKind::Change, ctx);
             true
         }
         Ok(None) => true,
-        Err(error) => {
-            app.panel_mut().unwrap().error = Some(error);
-            false
-        }
+        Err((field, error)) => app.refuse_panel(field, error),
     }
 }
 

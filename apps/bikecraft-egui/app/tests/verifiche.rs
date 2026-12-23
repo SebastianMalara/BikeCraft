@@ -563,21 +563,19 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     assert!(app.apply_panel());
     assert_eq!(app.doc().history.steps().len(), steps_before_tol + 2);
 
-    // Steering on a bare frame (no drivetrain): explains drivetrain dependency and offers direct Configure drivetrain CTA
-    // with pending-edit guard; once a drivetrain exists without shoes, offers Configure shoes CTA.
+    // Steering on a bare frame offers the Configure drivetrain CTA. The angle is local to the analysis.
     app.close_panel();
     app.open_command("steering");
     let f = app.form().unwrap();
     assert_eq!(f.diagram, Some("check_steering-toe"));
     assert!(f.field("open_drivetrain").is_some(), "bare frame without drivetrain offers Configure drivetrain CTA");
+    let before_steering = app.doc().document.clone();
     set(&mut app, "angle_deg", "15");
     app.form_action("open_drivetrain");
-    assert_eq!(app.pending_cmd, Some(bikecraft_egui::app::DRIVE_CONFIG), "pending draft triggers standard pending-edit guard");
-    assert_eq!(app.panel().unwrap().cmd, "steering");
-    app.pending_cmd = None;
-    set(&mut app, "angle_deg", "0");
-    app.form_action("open_drivetrain");
+    assert_eq!(app.pending_cmd, Some(bikecraft_egui::app::DRIVE_CONFIG), "the analysis footer has an enabled Apply");
+    app.answer_pending(Some(false));
     assert_eq!(app.panel().unwrap().cmd, bikecraft_egui::app::DRIVE_CONFIG);
+    assert_eq!(app.doc().document, before_steering);
 
     // On a project with a drivetrain but no shoes, Steering offers Configure shoes CTA.
     let mut with_drive = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);

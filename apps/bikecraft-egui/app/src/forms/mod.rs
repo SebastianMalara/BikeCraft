@@ -237,6 +237,8 @@ pub struct Form {
     /// There are no edits to apply (results, checks or immediate view controls).
     /// The footer has a single Close button.
     pub read_only: bool,
+    /// Apply updates a local view or analysis, without writing the project or a library.
+    pub transient_draft: bool,
     /// Used at the bench, with gloves or on a tablet: its buttons are
     /// [`bikecraft_ui_kit::theme::size::BENCH_HEIGHT`] tall.
     pub bench: bool,
@@ -615,12 +617,19 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
 
 type FormError = (Option<usize>, String);
 
+#[inline(never)]
+pub(crate) fn draft_differs(units: Units, unit: Option<Unit>, draft: &str, shown: &str) -> bool {
+    draft.trim() != shown.trim()
+        && !unit.is_some_and(|unit| parse(units, unit, draft).is_some_and(|value| parse(units, unit, shown) == Some(value)))
+}
+
+#[cfg_attr(target_family = "wasm", inline(never))]
 fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Result<Vec<(&'a Field, Value)>, FormError> {
     let lang = app.lang();
     let units = app.settings.units;
     let mut out = Vec::new();
     for (i, (f, text)) in form.fields.iter().zip(draft).enumerate() {
-        if f.behaviour != Behaviour::Draft || !f.enabled || text.trim() == f.value.trim() {
+        if f.behaviour != Behaviour::Draft || !f.enabled || !draft_differs(units, f.unit(), text, &f.value) {
             continue;
         }
         let value = match &f.kind {
@@ -675,6 +684,16 @@ pub struct Draft<'a> {
 }
 
 impl Draft<'_> {
+    /// Keep a field-specific validation error with its input.
+    pub(super) fn field_error(&self, key: &str, message: String) -> String {
+        self.error_field.set(self.form.fields.iter().position(|field| field.key == key));
+        message
+    }
+
+    fn first_edit(&self) -> Option<usize> {
+        let field = self.edits.iter().find(|(_, value)| value.is_null()).or_else(|| self.edits.first())?.0;
+        self.form.fields.iter().position(|candidate| candidate.key == field.key)
+    }
     pub fn doc(&self) -> &Value {
         &self.app.doc().document
     }
@@ -791,11 +810,15 @@ pub(crate) fn apply_with_focus(
     let d = Draft { app, cmd, form, draft, sel, edits, error_field: Default::default() };
     Ok((p.apply)(&d)
         .map_err(|message| {
-            let field = d.error_field.get().or_else(|| match cmd {
-                "sleeves" => tubi::sleeve_error_field(&d, &message),
-                "headset" => diagram::cockpit_headset_error_field(&d, &message),
-                _ => None,
-            });
+            let field = d
+                .error_field
+                .get()
+                .or_else(|| match cmd {
+                    "sleeves" => tubi::sleeve_error_field(&d, &message),
+                    "headset" => diagram::cockpit_headset_error_field(&d, &message),
+                    _ => None,
+                })
+                .or_else(|| d.first_edit());
             (field, message)
         })?
         .map(|next| {

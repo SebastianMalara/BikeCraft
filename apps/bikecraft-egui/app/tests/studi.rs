@@ -375,13 +375,19 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
                             .focus();
                     }
                     if cmd == "long_john" {
-                        // Esc also cancels while editing a focused field.
+                        // A focused study edit must ask before closing.
                         set(h.state_mut().as_mut().unwrap(), "handlebar_deg", "15");
                         h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "handlebar_deg"))));
                     }
                     settle(&mut h);
                     h.key_press(Key::Escape);
                     settle(&mut h);
+                    if cmd == "long_john" {
+                        let app = h.state_mut().as_mut().unwrap();
+                        assert_eq!(app.pending_cmd, Some("dismiss"));
+                        app.answer_pending(Some(false));
+                        settle(&mut h);
+                    }
                     let app = h.state().as_ref().unwrap();
                     assert!(app.panel().is_none(), "{cmd} did not cancel");
                     assert_eq!(app.probe.sheet, before, "{cmd} moved the drawing");

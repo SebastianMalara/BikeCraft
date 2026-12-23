@@ -448,7 +448,7 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     assert_eq!(a.toasts.last().unwrap().at, last_toast);
     a.doc_mut().views[0] = Some(bikecraft_egui::app::ViewXf { center: [10.0, 20.0], scale: 2.0 });
     set(a, "cfg.boom_x_mm", "730.00");
-    assert!(a.panel_pending());
+    assert!(!a.panel_pending(), "equivalent numeric input leaves the panel clean");
     assert!(a.apply_panel());
     assert_eq!(a.doc().views[0].unwrap().scale, 2.0);
     assert_eq!(a.toasts.last().unwrap().at, last_toast);

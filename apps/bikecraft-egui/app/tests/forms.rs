@@ -444,6 +444,8 @@ fn add_tube_session_and_saved_tubes() {
     a.open_command("add_tube");
     set(a, "start_fraction", "30");
     a.dismiss_panel();
+    assert!(a.pending_cmd.is_some());
+    a.answer_pending(Some(false));
     assert_eq!(geo(a), saved);
     a.open_command("add_tube");
     a.form_select("member", "aggiuntivo-1".into());
@@ -1614,19 +1616,19 @@ fn no_tube_stays_highlighted_after_its_panel_goes() {
 fn cancelling_the_pending_question_keeps_the_open_panels_highlight() {
     let mut h = with_sample();
     let a = app(&mut h);
-    a.open_tube("down_tube");
-    a.panel_mut().unwrap().draft[0] = "700".into();
+    a.open_tube("top_tube");
+    set(a, "top_tube", "700");
     assert!(a.panel_pending());
-    a.open_tube("top_tube");
+    a.open_tube("down_tube");
     assert!(a.pending_cmd.is_some(), "the question is asked");
-    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the target waits for the answer");
+    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "the target waits for the answer");
     a.answer_pending(None);
-    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "Cancel: the open panel keeps its tube");
-    assert!(a.tube_panel_open("down_tube") && a.panel_pending(), "and its typed value");
-    a.open_tube("top_tube");
+    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "Cancel: the open panel keeps its tube");
+    assert!(a.tube_panel_open("top_tube") && a.panel_pending(), "and its typed value");
+    a.open_tube("down_tube");
     a.answer_pending(Some(false));
-    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "Discard: the other tube is opened and highlighted");
-    assert!(a.tube_panel_open("top_tube"));
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "Discard: the other tube is opened and highlighted");
+    assert!(a.tube_panel_open("down_tube"));
 }
 
 #[test]

@@ -23,6 +23,7 @@ fn invalid_steps(state: &Editor) -> bool {
 
 fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
     let r = &mut state.rules;
+    let mut invalid_step = None;
     ui.horizontal_wrapped(|ui| {
         let invalid = state.invalid_label && state.edited_label == 0;
         if text(ui, l.t("run.sizeRun.base"), 0, &mut r["base"], invalid) {
@@ -108,11 +109,14 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                                     edit = edit.text_color(bikecraft_ui_kit::theme::tokens(ui.ctx()).error);
                                 }
                                 let edit = ui.add_sized(vec2(44., 24.), edit).labelled_by(label.id);
-                                if malformed(value) {
+                                if invalid {
                                     ui.ctx().accesskit_node_builder(edit.id, |node| {
                                         node.set_invalid(egui::accesskit::Invalid::True);
                                         node.set_description(l.t("run.sizeRun.number"));
                                     });
+                                }
+                                if parse_step(value).is_none() {
+                                    invalid_step.get_or_insert(edit.id);
                                 }
                                 edit.labelled_by(ui.label("mm").id)
                             })
@@ -134,6 +138,20 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     let hint = ui.label(l.t("run.sizeRun.stepHint"));
     for &(_, _, id) in &fields {
         describe(ui, id, hint.id);
+    }
+    if std::mem::take(&mut state.recover) {
+        let target = if r["base"].as_str().is_none_or(|value| value.trim().is_empty()) {
+            Some(Id::unique(("size-label", 0_i64)))
+        } else {
+            invalid_step.or_else(|| fields.first().map(|(_, _, id)| *id))
+        };
+        if let Some(target) = target {
+            if let Some(field) = ui.ctx().read_response(target) {
+                field.scroll_to_me(Some(egui::Align::Center));
+            }
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with("size-run-focus"), Some(target)));
+            ui.ctx().request_repaint();
+        }
     }
     guide(ui, options, l, "size_run", &fields);
     ui.collapsing(l.t("run.angleLimits"), |ui| {
@@ -233,7 +251,7 @@ pub(crate) fn guide(ui: &mut Ui, options: &usvg::Options<'_>, l: Lang, id: &str,
 }
 
 #[inline(never)]
-pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect, inset: f32) {
+pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, row, recovery): (Rect, Rect, Option<Rect>), inset: f32) {
     let lang = app.lang();
     let state = app.panel_mut().unwrap().sizes.take();
     if let Some(field) =
@@ -242,6 +260,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: R
         body.memory_mut(|mem| mem.request_focus(field));
     }
     let mut state = state.or_else(|| app.doc_mut().paused_run.take()).unwrap_or_else(|| Box::new(Editor::open(app)));
+    if std::mem::take(&mut state.confirm_requested) {
+        if state.reply["can_apply"] == true && !state.missing_steps() && !state.invalid_label && !state.selected().is_empty() {
+            state.apply = true;
+        } else {
+            state.recover = true;
+        }
+    }
     let applying = state.apply;
     let next = state.update(app, body);
     let mut notice_rect = None;
@@ -330,6 +355,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: R
             }
         }
     });
+    state.pending = !state.excluded.is_empty() || state.rules != state.baseline || invalid_steps(&state);
     let reserved = notice_rect.map_or(0., |r| r.height() + 4.);
     crate::form_ui::remember_height(app, ui.ctx(), scroll.content_size.y + inset + reserved, None);
     let reason = notice_rect.map(|r| {
@@ -342,8 +368,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: R
         )
         .id
     });
-    let mut footer = ui
-        .new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12., 10.))).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    let mut footer = crate::form_ui::footer_row(ui, row);
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();
         return;
@@ -353,8 +378,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: R
         let next = if link.is_some() { size_run::activate(&next, state.inspect) } else { Ok(next) };
         match next {
             Ok(doc) => {
-                app.close_panel();
-                app.commit(doc, "size_run", "");
+                app.finish_size_run(doc);
                 if let Some(link) = link {
                     link.open(app, ui.ctx(), &state.rules["rows"][state.inspect.to_string()]["fit"]);
                 }
@@ -397,6 +421,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: R
         state.apply_revision.get_or_insert_with(|| app.doc().history.revision().to_owned());
         ui.ctx().request_repaint();
     }
+    crate::form_ui::pending_stay(app, &mut footer, recovery);
     app.panel_mut().unwrap().sizes = Some(state);
 }
 

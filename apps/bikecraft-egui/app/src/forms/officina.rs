@@ -384,8 +384,8 @@ pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<
 
 fn workshop(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
-    let mut form = Form { window: true, ..Default::default() };
     let view = workshop_view(ctx.app);
+    let mut form = Form { window: true, transient_draft: view != "inventory", ..Default::default() };
     let setup = setup_of(ctx.sel);
     form.push(selector(
         "view",
@@ -661,8 +661,9 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
 
 /// #240: the stock in hand typed in the window: the text per specification
 /// (the export worker reads the pieces) and the saw kerf.
-fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
-    let invalid = || app.lang().t("shop.invalidStock").to_string();
+fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let invalid = || lang.t("shop.invalidStock").to_string();
     let form = app.form().ok_or_else(invalid)?;
     let hand: Vec<[String; 2]> = form
         .fields
@@ -670,7 +671,10 @@ fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
         .filter(|f| f.key.starts_with("hand."))
         .map(|f| [f.label.clone(), typed(app, &f.key).unwrap_or_default()])
         .collect();
-    let kerf = typed(app, "kerf").and_then(|t| parse(app.settings.units, Unit::Mm, &t)).ok_or_else(invalid)?;
+    let kerf = typed(app, "kerf")
+        .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
+        .filter(|value| (0.0..=10.0).contains(value))
+        .ok_or_else(|| app.invalid_panel_field("kerf", invalid()))?;
     Ok(json!({"kerf_mm": kerf, "hand": hand}))
 }
 
@@ -965,14 +969,15 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
 /// The setup typed in the window over the last one applied, range-checked as
 /// Studio's inputs (tilt ±45°, extensions ±100 mm; #245 allowances 0–50 mm). A
 /// view shows only some of these fields; the others keep their applied values.
-fn typed_setup(app: &BikeCraftApp) -> Result<Value, String> {
+fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
     let lang = app.lang();
     let units = app.settings.units;
     let invalid = || lang.t("shop.invalidFixture").to_string();
     let mut setup = setup_of(&app.panel().map(|p| p.sel.clone()).unwrap_or_default());
     for (key, field, unit, [min, max]) in SETUP_FIELDS {
         if let Some(text) = typed(app, key) {
-            let v = parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(invalid)?;
+            let v =
+                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.invalid_panel_field(key, invalid()))?;
             setup[*field] = json!(v);
         }
     }

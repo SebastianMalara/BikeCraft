@@ -656,11 +656,12 @@ fn configurator_opens_whole_at_1280_by_720_with_a_single_apply() {
     let screen = egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0));
     assert!(screen.contains_rect(window), "{window:?} inside {screen:?}");
     let apply = app(&mut h).lang().t("apply").to_string();
-    assert_eq!(h.query_all_by_label(&apply).count(), 1, "one Apply");
-    // Nothing changed yet: Apply is offered, writes nothing and closes.
+    let done = app(&mut h).lang().t("done").to_string();
+    assert_eq!(h.query_all_by_label(&apply).count(), 0, "an untouched plan has no edit to apply");
+    // Done closes without writing an unchanged configuration.
     let steps = app(&mut h).doc().history.steps().len();
     assert!(!configurator(app(&mut h)).has_edits());
-    h.get_by_label(&apply).click();
+    h.get_by_label(&done).click();
     for _ in 0..3 {
         h.step();
     }
@@ -728,11 +729,13 @@ fn configurator_escape_closes_an_open_list_first_and_keeps_the_draft() {
     }
     assert!(app(&mut h).panel().is_some(), "a held Escape cannot close the parent");
     h.event(escape(false));
-    // A new press with no list open cancels the window.
+    // A new press with no list open asks whether to keep the draft.
     h.key_press(Key::Escape);
     for _ in 0..3 {
         h.step();
     }
+    assert_eq!(app(&mut h).pending_cmd, Some("dismiss"));
+    app(&mut h).answer_pending(Some(false));
     assert!(app(&mut h).panel().is_none());
     assert_eq!(app(&mut h).doc().document, before);
 }

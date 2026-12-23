@@ -69,6 +69,8 @@ pub struct DriveConfig {
     pub wheel_mm: f64,
     ring_text: String,
     cog_text: String,
+    numbers: [Option<String>; 4],
+    pending_text: bool,
     filters: BTreeMap<&'static str, String>,
 }
 
@@ -234,6 +236,8 @@ impl DriveConfig {
         let mut config = Self {
             ring_text: teeth_text(&rings),
             cog_text: teeth_text(&cogs),
+            numbers: Default::default(),
+            pending_text: false,
             initial: state.clone(),
             state,
             scale: Scale::Speed,
@@ -249,8 +253,24 @@ impl DriveConfig {
     }
 
     /// The user changed something that Apply would write.
+    #[inline(never)]
     pub fn has_edits(&self) -> bool {
-        self.state != self.initial
+        self.pending_text || self.state != self.initial
+    }
+
+    fn rejected_input(&self) -> Option<(usize, &str)> {
+        for (index, text) in self.numbers.iter().enumerate() {
+            if let Some(text) = text {
+                return Some((index, text));
+            }
+        }
+        if parse_teeth(&self.ring_text).as_deref() != Some(self.state.plan.rings.as_slice()) {
+            return Some((RINGS_INPUT, &self.ring_text));
+        }
+        if parse_teeth(&self.cog_text).as_deref() != Some(self.state.plan.cogs.as_slice()) {
+            return Some((COGS_INPUT, &self.cog_text));
+        }
+        None
     }
 
     fn rings(&self) -> &[u32] {
@@ -730,8 +750,38 @@ fn cassette_teeth_of(snapshot: &Value) -> Vec<u32> {
 /// committed here. Mirrors what the old wizard's review installed, for the
 /// stage mixes the configurator allows.
 #[inline(never)]
-pub fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, String> {
+pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
+    let Some(config) = app.panel().and_then(|p| p.drive.as_deref()) else { return false };
+    // Nothing changed: close without writing (no empty undo step). On a
+    // project with no drivetrain the proposal itself is the edit.
+    if !config.has_edits() && app.doc().document["drivetrain"].is_object() {
+        return true;
+    }
+    match result(app, config, ctx) {
+        Ok(next) => {
+            // An unchanged document is no edit (no empty undo step).
+            if next != app.doc().document {
+                app.commit(next, CMD, "");
+            }
+            true
+        }
+        Err(e) => {
+            if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
+                drive.error = Some(e);
+            }
+            false
+        }
+    }
+}
+
+#[inline(never)]
+pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> Result<Value, String> {
     let lang = app.lang();
+    if let Some((key, text)) = config.rejected_input() {
+        ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
+        let label = INPUT_LABELS[key];
+        return Err(lang.f("field_invalid", &[("field", lang.t(label)), ("text", text.trim())]));
+    }
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
         return Err(lang.f("driveConfig.applyBlocked", &[("reason", message(lang, &block).as_str())]));
     }
@@ -1065,6 +1115,7 @@ pub enum Outcome {
     None,
     Apply,
     Cancel,
+    Dismiss,
 }
 
 /// Draw the window: header, two columns, footer with Cancel and the one Apply.
@@ -1092,10 +1143,9 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             close_button.request_focus();
         }
         if close_button.clicked() {
-            outcome = Outcome::Cancel;
+            outcome = Outcome::Dismiss;
         }
-        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
-        ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
+        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &["apply", "cancel"]);
         let body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
@@ -1131,16 +1181,23 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
-        let mut footer = ui.new_child(
-            egui::UiBuilder::new().max_rect(foot.shrink2(vec2(14.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
-        );
-        footer.spacing_mut().item_spacing.x = 6.0;
-        if widgets::button(&mut footer, lang.t("apply"), widgets::Kind::Primary, config.fits()).clicked() {
+        let mut footer = crate::form_ui::footer_row(ui, row);
+        config.pending_text = config.rejected_input().is_some();
+        let edited = config.has_edits();
+        let action = if edited {
+            "apply"
+        } else if app.doc().document["drivetrain"].is_object() {
+            "done"
+        } else {
+            "componenti.add"
+        };
+        if widgets::button(&mut footer, lang.t(action), widgets::Kind::Primary, edited || config.fits()).clicked() {
             outcome = Outcome::Apply;
         }
         if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
             outcome = Outcome::Cancel;
         }
+        crate::form_ui::pending_stay(app, &mut footer, recovery);
         if let Some(error) = &config.error {
             footer.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.label(RichText::new(error).size(size::FONT_SMALL).color(t.error));
@@ -1155,6 +1212,7 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             app.apply_drive();
         }
         Outcome::Cancel => app.close_panel(),
+        Outcome::Dismiss => app.dismiss_panel(),
         Outcome::None => {}
     }
 }
@@ -1299,37 +1357,69 @@ fn record_items(lang: Lang, list: &[&Value]) -> Vec<(String, String, String)> {
     list.iter().map(|r| (s(&r["id"]), dc::product_name(r), key_data(lang, r))).collect()
 }
 
+const CRANK: usize = 0;
+const SHORTER: usize = 1;
+const LONGER: usize = 2;
+const CADENCE: usize = 3;
+const RINGS_INPUT: usize = 4;
+const COGS_INPUT: usize = 5;
+const INPUT_LABELS: [&str; 6] = [
+    "driveConfig.crankLength",
+    "driveConfig.shorter",
+    "driveConfig.longer",
+    "driveConfig.cadence",
+    "driveConfig.ringTeeth",
+    "driveConfig.cogTeeth",
+];
+
 /// Teeth typed by hand: the draft lives in the configurator; it applies when the
 /// field loses focus (Enter or Tab).
-fn teeth_field(ui: &mut Ui, id: &'static str, text: &mut String, enabled: bool) -> Option<String> {
-    let resp = ui.add_enabled(
-        enabled,
-        egui::TextEdit::singleline(text).id(Id::unique(("drive-teeth", id))).desired_width(ui.available_width() - 2.0),
-    );
+fn teeth_field(ui: &mut Ui, id: usize, text: &mut String, enabled: bool) -> Option<String> {
+    let id = Id::NULL.with(id);
+    let resp = ui.add_enabled(enabled, egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width() - 2.0));
+    reveal_rejected(ui, &resp);
     resp.lost_focus().then(|| text.clone())
 }
 
 /// A number field whose typed text survives frames while it has focus; the
 /// value applies when it loses focus and is inside `range`.
+#[inline(never)]
 fn number_field(
     ui: &mut Ui,
     lang: Lang,
-    id: Id,
+    draft: &mut Option<String>,
+    key: usize,
     value: f64,
-    digits: usize,
-    width: f32,
+    (digits, width): (usize, f32),
     range: std::ops::RangeInclusive<f64>,
 ) -> Option<f64> {
     let shown = lang.number(value, digits);
-    let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
+    let id = Id::NULL.with(key);
+    let mut text = draft.take().unwrap_or_else(|| shown.clone());
     let resp = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(width));
-    if resp.lost_focus() || !resp.has_focus() {
-        ui.data_mut(|d| d.remove::<String>(id));
-    } else {
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
-    }
+    reveal_rejected(ui, &resp);
     let parse = |text: &str| text.trim().replace(',', ".").parse::<f64>().ok();
-    resp.lost_focus().then(|| parse(&text)).flatten().filter(|v| Some(*v) != parse(&shown) && range.contains(v))
+    let typed = parse(&text);
+    if typed == parse(&shown) {
+        return None;
+    }
+    if resp.lost_focus() && typed.is_some_and(|value| range.contains(&value)) {
+        return typed;
+    }
+    *draft = Some(text);
+    None
+}
+
+fn reveal_rejected(ui: &Ui, response: &egui::Response) {
+    let pending = Id::NULL.with("drive-rejected-focus");
+    if ui.data(|d| d.get_temp::<Id>(pending)) == Some(response.id) {
+        response.scroll_to_me(Some(egui::Align::Center));
+        if ui.clip_rect().contains(response.rect.center()) {
+            response.request_focus();
+            ui.data_mut(|d| d.remove::<Id>(pending));
+        }
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The left column: system, parts, belt, verdict.
@@ -1409,16 +1499,14 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             || plan.front == Front::TwoSpeed && record(&c.state.front_product)["drivetrain"]["fit"]["chainring_teeth"].is_number();
         let mut text = c.ring_text.clone();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, "rings", &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, RINGS_INPUT, &mut text, !fixed));
         c.ring_text = text;
         if let Some(v) = typed {
-            if !c.set_teeth(true, &v) {
-                c.ring_text = teeth_text(&c.state.plan.rings);
-            }
+            c.set_teeth(true, &v);
         }
     }
     row(ui, &tr("driveConfig.crankLength"), |ui| {
-        if let Some(v) = number_field(ui, lang, Id::unique("drive-crank"), c.state.crank_length, 1, 80.0, 100.0..=220.0) {
+        if let Some(v) = number_field(ui, lang, &mut c.numbers[CRANK], CRANK, c.state.crank_length, (1, 80.0), 100.0..=220.0) {
             c.state.crank_length = v;
         }
         ui.label(RichText::new("mm").size(size::FONT_SMALL).color(t.text_dim));
@@ -1468,12 +1556,10 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let mut text = c.cog_text.clone();
         let fixed = !c.state.cassette.is_empty();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, "cogs", &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, COGS_INPUT, &mut text, !fixed));
         c.cog_text = text;
         if let Some(v) = typed {
-            if !c.set_teeth(false, &v) {
-                c.cog_text = teeth_text(&c.state.plan.cogs);
-            }
+            c.set_teeth(false, &v);
         }
     }
     if plan.rear == Rear::Cassette {
@@ -1601,12 +1687,12 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     if c.state.tensioner != Tensioner::None {
         row(ui, &tr("driveConfig.travel"), |ui| {
             ui.label(RichText::new("−").color(t.text_dim)).on_hover_text(tr("driveConfig.shorter"));
-            if let Some(v) = number_field(ui, lang, Id::unique("drive-shorter"), c.state.shorter_mm, 0, 48.0, 0.0..=200.0) {
+            if let Some(v) = number_field(ui, lang, &mut c.numbers[SHORTER], SHORTER, c.state.shorter_mm, (0, 48.0), 0.0..=200.0) {
                 c.state.shorter_mm = v;
                 c.sync();
             }
             ui.label(RichText::new("+").color(t.text_dim)).on_hover_text(tr("driveConfig.longer"));
-            if let Some(v) = number_field(ui, lang, Id::unique("drive-longer"), c.state.longer_mm, 0, 48.0, 0.0..=200.0) {
+            if let Some(v) = number_field(ui, lang, &mut c.numbers[LONGER], LONGER, c.state.longer_mm, (0, 48.0), 0.0..=200.0) {
                 c.state.longer_mm = v;
                 c.sync();
             }
@@ -1689,7 +1775,7 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
-                if let Some(v) = number_field(ui, lang, Id::unique("drive-cadence"), c.state.cadence, 0, 40.0, 20.0..=200.0) {
+                if let Some(v) = number_field(ui, lang, &mut c.numbers[CADENCE], CADENCE, c.state.cadence, (0, 40.0), 20.0..=200.0) {
                     c.state.cadence = v;
                 }
                 ui.label(RichText::new(tr("driveConfig.cadence")).size(size::FONT_LABEL).color(t.text));

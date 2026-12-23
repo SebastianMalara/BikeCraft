@@ -305,18 +305,21 @@ fn editing(p: &ParamPanel) -> Option<Value> {
 
 /// Whether the open My parts editor holds unsaved work.
 pub fn dirty(app: &BikeCraftApp) -> bool {
-    app.panel().and_then(editing).is_some_and(|edit| {
-        edit["dirty"] == true || app.panel().is_some_and(|p| p.sel.get("view").is_some_and(|v| v == "mine")) && app.panel_pending()
-    })
+    app.panel().is_some_and(has_unsaved_edit)
 }
 
 /// Whether panel `p`, in any tab, holds My parts work that closing its tab
 /// would lose: a change waiting for the lock, or the editor's unsaved values,
 /// typed ones included.
 pub fn unsaved(p: &ParamPanel) -> bool {
-    let typed = p.draft.iter().zip(&p.draft_base).any(|(d, base)| d.trim() != base.trim());
-    p.sel.contains_key(PENDING)
-        || editing(p).is_some_and(|edit| edit["dirty"] == true || p.sel.get("view").is_some_and(|v| v == "mine") && typed)
+    p.sel.contains_key(PENDING) || has_unsaved_edit(p)
+}
+
+fn has_unsaved_edit(p: &ParamPanel) -> bool {
+    editing(p).is_some_and(|edit| {
+        edit["dirty"] == true
+            || p.sel.get("view").is_some_and(|v| v == "mine") && p.draft.iter().zip(&p.draft_base).any(|(d, base)| d.trim() != base.trim())
+    })
 }
 
 /// The panel selector of an action asked for before My parts was here, or

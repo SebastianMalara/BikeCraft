@@ -211,8 +211,10 @@ impl StudyWindow {
     /// Detach, offered while the project carries a study, asks the shell to
     /// remove it (`project.kinematics.apply` with `null`).
     pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
-        let enabled = has_project && self.pending_study().is_some();
-        let button = widgets::button(ui, tr("kinematics.apply"), widgets::Kind::Primary, enabled);
+        let edited = self.has_edits();
+        let enabled = has_project && (edited || self.pending_study().is_some());
+        let label = if edited { "kinematics.apply" } else { "save" };
+        let button = widgets::button(ui, tr(label), widgets::Kind::Primary, enabled);
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
             return Footer::None;

@@ -1698,8 +1698,9 @@ fn lab_analyze(app: &BikeCraftApp, doc: &Value, study: Option<&Value>) -> Result
 }
 
 fn lab(c: &Ctx) -> Form {
-    let mut f = Form { window: true, ..Form::default() };
     let doc = &c.app.doc().document;
+    let transient_draft = c.sel("temporary", "") == "true" || doc["assembly_version"].is_null();
+    let mut f = Form { window: true, transient_draft, ..Form::default() };
     let study = c.sel.get("study").and_then(|s| serde_json::from_str(s).ok());
     let report = match lab_analyze(c.app, doc, study.as_ref()) {
         Ok(report) => report,
@@ -1929,7 +1930,7 @@ fn lab(c: &Ctx) -> Form {
             }
         }
     }
-    if c.sel("temporary", "") == "true" || doc["assembly_version"].is_null() {
+    if transient_draft {
         if view != "files" {
             f.push(button(c, "export_study", "drivetrainLab.portable"));
         }

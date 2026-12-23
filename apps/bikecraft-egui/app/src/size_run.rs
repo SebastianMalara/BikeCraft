@@ -53,7 +53,9 @@ pub fn tree(app: &mut BikeCraftApp, ui: &mut Ui) {
 #[derive(Default)]
 pub struct Editor {
     rules: Value,
+    baseline: Value,
     manual: [Option<[String; 3]>; 2],
+    pending: bool,
     suggested_base: bool,
     apply_revision: Option<String>,
     sources: Vec<(String, String)>,
@@ -71,6 +73,8 @@ pub struct Editor {
     // field that was edited, even if the user moved before the reply.
     edited_label: i64,
     invalid_label: bool,
+    recover: bool,
+    confirm_requested: bool,
 }
 
 fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value, invalid: bool) -> bool {
@@ -143,7 +147,22 @@ impl Editor {
             .filter(|s| s.size.as_deref() == Some("M"))
             .filter_map(|s| Some((s.archetype?, s.label.trim_end_matches(" M").to_owned())))
             .collect();
-        Self { inspect: -rules["smaller"].as_i64().unwrap_or(0), sources, rules, suggested_base, ..Default::default() }
+        Self {
+            inspect: -rules["smaller"].as_i64().unwrap_or(0),
+            sources,
+            baseline: rules.clone(),
+            rules,
+            suggested_base,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn has_edits(&self) -> bool {
+        self.pending
+    }
+
+    pub(crate) fn request_confirmation(&mut self) {
+        self.confirm_requested = true;
     }
 
     fn selected(&self) -> Vec<i64> {

@@ -20,6 +20,9 @@ use serde_json::{json, Value};
 const TEXT: &str = include_str!("../assets/i18n/shell-kinematics.json");
 
 fn tr(key: &str) -> &'static str {
+    if key == "save" {
+        return i18n::Lang::En.t(key);
+    }
     static LABELS: OnceLock<Value> = OnceLock::new();
     LABELS.get_or_init(|| serde_json::from_str(TEXT).unwrap())[key]["en"]
         .as_str()
@@ -71,7 +74,13 @@ fn harness(size: Vec2, dark: bool, attached: Option<Study>, render: bool) -> Har
                         let action = state.study.footer(ui, &tr, true);
                         if action != Footer::None {
                             let detach = action == Footer::Detach;
-                            let study = if detach { Value::Null } else { json!(state.study.pending_study().unwrap()) };
+                            let study = if detach {
+                                Value::Null
+                            } else if let Some(study) = state.study.pending_study() {
+                                json!(study)
+                            } else {
+                                return;
+                            };
                             let payload = json!({"document": state.history.document(), "study": study});
                             match state.engine.operation("project.kinematics.apply", payload) {
                                 Ok(document) => {
@@ -247,7 +256,8 @@ fn idle_and_draft_edits_are_separate_from_one_explicit_apply() {
     assert_eq!(h.state().history.steps().len(), 2);
     assert_ne!(h.state().history.revision(), revision);
     assert_eq!(h.state().history.document()["suspension_kinematics"]["version"], 1);
-    h.get_by_label(tr("kinematics.apply")).click();
+    assert!(h.get_by_label(tr("save")).accesskit_node().is_disabled());
+    h.get_by_label(tr("save")).click();
     settle(&mut h);
     assert_eq!(h.state().history.steps().len(), 2);
     assert!(h.state_mut().history.undo());
@@ -337,7 +347,7 @@ fn compact_and_wide_study_in_both_themes() {
                 assert!(dimensions.top() > drawing.bottom() + 230.0);
                 assert!((drawing.left() - dimensions.left()).abs() < 4.0);
             }
-            assert!(w.contains_rect(h.get_by_label(tr("kinematics.apply")).rect()));
+            assert!(w.contains_rect(h.get_by_label(tr("save")).rect()));
             if let Some(path) = &shots {
                 h.render().expect("render study").save(path.join(format!("{layout}-{name}.png"))).unwrap();
             }
@@ -360,7 +370,7 @@ fn an_applied_window_shows_the_saved_study_and_keeps_its_sample() {
     let sample = h.state().study.sample();
     assert!(sample > 0);
     assert!(h.state().study.shows_saved(&Value::Null), "an unattached, unedited draft matches no saved study");
-    h.get_by_label(tr("kinematics.apply")).click();
+    h.get_by_label(tr("save")).click();
     settle(&mut h);
     let saved = h.state().history.document()["suspension_kinematics"].clone();
     assert!(h.state().study.shows_saved(&saved));
@@ -375,7 +385,7 @@ fn a_detached_window_follows_the_restored_study() {
     let mut h = harness(vec2(1440.0, 900.0), false, None, false);
     step_slider(&mut h, "kinematics.wheel_travel", Key::End);
     let sample = h.state().study.sample();
-    h.get_by_label(tr("kinematics.apply")).click();
+    h.get_by_label(tr("save")).click();
     settle(&mut h);
     let saved = h.state().history.document()["suspension_kinematics"].clone();
     h.get_by_label(tr("kinematics.detach")).click();

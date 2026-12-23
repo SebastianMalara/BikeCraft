@@ -182,9 +182,17 @@ pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let form = app.form().ok_or_else(invalid)?;
             let draft = &app.panel().ok_or_else(invalid)?.draft;
             let text = |key| form.fields.iter().zip(draft).find(|(f, _)| f.key == key).map(|(_, v)| v.trim()).unwrap_or_default();
-            let mm = parse(app.settings.units, Unit::Mm, text("inventory.mm")).ok_or_else(invalid)?;
-            let qty = text("inventory.qty").parse::<u32>().map_err(|_| invalid())?;
-            let row = [text("inventory.spec").into(), mm.to_string(), qty.to_string(), text("inventory.at").into()];
+            let mut row = ["inventory.spec", "inventory.mm", "inventory.qty", "inventory.at"].map(|key| text(key).to_owned());
+            let mm = parse(app.settings.units, Unit::Mm, &row[1])
+                .filter(|value| (1.0..=10000.0).contains(value))
+                .ok_or_else(|| app.invalid_panel_field("inventory.mm", invalid()))?;
+            let qty = row[2]
+                .parse::<u32>()
+                .ok()
+                .filter(|value| (1..=100).contains(value))
+                .ok_or_else(|| app.invalid_panel_field("inventory.qty", invalid()))?;
+            row[1] = mm.to_string();
+            row[2] = qty.to_string();
             if let Some(i) = index {
                 *rows.get_mut(i).ok_or_else(invalid)? = row;
             } else {

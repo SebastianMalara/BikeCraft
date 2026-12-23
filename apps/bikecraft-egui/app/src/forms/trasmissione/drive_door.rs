@@ -2,7 +2,6 @@
 use super::configurator::{self, DriveConfig};
 use crate::app::BikeCraftApp;
 use crate::forms::componenti::deferred::{self, Status};
-use serde_json::Value;
 
 #[inline(never)]
 pub(crate) fn open(app: &BikeCraftApp) -> DriveConfig {
@@ -11,9 +10,13 @@ pub(crate) fn open(app: &BikeCraftApp) -> DriveConfig {
 }
 
 #[inline(never)]
-pub(crate) fn result(app: &BikeCraftApp, config: &DriveConfig) -> Result<Value, String> {
-    debug_assert!(deferred::module_here());
-    configurator::result(app, config)
+pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
+    deferred::module_here() && configurator::apply(app, ctx)
+}
+
+#[inline(never)]
+pub(crate) fn pending(config: &DriveConfig) -> bool {
+    deferred::module_here() && config.has_edits()
 }
 
 #[inline(never)]

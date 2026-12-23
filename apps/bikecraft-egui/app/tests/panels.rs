@@ -429,6 +429,157 @@ fn assert_bar_fits(h: &Harness<'static, State>, at: &str) {
 }
 
 #[test]
+fn round3_typed_geometry_requires_a_dismissal_decision() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        app(&mut h).new_from_starter("blank");
+        run(&mut h, "primary");
+        app(&mut h).panel_mut().unwrap().draft[0] = "390.0".into();
+        settle(&mut h);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(app(&mut h).panel().is_none(), "{size:?}: retyping the value created a draft");
+        run(&mut h, "primary");
+        app(&mut h).panel_mut().unwrap().draft[0] = "410".into();
+        settle(&mut h);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(h.query_by_role_and_label(egui::Role::Button, "Resta nel pannello").is_some(), "{size:?}: typed Reach was lost");
+    }
+}
+
+#[test]
+fn round3_special_refusal_reveals_the_required_field() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        app(&mut h).new_from_starter("blank");
+        run(&mut h, "special");
+        let a = app(&mut h);
+        a.form_select("family", "long_john".into());
+        let field = a.panel().unwrap().draft_keys.iter().position(|key| key == "cfg.deck_length_mm").unwrap();
+        let before = a.doc().document.clone();
+        a.panel_mut().unwrap().draft[field].clear();
+        assert!(!if size.x < 500.0 { a.finish_panel() } else { a.apply_panel() });
+        settle(&mut h);
+        assert_eq!(app(&mut h).doc().document, before);
+        let b = open_panel(&mut h);
+        let input = h.get_by_role_and_label(egui::Role::TextInput, "Lunghezza del pianale");
+        assert!(input.is_focused() && input.rect().bottom() < b.bottom() - panels::FOOTER_HEIGHT, "{size:?}: special dimension");
+    }
+}
+
+#[test]
+fn round3_registry_draft_dismissal_and_numeric_recovery() {
+    use bikecraft_egui::forms::{self, Behaviour, Kind};
+    use egui::{Id, Key, Role};
+
+    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        let mut coverage = (0, 0);
+        let has_apply = |h: &mut Harness<'static, State>| {
+            let card = open_panel(h);
+            h.query_all_by_role_and_label(Role::Button, Lang::It.t("apply")).any(|node| {
+                let center = node.rect().center();
+                card.contains(center) && center.y >= card.bottom() - panels::FOOTER_HEIGHT && !node.accesskit_node().is_disabled()
+            })
+        };
+        let mut confirmed = Vec::new();
+        for cmd in forms::commands() {
+            let open = |h: &mut Harness<'static, State>| {
+                let a = app(h);
+                if a.has_doc() {
+                    a.close_doc(a.active);
+                }
+                assert!(a.load(fixture.clone(), None, "opened", true));
+                a.open_command(cmd);
+                if cmd == "tube_stock" {
+                    a.form_select("inventory.row", "down_tube".into());
+                }
+                settle(h);
+            };
+            open(&mut h);
+            let a = app(&mut h);
+            if a.panel().is_none_or(|p| p.cmd != cmd) {
+                continue;
+            }
+            let Some(form) = a.form() else { continue };
+            let mut candidates = form.fields.iter().enumerate().filter(|(_, field)| field.enabled && field.behaviour == Behaviour::Draft);
+            let edit = candidates.find_map(|(i, field)| {
+                let next = match &field.kind {
+                    Kind::Number { .. } if !field.value.is_empty() => String::new(),
+                    Kind::Text => format!("{} A", field.value),
+                    Kind::Check => (field.value != "true").to_string(),
+                    Kind::Choice(options) | Kind::Chips(options) => options.iter().find(|(value, _)| value != &field.value)?.0.clone(),
+                    _ => return None,
+                };
+                Some((i, next))
+            });
+            if let Some((index, next)) = edit {
+                assert!(!has_apply(&mut h), "{size:?} {cmd}: untouched form should not show a pending Apply");
+                coverage.0 += 1;
+                for mouse in [false, true] {
+                    if mouse {
+                        open(&mut h);
+                    }
+                    app(&mut h).panel_mut().unwrap().draft[index].clone_from(&next);
+                    settle(&mut h);
+                    let asks = has_apply(&mut h);
+                    if asks && !mouse {
+                        confirmed.push(cmd);
+                    }
+                    if mouse {
+                        let card = open_panel(&mut h);
+                        let close = h
+                            .query_all_by_role_and_label(Role::Button, Lang::It.t("close"))
+                            .find(|node| card.contains(node.rect().center()) && node.rect().center().y < card.top() + 40.0)
+                            .unwrap_or_else(|| panic!("{cmd} has no header close"));
+                        close.click();
+                    } else {
+                        for _ in 0..3 {
+                            h.key_press(Key::Escape);
+                            settle(&mut h);
+                            if app(&mut h).pending_cmd.is_some() || app(&mut h).panel().is_none() {
+                                break;
+                            }
+                        }
+                    }
+                    settle(&mut h);
+                    let a = app(&mut h);
+                    assert_eq!(a.pending_cmd.is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                    assert_eq!(a.panel().is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                }
+            }
+            for (index, field) in form.fields.iter().enumerate().filter(|(_, f)| {
+                f.enabled && f.behaviour == Behaviour::Draft && !f.value.is_empty() && matches!(f.kind, Kind::Number { .. })
+            }) {
+                open(&mut h);
+                let a = app(&mut h);
+                let before = a.doc().document.clone();
+                a.panel_mut().unwrap().draft[index].clear();
+                if a.apply_panel() {
+                    continue;
+                }
+                settle(&mut h);
+                assert_eq!(app(&mut h).doc().document, before, "{size:?} {cmd} {}", field.key);
+                let card = open_panel(&mut h);
+                let id = Id::NULL.with(("form-field", &field.key));
+                assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "{size:?} {cmd} {}", field.key);
+                let input = h.ctx.read_response(id).unwrap().rect;
+                assert!(input.bottom() < card.bottom() - panels::FOOTER_HEIGHT, "{size:?} {cmd} {}", field.key);
+                coverage.1 += 1;
+                break;
+            }
+        }
+        for cmd in ["title_block", "paper", "tube_stock", "cut_list", "steering"] {
+            assert!(confirmed.contains(&cmd), "{size:?}: {cmd} must offer Apply and keep its changed draft");
+        }
+        assert!(coverage.0 >= 30 && coverage.1 >= 8, "{size:?}: {coverage:?}");
+        println!("{size:?}: {} dismissal panels and {} numeric refusals", coverage.0, coverage.1);
+    }
+}
+
+#[test]
 fn pending_repair_footer_fits_in_every_locale() {
     for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
         for lang in Lang::ALL {
@@ -1880,8 +2031,8 @@ fn drive_configurator_fits_phone_390_without_horizontal_clipping() {
         }
     }
     let cancel = h.get_by_role_and_label(egui::accesskit::Role::Button, "Cancel").rect();
-    let apply = h.get_by_role_and_label(egui::accesskit::Role::Button, "Apply").rect();
-    assert!(cancel.right() <= PHONE.x && cancel.bottom() <= PHONE.y && apply.right() <= PHONE.x && apply.bottom() <= PHONE.y);
+    let add = h.get_by_role_and_label(egui::accesskit::Role::Button, "Add").rect();
+    assert!(cancel.right() <= PHONE.x && cancel.bottom() <= PHONE.y && add.right() <= PHONE.x && add.bottom() <= PHONE.y);
 }
 
 #[test]
@@ -1996,7 +2147,7 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
     settle(&mut h);
 
-    // Editable Kind::W window (tolerances): Apply commits in one undo step; Cancel & Esc discard drafts.
+    // Apply commits in one undo step. Cancel discards directly and Escape asks first.
     run(&mut h, "tolerances");
     assert!(!app(&mut h).form().unwrap().read_only, "tolerances is editable");
     let steps_before = app(&mut h).doc().history.steps().len();
@@ -2033,8 +2184,14 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     settle(&mut h);
     h.key_press(egui::Key::Escape);
     settle(&mut h);
-    assert!(app(&mut h).panel().is_none(), "Esc dismisses window");
-    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Esc adds no history step");
+    assert_eq!(app(&mut h).pending_cmd, Some("dismiss"), "Esc asks before discarding the typed edit");
+    app(&mut h).answer_pending(None);
+    assert_eq!(app(&mut h).panel().unwrap().draft[idx], "9", "Stay keeps the typed edit");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    app(&mut h).answer_pending(Some(false));
+    assert!(app(&mut h).panel().is_none(), "Discard dismisses the window");
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Discard adds no history step");
 
     // Collaudo telaio gives each changed measurement confirmation its own revision.
     run(&mut h, "inspection");
@@ -2061,7 +2218,7 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     settle(&mut h);
     assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "two Undos restore the empty Collaudo reading");
 
-    // Le mie parti keeps its own Close footer even when a draft input (e.g., mine.trim) is pending.
+    // A changed My Parts draft has an enabled Apply and asks before closing.
     run(&mut h, "from_catalog");
     app(&mut h).form_select("view", "mine".into());
     settle(&mut h);
@@ -2083,16 +2240,19 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     let panel = open_panel(&mut h);
     assert_eq!(
         h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).filter(|n| panel.expand(2.0).contains_rect(n.rect())).count(),
-        0,
-        "dirty My parts never swaps Close for generic Apply"
+        1,
+        "dirty My Parts offers one Apply"
     );
     assert_eq!(
         h.query_all_by_role_and_label(egui::accesskit::Role::Button, &footer_close)
             .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
             .count(),
-        1,
-        "dirty My parts keeps single footer Chiudi"
+        0,
+        "dirty My Parts does not show a Close-only footer"
     );
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert_eq!(app(&mut h).pending_cmd, Some("dismiss"));
 }
 
 #[test]

@@ -930,7 +930,8 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
             lead: match t.kind {
                 ToastKind::Info => Lead::Info,
                 ToastKind::Success => Lead::Done,
-                ToastKind::Warning | ToastKind::Error => Lead::Error,
+                ToastKind::Warning => Lead::Warning,
+                ToastKind::Error => Lead::Error,
             },
             left: (1.0 - (t.paused_at.unwrap_or(now) - t.at) / life(t)) as f32,
             action: t.undo.filter(|&id| active == Some(id) && app.drag.is_none()).map(|_| lang.t(t.undo_label.unwrap_or("undo"))),
@@ -939,7 +940,7 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     // Priority order: newest Error and Undo-bearing toasts first, then newest Info/Done.
     let mut order: Vec<usize> = (0..items.len()).rev().collect();
     order.sort_by_key(|&i| {
-        let urgent = items[i].lead == Lead::Error || items[i].action.is_some();
+        let urgent = matches!(items[i].lead, Lead::Warning | Lead::Error) || items[i].action.is_some();
         if urgent { 0u8 } else { 1u8 }
     });
 

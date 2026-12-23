@@ -525,7 +525,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
 
 /// Keep Size Run’s editor out of startup along with its diagram assets.
 #[inline(never)]
-pub(crate) fn size_run_window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: Rect, inset: f32) {
+pub(crate) fn size_run_window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: (Rect, Rect, Option<Rect>), inset: f32) {
     if ready(body, app.lang()).is_none() {
         panel_diagram::size_run::window(app, body, ui, foot, inset);
     }

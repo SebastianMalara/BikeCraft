@@ -184,6 +184,9 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    transient_draft: bool,
+    pending_in_background: bool,
+    pub(crate) annotation_baseline: Vec<(String, String)>,
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
@@ -958,6 +961,10 @@ impl BikeCraftApp {
             model: Default::default(),
         };
         self.cancel_drag();
+        let pending = self.doc_panel_pending(self.active);
+        if let Some(panel) = self.panel_mut() {
+            panel.pending_in_background = pending;
+        }
         self.docs.push(doc);
         self.active = self.docs.len() - 1;
         self.reference_frame = false;
@@ -1086,7 +1093,7 @@ impl BikeCraftApp {
     }
 
     fn save_project(&mut self, i: usize, ctx: &egui::Context, ask: bool, close: bool) {
-        let pending = self.doc_panel_pending(i);
+        let pending = if i == self.active { self.panel_holds() } else { self.doc_panel_pending(i) };
         crate::workspace::clear_plan_nudges(ctx);
         let Some(d) = self.docs.get(i) else { return };
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1115,25 +1122,18 @@ impl BikeCraftApp {
 
     pub(crate) fn doc_panel_pending(&self, i: usize) -> bool {
         if i == self.active {
-            return self.panel_holds();
+            return self.panel().is_some_and(|p| !p.transient_draft) && self.panel_holds();
         }
-        self.docs.get(i).and_then(|d| d.panel.as_ref()).is_some_and(|p| {
-            p.preview_base.is_some()
-                || p.stay_session.is_some()
-                || p.study.as_ref().is_some_and(|s| s.window.has_edits())
-                || p.drive.as_ref().is_some_and(|c| c.has_edits())
-                || !p.pending_drafts.is_empty()
-                || p.draft.iter().zip(&p.draft_base).any(|(draft, base)| draft.trim() != base.trim())
-                || crate::forms::componenti::deferred::unsaved(p)
-        })
+        self.docs.get(i).and_then(|d| d.panel.as_ref()).is_some_and(|p| p.pending_in_background)
     }
 
     pub(crate) fn doc_needs_save_or_discard(&self, i: usize) -> bool {
         self.docs[i].dirty() || self.doc_panel_pending(i)
     }
 
+    #[inline(never)]
     fn has_unsaved_work(&self) -> bool {
-        (0..self.docs.len()).any(|i| self.doc_needs_save_or_discard(i))
+        self.panel_holds() || (0..self.docs.len()).any(|i| self.doc_needs_save_or_discard(i))
     }
 
     /// Record a change as a new undo step (dropping any redo steps). `kind` and
@@ -1286,13 +1286,9 @@ impl BikeCraftApp {
         bikecraft_presentation::standard_dimensions::readings(&self.doc().drawing.scene).into_iter().find(|r| r.id == id).map(|r| r.value)
     }
 
-    fn panel_texts(&self) -> Vec<String> {
-        self.panel_fields().1.into_iter().map(|(_, text)| text).collect()
-    }
-
     /// The open panel's field keys (forms only), and each field's text edit id
     /// and shown text.
-    fn panel_fields(&self) -> (Vec<String>, Vec<(egui::Id, String)>) {
+    fn panel_fields(&self, form: Option<crate::forms::Form>) -> (Vec<String>, Vec<(egui::Id, String)>) {
         let id = egui::Id::NULL;
         match self.panel() {
             Some(p) if p.cmd == "primary" => {
@@ -1302,8 +1298,7 @@ impl BikeCraftApp {
                 Vec::new(),
                 vec![(id.with(("reading-field", key)), self.reading_value(key).map_or_else(String::new, |v| self.value_text(key, v)))],
             ),
-            Some(_) => self
-                .form()
+            Some(_) => form
                 .map(|f| {
                     f.fields
                         .into_iter()
@@ -1354,7 +1349,9 @@ impl BikeCraftApp {
         if !self.has_doc() {
             return;
         }
-        let (keys, fields) = self.panel_fields();
+        let form = self.form();
+        let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        let (keys, fields) = self.panel_fields(form);
         let texts: Vec<_> = fields
             .into_iter()
             .map(|(id, text)| {
@@ -1380,6 +1377,7 @@ impl BikeCraftApp {
                 };
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
+            p.transient_draft = transient;
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
@@ -1494,29 +1492,54 @@ impl BikeCraftApp {
         self.typed_panel_pending() || self.staged_panel()
     }
 
+    #[inline(never)]
     pub(crate) fn typed_panel_pending(&self) -> bool {
+        self.typed_panel_pending_in(self.form().as_ref())
+    }
+
+    #[inline(never)]
+    pub(crate) fn typed_panel_pending_in(&self, form: Option<&crate::forms::Form>) -> bool {
+        use crate::forms::{Behaviour, Kind, Unit, draft_differs};
+        let Some(p) = self.panel() else { return false };
         if self.plan_bend_dragging() {
-            return false; // The drag starts with a clean form and displays a temporary value.
+            return false;
         }
-        if let Some(study) = self.panel().and_then(|p| p.study.as_ref()) {
+        if let Some(study) = &p.study {
             return study.window.has_edits();
         }
-        if let Some(drive) = self.panel().and_then(|p| p.drive.as_ref()) {
-            return drive.has_edits();
+        if let Some(drive) = &p.drive {
+            return crate::forms::trasmissione::drive_door::pending(drive);
         }
-        self.panel().is_some_and(|p| {
-            (p.cmd == "special" && !p.sel.is_empty())
-                || (p.cmd == "add_tube" && p.sel.contains_key("remove"))
-                || (crate::forms::componenti::cockpit_panel(p.cmd) && !p.pending_drafts.is_empty())
-                || p.draft.iter().zip(self.panel_texts()).any(|(d, shown)| d.trim() != shown)
-        })
+        if let Some(sizes) = &p.sizes {
+            return sizes.has_edits();
+        }
+        if (p.cmd == "special" && !p.sel.is_empty())
+            || crate::forms::studi::selection_pending(self, p)
+            || crate::forms::quote::selection_pending(self.settings.units, p, form)
+            || (p.cmd == "add_tube" && p.sel.contains_key("remove"))
+            || (crate::forms::componenti::cockpit_panel(p.cmd) && !p.pending_drafts.is_empty())
+        {
+            return true;
+        }
+        let units = self.settings.units;
+        if let Some(form) = form {
+            p.draft.iter().zip(&form.fields).any(|(draft, field)| {
+                field.enabled
+                    && field.behaviour == Behaviour::Draft
+                    && !matches!(field.kind, Kind::Info)
+                    && draft_differs(units, field.unit(), draft, &field.value)
+            })
+        } else {
+            p.draft.iter().zip(&p.draft_base).any(|(draft, shown)| draft_differs(units, Some(Unit::Plain), draft, shown))
+        }
     }
 
     /// The panel holds what replacing it would lose: typed values, My parts'
     /// unsaved work, or a change waiting for the library's lock.
+    #[inline(never)]
     pub fn panel_holds(&self) -> bool {
         use crate::forms::componenti::deferred;
-        (self.panel_pending() && !crate::forms::componenti::in_saved_shapes(self)) || deferred::dirty(self) || deferred::parked(self)
+        crate::form_ui::footer_has_pending_apply(self, self.form().as_ref()) || deferred::parked(self)
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -1589,6 +1612,7 @@ impl BikeCraftApp {
 
     /// The pending-changes question answered: Apply (`Some(true)`), Discard
     /// (`Some(false)`) or Cancel (`None`, the typed values stay).
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn answer_pending(&mut self, answer: Option<bool>) {
         if self.pending_cmd.is_none() {
             return;
@@ -1597,7 +1621,7 @@ impl BikeCraftApp {
             Some(true) => {
                 let applying_drive = self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG);
                 if applying_drive {
-                    if !self.apply_drive_candidate() {
+                    if !crate::forms::trasmissione::drive_door::apply(self, &self.ctx.clone()) {
                         self.pending_repair = true;
                         return;
                     }
@@ -1615,6 +1639,7 @@ impl BikeCraftApp {
         self.complete_pending();
     }
 
+    #[cfg_attr(target_family = "wasm", inline(never))]
     fn clear_pending(&mut self) {
         self.pending_cmd = None;
         self.pending_action = None;
@@ -1630,6 +1655,7 @@ impl BikeCraftApp {
         self.pending_repair = false;
     }
 
+    #[cfg_attr(target_family = "wasm", inline(never))]
     fn complete_pending(&mut self) {
         let Some(next) = self.pending_cmd else { return };
         let tab = self.pending_tab.and_then(|id| self.doc_index(id));
@@ -1736,20 +1762,9 @@ impl BikeCraftApp {
         self.screen = Screen::Home;
     }
 
-    /// Close a window the user dismisses (Cancel, ×, Esc). The kinematics study
-    /// asks first while it has edits it has not applied, as opening another
-    /// command does, and so does Parts with unsaved measured work; a change waiting
-    /// for the library's lock runs first. Every other panel closes at once.
+    /// Ask about pending project edits on × and the final Escape.
     pub fn dismiss_panel(&mut self) {
-        use crate::forms::componenti::deferred;
-        if self.staged_panel() || crate::workspace::plan_door::stay_pending(self) {
-            self.clear_pending();
-            self.pending_cmd = Some(DISMISS);
-            self.pending_repair = false;
-            return;
-        }
-        let study = self.panel().is_some_and(|p| p.study.is_some()) && self.panel_pending();
-        if study || deferred::dirty(self) || deferred::parked(self) {
+        if self.panel_holds() {
             self.clear_pending();
             self.pending_cmd = Some(DISMISS);
         } else {
@@ -1843,6 +1858,18 @@ impl BikeCraftApp {
             }
             return self.apply_reading(id);
         }
+        if matches!(p.cmd, "add_dim" | "add_note") {
+            if !self.panel_pending() {
+                return true;
+            }
+            self.run_action(p.cmd, "save");
+            return self.panel().is_none_or(|p| p.error.is_none());
+        }
+        if p.sizes.is_some() {
+            self.panel_mut().unwrap().sizes.as_mut().unwrap().request_confirmation();
+            self.ctx.request_repaint();
+            return false;
+        }
         if p.study.is_some() {
             return self.apply_kinematics();
         }
@@ -1870,11 +1897,7 @@ impl BikeCraftApp {
             }
             let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, text) else {
                 let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
-                if let Some(p) = self.panel_mut() {
-                    p.error = Some(msg);
-                    p.focus = Some(index);
-                }
-                return false;
+                return self.refuse_panel(Some(index), msg);
             };
             let unit = if f.angle { "°" } else { self.settings.units.suffix() };
             named.push(format!("{} {}", f.label(lang), crate::forms::change_text(&self.field_text(f), &self.value_text(f.key, v), unit)));
@@ -1893,10 +1916,8 @@ impl BikeCraftApp {
                 true
             }
             Err(e) => {
-                if let Some(p) = self.panel_mut() {
-                    p.error = Some(e);
-                }
-                false
+                let focus = p.draft.iter().zip(PRIMARY.iter()).position(|(text, field)| text.trim() != self.field_text(field));
+                self.refuse_panel(focus, e)
             }
         }
     }
@@ -1965,40 +1986,51 @@ impl BikeCraftApp {
             self.answer_pending(Some(true));
             return self.panel().is_none_or(|p| p.cmd != DRIVE_CONFIG);
         }
-        let accepted = self.apply_drive_candidate();
+        let accepted = crate::forms::trasmissione::drive_door::apply(self, &self.ctx.clone());
         if accepted {
             self.close_panel();
         }
         accepted
     }
 
-    fn apply_drive_candidate(&mut self) -> bool {
-        let Some(config) = self.panel().and_then(|p| p.drive.as_deref()) else { return false };
-        // Nothing changed: close without writing (no empty undo step). On a
-        // project with no drivetrain the proposal itself is the edit.
-        if !config.has_edits() && self.doc().document["drivetrain"].is_object() {
-            return true;
-        }
-        match crate::forms::trasmissione::drive_door::result(self, config) {
-            Ok(next) => {
-                // An unchanged document is no edit (no empty undo step).
-                if next != self.doc().document {
-                    self.commit(next, DRIVE_CONFIG, "");
-                }
-                true
-            }
-            Err(e) => {
-                if let Some(drive) = self.panel_mut().and_then(|p| p.drive.as_mut()) {
-                    drive.error = Some(e);
-                }
-                false
-            }
-        }
-    }
-
     fn set_panel_error(&mut self, e: Option<String>) {
         if let Some(p) = self.panel_mut() {
             p.error = e;
+        }
+    }
+
+    #[inline(never)]
+    pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
+        if let Some(panel) = self.panel_mut() {
+            panel.focus = field;
+            panel.error = Some(error);
+        }
+        self.ctx.request_repaint();
+        false
+    }
+
+    #[cold]
+    pub(crate) fn invalid_panel_field(&mut self, key: &str, error: String) -> String {
+        let field = self.panel().and_then(|p| p.draft_keys.iter().position(|name| name == key));
+        self.focus_panel_error(field, error)
+    }
+
+    #[cold]
+    pub(crate) fn focus_panel_error(&mut self, field: Option<usize>, error: String) -> String {
+        if let Some(panel) = self.panel_mut() {
+            panel.focus = field;
+        }
+        self.ctx.request_repaint();
+        error
+    }
+
+    pub(crate) fn finish_size_run(&mut self, document: Value) {
+        if self.pending_repair {
+            self.commit(document, "size_run", "");
+            self.complete_pending();
+        } else {
+            self.close_panel();
+            self.commit(document, "size_run", "");
         }
     }
 
@@ -2092,11 +2124,14 @@ impl BikeCraftApp {
                 }
             };
         }
-        if crate::forms::studi::persists(cmd) {
+        let form = crate::forms::build(self, cmd, &sel);
+        if form.window
+            && form.field(crate::form_ui::WINDOW_APPLY).is_some()
+            && (crate::forms::studi::persists(cmd) || self.typed_panel_pending_in(Some(&form)))
+        {
             self.run_action(cmd, crate::form_ui::WINDOW_APPLY);
             return self.panel().is_none_or(|p| p.error.is_none());
         }
-        let form = crate::forms::build(self, cmd, &sel);
         if draft.len() != form.fields.len() {
             self.refresh_draft();
             if self.staged_panel() && !self.typed_panel_pending() {
@@ -2138,13 +2173,7 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Err((field, e)) => {
-                if let Some(p) = self.panel_mut() {
-                    p.focus = field;
-                }
-                self.set_panel_error(Some(e));
-                false
-            }
+            Err((field, e)) => self.refuse_panel(field, e),
         }
     }
 
@@ -2538,10 +2567,7 @@ impl BikeCraftApp {
         let name = lang.t(bikecraft_presentation::standard_dimensions::message(id));
         let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, &text) else {
             let msg = lang.f("field_invalid", &[("field", name), ("text", &text)]);
-            if let Some(p) = self.panel_mut() {
-                p.error = Some(msg);
-            }
-            return false;
+            return self.refuse_panel(Some(0), msg);
         };
         let value = if bikecraft_presentation::standard_dimensions::is_angle(id) { v } else { self.settings.units.parse(v) };
         let d = self.doc();
@@ -2552,12 +2578,7 @@ impl BikeCraftApp {
                 self.announcements.status(lang.t("fit.applied"));
                 true
             }
-            Err(e) => {
-                if let Some(p) = self.panel_mut() {
-                    p.error = Some(e);
-                }
-                false
-            }
+            Err(e) => self.refuse_panel(Some(0), e),
         }
     }
 
@@ -3640,7 +3661,7 @@ impl BikeCraftApp {
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]
-        io::web::set_unsaved(self.has_unsaved_work());
+        io::web::set_unsaved((0..self.docs.len()).any(|i| self.doc_needs_save_or_discard(i)));
         let editing_end = ctx.text_edit_focused();
         ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("was-text-edit"), editing_end));
         focus_ring(&ctx, self.probe.params_focus);
@@ -3842,6 +3863,36 @@ mod tests {
         app.tx.send(saved(3)).unwrap();
         app.pump(&ctx);
         assert!(!app.has_doc());
+    }
+
+    #[test]
+    fn local_analysis_asks_in_the_app_without_a_browser_close_warning() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        app.open_sample();
+        app.open_command("steering");
+        let panel = app.panel_mut().unwrap();
+        let index = panel.draft_keys.iter().position(|key| key == "angle_deg").unwrap();
+        panel.draft[index] = "15".into();
+        assert!(!app.doc_panel_pending(app.active));
+        assert!(app.has_unsaved_work());
+        app.dismiss_panel();
+        assert_eq!(app.pending_cmd, Some(DISMISS));
+    }
+
+    #[test]
+    fn opening_a_project_keeps_the_background_drafts_close_warning() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        app.open_sample();
+        app.open_command("primary");
+        app.panel_mut().unwrap().draft[0] = "410".into();
+        let before = app.doc_panel_pending(0);
+        app.open_sample();
+        assert!(before);
+        assert!(app.doc_panel_pending(0));
+        assert!(!app.doc_panel_pending(1));
+        app.switch_to(0);
+        assert_eq!(app.panel().unwrap().draft[0], "410");
+        assert!(app.panel_holds());
     }
 
     #[test]

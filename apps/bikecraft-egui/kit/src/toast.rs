@@ -17,6 +17,7 @@ const GAP: f32 = 8.0;
 pub enum Lead {
     Info,
     Done,
+    Warning,
     Error,
 }
 
@@ -44,7 +45,17 @@ fn lead_colour(t: &Tokens, lead: Lead) -> egui::Color32 {
     match lead {
         Lead::Info => t.accent,
         Lead::Done => t.success,
+        Lead::Warning => t.warning,
         Lead::Error => t.error,
+    }
+}
+
+fn paint_lead(painter: &egui::Painter, t: &Tokens, lead: Lead, at: Pos2) {
+    let ink = lead_colour(t, lead);
+    if lead == Lead::Warning {
+        painter.text(at, egui::Align2::CENTER_CENTER, "⚠", theme::font(size::FONT_SMALL), ink);
+    } else {
+        painter.circle_filled(at, 3.5, ink);
     }
 }
 
@@ -116,10 +127,10 @@ pub fn column_ordered(ui: &Ui, free: Rect, items: &[Item], order: &[usize], clos
         out.rects.push(r);
         out.shown.push(i);
         painter.add(theme::card_shadow(&t).as_shape(r, CornerRadius::same(size::RADIUS_LG)));
-        let border = if item.lead == Lead::Error { t.error } else { t.border };
+        let border = if matches!(item.lead, Lead::Warning | Lead::Error) { lead_colour(&t, item.lead) } else { t.border };
         painter.rect(r, CornerRadius::same(size::RADIUS_LG), t.panel, Stroke::new(1.0, border), StrokeKind::Inside);
         let dot = pos2(r.left() + 14.0, r.top() + 9.0 + galley.size().y.min(18.0) / 2.0);
-        painter.circle_filled(dot, 3.5, lead_colour(&t, item.lead));
+        paint_lead(&painter, &t, item.lead, dot);
         painter.galley(pos2(r.left() + 28.0, r.top() + 9.0), galley, t.text);
         // Keep ids stable as older notifications above this one expire.
         let id = Id::NULL.with(("toast", item.text));
@@ -174,7 +185,7 @@ pub fn column_ordered(ui: &Ui, free: Rect, items: &[Item], order: &[usize], clos
 pub fn inline_bar(ui: &Ui, bar_rect: Rect, item: &Item, close_label: &str) -> (Option<bool>, Rect) {
     let t = theme::tokens(ui.ctx());
     let r = bar_rect.shrink2(vec2(4.0, 2.0));
-    let border = if item.lead == Lead::Error { t.error } else { t.accent };
+    let border = if matches!(item.lead, Lead::Warning | Lead::Error) { lead_colour(&t, item.lead) } else { t.accent };
     let mut result = None;
     egui::Area::new(Id::NULL.with("toast-fallback")).order(egui::Order::Foreground).fixed_pos(r.min).show(ui.ctx(), |ui| {
         ui.set_min_size(r.size());
@@ -182,7 +193,7 @@ pub fn inline_bar(ui: &Ui, bar_rect: Rect, item: &Item, close_label: &str) -> (O
         let painter = ui.painter();
         painter.rect(r, CornerRadius::same(size::RADIUS_MD), t.panel, Stroke::new(1.5, border), StrokeKind::Inside);
         let cy = r.center().y;
-        painter.circle_filled(pos2(r.left() + 12.0, cy), 3.5, lead_colour(&t, item.lead));
+        paint_lead(painter, &t, item.lead, pos2(r.left() + 12.0, cy));
         let id = Id::NULL.with(("toast-inline", item.text));
         let close = Rect::from_center_size(pos2(r.right() - 14.0, cy), vec2(24.0, 24.0));
         let mut text_right = close.left() - 6.0;
