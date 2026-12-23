@@ -1,0 +1,408 @@
+{
+  "assembly_version": 1,
+  "frame": {
+    "schema_version": 1,
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "conventions": {
+      "coordinates": "bb_origin_x_forward_y_left_z_up",
+      "seat_angle_reference": "bb_to_seat_top_chord"
+    },
+    "geometry": {
+      "name": "Albarda Custom M",
+      "reach": 382,
+      "stack": 600,
+      "head_angle": 69.5,
+      "head_length": 155,
+      "seat_angle": 74,
+      "seat_length": 500,
+      "chainstay": 426,
+      "bb_drop": 88,
+      "rear_old": 142,
+      "bb_width": 68,
+      "bb_od": 52,
+      "bb_bore": 47,
+      "chainstay_layout": "tubular",
+      "head_od": 52,
+      "head_id": 44,
+      "seat_od": 33.2,
+      "seat_wall": 0.8,
+      "seat_bend_height": 120,
+      "seat_bend_offset": 18,
+      "seat_joint_inset": 40,
+      "top_joint_inset": 25,
+      "down_joint_inset": 35,
+      "fork_length": 410,
+      "fork_offset": 53,
+      "lower_headset_stack": 12,
+      "front_bsd": 622,
+      "front_tire_height": 55.88,
+      "rear_bsd": 622,
+      "rear_tire_height": 55.88,
+      "rear_tire_width": 55.88,
+      "top_tube": {
+        "code": "SLFG11600",
+        "trim_start": 20,
+        "reverse": false
+      },
+      "down_tube": {
+        "code": "user:acme-dt-318-09-06-08-m2c5@sha256:51c60a19d1b7114244424bc47aea4cfe4901f4a3a7a9c2899bfed460de930223",
+        "trim_start": 10,
+        "reverse": false,
+        "revision": 1
+      },
+      "parts_used": {
+        "user:acme-dt-318-09-06-08-m2c5@sha256:51c60a19d1b7114244424bc47aea4cfe4901f4a3a7a9c2899bfed460de930223": {
+          "origin": "user",
+          "part": {
+            "format": "bikecraft.part",
+            "format_version": 1,
+            "type": "tube",
+            "status": "ready",
+            "revision": 1,
+            "updated_on": "2026-12-23",
+            "licence": "CC0-1.0",
+            "declaration": {
+              "text_version": "1",
+              "accepted_on": "2026-12-13"
+            },
+            "record": {
+              "code": "acme-dt-318-09-06-08-m2c5",
+              "family": "Acme 4130 down tube",
+              "maker": "Acme",
+              "label": "DT-318-AS",
+              "od": 31.8,
+              "length": 750,
+              "thickness": [
+                0.9,
+                0.6,
+                0.8
+              ],
+              "lengths": [
+                80,
+                40,
+                490,
+                40,
+                100
+              ],
+              "source_id": "acme-dt-sheet",
+              "source_page": 7,
+              "transition_model": "linear_assumption",
+              "end_a": "Printed end, label DT-318-AS",
+              "material": "4130 steel",
+              "field_sources": {
+                "od": [
+                  "m-caliper"
+                ],
+                "length": [
+                  "m-rule"
+                ],
+                "thickness": [
+                  "acme-dt-sheet"
+                ],
+                "thickness.0": [
+                  "m-end-a"
+                ],
+                "thickness.2": [
+                  "m-end-b"
+                ],
+                "lengths": [
+                  "acme-dt-sheet"
+                ]
+              },
+              "printed": {
+                "od": "31.8 mm",
+                "thickness.0": "0.9",
+                "thickness.2": "0.8"
+              }
+            },
+            "sources": [
+              {
+                "id": "acme-dt-sheet",
+                "kind": "document",
+                "title": "Acme down tube drawing DT-318-AS",
+                "url": "https://example.com/acme/dt-318-as.pdf",
+                "page_numbering": "PDF page 7",
+                "reviewed_on": "2026-12-13",
+                "official": true,
+                "tube_supplier": "Acme"
+              },
+              {
+                "id": "m-caliper",
+                "kind": "measurement",
+                "title": "OD at three stations",
+                "reviewed_on": "2026-12-13",
+                "official": false,
+                "measurement": {
+                  "instrument": "Digital calipers",
+                  "resolution_mm": 0.01,
+                  "uncertainty_mm": 0.03,
+                  "method": "Outside diameter at 50, 300 and 550 mm from end A, two perpendicular readings each",
+                  "datum": "Outside surface"
+                }
+              },
+              {
+                "id": "m-rule",
+                "kind": "measurement",
+                "title": "Stock length",
+                "reviewed_on": "2026-12-13",
+                "official": false,
+                "measurement": {
+                  "instrument": "Steel rule",
+                  "resolution_mm": 0.5,
+                  "uncertainty_mm": 1,
+                  "method": "End to end along the top line"
+                }
+              },
+              {
+                "id": "m-end-a",
+                "kind": "measurement",
+                "title": "Wall at end A",
+                "reviewed_on": "2026-12-13",
+                "official": false,
+                "measurement": {
+                  "instrument": "Wall-thickness calipers",
+                  "resolution_mm": 0.01,
+                  "uncertainty_mm": 0.02,
+                  "method": "Wall at the cut face of end A, four positions"
+                }
+              },
+              {
+                "id": "m-end-b",
+                "kind": "measurement",
+                "title": "Wall at end B",
+                "reviewed_on": "2026-12-13",
+                "official": false,
+                "measurement": {
+                  "instrument": "Wall-thickness calipers",
+                  "resolution_mm": 0.01,
+                  "uncertainty_mm": 0.02,
+                  "method": "Wall at the cut face of end B, four positions"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "source_id": "nordest-albarda3"
+    },
+    "constraints": {
+      "mode": "reach_stack",
+      "locked_fields": [],
+      "frame_locked": false,
+      "rear_mode": "chainstay",
+      "bb_mode": "bb_drop"
+    },
+    "evidence": {
+      "bb_drop": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Vincolo del progetto Albarda Custom M."
+      },
+      "chainstay_layout": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Foderi tubolari senza yoke."
+      },
+      "bb_width": {
+        "basis": "declared",
+        "reference": null,
+        "note": "T47-68 come base di progetto."
+      },
+      "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "seat_bend_height": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Una sola piega circa 120 mm sopra il movimento centrale, come indicato dal proprietario. Quota approssimativa; il tratto superiore resta rettilineo. Non certifica la profondità utile di inserimento del dropper."
+      },
+      "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      },
+      "down_tube": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Updated by geometry transaction."
+      },
+      "name": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "reach": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "stack": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "head_angle": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "head_length": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "seat_angle": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "seat_length": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "rear_old": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "head_od": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "head_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "top_joint_inset": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "down_joint_inset": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "front_bsd": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "rear_bsd": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Provided value; not independently verified."
+      },
+      "seat_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Demonstration default; not a measured dimension."
+      }
+    },
+    "origin_format": "native_v1"
+  },
+  "wheels": {
+    "front": {
+      "tire_label": "29×2.2 · studio",
+      "tire_bsd_mm": 622,
+      "tire_height_mm": 55.88,
+      "tire_width_mm": 55.88,
+      "tire_basis": "assumed",
+      "measurement_reference": null,
+      "rim_bsd_mm": 622,
+      "rim_internal_width_mm": 25,
+      "rim_width_mm": 30,
+      "rim_depth_mm": 20,
+      "hub_old_mm": 100,
+      "hub_diameter_mm": 35,
+      "axle_diameter_mm": 12
+    },
+    "rear": {
+      "tire_label": "29×2.2 · studio",
+      "tire_bsd_mm": 622,
+      "tire_height_mm": 55.88,
+      "tire_width_mm": 55.88,
+      "tire_basis": "assumed",
+      "measurement_reference": null,
+      "rim_bsd_mm": 622,
+      "rim_internal_width_mm": 25,
+      "rim_width_mm": 30,
+      "rim_depth_mm": 20,
+      "hub_old_mm": 142,
+      "hub_diameter_mm": 35,
+      "axle_diameter_mm": 12
+    }
+  },
+  "front_end": null,
+  "seating": null,
+  "drivetrain": null,
+  "mass_properties": null
+}

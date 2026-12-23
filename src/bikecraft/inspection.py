@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 
 from .models import StrictModel
+from .saved_numbers import SavedNumber, SavedRange
 
 UNITS = {'head_angle': 'deg', 'seat_angle': 'deg', 'reach': 'mm', 'stack': 'mm',
          'chainstay': 'mm', 'bb_drop': 'mm', 'rear_left': 'mm', 'rear_right': 'mm'}
@@ -18,9 +19,9 @@ Line = Annotated[str, Field(max_length=120)]
 class Reading(StrictModel):
     id: ReadingId
     unit: Literal['mm', 'deg']
-    design: float = Field(strict=True)
-    measured: float = Field(strict=True)
-    tolerance: float = Field(strict=True, ge=0, le=100)
+    design: SavedNumber
+    measured: SavedNumber
+    tolerance: Annotated[SavedNumber, SavedRange(0, 100)]
 
     @model_validator(mode='after')
     def matching_unit(self):

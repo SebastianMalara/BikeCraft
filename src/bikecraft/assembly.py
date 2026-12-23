@@ -1,8 +1,9 @@
 """Versioned wheel assemblies and shared axial/radial profiles for CAD and SVG."""
 import math
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, with_config
+from typing_extensions import NotRequired, TypedDict
 
 from .fenders import Fenders
 from .frontend import FrontEndSpec
@@ -17,7 +18,7 @@ from .models import StrictModel
 from .pump import FramePump
 from .rack import RearRack
 from .rider import RiderConfiguration
-from .specifications import SpecDocument, load_document
+from .specifications import ClosedStudy, SavedNumber, SavedRange, SpecDocument, load_document
 
 
 class WheelSpec(StrictModel):
@@ -72,6 +73,72 @@ class DrivetrainLabDocument(StrictModel):
     overrides: dict
 
 
+KinematicsCoordinate = Annotated[SavedNumber, SavedRange(-1_000_000, 1_000_000)]
+KinematicsLength = Annotated[SavedNumber, SavedRange(1e-8, 1_000_000)]
+KinematicsAngle = (
+    Annotated[SavedNumber, SavedRange(-360, -1e-6)]
+    | Annotated[SavedNumber, SavedRange(1e-6, 360)]
+)
+KinematicsBody = Literal['frame', 'driver', 'coupler', 'rocker']
+KinematicsSide = Literal['left', 'right']
+
+
+@with_config(ClosedStudy)
+class KinematicsPoint(TypedDict):
+    x: KinematicsCoordinate
+    z: KinematicsCoordinate
+
+
+@with_config(ClosedStudy)
+class KinematicsAttachment(TypedDict):
+    body: KinematicsBody
+    top_out: KinematicsPoint
+
+
+@with_config(ClosedStudy)
+class KinematicsSinglePivot(TypedDict):
+    kind: Literal['single_pivot']
+    a: KinematicsPoint
+
+
+@with_config(ClosedStudy)
+class KinematicsFourBar(TypedDict):
+    kind: Literal['four_bar']
+    a: KinematicsPoint
+    b: KinematicsPoint
+    c: KinematicsPoint
+    d: KinematicsPoint
+
+
+@with_config(ClosedStudy)
+class KinematicsIdler(TypedDict):
+    centre: KinematicsAttachment
+    radius_mm: KinematicsLength
+    side: KinematicsSide
+
+
+@with_config(ClosedStudy)
+class KinematicsDrive(TypedDict):
+    ring_radius_mm: KinematicsLength
+    cog_radius_mm: KinematicsLength
+    ring_side: KinematicsSide
+    cog_side: KinematicsSide
+    idler: NotRequired[KinematicsIdler | None]
+
+
+@with_config(ClosedStudy)
+class SuspensionKinematics(TypedDict):
+    # The native core also validates the linkage, body attachments and closure.
+    version: Annotated[int, Field(strict=True, ge=1, le=1)]
+    layout: KinematicsSinglePivot | KinematicsFourBar
+    axle: KinematicsAttachment
+    shock_eyes: Annotated[list[KinematicsAttachment], Field(min_length=2, max_length=2)]
+    end_angle_deg: KinematicsAngle
+    stroke_limit_mm: NotRequired[KinematicsLength | None]
+    drive: NotRequired[KinematicsDrive | None]
+    provenance: NotRequired[str | None]
+
+
 class AssemblyDocument(StrictModel):
     assembly_version: Literal[1] = 1
     frame: SpecDocument
@@ -91,6 +158,7 @@ class AssemblyDocument(StrictModel):
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
     previous_drivetrain: PreviousDrivetrain | None = Field(default=None, exclude_if=lambda value: value is None)
     drivetrain_lab: DrivetrainLabDocument | None = Field(default=None, exclude_if=lambda value: value is None)
+    suspension_kinematics: SuspensionKinematics | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def check_rear_spacing(self):

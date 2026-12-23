@@ -571,13 +571,17 @@ fn cancel_stops_a_build_and_leaves_no_file() {
     assert_eq!(written[0].extension().unwrap(), "step");
     let step = std::fs::read_to_string(&written[0]).unwrap();
     assert_eq!(step, genera::built(&app).unwrap().output.step.clone().unwrap());
-    for _ in 0..200 {
-        if dir.join("opened.txt").exists() {
+    let marker = dir.join("opened.txt");
+    let expected = written[0].display().to_string();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let observed = std::fs::read_to_string(&marker);
+        if observed.as_deref().is_ok_and(|contents| contents == expected) {
             break;
         }
+        assert!(std::time::Instant::now() < deadline, "launcher marker did not reach {expected:?}; last read: {observed:?}");
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(std::fs::read_to_string(dir.join("opened.txt")).unwrap(), written[0].display().to_string());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

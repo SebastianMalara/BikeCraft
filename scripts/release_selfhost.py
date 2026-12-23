@@ -50,14 +50,48 @@ def free_port():
 async def mcp_check(prefix, env):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
-    print('$', shlex.join(prefix), '(initialize, tools/list)', flush=True)
+    print('$', shlex.join(prefix), '(initialize, tools/list, tools/call)', flush=True)
     server = StdioServerParameters(command=prefix[0], args=prefix[1:], env=env)
     async with asyncio.timeout(90), stdio_client(server) as streams, ClientSession(*streams) as client:
         identity = await client.initialize()
         tools = await client.list_tools()
         if not tools.tools:
             raise ValueError('Empty MCP tool list')
-        print(f'MCP {identity.serverInfo.name}: {len(tools.tools)} tools', flush=True)
+
+        async def call(tool, **arguments):
+            result = await client.call_tool(tool, arguments)
+            if result.isError:
+                raise ValueError(f'Installed MCP {tool} rejected a saved Studio assembly: {result.content}')
+            return json.loads(result.content[0].text)
+
+        def verify_fields(before, after, *fields):
+            for field in fields:
+                if json.dumps(before[field], sort_keys=True) != json.dumps(after.get(field), sort_keys=True):
+                    raise ValueError(f'Installed MCP changed saved field {field}')
+
+        fixtures = ROOT / 'tests/fixtures/core_contract/v1'
+        studies = json.loads((fixtures / 'saved_studies_assembly.json').read_text(encoding='utf-8'))
+        edited = (await call('project_geometry', document=studies))['document']
+        verify_fields(studies['frame'], edited['frame'], 'studies', 'headset_standard')
+        # The core writes the kinematics coordinates as floats. The typed tool
+        # must match its wire output when run on the same saved assembly.
+        native = await call('core_execute', request={
+            'contract_version': 1, 'operation': 'project.geometry', 'payload': {'document': studies},
+        })
+        if not native['ok']:
+            raise ValueError(f'Installed core rejected a saved Studio assembly: {native["errors"]}')
+        verify_fields(native['result']['document'], edited, 'suspension_kinematics')
+
+        pinned = json.loads((fixtures / 'pinned_tube_assembly.json').read_text(encoding='utf-8'))
+        edited = (await call('project_geometry', document=pinned))['document']
+        geometry = pinned['frame']['geometry']
+        updated_geometry = edited['frame']['geometry']
+        verify_fields(geometry, updated_geometry, 'parts_used')
+        verify_fields(geometry['down_tube'], updated_geometry['down_tube'], 'code', 'revision')
+        solved = await call('assembly_solve', document=edited)
+        if solved['geometry']['tubes']['down_tube']['stock']['code'] != geometry['down_tube']['code']:
+            raise ValueError('Installed MCP did not resolve the pinned down tube')
+        print(f'MCP {identity.serverInfo.name}: {len(tools.tools)} tools, saved studies and pinned tube passed', flush=True)
 
 
 def installed_tools(prefix, env):

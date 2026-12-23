@@ -1,5 +1,8 @@
 """Golden responses from the Python FastMCP and Rust stdio servers."""
 
+import asyncio
+from copy import deepcopy
+from dataclasses import dataclass
 import json
 from inspect import cleandoc
 import os
@@ -9,6 +12,7 @@ import sys
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
+from jsonschema import Draft202012Validator, ValidationError
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
@@ -32,6 +36,25 @@ def core_fixture(name):
 
 def example(name):
     return load(ROOT / "examples" / f"{name}.json")
+
+
+def serialized(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+async def core_call(client, operation, **payload):
+    result = await client.call_tool("core_execute", {"request": {
+        "contract_version": 1, "operation": operation, "payload": payload,
+    }})
+    envelope = decode_result(result)
+    assert envelope["ok"], (operation, envelope["errors"])
+    return envelope["result"]
+
+
+async def assert_document_stable(clients, document):
+    for client in clients:
+        result = await client.call_tool("project_geometry", {"document": document})
+        assert serialized(decode_result(result)["document"]) == serialized(document)
 
 
 @pytest.fixture(scope="module")
@@ -164,6 +187,9 @@ async def golden_cases(python):
         "project_annotations": {**frame, "annotations": [{
             "id": "reach", "kind": "horizontal", "label": "Reach", "offset_mm": 55,
             "anchors": [{"kind": "datum", "datum": "bb"}, {"kind": "datum", "datum": "head_top"}],
+        }, {
+            "id": "note", "kind": "note", "label": "Reference", "offset_mm": 0,
+            "anchors": [{"kind": "point", "x_mm": 385, "z_mm": 555}],
         }]},
         "drawing_sheet": {**frame, "paper": "a3", "scale": 10, "language": "en"},
         "drawing_dxf": {**frame, "view": "top"},
@@ -204,6 +230,7 @@ async def golden_cases(python):
                                "target_points_mm": [[0, 0], [1000, 0]]}),
         ("assembly_rack", {**bike, "changes": None}),
         ("assembly_rider", {**bike, "configuration": None}),
+        ("project_appearance", {**frame, "appearance": example("appearance-study")}),
         ("project_rider", {"document": equipped["document"], "configuration": cases["assembly_rider"]["configuration"]}),
         ("frame_workshop", frame),
         ("frame_workshop", {**frame, "head_allowance_mm": [1, 2.5],
@@ -244,26 +271,719 @@ async def test_shared_tools_match_the_python_stdio_golden(binaries):
             tool = actual[name]
             reference = expected[name]
             schema = tool.model_dump(exclude={"description"})
-            # The Rust tools can read frames carrying portable parts snapshots.
-            # The Python server remains the reference for the shared inputs.
-            definitions = schema["inputSchema"].get("$defs", {})
-            if "FrameSpec" in definitions:
-                assert definitions["FrameSpec"]["properties"].pop("parts_used")["type"] == "object"
-            if "TubeAssignment" in definitions:
-                revision = definitions["TubeAssignment"]["properties"].pop("revision")
-                assert revision["type"] == ["integer", "null"]
             assert schema == reference.model_dump(exclude={"description"}), name
             assert cleandoc(tool.description) == cleandoc(reference.description), name
+        document_schema = Draft202012Validator(actual["project_geometry"].inputSchema)
         for name, arguments in [*cases.items(), *extra]:
             py_result = await python.call_tool(name, arguments)
             rs_result = await rust.call_tool(name, arguments)
             try:
                 assert not py_result.isError, f"Python rejected fixture: {py_result.content[0].text}"
                 assert not rs_result.isError, f"Rust rejected fixture: {rs_result.content[0].text}"
-                assert_parity(decode_result(rs_result), decode_result(py_result))
-            except AssertionError as error:
+                rs_output = decode_result(rs_result)
+                assert_parity(rs_output, decode_result(py_result))
+                if isinstance(rs_output.get("document"), dict):
+                    document_schema.validate({"document": rs_output["document"]})
+            except (AssertionError, ValidationError) as error:
                 failures.append(f"{name}: {str(error)[:800]}")
     assert not failures, "\n".join(failures)
+
+
+async def test_personal_tube_save_through_all_shared_typed_tools(binaries, tmp_path):
+    assembly = core_fixture("pinned_tube_assembly")
+    frame = assembly["frame"]
+    spec = frame["geometry"]
+    assignment = spec["down_tube"]
+    pin = assignment["code"]
+    assert pin.startswith("user:") and assignment["revision"] == 1
+    assert spec["parts_used"][pin]["origin"] == "user"
+    # The canonical part digest is shared by 750 and 750.0.
+    record = spec["parts_used"][pin]["part"]["record"]
+    record["length"] = float(record["length"])
+
+    cases = (
+        ("project_geometry", {"document": frame}),
+        ("project_geometry", {"document": assembly}),
+        ("assembly_solve", {"document": assembly}),
+        ("assembly_draw", {"document": assembly}),
+        ("frame_solve", {"spec": spec}),
+        ("frame_draw", {"spec": spec}),
+        ("frame_interfaces", {"spec": spec}),
+    )
+    library = tmp_path / "empty-library"
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["--parts-dir", str(library), "mcp"]) as rust,
+    ):
+        for tool, arguments in cases:
+            results = [await client.call_tool(tool, arguments) for client in (python, rust)]
+            for result in results:
+                assert not result.isError, (tool, result.content[0].text)
+            py_output, rust_output = map(decode_result, results)
+            assert_parity(py_output, rust_output)
+            for output in (py_output, rust_output):
+                if tool == "project_geometry":
+                    updated = output["document"]
+                    geometry = updated.get("frame", updated)["geometry"]
+                    assert geometry["down_tube"] == assignment
+                    assert serialized(geometry["down_tube"]["revision"]) == serialized(assignment["revision"])
+                    assert serialized(geometry["parts_used"]) == serialized(spec["parts_used"])
+                    await assert_document_stable((python, rust), updated)
+                elif tool in {"assembly_solve", "frame_solve"}:
+                    geometry = output["geometry"] if tool == "assembly_solve" else output
+                    assert geometry["tubes"]["down_tube"]["stock"]["code"] == pin
+
+
+def full_four_bar():
+    study = load(ROOT / "crates/bikecraft-core/src/kinematics/fixtures/horst_four_bar.json")
+    study.update(end_angle_deg=1.0, stroke_limit_mm=50, drive={
+        "ring_radius_mm": 35.0, "cog_radius_mm": 20, "ring_side": "left", "cog_side": "right",
+        "idler": {"centre": {"body": "driver", "top_out": {"x": -120, "z": 40}},
+                  "radius_mm": 12.5, "side": "left"},
+    })
+    return study
+
+
+def saved_study_assembly():
+    saved = core_fixture("saved_studies_assembly")
+    studies = saved["frame"]["studies"]
+    tandem = example("tandem-study-document")
+    long_john = example("bakfiets-study-document")
+    studies["tandem"] = {"configuration": tandem["configuration"]}
+    studies["long_john"] = {
+        "configuration": long_john["configuration"], "handlebar_deg": 0,
+    }
+    studies["longtail"]["preset"]["configuration"]["deck_length_mm"] = 840.0
+    geometry = saved["frame"]["geometry"]
+    project_geometry = studies["longtail"]["project"]["geometry"]
+    project_geometry.update({key: geometry[key] for key in project_geometry})
+    studies["longtail"]["project"]["configuration"]["deck_front_from_axle_mm"] = 400
+    studies["power_unit"]["configuration"]["rotation_deg"] = 0.0
+    saved["suspension_kinematics"]["layout"]["a"]["z"] = 76.0
+    return saved
+
+
+async def solve_saved_studies(client, document):
+    frame = document.get("frame", document)
+    studies = frame["studies"]
+    await core_call(client, "project.tandem", document=document, **studies["tandem"])
+    long_john = await core_call(client, "project.bakfiets", document=document, **studies["long_john"])
+    assert long_john["state"] == "solved"
+    await core_call(client, "project.power_unit", document=document, **studies["power_unit"])
+    for source, host in (("preset", example("longtail-559-406-frame")), ("project", frame)):
+        row = studies["longtail"][source]
+        changes = {**row["geometry"], "rear_tire_width": row["geometry"]["rear_tire_height"]}
+        edited = await core_call(client, "project.geometry", document=host, changes=changes)
+        await core_call(client, "project.longtail", document=edited["document"],
+                        configuration=row["configuration"])
+
+
+async def test_saved_study_documents_through_both_typed_servers(binaries):
+    saved = saved_study_assembly()
+    longtail = saved["frame"]["studies"]["longtail"]
+    assert {"preset", "project"} <= longtail.keys()
+    assert len(saved["frame"]["headset_standard"]) == 1
+    assert len(saved["frame"]["studies"]["power_unit"]["configuration"]["mount_pairs"]) == 2
+
+    cases = []
+    for keep_studies, keep_headset in ((True, True), (True, False), (False, True), (False, False)):
+        assembly = deepcopy(saved)
+        frame = assembly["frame"]
+        if not keep_studies:
+            del frame["studies"]
+        if not keep_headset:
+            del frame["headset_standard"]
+        cases.append(("project_geometry", frame))
+        cases.extend((name, assembly) for name in ("project_geometry", "assembly_solve", "assembly_draw"))
+
+    # Both maps have their own 19-property limit. Reloading a saved study checks
+    # their shape without requiring the project to solve the separate Longtail study.
+    for field in ("configuration", "geometry"):
+        boundary = deepcopy(saved)
+        dimensions = boundary["frame"]["studies"]["longtail"]["preset"][field]
+        dimensions.update({f"witness_{i}": 1.25 for i in range(19 - len(dimensions))})
+        cases.append(("project_geometry", boundary))
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        for index, (tool, document) in enumerate(cases):
+            results = [await client.call_tool(tool, {"document": document}) for client in (python, rust)]
+            for result in results:
+                assert not result.isError, (tool, result.content[0].text)
+            py_output, rust_output = map(decode_result, results)
+            assert_parity(py_output, rust_output)
+            if tool == "project_geometry":
+                frame = document.get("frame", document)
+                kinematics = rust_output["document"].get("suspension_kinematics")
+                assert serialized(py_output["document"].get("suspension_kinematics")) == serialized(kinematics)
+                for client, output in zip((python, rust), (py_output, rust_output), strict=True):
+                    updated = output["document"]
+                    updated_frame = updated.get("frame", updated)
+                    for key in ("studies", "headset_standard"):
+                        assert serialized(updated_frame.get(key)) == serialized(frame.get(key))
+                    if index < 2:
+                        await assert_document_stable((python, rust), updated)
+                        await solve_saved_studies(client, updated)
+        for (_, boundary), field in zip(cases[-2:], ("configuration", "geometry"), strict=True):
+            dimensions = boundary["frame"]["studies"]["longtail"]["preset"][field]
+            assert len(dimensions) == 19
+            dimensions["one_too_many"] = 1
+            for client in (python, rust):
+                result = await client.call_tool("project_geometry", {"document": boundary})
+                assert result.isError, field
+        invalid = deepcopy(saved)
+        invalid["suspension_kinematics"]["layout"]["extra"] = 1
+        for client in (python, rust):
+            for tool in ("project_geometry", "assembly_solve", "assembly_draw"):
+                result = await client.call_tool(tool, {"document": invalid})
+                assert result.isError, tool
+
+
+async def test_power_mount_separation_is_decided_by_core(binaries):
+    document = core_fixture("saved_studies_assembly")
+    configuration = document["frame"]["studies"]["power_unit"]["configuration"]
+    pair = configuration["mount_pairs"][1]
+    # Rust's sqrt(dot(delta, delta)) rounds to 0.1 here, while math.dist rounds down.
+    pair["unit_mm"] = [0.004757125, 0.09988678472017394, 0]
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        for client in (python, rust):
+            output = decode_result(await client.call_tool("project_geometry", {"document": document}))
+            returned = output["document"]["frame"]["studies"]["power_unit"]["configuration"]
+            assert serialized(returned) == serialized(configuration)
+            await core_call(client, "project.power_unit", document=output["document"], configuration=returned)
+        pair["unit_mm"][1] = 0.09
+        for client in (python, rust):
+            result = await client.call_tool("project_geometry", {"document": document})
+            assert result.isError, result
+            envelope = decode_result(await client.call_tool("core_execute", {"request": {
+                "contract_version": 1, "operation": "project.geometry", "payload": {"document": document},
+            }}))
+            assert not envelope["ok"]
+            assert "Mounting points must be bounded and distinct" in envelope["errors"][0]["message"]
+
+
+@pytest.mark.parametrize("name", ["road", "assembly_drop"])
+async def test_older_documents_keep_the_baseline_wire_text(binaries, name):
+    document = core_fixture(name)
+    # These are the defaults that project.geometry already added on 3723a2ef.
+    expected = deepcopy(document)
+    frame = expected.get("frame", expected)
+    frame["geometry"]["seat_joint_inset"] = 40.0
+    frame["evidence"]["seat_joint_inset"] = {
+        "basis": "assumed", "note": "Demonstration default; not a measured dimension.", "reference": None,
+    }
+    if "frame" in expected:
+        expected["front_end"]["fork_axle_diameter_mm"] = None
+        expected.update(drivetrain=None, mass_properties=None, seating=None)
+    integral = deepcopy(document)
+    geometry = integral.get("frame", integral)["geometry"]
+    for key in ("reach", "stack"):
+        geometry[key] = int(geometry[key])
+    geometry["down_tube"]["trim_start"] = int(geometry["down_tube"]["trim_start"])
+    if "frame" in integral:
+        wheel = integral["wheels"]["front"]
+        wheel["tire_bsd_mm"] = int(wheel["tire_bsd_mm"])
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        for client in (python, rust):
+            for older in (document, integral):
+                result = await client.call_tool("project_geometry", {"document": older})
+                assert serialized(decode_result(result)["document"]) == serialized(expected)
+
+
+async def pin_witnesses(rust):
+    part = load(FIXTURES / "parts/v1/tube-measured-asymmetric.bcpart.json")
+    for origin in ("user", "community"):
+        result = await core_call(rust, "part.apply", document=core_fixture("road"),
+                                 slot="down_tube", part=part, origin=origin)
+        document, pin = result["document"], result["pin"]
+        geometry = document["geometry"]
+        assert geometry["down_tube"]["code"] == pin
+        assert geometry["parts_used"][pin]["origin"] == origin
+        yield origin, document, pin
+
+
+async def test_core_serialized_nested_keys_match_advertised_schemas(binaries):
+    assembly = saved_study_assembly()
+    frame = assembly["frame"]
+    frame["headset_standard"]["lower"] = "ZS56/40"
+    studies = frame["studies"]
+    power = studies["power_unit"]["configuration"]
+    four_bar = full_four_bar()
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        validators = []
+        for client in (python, rust):
+            tool = next(tool for tool in (await client.list_tools()).tools if tool.name == "project_geometry")
+            validators.append(Draft202012Validator(tool.inputSchema))
+
+        # core_execute obtains native output before the convenience tool validates its input.
+        original = (await core_call(rust, "project.geometry", document=assembly))["document"]
+        full = (await core_call(rust, "project.kinematics.apply", document=assembly, study=four_bar))["document"]
+        saved_kinematics_text = serialized(full["suspension_kinematics"])
+        for client in (python, rust):
+            output = decode_result(await client.call_tool("project_geometry", {"document": full}))
+            assert serialized(output["document"]["suspension_kinematics"]) == saved_kinematics_text
+        witnesses = [original, full]
+        legacy = ("advanced-tubing", "albarda-custom-assembly", "custom-joint-frame-study",
+                  "gravel-drivetrain", "gravel-mass", "independent-seat-fit-study",
+                  "longtail-wizard-project", "mixte-mounted-assembly-study")
+        for host in (frame, core_fixture("pinned_tube_assembly"), *(example(name) for name in legacy)):
+            witnesses.append((await core_call(rust, "project.geometry", document=host))["document"])
+        studies["longtail"]["source"] = "project"
+        for kind, mount in (("mid_drive", "none"), ("gearbox", "downtube_inner"), ("motor_gearbox", "rear_rack")):
+            power.update(kind=kind, battery_mount=mount)
+            if mount == "none":
+                power["mount_pairs"] = []
+            else:
+                power["mount_pairs"] = original["frame"]["studies"]["power_unit"]["configuration"]["mount_pairs"]
+            witnesses.append((await core_call(rust, "project.geometry", document=frame))["document"])
+
+        # Normalize the checked-in projects as well, so coverage is counted from
+        # the core's serialized result even when a project cannot be edited.
+        async for _, document in sweep_witnesses(rust):
+            envelope = decode_result(await rust.call_tool("core_execute", {"request": {
+                "contract_version": 1, "operation": "document.normalize", "payload": {"document": document},
+            }}))
+            if envelope["ok"]:
+                witnesses.append(envelope["result"]["document"])
+        declared_branches = [(name, branches, document)
+                             async for name, branches, document in branch_witnesses(rust)]
+        pins = [(origin, document, pin) async for origin, document, pin in pin_witnesses(rust)]
+        for path, options in (
+            (("suspension_kinematics", "layout", "kind"), {"single_pivot", "four_bar"}),
+            (("seating", "position_control", "mode"), {"height", "saddle_xy", "clamp_xy"}),
+            (("brakes", "rear", "bridge_mount", "hardware", "nut_shape", "bore_kind"), {"through", "blind"}),
+            (("special_frame", "family"), {"tandem", "long_john"}),
+            (("special_frame", "variant"), {"diamond", "step-through", "mixte", "branched"}),
+            (("geometry", "front_cargo", "family"), {"long_john", "wheel_deck"}),
+            (("geometry", "front_cargo", "variant"), {"diamond", "step-through", "mixte", "branched"}),
+        ):
+            emitted = set()
+            for witness in [*witnesses, *(doc for _, _, doc in declared_branches)]:
+                for root in (witness, witness.get("frame", {})):
+                    value = root
+                    for key in path:
+                        value = value.get(key) if isinstance(value, dict) else None
+                    if value is not None:
+                        emitted.add(value)
+            assert options <= emitted, ("/".join(path), sorted(options - emitted))
+
+        # Assert presence separately so omission of an optional branch cannot make the guard pass.
+        assert original["suspension_kinematics"]["layout"]["kind"] == "single_pivot"
+        assert set(full["suspension_kinematics"]["layout"]) == {"kind", "a", "b", "c", "d"}
+        kinematics = full["suspension_kinematics"]
+        assert {"drive", "stroke_limit_mm", "provenance"} <= kinematics.keys()
+        assert "idler" in kinematics["drive"]
+        assert {"long_john", "longtail", "tandem", "power_unit"} <= original["frame"]["studies"].keys()
+        assert {"preset", "project"} <= original["frame"]["studies"]["longtail"].keys()
+        assert {"upper", "lower"} <= original["frame"]["headset_standard"].keys()
+        power_rows = [doc.get("frame", doc)["studies"]["power_unit"]["configuration"] for doc in witnesses
+                      if "power_unit" in doc.get("frame", doc).get("studies", {})]
+        assert {row["kind"] for row in power_rows} == {"mid_drive", "gearbox", "motor_gearbox"}
+        assert {row["battery_mount"] for row in power_rows} == {
+            "none", "downtube_inner", "downtube_outer", "rear_rack",
+        }
+        assert {doc.get("frame", doc)["studies"]["longtail"]["source"] for doc in witnesses
+                if "longtail" in doc.get("frame", doc).get("studies", {})} == {"preset", "project"}
+
+        renamed = deepcopy(full)
+        drive = renamed["suspension_kinematics"]["drive"]
+        drive["ring_radius"] = drive.pop("ring_radius_mm")
+        added = deepcopy(full)
+        added["suspension_kinematics"]["drive"]["idler"]["centre"]["top_out"]["unadvertised"] = 0
+        for validator in validators:
+            definitions = validator.schema["$defs"]
+            root = validator.schema["properties"]["document"]
+            found = set()
+            for witness in witnesses:
+                validator.validate({"document": witness})
+                found.update(closed_object_names(root, definitions, value=witness, validator=validator))
+            expected = closed_object_names(root, definitions)
+            pin_envelope = "FrameSpec.parts_used[*]"
+            assert pin_envelope in expected
+            emitted_origins = set()
+            for origin, document, pin in pins:
+                validator.validate({"document": document})
+                covered = closed_object_names(root, definitions, value=document, validator=validator)
+                assert pin_envelope in covered, origin
+                emitted_origins.add(document["geometry"]["parts_used"][pin]["origin"])
+                found.update(covered)
+            assert emitted_origins == {"user", "community"}
+            for name, branches, witness in declared_branches:
+                try:
+                    validator.validate({"document": witness})
+                except ValidationError as error:
+                    errors = [error]
+                    for child in errors:
+                        errors.extend(child.context)
+                    pytest.fail(f"{name}: " + "\n".join(
+                        f"{child.json_path}: {child.message}" for child in errors if not child.context))
+                covered = closed_object_names(root, definitions, value=witness, validator=validator)
+                assert set(branches) <= covered, (name, sorted(set(branches) - covered))
+                found.update(covered)
+            missing = expected - found
+            assert not missing, "Unwitnessed saved objects: " + ", ".join(sorted(missing))
+            for mutation, key in ((renamed, "ring_radius"), (added, "unadvertised")):
+                with pytest.raises(ValidationError) as failure:
+                    validator.validate({"document": mutation})
+                errors = [failure.value]
+                for error in errors:
+                    errors.extend(error.context)
+                assert any(error.validator == "additionalProperties" and key in error.message
+                           for error in errors), failure.value
+
+
+_SCHEMA_ONLY = object()
+
+
+def closed_object_names(root, definitions, *, value=_SCHEMA_ONLY, validator=None):
+    """Inventory the schema, or count its closed objects visited by one document."""
+    closed = set()
+    seen_refs = set()
+    inventory = value is _SCHEMA_ONLY
+
+    def visit(schema, instance, name):
+        if not isinstance(schema, dict):
+            return
+        if "$ref" in schema:
+            ref = schema["$ref"].split("/")[-1]
+            if not inventory or ref not in seen_refs:
+                seen_refs.add(ref)
+                visit(definitions[ref], instance, ref)
+        if schema.get("additionalProperties") is False and (inventory or isinstance(instance, dict)):
+            closed.add(name)
+        for keyword in ("anyOf", "oneOf", "allOf"):
+            for index, branch in enumerate(schema.get(keyword, ())):
+                if inventory or keyword == "allOf" or validator.evolve(schema=branch).is_valid(instance):
+                    visit(branch, instance, f"{name}.{keyword}[{index}]")
+        properties = schema.get("properties", {})
+        extra = schema.get("additionalProperties")
+        prefix = schema.get("prefixItems", ())
+        items = schema.get("items")
+        if inventory:
+            for key, member in properties.items():
+                visit(member, instance, f"{name}.{key}")
+            visit(extra, instance, f"{name}[*]")
+            for index, member in enumerate(prefix):
+                visit(member, instance, f"{name}[{index}]")
+            visit(items, instance, f"{name}[*]")
+        elif isinstance(instance, dict):
+            for key, child in instance.items():
+                if key in properties:
+                    visit(properties[key], child, f"{name}.{key}")
+                else:
+                    visit(extra, child, f"{name}[*]")
+        elif isinstance(instance, list):
+            for index, child in enumerate(instance):
+                if index < len(prefix):
+                    visit(prefix[index], child, f"{name}[{index}]")
+                else:
+                    visit(items, child, f"{name}[*]")
+
+    visit(root, value, "document")
+    return closed
+
+
+@dataclass(frozen=True)
+class WireNumber:
+    token: str
+
+    @classmethod
+    def parse(cls, token):
+        mantissa, exponent, power = token.lower().partition("e")
+        return cls(f"{mantissa}e{int(power)}" if exponent else token)
+
+
+def wire_differences(before, after, path=()):
+    if isinstance(before, dict) and isinstance(after, dict):
+        missing, extra = before.keys() - after.keys(), after.keys() - before.keys()
+        if missing or extra:
+            yield path, f"keys only on left {sorted(missing)}, keys only on right {sorted(extra)}"
+        elif list(before) != list(after):
+            yield path, f"key order {list(before)} != {list(after)}"
+        for key in before:
+            if key in after:
+                yield from wire_differences(before[key], after[key], (*path, str(key)))
+    elif isinstance(before, list) and isinstance(after, list) and len(before) == len(after):
+        for a, b in zip(before, after, strict=True):
+            yield from wire_differences(a, b, (*path, "[]"))
+    elif (before is None and isinstance(after, dict)) or (after is None and isinstance(before, dict)):
+        yield path, "left refused" if before is None else "right refused"
+    elif type(before) is not type(after) or before != after:
+        yield path, f"{before!r} != {after!r}"
+
+
+def saved_documents(value, path=()):
+    if not isinstance(value, dict):
+        if isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from saved_documents(item, (*path, str(index)))
+        return
+    if ({"schema_version", "geometry"} <= value.keys()
+            or {"assembly_version", "frame"} <= value.keys()):
+        yield path, value
+        return
+    for key, child in value.items():
+        yield from saved_documents(child, (*path, key))
+
+
+async def sweep_witnesses(rust):
+    seen = set()
+    for folder in (FIXTURES, ROOT / "examples"):
+        for path in sorted(folder.rglob("*.json")):
+            for fields, document in saved_documents(load(path)):
+                text = json.dumps(document, separators=(",", ":"), allow_nan=False)
+                if text not in seen:
+                    seen.add(text)
+                    yield "/".join((str(path.relative_to(ROOT)), *fields)), document
+
+    yield "saved study witness", saved_study_assembly()
+    full = await core_call(rust, "project.kinematics.apply", document=saved_study_assembly(), study=full_four_bar())
+    yield "four-bar study witness", full["document"]
+
+    cases, extra = await golden_cases(rust)
+    document_tools = {
+        "assembly_accessories", "assembly_brakes", "assembly_cables", "assembly_cargo",
+        "assembly_drivetrain", "assembly_fenders", "assembly_front_end", "assembly_mass_properties",
+        "assembly_pump", "assembly_rack", "assembly_rider", "assembly_seating",
+        "component_preset_apply", "drivetrain_lab_save", "project_annotations", "project_appearance",
+        "project_evidence", "project_fit_apply", "project_use_variant",
+    }
+    for tool, arguments in [*cases.items(), *extra]:
+        if tool in document_tools:
+            returned = decode_result(await rust.call_tool(tool, arguments))
+            yield tool, returned["document"]
+    rear = example("rear-chain-braced-study")
+    rear["rear_triangle"]["dropouts"].update(plate_length_mm=67, plate_height_mm=78, fittings={
+        "hanger": {"x_mm": -6, "z_mm": -30, "length_mm": 16, "height_mm": 18},
+        "eyelets": [{"x_mm": -22, "z_mm": 20, "diameter_mm": 5}],
+    })
+    rear["rear_triangle"]["kickstand_plate"] = {
+        "front_edge_mm": 8, "hole_spacing_mm": 18, "hole_diameter_mm": 5, "thickness_mm": 4,
+    }
+    frame = (await core_call(rust, "document.normalize", document=rear))["document"]
+    frame["inspection"] = {"records": [{
+        "id": "sweep", "revision": "a" * 64, "measured_on": "2026-12-23", "note": "Fixture",
+        "readings": [
+            {"id": "reach", "unit": "mm", "design": 395, "measured": 400, "tolerance": 2},
+            {"id": "head_angle", "unit": "deg", "design": 1e-5, "measured": 1e-7, "tolerance": 2.0},
+        ],
+    }]}
+    yield "inspection, dropout fittings and kickstand witness", frame
+
+
+async def branch_witnesses(rust):
+    # Each compact patch reconstructs a document saved by an existing domain
+    # witness. Normalize it through the core before checking its wire branches.
+    for witness in core_fixture("wire-branch-witnesses"):
+        document = load(ROOT / witness["base"])
+        for path, *values in witness["patch"]:
+            parent = document
+            for key in path[:-1]:
+                parent = parent[key]
+            if values:
+                parent[path[-1]] = values[0]
+            else:
+                del parent[path[-1]]
+        output = await core_call(rust, "document.normalize", document=document)
+        yield witness["name"], witness["branches"], output["document"]
+        if "NutShape" in witness["branches"]:
+            blind = deepcopy(output["document"])
+            hardware = blind["brakes"]["rear"]["bridge_mount"]["hardware"]
+            hardware["nut_shape"]["bore_kind"] = "blind"
+            hardware["nut_bore_depth_mm"] = 10
+            result = await core_call(rust, "document.normalize", document=blind)
+            yield "blind caliper nut", ["NutShape"], result["document"]
+
+    vehicle = example("gravel-seating")
+    solved = await core_call(rust, "assembly.solve", document=vehicle)
+    x, _, z = solved["seating"]["datums"]["extended_clamp"]
+    result = await core_call(rust, "assembly.seating", document=vehicle, changes={
+        "position_control": {"mode": "clamp_xy", "x_mm": x - 6, "z_mm": z + 3},
+    })
+    yield "saddle clamp XY target", ["XYControl"], result["document"]
+
+    for variant, family in (("diamond", "long_john"), ("step-through", "tandem"),
+                            ("mixte", "long_john"), ("branched", "tandem")):
+        configuration = {"front_offset_x_mm": 800} if family == "long_john" else {"chain_pitch_mm": 12.7}
+        result = await core_call(rust, "project.special_frame.apply", variant=variant, family=family,
+                                 configuration=configuration)
+        yield f"{family} {variant} marker", ["AppliedSpecialFrame"], result["document"]
+    for variant, family in (("diamond", "long_john"), ("step-through", "wheel_deck"),
+                            ("mixte", "long_john"), ("branched", "wheel_deck")):
+        result = await core_call(rust, "project.special_frame.apply", variant=variant, family=family)
+        yield f"{family} {variant} cargo layout", ["FrontCargo"], result["document"]
+
+
+def sweep_mutations(document, base_schema):
+    validator = Draft202012Validator(base_schema)
+
+    def walk(value, schema, path):
+        while "$ref" in schema:
+            schema = base_schema["$defs"][schema["$ref"].split("/")[-1]]
+        for key in ("anyOf", "oneOf"):
+            if key in schema:
+                options = schema[key]
+                matching = [option for option in options if validator.evolve(schema=option).is_valid(value)]
+                schema = matching[0] if matching else {}
+                yield from walk(value, schema, path)
+                return
+        if isinstance(value, dict):
+            properties = schema.get("properties", {})
+            required = schema.get("required", ())
+            additional = schema.get("additionalProperties", {})
+            for key, child in value.items():
+                child_path = (*path, key)
+                if key not in required:
+                    yield child_path, "omitted", None
+                child_schema = properties.get(key, additional)
+                yield from walk(child, child_schema if isinstance(child_schema, dict) else {}, child_path)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                prefix = schema.get("prefixItems", ())
+                child_schema = prefix[index] if index < len(prefix) else schema.get("items", {})
+                yield from walk(child, child_schema if isinstance(child_schema, dict) else {}, (*path, index))
+        elif type(value) in (int, float):
+            yield path, "integer", int(value)
+            yield path, "float", float(value)
+
+    for path, operation, value in walk(document, base_schema, ()):
+        mutated = deepcopy(document)
+        parent = mutated
+        for key in path[:-1]:
+            parent = parent[key]
+        if operation == "omitted":
+            del parent[path[-1]]
+        else:
+            parent[path[-1]] = value
+        yield f"{operation} at {'/'.join(map(str, path))}", mutated
+
+
+async def test_saved_document_wire_sweep(binaries):
+    # Keep the real Python tool and its native-v1 checks. Only reuse the
+    # native host's existing line protocol to avoid a fresh fork for every edit.
+    python_server = """
+import logging
+import subprocess
+from types import SimpleNamespace
+
+from bikecraft import native_runtime
+from bikecraft.server import mcp
+
+logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.WARNING)
+process = None
+command = None
+
+def run(argv, *, input, **options):
+    global process, command
+    if process is None:
+        command = argv
+        process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   text=True, encoding="utf-8")
+    assert argv == command
+    process.stdin.write(input)
+    process.stdin.flush()
+    line = process.stdout.readline()
+    return subprocess.CompletedProcess(argv, 0 if line else 1, line, "")
+
+native_runtime.subprocess = SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired)
+try:
+    mcp.run()
+finally:
+    if process is not None:
+        process.stdin.close()
+        process.wait(timeout=15)
+"""
+
+    async def call(client, document):
+        reply = await client.call_tool("project_geometry", {"document": document})
+        if reply.isError:
+            return None, None
+        text = reply.content[0].text
+        return (json.loads(text, parse_int=WireNumber.parse, parse_float=WireNumber.parse)["document"],
+                json.loads(text)["document"])
+
+    failures = {}
+    reported = set()
+
+    def compare(stage, label, left, right):
+        for path, difference in wire_differences(left, right):
+            key = (stage, "/".join(path), difference)
+            failures.setdefault(key, label)
+            if key[:2] not in reported:
+                reported.add(key[:2])
+                print(f"{stage} {key[1]}: {difference} ({label})", flush=True)
+
+    async with (
+        session(sys.executable, ["-c", python_server], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        tools = await rust.list_tools()
+        schema = next(tool.inputSchema for tool in tools.tools if tool.name == "project_geometry")
+        document_schema = {**schema["properties"]["document"], "$defs": schema["$defs"]}
+        witnesses = [(name, doc) async for name, doc in sweep_witnesses(rust)]
+        witnesses.extend([(name, doc) async for name, _, doc in branch_witnesses(rust)])
+        witnesses.extend([(f"{origin} pin from part.apply", doc)
+                          async for origin, doc, _ in pin_witnesses(rust)])
+        # These saved projects require the connectivity tools for their topology.
+        connectivity_only = {
+            "examples/seat-tube-less-connectivity-study.json",
+            "examples/seat-tube-less-rear-connected-study.json",
+            "examples/seat-tube-less-rear-hosted-study.json",
+            "examples/seat-tube-less-rear-study.json",
+        }
+        submitted = {}
+        first_passes = {}
+        replayed = set()
+
+        async def first_pass(label, document, *, expect_success=None):
+            key = json.dumps(document, separators=(",", ":"))
+            if key not in submitted:
+                outputs = await asyncio.gather(call(python, document), call(rust, document))
+                submitted[key] = (outputs[0][1] is not None, outputs[1][1] is not None)
+                compare("first pass Python vs Rust", label, outputs[0][0], outputs[1][0])
+                for source, (wire, first) in zip(("Python", "Rust"), outputs, strict=True):
+                    if first is not None:
+                        replay_key = json.dumps(first, separators=(",", ":"))
+                        if replay_key not in replayed:
+                            pending = first_passes.setdefault(replay_key, {})
+                            pending.setdefault(source, (label, wire, first))
+            if expect_success is not None:
+                assert submitted[key] == (expect_success, expect_success), (label, submitted[key])
+
+        async def replay():
+            for key, pending in first_passes.items():
+                _, _, first = next(iter(pending.values()))
+                py_replay, rs_replay = await asyncio.gather(call(python, first), call(rust, first))
+                for source, (label, wire, _) in pending.items():
+                    compare(f"{source} to Python replay", label, wire, py_replay[0])
+                    compare(f"{source} to Rust replay", label, wire, rs_replay[0])
+                replayed.add(key)
+            first_passes.clear()
+
+        for name, witness in witnesses:
+            await first_pass(name, witness, expect_success=name not in connectivity_only)
+        await replay()
+        for name, witness in witnesses:
+            print(f"Sweeping {name}", flush=True)
+            for mutation, document in sweep_mutations(witness, document_schema):
+                await first_pass(f"{name} ({mutation})", document)
+            await replay()
+    accepted = sum(outcome == (True, True) for outcome in submitted.values())
+    refused = sum(outcome == (False, False) for outcome in submitted.values())
+    print(f"Swept {len(witnesses)} witnesses. Accepted by both: {accepted}; refused by both: {refused}; "
+          f"distinct documents replayed through both: {len(replayed)}.")
+    assert not failures, "\n".join(f"{stage} {path}: {diff} ({label})"
+                                   for (stage, path, diff), label in failures.items())
 
 
 @pytest.mark.parametrize("args", [
