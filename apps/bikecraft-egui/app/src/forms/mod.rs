@@ -705,6 +705,18 @@ pub fn apply(app: &BikeCraftApp, cmd: &str, form: &Form, draft: &[String], sel: 
     apply_with_focus(app, cmd, form, draft, sel).map_err(|(_, message)| message)
 }
 
+/// Which declaration mode wins the headset panel's Apply (D6/D11): the last
+/// control touched, else the dirty draft, else the saved state. A catalogue
+/// binding saved in the document wins over a saved manual declaration (D3).
+/// The body lives in the deferred cockpit module (`panel_diagram::cockpit`);
+/// startup callers go through `diagram::cockpit_headset_mode`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum HeadsetMode {
+    None,
+    Manual,
+    Catalogue,
+}
+
 pub(crate) fn apply_with_focus(
     app: &BikeCraftApp,
     cmd: &str,
@@ -715,15 +727,22 @@ pub(crate) fn apply_with_focus(
     let Some(p) = panel(cmd) else { return Ok(None) };
     let edits = changed_with_focus(app, form, draft)?;
     let add_tube = cmd == "add_tube";
-    let shis_reapply =
-        cmd == "headset" && form.fields.iter().zip(draft).any(|(field, text)| field.key == "headset_preset" && text.trim() != "custom");
+    // D11: a saved catalogue selection stays eligible only while the catalogue
+    // mode wins the draft (D6); a manual edit gates the reapply out.
+    let shis_reapply = cmd == "headset"
+        && diagram::cockpit_headset_mode(app, form, draft, sel) == HeadsetMode::Catalogue
+        && form.fields.iter().zip(draft).any(|(field, text)| field.key == "headset_preset" && text.trim() != "custom");
     if add_tube && app.doc().drawing.scene["constraints"]["frame_locked"] == true || !add_tube && edits.is_empty() && !shis_reapply {
         return Ok(None);
     }
     let d = Draft { app, cmd, form, draft, sel, edits };
     Ok((p.apply)(&d)
         .map_err(|message| {
-            let field = (cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
+            let field = match cmd {
+                "sleeves" => tubi::sleeve_error_field(&d, &message),
+                "headset" => diagram::cockpit_headset_error_field(&d, &message),
+                _ => None,
+            };
             (field, message)
         })?
         .map(|next| {

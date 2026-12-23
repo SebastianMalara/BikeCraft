@@ -18,7 +18,7 @@ mod cargo;
 pub mod catalog;
 pub mod catalog_stay;
 mod cnc_drill;
-mod component_catalog;
+pub mod component_catalog;
 mod component_library;
 pub mod connectivity;
 mod crank_sweep;

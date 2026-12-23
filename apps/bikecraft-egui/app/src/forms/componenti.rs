@@ -89,7 +89,13 @@ pub(crate) fn freeze_cockpit(c: &Ctx, form: &mut Form) {
     if !cockpit_blocked(c.app) {
         return;
     }
+    // MUST 9-10: the headset mount button keeps working while the deferred
+    // module loads or has failed; every other field stays frozen.
+    let headset_mount = c.app.panel().is_some_and(|p| p.cmd == "headset");
     for field in &mut form.fields {
+        if headset_mount && field.key == "mount_front" {
+            continue;
+        }
         field.enabled = false;
     }
     let key = if deferred::status_for(c.lang) == deferred::Status::Failed { "diagram.failed" } else { "diagram.loading" };
@@ -228,17 +234,27 @@ fn headset(c: &Ctx) -> Form {
         return form;
     }
     form.diagram = Some("headset");
-    let key = "lower_headset_stack";
-    form.push(c.num(key, "geometry.field.lower_headset_stack", Unit::Mm, c.geometry()[key].as_f64()).letter('A').enabled(!c.locked()));
     let front = &c.app.doc().document["front_end"];
+    // The declaration pickers stay behind the deferred door in both states;
+    // the door prepends its fields, so the startup fields are placed around it.
+    if !cockpit_blocked(c.app) {
+        super::diagram::cockpit_headset(c, &mut form);
+    }
+    let key = "lower_headset_stack";
+    let a_field = c.num(key, "geometry.field.lower_headset_stack", Unit::Mm, c.geometry()[key].as_f64()).letter('A').enabled(!c.locked());
     if front.is_null() {
-        action(c, &mut form, "mount_front", "equipment.attachFront");
+        // D13 MUST 3: the no-fork notice and the mount action come first in
+        // the card, visible without scrolling; the pickers and A follow.
+        let mut top = Form::default();
+        top.push(Field::new("headset_declare_hint", c.t("headset.declareWithoutFork"), Kind::Info, ""));
+        action(c, &mut top, "mount_front", "equipment.attachFront");
+        top.fields.append(&mut form.fields);
+        form.fields = top.fields;
+        form.push(a_field);
     } else {
+        form.push(a_field);
         for (letter, key) in [('B', "upper_headset_stack_mm"), ('C', "spacer_stack_mm")] {
             form.push(c.num(key, &format!("front.{key}"), Unit::Mm, front[key].as_f64()).letter(letter));
-        }
-        if !cockpit_blocked(c.app) {
-            super::diagram::cockpit_headset(c, &mut form);
         }
     }
     inspector(c, &mut form, &["headset"]);

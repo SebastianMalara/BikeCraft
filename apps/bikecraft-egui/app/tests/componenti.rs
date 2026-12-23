@@ -784,6 +784,270 @@ fn headset_fatto_keeps_an_incompatible_pick_open_with_its_draft() {
     assert!(a.panel().unwrap().error.as_deref().unwrap_or_default().contains("headset standard"), "{:?}", a.panel().unwrap().error);
 }
 
+// ----- SC2-19 manual headset declaration ------------------------------------
+
+fn fork_snapshot(steerer: f64, seat: f64) -> Value {
+    json!({"catalog_version": 1, "id": "test-fork", "brand": "Test", "model": "Test fork",
+        "variant": "Test", "parameters": {"steerer_diameter_mm": steerer},
+        "interfaces": {"upper_steerer": steerer, "crown_race_seat": seat}})
+}
+
+/// Bind a catalogue fork whose published dimensions match the modelled steerer.
+fn bind_fork(a: &mut BikeCraftApp, steerer: f64, seat: f64) {
+    let doc = &mut a.doc_mut().document;
+    doc["component_presets"] = json!({"fork": fork_snapshot(steerer, seat)});
+    doc["front_end"]["steerer_diameter_mm"] = json!(steerer);
+    doc["front_end"]["stem_steerer_clamp_diameter_mm"] = json!(steerer);
+}
+
+fn frame_standard(a: &BikeCraftApp) -> Value {
+    let doc = &a.doc().document;
+    let frame = if doc.get("frame").is_some() { &doc["frame"] } else { doc };
+    frame["headset_standard"].clone()
+}
+
+#[test]
+fn frame_only_panel_offers_the_pickers_and_the_first_paint_sentence() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    let form = a.form().unwrap();
+    assert!(form.field("lower_headset_stack").is_some(), "A stays editable frame-only");
+    assert!(form.field("mount_front").is_some(), "exactly one mount button");
+    assert!(form.field("headset_declare_hint").is_some(), "the startup sentence is on first paint");
+    assert!(form.field("headset_upper").is_some() && form.field("headset_lower").is_some());
+    assert!(form.field("headset_preset").is_none(), "no catalogue picker without a fork");
+    assert!(form.field("upper_headset_stack_mm").is_none(), "B waits for the fork");
+    assert_eq!(form.field("headset_upper").unwrap().letter, Some('D'));
+    assert_eq!(form.field("headset_lower").unwrap().letter, Some('E'));
+    let upper = options(a, "headset_upper");
+    assert_eq!(upper[0].0, "none", "Non dichiarato is always offered");
+    assert!(upper.iter().any(|(v, _)| v == "ZS56/28.6"), "ZS56/28.6 moved to the upper end (D8)");
+    let lower = options(a, "headset_lower");
+    assert!(lower.iter().any(|(v, _)| v == "EC49/30"), "EC49/30 added to the lower end (D8)");
+    assert!(!lower.iter().any(|(v, _)| v == "ZS56/28.6"));
+    // Every lettered field keeps its mark on the drawing (D7).
+    for lang in Lang::ALL {
+        let marks = lang.t("diagram.headset.marks");
+        for key in ["headset_upper", "headset_lower", "lower_headset_stack"] {
+            assert!(marks.split(';').any(|m| m.starts_with(&format!("{key} "))), "{lang:?}: {key}");
+        }
+    }
+}
+
+#[test]
+fn manual_declaration_applies_on_a_bare_frame_and_survives_save_and_reopen() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    set(a, "headset_upper", "ZS44/28.6");
+    set(a, "headset_lower", "EC44/30");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(frame_standard(a), json!({"upper": "ZS44/28.6", "lower": "EC44/30"}));
+    // Save and reopen: the declaration rides through the host save and the load normalize.
+    let saved = bikecraft_host::project::save(&a.doc().document);
+    let saved_text = String::from_utf8_lossy(&saved);
+    assert!(saved_text.contains("headset_standard"), "the key is saved");
+    let reopened: Value = serde_json::from_slice(&saved).unwrap();
+    assert!(a.load(reopened, None, "reopened", true), "the old reader accepts the new key");
+    assert_eq!(frame_standard(a), json!({"upper": "ZS44/28.6", "lower": "EC44/30"}));
+    // Clearing both ends removes the key (an empty declaration is not saved).
+    a.open_command("headset");
+    set(a, "headset_upper", "none");
+    set(a, "headset_lower", "none");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(frame_standard(a).is_null(), "clearing both ends drops the key");
+}
+
+#[test]
+fn manual_declaration_refuses_a_known_steerer_mismatch_with_focus_on_the_selector() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    bind_fork(a, 31.8, 30.0);
+    a.open_command("headset");
+    set(a, "headset_upper", "ZS44/28.6");
+    let before = a.doc().document.clone();
+    assert!(!a.apply_panel(), "a published 31.8 mm steerer refuses the /28.6 declaration");
+    let p = a.panel().unwrap();
+    let focus = p.focus.expect("the selector takes the focus");
+    assert_eq!(p.draft_keys[focus], "headset_upper");
+    assert!(p.error.as_deref().unwrap_or_default().contains("28.6"), "{:?}", p.error);
+    assert_eq!(a.doc().document, before, "a refusal keeps document and history");
+    assert_eq!(draft(a, "headset_upper"), "ZS44/28.6", "and the draft");
+}
+
+#[test]
+fn verified_39_8_seat_accepts_the_40_code_and_bore_disagreement_only_warns() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    bind_fork(a, 28.6, 39.8);
+    a.open_command("headset");
+    // /40 against a verified 39.8 mm seat: inside the shared 0.25 mm band (D9).
+    set(a, "headset_lower", "IS52/40");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(frame_standard(a)["lower"], "IS52/40");
+    // Bore disagreement (IS52 bore 52 vs head_id 44) warns but never blocks.
+    assert_eq!(a.doc().document["frame"]["geometry"]["head_id"], json!(44.0));
+    set(a, "headset_upper", "ZS44/28.6");
+    set(a, "headset_lower", "ZS56/40");
+    assert!(a.apply_panel(), "bore disagreement never blocks Apply: {:?}", a.panel().unwrap().error);
+    assert_eq!(frame_standard(a), json!({"upper": "ZS44/28.6", "lower": "ZS56/40"}));
+}
+
+#[test]
+fn missing_fork_data_names_the_datum_and_never_blocks() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    // gravel-mass has a generic front end: no bound fork, no crown-race datum.
+    a.open_command("headset");
+    set(a, "headset_lower", "IS52/40");
+    let form = a.form().unwrap();
+    let hint = form.field("headset_lower").unwrap().hint.clone().unwrap_or_default();
+    assert!(hint.contains("crown-race"), "the missing datum is named: {hint}");
+    assert!(a.apply_panel(), "missing data never blocks Apply: {:?}", a.panel().unwrap().error);
+    assert_eq!(frame_standard(a)["lower"], "IS52/40");
+}
+
+#[test]
+fn catalogue_and_manual_declarations_replace_each_other_in_one_step() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("headset");
+    // Manual first, then a catalogue pick replaces it (D3, core removes the key).
+    set(a, "headset_upper", "ZS44/28.6");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(frame_standard(a)["upper"].is_string());
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    let steps = a.doc().history.steps().len();
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.steps().len(), steps, "the replacement folds into the panel session step");
+    assert!(frame_standard(a).is_null(), "the catalogue apply removed the manual key");
+    assert!(a.doc().document["component_presets"]["headset"]["id"].is_string());
+    // Catalogue first, then a manual pick removes the binding; A/B values stay.
+    let lower = a.doc().document["frame"]["geometry"]["lower_headset_stack"].clone();
+    let upper = a.doc().document["front_end"]["upper_headset_stack_mm"].clone();
+    set(a, "headset_lower", "EC44/30");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(a.doc().document["component_presets"]["headset"].is_null(), "the binding is removed");
+    assert_eq!(frame_standard(a)["lower"], "EC44/30");
+    assert_eq!(a.doc().document["frame"]["geometry"]["lower_headset_stack"], lower, "A stays");
+    assert_eq!(a.doc().document["front_end"]["upper_headset_stack_mm"], upper, "B stays");
+}
+
+#[test]
+fn last_touched_mode_wins_and_resets_the_other_pending_choice() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.open_command("headset");
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    h.step();
+    {
+        let a = app(&mut h);
+        set(a, "headset_upper", "ZS44/28.6");
+    }
+    h.step();
+    let a = app(&mut h);
+    assert_eq!(draft(a, "headset_preset"), "custom", "touching manual resets the catalogue pending pick");
+    assert_eq!(a.panel().unwrap().sel.get("headset_mode").map(String::as_str), Some("manual"));
+    assert!(a.panel().unwrap().sel.contains_key("headset_note"), "the one-line note is shown");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(frame_standard(a)["upper"], "ZS44/28.6", "the manual declaration won");
+    assert!(a.doc().document["component_presets"]["headset"].is_null());
+    // Catalogue last wins the other way round; the saved manual value is not a
+    // pending choice, so it stays displayed until Apply replaces it.
+    let ritchey = shis_option(a, "IS42/28.6 | IS42/30");
+    set(a, "headset_preset", &ritchey);
+    h.step();
+    let a = app(&mut h);
+    assert_eq!(a.panel().unwrap().sel.get("headset_mode").map(String::as_str), Some("catalog"));
+    assert_eq!(draft(a, "headset_upper"), "ZS44/28.6", "the saved value is not a pending choice");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(frame_standard(a).is_null(), "the catalogue apply removed the declaration");
+    assert!(a.doc().document["component_presets"]["headset"]["id"].is_string());
+}
+
+#[test]
+fn mount_keeps_the_pending_stack_and_declaration_draft() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    set(a, "lower_headset_stack", "15");
+    set(a, "headset_upper", "ZS44/28.6");
+    a.form_action("mount_front");
+    assert!(a.doc().document["front_end"].is_object(), "the mount worked");
+    assert_eq!(draft(a, "lower_headset_stack"), "15", "pending A survives the mount (D6)");
+    assert_eq!(draft(a, "headset_upper"), "ZS44/28.6", "the pending picker survives the mount");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["frame"]["geometry"]["lower_headset_stack"], json!(15.0));
+    assert_eq!(frame_standard(a)["upper"], "ZS44/28.6");
+}
+
+#[test]
+fn cli_normalize_and_drawing_export_accept_the_declaration() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    set(a, "headset_upper", "ZS44/28.6");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let document = a.doc().document.clone();
+    // CLI Normalize (the bare branch of documents::normalize).
+    let normalized = core(a, "document.normalize", json!({"document": document}));
+    let doc = &normalized["document"];
+    let frame = if doc.get("frame").is_some() { &doc["frame"] } else { doc };
+    assert_eq!(frame["headset_standard"]["upper"], "ZS44/28.6");
+    // Drawing export (presentation::preview normalizes the bare document too).
+    let preview = bikecraft_presentation::preview(&document, "side", a.engine.resources());
+    assert!(preview.is_ok(), "drawing export accepts the declaration: {:?}", preview.err());
+    // An old file without the key opens unchanged.
+    let mut old = document.clone();
+    if old.get("frame").is_some() {
+        old["frame"].as_object_mut().unwrap().remove("headset_standard");
+    } else {
+        old.as_object_mut().unwrap().remove("headset_standard");
+    }
+    assert!(a.load(old, None, "old", true), "old files open unchanged");
+    assert!(frame_standard(a).is_null(), "no declaration appears from nowhere");
+}
+
+#[test]
+fn undo_after_reopen_and_apply_mount_undo_restore_the_frame() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    set(a, "headset_upper", "ZS44/28.6");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let declared = bikecraft_host::project::save(&a.doc().document);
+    // Reopen the saved bare frame, mount, and Undo restores the saved declaration.
+    let reopened: Value = serde_json::from_slice(&declared).unwrap();
+    assert!(a.load(reopened, None, "reopened", true));
+    let opening = a.doc().history.current();
+    let before = a.doc().document.clone();
+    a.open_command("headset");
+    a.form_action("mount_front");
+    assert!(a.doc().document["front_end"].is_object());
+    a.go_to(opening);
+    assert_eq!(a.doc().document, before, "one Undo removes the mount and keeps the declaration");
+    assert_eq!(frame_standard(a)["upper"], "ZS44/28.6");
+    // Same session: Apply then mount then one Undo restores the pre-session frame.
+    a.new_from_starter("blank");
+    let pre = a.doc().document.clone();
+    let opening = a.doc().history.current();
+    a.open_command("headset");
+    set(a, "headset_lower", "EC44/30");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    a.form_action("mount_front");
+    assert!(a.doc().document["front_end"].is_object());
+    a.go_to(opening);
+    assert_eq!(a.doc().document, pre, "Apply + mount fold into one undo step");
+}
+
 #[test]
 fn road_drop_default_survives_rename_save_and_assembly_promotion() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
@@ -1105,4 +1369,56 @@ fn etrto_cleared_is_an_invalid_live_draft_and_apply_refuses_it() {
     assert!(a.panel().unwrap().error.is_some(), "the refusal is shown");
     assert_eq!(draft(a, "etrto"), "", "the blank draft is kept for correction");
     assert_eq!(draft(a, "tire_width_mm"), "55", "other drafts survive the failure");
+}
+
+#[test]
+fn catalogue_binding_wins_the_state_line_over_empty_manual_pickers() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    a.form_action("mount_front");
+    let cane = shis_option(a, "ZS44/28.6 | EC44/40");
+    set(a, "headset_preset", &cane);
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().document["component_presets"]["headset"]["id"], "cane-creek-hellbender-70-baa1187r");
+    // D3 removed any manual declaration, so both pickers are empty; the state
+    // line must still name the catalogue provenance (plan state 3), not
+    // "no standard declared".
+    let form = a.form().unwrap();
+    assert_eq!(form.field("headset_upper").unwrap().value, "none");
+    assert_eq!(form.field("headset_lower").unwrap().value, "none");
+    let expected = a.lang().t("diagram.cockpit.fromCatalog").to_string();
+    let status = form.field("headset_status").unwrap().label.clone();
+    assert_eq!(status, expected, "a bound catalogue headset must own the state line: {status}");
+    let not_declared = a.lang().t("diagram.cockpit.notDeclared").to_string();
+    assert_ne!(status, not_declared, "the bound state must not read as undeclared");
+    // A manual declaration applied on top removes the binding (D3) and the
+    // state line returns to the manual provenance.
+    set(a, "headset_upper", "IS42/28.6");
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert!(a.doc().document["component_presets"].get("headset").is_none(), "D3 removes the catalogue binding");
+    let expected = a.lang().t("diagram.cockpit.ownValues").to_string();
+    let status = a.form().unwrap().field("headset_status").unwrap().label.clone();
+    assert_eq!(status, expected, "the manual declaration owns the state line: {status}");
+}
+
+/// D13 MUST 1/3: the frame-only card opens with the no-fork notice and the
+/// mount action first, and the SHIS legend sits at the pickers.
+#[test]
+fn frame_only_card_opens_with_notice_mount_and_shis_legend() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    a.new_from_starter("blank");
+    a.open_command("headset");
+    let form = a.form().unwrap();
+    let keys: Vec<&str> = form.fields.iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(keys.first(), Some(&"headset_declare_hint"), "the notice comes first: {keys:?}");
+    assert_eq!(keys.get(1), Some(&"mount_front"), "the mount action comes second: {keys:?}");
+    assert!(keys.contains(&"headset_shis_legend"), "the SHIS legend sits at the pickers: {keys:?}");
+    assert!(keys.contains(&"headset_upper") && keys.contains(&"headset_lower"), "pickers present: {keys:?}");
+    assert!(keys.contains(&"lower_headset_stack"), "A present: {keys:?}");
+    // The legend text is the six-language SHIS explanation, not a raw key.
+    let legend = form.field("headset_shis_legend").unwrap().label.clone();
+    assert!(legend.contains("SHIS") && !legend.contains("diagram."), "legend text: {legend}");
 }

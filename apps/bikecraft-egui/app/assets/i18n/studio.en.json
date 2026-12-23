@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Restore saved measurements",
   "catalogPreset.rotor": "Rotor",
   "catalogPreset.rotorFit": "The rotor mount does not match the hub.",
-  "catalogPreset.shisFit": "The headset standard does not match the fork.",
+  "catalogPreset.shisFit": "The headset standard does not match the steerer in the model (it can be a default or a hand-typed value).",
   "catalogPreset.standard": "Standard",
   "catalogPreset.steererFit": "The stem’s steerer clamp must match the steerer.",
   "catalogPreset.stock": "Total seatpost length",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Start",
   "miter.pack.end.end": "End",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "miter-templates-{project}-{paper}"
+  "file.miterPackName": "miter-templates-{project}-{paper}",
+  "headset.declareWithoutFork": "You can set the standard even without a fork. Mount it to check the steerer and set B and C."
 }

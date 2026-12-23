@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Repor medidas guardadas",
   "catalogPreset.rotor": "Disco",
   "catalogPreset.rotorFit": "A fixação do disco não corresponde ao cubo.",
-  "catalogPreset.shisFit": "A norma da caixa de direção não corresponde à forqueta.",
+  "catalogPreset.shisFit": "A norma da caixa de direção não corresponde à espiga no modelo (pode ser um valor predefinido ou introduzido manualmente).",
   "catalogPreset.standard": "Padrão",
   "catalogPreset.steererFit": "O aperto do avanço tem de corresponder ao tubo de direção.",
   "catalogPreset.stock": "Comprimento total do espigão",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Início",
   "miter.pack.end.end": "Fim",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "moldes-entalhe-{project}-{paper}"
+  "file.miterPackName": "moldes-entalhe-{project}-{paper}",
+  "headset.declareWithoutFork": "Podes definir a norma mesmo sem forqueta. Monta-a para verificar a espiga e ajustar B e C."
 }

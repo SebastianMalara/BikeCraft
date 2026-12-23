@@ -549,3 +549,50 @@ fn compile_study(study: &Study, spec: &FrameSpec, resources: &Resources) -> Core
         "commands":commands,"limitations":limits,"beam":beam
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../bikecraft-host/tests/fixtures/beam/explicit-beam-study.json"
+        ))
+        .unwrap()
+    }
+
+    fn resources() -> Resources {
+        Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    /// MUST 5 / D1: a manual headset declaration on the frame changes nothing
+    /// in the Beam output, while a catalogue binding still refuses.
+    #[test]
+    fn manual_headset_declaration_leaves_beam_output_identical() {
+        let resources = resources();
+        let study = fixture()["study"].clone();
+        let baseline = compile(&study, &resources).unwrap();
+        let mut declared = study.clone();
+        declared["reference_assembly"]["frame"]["headset_standard"] =
+            json!({"upper": "ZS44/28.6", "lower": "EC44/30"});
+        let with_declaration = compile(&declared, &resources).unwrap();
+        assert_eq!(
+            baseline, with_declaration,
+            "identical Beam geometry and CAD commands"
+        );
+        // A mounted catalogue binding still refuses (the existing guard).
+        let mut bound = study.clone();
+        bound["reference_assembly"]["component_presets"] =
+            json!({"headset": {"catalog_version": 1, "id": "test-headset"}});
+        let err = compile(&bound, &resources).unwrap_err();
+        assert!(
+            err.message.contains("mounted components"),
+            "catalogue refusal continued: {}",
+            err.message
+        );
+    }
+}

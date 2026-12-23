@@ -225,6 +225,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "size_family",
                 "inspection",
                 "studies",
+                "headset_standard",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -413,7 +414,57 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         validate_studies(studies)?;
         document["studies"] = studies.clone();
     }
+    if let Some(standard) = p.get("headset_standard") {
+        validate_headset_standard(standard)?;
+        // An empty declaration is not saved: nothing was declared.
+        if standard
+            .as_object()
+            .is_some_and(|fields| !fields.is_empty())
+        {
+            document["headset_standard"] = standard.clone();
+        }
+    }
     Ok(document)
+}
+
+/// SHIS interface codes the headset panel offers for the upper end.
+pub const HEADSET_UPPER_CODES: &[&str] = &[
+    "IS41/28.6",
+    "IS42/28.6",
+    "ZS44/28.6",
+    "EC34/28.6",
+    "EC44/28.6",
+    "ZS56/28.6",
+];
+/// SHIS interface codes the headset panel offers for the lower end.
+pub const HEADSET_LOWER_CODES: &[&str] = &[
+    "IS41/30", "IS42/30", "IS47/33", "IS52/40", "IS52/30", "ZS44/30", "ZS55/40", "ZS56/40",
+    "ZS56/30", "EC34/30", "EC44/30", "EC44/33", "EC44/40", "EC49/40", "EC49/30",
+];
+
+/// A manual headset standard declaration belongs to the frame, like `studies`:
+/// one offered code per end, anything else refused.
+fn validate_headset_standard(value: &Value) -> CoreResult<()> {
+    let bad = "Invalid headset standard declaration";
+    let standard = object(value, bad)?;
+    if standard
+        .keys()
+        .any(|key| !matches!(key.as_str(), "upper" | "lower"))
+    {
+        return Err(invalid(bad));
+    }
+    for (key, codes) in [
+        ("upper", HEADSET_UPPER_CODES),
+        ("lower", HEADSET_LOWER_CODES),
+    ] {
+        if let Some(code) = standard.get(key) {
+            match code.as_str() {
+                Some(code) if codes.contains(&code) => {}
+                _ => return Err(invalid(bad)),
+            }
+        }
+    }
+    Ok(())
 }
 /// Study inputs belong to the frame, including when it is nested in an assembly.
 fn validate_studies(value: &Value) -> CoreResult<()> {
@@ -621,6 +672,56 @@ mod dimension_layout_tests {
         ] {
             document["dimension_layout"] = layout;
             assert!(load_document(&document).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+mod headset_standard_tests {
+    use super::*;
+
+    #[test]
+    fn offered_codes_round_trip_and_empty_declaration_is_not_saved() {
+        let baseline = load_document(&json!({})).unwrap();
+        assert!(baseline.get("headset_standard").is_none());
+        let mut edited = baseline.clone();
+        edited["headset_standard"] = json!({"upper": "ZS44/28.6", "lower": "EC49/30"});
+        assert_eq!(load_document(&edited).unwrap(), edited);
+        // One end alone is a complete declaration.
+        edited["headset_standard"] = json!({"lower": "IS52/40"});
+        assert_eq!(load_document(&edited).unwrap(), edited);
+        // An empty object carries nothing.
+        edited["headset_standard"] = json!({});
+        assert_eq!(load_document(&edited).unwrap(), baseline);
+    }
+
+    #[test]
+    fn declaration_refuses_codes_outside_the_offered_lists() {
+        let mut document = load_document(&json!({})).unwrap();
+        for declaration in [
+            json!({"upper": "ZS44/31.8"}), // not an offered upper code
+            json!({"lower": "ZS56/28.6"}), // an upper code on the lower end
+            json!({"upper": "zs44/28.6"}), // case matters
+            json!({"upper": 44}),
+            json!({"middle": "ZS44/28.6"}), // unknown end
+            json!("ZS44/28.6"),
+            json!(null),
+        ] {
+            document["headset_standard"] = declaration.clone();
+            assert!(load_document(&document).is_err(), "{declaration}");
+        }
+    }
+
+    #[test]
+    fn every_offered_code_is_accepted_on_its_own_end() {
+        let mut document = load_document(&json!({})).unwrap();
+        for code in HEADSET_UPPER_CODES {
+            document["headset_standard"] = json!({"upper": code});
+            assert!(load_document(&document).is_ok(), "{code}");
+        }
+        for code in HEADSET_LOWER_CODES {
+            document["headset_standard"] = json!({"lower": code});
+            assert!(load_document(&document).is_ok(), "{code}");
         }
     }
 }

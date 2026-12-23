@@ -1438,6 +1438,11 @@ impl BikeCraftApp {
                 p.drive = Some(Box::new(config));
             }
         }
+        // D6: a rebuilt draft is not a touch — the headset watcher compares
+        // against these seen texts, so refresh them with every reset.
+        if self.panel().is_some_and(|p| p.cmd == "headset") {
+            crate::forms::diagram::seen_headset_draft(self);
+        }
     }
 
     /// Keep a tube's existing reading and its stock summary in the same panel.
@@ -1764,7 +1769,7 @@ impl BikeCraftApp {
         self.pending_close = None;
     }
 
-    pub(crate) fn commit_special(&mut self, next: Value, summary: &str, dropped: bool) {
+    pub(crate) fn commit_special(&mut self, next: Value, summary: &str, dropped: bool, headset_dropped: bool) {
         let history = &self.doc().history;
         let index = history.current();
         let folding = history.dirty()
@@ -1786,9 +1791,18 @@ impl BikeCraftApp {
         self.panel_mut().unwrap().session = session;
         let lang = self.lang();
         let mut message = lang.f("special.applied", &[("frame", summary)]);
+        // D13 SHOULD 1: a full stop separates the conversion sentence from the
+        // removal sentences, which read as their own sentences.
+        let mut removed: Vec<&str> = Vec::new();
         if dropped {
-            message.push(' ');
-            message.push_str(lang.t("special.partsDropped"));
+            removed.push(lang.t("special.partsDropped"));
+        }
+        if headset_dropped {
+            removed.push(lang.t("special.headsetDropped"));
+        }
+        if !removed.is_empty() {
+            message.push_str(". ");
+            message.push_str(&removed.join(" "));
         }
         self.toast(message, false);
         if let Some(toast) = self.toasts.last_mut() {
@@ -2032,6 +2046,11 @@ impl BikeCraftApp {
                 }
                 if let Some(p) = self.panel_mut() {
                     p.session_revert = None;
+                    if cmd == "headset" {
+                        // D6: an applied declaration settles the mode contest.
+                        p.sel.remove("headset_mode");
+                        p.sel.remove("headset_note");
+                    }
                 }
                 self.reset_draft();
                 true
@@ -2047,7 +2066,8 @@ impl BikeCraftApp {
                 true
             }
             Err((field, e)) => {
-                if cmd == "sleeves" {
+                // MUST 7: a refused headset Apply focuses the affected selector.
+                if matches!(cmd, "sleeves" | "headset") {
                     if let Some(p) = self.panel_mut() {
                         p.focus = field;
                     }
@@ -2271,9 +2291,14 @@ impl BikeCraftApp {
 
     /// Press button `key` of panel `cmd`: its change becomes one undo step.
     pub fn run_action(&mut self, cmd: &'static str, key: &str) {
-        if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
-            self.set_panel_error(Some(message));
-            return;
+        // MUST 9-10: the headset mount button works while the deferred module
+        // loads or has failed; every other action and Apply stay guarded.
+        let headset_mount = cmd == "headset" && key == "mount_front";
+        if !headset_mount {
+            if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
+                self.set_panel_error(Some(message));
+                return;
+            }
         }
         // The step is named after the button pressed ("Add bend").
         let name = self.form().and_then(|f| f.field(key).map(|f| f.label.clone())).unwrap_or_default();
@@ -2300,9 +2325,14 @@ impl BikeCraftApp {
         } else {
             None
         };
+        // D6: a headset mount keeps the pending draft (A and the pickers):
+        // capture before the action, restore after the commit rebuilds it.
+        if headset_mount {
+            crate::forms::diagram::remember_cockpit_draft(self);
+        }
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) => {
-                if key == "mount_front" {
+                if key == "mount_front" && !headset_mount {
                     crate::forms::diagram::clear_cockpit_draft(self);
                 }
                 let refit = matches!(key, "mount_front" | "mount_seat") && next != self.doc().document;
@@ -2361,6 +2391,10 @@ impl BikeCraftApp {
                 }
                 if refit {
                     self.doc_mut().views[0] = None;
+                }
+                if headset_mount {
+                    crate::forms::diagram::restore_cockpit_draft(self);
+                    crate::forms::diagram::seen_headset_draft(self);
                 }
             }
             Ok(None) => {}
@@ -3475,6 +3509,10 @@ impl BikeCraftApp {
         crate::forms::componenti::deferred::frame(self, ui.ctx());
         self.history_shortcuts(&ctx, editing);
         crate::a11y::update(self, &ctx);
+        // D6: settle the headset draft precedence after the panel drew.
+        if self.panel().is_some_and(|p| p.cmd == "headset") {
+            crate::forms::diagram::watch_headset_mode(self);
+        }
         // #294: the all-templates pack prepares one joint per frame.
         crate::forms::officina::pack_step(self, ui.ctx());
         #[cfg(target_family = "wasm")]

@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Gespeicherte Maße wiederherstellen",
   "catalogPreset.rotor": "Bremsscheibe",
   "catalogPreset.rotorFit": "Die Scheibenaufnahme passt nicht zur Nabe.",
-  "catalogPreset.shisFit": "Der Steuersatzstandard passt nicht zur Gabel.",
+  "catalogPreset.shisFit": "Der Steuersatzstandard passt nicht zum Schaftrohr im Modell (es kann ein Standardwert oder manuell eingegeben sein).",
   "catalogPreset.standard": "Standard",
   "catalogPreset.steererFit": "Die Schaftklemmung des Vorbaus muss zum Gabelschaft passen.",
   "catalogPreset.stock": "Gesamtlänge der Sattelstütze",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Anfang",
   "miter.pack.end.end": "Ende",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "ausklink-schablonen-{project}-{paper}"
+  "file.miterPackName": "ausklink-schablonen-{project}-{paper}",
+  "headset.declareWithoutFork": "Du kannst den Standard auch ohne Gabel einstellen. Montiere sie, um das Schaftrohr zu prüfen und B und C einzustellen."
 }

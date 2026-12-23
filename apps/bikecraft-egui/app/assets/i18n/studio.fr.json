@@ -910,7 +910,7 @@
   "catalogPreset.restore": "Rétablir les cotes enregistrées",
   "catalogPreset.rotor": "Disque",
   "catalogPreset.rotorFit": "La fixation du disque ne correspond pas au moyeu.",
-  "catalogPreset.shisFit": "Le standard du jeu de direction ne correspond pas à la fourche.",
+  "catalogPreset.shisFit": "Le standard du jeu de direction ne correspond pas au pivot dans le modèle (il peut s'agir d'une valeur par défaut ou saisie à la main).",
   "catalogPreset.standard": "Standard",
   "catalogPreset.steererFit": "Le serrage de la potence doit correspondre au pivot.",
   "catalogPreset.stock": "Longueur totale de la tige de selle",
@@ -4979,5 +4979,6 @@
   "miter.pack.end.start": "Début",
   "miter.pack.end.end": "Fin",
   "miter.pack.end.none": "—",
-  "file.miterPackName": "gabarits-grugeage-{project}-{paper}"
+  "file.miterPackName": "gabarits-grugeage-{project}-{paper}",
+  "headset.declareWithoutFork": "Tu peux définir la norme même sans fourche. Monte-la pour contrôler le pivot et régler B et C."
 }

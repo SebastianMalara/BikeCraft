@@ -1851,7 +1851,13 @@ mod tests {
             "crown_race_seat",
             "uncut_steerer",
         ];
-        let headset = ["lower_headset_stack", "upper_headset_stack_mm", "spacer_stack_mm"];
+        let headset = [
+            "lower_headset_stack",
+            "upper_headset_stack_mm",
+            "spacer_stack_mm",
+            "headset_upper",
+            "headset_lower",
+        ];
         for (id, keys, size) in [
             ("fork", suspension.as_slice(), vec2(173., 182.)),
             ("fork", own.as_slice(), vec2(173., 182.)),

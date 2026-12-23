@@ -65,6 +65,7 @@ fn report(source: &Value, target: Value) -> Value {
         "constraints",
         "drawing_annotations",
         "appearance",
+        "headset_standard",
     ] {
         if populated(&before[key]) && before[key] != after[key] {
             reset.push(key);
@@ -188,6 +189,18 @@ fn restore_geometry(
         if let Some(value) = source.get(key) {
             let mut next = result.clone();
             next[key] = value.clone();
+            if let Ok(doc) = validate(&next, resources) {
+                result = doc;
+            }
+        }
+    }
+    // D10: the declaration survives only when the target keeps the head tube
+    // bore; a conversion that clears it drops the declaration (and `report`
+    // lists the reset before Apply).
+    if source["geometry"]["head_id"] == result["geometry"]["head_id"] {
+        if let Some(value) = source.get("headset_standard") {
+            let mut next = result.clone();
+            next["headset_standard"] = value.clone();
             if let Ok(doc) = validate(&next, resources) {
                 result = doc;
             }
@@ -367,6 +380,64 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_type_change_carries_the_declaration_only_when_the_head_tube_is_kept() {
+        let resources = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let change_to = |source: &Value, family: &str, variant: &str| {
+            change(
+                &json!({"document":source,"family":family,"variant":variant,"change_type":true}),
+                &resources,
+            )
+            .unwrap()
+        };
+        let declaration = json!({"upper": "ZS44/28.6", "lower": "EC44/30"});
+        let mut base = projects::new("road", Some("Edited frame"), &resources).unwrap();
+        // A 34 mm bore (EC34): the cargo conversions below keep their own
+        // preset bore instead of inheriting this one.
+        base["geometry"]["head_id"] = json!(34.0);
+        base["headset_standard"] = declaration.clone();
+
+        // An ordinary retopology keeps the bore: the declaration rides along
+        // and the reset report does not list it.
+        let plan = change_to(&base, "ordinary", "step-through");
+        assert_eq!(plan["document"]["geometry"]["head_id"], json!(34.0));
+        assert_eq!(plan["document"]["headset_standard"], declaration);
+        assert!(!plan["reset"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k == "headset_standard"));
+
+        // A family that keeps the bore carries the declaration through the
+        // geometry restore (D10).
+        let plan = change_to(&base, "tandem", "diamond");
+        assert_eq!(
+            plan["document"]["geometry"]["head_id"],
+            json!(34.0),
+            "premise: tandem inherits the bore"
+        );
+        assert_eq!(plan["document"]["headset_standard"], declaration);
+
+        // A conversion that clears the bore drops the declaration and lists
+        // the reset before Apply (D10).
+        let plan = change_to(&base, "long_john", "diamond");
+        assert_ne!(
+            plan["document"]["geometry"]["head_id"],
+            json!(34.0),
+            "premise: long_john clears the bore"
+        );
+        assert!(plan["document"].get("headset_standard").is_none());
+        assert!(plan["reset"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k == "headset_standard"));
+    }
 
     #[test]
     fn every_family_and_variant_pair_can_replace_an_edited_document() {

@@ -40,10 +40,11 @@ use bikecraft_ui_kit::{icons, widgets};
 use egui::{pos2, vec2, CursorIcon, Id, Rect, Sense, Ui};
 
 use super::componenti::deferred::{self, Status};
-use super::{panel_diagram, Ctx, Draft, Form, Outcome};
+use super::{panel_diagram, Ctx, Draft, Form, HeadsetMode, Outcome};
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// Localized `Nuova` heading for the row identified by the lazy stay editor.
 /// Until its module and active-language text are ready, the ordinary B label stays.
@@ -241,10 +242,48 @@ pub(crate) fn cockpit_apply_wheels(d: &Draft<'_>) -> Option<Outcome> {
     (deferred::status_for(d.app.lang()) == Status::Ready).then(|| panel_diagram::cockpit::apply_wheels(d))
 }
 
+/// The selector a refused headset Apply belongs to, so the error focuses and
+/// announces it (MUST 7). None while the deferred module is not linked.
+#[inline(never)]
+pub(crate) fn cockpit_headset_error_field(d: &Draft<'_>, message: &str) -> Option<usize> {
+    if deferred::module_here() {
+        panel_diagram::cockpit::headset_error_field(d, message)
+    } else {
+        None
+    }
+}
+
 #[inline(never)]
 pub(crate) fn remember_cockpit_draft(app: &mut BikeCraftApp) {
     if deferred::module_here() {
         panel_diagram::cockpit::remember_cockpit_draft(app);
+    }
+}
+
+/// The headset pickers' seen texts (D6); the body lives in the deferred module.
+#[inline(never)]
+pub(crate) fn seen_headset_draft(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::seen_headset_draft(app);
+    }
+}
+
+/// D6 touch tracking of the headset draft; the body lives in the deferred module.
+#[inline(never)]
+pub(crate) fn watch_headset_mode(app: &mut BikeCraftApp) {
+    if deferred::module_here() {
+        panel_diagram::cockpit::watch_headset_mode(app);
+    }
+}
+
+/// The winning headset declaration mode (D6/D11); `None` while the deferred
+/// module is not linked, when no picker exists to win.
+#[inline(never)]
+pub(crate) fn cockpit_headset_mode(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> HeadsetMode {
+    if deferred::module_here() {
+        panel_diagram::cockpit::headset_mode(app, form, draft, sel)
+    } else {
+        HeadsetMode::None
     }
 }
 
