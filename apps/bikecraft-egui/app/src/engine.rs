@@ -464,7 +464,11 @@ impl Engine {
             }
         }
         let mut payload = json!({"changes": edits});
-        if scene["constraints"]["frame_locked"] != true {
+        let has_member_materials = extra.contains_key("member_materials");
+        let map_only = has_member_materials
+            && edits.is_empty()
+            && !extra.contains_key("ground_targets");
+        if !map_only && scene["constraints"]["frame_locked"] != true {
             payload["mode"] = scene["constraints"]["mode"].clone();
             payload["values"] = values;
         }
@@ -472,7 +476,7 @@ impl Engine {
             targets.extend(more);
         }
         let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
-        if !targets.is_empty() || locked {
+        if !map_only && (!targets.is_empty() || locked) {
             payload["ground_targets"] = Value::Object(targets);
         }
         for (k, v) in extra {

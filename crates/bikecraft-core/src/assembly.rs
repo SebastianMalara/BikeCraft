@@ -1247,7 +1247,12 @@ pub fn apply_geometry(
     resources: &Resources,
 ) -> CoreResult<Value> {
     let next = edit_geometry(document, payload, resources)?;
-    crate::joining::guard_documents(document, &next, resources)?;
+    // Map-only edits skip the joining guard: `joining::material` does not read
+    // the map yet, so a material-only edit cannot expose new incompatibilities.
+    // Reporting moves to landing 2, which makes joints read the map.
+    if !crate::projects::is_map_only_edit(payload) {
+        crate::joining::guard_documents(document, &next, resources)?;
+    }
     Ok(next)
 }
 

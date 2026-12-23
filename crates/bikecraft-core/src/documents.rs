@@ -541,7 +541,22 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
             .collect()
     };
     let geometry_changes = changes("geometry", FIELDS);
-    let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
+    let material_changes: Vec<Value> = {
+        let before_map = a["geometry"]
+            .get("member_materials")
+            .cloned()
+            .unwrap_or(json!({}));
+        let after_map = b["geometry"]
+            .get("member_materials")
+            .cloned()
+            .unwrap_or(json!({}));
+        if before_map == after_map {
+            Vec::new()
+        } else {
+            vec![json!({"field":"member_materials","before":before_map,"after":after_map})]
+        }
+    };
+    let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"material_changes":material_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
     if a["drawing_annotations"] != b["drawing_annotations"] {
         report["drawing_annotations_changed"] = true.into();
     }
@@ -557,6 +572,52 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pre_change_baseline_is_byte_identical_and_same_revision() {
+        // A project that does not use member_materials saves byte for byte as
+        // before the field was added, with the same revision. The fixture was
+        // recorded from main (ec8922f0) before this change.
+        let doc = load_document(&json!({})).unwrap();
+        let pretty = crate::json::pretty(&doc);
+        let revision = crate::json::revision(&doc);
+        let expected_bytes =
+            include_str!("../../../tests/fixtures/core_contract/v1/pre_change_baseline.json");
+        let expected_revision =
+            include_str!("../../../tests/fixtures/core_contract/v1/pre_change_baseline.revision")
+                .trim();
+        assert_eq!(
+            pretty, expected_bytes,
+            "saved bytes differ from pre-change baseline"
+        );
+        assert_eq!(
+            revision, expected_revision,
+            "revision differs from pre-change baseline"
+        );
+        // The saved document has no member_materials key.
+        assert!(doc["geometry"].get("member_materials").is_none());
+    }
+
+    #[test]
+    fn compare_reports_material_changes_separately_from_geometry() {
+        let before = load_document(&json!({})).unwrap();
+        let mut after = before.clone();
+        after["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+        let after = load_document(&after).unwrap();
+        let report = compare(&before, &after).unwrap();
+        // Material changes are reported separately and do not trigger a rebuild.
+        assert_eq!(report["requires_geometry_rebuild"], false);
+        assert_eq!(report["geometry_changes"].as_array().unwrap().len(), 0);
+        assert_eq!(report["material_changes"].as_array().unwrap().len(), 1);
+        assert_eq!(report["material_changes"][0]["field"], "member_materials");
+        // A geometry change still triggers a rebuild.
+        let mut after2 = before.clone();
+        after2["geometry"]["reach"] = json!(390.0);
+        let after2 = load_document(&after2).unwrap();
+        let report2 = compare(&before, &after2).unwrap();
+        assert_eq!(report2["requires_geometry_rebuild"], true);
+    }
+
     #[test]
     fn migration_preserves_explicit_evidence_and_defaults() {
         let normalized = normalize(&json!({"reach":400})).unwrap();

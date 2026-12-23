@@ -616,6 +616,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "drivetrain_changes",
             "brake_changes",
             "mass_properties_changes",
+            "member_materials",
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.rider" => &["document", "configuration", "phase_deg", "include_frames"],
@@ -743,11 +744,23 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             .iter()
             .filter(|(k, _)| k.as_str() != "document")
             .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
+        let has_member_materials = p.get("member_materials").is_some_and(|v| !v.is_null());
+        let map_only = has_member_materials && crate::projects::is_map_only_edit(p);
+        if map_only {
+            // Material-only edit on a legacy special frame: apply the map to the
+            // bare document, restore the marker, and revalidate with it intact.
+            let mut updated =
+                projects::apply_geometry(&special_frames::bare(&p["document"]), p, resources)?;
+            updated["special_frame"] = p["document"]["special_frame"].clone();
+            special_frames::resolve(&updated, resources)?;
+            return Ok(json!({"document":updated}));
+        }
         if p["changes"]
             .as_object()
             .is_some_and(|c| c.len() == 1 && c.contains_key("seat_joint_inset"))
             && p.as_object().unwrap().iter().all(|(key, value)| {
-                matches!(key.as_str(), "changes" | "document") || value.is_null()
+                matches!(key.as_str(), "changes" | "document" | "member_materials")
+                    || value.is_null()
             })
         {
             let mut updated =
@@ -1926,5 +1939,170 @@ mod catalog_tests {
             .unwrap();
         evidence["citations"][0]["source_id"] = json!("missing-source");
         assert!(Resources::from_catalog(&bad_citation).is_err());
+    }
+}
+
+#[cfg(test)]
+mod member_materials_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn resources() -> Resources {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+
+    fn call(operation: &str, payload: Value, resources: &Resources) -> Value {
+        let response = execute(
+            &json!({"contract_version": 1, "operation": operation, "payload": payload}),
+            resources,
+        );
+        assert_eq!(response["ok"], true, "{operation}: {response}");
+        response["result"].clone()
+    }
+
+    fn call_err(operation: &str, payload: Value, resources: &Resources) -> Value {
+        let response = execute(
+            &json!({"contract_version": 1, "operation": operation, "payload": payload}),
+            resources,
+        );
+        assert_eq!(response["ok"], false, "{operation} should fail: {response}");
+        response
+    }
+
+    /// Build a legacy special_frame document (long_john) for dispatch tests.
+    /// Legacy Long John requires `front_offset_x_mm` in the configuration;
+    /// without it, the apply route creates a material Long John instead.
+    fn legacy_long_john(resources: &Resources) -> Value {
+        let created = call("project.new", json!({"preset": "gravel"}), resources);
+        let doc = created["document"].clone();
+        let applied = call(
+            "project.special_frame.apply",
+            json!({
+                "document": doc,
+                "family": "long_john",
+                "variant": "diamond",
+                "configuration": {"front_offset_x_mm": 500.0}
+            }),
+            resources,
+        );
+        applied["document"].clone()
+    }
+
+    #[test]
+    fn special_frame_map_only_edit_keeps_marker_unchanged() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+        let marker_before = doc["special_frame"].clone();
+        assert!(marker_before.is_object());
+
+        // Map-only edit on a legacy special frame.
+        let result = call(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "member_materials": {"head_tube": "carbon", "steering_column": "steel"}
+            }),
+            &res,
+        );
+        let updated = &result["document"];
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "steering_column": "steel"})
+        );
+        assert_eq!(
+            updated["special_frame"], marker_before,
+            "marker must be unchanged"
+        );
+    }
+
+    #[test]
+    fn special_frame_seat_joint_inset_plus_map_keeps_marker() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+        let marker_before = doc["special_frame"].clone();
+
+        // The existing allowlist: seat_joint_inset alone, now also with a map.
+        let result = call(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "changes": {"seat_joint_inset": 35.0},
+                "member_materials": {"head_tube": "aluminium"}
+            }),
+            &res,
+        );
+        let updated = &result["document"];
+        assert_eq!(updated["geometry"]["seat_joint_inset"], json!(35.0));
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "aluminium"})
+        );
+        assert_eq!(updated["special_frame"], marker_before);
+    }
+
+    #[test]
+    fn special_frame_other_geometry_field_plus_map_is_refused() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+
+        // A geometry field outside the allowlist is still refused, even with a map.
+        call_err(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "changes": {"reach": 500.0},
+                "member_materials": {"head_tube": "carbon"}
+            }),
+            &res,
+        );
+    }
+
+    #[test]
+    fn special_frame_apply_without_change_type_retains_materials() {
+        let res = resources();
+        // Start from a regular frame with materials set.
+        let created = call("project.new", json!({"preset": "gravel"}), &res);
+        let mut doc = created["document"].clone();
+        doc["geometry"]["member_materials"] = json!({
+            "head_tube": "carbon",
+            "steering_column": "steel"
+        });
+        let doc = documents::load_document(&doc).unwrap();
+
+        // Apply long_john without change_type: steering_column should be kept
+        // (Long John has a steering member), head_tube kept.
+        // Material Long John (no front_offset_x_mm) has a steering-column extra tube.
+        let result = call(
+            "project.special_frame.apply",
+            json!({"document": doc, "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        let updated = &result["document"];
+        let map = updated["geometry"]["member_materials"].as_object().unwrap();
+        assert_eq!(map.get("head_tube").unwrap(), &json!("carbon"));
+        assert_eq!(
+            map.get("steering_column").unwrap(),
+            &json!("steel"),
+            "Long John keeps steering_column"
+        );
+
+        // Apply wheel_deck without change_type: steering_column must be dropped.
+        let result2 = call(
+            "project.special_frame.apply",
+            json!({"document": updated.clone(), "family": "wheel_deck", "variant": "diamond"}),
+            &res,
+        );
+        let updated2 = &result2["document"];
+        let map2 = updated2["geometry"]
+            .get("member_materials")
+            .and_then(Value::as_object);
+        if let Some(m) = map2 {
+            assert!(
+                m.get("steering_column").is_none(),
+                "wheel_deck drops steering_column"
+            );
+        }
     }
 }
