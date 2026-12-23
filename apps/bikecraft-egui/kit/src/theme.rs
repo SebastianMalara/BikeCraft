@@ -324,7 +324,7 @@ impl Tokens {
             control_border: rgb(130, 138, 150),
             field: Color32::WHITE,
             text,
-            text_dim: rgb(110, 116, 128),
+            text_dim: rgb(103, 109, 121),
             icon: rgb(70, 78, 92),
             accent: rgb(28, 109, 200),
             accent_soft: rgb(214, 230, 250),
@@ -548,6 +548,9 @@ mod tests {
             for dark in [false, true] {
                 let t = Tokens::new(dark, accent);
                 for (fill, ink) in [
+                    (t.toolbar, t.text),
+                    (t.toolbar, t.text_dim),
+                    (t.panel, t.text_dim),
                     t.badge_colors(false),
                     t.badge_colors(true),
                     t.primary_colors(true, false),

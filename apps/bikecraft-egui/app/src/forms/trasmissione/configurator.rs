@@ -1303,6 +1303,7 @@ fn picker(
         let focused = id.with("filter-focused");
         let popup_min_w = width.max(300.0).min((ui.ctx().content_rect().width() - 32.0).max(180.0));
         let open = combo.show_ui(ui, |ui| {
+            bikecraft_ui_kit::widgets::fit_list(ui, 820.0);
             ui.set_min_width(popup_min_w);
             if items.len() > 12 {
                 let edit = ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
@@ -1331,6 +1332,7 @@ fn picker(
             if count == 0 {
                 ui.label(RichText::new(lang.t("driveConfig.noMatch")).color(t.text_dim));
             }
+            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
         if open.inner.is_none() {
             ui.data_mut(|d| d.remove::<bool>(focused));
@@ -1676,6 +1678,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             for option in Tensioner::ALL {
                 ui.selectable_value(&mut tension, option, tr(&format!("driveConfig.tension.{}", tensioner_key(option))));
             }
+            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
     });
     if tension != c.state.tensioner {

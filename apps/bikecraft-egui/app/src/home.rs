@@ -300,7 +300,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                 "open" if resp.clicked() => app.send(Action::Open),
                 "import" => {
                     egui::Popup::menu(&resp).show(|ui| {
-                        ui.set_min_width(260.0);
+                        ui.set_min_width((ui.ctx().content_rect().width() - 32.0).min(260.0));
                         if ui.button(lang.t("import_bgc_file")).clicked() {
                             app.send(Action::ImportBikegeocalc);
                         }
@@ -506,6 +506,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect) {
                             }
                         }
                     }
+                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 });
             },
         );

@@ -146,6 +146,7 @@ impl StudyWindow {
                             self.resolve();
                         }
                     }
+                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 })
                 .response
                 .labelled_by(label.id);

@@ -295,7 +295,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
         if widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked() {
             outcome = Outcome::Cancel;
         }
-        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+        let mut actions = [(lang.t("wizard.confirm"), widgets::Kind::Primary, true), (lang.t("cancel"), widgets::Kind::Quiet, true)];
+        let (height, stacked) = widgets::actions_height(ui, rect.width() - 28.0, &actions);
+        let foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height - 20.0), rect.max);
         ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, t.border));
         let body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
@@ -316,6 +318,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
             column(ui, right, "bike-wizard-right", |ui| summary(ui, &t, lang, units, resources, &w, guide.as_ref()));
         } else {
             column(ui, body, "bike-wizard-one", |ui| {
+                if let Some(error) = w.error.as_ref().filter(|_| stacked) {
+                    ui.colored_label(t.error, error);
+                }
                 if choices(ui, app, &mut w, guide.as_ref()) {
                     outcome = Outcome::LoadRider;
                 }
@@ -325,18 +330,16 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
                 summary(ui, &t, lang, units, resources, &w, guide.as_ref());
             });
         }
-        let valid = w.valid(units);
+        actions[0].2 = w.valid(units);
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(14.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        footer.spacing_mut().item_spacing.x = 6.0;
-        if widgets::button(&mut footer, lang.t("wizard.confirm"), widgets::Kind::Primary, valid).clicked() {
-            outcome = Outcome::Create;
+        match widgets::dialog_actions(&mut footer, stacked, &actions) {
+            Some(0) => outcome = Outcome::Create,
+            Some(_) => outcome = Outcome::Cancel,
+            None => {}
         }
-        if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-            outcome = Outcome::Cancel;
-        }
-        if let Some(error) = &w.error {
+        if let Some(error) = w.error.as_ref().filter(|_| !stacked) {
             footer.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.label(RichText::new(error).size(size::FONT_SMALL).color(t.error));
             });
@@ -393,7 +396,8 @@ fn chips(ui: &mut Ui, t: &Tokens, chosen: usize, options: &[String], badge: Opti
 }
 
 fn measure_row(ui: &mut Ui, t: &Tokens, label: &str, text: &mut String, units: Units, example_mm: f64, invalid: bool) {
-    ui.horizontal(|ui| {
+    // On a narrow window the box goes under its name.
+    ui.horizontal_wrapped(|ui| {
         ui.set_min_height(size::ROW_HEIGHT);
         let (r, title) = ui.allocate_exact_size(vec2(LABEL_W, size::ROW_HEIGHT), Sense::hover());
         title.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
@@ -415,7 +419,7 @@ fn choices(ui: &mut Ui, app: &BikeCraftApp, w: &mut Wizard, guide: Option<&Guide
     note(ui, t, lang.t("startWizard.riderHelp"));
     let mut load = false;
     ui.horizontal_wrapped(|ui| {
-        load = widgets::button(ui, lang.t("riderFile.load"), widgets::Kind::Secondary, true).clicked();
+        load = widgets::fitted_button(ui, lang.t("riderFile.load"), widgets::Kind::Secondary, true).clicked();
         if let Some((name, _)) = &w.profile {
             ui.label(RichText::new(lang.f("riderFile.loaded", &[("name", name)])).size(size::FONT_SMALL).color(t.text_dim));
         }

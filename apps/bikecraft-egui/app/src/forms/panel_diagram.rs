@@ -1238,6 +1238,7 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
             .selected_text(bikecraft_ui_kit::widgets::elide(ui, &shown, theme::font(size::FONT_BODY), (combo_w - 30.0).max(80.0)))
             .width(combo_w)
             .show_ui(ui, |ui| {
+                bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
                 for (id, _) in BUILTIN {
                     let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
                     if ui.selectable_label(on, preset_name(id)).clicked() && !on {
@@ -1247,6 +1248,7 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
                 if ui.selectable_label(matches!(csv.preset, crate::app::CsvPreset::File(..)), lang.t("import.csvPresetFile")).clicked() {
                     *change = Some(CsvChange::PickPreset);
                 }
+                bikecraft_ui_kit::widgets::reveal_focus(ui);
             });
     };
     let draw_unit = |ui: &mut Ui, angle: bool, units: &[&'static str], change: &mut Option<CsvChange>| {
@@ -1305,7 +1307,7 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
         }
     });
     egui::ScrollArea::vertical().id_salt("csv-import-models").max_height(132.0).show(ui, |ui| {
-        ui.set_width((width - 12.0).max(160.0));
+        ui.set_width((width - 12.0).max(1.0));
         for (i, model) in csv.models.iter().enumerate() {
             let previewing = i == csv.shown;
             ui.horizontal(|ui| {
@@ -1348,8 +1350,6 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         crate::app::ImportSource::Csv(csv) => Some(csv.as_ref()),
         _ => None,
     };
-    let mut accept = false;
-    let mut close = false;
     let mut new_preset: Option<String> = None;
     let mut csv_change: Option<CsvChange> = None;
     let mut diagram_toggled: Option<bool> = None;
@@ -1362,106 +1362,89 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     };
     let screen = ctx.content_rect();
     let preferred_w = if csv.is_some() { 560.0 } else { 480.0 };
-    let modal_w = (screen.width() - 40.0).clamp(240.0, preferred_w);
-    let body_max_h = (screen.height() - 168.0).max(140.0);
     let queued_error = app.toasts.iter().rev().find(|t| t.kind == crate::app::ToastKind::Error).map(|t| t.text.clone());
     let diagram_open = app.settings.flags.get("import_diagram_open").copied().unwrap_or(screen.width() >= crate::chrome::PHONE_BAR);
 
-    let modal = egui::Modal::new(Id::NULL.with("import-review")).show(&ctx, |ui| {
-        ui.set_width(modal_w);
-        ui.set_max_width(modal_w);
+    let chosen = csv.map_or(1, |c| c.chosen.len());
+    let label =
+        if chosen > 1 { lang.f("import.csvOpenMany", &[("count", &chosen.to_string())]) } else { lang.t("import.apply").to_string() };
+    let actions = [
+        (label.as_str(), bikecraft_ui_kit::widgets::Kind::Primary, review.result.is_ok() && chosen > 0),
+        (lang.t("cancel"), bikecraft_ui_kit::widgets::Kind::Quiet, true),
+    ];
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "import-review", preferred_w, &actions, &mut |ui| {
+        let modal_w = ui.available_width();
         crate::chrome::modal_title(ui, title.trim_end_matches('…'));
         ui.add(egui::Label::new(egui::RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim)).wrap());
         ui.add_space(6.0);
 
-        egui::ScrollArea::vertical().id_salt("import-review-body").auto_shrink([false, true]).max_height(body_max_h).show(ui, |ui| {
-            let inner_w = (ui.available_width() - 14.0).max(180.0);
-            ui.set_width(inner_w);
-            ui.set_max_width(inner_w);
+        let inner_w = (modal_w - 14.0).max(1.0);
+        ui.set_width(inner_w);
 
-            if let Some(err) = &queued_error {
-                egui::Frame::new()
-                    .fill(t.panel)
-                    .stroke(egui::Stroke::new(1.5, t.error))
-                    .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
-                    .inner_margin(8.0)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        let lbl = ui.add(egui::Label::new(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error)).wrap());
-                        ui.ctx().accesskit_node_builder(lbl.id, |n| {
-                            n.set_role(egui::Role::Alert);
-                            n.set_label(err.as_str());
-                        });
-                    });
-                ui.add_space(6.0);
-            }
-
-            if let Some(preset) = &bcad_preset {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(lang.t("import.bcadPreset"));
-                    let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
-                    egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
-                        for (id, name, _) in &app.starters {
-                            if ui.selectable_label(id == preset, name).clicked() && id != preset {
-                                new_preset = Some(id.clone());
-                            }
-                        }
+        if let Some(err) = &queued_error {
+            egui::Frame::new()
+                .fill(t.panel)
+                .stroke(egui::Stroke::new(1.5, t.error))
+                .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
+                .inner_margin(8.0)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    let lbl = ui.add(egui::Label::new(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error)).wrap());
+                    ui.ctx().accesskit_node_builder(lbl.id, |n| {
+                        n.set_role(egui::Role::Alert);
+                        n.set_label(err.as_str());
                     });
                 });
-                ui.add(egui::Label::new(egui::RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
-                ui.add_space(6.0);
-            }
-            if let Some(csv) = csv {
-                csv_change = csv_controls(ui, lang, &t, csv, inner_w);
-            }
-            match &review.result {
-                Err(e) => {
-                    ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
-                    if csv.is_some() {
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim))
-                                .wrap(),
-                        );
-                    }
-                }
-                Ok(imported) => {
-                    if let Some(csv) = csv.filter(|c| c.models.len() > 1) {
-                        if let Some(change) = csv_rows(ui, lang, &t, csv, inner_w) {
-                            csv_change = Some(change);
-                        }
-                        ui.add_space(6.0);
-                    }
-                    ui.add(egui::Label::new(egui::RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY))).wrap());
-                    ui.add_space(4.0);
-                    diagram_toggled = show_import_review(ui, app.engine.svg_options(), lang, &t, imported, inner_w, modal_w, diagram_open);
-                    ui.add_space(6.0);
-                    for note in &imported.notes {
-                        ui.add(egui::Label::new(egui::RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
-                    }
-                }
-            }
-        });
+            ui.add_space(6.0);
+        }
 
-        ui.add_space(6.0);
-        ui.separator();
-        ui.add_space(6.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let chosen = csv.map_or(1, |c| c.chosen.len());
-            let label = if chosen > 1 {
-                lang.f("import.csvOpenMany", &[("count", &chosen.to_string())])
-            } else {
-                lang.t("import.apply").to_string()
-            };
-            let ready = review.result.is_ok() && chosen > 0;
-            if bikecraft_ui_kit::widgets::button(ui, &label, bikecraft_ui_kit::widgets::Kind::Primary, ready).clicked() {
-                accept = true;
+        if let Some(preset) = &bcad_preset {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(lang.t("import.bcadPreset"));
+                let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
+                egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
+                    bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
+                    for (id, name, _) in &app.starters {
+                        if ui.selectable_label(id == preset, name).clicked() && id != preset {
+                            new_preset = Some(id.clone());
+                        }
+                    }
+                    bikecraft_ui_kit::widgets::reveal_focus(ui);
+                });
+            });
+            ui.add(egui::Label::new(egui::RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
+            ui.add_space(6.0);
+        }
+        if let Some(csv) = csv {
+            csv_change = csv_controls(ui, lang, &t, csv, inner_w);
+        }
+        match &review.result {
+            Err(e) => {
+                ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
+                if csv.is_some() {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim)).wrap(),
+                    );
+                }
             }
-            if bikecraft_ui_kit::widgets::button(ui, lang.t("cancel"), bikecraft_ui_kit::widgets::Kind::Quiet, true).clicked() {
-                close = true;
+            Ok(imported) => {
+                if let Some(csv) = csv.filter(|c| c.models.len() > 1) {
+                    if let Some(change) = csv_rows(ui, lang, &t, csv, inner_w) {
+                        csv_change = Some(change);
+                    }
+                    ui.add_space(6.0);
+                }
+                ui.add(egui::Label::new(egui::RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY))).wrap());
+                ui.add_space(4.0);
+                diagram_toggled = show_import_review(ui, app.engine.svg_options(), lang, &t, imported, inner_w, modal_w, diagram_open);
+                ui.add_space(6.0);
+                for note in &imported.notes {
+                    ui.add(egui::Label::new(egui::RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
+                }
             }
-        });
+        }
     });
-    app.probe.overlays.push(modal.response.rect);
+    app.probe.overlays.push(place);
     if let Some(open) = diagram_toggled {
         app.settings.flags.insert("import_diagram_open".to_owned(), open);
     }
@@ -1497,9 +1480,9 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 }
             }
         }
-    } else if accept {
+    } else if clicked == Some(0) {
         app.accept_import();
-    } else if close {
+    } else if clicked == Some(1) {
         app.import_review = None;
     }
 }

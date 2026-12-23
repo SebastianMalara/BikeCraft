@@ -218,6 +218,7 @@ pub fn height() -> f32 {
 pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
     let t = theme::tokens(ui.ctx());
     let mut actions = Vec::new();
+    let mut focus = crate::focus::Responsive::new(ui, ui.scope_id().with("ribbon-focus"));
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.toolbar);
     painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, t.border));
@@ -232,15 +233,17 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
     let tabs_row = Rect::from_min_max(pos2(tile.right() + 8.0, rect.top()), pos2(rect.right() - 8.0, rect.top() + size::TAB_ROW_HEIGHT));
     let tab_w = |tab: &Tab| ui.painter().layout_no_wrap(tab.label.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
     let all_w = r.tabs.iter().map(|tab| tab_w(tab) + 2.0).sum::<f32>();
-    if all_w > tabs_row.width() && !r.tabs.is_empty() {
+    let compact_tabs = all_w > tabs_row.width();
+    if compact_tabs && !r.tabs.is_empty() {
         // Not every tab fits: the active one opens a menu of all of them.
-        tab_menu(ui, &t, r, tabs_row, accent, &mut actions);
+        tab_menu(ui, &t, r, tabs_row, accent, &mut actions, &mut focus);
     }
     let mut x = tabs_row.left();
-    for (i, tab) in r.tabs.iter().enumerate().filter(|_| all_w <= tabs_row.width()) {
+    for (i, tab) in r.tabs.iter().enumerate().filter(|_| !compact_tabs) {
         let w = tab_w(tab);
         let tr = Rect::from_min_size(pos2(x, tabs_row.top() + 4.0), vec2(w, tabs_row.height() - 6.0));
         let resp = ui.interact(tr, ui.scope_id().with(("ribbon-tab", tab.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        focus.control(&resp);
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, i == r.active_tab, &tab.label));
         let active = i == r.active_tab;
         let (fill, ink) = if active {
@@ -251,6 +254,7 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
             (theme::NO_FILL, t.text)
         };
         ui.painter().rect_filled(tr, CornerRadius::same(size::RADIUS_MD), fill);
+        crate::widgets::focus_outline(ui, &resp, resp.rect, size::RADIUS_MD, t.accent);
         let f = if active { theme::font_semibold(size::FONT_BUTTON) } else { theme::font_medium(size::FONT_BUTTON) };
         ui.painter().text(tr.center(), Align2::CENTER_CENTER, &tab.label, f, ink);
         if resp.clicked() {
@@ -277,11 +281,12 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
                 let mut bx = x + 4.0;
                 for (b, w) in group.buttons.iter().zip(&plan.widths).take(plan.shown) {
                     let br = Rect::from_min_size(pos2(bx, groups_row.top() + 2.0), vec2(*w, BUTTON_HEIGHT));
-                    let response = command_button(ui, &t, b, br, false);
-                    if response.clicked() && b.enabled {
-                        response.request_focus();
+                    let resp = command_button(ui, &t, b, br, false);
+                    if resp.clicked() && b.enabled {
+                        resp.request_focus();
                         actions.push(Action::Command(b.id));
                     }
+                    focus.control(&resp);
                     bx += w + BUTTON_GAP;
                 }
             }
@@ -297,7 +302,7 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
                     tooltip: group.label.clone(),
                 };
                 let resp = command_button(ui, &t, &fake, br, true);
-                group_menu(&resp, std::slice::from_ref(group), &mut actions);
+                group_menu(ui.scope_id(), &resp, std::slice::from_ref(group), &mut actions, &mut focus);
             }
         }
         let gw = plan.width();
@@ -307,10 +312,10 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
             let hidden = plan.shown < group.buttons.len();
             let caption = if hidden { format!("{} ▾", group.label) } else { group.label.clone() };
             let cap_text = truncate(ui, &caption, gw - 6.0);
-            ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text_dim);
+            ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text);
             if hidden {
                 let resp = ui.interact(cap, ui.scope_id().with(("group-caption", gi)), Sense::click());
-                group_menu(&resp, std::slice::from_ref(group), &mut actions);
+                group_menu(ui.scope_id(), &resp, std::slice::from_ref(group), &mut actions, &mut focus);
             }
         }
         x += gw;
@@ -326,40 +331,68 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
         }
         ui.painter().text(mr.center(), Align2::CENTER_CENTER, "»", theme::font_semibold(16.0), t.icon);
         let groups: Vec<Group> = overflow.iter().filter_map(|i| r.groups.get(*i).cloned()).collect();
-        group_menu(&resp, &groups, &mut actions);
+        group_menu(ui.scope_id(), &resp, &groups, &mut actions, &mut focus);
     }
+    let anchor = r.tabs.get(r.active_tab).map(|tab| {
+        if compact_tabs {
+            ui.scope_id().with("ribbon-tab-menu")
+        } else {
+            ui.scope_id().with(("ribbon-tab", tab.id))
+        }
+    });
+    focus.finish(ui, anchor, rect, compact_tabs, false);
     actions
 }
 
 /// The tab row when its tabs do not fit: the active tab with a ▾ that lists every tab.
-fn tab_menu(ui: &Ui, t: &Tokens, r: &Ribbon, row: Rect, accent: TabAccent, actions: &mut Vec<Action>) {
+fn tab_menu(
+    ui: &Ui,
+    t: &Tokens,
+    r: &Ribbon,
+    row: Rect,
+    accent: TabAccent,
+    actions: &mut Vec<Action>,
+    focus: &mut crate::focus::Responsive,
+) {
     let Some(active) = r.tabs.get(r.active_tab).or(r.tabs.first()) else { return };
     let text = format!("{} ▾", active.label);
     let w = ui.painter().layout_no_wrap(text.clone(), theme::font_semibold(size::FONT_BUTTON), t.text).size().x + 24.0;
     let tr = Rect::from_min_size(pos2(row.left(), row.top() + 4.0), vec2(w.min(row.width()), row.height() - 6.0));
     let resp = ui.interact(tr, ui.scope_id().with("ribbon-tab-menu"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    focus.control(&resp);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &active.label));
     ui.painter().rect_filled(tr, CornerRadius::same(size::RADIUS_MD), accent.soft);
+    crate::widgets::focus_outline(ui, &resp, resp.rect, size::RADIUS_MD, t.accent);
     let shown = truncate(ui, &text, tr.width() - 12.0);
     ui.painter().text(tr.center(), Align2::CENTER_CENTER, shown, theme::font_semibold(size::FONT_BUTTON), accent.ink);
-    egui::Popup::menu(&resp).show(|ui| {
+    let scope = ui.scope_id();
+    let open = crate::widgets::show_menu(egui::Popup::menu(&resp), &mut |ui| {
         ui.set_min_width(180.0);
         for (i, tab) in r.tabs.iter().enumerate() {
             let item = ui.selectable_label(i == r.active_tab, &tab.label);
+            focus.item(&item, scope.with(("ribbon-tab", tab.id)));
             item.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, i == r.active_tab, &tab.label));
             if item.clicked() {
                 actions.push(Action::Tab(i));
             }
         }
     });
+    if open {
+        if resp.clicked() {
+            resp.request_focus();
+            focus.control(&resp);
+        }
+        focus.popup(egui::Popup::default_response_id(&resp));
+    }
 }
 
-fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>) {
+fn group_menu(scope: egui::Id, resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>, focus: &mut crate::focus::Responsive) {
+    focus.control(resp);
     let screen = resp.ctx.content_rect();
     let max_w = (screen.width() - 24.0).clamp(180.0, 280.0);
     let max_h = (screen.height() - resp.rect.bottom() - 24.0).clamp(160.0, (screen.height() * 0.65).max(160.0));
     let trigger = resp.id;
-    let popup = egui::Popup::menu(resp).show(|ui| {
+    let open = crate::widgets::show_menu(egui::Popup::menu(resp), &mut |ui| {
         let t = theme::tokens(ui.ctx());
         let font = theme::font_medium(size::FONT_BODY);
         let natural = groups
@@ -374,7 +407,8 @@ fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>
             ui.close();
             ui.memory_mut(|m| m.request_focus(trigger));
         }
-        egui::ScrollArea::vertical().id_salt(("ribbon-group-menu", trigger)).max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+        let scroll = egui::ScrollArea::vertical().id_salt(("ribbon-group-menu", trigger)).max_height(max_h).auto_shrink([false, true]);
+        crate::widgets::scroll_menu(ui, trigger, scroll, &mut |ui| {
             let row_w = ui.available_width().max(width - 4.0);
             for (gi, g) in groups.iter().enumerate() {
                 if groups.len() > 1 {
@@ -390,20 +424,14 @@ fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>
                     let row_h = (galley.size().y + 12.0).max(32.0);
                     let sense = if b.enabled { Sense::click() } else { Sense::hover() };
                     let (r, item) = ui.allocate_exact_size(vec2(row_w, row_h), sense);
+                    focus.item(&item, scope.with(("ribbon-cmd", b.id, false)));
                     item.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, b.enabled, &b.label));
                     let item = if !b.tooltip.is_empty() && b.tooltip != b.label { item.on_hover_text(&b.tooltip) } else { item };
                     if b.enabled && (item.hovered() || item.has_focus() || item.is_pointer_button_down_on()) {
                         let fill = if item.is_pointer_button_down_on() { t.press } else { t.hover };
                         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_MD), fill);
                     }
-                    if item.has_focus() {
-                        ui.painter().rect_stroke(
-                            r.shrink(1.0),
-                            CornerRadius::same(size::RADIUS_MD),
-                            Stroke::new(2.0, t.accent),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
+                    crate::widgets::focus_outline(ui, &item, r.shrink(1.0), size::RADIUS_MD, t.accent);
                     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(16.0, 16.0)), b.icon, icon_ink);
                     ui.painter().galley(pos2(r.left() + 30.0, r.center().y - galley.size().y / 2.0), galley, ink);
                     if item.hovered() && b.enabled {
@@ -418,7 +446,14 @@ fn group_menu(resp: &egui::Response, groups: &[Group], actions: &mut Vec<Action>
             }
         });
     });
-    resp.ctx.accesskit_node_builder(resp.id, |n| n.set_expanded(popup.is_some()));
+    if open {
+        if resp.clicked() {
+            resp.request_focus();
+            focus.control(resp);
+        }
+        focus.popup(egui::Popup::default_response_id(resp));
+    }
+    resp.ctx.accesskit_node_builder(resp.id, |n| n.set_expanded(open));
 }
 
 /// Focus a command's visible ribbon control, or the menu containing it.

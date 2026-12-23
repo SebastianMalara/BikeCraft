@@ -226,6 +226,7 @@ impl Grid<'_> {
                             edit = Some(Edit::Preset(i));
                         }
                     }
+                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 });
                 ui.ctx().accesskit_node_builder(presets.response.id, |node| node.set_label(presets_label));
                 if self.cleared {

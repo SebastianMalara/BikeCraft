@@ -626,22 +626,14 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
         return;
     }
     let ctx = ui.ctx().clone();
-    let mut close = false;
-    let width = (ctx.content_rect().width() - 40.0).clamp(240.0, 480.0);
-    let (_, rect) = show_modal(&ctx, Id::NULL.with("import-review"), &mut |ui| {
-        ui.set_width(width);
+    let actions = [(lang.t("cancel"), widgets::Kind::Quiet, true)];
+    let (clicked, rect) = crate::chrome::show_dialog(&ctx, "import-review", 480.0, &actions, &mut |ui| {
         crate::chrome::modal_title(ui, lang.t("import").trim_end_matches('…'));
         ui.add_space(6.0);
         waiting(ui, lang, status);
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                close = true;
-            }
-        });
     });
     app.probe.overlays.push(rect);
-    if close {
+    if clicked.is_some() {
         app.import_review = None;
     }
 }

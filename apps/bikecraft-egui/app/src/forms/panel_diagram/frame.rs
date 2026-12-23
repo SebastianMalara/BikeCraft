@@ -37,6 +37,7 @@ pub(in crate::forms) fn group(app: &BikeCraftApp, ui: &mut Ui, form: &Form, open
                     let option = ui.selectable_value(&mut group, i, *name);
                     crate::a11y::option(&option, group == i);
                 }
+                bikecraft_ui_kit::widgets::reveal_focus(ui);
             });
         if old != group {
             choice.response.request_focus();

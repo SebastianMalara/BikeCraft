@@ -3770,9 +3770,11 @@ impl DialogFocus {
                     });
                 }
             } else {
+                // The folded search field of a narrow bar unfolds when it takes the focus.
+                let search = egui::Id::NULL.with("command-search");
                 while self.stack.last().map(|s| s.0) != modal {
                     if let Some((_, Some(id))) =
-                        self.stack.pop().filter(|(_, opener)| opener.is_some_and(|id| ctx.read_response(id).is_some()))
+                        self.stack.pop().filter(|(_, opener)| opener.is_some_and(|id| id == search || ctx.read_response(id).is_some()))
                     {
                         ctx.memory_mut(|m| m.request_focus(id));
                     }

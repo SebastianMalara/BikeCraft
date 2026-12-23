@@ -43,6 +43,7 @@ pub(in crate::forms) fn select_view(ui: &mut Ui, lang: Lang, opened: u64, fields
                 let item = ui.selectable_value(&mut selected, index, label(index, id).as_ref());
                 crate::a11y::option(&item, selected == index);
             }
+            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
     crate::a11y::choice(combo, caption);
     selected

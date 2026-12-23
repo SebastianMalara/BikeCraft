@@ -403,8 +403,8 @@ export function fetch_fonts() {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(egui::Margin::symmetric(14, 10))
                     .show(ui, |ui| {
-                        ui.set_max_width((screen.width() - 32.0).min(560.0));
-                        ui.horizontal(|ui| {
+                        ui.set_max_width((screen.width() - 60.0).min(560.0));
+                        ui.horizontal_wrapped(|ui| {
                             if name.is_some() {
                                 ui.add(egui::Spinner::new().size(16.0).color(t.accent));
                             }
