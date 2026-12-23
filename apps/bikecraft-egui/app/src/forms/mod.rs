@@ -245,6 +245,7 @@ pub struct Form {
 }
 
 impl Form {
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn push(&mut self, f: Field) {
         self.fields.push(f);
     }
@@ -258,6 +259,7 @@ impl Form {
     pub fn info(&mut self, key: &str, label: &str, value: String) {
         self.push(Field::new(key, label, Kind::Info, value));
     }
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn field(&self, key: &str) -> Option<&Field> {
         self.fields.iter().find(|f| f.key == key)
     }
@@ -298,6 +300,7 @@ pub fn unit_text(units: Units, unit: Unit) -> &'static str {
 }
 
 /// Parse typed text back to model units; `None` when it is not a number.
+#[cfg_attr(target_family = "wasm", inline(never))]
 pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
     let v: f64 = text.trim().replace(',', ".").parse().ok()?;
     v.is_finite().then(|| match unit {

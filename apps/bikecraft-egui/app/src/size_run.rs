@@ -56,6 +56,7 @@ pub struct Editor {
     baseline: Value,
     manual: [Option<[String; 3]>; 2],
     pending: bool,
+    pub(crate) create_label: String,
     suggested_base: bool,
     apply_revision: Option<String>,
     sources: Vec<(String, String)>,

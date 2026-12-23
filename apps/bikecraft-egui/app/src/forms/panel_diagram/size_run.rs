@@ -368,7 +368,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         )
         .id
     });
-    let mut footer = crate::form_ui::footer_row(ui, row);
+    let mut footer = crate::form_ui::footer_row(ui, row, app.pending_repair);
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();
         return;
@@ -399,7 +399,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
     let count = state.selected().len();
     let enabled = count > 0 && fresh && !state.apply && !state.invalid_label && state.error.is_empty() && state.reply["can_apply"] == true;
-    let create = create_label(lang, count);
+    let label = create_label(lang, count);
+    if state.create_label != label {
+        state.create_label = label;
+        ui.ctx().request_repaint();
+    }
     if inspect_now {
         if let Some(parked) = state.use_saved_member(app, ui.ctx()) {
             if parked {
@@ -408,7 +412,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             state.apply = true;
         }
     } else {
-        let button = widgets::button(&mut footer, &create, widgets::Kind::Primary, enabled);
+        let button = widgets::button(&mut footer, &state.create_label, widgets::Kind::Primary, enabled);
         if let Some(reason) = reason {
             describe(ui, button.id, reason);
         }

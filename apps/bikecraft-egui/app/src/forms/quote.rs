@@ -930,24 +930,31 @@ fn collect(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<Str
     let cmd = app.panel().map_or("add_dim", |p| p.cmd);
     let e = editing(app, cmd, sel);
     let text = |key: &str| form.fields.iter().position(|f| f.key == key).map(|i| draft[i].trim().to_owned());
-    let number = |key: &str| {
+    let number = |key: &str, coordinate: bool| {
         let raw = text(key).unwrap_or_default();
-        super::parse(app.settings.units, Unit::Mm, &raw).ok_or_else(|| {
+        let value = super::parse(app.settings.units, Unit::Mm, &raw).ok_or_else(|| {
             let label = form.field(key).map_or(key, |f| f.label.as_str());
             let field = form.fields.iter().position(|field| field.key == key);
             (field, lang.f("field_invalid", &[("field", label), ("text", &raw)]))
-        })
+        })?;
+        if coordinate && value.abs() > 3000.0 {
+            let field = form.fields.iter().position(|field| field.key == key);
+            return Err((field, lang.t("annotation.errorCoordinates").into()));
+        }
+        Ok(value)
     };
     let mut anchors = Vec::new();
     for (i, source) in e.sources.iter().enumerate().take(anchor_count(&e.kind)) {
         anchors.push(if source == POINT {
-            json!({"kind":"point", "x_mm": number(&format!("x{i}"))?, "z_mm": number(&format!("z{i}"))?})
+            json!({"kind":"point", "x_mm": number(&format!("x{i}"), true)?, "z_mm": number(&format!("z{i}"), true)?})
         } else {
             json!({"kind":"datum", "datum": source})
         });
     }
     let id = if e.id.is_empty() { format!("a-{}", uuid()) } else { e.id.clone() };
-    Ok(json!({"id": id, "kind": e.kind, "label": text("label").unwrap_or_default(), "anchors": anchors, "offset_mm": number("offset")?}))
+    Ok(
+        json!({"id": id, "kind": e.kind, "label": text("label").unwrap_or_default(), "anchors": anchors, "offset_mm": number("offset", false)?}),
+    )
 }
 
 /// A random id in the shape of `crypto.randomUUID()`.
@@ -997,7 +1004,17 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 }
             };
             let item_id = item["id"].as_str().unwrap_or_default().to_owned();
-            let next = save(app, item)?;
+            let next = save(app, item).map_err(|error| {
+                let lang = app.lang();
+                if error == lang.t("annotation.errorText") {
+                    app.invalid_panel_field("label", error)
+                } else if error == lang.t("annotation.errorCount") {
+                    // This form builds the exact anchor count for the selected kind.
+                    app.invalid_panel_field("offset", error)
+                } else {
+                    error
+                }
+            })?;
             if let Some(panel) = app.panel_mut() {
                 panel
                     .sel

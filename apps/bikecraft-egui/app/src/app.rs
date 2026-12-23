@@ -235,6 +235,7 @@ pub const KINEMATICS: &str = "kinematics";
 
 /// A `pending_cmd` that only dismisses the open window after Apply or Discard.
 pub const DISMISS: &str = "dismiss";
+const PANEL_INPUT: &str = "panel-input";
 
 /// The open kinematics window: its controller and the saved study it was opened
 /// against (`null` when the project has none). When an undo, redo or another
@@ -1270,6 +1271,7 @@ impl BikeCraftApp {
     }
 
     /// The form of a [`crate::forms`] panel as it stands.
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn form(&self) -> Option<crate::forms::Form> {
         let p = self.panel()?;
         if p.cmd == "dimension" {
@@ -1345,6 +1347,7 @@ impl BikeCraftApp {
         }
     }
 
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn reset_draft(&mut self) {
         if !self.has_doc() {
             return;
@@ -1602,9 +1605,7 @@ impl BikeCraftApp {
     pub(crate) fn open_panel_selection(&mut self, cmd: &'static str, selection: Vec<(String, String)>) {
         self.open_command(cmd);
         if self.panel().is_some_and(|p| p.cmd == cmd) {
-            for (key, value) in selection {
-                self.form_select(&key, value);
-            }
+            self.restore_form_selection(selection);
         } else if self.pending_cmd == Some(cmd) {
             self.pending_selection = selection;
         }
@@ -1630,7 +1631,11 @@ impl BikeCraftApp {
                     return;
                 }
             }
-            Some(false) => {}
+            Some(false) => {
+                if self.pending_cmd == Some(PANEL_INPUT) {
+                    self.discard_panel_preview();
+                }
+            }
             None => {
                 self.clear_pending();
                 return;
@@ -1668,6 +1673,16 @@ impl BikeCraftApp {
         let selection = std::mem::take(&mut self.pending_selection);
         let reading = self.pending_reading.take();
         let tube = self.pending_tube.take();
+        if next == PANEL_INPUT {
+            self.clear_pending();
+            // Resume on the same form so the chosen row or view keeps its context.
+            self.reset_draft();
+            self.restore_form_selection(selection);
+            if let Some((cmd, key)) = action {
+                self.run_action(cmd, &key);
+            }
+            return;
+        }
         self.close_panel();
         if let Some(index) = tab {
             self.switch_to(index);
@@ -1688,14 +1703,19 @@ impl BikeCraftApp {
             self.pending_tube = tube;
             self.open_pending(next);
             if self.panel().is_some_and(|p| p.cmd == next) {
-                for (key, value) in selection {
-                    self.form_select(&key, value);
-                }
+                self.restore_form_selection(selection);
             }
             if let Some(mount) = mount {
                 self.select_bottle_mount(mount);
             }
             self.pending_action = None;
+        }
+    }
+
+    #[inline(never)]
+    fn restore_form_selection(&mut self, selection: Vec<(String, String)>) {
+        for (key, value) in selection {
+            self.form_select(&key, value);
         }
     }
 
@@ -2125,11 +2145,13 @@ impl BikeCraftApp {
             };
         }
         let form = crate::forms::build(self, cmd, &sel);
+        let window_apply =
+            if matches!(cmd, "miters" | "miter_templates" | "export_miter_pack") { "compute" } else { crate::form_ui::WINDOW_APPLY };
         if form.window
-            && form.field(crate::form_ui::WINDOW_APPLY).is_some()
+            && form.field(window_apply).is_some()
             && (crate::forms::studi::persists(cmd) || self.typed_panel_pending_in(Some(&form)))
         {
-            self.run_action(cmd, crate::form_ui::WINDOW_APPLY);
+            self.run_action(cmd, window_apply);
             return self.panel().is_none_or(|p| p.error.is_none());
         }
         if draft.len() != form.fields.len() {
@@ -2177,8 +2199,44 @@ impl BikeCraftApp {
         }
     }
 
+    /// Guard a user pick that would reset the fields before the new row is shown.
+    pub fn choose_form_selector(&mut self, key: &str, value: String) {
+        self.select_form(key, value, true);
+    }
+
+    #[cfg_attr(target_family = "wasm", inline(never))]
+    pub fn choose_form_action(&mut self, key: &str) {
+        if let Some(cmd) = self.panel().map(|p| p.cmd) {
+            if matches!(
+                (cmd, key),
+                (_, "inventory.remove" | "inventory.import")
+                    | ("cut_list" | "tube_stock", "reset")
+                    | ("add_dim" | "add_note", "remove")
+                    | ("drive_lab", "reset" | "import_file")
+                    | ("export_miter_pack", "toggle_study")
+            ) && self.typed_panel_pending()
+            {
+                self.clear_pending();
+                self.pending_cmd = Some(PANEL_INPUT);
+                if key == "inventory.remove" {
+                    if let Some(row) = self.panel().and_then(|p| p.sel.get("inventory.row")).cloned() {
+                        self.pending_selection.push(("inventory.row".into(), row));
+                    }
+                }
+                self.pending_action = Some((cmd, key.to_owned()));
+                return;
+            }
+        }
+        self.form_action(key);
+    }
+
     /// A selector of a form panel changed: show the form for the new choice.
     pub fn form_select(&mut self, key: &str, value: String) {
+        self.select_form(key, value, false);
+    }
+
+    #[inline(never)]
+    fn select_form(&mut self, key: &str, value: String, from_user: bool) {
         // A change waiting for the library's lock runs with the panel as it
         // was clicked: nothing in it changes meanwhile.
         if crate::forms::componenti::deferred::parked(self) {
@@ -2269,6 +2327,19 @@ impl BikeCraftApp {
             crate::forms::telaio::select_special(self, key, value);
             return;
         }
+        let filtering = key.ends_with(".supplier") || key.starts_with("slide.");
+        if from_user && !filtering && !wheel_side && self.panel().is_some_and(|p| p.cmd != "from_catalog") {
+            let form = self.form();
+            if form.as_ref().and_then(|f| f.field(key)).is_some_and(|field| field.value == value) {
+                return;
+            }
+            if self.typed_panel_pending_in(form.as_ref()) {
+                self.clear_pending();
+                self.pending_cmd = Some(PANEL_INPUT);
+                self.pending_selection.push((key.to_owned(), value));
+                return;
+            }
+        }
         if key == "member" && self.panel().is_some_and(|p| p.cmd == "add_tube") && self.panel_pending() {
             self.set_panel_error(Some(self.lang().t("extraTube.pending").into()));
             return;
@@ -2283,7 +2354,7 @@ impl BikeCraftApp {
             crate::forms::componenti::remember_shape_input(self);
         }
         // A supplier only filters the list: the other tube's pick stays.
-        if key.ends_with(".supplier") || key.starts_with("slide.") {
+        if filtering {
             self.refresh_draft();
         } else {
             self.reset_draft();
@@ -2322,6 +2393,7 @@ impl BikeCraftApp {
                     }
                 }
             }
+            Ok(None) if key == "head_override" => self.refresh_draft(),
             Ok(None) => self.reset_draft(),
             Err(e) => self.set_panel_error(Some(e)),
         }

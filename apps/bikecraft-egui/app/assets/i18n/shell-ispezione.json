@@ -143,6 +143,14 @@
     "fr": "Saisissez au moins une valeur mesurée.",
     "pt": "Introduza pelo menos um valor medido."
   },
+  "inspection.invalidText": {
+    "it": "Inserisci {field} su una sola riga, con al massimo 120 caratteri.",
+    "en": "Enter {field} on one line using up to 120 characters.",
+    "de": "Gib {field} einzeilig mit höchstens 120 Zeichen ein.",
+    "es": "Introduce {field} en una sola línea de hasta 120 caracteres.",
+    "fr": "Saisissez {field} sur une seule ligne de 120 caractères au maximum.",
+    "pt": "Introduza {field} numa só linha com até 120 caracteres."
+  },
   "inspection.reading.head_angle": {
     "it": "Angolo sterzo",
     "en": "Head angle",

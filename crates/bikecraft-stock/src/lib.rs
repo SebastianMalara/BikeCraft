@@ -358,31 +358,50 @@ pub fn plan_parts(
     Ok((plan, csv))
 }
 
+fn typed_rows(text: &str, unit_mm: f64) -> impl Iterator<Item = Option<(f64, u32, Option<&str>)>> {
+    text.split(';')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(move |item| {
+            let (left, at) = item.split_once('@').map_or((item, None), |(l, a)| {
+                (l, Some(a.trim()).filter(|a| !a.is_empty()))
+            });
+            let (length, count) = left.split_once(['x', '×']).unwrap_or((left, "1"));
+            let length = length.trim().replace(',', ".").parse::<f64>().ok()? * unit_mm;
+            let count: u32 = count.trim().parse().ok()?;
+            if !(1. ..=10000.).contains(&length)
+                || !(1..=100).contains(&count)
+                || at.is_some_and(|a| a.len() > 80)
+            {
+                return None;
+            }
+            Some((length, count, at))
+        })
+}
+
+/// Validate the input for one specification before submitting the cut plan.
+pub fn typed_quantity(spec: &str, text: &str, unit_mm: f64) -> Option<u32> {
+    typed_rows(text, unit_mm).try_fold(0, |total, row| {
+        let (_, qty, _) = row?;
+        let total = total + qty;
+        (total <= 500 && spec_fits(spec)).then_some(total)
+    })
+}
+
 /// The pieces of one specification as typed in the app, `length[ xQUANTITY][
 /// @ location]` separated by semicolons (`750 x2 @ rack A; 600`); lengths in
 /// the user's unit, `unit_mm` millimetres each. `None` when one is invalid.
 pub fn typed_pieces(spec: &str, text: &str, unit_mm: f64) -> Option<Vec<Value>> {
-    let mut out = Vec::new();
-    for item in text.split(';').map(str::trim).filter(|t| !t.is_empty()) {
-        let (left, at) = item.split_once('@').map_or((item, None), |(l, a)| {
-            (l, Some(a.trim()).filter(|a| !a.is_empty()))
-        });
-        let (length, count) = left.split_once(['x', '×']).unwrap_or((left, "1"));
-        let length = length.trim().replace(',', ".").parse::<f64>().ok()? * unit_mm;
-        let count: u32 = count.trim().parse().ok()?;
-        if !(1. ..=10000.).contains(&length)
-            || !(1..=100).contains(&count)
-            || at.is_some_and(|a| a.len() > 80)
-        {
-            return None;
-        }
-        let mut piece = json!({"spec": spec, "length_mm": length, "quantity": count});
-        if let Some(at) = at {
-            piece["location"] = json!(at);
-        }
-        out.push(piece);
-    }
-    Some(out)
+    typed_rows(text, unit_mm)
+        .map(|row| {
+            let (length, count, at) = row?;
+            let mut piece = json!({"spec": spec, "length_mm": length, "quantity": count});
+            if let Some(at) = at {
+                piece["location"] = json!(at);
+            }
+            Some(piece)
+        })
+        .collect()
 }
 
 /// Fill the same fields the builder can edit by hand. Inventory rows are
@@ -707,6 +726,10 @@ mod tests {
     fn typed_pieces_read_quantity_location_and_unit() {
         let pieces = typed_pieces("ZONA", "750 x2 @ rack A; 760,5;", 1.).unwrap();
         assert_eq!(
+            typed_quantity("ZONA", "750 x2 @ rack A; 760,5;", 1.),
+            Some(3)
+        );
+        assert_eq!(
             json!(pieces),
             json!([{"spec": "ZONA", "length_mm": 750., "quantity": 2, "location": "rack A"},
                    {"spec": "ZONA", "length_mm": 760.5, "quantity": 1}])
@@ -717,7 +740,10 @@ mod tests {
         );
         for bad in ["750 x0", "750 x101", "0", "abc", "20000"] {
             assert!(typed_pieces("Z", bad, 1.).is_none(), "{bad}");
+            assert!(typed_quantity("Z", bad, 1.).is_none(), "{bad}");
         }
+        assert_eq!(typed_quantity("Z", &"750 x100;".repeat(5), 1.), Some(500));
+        assert!(typed_quantity("Z", &"750 x100;".repeat(6), 1.).is_none());
         let members = json!([{"id": "top_tube", "developed_length_mm": 500.,
             "stock": {"code": "Z", "length_mm": 600.}, "cuts": []}]);
         let request = json!({"project": "p", "members": members, "kerf_mm": 3,

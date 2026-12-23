@@ -332,7 +332,17 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
     let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
     let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
-    let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &[done_label, "apply", "cancel"]);
+    let apply = footer_has_pending_apply(app, form.as_ref());
+    // A saved SHIS selection can be reapplied while catalogue mode wins (D6/D11).
+    let shis_reapply = cmd_id == "headset"
+        && form.as_ref().is_some_and(|form| {
+            form.field("headset_preset").is_some_and(|field| field.value != "custom")
+                && app
+                    .panel()
+                    .is_some_and(|p| diagram::cockpit_headset_mode(app, form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
+        });
+    let apply_label = lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" });
+    let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &[lang.t(done_label), apply_label, lang.t("cancel")]);
     let mut body = Rect::from_min_max(
         pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
         pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -451,9 +461,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         had_focus,
     );
     card::resize_handles(app, ui, rect, false);
-    let mut f = footer_row(ui, foot_inner);
+    let mut f = footer_row(ui, foot_inner, app.pending_repair);
     // Nothing to edit (a result table, a list of checks): one Close button.
-    let apply = footer_has_pending_apply(app, form.as_ref());
     if !app.pending_repair && !apply && (matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only)) {
         // Compatibility keeps its inline header Close, including while collapsed.
         if cmd_id != "drive_compat" && widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
@@ -466,15 +475,6 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     let blocked = crate::forms::componenti::cockpit_blocked(app);
-    // D11: a saved catalogue selection stays eligible only while the catalogue
-    // mode wins the draft (D6); a manual edit gates the reapply out.
-    let shis_reapply = cmd_id == "headset"
-        && app.form().is_some_and(|form| {
-            form.field("headset_preset").is_some_and(|field| field.value != "custom")
-                && app
-                    .panel()
-                    .is_some_and(|p| diagram::cockpit_headset_mode(app, &form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
-        });
     let pending = apply || shis_reapply;
     if cmd_id == "add_tube" && !app.pending_repair && !apply {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
@@ -512,12 +512,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         }
         return;
     }
-    let apply = widgets::button(
-        &mut f,
-        lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" }),
-        widgets::Kind::Secondary,
-        apply || shis_reapply && !blocked,
-    );
+    let apply = widgets::button(&mut f, apply_label, widgets::Kind::Secondary, apply || shis_reapply && !blocked);
     if !colour_wait && apply.clicked() {
         apply_form_panel(app, form.as_ref());
     }
@@ -592,7 +587,14 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             }
         }
         let pads @ (left_pad, right_pad) = card::side_pads(layout, rect, modal);
-        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &["apply", "cancel"]);
+        let apply = footer_has_pending_apply(app, form);
+        let named =
+            form.and_then(|form| form.field(WINDOW_APPLY)).filter(|field| !apply && field.enabled && field.label != lang.t("apply"));
+        let apply_label = app
+            .panel()
+            .and_then(|p| p.sizes.as_ref())
+            .map_or_else(|| named.map_or(lang.t("apply"), |field| field.label.as_str()), |sizes| sizes.create_label.as_str());
+        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &[apply_label, lang.t("cancel")]);
         let mut body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -684,8 +686,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         if !modal {
             card::resize_handles(app, ui, rect, true);
         }
-        let mut footer = footer_row(ui, foot_inner);
-        let apply = footer_has_pending_apply(app, Some(form));
+        let mut footer = footer_row(ui, foot_inner, app.pending_repair);
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
@@ -694,10 +695,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 app.dismiss_panel();
             }
         } else {
-            let label = lang.t("apply");
-            let named = form.field(WINDOW_APPLY).filter(|field| !apply && field.enabled && field.label != label);
             let enabled = apply || named.is_some();
-            if widgets::button(&mut footer, named.map_or(label, |field| field.label.as_str()), widgets::Kind::Primary, enabled).clicked() {
+            if widgets::button(&mut footer, named.map_or(lang.t("apply"), |field| field.label.as_str()), widgets::Kind::Primary, enabled)
+                .clicked()
+            {
                 apply_form_panel(app, Some(form));
             }
             if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -744,7 +745,10 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
         let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, false);
-        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &["kinematics.apply", "kinematics.detach", "cancel"]);
+        let attached = study.window.attached();
+        let labels = [lang.t(study.window.apply_label()), lang.t(if attached { "kinematics.detach" } else { "cancel" }), lang.t("cancel")];
+        let count = if attached { 3 } else { 2 };
+        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &labels[..count]);
         let body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
@@ -756,7 +760,7 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             study.window.body(ui, lang, &tr, tyre);
         });
         card::resize_handles(app, ui, rect, true);
-        let mut footer = footer_row(ui, foot_inner);
+        let mut footer = footer_row(ui, foot_inner, app.pending_repair);
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
         pending_stay(app, &mut footer, recovery);
@@ -819,15 +823,21 @@ pub(crate) fn footer_rows(
     labels: &[&str],
 ) -> (Rect, Rect, Option<Rect>) {
     let mut foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
-    let row = Rect::from_min_max(foot.min + vec2(left, 10.0), foot.max - vec2(right, 10.0));
+    let mut row = Rect::from_min_max(foot.min + vec2(left, 10.0), foot.max - vec2(right, 10.0));
     let recovery = if app.pending_repair {
         let lang = app.lang();
-        let mut needed = footer_label_width(ui, lang.t("panel.stay"), app.tokens.text);
-        for key in labels {
-            needed += FOOTER_GAP + footer_label_width(ui, lang.t(key), app.tokens.text);
+        let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
+        let mut used = 0.0;
+        for label in labels {
+            let width = footer_label_width(ui, label, app.tokens.text);
+            if used > 0.0 && used + width > row.width() {
+                foot.min.y -= extra;
+                row = row.translate(vec2(0.0, -extra));
+                used = 0.0;
+            }
+            used += width + FOOTER_GAP;
         }
-        (needed > row.width()).then(|| {
-            let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
+        (used + footer_label_width(ui, lang.t("panel.stay"), app.tokens.text) > row.width()).then(|| {
             foot.min.y -= extra;
             row.translate(vec2(0.0, -extra))
         })
@@ -839,9 +849,10 @@ pub(crate) fn footer_rows(
 }
 
 #[inline(never)]
-pub(crate) fn footer_row(ui: &mut Ui, rect: Rect) -> Ui {
-    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
-    row.spacing_mut().item_spacing.x = FOOTER_GAP;
+pub(crate) fn footer_row(ui: &mut Ui, rect: Rect, wrap: bool) -> Ui {
+    let layout = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(wrap);
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    row.spacing_mut().item_spacing = vec2(FOOTER_GAP, FOOTER_GAP);
     row
 }
 
@@ -850,7 +861,7 @@ pub(crate) fn pending_stay(app: &mut BikeCraftApp, ui: &mut Ui, recovery: Option
     if !app.pending_repair {
         return;
     }
-    let mut separate = recovery.map(|rect| footer_row(ui, rect));
+    let mut separate = recovery.map(|rect| footer_row(ui, rect, false));
     if widgets::button(separate.as_mut().unwrap_or(ui), app.lang().t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
         app.answer_pending(None);
     }
@@ -2452,10 +2463,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         // A row the form points to (the first problem, a preview) comes into view.
         if focus == Some(i) {
-            if form.diagram.is_none() && !study {
-                ui.memory_mut(|m| m.request_focus(input_id));
-                ui.ctx().request_repaint();
-            }
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
@@ -2464,8 +2471,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
-            if (form.diagram.is_some() || study) && (!driving || f.enabled) && ui.clip_rect().is_positive() {
-                let visible = input_rect.map_or_else(|| ui.clip_rect().intersects(row), |rect| ui.clip_rect().contains(rect.center()));
+            if (!driving || f.enabled) && ui.clip_rect().is_positive() {
+                let clip = ui.clip_rect();
+                let visible =
+                    input_rect.map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
                 if visible {
                     ui.memory_mut(|m| m.request_focus(input_id));
                     ui.ctx().request_repaint();
@@ -2565,14 +2574,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     for e in events {
         match e {
             FormEvent::Select(k, v) => {
-                app.form_select(&k, v);
+                app.choose_form_selector(&k, v);
                 if let Some(idx) = select_focus.filter(|_| app.panel().is_some_and(|p| is_check_cmd(p.cmd))) {
                     focus_next_frame(app, ui, idx);
                 }
             }
             FormEvent::Instant(k, v) if k == crate::forms::esporta::COCKPIT_SHORTCUTS => app.run_command(&v, ui.ctx()),
             FormEvent::Instant(k, v) => app.form_instant(&k, &v),
-            FormEvent::Action(k) => app.form_action(&k),
+            FormEvent::Action(k) => app.choose_form_action(&k),
             FormEvent::Preview => {
                 crate::workspace::plan_door::preview_stay_numeric(app);
             }
@@ -3266,6 +3275,50 @@ mod tests {
         assert!(super::route_field_visible("w0.type", true));
     }
     use super::*;
+
+    #[test]
+    fn named_recovery_buttons_fit_the_card_in_each_language() {
+        use crate::{i18n::Lang, settings::Settings};
+
+        for lang in Lang::ALL {
+            let ctx = egui::Context::default();
+            let mut app = BikeCraftApp::new(&ctx, Settings { lang, ..Settings::default() }, false);
+            app.pending_repair = true;
+            let cancel = lang.t("cancel");
+            let sizes = lang.f("run.create", &[("n", "4")]);
+            let groups: &[&[&str]] = &[
+                &[cancel, &sizes],
+                &[lang.t("panel.applyOtherSide"), lang.t("apply"), cancel],
+                &[lang.t("done"), lang.t("catalogPreset.apply"), cancel],
+                &[lang.t("kinematics.apply"), lang.t("kinematics.detach"), cancel],
+                &[lang.t("save"), lang.t("kinematics.detach"), cancel],
+                &[lang.t("shop.apply"), cancel],
+                &[lang.t("power.study.save"), cancel],
+                &[lang.t("componenti.add"), cancel],
+            ];
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                for (i, labels) in groups.iter().enumerate() {
+                    ui.push_id(i, |ui| {
+                        let card = Rect::from_min_size(pos2(60.0, 152.0), vec2(310.0, 300.0));
+                        let (foot, row, recovery) = footer_rows(&app, ui, card, (12.0, 12.0), labels);
+                        let mut footer = footer_row(ui, row, true);
+                        let mut buttons: Vec<_> =
+                            labels.iter().map(|label| widgets::button(&mut footer, label, widgets::Kind::Quiet, true).rect).collect();
+                        let mut separate = recovery.map(|row| footer_row(ui, row, false));
+                        buttons.push(
+                            widgets::button(separate.as_mut().unwrap_or(&mut footer), lang.t("panel.stay"), widgets::Kind::Quiet, true)
+                                .rect,
+                        );
+                        for (j, button) in buttons.iter().enumerate() {
+                            assert!(foot.contains_rect(*button), "{lang:?} {labels:?} {button:?} outside {foot:?}");
+                            assert!(!buttons[..j].iter().any(|other| other.intersects(*button)), "{lang:?} {labels:?} overlap");
+                        }
+                    });
+                }
+            });
+            output.textures_delta.clear();
+        }
+    }
 
     #[test]
     fn letters_need_a_drawing_to_point_at() {

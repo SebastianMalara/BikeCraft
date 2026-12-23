@@ -1145,7 +1145,10 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
-        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &["apply", "cancel"]);
+        let apply = lang.t("apply");
+        let clean = lang.t(if app.doc().document["drivetrain"].is_object() { "done" } else { "componenti.add" });
+        let label = if config.has_edits() { apply } else { clean };
+        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &[label, lang.t("cancel")]);
         let body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
@@ -1181,17 +1184,11 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
-        let mut footer = crate::form_ui::footer_row(ui, row);
+        let mut footer = crate::form_ui::footer_row(ui, row, app.pending_repair);
         config.pending_text = config.rejected_input().is_some();
         let edited = config.has_edits();
-        let action = if edited {
-            "apply"
-        } else if app.doc().document["drivetrain"].is_object() {
-            "done"
-        } else {
-            "componenti.add"
-        };
-        if widgets::button(&mut footer, lang.t(action), widgets::Kind::Primary, edited || config.fits()).clicked() {
+        let label = if edited { apply } else { clean };
+        if widgets::button(&mut footer, label, widgets::Kind::Primary, edited || config.fits()).clicked() {
             outcome = Outcome::Apply;
         }
         if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {

@@ -1920,12 +1920,12 @@
     "pt": "Cole o link de partilha completo"
   },
   "pending_body": {
-    "it": "Il pannello ha modifiche non applicate. Applicarle prima di aprire l'altro comando?",
-    "en": "The panel has changes that are not applied. Apply them before opening the other command?",
-    "de": "Das Panel hat nicht angewendete Änderungen. Vor dem Öffnen des anderen Befehls anwenden?",
-    "es": "El panel tiene cambios sin aplicar. ¿Aplicarlos antes de abrir el otro comando?",
-    "fr": "Le panneau contient des modifications non appliquées. Les appliquer avant d’ouvrir l’autre commande ?",
-    "pt": "O painel tem alterações não aplicadas. Aplicá-las antes de abrir o outro comando?"
+    "it": "Applicare le modifiche prima di uscire dal pannello?",
+    "en": "Apply the changes before leaving this panel?",
+    "de": "Änderungen vor dem Verlassen dieses Bereichs anwenden?",
+    "es": "¿Aplicar los cambios antes de salir del panel?",
+    "fr": "Appliquer les modifications avant de quitter ce panneau ?",
+    "pt": "Aplicar as alterações antes de sair do painel?"
   },
   "pending_title": {
     "it": "Modifiche in sospeso",

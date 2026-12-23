@@ -6,24 +6,32 @@ const KEY: &str = "bikecraft.stock.v1";
 const HEADER: [&str; 4] = ["spec", "length_mm", "quantity", "location"];
 type Row = [String; 4];
 
+const FIELDS: [&str; 4] = ["inventory.spec", "inventory.mm", "inventory.qty", "inventory.at"];
+
+fn validate_row([spec, length, qty, location]: &Row) -> Result<u32, usize> {
+    if spec.trim().is_empty()
+        || spec.contains(['\n', '\r'])
+        || bikecraft_core::parts::split_pin(spec).map_or(spec.as_str(), |(reference, _)| reference).len() > 80
+    {
+        return Err(0);
+    }
+    if !length.parse::<f64>().is_ok_and(|v| (1.0..=10000.0).contains(&v)) {
+        return Err(1);
+    }
+    let qty = qty.parse::<u32>().ok().filter(|v| (1..=100).contains(v)).ok_or(2usize)?;
+    if location.len() > 80 || location.contains([';', '\n', '\r']) {
+        return Err(3);
+    }
+    Ok(qty)
+}
+
 fn valid(rows: &[Row]) -> bool {
     let mut total = 0;
-    rows.iter().all(|[spec, length, qty, location]| {
-        let quantity = qty.parse::<u32>().unwrap_or_default();
-        if !(1..=100).contains(&quantity) {
-            return false;
-        }
-        total += quantity;
-        total <= 500
-            && !spec.trim().is_empty()
-            // A pinned part's full key keeps the 80-byte limit on its reference
-            // (`bikecraft_stock::spec_fits`): plans match on the whole key.
-            && bikecraft_core::parts::split_pin(spec).map_or(spec.as_str(), |(reference, _)| reference).len() <= 80
-            && location.len() <= 80
-            && !spec.contains(['\n', '\r'])
-            // Semicolons separate pieces in the editable cut-plan fields.
-            && !location.contains([';', '\n', '\r'])
-            && length.parse::<f64>().is_ok_and(|v| (1.0..=10000.0).contains(&v))
+    rows.iter().all(|row| {
+        validate_row(row).is_ok_and(|qty| {
+            total += qty;
+            total <= 500
+        })
     })
 }
 
@@ -182,16 +190,13 @@ pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let form = app.form().ok_or_else(invalid)?;
             let draft = &app.panel().ok_or_else(invalid)?.draft;
             let text = |key| form.fields.iter().zip(draft).find(|(f, _)| f.key == key).map(|(_, v)| v.trim()).unwrap_or_default();
-            let mut row = ["inventory.spec", "inventory.mm", "inventory.qty", "inventory.at"].map(|key| text(key).to_owned());
-            let mm = parse(app.settings.units, Unit::Mm, &row[1])
-                .filter(|value| (1.0..=10000.0).contains(value))
-                .ok_or_else(|| app.invalid_panel_field("inventory.mm", invalid()))?;
-            let qty = row[2]
-                .parse::<u32>()
-                .ok()
-                .filter(|value| (1..=100).contains(value))
-                .ok_or_else(|| app.invalid_panel_field("inventory.qty", invalid()))?;
-            row[1] = mm.to_string();
+            let mut row = FIELDS.map(|key| text(key).to_owned());
+            row[1] = parse(app.settings.units, Unit::Mm, &row[1]).map_or_else(String::new, |mm| mm.to_string());
+            let qty = validate_row(&row).map_err(|cell| {
+                let key = FIELDS[cell];
+                let message = form.field(key).map_or_else(invalid, |field| format!("{}\n{}", field.label, invalid()));
+                app.invalid_panel_field(key, message)
+            })?;
             row[2] = qty.to_string();
             if let Some(i) = index {
                 *rows.get_mut(i).ok_or_else(invalid)? = row;
@@ -202,7 +207,7 @@ pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         _ => return Ok(None),
     }
     if !valid(&rows) {
-        return Err(invalid());
+        return Err(if matches!(key, "inventory.save" | WINDOW_APPLY) { app.invalid_panel_field(FIELDS[2], invalid()) } else { invalid() });
     }
     app.store.set(KEY, &json!(rows).to_string()).map_err(|_| lang.t("inventory.storage").to_owned())?;
     forget(app, &["inventory.row", "status"]);

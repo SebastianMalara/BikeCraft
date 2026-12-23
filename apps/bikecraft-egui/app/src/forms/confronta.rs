@@ -744,7 +744,7 @@ fn templates_action(app: &mut BikeCraftApp, key: &str) -> Result<(), String> {
     if key == "save_template" {
         let Some(template) = photo_template(app) else { return Ok(()) };
         let Some(name) = draft_text(app, "template_name").filter(|name| !name.is_empty()) else {
-            return Err(lang.t("quote.calibrationNameRequired").into());
+            return Err(app.invalid_panel_field("template_name", lang.t("quote.calibrationNameRequired").into()));
         };
         let library = calibrations::update(|library| {
             library.insert(name.clone(), template);

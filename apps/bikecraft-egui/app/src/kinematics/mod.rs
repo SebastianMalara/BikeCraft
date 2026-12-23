@@ -95,6 +95,14 @@ impl StudyWindow {
         self.edited
     }
 
+    pub(crate) fn apply_label(&self) -> &'static str {
+        if self.has_edits() { "kinematics.apply" } else { "save" }
+    }
+
+    pub(crate) fn attached(&self) -> bool {
+        self.attached
+    }
+
     /// The draft the shell may submit with `project.kinematics.apply` in
     /// response to a footer click. Unchanged attached studies are already saved.
     pub fn pending_study(&self) -> Option<&Study> {
@@ -213,8 +221,7 @@ impl StudyWindow {
     pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
         let edited = self.has_edits();
         let enabled = has_project && (edited || self.pending_study().is_some());
-        let label = if edited { "kinematics.apply" } else { "save" };
-        let button = widgets::button(ui, tr(label), widgets::Kind::Primary, enabled);
+        let button = widgets::button(ui, tr(self.apply_label()), widgets::Kind::Primary, enabled);
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
             return Footer::None;
@@ -222,7 +229,7 @@ impl StudyWindow {
         if button.clicked() {
             return Footer::Apply;
         }
-        if self.attached {
+        if self.attached() {
             let detach = widgets::button(ui, tr("kinematics.detach"), widgets::Kind::Secondary, true);
             if detach.on_hover_text(tr("kinematics.detach_hint")).clicked() {
                 return Footer::Detach;

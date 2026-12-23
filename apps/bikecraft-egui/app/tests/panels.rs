@@ -580,6 +580,67 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
 }
 
 #[test]
+fn registry_form_selectors_guard_the_draft_before_rebuilding() {
+    use bikecraft_egui::forms::{self, Behaviour, Kind};
+
+    let fixture = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    a.store = Box::new(bikecraft_egui::store::Memory::default());
+    assert!(a.load(fixture, None, "Gravel", true));
+    let mut checked = Vec::new();
+    for cmd in forms::commands() {
+        a.open_command(cmd);
+        let Some(form) = a.form().filter(|_| a.panel().is_some_and(|p| p.cmd == cmd)) else {
+            a.close_panel();
+            continue;
+        };
+        let Some(index) = form
+            .fields
+            .iter()
+            .position(|f| f.enabled && f.behaviour == Behaviour::Draft && matches!(f.kind, Kind::Number { .. } | Kind::Text))
+        else {
+            a.close_panel();
+            continue;
+        };
+        for field in form.fields.iter().filter(|f| f.enabled && f.behaviour == Behaviour::Selector) {
+            // These have their own transactional editor, local filters, or deliberately change a seed.
+            if matches!(cmd, "from_catalog" | "special" | "routing")
+                || matches!(field.key.as_str(), "diagram_view" | "study.source")
+                || (field.key == "station" && matches!(cmd, "profile" | "dimension"))
+                || (field.key == "side" && matches!(cmd, "wheels" | "chainstays" | "seatstays" | "shoes" | "derailleurs"))
+                || field.key.ends_with(".supplier")
+                || field.key.starts_with("slide.")
+            {
+                continue;
+            }
+            let next = match &field.kind {
+                Kind::Choice(options) | Kind::Chips(options) => options
+                    .iter()
+                    .find(|(value, _)| value != &field.value && !field.unavailable.contains_key(value))
+                    .map(|(value, _)| value.clone()),
+                Kind::Switch(options) => options.iter().find(|(value, _)| *value != field.value).map(|(value, _)| (*value).to_owned()),
+                Kind::Check => Some((field.value != "true").to_string()),
+                _ => None,
+            };
+            let Some(next) = next else { continue };
+            let draft = &mut a.panel_mut().unwrap().draft[index];
+            let before = std::mem::replace(draft, "pending proof".into());
+            a.choose_form_selector(&field.key, next);
+            assert!(a.pending_cmd.is_some(), "{cmd}/{} changed a pending form", field.key);
+            a.answer_pending(None);
+            assert_eq!(a.form().unwrap().field(&field.key).unwrap().value, field.value, "{cmd}/{}", field.key);
+            assert_eq!(a.panel().unwrap().draft[index], "pending proof");
+            a.panel_mut().unwrap().draft[index] = before;
+            checked.push(format!("{cmd}/{}", field.key));
+        }
+        a.close_panel();
+    }
+    assert!(checked.iter().any(|key| key == "tube_stock/view"));
+    assert!(checked.iter().any(|key| key == "tube_stock/inventory.row"));
+    println!("Guarded {} selectors: {}", checked.len(), checked.join(", "));
+}
+
+#[test]
 fn pending_repair_footer_fits_in_every_locale() {
     for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
         for lang in Lang::ALL {
@@ -604,6 +665,40 @@ fn pending_repair_footer_fits_in_every_locale() {
                 assert_eq!(height(key), apply, "{size:?} {lang:?} {key}");
             }
             assert!(height("panel.stay") <= apply, "{size:?} {lang:?}");
+
+            let a = app(&mut h);
+            a.close_panel();
+            assert!(a.load(
+                serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap(),
+                None,
+                "Gravel",
+                true
+            ));
+            run(&mut h, "size_run");
+            let stack = h
+                .query_all(
+                    By::new().role(egui::Role::TextInput).predicate(|node| node.label().is_some_and(|label| label.contains("A Stack"))),
+                )
+                .next()
+                .unwrap();
+            stack.focus();
+            settle(&mut h);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("abc".into()));
+            settle(&mut h);
+            let a = app(&mut h);
+            a.dismiss_panel();
+            assert!(a.pending_cmd.is_some());
+            a.answer_pending(Some(true));
+            settle(&mut h);
+            let card = app(&mut h).probe.window.unwrap();
+            for label in [lang.f("run.create", &[("n", "4")]), lang.t("panel.stay").to_owned(), lang.t("cancel").to_owned()] {
+                let button = h
+                    .query_all_by_role_and_label(egui::Role::Button, &label)
+                    .find(|button| button.rect().center().y > card.center().y)
+                    .unwrap();
+                assert!(card.contains_rect(button.rect()), "{size:?} {lang:?} {label}: {:?} outside {card:?}", button.rect());
+            }
         }
     }
 }
