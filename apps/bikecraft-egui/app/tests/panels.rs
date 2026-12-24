@@ -2702,3 +2702,119 @@ fn floating_window_resize_handles_work_without_stealing_footer_clicks() {
     settle(&mut h);
     assert!(app(&mut h).panel().is_none(), "footer Chiudi click was not stolen by resize edge");
 }
+
+/// The raw engine wordings that must never reach the screen in any language.
+const RAW_ENGINE_WORDINGS: [&str; 12] = [
+    "out of bounds",
+    "must be between",
+    "Invalid frame specification",
+    "invalid type",
+    "does not match",
+    "differs from",
+    "Extra chain pairs",
+    "Belt pitch",
+    "Drivetrain dimensions",
+    "Front-end dimensions",
+    "Catalog headset",
+    "Rear hub OLD",
+];
+
+#[test]
+fn numeric_refusal_sweep_localized_marked_draft_kept_nothing_committed() {
+    // E1 sweep: an out-of-range, an empty and a malformed value in the numeric
+    // fields of the drivetrain chain panel each produce one localized reason,
+    // mark the field, keep the draft and commit nothing.
+    let project = include_str!("../../../../examples/gravel-drivetrain.json");
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let settings = Settings { lang, ..Settings::default() };
+        let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+        assert!(app.load(serde_json::from_str(project).unwrap(), None, "opened", true));
+        app.open_command("chain");
+        let before = bikecraft_host::project::save(&app.doc().document);
+        let steps = app.doc().history.steps().len();
+
+        let form = app.form().unwrap();
+        let numeric: Vec<String> = form
+            .fields
+            .iter()
+            .filter(|f| matches!(f.kind, bikecraft_egui::forms::Kind::Number { .. }) && f.enabled)
+            .map(|f| f.key.clone())
+            .collect();
+        assert!(!numeric.is_empty(), "{lang:?}: chain panel has numeric fields");
+
+        for key in &numeric {
+            for bad in ["9999999", "", "abc"] {
+                // Reset the panel between cases.
+                app.close_panel();
+                app.open_command("chain");
+                let idx = app.form().unwrap().fields.iter().position(|f| &f.key == key).expect("field");
+                app.panel_mut().unwrap().draft[idx] = bad.into();
+                let accepted = app.apply_panel();
+                if accepted {
+                    // Empty is a valid "clear" for optional fields; skip those.
+                    assert_eq!(bad, "", "{lang:?} {key}: {bad:?} unexpectedly accepted");
+                    continue;
+                }
+                let err = app.panel().unwrap().error.clone().unwrap_or_default();
+                assert!(!err.is_empty(), "{lang:?} {key} {bad:?}: a reason is shown");
+                for raw in RAW_ENGINE_WORDINGS {
+                    assert!(!err.contains(raw), "{lang:?} {key} {bad:?}: raw engine text: {err}");
+                }
+                // The draft is kept.
+                let panel = app.panel().unwrap();
+                let draft_idx = panel.draft_keys.iter().position(|k| k == key).expect("draft key");
+                assert_eq!(panel.draft[draft_idx].trim(), bad.trim(), "{lang:?} {key}: draft kept");
+                // Nothing committed.
+                assert_eq!(app.doc().history.steps().len(), steps, "{lang:?} {key} {bad:?}: no commit");
+                assert_eq!(bikecraft_host::project::save(&app.doc().document), before, "{lang:?} {key} {bad:?}: document unchanged");
+            }
+        }
+    }
+}
+
+#[test]
+fn no_raw_engine_text_in_any_language_across_panels() {
+    // Point 2: trigger refusals across the drivetrain, frame and component
+    // panels in all six languages; no raw engine wording reaches the error.
+    let fixtures = [
+        ("chain", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("cranks", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("pedals", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("rear", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("stem", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("fork", include_str!("../../../../examples/gravel-drivetrain.json")),
+        ("headset", include_str!("../../../../examples/gravel-drivetrain.json")),
+    ];
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        for (cmd, fixture) in &fixtures {
+            let settings = Settings { lang, ..Settings::default() };
+            let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+            if !app.load(serde_json::from_str(fixture).unwrap(), None, "opened", true) {
+                continue;
+            }
+            app.open_command(cmd);
+            let Some(form) = app.form() else { continue };
+            let numeric: Vec<String> = form
+                .fields
+                .iter()
+                .filter(|f| matches!(f.kind, bikecraft_egui::forms::Kind::Number { .. }) && f.enabled)
+                .map(|f| f.key.clone())
+                .collect();
+            for key in numeric.iter().take(3) {
+                app.close_panel();
+                app.open_command(cmd);
+                let Some(form) = app.form() else { continue };
+                let Some(idx) = form.fields.iter().position(|f| &f.key == key) else { continue };
+                app.panel_mut().unwrap().draft[idx] = "9999999".into();
+                if app.apply_panel() {
+                    continue;
+                }
+                if let Some(err) = app.panel().unwrap().error.clone() {
+                    for raw in RAW_ENGINE_WORDINGS {
+                        assert!(!err.contains(raw), "{lang:?} {cmd} {key}: raw engine text: {err}");
+                    }
+                }
+            }
+        }
+    }
+}
