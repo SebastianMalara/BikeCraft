@@ -216,7 +216,8 @@ fn menu_keys(ui: &Ui, trigger: Id) {
     let keys = [Key::ArrowDown, Key::ArrowUp, Key::Home, Key::End, Key::PageDown, Key::PageUp];
     let Some(key) = ui.input_mut(|i| keys.into_iter().find(|&key| i.consume_key(Modifiers::NONE, key))) else { return };
     let last = rows.len() - 1;
-    let page = ui.clip_rect().height();
+    // A point or two to spare: a row that shows whole is part of the page.
+    let page = ui.clip_rect().height() + 2.0;
     let next = match (key, current) {
         (Key::End, _) | (Key::ArrowUp, None | Some(0)) => last,
         (Key::ArrowUp, Some(i)) => i - 1,
@@ -431,6 +432,10 @@ pub fn drop_down(
                     }
                 }
             });
+            // The list's bounds are where its rows show: a screen reader clips them by it.
+            let shown = ui.min_rect().expand(2.0);
+            let [x0, y0, x1, y1] = [shown.left(), shown.top(), shown.right(), shown.bottom()].map(f64::from);
+            ui.ctx().accesskit_node_builder(popup, |n| n.set_bounds(egui::accesskit::Rect { x0, y0, x1, y1 }));
             ui.data_mut(|d| d.insert_temp(popup, list));
         });
     let popup = out.response.id.with("popup");
