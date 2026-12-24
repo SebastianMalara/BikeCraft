@@ -138,7 +138,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_content: content.height,
         params_drawing: content.drawing,
         params_tall: content.tall,
-        params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app) && !plan,
+        params_expanded_sheet: crate::form_ui::drawing_expanded(app) && !plan,
         params_check: app.panel().is_some_and(|p| crate::form_ui::is_check_cmd(p.cmd)),
         params_short: short,
         params_beside: content.beside,

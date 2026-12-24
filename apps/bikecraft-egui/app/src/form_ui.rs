@@ -215,7 +215,7 @@ pub fn panel_has_drawing(app: &BikeCraftApp) -> bool {
     })
 }
 
-pub(crate) fn panel_diagram_expanded(app: &BikeCraftApp) -> bool {
+pub(crate) fn drawing_expanded(app: &BikeCraftApp) -> bool {
     app.panel().is_some_and(|p| {
         if p.cmd == "size_run" {
             return true;
@@ -1406,7 +1406,7 @@ pub(crate) fn crowded_check(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
     window.width() <= 460.0
         && window.height() < 760.0
         && app.panel().is_some_and(|p| is_check_cmd(p.cmd))
-        && panel_diagram_expanded(app)
+        && drawing_expanded(app)
 }
 
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
