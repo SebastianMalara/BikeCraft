@@ -2105,4 +2105,87 @@ mod member_materials_tests {
             );
         }
     }
+
+    #[test]
+    fn rear_triangle_bridge_removal_drops_material_and_readd_starts_unset() {
+        let res = resources();
+
+        // Create a road document and build a rear_triangle configuration
+        // with a chain_bridge (pattern from assembly.rs mounted_slider).
+        let created = call("project.new", json!({"preset": "road"}), &res);
+        let doc = created["document"].clone();
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let mut rear_with_bridge = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear_with_bridge["bridges"] = json!({"chain_bridge": {
+            "axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0
+        }});
+        let rear_no_bridge = json!(crate::rear_triangle::defaults(&spec).unwrap());
+
+        // Apply the rear_triangle with the bridge via the public operation.
+        let with_bridge = call(
+            "project.rear_triangle",
+            json!({"document": doc, "configuration": rear_with_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        assert!(
+            with_bridge["geometry"]["rear_triangle"]["bridges"]["chain_bridge"].is_object(),
+            "bridge must be present"
+        );
+
+        // Set materials via a map-only edit.
+        let with_materials = call(
+            "project.geometry",
+            json!({
+                "document": with_bridge,
+                "member_materials": {
+                    "head_tube": "steel",
+                    "chain_left": "aluminium",
+                    "chain_bridge": "carbon"
+                }
+            }),
+            &res,
+        )["document"]
+            .clone();
+        let map = with_materials["geometry"]["member_materials"]
+            .as_object()
+            .unwrap();
+        assert_eq!(map.get("chain_bridge").unwrap(), &json!("carbon"));
+
+        // Remove the bridge: rear_triangle without bridges.
+        let without_bridge = call(
+            "project.rear_triangle",
+            json!({"document": with_materials, "configuration": rear_no_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        let map2 = without_bridge["geometry"]["member_materials"]
+            .as_object()
+            .unwrap();
+        assert!(
+            map2.get("chain_bridge").is_none(),
+            "removed bridge drops its material"
+        );
+        assert_eq!(map2.get("head_tube").unwrap(), &json!("steel"));
+        assert_eq!(map2.get("chain_left").unwrap(), &json!("aluminium"));
+
+        // Add the bridge back: it starts unset.
+        let readded = call(
+            "project.rear_triangle",
+            json!({"document": without_bridge, "configuration": rear_with_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        assert!(
+            readded["geometry"]["rear_triangle"]["bridges"]["chain_bridge"].is_object(),
+            "bridge must be back"
+        );
+        let map3 = readded["geometry"]["member_materials"].as_object().unwrap();
+        assert!(
+            map3.get("chain_bridge").is_none(),
+            "re-added bridge starts unset"
+        );
+        assert_eq!(map3.get("head_tube").unwrap(), &json!("steel"));
+        assert_eq!(map3.get("chain_left").unwrap(), &json!("aluminium"));
+    }
 }
