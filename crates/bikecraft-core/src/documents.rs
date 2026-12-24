@@ -604,6 +604,7 @@ mod tests {
         assert_eq!(report["geometry_changes"].as_array().unwrap().len(), 0);
         assert_eq!(report["material_changes"].as_array().unwrap().len(), 1);
         assert_eq!(report["material_changes"][0]["field"], "member_materials");
+        assert_eq!(report["material_changes"][0]["before"], json!({}));
         // Nothing changed: the list is there and empty.
         assert_eq!(
             compare(&after, &after).unwrap()["material_changes"],
