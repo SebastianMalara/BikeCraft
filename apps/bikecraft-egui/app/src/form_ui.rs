@@ -452,7 +452,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     let footer_status = footer_status.or_else(|| {
         let reason = reason.as_deref()?;
-        (!beside_footer(app, ui, rect, (foot, foot_inner), labels, reason)).then_some((reason, t.text_dim))
+        let beside = beside_footer(app, ui, rect, (foot, foot_inner), labels, reason);
+        (!beside && above_footer(app, body, reason)).then_some((reason, t.text_dim))
     });
     if let Some((message, ink)) = footer_status {
         let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
@@ -728,7 +729,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let status_text = status_text.or_else(|| {
             let reason = reason.as_deref()?;
             let beside = beside_footer(app, ui, rect, (foot, foot_inner), &[&apply_label, lang.t("cancel")], reason);
-            (!beside).then_some((reason, t.text_dim))
+            (!beside && above_footer(app, body, reason)).then_some((reason, t.text_dim))
         });
         if let Some((error, ink)) = status_text {
             let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
@@ -1061,6 +1062,13 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
     } else {
         app.apply_panel();
     }
+}
+
+/// Whether a reason with no room beside the buttons may take a line of the body.
+/// In a body this low (a zoomed phone) the line would push the first control out
+/// of view: the plain «edit a value» is then left to the button's description.
+fn above_footer(app: &BikeCraftApp, body: Rect, reason: &str) -> bool {
+    body.height() >= 180.0 || reason != app.lang().t("refusal.editToApply")
 }
 
 /// Paints why a footer action is disabled in the room its buttons leave: beside
