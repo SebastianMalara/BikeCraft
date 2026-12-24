@@ -301,6 +301,78 @@ fn touch_draws_exactly_what_the_mouse_draws() {
 
 // ----- a tap on every handle -------------------------------------------------------
 
+/// Where the drawing stands beside the fields, a tap shows its field, and leaves
+/// the drawing where focusing that field again would put it.
+#[test]
+fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
+    let (mut beside, mut lettered) = (0, 0);
+    // The last is 844x390 with text at 150 %, where a column beside the fields scrolls.
+    for size in [vec2(844.0, 390.0), vec2(667.0, 375.0), vec2(667.0, 340.0), vec2(563.0, 260.0)] {
+        let mut sample = with_project(size);
+        mark_touch(&mut sample);
+        let ids: Vec<String> = handles(&sample).into_iter().map(|(id, _)| id).collect();
+        for id in ids {
+            let Some(want @ (_, Some(_))) = wanted(&mut sample, &id) else { continue };
+            // A fresh app each time: a Primary panel scrolled by an earlier case can
+            // scroll past the field, with or without a tap.
+            let mut h = with_project(size);
+            mark_touch(&mut h);
+            for turn in ["first", "second"] {
+                // Before the second tap the user has scrolled the drawing away.
+                let column = app(&mut h).probe.layout.and_then(|l| l.params.filter(|_| l.params_columns));
+                if let Some(panel) = column.filter(|_| turn == "second") {
+                    h.event(Event::PointerMoved(pos2(panel.left() + panel.width() * 0.25, panel.center().y)));
+                    h.event(Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0.0, -400.0),
+                        phase: TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                        modifiers: Modifiers::NONE,
+                    });
+                    settle(&mut h);
+                }
+                // An open panel may cover the handle: the user pans it into the free strip.
+                let at = reveal(&mut h, &id);
+                touch_tap(&mut h, at);
+                let what = format!("{size:?} {turn} {id}");
+                // A neighbour in reach may answer for a crowded handle.
+                if app(&mut h).panel().map(|p| p.cmd) != Some(want.0) || h.ctx.memory(|m| m.focused()) != want.1 {
+                    continue;
+                }
+                check_panel(&mut h, want, &what);
+                let layout = app(&mut h).probe.layout.expect("layout");
+                if !layout.params_columns {
+                    continue;
+                }
+                beside += 1;
+                let panel = layout.params.expect("panel");
+                let letter = app(&mut h)
+                    .form()
+                    .and_then(|f| f.fields.iter().find(|f| Some(Id::NULL.with(("form-field", f.key.as_str()))) == want.1)?.letter);
+                let Some(letter) = letter else { continue };
+                let badge = format!("{letter} — ");
+                let badges = |h: &Harness<'static, State>| {
+                    h.query_all(egui_kittest::kittest::By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with(&badge))))
+                        .map(|n| n.rect())
+                        .collect::<Vec<Rect>>()
+                };
+                let tapped = badges(&h);
+                if tapped.is_empty() {
+                    continue;
+                }
+                lettered += 1;
+                let field = want.1.expect("field");
+                h.ctx.memory_mut(|m| m.surrender_focus(field));
+                settle(&mut h);
+                h.ctx.memory_mut(|m| m.request_focus(field));
+                settle(&mut h);
+                assert_eq!(tapped, badges(&h), "{what}: focusing the field again moves letter {letter}, panel {panel:?}");
+            }
+        }
+    }
+    assert!(beside > 0 && lettered > 0, "nothing was checked: {beside} beside, {lettered} with a letter");
+}
+
 #[test]
 fn every_handle_with_a_number_opens_it() {
     let mut h = with_project(vec2(1440.0, 900.0));
