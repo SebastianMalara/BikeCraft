@@ -343,117 +343,8 @@ fn settings_action(ui: &mut Ui, label: &str, enabled: bool) -> bool {
     }
 }
 
-// A clipped row is painted for continuity, but only whole rows are interactive.
-#[inline(never)]
-fn list_options(
-    ui: &mut Ui,
-    anchor: egui::Id,
-    labels: &[(&str, egui::Id)],
-    selected: Option<usize>,
-    focus: &mut bikecraft_ui_kit::focus::Responsive,
-) -> Option<usize> {
-    use egui::{Key, Modifiers};
-
-    if labels.is_empty() {
-        return None;
-    }
-    let id = ui.layer_id().id;
-    let clip = ui.clip_rect();
-    let bounds = Rect::from_x_y_ranges(ui.max_rect().x_range(), clip.y_range()).intersect(clip);
-    ui.ctx().accesskit_node_builder(id, |n| n.set_bounds(crate::a11y::bounds(bounds)));
-    let (focused, filter) = ui.memory(|m| (m.focused(), m.allows_interaction(ui.layer_id())));
-    let current = (0..labels.len()).find(|&index| focused == Some(id.with(index)));
-    let mut pending = ui.data_mut(|d| d.remove_temp::<usize>(id)).filter(|&i| i < labels.len());
-    let mut keyboard_move = false;
-    if filter && !ui.is_sizing_pass() {
-        let key = ui.input_mut(|input| {
-            if input.consume_key(Modifiers::NONE, Key::Tab)
-                || input.consume_key(Modifiers::SHIFT, Key::Tab)
-                || input.consume_key(Modifiers::NONE, Key::Escape)
-            {
-                Some(Key::Escape)
-            } else {
-                [Key::ArrowDown, Key::ArrowUp, Key::Home, Key::End, Key::PageDown, Key::PageUp]
-                    .into_iter()
-                    .find(|&key| input.consume_key(Modifiers::NONE, key))
-            }
-        });
-        if key == Some(Key::Escape) {
-            ui.close();
-            ui.memory_mut(|m| m.request_focus(anchor));
-            return None;
-        } else if let Some(key) = key {
-            keyboard_move = true;
-            let last = labels.len() - 1;
-            let index = pending.or(current).or(selected).unwrap_or(0);
-            let page = ((clip.height() / (size::CONTROL_HEIGHT + ui.spacing().item_spacing.y)) as usize).max(1);
-            pending = Some(match key {
-                Key::ArrowDown => {
-                    if index == last {
-                        0
-                    } else {
-                        index + 1
-                    }
-                }
-                Key::ArrowUp => {
-                    if index == 0 {
-                        last
-                    } else {
-                        index - 1
-                    }
-                }
-                Key::Home => 0,
-                Key::End => last,
-                Key::PageDown => (index + page).min(last),
-                _ => index.saturating_sub(page),
-            });
-        }
-    }
-
-    let t = theme::tokens(ui.ctx());
-    let width = ui.available_width();
-    for (index, &(label, equivalent)) in labels.iter().enumerate() {
-        let galley = ui.painter().layout(label.to_owned(), theme::font(size::FONT_BODY), t.text, (width - 16.0).max(1.0));
-        let (_, rect) = ui.allocate_space(vec2(width, (galley.size().y + 8.0).max(size::CONTROL_HEIGHT)));
-        let hit = rect.intersect(clip);
-        let item = (hit.height() + 0.5 >= rect.height()).then(|| ui.interact(hit, id.with(index), Sense::click()));
-        if pending == Some(index) && !ui.is_sizing_pass() {
-            if let Some(item) = &item {
-                item.request_focus();
-                pending = None;
-                ui.ctx().request_repaint();
-            } else {
-                widgets::reveal(ui, rect);
-                if keyboard_move {
-                    ui.ctx().request_discard("Reveal focused settings option");
-                }
-            }
-        }
-        let active = selected == Some(index);
-        if active || item.as_ref().is_some_and(|item| item.hovered() || item.has_focus()) {
-            ui.painter().rect_filled(rect, CornerRadius::same(size::RADIUS_MD), if active { t.accent_soft } else { t.hover });
-        }
-        if let Some(item) = &item {
-            widgets::focus_outline(ui, item, rect, size::RADIUS_MD, t.accent);
-        }
-        ui.painter().galley(rect.left_center() + vec2(8.0, -galley.size().y / 2.0), galley, t.text);
-        if let Some(item) = item {
-            focus.item(&item, equivalent);
-            item.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
-            crate::a11y::option(&item, active);
-            if item.clicked() {
-                ui.close();
-                ui.memory_mut(|m| m.request_focus(anchor));
-                return Some(index);
-            }
-        }
-    }
-    if let Some(index) = pending {
-        ui.data_mut(|d| d.insert_temp(id, index));
-    }
-    None
-}
-
+/// The shared drop-down list, inside the Settings window: Tab closes it too, and each row
+/// stands for its choice when the window changes its layout.
 #[inline(never)]
 fn settings_combo(
     ui: &mut Ui,
@@ -464,25 +355,33 @@ fn settings_combo(
     selected: Option<usize>,
     focus: &mut bikecraft_ui_kit::focus::Responsive,
 ) -> (egui::Response, Option<usize>) {
+    use egui::{Key, Modifiers};
     let anchor = ui.make_persistent_id(egui::IdSalt::new(id));
     let popup = anchor.with("popup");
     if egui::Popup::is_id_open(ui.ctx(), popup) {
-        // The list owns these keys even while its next row is scrolling into view.
+        // Tab must not leave the list open behind it.
         ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-    } else {
-        ui.data_mut(|d| d.remove_temp::<usize>(popup));
     }
     let mut choice = None;
-    let menu = egui::ComboBox::from_id_salt(id)
+    let combo = egui::ComboBox::from_id_salt(id)
         .selected_text(text)
         .width(width)
-        .height(168.0)
         .truncate()
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .popup_style(egui::style::StyleModifier::new(|style| {
-            style.spacing.scroll = egui::style::ScrollStyle { foreground_color: true, ..egui::style::ScrollStyle::solid() };
-        }))
-        .show_ui(ui, |ui| choice = list_options(ui, anchor, labels, selected, focus));
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let menu = widgets::drop_down(ui, combo, None, &mut |ui, _| {
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Tab) || i.consume_key(Modifiers::SHIFT, Key::Tab)) {
+            ui.close();
+        }
+        for (index, &(label, equivalent)) in labels.iter().enumerate() {
+            let on = selected == Some(index);
+            let row = ui.selectable_label(on, label);
+            widgets::list_row(&row, on);
+            focus.item(&row, equivalent);
+            if row.clicked() {
+                choice = Some(index);
+            }
+        }
+    });
     debug_assert_eq!(menu.response.id, anchor);
     let open = egui::Popup::is_id_open(ui.ctx(), popup);
     if open {
@@ -791,7 +690,7 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
                 let width = 160.0_f32.min(ui.available_width());
                 let selected = Lang::ALL.iter().position(|&l| l == s.lang);
                 let (response, choice) = settings_combo(ui, "set-lang", s.lang.native_name(), width, &labels, selected, &mut focus);
-                focus.finish(ui, Some(response.id), ui.clip_rect(), false, true);
+                focus.finish(ui, Some(response.id), ui.clip_rect(), false, false);
                 if let Some(choice) = choice {
                     s.lang = Lang::ALL[choice];
                 }
@@ -980,7 +879,13 @@ mod tests {
                 }
                 settings_combo(ui, id, "A", 145.0, &labels, Some(0), &mut focus);
                 if let Some(key) = end {
-                    target = Some(popup.with(if key == egui::Key::End { labels.len() - 1 } else { 0usize }));
+                    let layer = egui::LayerId::new(egui::Order::Foreground, popup);
+                    let rows: Vec<egui::Id> = ui.ctx().viewport(|v| {
+                        let drawn = v.this_pass.widgets.get_layer(layer);
+                        drawn.filter(|w| w.sense.is_focusable() && w.sense.senses_click()).map(|w| w.id).collect()
+                    });
+                    assert_eq!(rows.len(), labels.len());
+                    target = if key == egui::Key::End { rows.last() } else { rows.first() }.copied();
                 }
                 assert!(egui::Popup::is_id_open(ui.ctx(), popup));
             })
