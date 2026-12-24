@@ -3414,5 +3414,13 @@
     "es": "número de dientes",
     "fr": "nombre de dents",
     "pt": "número de dentes"
+  },
+  "refusal.unreachable": {
+    "it": "{field}: con questa modalità e le quote bloccate il valore non si può ottenere.",
+    "en": "{field}: this value cannot be reached with the current mode and locked dimensions.",
+    "de": "{field}: Dieser Wert ist mit dem aktuellen Modus und den gesperrten Maßen nicht erreichbar.",
+    "es": "{field}: este valor no se puede alcanzar con el modo y las cotas bloqueadas actuales.",
+    "fr": "{field} : cette valeur est inaccessible avec le mode actuel et les cotes verrouillées.",
+    "pt": "{field}: este valor não pode ser atingido com o modo e as cotas bloqueadas atuais."
   }
 }

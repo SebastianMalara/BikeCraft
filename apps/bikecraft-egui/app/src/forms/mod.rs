@@ -900,7 +900,8 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<S
         "mismatch" => {
             let (first, second) = (part("first"), part("second"));
             let name = |key: &str| lang.t(&format!("refusal.part.{key}")).to_owned();
-            let args = [("first", name(first)), ("a", measure(first, value("a"))), ("second", name(second)), ("b", measure(second, value("b")))];
+            let args =
+                [("first", name(first)), ("a", measure(first, value("a"))), ("second", name(second)), ("b", measure(second, value("b")))];
             (None, lang.f("refusal.mismatch", &args.each_ref().map(|(k, v)| (*k, v.as_str()))))
         }
         "disc_first" => (None, lang.t("refusal.discFirst").to_owned()),
@@ -930,6 +931,7 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<S
                 "closed" => "geometry.range.closed",
                 "below" => "refusal.below",
                 "above" => "refusal.above",
+                "unreachable" => "refusal.unreachable",
                 _ => return fallback(),
             };
             let args = ["min", "max", "limit"].map(|name| (name, measure(field, value(name))));

@@ -116,7 +116,8 @@ pub(super) fn status(ui: &mut Ui, message: Option<&str>, error: Option<&str>) {
     // Keep a live region mounted so AccessKit can announce changed text.
     let response =
         ui.label(egui::RichText::new(message.filter(|_| error.is_none()).unwrap_or(" ")).color(theme::tokens(ui.ctx()).text_dim));
-    let announcement = error.or(message).unwrap_or("");
+    // The panel's refusal is announced by the app itself: not a second time here.
+    let announcement = message.filter(|_| error.is_none()).unwrap_or("");
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_role(egui::Role::Status);
         node.set_label(announcement);

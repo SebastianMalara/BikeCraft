@@ -718,7 +718,8 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     // The motor's readings are not shown beside an error: they would be the last good ones.
     let stale = study == Study::Power && shown_error.is_some();
     let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
-    let config = result.map_or(&inputs[CONFIG], |value| &value[CONFIG]);
+    // The numbers in the fields are not readings: a refusal leaves them as they were.
+    let config = solved.as_ref().map_or(&inputs[CONFIG], |p| &p.result[CONFIG]);
     let saved = study.stored(ctx.app);
     if study != Study::Power && (if study == Study::Longtail { &saved[study.source(ctx)] } else { saved }).is_object() {
         let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };

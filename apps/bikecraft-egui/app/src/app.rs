@@ -1351,14 +1351,32 @@ impl BikeCraftApp {
         let Some(form) = self.form() else { return };
         let Some(p) = self.panel_mut() else { return };
         for (key, text) in edits {
-            let Some(i) = form.fields.iter().position(|f| f.key == key) else { continue };
-            let offered = match &form.fields[i].kind {
-                crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options) => options.iter().any(|(v, _)| *v == text),
+            // The draft's own keys place the text: a form built now may differ in rows.
+            let Some(i) = p.draft_keys.iter().position(|k| *k == key) else { continue };
+            let offered = match form.field(&key).map(|f| &f.kind) {
+                Some(crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options)) => options.iter().any(|(v, _)| *v == text),
                 _ => true,
             };
             if let (true, Some(draft)) = (offered, p.draft.get_mut(i)) {
                 *draft = text;
             }
+        }
+    }
+
+    /// [`Self::refresh_draft`] for fields that came, went or moved under an open
+    /// panel: what was refused is still typed there, so the refusal stays.
+    pub(crate) fn refit_draft(&mut self) {
+        // The refused field and the one still to be shown are followed by key: rows move.
+        let held = self.panel().map(|p| {
+            let key = |index: Option<usize>| index.and_then(|i| p.draft_keys.get(i).cloned());
+            (p.error.clone(), key(p.error_field), key(p.focus))
+        });
+        self.refresh_draft();
+        let (Some((error, field, focus)), Some(p)) = (held, self.panel_mut()) else { return };
+        if p.error.is_none() {
+            let index = |key: Option<String>| key.and_then(|key| p.draft_keys.iter().position(|k| *k == key));
+            (p.error_field, p.focus) = (index(field), index(focus));
+            p.error = error;
         }
     }
 
@@ -2051,6 +2069,7 @@ impl BikeCraftApp {
         // A generic error has no field, unless the refused rule names one.
         let (named, e) = self.worded(e);
         let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
+        self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.error = e;
             p.error_field = field;
@@ -2065,6 +2084,15 @@ impl BikeCraftApp {
         (field, Some(error))
     }
 
+    /// The tube profile draws one station's rows: select the refused one.
+    fn reveal(&mut self, field: Option<usize>) {
+        let Some(p) = self.panel_mut().filter(|p| p.cmd == "profile") else { return };
+        let station = field.and_then(|i| p.draft_keys.get(i)).and_then(|key| key.split_once('.'));
+        if let Some((station, _)) = station {
+            p.sel.insert("station".into(), station.to_string());
+        }
+    }
+
     /// Where a refusal that names no field belongs: the first one typed into.
     fn first_edited(&self) -> Option<usize> {
         let p = self.panel().filter(|_| crate::forms::componenti::cockpit_block_error(self).is_none())?;
@@ -2076,6 +2104,7 @@ impl BikeCraftApp {
         // The refused rule's own field wins over the caller's guess.
         let (named, error) = self.worded(Some(error));
         let field = named.or(field).or_else(|| self.first_edited());
+        self.reveal(field);
         if let Some(panel) = self.panel_mut() {
             panel.focus = field;
             panel.error_field = field;

@@ -299,7 +299,15 @@ pub(crate) fn footer_has_pending_apply(app: &BikeCraftApp, form: Option<&crate::
 /// The reason a disabled Apply cannot run, in the plan's priority order: a
 /// named prerequisite or lock, a load or failed load, an already-attached
 /// state, then the generic «edit a value».
-fn disabled_apply_reason(app: &BikeCraftApp, cmd_id: &str, form: Option<&crate::forms::Form>, blocked: bool, tube_locked: bool, tube_loading: bool, special_locked: bool) -> Option<String> {
+fn disabled_apply_reason(
+    app: &BikeCraftApp,
+    cmd_id: &str,
+    form: Option<&crate::forms::Form>,
+    blocked: bool,
+    tube_locked: bool,
+    tube_loading: bool,
+    special_locked: bool,
+) -> Option<String> {
     let lang = app.lang();
     if blocked {
         return crate::forms::componenti::cockpit_block_error(app);
@@ -422,7 +430,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
     let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
-    // One refusal presentation for every panel: the reason shows above the footer.
+    // One refusal presentation for every panel: the reason shows above the footer, in view
+    // whatever the body scrolls to, and the marked field is described by it.
+    // A field's own error already stands beside that field.
+    let error = error.filter(|e| !form.iter().any(|form| form.fields.iter().any(|f| f.error.as_deref() == Some(e))));
     let footer_status = match cmd_id {
         _ if app.pending_repair && error.is_none() => Some((lang.t("pending_title"), t.text_dim)),
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
@@ -435,7 +446,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
         ui.painter().rect_filled(status, 0.0, t.panel);
         ui.painter().with_clip_rect(status).galley(status.min, text, ink);
-        let response = ui.interact(status, ui.scope_id().with("footer-status"), Sense::hover());
+        let response = ui.interact(status, refusal_id(), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
         response.on_hover_text(message);
         body.max.y = status.top() - 6.0;
@@ -696,7 +707,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
             let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
             ui.painter().with_clip_rect(status).galley(status.min, galley, ink);
-            let response = ui.interact(status, ui.scope_id().with("window-error"), Sense::hover());
+            let response = ui.interact(status, refusal_id(), Sense::hover());
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, error));
             response.on_hover_text(error);
             body.min.y = status.bottom() + 6.0;
@@ -1013,11 +1024,30 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
     }
 }
 
+/// The one visible refusal reason of the open panel.
+fn refusal_id() -> Id {
+    Id::NULL.with("refusal-reason")
+}
+
+/// Tie the refused field to the reason: a screen reader reads it with the field, once.
+fn mark_refused(ui: &Ui, field: Id) {
+    if ui.ctx().has_accesskit_node(field) {
+        ui.ctx().accesskit_node_builder(field, |n| {
+            n.set_invalid(egui::accesskit::Invalid::True);
+            n.push_described_by(refusal_id().accesskit_id());
+        });
+    }
+}
+
 fn dimension_field(app: &BikeCraftApp, ui: &mut Ui, id: Id, mut row: widgets::Row<'_>, text: &mut String) -> bool {
     let label = row.label;
     let invalid = crate::forms::parse(app.settings.units, crate::forms::Unit::Plain, text).is_none();
-    row.invalid = invalid;
+    let refused = row.invalid;
+    row.invalid |= invalid;
     let out = widgets::number_row(ui, id, row, text);
+    if refused {
+        mark_refused(ui, id);
+    }
     if invalid {
         ui.ctx().accesskit_node_builder(id, |n| {
             n.set_description(app.lang().f("field_invalid", &[("field", label), ("text", text.trim())]));
@@ -1123,7 +1153,8 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
         // The letters point at the diagram (drawn, folded into its strip with chips, or loading).
-        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
+        let refused = app.panel().is_some_and(|p| p.error_field == Some(i) && p.error.is_some());
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: refused };
         let top = ui.cursor().top();
         commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
@@ -1157,9 +1188,6 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     if commit {
         app.apply_panel();
     }
-    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
-        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-    }
     widgets::section(ui, lang.t("results"));
     let drawing = &app.doc().drawing;
     let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
@@ -1189,7 +1217,7 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
         label: lang.t(bikecraft_presentation::standard_dimensions::message(id)),
         unit,
         label_width: label_w,
-        invalid: false,
+        invalid: app.panel().is_some_and(|p| p.error.is_some()),
     };
     let mut commit = false;
     if editable {
@@ -1204,9 +1232,6 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     }
     if commit {
         app.apply_panel();
-    }
-    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
-        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
     }
     ui.add_space(6.0);
     let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
@@ -1474,7 +1499,7 @@ fn form_diagram(
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
-        app.refresh_draft();
+        app.refit_draft();
         draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
@@ -2060,14 +2085,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     };
     if stale_draft {
         // Fields came, went or reordered (My parts arrived, a newer revision or view appeared).
-        // The refusal stays: refresh_draft keeps the typed values that caused it.
-        let error = app.panel().and_then(|p| p.error.clone());
-        app.refresh_draft();
-        if let Some(p) = app.panel_mut() {
-            if p.error.is_none() {
-                p.error = error;
-            }
-        }
+        app.refit_draft();
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
@@ -2590,11 +2608,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         events.push(FormEvent::Action(f.key.clone()));
                     }
                     ui.add_space(4.0);
-                    if f.key == "download_pdf" {
-                        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
-                            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-                        }
-                    }
                 }
             });
         };
@@ -2634,9 +2647,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let colour_error =
             colour_row.as_ref().filter(|resolved| resolved.invalid && f.error.is_none()).map(|_| lang.t("appearance_hex_help"));
-        // The panel's refusal shows its reason beside the field it names (E1).
-        let panel_reason = if panel_error_field == Some(i) { panel_error.as_deref() } else { None };
-        if let Some(reason) = f.error.as_deref().or(panel_reason).or(colour_error) {
+        if panel_error_field == Some(i) && panel_error.is_some() && f.error.is_none() {
+            mark_refused(ui, input_id);
+        }
+        if let Some(reason) = f.error.as_deref().or(colour_error) {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
             if f.key == "slider_position_mm" {
                 if let Kind::Number { min: Some(b), max: Some(c), .. } = f.kind {
@@ -2681,23 +2695,26 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
-            let target = input_rect.unwrap_or(row);
+            let control = input_rect.or_else(|| ui.ctx().read_response(input_id).map(|r| r.rect));
+            let target = control.unwrap_or(row);
             ui.scroll_to_rect(target, Some(egui::Align::Center));
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
             if (!driving || f.enabled) && ui.clip_rect().is_positive() {
                 let clip = ui.clip_rect();
-                let visible =
-                    input_rect.map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
+                // A control taller than the body can only be partly in view.
+                let visible = control
+                    .filter(|rect| rect.height() <= clip.height())
+                    .map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
                 if visible {
                     // Asking again for a field that has the focus would drop its hold on the arrow
                     // keys for one frame: the next ← would leave the field.
-                    ui.memory_mut(|m| {
-                        if !m.has_focus(input_id) {
-                            m.request_focus(input_id);
-                        }
-                    });
+                    if !ui.memory(|m| m.has_focus(input_id)) {
+                        ui.memory_mut(|m| m.request_focus(input_id));
+                        // The focused row can add a caption above the body: look once more.
+                        focus_next_frame(app, ui, i);
+                    }
                     ui.ctx().request_repaint();
                 } else {
                     focus_next_frame(app, ui, i);
@@ -2758,17 +2775,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
-    }
-    if !form.window
-        && !form.field("slider_position_mm").is_some_and(|f| f.error.is_some())
-        && form.field("download_pdf").is_none()
-        && !app.panel().is_some_and(|p| {
-            matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes" | "derailleurs" | "chain")
-        })
-    {
-        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
-            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-        }
     }
     for note in &form.notes {
         ui.add_space(6.0);

@@ -375,5 +375,9 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
     Err(CoreError::geometry(format!(
         "Cannot satisfy ground dimensions with the active driving mode or locks: {}",
         goals.keys().cloned().collect::<Vec<_>>().join(", ")
-    )))
+    ))
+    .refused(
+        "unreachable",
+        [("field", serde_json::json!(goals.keys().next()))],
+    ))
 }
