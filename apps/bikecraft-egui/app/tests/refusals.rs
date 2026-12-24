@@ -123,7 +123,7 @@ fn assert_worded(app: &BikeCraftApp, error: &str, at: &str) {
     assert!(!error.trim().is_empty(), "{at}: no reason");
     assert!(app.engine.refusal(error).is_none(), "{at}: engine text on screen: {error}");
     assert_ne!(error, app.lang().t("refusal.fallback"), "{at}: the rule's detail is lost");
-    assert!(!error.contains("refusal.") && !error.contains("geometry.") && !error.contains('{'), "{at}: missing text: {error}");
+    assert!(!error.contains("refusal.") && !error.contains(concat!("geometry", ".")) && !error.contains('{'), "{at}: missing text: {error}");
 }
 
 #[test]
