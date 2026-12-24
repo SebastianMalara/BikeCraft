@@ -327,7 +327,8 @@ struct TubeLine {
     developed: f64,
     stock_length: Option<f64>,
     basis: String,
-    needs: Vec<&'static str>,
+    needs: Vec<String>,
+    conflict: Option<String>,
 }
 
 /// The walls along a member: from a butting profile (`[[s, wall], …]`), a single
@@ -381,7 +382,11 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let walls = walls(d);
         let (wall_end, wall_middle, kind) = butting(&walls);
         let od = d["diameters"][0].as_f64();
-        let material = material(document, d);
+        let mass_row = workshop["member_masses"]["members"].as_array().and_then(|rows| {
+            let role = bikecraft_core::member_mass::member_role_id(id);
+            rows.iter().find(|row| row["member"] == role)
+        });
+        let material = mass_row.and_then(|row| row["material"].as_str()).map(str::to_owned).unwrap_or_else(|| material(document, d));
         let mut needs = Vec::new();
         if material.is_empty() {
             needs.push("material");
@@ -393,12 +398,21 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         if stock_length.is_none() && !matches!(id, "head_tube" | "bb_shell") {
             needs.push("stock");
         }
+        let conflict = mass_row.and_then(|row| crate::forms::member_mass_door::conflict_summary(&row["conflict"]));
+        if let Some(note) = &conflict {
+            needs.push("material_conflict");
+            let _ = note;
+        }
+        let stock_code =
+            mass_row.and_then(|row| row["stock_code"].as_str()).or_else(|| stock["code"].as_str()).unwrap_or_default().to_owned();
+        let stock_source =
+            mass_row.and_then(|row| row["stock_source"].as_str()).or_else(|| stock["source"].as_str()).unwrap_or_default().to_owned();
         let line = TubeLine {
             members: vec![id.to_owned()],
             label: crate::workspace::part_label(lang, id),
             material,
-            stock_code: stock["code"].as_str().unwrap_or_default().to_owned(),
-            stock_source: stock["source"].as_str().unwrap_or_default().to_owned(),
+            stock_code,
+            stock_source,
             od,
             wall_end,
             wall_middle,
@@ -406,7 +420,8 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             developed: m["developed_length_mm"].as_f64().unwrap_or_default(),
             stock_length,
             basis: m["basis"].as_str().unwrap_or_default().to_owned(),
-            needs,
+            needs: needs.into_iter().map(str::to_owned).collect(),
+            conflict,
         };
         // A left and a right member of the same tube, size and length is one line.
         let pair = |a: &TubeLine| {
@@ -462,7 +477,11 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             number(l.stock_length),
             fits,
             Value::String(l.basis),
-            Value::String(l.needs.join(";")),
+            Value::String(match &l.conflict {
+                Some(note) if l.needs.is_empty() => note.clone(),
+                Some(note) => format!("{}; {note}", l.needs.join(";")),
+                None => l.needs.join(";"),
+            }),
         ];
         push_csv_row(&mut out, &row);
     }
@@ -512,10 +531,24 @@ fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let allowance = parsed.filter(|v| (0.0..=200.0).contains(v)).ok_or_else(|| lang.t("tubeBom.allowanceRange").to_owned())?;
     let doc = app.doc();
     let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
-    let workshop = app
+    let mut workshop = app
         .engine
         .query("frame.workshop", json!({"document": &doc.document, "setup": setup, "fillers": true}))
         .map_err(|_| lang.t("shop.failure").to_owned())?;
+    if workshop.get("member_masses").is_none() {
+        match crate::forms::member_mass_door::report(app) {
+            Some(Ok(rep)) => workshop["member_masses"] = (*rep).clone(),
+            Some(Err(err)) => return Err(err),
+            None => {
+                let key = if crate::forms::member_mass_door::status() == crate::forms::componenti::deferred::Status::Failed {
+                    "parts.failed"
+                } else {
+                    "parts.loading"
+                };
+                return Err(lang.t(key).to_owned());
+            }
+        }
+    }
     let csv = tube_purchase_csv(&workshop, &doc.drawing.scene["tube_details"], &doc.document, allowance, lang);
     Ok(FileExport::ready(TUBE_FILE, csv))
 }

@@ -1248,10 +1248,11 @@ pub fn apply_geometry(
 ) -> CoreResult<Value> {
     let next = edit_geometry(document, payload, resources)?;
     crate::models::check_member_materials(payload, &next)?;
-    // Map-only edits skip the joining guard: `joining::material` does not read
-    // the map yet, so a material-only edit cannot expose new incompatibilities.
-    // Reporting moves to landing 2, which makes joints read the map.
-    if !crate::projects::is_map_only_edit(payload) {
+    // A map-only edit reports newly exposed joining incompatibilities without
+    // blocking (`joining::newly_exposed`); a mixed edit guards the geometry
+    // against the original choices inside `projects::apply_geometry_with_components`
+    // before applying the map.
+    if payload.get("member_materials").is_none_or(Value::is_null) {
         crate::joining::guard_documents(document, &next, resources)?;
     }
     Ok(next)

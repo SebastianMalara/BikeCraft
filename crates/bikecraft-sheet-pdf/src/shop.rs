@@ -1157,7 +1157,7 @@ pub(crate) fn drawings(
         let stock = row["stock"]["code"]
             .as_str()
             .map(bikecraft_core::parts::label);
-        let material = joining::material(&spec, role, resources).map_or_else(
+        let material = joining::effective_member_material(&spec, role, resources).map_or_else(
             || {
                 [
                     "Materiale non specificato",
@@ -1192,6 +1192,17 @@ pub(crate) fn drawings(
         let mut specification = format!("{section} × {wall} mm · {material}");
         if let Some(stock) = stock.filter(|stock| *stock != "DECLARED" && *stock != material) {
             write!(specification, " · {stock}").unwrap();
+        }
+        let info = bikecraft_core::member_mass::member_material_info(&spec, role, resources);
+        if info.conflict {
+            let chosen = info
+                .chosen
+                .map_or("—", bikecraft_core::member_mass::material_name);
+            let stock_alloy = info
+                .stock_alloy
+                .map_or("—", bikecraft_core::member_mass::material_name);
+            let sku = info.stock_code.as_deref().unwrap_or("—");
+            write!(specification, " · ⚠ {chosen} / {stock_alloy} ({sku})").unwrap();
         }
         output.push(
             TubeSheet {
@@ -1415,5 +1426,48 @@ mod tests {
         .unwrap()
         .remove(0);
         assert_eq!(page.svg.matches("data-cope").count(), 2);
+    }
+
+    #[test]
+    fn conflicting_member_material_shows_both_alloys_and_sku_on_tube_sheet() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let mut document: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        document["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        document["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425",
+            "source": "columbus-2023-bent-stays p. 28",
+            "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        let page = sheets(
+            &document,
+            &resources,
+            "en",
+            [297., 210.],
+            Some("chainstay_left"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(
+            page.svg.contains("carbon"),
+            "missing chosen alloy: {}",
+            page.svg
+        );
+        assert!(
+            page.svg.contains("steel"),
+            "missing stock alloy: {}",
+            page.svg
+        );
+        assert!(
+            page.svg.contains("ZON114V10425"),
+            "missing SKU: {}",
+            page.svg
+        );
     }
 }

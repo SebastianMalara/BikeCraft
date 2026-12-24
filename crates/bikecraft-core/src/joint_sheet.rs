@@ -22,11 +22,17 @@ pub const MIN_WALL_MM: [(&str, f64); 3] = [("steel", 0.6), ("titanium", 0.7), ("
 const BASIS: &str = "Fabrication notes for planning the joints, not a structural assessment.";
 
 /// One modeled cut: (joint, angle between the axes, tube wall at the joint).
+#[cfg(test)]
 pub type CutReading<'a> = (&'a str, Option<f64>, Option<f64>);
 
-/// The joint sheet: each joining row (`resolve`) with the smallest angle and
-/// wall of its `cuts` and its notes.
-pub fn report(spec: &FrameSpec, resources: &Resources, cuts: &[CutReading]) -> Value {
+/// One modeled cut with its source member role ID (for per-member wall thresholds).
+pub type MemberCutReading<'a> = (&'a str, Option<&'a str>, Option<f64>, Option<f64>);
+
+pub fn report_with_members(
+    spec: &FrameSpec,
+    resources: &Resources,
+    cuts: &[MemberCutReading],
+) -> Value {
     let joints: Vec<Value> = joining::resolve(spec, resources)
         .into_iter()
         .map(|row| {
@@ -34,19 +40,42 @@ pub fn report(spec: &FrameSpec, resources: &Resources, cuts: &[CutReading]) -> V
                 (Some(a), Some(b)) => Some(a.min(b)),
                 _ => a.or(b),
             };
-            let (angle, wall) = (cuts.iter().filter(|c| c.0 == row.id))
-                .fold((None, None), |(a, w), c| (least(a, c.1), least(w, c.2)));
+            let affected = !spec.member_materials.is_empty()
+                && row
+                    .members
+                    .iter()
+                    .any(|m| spec.member_materials.contains_key(m.as_str()));
+            let row_cuts: Vec<&MemberCutReading> =
+                cuts.iter().filter(|c| c.0 == row.id).collect();
+            let (angle, wall) = row_cuts
+                .iter()
+                .fold((None, None), |(a, w), c| (least(a, c.2), least(w, c.3)));
             let tig = row.method == Some(Method::Tig);
             let heat = tig || row.method == Some(Method::FilletBrazed);
             let has = |m| row.materials.contains(&m);
-            let min_wall = MIN_WALL_MM
-                .iter()
-                .rev()
-                .find(|m| has(m.0))
-                .map_or(MIN_WALL_MM[0].1, |m| m.1);
             // A stay enters its dropout along the dropout's own axis: no crotch to reach.
             let narrow = !row.id.ends_with("_dropout") && angle.is_some_and(|a| a < TORCH_MIN_DEG);
-            let thin = wall.is_some_and(|w| w < min_wall - 1e-9);
+            let thin = if affected {
+                row_cuts.iter().any(|c| {
+                    let Some(w) = c.3 else { return false };
+                    let mat = c
+                        .1
+                        .and_then(|src| joining::effective_member_material(spec, src, resources));
+                    let Some(threshold) = mat.and_then(|m| {
+                        MIN_WALL_MM.iter().find(|entry| entry.0 == m).map(|entry| entry.1)
+                    }) else {
+                        return false;
+                    };
+                    w < threshold - 1e-9
+                })
+            } else {
+                let min_wall = MIN_WALL_MM
+                    .iter()
+                    .rev()
+                    .find(|m| has(m.0))
+                    .map_or(MIN_WALL_MM[0].1, |m| m.1);
+                wall.is_some_and(|w| w < min_wall - 1e-9)
+            };
             let notes: Vec<Value> = [
                 (tig && has("aluminium"), "heat_treatment", None),
                 (tig && has("titanium"), "back_purge", None),
@@ -61,10 +90,39 @@ pub fn report(spec: &FrameSpec, resources: &Resources, cuts: &[CutReading]) -> V
             out["angle_deg"] = json!(angle);
             out["wall_mm"] = json!(wall);
             out["notes"] = json!(notes);
+            if affected {
+                let conflicts: Vec<Value> = row
+                    .members
+                    .iter()
+                    .filter_map(|m| {
+                        let info = crate::member_mass::member_material_info(spec, m, resources);
+                        info.conflict.then(|| {
+                            json!({
+                                "member": m,
+                                "chosen": info.chosen.map(crate::member_mass::material_name),
+                                "stock_alloy": info.stock_alloy.map(crate::member_mass::material_name),
+                                "stock_code": info.stock_code,
+                                "stock_source": info.stock_source,
+                            })
+                        })
+                    })
+                    .collect();
+                if !conflicts.is_empty() {
+                    out["material_conflicts"] = json!(conflicts);
+                }
+            }
             out
         })
         .collect();
     json!({"joints": joints, "basis": BASIS})
+}
+
+/// The joint sheet: each joining row (`resolve`) with the smallest angle and
+/// wall of its `cuts` and its notes.
+#[cfg(test)]
+pub fn report(spec: &FrameSpec, resources: &Resources, cuts: &[CutReading]) -> Value {
+    let wrapped: Vec<MemberCutReading> = cuts.iter().map(|c| (c.0, None, c.1, c.2)).collect();
+    report_with_members(spec, resources, &wrapped)
 }
 
 #[cfg(test)]
@@ -210,6 +268,73 @@ mod tests {
         assert_eq!(
             codes(&report(&lugged, &r, &cuts(20., 0.4)), "top_head"),
             Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn affected_joint_uses_source_member_wall_threshold_and_reports_conflict() {
+        let r = resources();
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let mut doc = crate::documents::load_document(&raw).unwrap();
+        doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+        // Steel top_tube (0.8 >= 0.6 OK) meets aluminium head_tube (0.8 < 1.0 thin!).
+        doc["geometry"]["member_materials"] = json!({
+            "head_tube": "aluminium",
+            "chain_left": "carbon"
+        });
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425",
+            "source": "columbus-2023-bent-stays p. 28",
+            "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        let s = crate::models::frame_spec(&doc["geometry"]).unwrap();
+        // Steel cut at 0.8 mm is OK; aluminium cut at 0.8 mm is thin_wall; carbon cut at 0.5 mm is not checked against steel.
+        let sheet = report_with_members(
+            &s,
+            &r,
+            &[
+                ("top_head", Some("top_tube"), Some(70.), Some(0.8)),
+                ("top_head", Some("head_tube"), Some(70.), Some(0.8)),
+                ("chain_left_bb", Some("chain_left"), Some(70.), Some(0.5)),
+            ],
+        );
+        let th_notes = sheet["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["id"] == "top_head")
+            .unwrap()["notes"]
+            .as_array()
+            .unwrap();
+        assert!(
+            th_notes.iter().any(|n| n["code"] == "thin_wall"),
+            "aluminium 0.8 mm must flag thin_wall: {th_notes:?}"
+        );
+        let cl_row = sheet["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["id"] == "chain_left_bb")
+            .unwrap();
+        assert!(
+            !cl_row["notes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|n| n["code"] == "thin_wall"),
+            "carbon cut must not be checked against steel's 0.6 mm threshold: {cl_row}"
+        );
+        assert!(
+            cl_row["material_conflicts"]
+                .as_array()
+                .is_some_and(|c| c.iter().any(|x| x["stock_code"] == "ZON114V10425"
+                    && x["chosen"] == "carbon"
+                    && x["stock_alloy"] == "steel")),
+            "joint sheet must carry conflict with both alloys and unchanged SKU: {cl_row}"
         );
     }
 }

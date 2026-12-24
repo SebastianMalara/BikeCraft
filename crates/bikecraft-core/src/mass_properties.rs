@@ -418,6 +418,8 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
     let fields = geometry.as_object_mut().unwrap();
     fields.remove("name");
+    // Per-member material estimates never affect recorded weights or balance.
+    fields.remove("member_materials");
     // Pinned copies and the revision a slot was set from are provenance. A
     // pinned tube compares by its physical values: its key's digest also
     // covers sources, and correcting a source title changes no mass.

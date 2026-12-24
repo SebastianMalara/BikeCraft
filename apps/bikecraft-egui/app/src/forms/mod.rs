@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::app::BikeCraftApp;
 use crate::engine::{self, Engine};
@@ -47,6 +47,8 @@ pub use lazy_compare as confronta;
 pub(crate) mod compare_door;
 pub mod esporta;
 pub mod genera;
+mod lazy_member_mass;
+pub(crate) mod member_mass_door;
 pub mod modello;
 pub mod officina;
 pub mod quote;
@@ -654,7 +656,11 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                         if !inside {
                             let u = unit_text(units, *unit);
                             let read = |v| {
-                                if f.key == "slider_position_mm" { lang.number(units.show(v), 6) } else { format(lang, units, *unit, v) }
+                                if f.key == "slider_position_mm" {
+                                    lang.number(units.show(v), 6)
+                                } else {
+                                    format(lang, units, *unit, v)
+                                }
                             };
                             let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };

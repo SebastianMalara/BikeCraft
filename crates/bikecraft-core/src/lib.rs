@@ -49,6 +49,7 @@ mod lean;
 mod longtail;
 mod longtail_project;
 mod mass_properties;
+pub mod member_mass;
 mod miter_cnc;
 mod miter_exports;
 #[cfg(feature = "shop-sheet-data")]
@@ -765,7 +766,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             }
             models::check_member_materials(p, &updated)?;
             special_frames::resolve(&updated, resources)?;
-            return Ok(json!({"document":updated}));
+            let mut out = json!({"document": updated});
+            if p.get("member_materials").is_some_and(|v| !v.is_null()) {
+                let diags = joining::newly_exposed(&p["document"], &out["document"], resources);
+                if !diags.is_empty() {
+                    out["joining_diagnostics"] = json!(diags);
+                }
+            }
+            return Ok(out);
         }
         if no_edits {
             special_frames::resolve(&p["document"], resources)?;
@@ -1151,6 +1159,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 } else {
                     None
                 };
+                // Canonical eight-member mass report: native only in `dispatch` so the
+                // WASM startup module and Disegno tree cannot reach it (§10 text 5).
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    let frame_value = match &solved {
+                        Some(s) => s["geometry"].clone(),
+                        None => geometry::solve(&spec, resources)?,
+                    };
+                    report["member_masses"] =
+                        member_mass::report(&spec, &frame_value, None, resources);
+                }
                 let rows = solved
                     .as_ref()
                     .map(bb_shell::drill_rows)
@@ -1569,9 +1588,16 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     ));
                 }
             }
-            Ok(
-                json!({"document": assembly::apply_geometry(object_member(p,"document")?, p, resources)?}),
-            )
+            let original = object_member(p, "document")?;
+            let updated = assembly::apply_geometry(original, p, resources)?;
+            let mut out = json!({"document": updated});
+            if p.get("member_materials").is_some_and(|v| !v.is_null()) {
+                let diags = joining::newly_exposed(original, &out["document"], resources);
+                if !diags.is_empty() {
+                    out["joining_diagnostics"] = json!(diags);
+                }
+            }
+            Ok(out)
         }
         "project.frame_bag_template" => {
             cargo::frame_bag_template(object_member(p, "document")?, resources)

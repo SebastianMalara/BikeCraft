@@ -109,13 +109,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # helpers in primary, along with everything they call, until every remaining
   # call comes from a guarded door or another moved function.
   awk '
-    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); selected[q[2]]=1 }
-    /" -> "/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive|lazy_parts_shapes)/) { from[++n]=q[2]; to[n]=q[4] } }
+    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive|lazy_parts_shapes|lazy_member_mass)/ { split($0, q, "\""); selected[q[2]]=1 }
+    /" -> "/ && /(lazy_compare|lazy_drive|lazy_parts_shapes|lazy_member_mass)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive|lazy_parts_shapes|lazy_member_mass)/) { from[++n]=q[2]; to[n]=q[4] } }
     END {
       do {
         changed=0
         for (i=1; i<=n; i++)
-          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::)/) {
+          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::|forms::member_mass_door::)/) {
             delete selected[to[i]]; changed=1
           }
       } while (changed)
@@ -124,6 +124,10 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   ' "$graph" >> "$out/parts.txt"
   if ! grep -q lazy_compare "$out/parts.txt" || ! grep -q 'lazy_drive::window' "$out/parts.txt"; then
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
+    exit 1
+  fi
+  if ! grep -q 'lazy_member_mass::report' "$out/parts.txt"; then
+    echo "build-web.sh: guarded member_mass report is missing from the deferred module" >&2
     exit 1
   fi
   for entry in build action control legend; do

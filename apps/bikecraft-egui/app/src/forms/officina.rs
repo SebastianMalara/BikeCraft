@@ -518,6 +518,42 @@ fn workshop(ctx: &Ctx) -> Form {
             for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
                 form.info(&format!("member.{i}"), &label, value);
             }
+            let role = bikecraft_core::member_mass::member_role_id(id);
+            if bikecraft_core::member_mass::REPORT_ORDER.contains(&role) {
+                match crate::forms::member_mass_door::report(ctx.app) {
+                    Some(Ok(rep)) => {
+                        if let Some(mrow) = crate::forms::member_mass_door::find_row(&rep, role) {
+                            let val = match mrow["mass_g"].as_f64() {
+                                Some(g) => format!(
+                                    "{} · {}",
+                                    lang.f("section.mass", &[("mass", &format!("{g:.1}"))]),
+                                    mrow["basis"].as_str().unwrap_or_default()
+                                ),
+                                None => format!(
+                                    "{} · {}",
+                                    lang.t("section.materialUnknown"),
+                                    mrow["unavailable_reason"].as_str().unwrap_or_default()
+                                ),
+                            };
+                            form.info("member.mass", &ctx.t("strip.loads"), val);
+                            if let Some(note) = crate::forms::member_mass_door::conflict_summary(&mrow["conflict"]) {
+                                form.notes.push(format!("⚠ {note}"));
+                            }
+                        }
+                    }
+                    Some(Err(err)) => form.notes.push(err),
+                    None => {
+                        let status = crate::forms::member_mass_door::status();
+                        crate::forms::componenti::deferred::waiting_form(
+                            &mut form,
+                            status,
+                            ctx.t("parts.loading"),
+                            ctx.t("parts.failed"),
+                            ctx.t("parts.retry"),
+                        );
+                    }
+                }
+            }
         }
         form.push(button("download", ctx.t("shop.downloadCutlist")));
         // #241: a label per cut tube end, printed at 1:1 on a label sheet.
@@ -851,6 +887,12 @@ fn joint_findings(lang: Lang, report: &Value) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
         out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
+        for conflict in array(&j["material_conflicts"]) {
+            if let Some(note) = crate::forms::member_mass_door::conflict_summary(conflict) {
+                let member = conflict["member"].as_str().unwrap_or_default();
+                out.push((true, format!("{member}: {note}")));
+            }
+        }
         let joint = joint_name(lang, j["id"].as_str().unwrap_or_default());
         for n in array(&j["notes"]) {
             let key = format!("joints.note.{}", n["code"].as_str().unwrap_or_default());
@@ -1004,6 +1046,10 @@ fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     clear_error(app);
     if workshop_view(app) == "inventory" && key != "inventory.export" {
         return inventory::action(app, key);
+    }
+    if key == "parts.retry" {
+        crate::forms::member_mass_door::retry();
+        return Ok(None);
     }
     let lang = app.lang();
     match key {
