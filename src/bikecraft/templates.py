@@ -67,7 +67,8 @@ def apply(document, raw):
         if candidate.keys() - IDENTITY != data['geometry'].keys():
             raise ValueError('Expected a complete geometry template')
         constraints = frame['constraints']
-        if ((constraints['frame_locked'] and previous != candidate)
+        if ((constraints['frame_locked']
+                and {**previous, 'member_materials': None} != {**candidate, 'member_materials': None})
                 or any(previous[key] != candidate[key] for key in constraints['locked_fields'])):
             raise ValueError('Geometry template changes locked dimensions')
     elif kind == 'components':

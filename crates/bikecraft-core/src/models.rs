@@ -152,71 +152,45 @@ pub const MEMBER_MATERIAL_KEYS: &[&str] = &[
     "steering_column",
 ];
 
-/// Filter `member_materials` to only the selections whose member exists in
-/// the target document. Called from every route that can remove or replace a
-/// member: family changes, rear-triangle edits, special-frame apply, presets.
-/// A removed bridge or stay loses its selection; a new or re-added one starts
-/// unset. `steering_column` survives only on a Long John frame (material or
-/// legacy) with a resolved steering member; a `wheel_deck` extra named
-/// `steering-column` is outside this feature.
-/// Sets or removes `member_materials` on the target document in place.
+/// Copy the source's `member_materials` to the target, keeping only the members
+/// the target frame has. Every route that can remove or replace a member calls
+/// it. The head tube always exists. A frame without a `rear_triangle` block
+/// still has its four stays; a block has the stays and bridges it names, so a
+/// removed bridge loses its selection. `steering_column` exists on a Long John
+/// only, material or legacy (a `wheel_deck` extra named `steering-column` is
+/// outside this feature).
 pub fn retain_member_materials(source_geometry: &Value, target_document: &mut Value) {
-    let Some(source_map) = source_geometry
-        .get("member_materials")
-        .and_then(Value::as_object)
-    else {
+    let Some(mut map) = source_geometry["member_materials"].as_object().cloned() else {
         return;
     };
-    if source_map.is_empty() {
-        return;
-    }
-    let target_geometry = &target_document["geometry"];
-    let target_family = if target_geometry["front_cargo"].is_object() {
-        target_geometry["front_cargo"]["family"]
-            .as_str()
-            .unwrap_or("")
-    } else if target_document["special_frame"].is_object() {
-        target_document["special_frame"]["family"]
-            .as_str()
-            .unwrap_or("")
-    } else {
-        ""
+    let geometry = &target_document["geometry"];
+    let has_steering = match geometry["front_cargo"]["family"].as_str() {
+        Some(family) => {
+            family == "long_john"
+                && geometry["topology"]["extra_tubes"]
+                    .as_array()
+                    .is_some_and(|t| t.iter().any(|t| t["id"] == "steering-column"))
+        }
+        None => target_document["special_frame"]["family"] == "long_john",
     };
-    let has_steering = target_family == "long_john" && {
-        let material = target_geometry["topology"]["extra_tubes"]
-            .as_array()
-            .is_some_and(|t| {
-                t.iter()
-                    .any(|t| t["id"].as_str() == Some("steering-column"))
-            });
-        let legacy = target_document["special_frame"].is_object()
-            && target_document["special_frame"]["family"].as_str() == Some("long_john");
-        material || legacy
-    };
-    let rear = target_geometry.get("rear_triangle");
-    let mut filtered = serde_json::Map::new();
-    for (key, value) in source_map {
-        let keep = match key.as_str() {
+    let rear = &geometry["rear_triangle"];
+    for &key in MEMBER_MATERIAL_KEYS {
+        let present = match key {
             "head_tube" => true,
             "steering_column" => has_steering,
-            "chain_left" | "chain_drive" | "seat_left" | "seat_drive" => {
-                rear.and_then(|r| r["stays"].get(key.as_str())).is_some()
-            }
-            "chain_bridge" | "seat_bridge" => {
-                rear.and_then(|r| r["bridges"].get(key.as_str())).is_some()
-            }
-            _ => false,
+            "chain_bridge" | "seat_bridge" => !rear["bridges"][key].is_null(),
+            _ => rear.is_null() || !rear["stays"][key].is_null(),
         };
-        if keep {
-            filtered.insert(key.clone(), value.clone());
+        if !present {
+            map.remove(key);
         }
     }
-    if filtered.is_empty() {
-        if let Some(g) = target_document["geometry"].as_object_mut() {
-            g.remove("member_materials");
+    if let Some(geometry) = target_document["geometry"].as_object_mut() {
+        if map.is_empty() {
+            geometry.remove("member_materials");
+        } else {
+            geometry.insert("member_materials".into(), map.into());
         }
-    } else {
-        target_document["geometry"]["member_materials"] = Value::Object(filtered);
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -161,7 +161,17 @@ pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         json!({"family":family,"variant":variant,"configuration":study["configuration"],"geometry":study,"base_geometry":geometry::solve(&spec,resources)?}),
     )
 }
+/// Every replacement keeps the materials of the members the new frame has.
 pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut result = replace(payload, resources)?;
+    if let Some(document) = result.get_mut("document") {
+        // `replace` has loaded and validated the source, if there is one.
+        models::retain_member_materials(&payload["document"]["geometry"], document);
+    }
+    Ok(result)
+}
+
+fn replace(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     let family = crate::member(payload, "family")?
         .as_str()
         .ok_or_else(|| error("Special frame family must be text"))?;
@@ -179,19 +189,6 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
             .ok_or_else(|| error("Special frame variant must be text"))?,
     };
     let (f, v) = definition(family, variant)?;
-    // Save the source geometry for member-material retention on every return path.
-    let source_geometry = payload
-        .get("document")
-        .and_then(|d| documents::load_document(d).ok())
-        .map(|d| d["geometry"].clone());
-    let apply_retention = |mut result: Value| -> Value {
-        if let Some(sg) = &source_geometry {
-            if let Some(doc) = result.get_mut("document") {
-                models::retain_member_materials(sg, doc);
-            }
-        }
-        result
-    };
     if let Some(source) = payload.get("document") {
         if source.get("assembly_version").is_some() {
             return Err(error(
@@ -234,9 +231,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
             })
         })
     {
-        return Ok(apply_retention(crate::tandem_project::apply(
-            payload, &f, variant, resources,
-        )?));
+        return crate::tandem_project::apply(payload, &f, variant, resources);
     }
     if crate::front_cargo::is_family(family)
         && !(family == "long_john" && payload["configuration"].get("front_offset_x_mm").is_some())
@@ -249,9 +244,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
                 "Front cargo presets accept cargo dimensions in configuration",
             ));
         }
-        return Ok(apply_retention(crate::front_cargo::apply(
-            payload, &f, variant, resources,
-        )?));
+        return crate::front_cargo::apply(payload, &f, variant, resources);
     }
     if family == "longtail" {
         let mut p = json!({"topology":v.get("ordinary_topology").unwrap_or(&v["topology"])});
@@ -270,7 +263,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         }
         result["family"] = json!(family);
         result["variant"] = json!(variant);
-        return Ok(apply_retention(result));
+        return Ok(result);
     }
     let mut doc = projects::new_family_base(f["base_preset"].as_str().unwrap(), name, resources)?;
     let mut changes = payload.get("geometry").cloned().unwrap_or(json!({}));
@@ -291,7 +284,5 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     doc["special_frame"] =
         json!({"family":family,"variant":variant,"configuration":study["configuration"]});
     let result = resolve(&doc, resources)?;
-    Ok(apply_retention(
-        json!({"document":doc,"family":family,"variant":variant,"special_frame":result}),
-    ))
+    Ok(json!({"document":doc,"family":family,"variant":variant,"special_frame":result}))
 }

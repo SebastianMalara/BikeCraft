@@ -541,21 +541,15 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
             .collect()
     };
     let geometry_changes = changes("geometry", FIELDS);
-    let material_changes: Vec<Value> = {
-        let before_map = a["geometry"]
-            .get("member_materials")
-            .cloned()
-            .unwrap_or(json!({}));
-        let after_map = b["geometry"]
-            .get("member_materials")
-            .cloned()
-            .unwrap_or(json!({}));
-        if before_map == after_map {
-            Vec::new()
-        } else {
-            vec![json!({"field":"member_materials","before":before_map,"after":after_map})]
+    // An absent map compares as an empty one.
+    let mut material_changes = changes("geometry", &["member_materials"]);
+    for change in &mut material_changes {
+        for side in ["before", "after"] {
+            if change[side].is_null() {
+                change[side] = json!({});
+            }
         }
-    };
+    }
     let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"material_changes":material_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
     if a["drawing_annotations"] != b["drawing_annotations"] {
         report["drawing_annotations_changed"] = true.into();
@@ -610,6 +604,11 @@ mod tests {
         assert_eq!(report["geometry_changes"].as_array().unwrap().len(), 0);
         assert_eq!(report["material_changes"].as_array().unwrap().len(), 1);
         assert_eq!(report["material_changes"][0]["field"], "member_materials");
+        // Nothing changed: the list is there and empty.
+        assert_eq!(
+            compare(&after, &after).unwrap()["material_changes"],
+            json!([])
+        );
         // A geometry change still triggers a rebuild.
         let mut after2 = before.clone();
         after2["geometry"]["reach"] = json!(390.0);

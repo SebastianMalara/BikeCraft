@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Tube materials for the head tube and the stays: a project can now save a per-member material choice (steel, aluminium, titanium or carbon) for the head tube, each chainstay and seat stay, the chainstay and seat-stay bridges, and the Long John steering column. The choices travel with the frame through family changes and survive Undo. Older versions refuse the new `member_materials` key; update before opening a project that uses it.
+- Tube materials for the head tube and the stays: a project can now save a per-member material choice (steel, aluminium, titanium or carbon) for the head tube, each chainstay and seat stay, the chainstay and seat-stay bridges, and the Long John steering column. The choices travel with the frame through family changes and survive Undo; a member that is removed (a bridge, the steering column) loses its choice, and a geometry template brings its own. Older versions refuse the new `member_materials` key; update before opening a project that uses it.
 
 ## 0.3.0
 

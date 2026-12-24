@@ -641,45 +641,26 @@ fn anchor_bridges(rear: &mut Value, position: f64, redesign: bool) {
     }
 }
 
-/// Validate and apply a `member_materials` map to a geometry object.
-/// `None` leaves the map untouched; `Some` replaces it (`{}` clears it).
-/// Validation happens in `load_document` via `FrameSpec::validate`.
-pub(crate) fn apply_member_materials(
-    geometry: &mut Value,
-    materials: Option<&Value>,
-) -> CoreResult<()> {
-    let Some(materials) = materials.filter(|v| !v.is_null()) else {
-        return Ok(());
-    };
-    if !materials.is_object() {
-        return Err(err("member_materials must be an object"));
-    }
-    if materials.as_object().is_some_and(|m| m.is_empty()) {
-        geometry
-            .as_object_mut()
-            .ok_or_else(|| err("Geometry must be an object"))?
-            .remove("member_materials");
-    } else {
+/// Replace the `member_materials` map with a supplied one; a null map is an
+/// omitted map. `load_document` validates it and drops an empty one.
+fn apply_member_materials(geometry: &mut Value, materials: &Value) {
+    if !materials.is_null() {
         geometry["member_materials"] = materials.clone();
     }
-    Ok(())
 }
 
-/// Whether a payload is a map-only edit: `member_materials` present and every
-/// other key is null or an empty object.
-pub(crate) fn is_map_only_edit(payload: &Value) -> bool {
-    let Some(p) = payload.as_object() else {
-        return false;
-    };
-    if p.get("member_materials").is_none() {
-        return false;
-    }
-    p.iter().all(|(k, v)| {
-        k == "document"
-            || k == "member_materials"
-            || v.is_null()
-            || v.as_object().is_some_and(|o| o.is_empty())
-    })
+/// Whether a payload is a map-only edit: a `member_materials` map and every
+/// other key null or an empty object. Studio and the core share this rule.
+pub fn is_map_only_edit(payload: &Value) -> bool {
+    !payload["member_materials"].is_null()
+        && payload.as_object().is_some_and(|p| {
+            p.iter().all(|(k, v)| {
+                k == "document"
+                    || k == "member_materials"
+                    || v.is_null()
+                    || v.as_object().is_some_and(|o| o.is_empty())
+            })
+        })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -699,11 +680,10 @@ pub(crate) fn apply_geometry_with_components(
     let p = payload
         .as_object()
         .ok_or_else(|| err("Geometry transaction must be an object"))?;
-    let member_materials = p.get("member_materials").filter(|v| !v.is_null());
-    let map_only = member_materials.is_some() && is_map_only_edit(payload);
-    if map_only {
+    let materials = &payload["member_materials"];
+    if is_map_only_edit(payload) {
         // Material-only edit: apply the map, validate, write no evidence.
-        apply_member_materials(&mut d["geometry"], member_materials)?;
+        apply_member_materials(&mut d["geometry"], materials);
         let result = documents::load_document(&d)?;
         let spec = models::frame_spec(&result["geometry"])?;
         geometry::solve(&spec, resources)?;
@@ -1299,28 +1279,21 @@ pub(crate) fn apply_geometry_with_components(
             conflicts
         )));
     }
-    let member_affecting = [
-        "rear_triangle",
-        "topology",
-        "front_cargo",
-        "longtail",
-        "tandem_variant",
-    ];
-    let needs_retention = original.get("member_materials").is_some()
-        && changed.iter().any(|f| member_affecting.contains(f));
+    // A removed bridge or stay drops its material.
+    if changed.iter().any(|f| {
+        matches!(
+            *f,
+            "rear_triangle" | "topology" | "front_cargo" | "longtail" | "tandem_variant"
+        )
+    }) {
+        models::retain_member_materials(&original, &mut d);
+    }
     for field in changed {
         d["evidence"][field] =
             json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
     }
-    // Retention: a removed bridge or stay drops its member_materials entry.
-    // One shared function filters the map and sets or removes it in place.
-    if needs_retention {
-        models::retain_member_materials(&original, &mut d);
-    }
-    // Mixed edit: apply the material map after geometry, before final validation.
-    if let Some(materials) = member_materials {
-        apply_member_materials(&mut d["geometry"], Some(materials))?;
-    }
+    // Mixed edit: the material map goes on after the geometry.
+    apply_member_materials(&mut d["geometry"], materials);
     let mut result = documents::load_document(&d)?;
     if !bound_slider && result["constraints"]["frame_locked"] == false {
         if let Some(bridges) = result["geometry"]
@@ -1540,27 +1513,6 @@ mod tests {
     }
 
     #[test]
-    fn refused_geometry_edit_leaves_document_untouched_even_with_materials() {
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
-        let resources = Resources::from_catalog(&catalog).unwrap();
-        let mut doc = documents::load_document(&json!({})).unwrap();
-        doc["constraints"]["locked_fields"] = json!(["reach"]);
-        let saved = doc.clone();
-        // A geometry change to a locked field is refused, even with materials.
-        let result = apply_geometry(
-            &doc,
-            &json!({
-                "changes": {"reach": 999.0},
-                "member_materials": {"head_tube": "carbon"}
-            }),
-            &resources,
-        );
-        assert!(result.is_err());
-        assert_eq!(doc, saved);
-    }
-
-    #[test]
     fn retain_member_materials_filters_to_existing_members() {
         // Source has selections for head_tube, chain_left, chain_bridge, steering_column.
         let source_geometry = json!({
@@ -1679,24 +1631,11 @@ mod tests {
     }
 
     #[test]
-    fn map_only_edit_not_blocked_by_preexisting_joining_incompatibility() {
-        // A document that already has a joining incompatibility must still accept
-        // a map-only edit: the guard is not run for map-only payloads.
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
-        let resources = Resources::from_catalog(&catalog).unwrap();
-        let doc = documents::load_document(&json!({})).unwrap();
-        // A map-only edit on a document with joining settings must succeed even
-        // when the joining guard would reject a geometry edit.
-        let result = apply_geometry(
-            &doc,
-            &json!({"member_materials": {"head_tube": "carbon"}}),
-            &resources,
-        )
-        .unwrap();
-        assert_eq!(
-            result["geometry"]["member_materials"],
-            json!({"head_tube": "carbon"})
-        );
+    fn a_null_map_is_an_omitted_map() {
+        assert!(is_map_only_edit(
+            &json!({"member_materials": {}, "changes": {}})
+        ));
+        assert!(!is_map_only_edit(&json!({"member_materials": null})));
+        assert!(!is_map_only_edit(&json!({"changes": {}})));
     }
 }

@@ -464,23 +464,25 @@ impl Engine {
             }
         }
         let mut payload = json!({"changes": edits});
-        let has_member_materials = extra.contains_key("member_materials");
-        let map_only = has_member_materials
-            && edits.is_empty()
-            && !extra.contains_key("ground_targets");
-        if !map_only && scene["constraints"]["frame_locked"] != true {
-            payload["mode"] = scene["constraints"]["mode"].clone();
-            payload["values"] = values;
-        }
         if let Some(Value::Object(more)) = extra.remove("ground_targets") {
             targets.extend(more);
         }
-        let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
-        if !map_only && (!targets.is_empty() || locked) {
-            payload["ground_targets"] = Value::Object(targets);
-        }
         for (k, v) in extra {
             payload[k] = v;
+        }
+        // A material-only edit sends no geometry control; the core decides which it is.
+        if !(targets.is_empty() && bikecraft_core::projects::is_map_only_edit(&payload)) {
+            if scene["constraints"]["frame_locked"] != true {
+                for (key, value) in [("mode", scene["constraints"]["mode"].clone()), ("values", values)] {
+                    if payload.get(key).is_none() {
+                        payload[key] = value;
+                    }
+                }
+            }
+            let locked = scene["constraints"]["locked_fields"].as_array().is_some_and(|l| !l.is_empty());
+            if !targets.is_empty() || locked {
+                payload["ground_targets"] = Value::Object(targets);
+            }
         }
         let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| e.message.clone())?;
         self.settle(&next)
