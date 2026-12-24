@@ -205,7 +205,7 @@ fn menu_keys(ui: &Ui, trigger: Id) {
     use egui::{Key, Modifiers};
     // The rows as the last pass drew them.
     let rows: Vec<(Id, Rect)> = ui.ctx().viewport(|v| {
-        let rows = v.prev_pass.widgets.get_layer(ui.layer_id()).filter(|w| w.enabled && w.sense.is_focusable());
+        let rows = v.prev_pass.widgets.get_layer(ui.layer_id()).filter(|w| w.enabled && w.sense.is_focusable() && w.id != trigger);
         rows.map(|w| (w.id, w.rect)).collect()
     });
     let Some(focused) = ui.memory(|m| m.focused()) else { return };
@@ -310,13 +310,146 @@ pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
     });
 }
 
-/// Call it first in a drop-down list with names up to `width` wide: they wrap in a narrower window.
+/// What an open drop-down list remembers, under the id of its popup.
+#[derive(Clone, Default)]
+struct List {
+    /// The frame it opened in: the key that opened it must not pick a row too.
+    opened: u64,
+    /// The chosen row, or the first one, has taken the focus.
+    entered: bool,
+    /// A pointer picked a row, and the focus goes back once egui is done with the release.
+    leaving: bool,
+    filter: String,
+}
+
+/// Show `combo` and, while it is open, the rows that `rows` draws in its list ([`list_row`]).
+///
+/// The list stays inside the window: names that are too wide wrap, and its scroll bar shows
+/// that it goes on. The focus starts on the chosen row; the arrows, Home, End and the page keys
+/// walk the rows; Enter and Space pick one, the chosen one too. Picking a row and Escape close
+/// only the list and give the focus back to the control. With `filter`, the hint of its box, the
+/// typed text narrows the rows down: `rows` gets it in lower case.
 #[inline(never)]
-pub fn fit_list(ui: &mut Ui, width: f32) {
-    let room = ui.ctx().content_rect().width() - 32.0;
-    if room < width {
-        ui.set_max_width(room);
-        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+pub fn drop_down(
+    ui: &mut Ui,
+    combo: egui::ComboBox<'_>,
+    filter: Option<&str>,
+    rows: &mut dyn FnMut(&mut Ui, &str),
+) -> egui::InnerResponse<Option<()>> {
+    use egui::Key;
+    let frame = ui.ctx().cumulative_frame_nr();
+    let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
+    let out = combo
+        .height(f32::INFINITY)
+        .popup_style(egui::style::StyleModifier::new(|style| {
+            style.spacing.scroll = egui::style::ScrollStyle {
+                bar_width: 6.0,
+                floating_allocated_width: 8.0,
+                foreground_color: true,
+                dormant_handle_opacity: 0.72,
+                fade: egui::style::ScrollFadeStyle { strength: 1.0, size: 20.0 },
+                ..egui::style::ScrollStyle::thin()
+            };
+        }))
+        .show_ui(ui, |ui| {
+            let popup = ui.layer_id().id;
+            let mut list = ui.data(|d| d.get_temp::<List>(popup)).unwrap_or(List { opened: frame, ..List::default() });
+            // The first, invisible pass finds the width: the longest name's, or the window's.
+            let measuring = ui.is_sizing_pass();
+            if measuring {
+                ui.set_max_width(ui.ctx().content_rect().width() - 40.0);
+            }
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            let edit = popup.with("filter");
+            let mut into_rows = false;
+            if let Some(hint) = filter {
+                // Typing narrows the list down wherever its focus is; a space picks the row.
+                let typed = |e: &egui::Event| matches!(e, egui::Event::Text(t) if !t.trim().is_empty());
+                if !ui.memory(|m| m.has_focus(edit)) && ui.input(|i| i.events.iter().any(typed)) {
+                    ui.memory_mut(|m| m.request_focus(edit));
+                }
+                // It takes the width that the names give the list.
+                let width = if measuring { 0.0 } else { f32::INFINITY };
+                let field = egui::TextEdit::singleline(&mut list.filter).id(edit).hint_text(hint).desired_width(width);
+                into_rows = ui.add(field).accessible_name(hint).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                ui.add_space(2.0);
+            }
+            let area = egui::ScrollArea::vertical().max_height(height - if filter.is_some() { 32.0 } else { 0.0 });
+            scroll_body(ui, area, &mut |ui| {
+                // Home and End move the cursor while the filter is being typed.
+                if !(ui.memory(|m| m.has_focus(edit)) && ui.input(|i| i.key_pressed(Key::Home) || i.key_pressed(Key::End))) {
+                    menu_keys(ui, edit);
+                }
+                rows(ui, &list.filter.to_lowercase());
+                if measuring {
+                    // Leave room for the scroll bar.
+                    ui.set_min_width(ui.min_rect().width() + if ui.min_rect().height() > height - 32.0 { 9.0 } else { 1.0 });
+                } else if into_rows || !list.entered {
+                    let chosen =
+                        ui.data_mut(|d| d.remove_temp::<Option<Id>>(Id::NULL.with("list-chosen"))).flatten().filter(|_| !into_rows);
+                    let row = ui.ctx().viewport(|v| {
+                        let mut rows = v.this_pass.widgets.get_layer(ui.layer_id());
+                        let first = |w: &&egui::WidgetRect| w.enabled && w.id != edit && w.sense.is_focusable() && w.sense.senses_click();
+                        rows.find(|w| chosen.map_or(first(w), |id| w.id == id)).map(|w| (w.id, w.rect))
+                    });
+                    if let Some((id, rect)) = row {
+                        ui.memory_mut(|m| m.request_focus(id));
+                        reveal(ui, rect);
+                        list.entered = true;
+                        ui.ctx().request_discard("Show the chosen option");
+                    }
+                }
+            });
+            ui.data_mut(|d| d.insert_temp(popup, list));
+        });
+    let popup = out.response.id.with("popup");
+    let open = egui::Popup::is_id_open(ui.ctx(), popup);
+    // The window has changed (a phone turned): measure the list again, egui keeps its old width.
+    let (seen, window) = (popup.with("window"), ui.ctx().content_rect());
+    if ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or(seen, window), window)) != window && open {
+        if let Some(mut state) = egui::AreaState::load(ui.ctx(), popup) {
+            state.size = None;
+            ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
+        }
+    }
+    // The list has closed: the focus goes back to its control, unless a click elsewhere took it.
+    if !open {
+        if let Some(mut list) = ui.data(|d| d.get_temp::<List>(popup)) {
+            let place = ui.memory(|m| m.area_rect(popup)).unwrap_or(Rect::NOTHING);
+            let (busy, inside) = ui.input(|i| {
+                let released = i.pointer.any_released();
+                (released || i.pointer.any_down(), released && i.pointer.interact_pos().is_some_and(|at| place.contains(at)))
+            });
+            list.leaving |= inside;
+            if busy && list.leaving {
+                ui.data_mut(|d| d.insert_temp(popup, list));
+                ui.ctx().request_repaint();
+            } else {
+                if !busy {
+                    out.response.request_focus();
+                }
+                ui.data_mut(|d| d.remove_temp::<List>(popup));
+            }
+        }
+    }
+    out
+}
+
+/// Say that a row of a [`drop_down`] is an option, and which one is chosen. Picking it with
+/// the pointer, a key or a screen reader closes the list.
+pub fn list_row(row: &Response, chosen: bool) {
+    row.ctx.accesskit_node_builder(row.id, |n| {
+        n.set_role(egui::accesskit::Role::ListBoxOption);
+        n.set_selected(chosen);
+        n.clear_toggled();
+    });
+    if chosen {
+        row.ctx.data_mut(|d| d.insert_temp(Id::NULL.with("list-chosen"), Some(row.id)));
+    }
+    let popup = row.layer_id.id;
+    let opened = |d: &egui::util::IdTypeMap| d.get_temp::<List>(popup).map(|l| l.opened);
+    if row.clicked() && row.ctx.data(opened).is_some_and(|at| at < row.ctx.cumulative_frame_nr()) {
+        egui::Popup::close_id(&row.ctx, popup);
     }
 }
 

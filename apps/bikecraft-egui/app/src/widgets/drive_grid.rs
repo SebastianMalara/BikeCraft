@@ -220,13 +220,15 @@ impl Grid<'_> {
                     .on_hover_text(lang.t(&self.key("sourceHelp")))
                     .on_disabled_hover_text(lang.f(&self.key("limit"), &[("max", &self.limit.to_string())]));
                 let presets_label = lang.t(&self.key("presets"));
-                let presets = egui::ComboBox::from_id_salt(self.id.with("presets")).selected_text(presets_label).show_ui(ui, |ui| {
+                let presets = egui::ComboBox::from_id_salt(self.id.with("presets")).selected_text(presets_label);
+                let presets = bikecraft_ui_kit::widgets::drop_down(ui, presets, None, &mut |ui, _| {
                     for (i, (name, _)) in self.presets.iter().enumerate() {
-                        if ui.selectable_label(false, lang.t(&self.key(&format!("preset.{name}")))).clicked() {
+                        let row = ui.selectable_label(false, lang.t(&self.key(&format!("preset.{name}"))));
+                        bikecraft_ui_kit::widgets::list_row(&row, false);
+                        if row.clicked() {
                             edit = Some(Edit::Preset(i));
                         }
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 });
                 ui.ctx().accesskit_node_builder(presets.response.id, |node| node.set_label(presets_label));
                 if self.cleared {

@@ -31,16 +31,14 @@ pub(in crate::forms) fn group(app: &BikeCraftApp, ui: &mut Ui, form: &Form, open
     if groups.len() > first + 1 {
         let old = group;
         let label = super::hidden_caption(ui, ui.cursor().min, app.lang().t("diagram.frame_view"));
-        let choice =
-            egui::ComboBox::from_id_salt(id).selected_text(groups[group].2).width(ui.available_width() - 2.0).wrap().show_ui(ui, |ui| {
-                for (i, (_, _, name)) in groups.iter().enumerate().skip(first) {
-                    let option = ui.selectable_value(&mut group, i, *name);
-                    crate::a11y::option(&option, group == i);
-                }
-                bikecraft_ui_kit::widgets::reveal_focus(ui);
-            });
+        let combo = egui::ComboBox::from_id_salt(id).selected_text(groups[group].2).width(ui.available_width() - 2.0).wrap();
+        let choice = bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
+            for (i, (_, _, name)) in groups.iter().enumerate().skip(first) {
+                let option = ui.selectable_value(&mut group, i, *name);
+                crate::a11y::option(&option, group == i);
+            }
+        });
         if old != group {
-            choice.response.request_focus();
             ui.ctx().request_repaint();
         }
         crate::a11y::choice(choice, label);

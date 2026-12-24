@@ -135,21 +135,22 @@ impl StudyWindow {
         ui.horizontal_wrapped(|ui| {
             let label = ui.label(tr("kinematics.preset"));
             let selected = self.preset;
-            egui::ComboBox::from_id_salt("study-preset")
-                .selected_text(tr(selected.map_or("kinematics.custom", Preset::label)))
-                .show_ui(ui, |ui| {
-                    for preset in Preset::ALL {
-                        if ui.selectable_label(Some(preset) == selected, tr(preset.label())).clicked() && Some(preset) != selected {
-                            self.draft = preset.study();
-                            self.preset = Some(preset);
-                            self.index = 0;
-                            self.resolve();
-                        }
+            let combo =
+                egui::ComboBox::from_id_salt("study-preset").selected_text(tr(selected.map_or("kinematics.custom", Preset::label))).wrap();
+            widgets::drop_down(ui, combo, None, &mut |ui, _| {
+                for preset in Preset::ALL {
+                    let row = ui.selectable_label(Some(preset) == selected, tr(preset.label()));
+                    widgets::list_row(&row, Some(preset) == selected);
+                    if row.clicked() && Some(preset) != selected {
+                        self.draft = preset.study();
+                        self.preset = Some(preset);
+                        self.index = 0;
+                        self.resolve();
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
-                })
-                .response
-                .labelled_by(label.id);
+                }
+            })
+            .response
+            .labelled_by(label.id);
         });
         ui.small(tr("kinematics.preset_note"));
         if let Some(error) = &self.apply_error {

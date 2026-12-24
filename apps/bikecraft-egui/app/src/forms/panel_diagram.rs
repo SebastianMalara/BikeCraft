@@ -1234,22 +1234,25 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
     let stacked = width < 440.0;
     let combo_w = if stacked { width } else { (width - 140.0).clamp(180.0, 320.0) };
     let draw_preset = |ui: &mut Ui, change: &mut Option<CsvChange>| {
-        egui::ComboBox::from_id_salt("csv-preset")
+        let combo = egui::ComboBox::from_id_salt("csv-preset")
             .selected_text(bikecraft_ui_kit::widgets::elide(ui, &shown, theme::font(size::FONT_BODY), (combo_w - 30.0).max(80.0)))
-            .width(combo_w)
-            .show_ui(ui, |ui| {
-                bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
-                for (id, _) in BUILTIN {
-                    let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
-                    if ui.selectable_label(on, preset_name(id)).clicked() && !on {
-                        *change = Some(CsvChange::Builtin(id));
-                    }
+            .width(combo_w);
+        bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
+            for (id, _) in BUILTIN {
+                let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
+                let row = ui.selectable_label(on, preset_name(id));
+                crate::a11y::option(&row, on);
+                if row.clicked() && !on {
+                    *change = Some(CsvChange::Builtin(id));
                 }
-                if ui.selectable_label(matches!(csv.preset, crate::app::CsvPreset::File(..)), lang.t("import.csvPresetFile")).clicked() {
-                    *change = Some(CsvChange::PickPreset);
-                }
-                bikecraft_ui_kit::widgets::reveal_focus(ui);
-            });
+            }
+            let on = matches!(csv.preset, crate::app::CsvPreset::File(..));
+            let row = ui.selectable_label(on, lang.t("import.csvPresetFile"));
+            crate::a11y::option(&row, on);
+            if row.clicked() {
+                *change = Some(CsvChange::PickPreset);
+            }
+        });
     };
     let draw_unit = |ui: &mut Ui, angle: bool, units: &[&'static str], change: &mut Option<CsvChange>| {
         let current = if angle { csv.angle.clone() } else { csv.length.clone() }
@@ -1402,14 +1405,15 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(lang.t("import.bcadPreset"));
                 let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
-                egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
-                    bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
+                let combo = egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown);
+                bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
                     for (id, name, _) in &app.starters {
-                        if ui.selectable_label(id == preset, name).clicked() && id != preset {
+                        let row = ui.selectable_label(id == preset, name);
+                        crate::a11y::option(&row, id == preset);
+                        if row.clicked() && id != preset {
                             new_preset = Some(id.clone());
                         }
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 });
             });
             ui.add(egui::Label::new(egui::RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim)).wrap());

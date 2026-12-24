@@ -2289,42 +2289,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         // The chosen text wraps in the box; the list is as wide as its longest option.
                         let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
                         let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
-                        let combo = if form.diagram == Some("add_tube") && matches!(f.key.as_str(), "start" | "end") {
-                            combo.height(288.0)
-                        } else {
-                            combo
-                        };
-                        let result = combo.show_ui(ui, |ui| {
-                            // Keep both insert interfaces and the reference-only warning visible on phones.
-                            if f.key == "slide.pair" {
-                                ui.set_width((ui.ctx().content_rect().width() - 40.).clamp(128., 560.));
-                                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                            } else if options.len() > LONG_CHOICE {
-                                widgets::fit_list(ui, 480.0);
-                            }
-                            // A long list (catalogue models) gets a filter box on top.
-                            let mut filter = String::new();
-                            if options.len() > LONG_CHOICE || f.key == "slide.pair" {
-                                let key = id.with("filter");
-                                filter = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
-                                let edit = ui
-                                    .add(
-                                        egui::TextEdit::singleline(&mut filter)
-                                            .hint_text(lang.t("driveConfig.filter"))
-                                            .desired_width(f32::INFINITY),
-                                    )
-                                    .accessible_name(lang.t("driveConfig.filter"));
-                                if !edit.has_focus() && filter.is_empty() {
-                                    edit.request_focus();
-                                }
-                                ui.data_mut(|d| d.insert_temp(key, filter.clone()));
-                            }
-                            let filter = filter.to_lowercase();
-                            let panel = app.panel().map(|p| p.cmd).unwrap_or("");
+                        let long = options.len() > LONG_CHOICE || f.key == "slide.pair";
+                        let hint = long.then(|| lang.t("driveConfig.filter"));
+                        let panel = app.panel().map(|p| p.cmd).unwrap_or("");
+                        let result = widgets::drop_down(ui, combo, hint, &mut |ui, filter| {
                             for (v, l) in options.iter().filter(|(v, l)| {
                                 v.is_empty()
-                                    || l.to_lowercase().contains(&filter)
-                                    || crate::forms::tubi::catalog_code_search(panel, &f.key, v, &filter)
+                                    || l.to_lowercase().contains(filter)
+                                    || crate::forms::tubi::catalog_code_search(panel, &f.key, v, filter)
                             }) {
                                 let option = if let Some(reason) = f.unavailable.get(v) {
                                     ui.add_enabled(false, egui::Label::new(format!("{l} — {reason}")).wrap())
@@ -2334,7 +2306,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                                 };
                                 crate::a11y::option(&option, chosen == *v);
                             }
-                            widgets::reveal_focus(ui);
                         });
                         input_id = result.response.id;
                         input_rect = Some(result.response.rect);

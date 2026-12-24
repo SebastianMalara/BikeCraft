@@ -139,9 +139,11 @@ fn source(ui: &mut Ui, lang: Lang, source: &mut String, key: &str) {
     note(ui, lang.t("riderProfile.provenance"));
     let options = [("", "body.inherit"), PROVENANCE[0], PROVENANCE[1], PROVENANCE[2]];
     let selected = options.iter().find(|(k, _)| *k == source).unwrap_or(&options[0]);
-    egui::ComboBox::from_id_salt(key).width(ui.available_width() - 2.).wrap().selected_text(lang.t(selected.1)).show_ui(ui, |ui| {
+    let combo = egui::ComboBox::from_id_salt(key).width(ui.available_width() - 2.).wrap().selected_text(lang.t(selected.1));
+    widgets::drop_down(ui, combo, None, &mut |ui, _| {
         for (k, name) in options {
-            ui.selectable_value(source, k.into(), lang.t(name));
+            let row = ui.selectable_value(source, k.into(), lang.t(name));
+            widgets::list_row(&row, source == k);
         }
     });
 }

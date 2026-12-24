@@ -657,7 +657,7 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
 /// walk it with Tab and with the arrows.
 fn walk_list(hs: &mut Harness<'static, State>, name: &str, find: impl Fn(&Shown) -> bool) -> Result<usize, String> {
     let ctx = hs.ctx.clone();
-    let layer = ctx.memory(|m| m.top_modal_layer()).unwrap_or(LayerId::background());
+    let layer = ctx.memory(|m| m.top_modal_layer()).or(panel_place(hs).map(|(layer, _)| layer)).unwrap_or(LayerId::background());
     let trigger = widgets(&ctx, layer).into_iter().find(|w| w.focusable && find(w)).ok_or(format!("{name}: no trigger"))?.id;
     let mut most = 0;
     for key in [Key::Tab, Key::ArrowDown] {
@@ -994,6 +994,52 @@ fn project_picker_is_never_past_its_end_after_a_turn() {
             }
         }
     }
+}
+
+/// The panels' drop-down lists stay inside the window, with the focused option whole.
+#[test]
+fn a_drop_down_list_follows_a_turn_without_input() {
+    let (mut run, mut failed) = (0, Vec::new());
+    for cmd in ["chain", "add_tube", "chainrings"] {
+        for (a, b) in TURNS {
+            for (from, to) in [(a, b), (b, a)] {
+                for scale in [1.0, 1.5] {
+                    let mut hs = harness();
+                    full_project(&mut hs, Lang::De);
+                    window(&mut hs, from, scale);
+                    app(&mut hs).open_command(cmd);
+                    settle(&mut hs);
+                    let Some((layer, _)) = panel_place(&hs) else { continue };
+                    let combo = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::ComboBox) && w.focusable);
+                    let Some(combo) = combo.filter(|w| w.visible.height() > 20.0) else { continue };
+                    give_focus(&mut hs, combo.id);
+                    press(&hs, Key::Enter, Modifiers::NONE);
+                    settle(&mut hs);
+                    let popup = LayerId::new(egui::Order::Foreground, combo.id.with("popup"));
+                    if !egui::Popup::is_id_open(&hs.ctx, popup.id) {
+                        continue;
+                    }
+                    press(&hs, Key::End, Modifiers::NONE);
+                    settle(&mut hs);
+                    turn(&mut hs, to, scale);
+                    let step = format!("{cmd} {}x{} to {}x{} {scale}", from.x, from.y, to.x, to.y);
+                    // A list whose control changes place may close; one that stays open fits.
+                    if !egui::Popup::is_id_open(&hs.ctx, popup.id) {
+                        continue;
+                    }
+                    run += 1;
+                    let place = hs.ctx.memory(|m| m.area_rect(popup.id)).unwrap();
+                    if !hs.ctx.content_rect().expand(0.6).contains_rect(place) {
+                        failed.push(format!("{step}: {place:?}"));
+                    } else if let Err(e) = row_is_whole(&hs, &step) {
+                        failed.push(e);
+                    }
+                }
+            }
+        }
+    }
+    println!("{run} cases");
+    assert!(run >= 12 && failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
 }
 
 /// Every row of choices in Settings reads, and is walked by Tab, in the order given here.
@@ -1396,6 +1442,93 @@ fn field_above_the_keyboard(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec
     out
 }
 shards!(the_field_in_use_stays_above_the_keyboard, [(vec2(390.0, 844.0), 1.0), (vec2(360.0, 740.0), 1.0)], field_above_the_keyboard);
+
+/// Every drop-down list: inside the window and with whole names, from the chosen option to the
+/// last one; Enter and Space accept, the chosen option too; Escape and accepting close the list
+/// only and give the focus back to its control.
+fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some((layer, _)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+    let ctx = hs.ctx.clone();
+    let lists: Vec<Shown> = widgets(&ctx, layer).into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable).collect();
+    for list in lists {
+        for accept in [Key::Enter, Key::Space] {
+            let mut bad = |what: String| out.push(format!("list “{}”, {accept:?}: {what}", list.label));
+            give_focus(hs, list.id);
+            press(hs, accept, Modifiers::NONE);
+            settle(hs);
+            let popup = LayerId::new(egui::Order::Foreground, list.id.with("popup"));
+            if !egui::Popup::is_id_open(&ctx, popup.id) {
+                bad("does not open".into());
+                break;
+            }
+            let window = ctx.content_rect();
+            let place = ctx.memory(|m| m.area_rect(popup.id)).unwrap();
+            if !window.expand(0.6).contains_rect(place) {
+                bad(format!("is at {place:?} in {window:?}"));
+            }
+            let row = |r: &&Shown| r.role.is_some_and(|r| r != Role::ScrollBar && r != Role::TextInput) && r.rect.is_positive();
+            let rows = widgets(&ctx, popup);
+            for r in rows.iter().filter(row).filter(|r| r.rect.left() < place.left() || r.rect.right() > place.right()) {
+                bad(format!("“{}” spans {:?} in {place:?}", r.label, r.rect.x_range()));
+            }
+            // The chosen option is under the focus, or the first one that can be chosen.
+            let options: Vec<&Shown> = rows.iter().filter(row).filter(|r| r.focusable).collect();
+            let chosen: Vec<Id> = options
+                .iter()
+                .filter(|r| ctx.viewport(|v| v.prev_pass.widgets.info(r.id).is_some_and(|i| i.selected == Some(true))))
+                .map(|r| r.id)
+                .collect();
+            // As wide as its longest text asks for, or as its control.
+            let font = egui::TextStyle::Button.resolve(&ctx.global_style());
+            let name = |r: &Shown| ctx.fonts_mut(|f| f.layout_no_wrap(r.label.clone(), font.clone(), egui::Color32::BLACK).size().x);
+            let widest = rows.iter().filter(row).map(name).fold(list.rect.width(), f32::max);
+            if place.width() > widest + 60.0 {
+                bad(format!("is {} wide for names of {widest}", place.width()));
+            }
+            let first = chosen.first().copied().or(options.first().map(|r| r.id));
+            let focused = ctx.memory(|m| m.focused());
+            if first.is_none() || focused != first {
+                bad(format!("starts with the focus on {:?}", rows.iter().find(|r| Some(r.id) == focused).map(|r| &r.label)));
+            }
+            if let Err(e) = row_is_whole(hs, "on opening") {
+                bad(e);
+            }
+            let count = options.len();
+            press(hs, Key::End, Modifiers::NONE);
+            settle(hs);
+            match focused_row(hs, Some(popup)) {
+                Some((_, rows, at)) if at + 1 == rows.len() => {}
+                at => bad(format!("End goes to row {:?} of {count}", at.map(|a| a.2))),
+            }
+            if let Err(e) = row_is_whole(hs, "at the end") {
+                bad(e);
+            }
+            // The first Escape closes the list alone.
+            press(hs, Key::Escape, Modifiers::NONE);
+            settle(hs);
+            if egui::Popup::is_any_open(&ctx) || panel_place(hs).is_none() || ctx.memory(|m| m.focused()) != Some(list.id) {
+                bad(format!("Escape leaves the focus on {:?}", ctx.memory(|m| m.focused())));
+            }
+            give_focus(hs, list.id);
+            press(hs, accept, Modifiers::NONE);
+            settle(hs);
+            press(hs, accept, Modifiers::NONE);
+            settle(hs);
+            if egui::Popup::is_any_open(&ctx) || panel_place(hs).is_none() || ctx.memory(|m| m.focused()) != Some(list.id) {
+                bad(format!("accepting the chosen option leaves the focus on {:?}", ctx.memory(|m| m.focused())));
+            }
+            egui::Popup::close_all(&ctx);
+            settle(hs);
+        }
+    }
+    out
+}
+
+/// A phone upright and on its side, the smallest one, and a computer.
+const LIST_SIZES: [(Vec2, f32); 4] =
+    [(vec2(390.0, 844.0), 1.0), (vec2(320.0, 568.0), 1.5), (vec2(844.0, 390.0), 1.5), (vec2(1440.0, 900.0), 1.0)];
+shards!(every_drop_down_list_can_be_used, LIST_SIZES, lists_work);
 
 /// The texts drawn over the open panel, each with the place it may be seen in.
 fn texts(hs: &Harness<'static, State>, place: Rect) -> Vec<(String, Rect, Rect)> {

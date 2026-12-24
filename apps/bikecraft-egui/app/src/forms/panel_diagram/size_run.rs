@@ -37,21 +37,23 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(l.t("run.sizeRun.catalogue"));
         let current = state.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
-        egui::ComboBox::from_id_salt("size-source")
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                if ui.add(egui::Button::selectable(r["source"].is_null(), "—").min_size(vec2(24., 24.))).clicked() {
-                    r["source"] = Value::Null;
+        let combo = egui::ComboBox::from_id_salt("size-source").selected_text(current);
+        widgets::drop_down(ui, combo, None, &mut |ui, _| {
+            let none = ui.add(egui::Button::selectable(r["source"].is_null(), "—").min_size(vec2(24., 24.)));
+            widgets::list_row(&none, r["source"].is_null());
+            if none.clicked() {
+                r["source"] = Value::Null;
+            }
+            for (id, name) in &state.sources {
+                let row = ui.selectable_label(r["source"] == *id, name);
+                widgets::list_row(&row, r["source"] == *id);
+                if row.clicked() {
+                    r["source"] = json!(id);
                 }
-                for (id, name) in &state.sources {
-                    if ui.selectable_label(r["source"] == *id, name).clicked() {
-                        r["source"] = json!(id);
-                    }
-                }
-                bikecraft_ui_kit::widgets::reveal_focus(ui);
-            })
-            .response
-            .labelled_by(label.id);
+            }
+        })
+        .response
+        .labelled_by(label.id);
     });
     let mut steps = r["source"].as_str().and_then(projects::size_steps).map(|s| s.2).unwrap_or_default();
     // L→M uses the upper catalogue step. S→M uses the lower one.

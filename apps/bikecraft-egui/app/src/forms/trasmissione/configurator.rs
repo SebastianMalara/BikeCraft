@@ -7,7 +7,6 @@
 //! [`bikecraft_core::drive_config`]; this module holds the window's state, draws
 //! it and turns it into one document edit.
 
-use std::collections::BTreeMap;
 
 use bikecraft_core::drive_config::{self as dc, BeltFit, Finding, Front, Level, Line, Plan, Rear, Scale, Tensioner};
 use bikecraft_ui_kit::panels;
@@ -71,7 +70,6 @@ pub struct DriveConfig {
     cog_text: String,
     numbers: [Option<String>; 4],
     pending_text: bool,
-    filters: BTreeMap<&'static str, String>,
 }
 
 fn s(v: &Value) -> String {
@@ -244,7 +242,6 @@ impl DriveConfig {
             error: None,
             centre_mm,
             wheel_mm,
-            filters: BTreeMap::new(),
         };
         config.sync();
         // Opening normalises the saved choices; that alone is no edit.
@@ -1291,7 +1288,6 @@ fn picker(
     ui: &mut Ui,
     lang: Lang,
     key: &'static str,
-    filters: &mut BTreeMap<&'static str, String>,
     items: &[(String, String, String)],
     current: &str,
     empty: Option<&str>,
@@ -1305,25 +1301,18 @@ fn picker(
     let mut picked = None;
     let width = ui.available_width() - 2.0;
     ui.vertical(|ui| {
-        let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).height(320.0).wrap();
-        let filter = filters.entry(key).or_default();
-        let focused = id.with("filter-focused");
-        let popup_min_w = width.max(300.0).min((ui.ctx().content_rect().width() - 32.0).max(180.0));
-        let open = combo.show_ui(ui, |ui| {
-            bikecraft_ui_kit::widgets::fit_list(ui, 820.0);
-            ui.set_min_width(popup_min_w);
-            if items.len() > 12 {
-                let edit = ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
-                // Typing goes straight to the filter when the list opens.
-                if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
-                    edit.request_focus();
-                    ui.data_mut(|d| d.insert_temp(focused, true));
+        let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).wrap();
+        let hint = (items.len() > 12).then(|| lang.t("driveConfig.filter"));
+        widgets::drop_down(ui, combo, hint, &mut |ui, filter| {
+            let mut row = |ui: &mut Ui, item: &str, label: &str| {
+                let option = ui.selectable_label(item == current, label);
+                widgets::list_row(&option, item == current);
+                if option.clicked() {
+                    picked = Some(item.to_owned());
                 }
-            }
+            };
             if let Some(empty) = empty {
-                if ui.selectable_label(current.is_empty(), empty).clicked() {
-                    picked = Some(String::new());
-                }
+                row(ui, "", empty);
             }
             let mut count = 0;
             for (item, name, data) in items {
@@ -1331,19 +1320,12 @@ fn picker(
                     continue;
                 }
                 count += 1;
-                let label = if data.is_empty() { name.clone() } else { format!("{name}  ·  {data}") };
-                if ui.selectable_label(item == current, label).clicked() {
-                    picked = Some(item.clone());
-                }
+                row(ui, item, &if data.is_empty() { name.clone() } else { format!("{name}  ·  {data}") });
             }
             if count == 0 {
                 ui.label(RichText::new(lang.t("driveConfig.noMatch")).color(t.text_dim));
             }
-            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
-        if open.inner.is_none() {
-            ui.data_mut(|d| d.remove::<bool>(focused));
-        }
         if let Some((_, _, data)) = items.iter().find(|(i, _, _)| i == current).filter(|(_, _, d)| !d.is_empty()) {
             note(ui, data, t.text_dim);
         } else if items.is_empty() {
@@ -1482,7 +1464,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let items = record_items(lang, &c.products(true));
             let current = c.state.front_product.clone();
             row(ui, &tr(label), |ui| {
-                if let Some(id) = picker(ui, lang, "front_product", &mut c.filters, &items, &current, None) {
+                if let Some(id) = picker(ui, lang, "front_product", &items, &current, None) {
                     c.pick("front_product", &id);
                 }
             });
@@ -1495,7 +1477,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let current = c.state.crankset.clone();
             let manual = tr("driveConfig.manual");
             row(ui, &tr("driveConfig.crankset"), |ui| {
-                if let Some(id) = picker(ui, lang, "crankset", &mut c.filters, &items, &current, Some(&manual)) {
+                if let Some(id) = picker(ui, lang, "crankset", &items, &current, Some(&manual)) {
                     c.pick("crankset", &id);
                 }
             });
@@ -1522,7 +1504,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.rear_product.clone();
         let label = if plan.rear == Rear::Hub { "driveConfig.hub" } else { "driveConfig.twoSpeedHub" };
         row(ui, &tr(label), |ui| {
-            if let Some(id) = picker(ui, lang, "rear_product", &mut c.filters, &items, &current, None) {
+            if let Some(id) = picker(ui, lang, "rear_product", &items, &current, None) {
                 c.pick("rear_product", &id);
             }
         });
@@ -1543,7 +1525,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let current = c.state.freehub.clone();
             let any = tr("driveConfig.anyBody");
             row(ui, &tr("driveConfig.freehub"), |ui| {
-                if let Some(id) = picker(ui, lang, "freehub", &mut c.filters, &items, &current, Some(&any)) {
+                if let Some(id) = picker(ui, lang, "freehub", &items, &current, Some(&any)) {
                     c.pick("freehub", &id);
                 }
             });
@@ -1552,7 +1534,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.cassette.clone();
         let manual = tr("driveConfig.manual");
         row(ui, &tr("driveConfig.cassette"), |ui| {
-            if let Some(id) = picker(ui, lang, "cassette", &mut c.filters, &items, &current, Some(&manual)) {
+            if let Some(id) = picker(ui, lang, "cassette", &items, &current, Some(&manual)) {
                 c.pick("cassette", &id);
             }
         });
@@ -1573,7 +1555,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.rear_derailleur.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.rearDerailleur"), |ui| {
-            if let Some(id) = picker(ui, lang, "rear_derailleur", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "rear_derailleur", &items, &current, Some(&none)) {
                 c.pick("rear_derailleur", &id);
             }
         });
@@ -1583,7 +1565,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.front_derailleur.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.frontDerailleur"), |ui| {
-            if let Some(id) = picker(ui, lang, "front_derailleur", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "front_derailleur", &items, &current, Some(&none)) {
                 c.pick("front_derailleur", &id);
             }
         });
@@ -1593,7 +1575,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.chain.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.chain"), |ui| {
-            if let Some(id) = picker(ui, lang, "chain", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "chain", &items, &current, Some(&none)) {
                 c.pick("chain", &id);
             }
         });
@@ -1673,7 +1655,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             .collect();
         let current = if key == "belt_front" { c.state.belt_front.clone() } else { c.state.belt_rear.clone() };
         row(ui, &tr(label), |ui| {
-            if let Some(id) = picker(ui, lang, key, &mut c.filters, &items, &current, None) {
+            if let Some(id) = picker(ui, lang, key, &items, &current, None) {
                 c.pick(key, &id);
             }
         });
@@ -1681,11 +1663,12 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     let mut tension = c.state.tensioner;
     row(ui, &tr("driveConfig.tension"), |ui| {
         let current = tr(&format!("driveConfig.tension.{}", tensioner_key(tension)));
-        egui::ComboBox::from_id_salt("drive-tension").selected_text(current).width(ui.available_width() - 2.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt("drive-tension").selected_text(current).width(ui.available_width() - 2.0);
+        widgets::drop_down(ui, combo, None, &mut |ui, _| {
             for option in Tensioner::ALL {
-                ui.selectable_value(&mut tension, option, tr(&format!("driveConfig.tension.{}", tensioner_key(option))));
+                let row = ui.selectable_value(&mut tension, option, tr(&format!("driveConfig.tension.{}", tensioner_key(option))));
+                widgets::list_row(&row, tension == option);
             }
-            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
     });
     if tension != c.state.tensioner {
