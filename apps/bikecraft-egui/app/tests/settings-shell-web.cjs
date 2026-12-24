@@ -237,7 +237,9 @@ async function settingsMatrix(browser, theme) {
 }
 
 async function settingsPopup(browser, theme) {
-  const s = await start(browser, { viewport: phones[0], lang: 'de', theme, scale: 1.5 });
+  // Lower than a small phone: the shared list is up to 300 points tall, and the nine pages must
+  // still be more than it shows.
+  const s = await start(browser, { viewport: { width: 320, height: 440 }, lang: 'de', theme, scale: 1.5 });
   try {
     await openSettings(s);
     const nav = await findNav(s);
@@ -249,14 +251,17 @@ async function settingsPopup(browser, theme) {
       return shown.length && shown;
     });
     await s.shot('pages-start');
-    assert.ok(first.length && first.length < pageKeys.length, 'Only the visible portion of the page list is exposed');
     const box = await wait(s.page, 'Settings popup listbox bounds', () => s.get(n => n.role === 'listbox' && n.w > 150 && n.h > 20));
     // The trigger sets the popup width. The listbox bounds give its vertical scroll clip.
     const contained = n => n.x >= nav.x && n.x + n.w <= nav.x + nav.w
       && n.y >= box.y - 1 && n.y + n.h <= box.y + box.h + 1;
-    assert.ok(first.every(contained), JSON.stringify({ box, first }));
-    assert.ok(!first.some(n => n.label === s.t('settings.page.privacy')));
-    await s.page.touchscreen.tap(box.x + 30, box.y + box.h + 12);
+    // The shared list also publishes the rows scrolled out of it, so count the ones that show.
+    const showing = first.filter(contained);
+    assert.ok(showing.length && showing.length < pageKeys.length, JSON.stringify({ box, first }));
+    assert.ok(!showing.some(n => n.label === s.t('settings.page.privacy')), JSON.stringify({ box, showing }));
+    // Beside the popup, which is as wide as its selector: the list may end close to the window's
+    // lower edge.
+    await s.page.touchscreen.tap(Math.min(nav.x + nav.w + 12, s.page.viewportSize().width - 3), box.y + box.h / 2);
     await wait(s.page, 'A tap outside the list leaves the current page selected', async () => {
       const current = await findNav(s);
       return !current.expanded && current.label === nav.label;
@@ -271,7 +276,8 @@ async function settingsPopup(browser, theme) {
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await pause(s.page, 450);
-    assert.ok((await options()).every(contained));
+    const end = (await options()).filter(contained).map(n => n.label);
+    assert.ok(end.includes(s.t('settings.page.privacy')) && !end.includes(s.t('general')), JSON.stringify({ box, end }));
     await s.shot('pages-end');
     const revealed = await s.find(s.t('settings.page.privacy'), isPageOption);
     const touchPoints = [{ x: revealed.x + revealed.w / 2, y: revealed.y + revealed.h / 2 }];
