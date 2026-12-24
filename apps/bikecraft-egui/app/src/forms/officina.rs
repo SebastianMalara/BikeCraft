@@ -520,39 +520,7 @@ fn workshop(ctx: &Ctx) -> Form {
             }
             let role = bikecraft_core::member_mass::member_role_id(id);
             if bikecraft_core::member_mass::REPORT_ORDER.contains(&role) {
-                match crate::forms::member_mass_door::report(ctx.app) {
-                    Some(Ok(rep)) => {
-                        if let Some(mrow) = crate::forms::member_mass_door::find_row(&rep, role) {
-                            let val = match mrow["mass_g"].as_f64() {
-                                Some(g) => format!(
-                                    "{} · {}",
-                                    lang.f("section.mass", &[("mass", &format!("{g:.1}"))]),
-                                    mrow["basis"].as_str().unwrap_or_default()
-                                ),
-                                None => format!(
-                                    "{} · {}",
-                                    lang.t("section.materialUnknown"),
-                                    mrow["unavailable_reason"].as_str().unwrap_or_default()
-                                ),
-                            };
-                            form.info("member.mass", &ctx.t("strip.loads"), val);
-                            if let Some(note) = crate::forms::member_mass_door::conflict_summary(&mrow["conflict"]) {
-                                form.notes.push(format!("⚠ {note}"));
-                            }
-                        }
-                    }
-                    Some(Err(err)) => form.notes.push(err),
-                    None => {
-                        let status = crate::forms::member_mass_door::status();
-                        crate::forms::componenti::deferred::waiting_form(
-                            &mut form,
-                            status,
-                            ctx.t("parts.loading"),
-                            ctx.t("parts.failed"),
-                            ctx.t("parts.retry"),
-                        );
-                    }
-                }
+                crate::forms::member_mass_door::workshop_mass(ctx, role, &mut form);
             }
         }
         form.push(button("download", ctx.t("shop.downloadCutlist")));

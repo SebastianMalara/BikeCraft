@@ -40,15 +40,8 @@ pub fn report_with_members(
                 (Some(a), Some(b)) => Some(a.min(b)),
                 _ => a.or(b),
             };
-            let affected = !spec.member_materials.is_empty()
-                && row
-                    .members
-                    .iter()
-                    .any(|m| spec.member_materials.contains_key(m.as_str()));
-            let row_cuts: Vec<&MemberCutReading> =
-                cuts.iter().filter(|c| c.0 == row.id).collect();
-            let (angle, wall) = row_cuts
-                .iter()
+            let affected = joining::is_affected(spec, &row.members);
+            let (angle, wall) = (cuts.iter().filter(|c| c.0 == row.id))
                 .fold((None, None), |(a, w), c| (least(a, c.2), least(w, c.3)));
             let tig = row.method == Some(Method::Tig);
             let heat = tig || row.method == Some(Method::FilletBrazed);
@@ -56,7 +49,7 @@ pub fn report_with_members(
             // A stay enters its dropout along the dropout's own axis: no crotch to reach.
             let narrow = !row.id.ends_with("_dropout") && angle.is_some_and(|a| a < TORCH_MIN_DEG);
             let thin = if affected {
-                row_cuts.iter().any(|c| {
+                cuts.iter().filter(|c| c.0 == row.id).any(|c| {
                     let Some(w) = c.3 else { return false };
                     let mat = c
                         .1

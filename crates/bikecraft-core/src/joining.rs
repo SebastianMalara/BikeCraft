@@ -410,36 +410,7 @@ fn pinned_record<'a>(spec: &'a FrameSpec, member: &str) -> Option<&'a Value> {
 
 /// The declared material of a member, when the project records one.
 pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'static str> {
-    let named = |value: &Value| match value.as_str()? {
-        "steel" => Some("steel"),
-        "aluminium" => Some("aluminium"),
-        "titanium" => Some("titanium"),
-        "carbon" => Some("carbon"),
-        _ => None,
-    };
-    if let Some(custom) = spec.tube_overrides.get(member) {
-        return named(&json!(custom.material));
-    }
-    match member {
-        "top_tube" | "down_tube" => match pinned_record(spec, member) {
-            // A pinned part states its material; its source id says nothing.
-            Some(record) => crate::parts::tube_material(record),
-            None => resources
-                .tube(stock_code(spec, member))
-                .ok()
-                .and_then(|t| catalog_material(&t.source_id)),
-        },
-        _ if member.starts_with("extra_tube_") => extra_tubes(spec)
-            .iter()
-            .find(|t| t["id"] == member["extra_tube_".len()..])
-            .and_then(|t| named(&t["material"])),
-        _ => spec
-            .rear_triangle
-            .as_ref()
-            .and_then(|r| r.stays.get(member))
-            .and_then(|s| s.catalog_tube.as_ref())
-            .and_then(|c| catalog_material(&c.source)),
-    }
+    member_material(spec, member, resources, false)
 }
 
 /// A numeric parameter of `method`: the joint's value, else the frame default's
@@ -505,6 +476,14 @@ fn param(value: Value, source: Source) -> Value {
     json!({"value": value, "source": source})
 }
 
+/// Whether any participant of a joint has an explicit entry in `member_materials`.
+pub(crate) fn is_affected(spec: &FrameSpec, members: &[String]) -> bool {
+    !spec.member_materials.is_empty()
+        && members
+            .iter()
+            .any(|m| spec.member_materials.contains_key(m.as_str()))
+}
+
 /// Effective material of a member for affected joints, joint-sheet member
 /// thresholds, and tube sheets: respects `member_materials`, `tube_overrides`,
 /// pinned part material, and the closed stock-alloy table (no "else steel").
@@ -516,33 +495,46 @@ pub fn effective_member_material(
     if let Some(chosen) = spec.member_materials.get(member) {
         return Some(crate::member_mass::material_name(*chosen));
     }
+    member_material(spec, member, resources, true)
+}
+
+fn member_material(
+    spec: &FrameSpec,
+    member: &str,
+    resources: &Resources,
+    strict: bool,
+) -> Option<&'static str> {
     if let Some(custom) = spec.tube_overrides.get(member) {
         return custom.material.map(crate::member_mass::material_name);
     }
-    let named = |value: &Value| {
-        value.as_str().and_then(|s| match s {
-            "steel" => Some("steel"),
-            "aluminium" => Some("aluminium"),
-            "titanium" => Some("titanium"),
-            "carbon" => Some("carbon"),
-            _ => None,
-        })
-    };
     match member {
         "top_tube" | "down_tube" => match pinned_record(spec, member) {
+            // A pinned part states its material; its source id says nothing.
             Some(record) => crate::parts::tube_material(record),
-            None => crate::member_mass::stock_alloy(resources, stock_code(spec, member)),
+            None if strict => crate::member_mass::stock_alloy(resources, stock_code(spec, member)),
+            None => resources
+                .tube(stock_code(spec, member))
+                .ok()
+                .and_then(|t| catalog_material(&t.source_id)),
         },
         _ if member.starts_with("extra_tube_") => extra_tubes(spec)
             .iter()
             .find(|t| t["id"] == member["extra_tube_".len()..])
-            .and_then(|t| named(&t["material"])),
+            .and_then(|t| t["material"].as_str())
+            .and_then(crate::member_mass::parse_material)
+            .map(crate::member_mass::material_name),
         _ => spec
             .rear_triangle
             .as_ref()
             .and_then(|r| r.stays.get(member))
             .and_then(|s| s.catalog_tube.as_ref())
-            .and_then(|c| crate::member_mass::bent_stay_source_alloy(&c.source)),
+            .and_then(|c| {
+                if strict {
+                    crate::member_mass::bent_stay_source_alloy(&c.source)
+                } else {
+                    catalog_material(&c.source)
+                }
+            }),
     }
 }
 
@@ -554,10 +546,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
         .into_iter()
         .map(|(id, members)| {
             let own = joining.joints.get(&id).cloned().unwrap_or_default();
-            let affected = !spec.member_materials.is_empty()
-                && members
-                    .iter()
-                    .any(|m| spec.member_materials.contains_key(m.as_str()));
+            let affected = is_affected(spec, &members);
             let participant_mats: Vec<Option<&'static str>> = members
                 .iter()
                 .map(|m| {
@@ -603,18 +592,29 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     }
                 }
                 if uses_filler(method) {
-                    let has_carbon = row.materials.contains(&"carbon");
-                    let mat_incompatible = row
-                        .materials
-                        .iter()
-                        .any(|m| !method.materials().contains(m));
-                    let metals = row.materials.iter().filter(|m| **m != "carbon").count();
-                    let dissimilar = method == Tig && metals > 1;
-                    let suppress_auto = affected
-                        && (has_unknown || mat_incompatible || dissimilar || has_carbon);
                     if let Some((value, from)) = pick(|s| s.filler_alloy.clone().map(Value::from)) {
                         row.parameters.insert("filler_alloy", param(value, from));
-                    } else if !suppress_auto {
+                    }
+                }
+                if method == Bonded {
+                    let (value, from) = pick(|s| s.lug_material.clone().map(Value::from))
+                        .unwrap_or(("aluminium".into(), Source::Method));
+                    row.parameters.insert("lug_material", param(value, from));
+                }
+                if socketed(method) {
+                    let (value, from) = pick(|s| s.socket_cut.clone().map(Value::from))
+                        .unwrap_or(("square".into(), Source::Method));
+                    row.parameters.insert("socket_cut", param(value, from));
+                }
+                row.diagnostics = incompatibilities(method, &row);
+                // Insert the automatic filler only after incompatibilities are
+                // computed so affected joints reuse those checks directly.
+                if uses_filler(method) && !row.parameters.contains_key("filler_alloy") {
+                    let suppress_auto = affected
+                        && (has_unknown
+                            || row.materials.contains(&"carbon")
+                            || !row.diagnostics.is_empty());
+                    if !suppress_auto {
                         let base = row.materials.first().copied().unwrap_or("steel");
                         // Brazing has one documented default; TIG follows the tube metal.
                         let fallback = match method {
@@ -631,17 +631,6 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                             .insert("filler_alloy", param(fallback.into(), Source::Method));
                     }
                 }
-                if method == Bonded {
-                    let (value, from) = pick(|s| s.lug_material.clone().map(Value::from))
-                        .unwrap_or(("aluminium".into(), Source::Method));
-                    row.parameters.insert("lug_material", param(value, from));
-                }
-                if socketed(method) {
-                    let (value, from) = pick(|s| s.socket_cut.clone().map(Value::from))
-                        .unwrap_or(("square".into(), Source::Method));
-                    row.parameters.insert("socket_cut", param(value, from));
-                }
-                row.diagnostics = incompatibilities(method, &row);
                 for (member, mat) in row.members.iter().zip(participant_mats) {
                     // Affected joints report every unknown participant;
                     // unaffected joints preserve the legacy pinned-only check.

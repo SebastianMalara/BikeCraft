@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::{
     componenti::deferred::{self, Status},
-    lazy_member_mass,
+    lazy_member_mass, Ctx, Form,
 };
 use crate::app::BikeCraftApp;
 
@@ -51,18 +51,47 @@ fn cached(app: &BikeCraftApp) -> Result<Rc<Value>, String> {
     })
 }
 
+fn waiting(c: &Ctx, form: &mut Form) {
+    deferred::waiting_form(form, status(), c.t("parts.loading"), c.t("parts.failed"), c.t("parts.retry"));
+}
+
+/// Populate the workshop cut-list detail mass row and conflict warning once ready.
+#[inline(never)]
+pub(crate) fn workshop_mass(ctx: &Ctx, role: &str, form: &mut Form) {
+    match report(ctx.app) {
+        Some(Ok(rep)) => lazy_member_mass::fill_workshop_mass(ctx, role, &rep, form),
+        Some(Err(err)) => form.notes.push(err),
+        None => waiting(ctx, form),
+    }
+}
+
+/// Populate the section inspector mass row and conflict warning once ready.
+#[inline(never)]
+pub(crate) fn inspector_mass(
+    c: &Ctx,
+    role: &str,
+    missing: &str,
+    estimate: &mut String,
+    conflict_note: &mut Option<String>,
+    form: &mut Form,
+) {
+    match report(c.app) {
+        Some(Ok(rep)) => lazy_member_mass::fill_inspector_mass(c, role, missing, &rep, estimate, conflict_note),
+        Some(Err(err)) => *estimate = err,
+        None => waiting(c, form),
+    }
+}
+
 /// Find a single member row in the report (mapping workshop cut-list IDs).
+#[inline(never)]
 pub(crate) fn find_row<'a>(report: &'a Value, id: &str) -> Option<&'a Value> {
-    let role = bikecraft_core::member_mass::member_role_id(id);
-    report["members"].as_array()?.iter().find(|row| row["member"] == role)
+    gate(status(), || lazy_member_mass::find_row(report, id)).flatten()
 }
 
 /// Format a stock-vs-choice conflict showing both alloys and the unchanged SKU.
+#[inline(never)]
 pub(crate) fn conflict_summary(conflict: &Value) -> Option<String> {
-    let chosen = conflict["chosen"].as_str()?;
-    let stock = conflict["stock_alloy"].as_str()?;
-    let sku = conflict["stock_code"].as_str().unwrap_or("—");
-    Some(format!("choice {chosen} vs stock {stock} (SKU {sku})"))
+    gate(status(), || lazy_member_mass::conflict_summary(conflict)).flatten()
 }
 
 #[cfg(test)]

@@ -327,7 +327,7 @@ struct TubeLine {
     developed: f64,
     stock_length: Option<f64>,
     basis: String,
-    needs: Vec<String>,
+    needs: Vec<&'static str>,
     conflict: Option<String>,
 }
 
@@ -382,10 +382,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let walls = walls(d);
         let (wall_end, wall_middle, kind) = butting(&walls);
         let od = d["diameters"][0].as_f64();
-        let mass_row = workshop["member_masses"]["members"].as_array().and_then(|rows| {
-            let role = bikecraft_core::member_mass::member_role_id(id);
-            rows.iter().find(|row| row["member"] == role)
-        });
+        let mass_row = crate::forms::member_mass_door::find_row(&workshop["member_masses"], id);
         let material = mass_row.and_then(|row| row["material"].as_str()).map(str::to_owned).unwrap_or_else(|| material(document, d));
         let mut needs = Vec::new();
         if material.is_empty() {
@@ -399,9 +396,8 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             needs.push("stock");
         }
         let conflict = mass_row.and_then(|row| crate::forms::member_mass_door::conflict_summary(&row["conflict"]));
-        if let Some(note) = &conflict {
+        if conflict.is_some() {
             needs.push("material_conflict");
-            let _ = note;
         }
         let stock_code =
             mass_row.and_then(|row| row["stock_code"].as_str()).or_else(|| stock["code"].as_str()).unwrap_or_default().to_owned();
@@ -420,7 +416,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             developed: m["developed_length_mm"].as_f64().unwrap_or_default(),
             stock_length,
             basis: m["basis"].as_str().unwrap_or_default().to_owned(),
-            needs: needs.into_iter().map(str::to_owned).collect(),
+            needs,
             conflict,
         };
         // A left and a right member of the same tube, size and length is one line.

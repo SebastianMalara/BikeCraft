@@ -605,6 +605,18 @@ mod tests {
         assert_eq!(report["material_changes"].as_array().unwrap().len(), 1);
         assert_eq!(report["material_changes"][0]["field"], "member_materials");
         assert_eq!(report["material_changes"][0]["before"], json!({}));
+        assert_eq!(
+            report["material_changes"][0]["after"],
+            json!({"head_tube": "carbon"})
+        );
+        // Removing the map reports the absent `after` side as an empty object too.
+        let cleared = compare(&after, &before).unwrap();
+        assert_eq!(cleared["material_changes"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            cleared["material_changes"][0]["before"],
+            json!({"head_tube": "carbon"})
+        );
+        assert_eq!(cleared["material_changes"][0]["after"], json!({}));
         // Nothing changed: the list is there and empty.
         assert_eq!(
             compare(&after, &after).unwrap()["material_changes"],

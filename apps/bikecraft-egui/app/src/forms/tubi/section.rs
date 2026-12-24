@@ -235,32 +235,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     }
     let mut conflict_note = None;
     if in_mass_report && custom.is_null() {
-        match crate::forms::member_mass_door::report(c.app) {
-            Some(Ok(rep)) => {
-                if let Some(row) = crate::forms::member_mass_door::find_row(&rep, mass_role) {
-                    if let Some(v) = row["mass_g"].as_f64() {
-                        estimate = c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]);
-                        if let Some(m) = row["material"].as_str() {
-                            estimate.push_str(&format!(" · {}", c.t(&format!("tube.authored.material.{m}"))));
-                        }
-                    } else if let Some(reason) = row["unavailable_reason"].as_str() {
-                        estimate = format!("{} · {reason}", missing());
-                    }
-                    conflict_note = crate::forms::member_mass_door::conflict_summary(&row["conflict"]);
-                }
-            }
-            Some(Err(err)) => estimate = err,
-            None => {
-                let status = crate::forms::member_mass_door::status();
-                crate::forms::componenti::deferred::waiting_form(
-                    &mut f,
-                    status,
-                    c.t("parts.loading"),
-                    c.t("parts.failed"),
-                    c.t("parts.retry"),
-                );
-            }
-        }
+        crate::forms::member_mass_door::inspector_mass(c, mass_role, &missing(), &mut estimate, &mut conflict_note, &mut f);
     }
     f.info("mass", &c.t("strip.loads"), estimate);
     if let Some(note) = conflict_note {

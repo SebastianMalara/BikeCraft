@@ -2389,6 +2389,56 @@ mod member_materials_tests {
     }
 
     #[test]
+    fn legacy_special_frame_reports_newly_exposed_joining_diagnostics_without_blocking() {
+        let res = resources();
+        let mut doc = legacy_long_john(&res);
+        doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+        // Map-only edit on a legacy Long John reports newly exposed incompatibilities.
+        let map_only = call(
+            "project.geometry",
+            json!({"document": doc, "member_materials": {"head_tube": "carbon"}}),
+            &res,
+        );
+        assert_eq!(
+            map_only["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        let diags = map_only["joining_diagnostics"]
+            .as_array()
+            .expect("expected joining_diagnostics on legacy special frame map-only edit");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d["code"] == "incompatible_material" && d["joint"] == "top_head"),
+            "{diags:?}"
+        );
+        // Mixed edit (`seat_joint_inset` + map) also commits and reports newly exposed diagnostics.
+        let mixed = call(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "changes": {"seat_joint_inset": 70.0},
+                "member_materials": {"head_tube": "carbon"}
+            }),
+            &res,
+        );
+        assert_eq!(mixed["document"]["geometry"]["seat_joint_inset"], 70.0);
+        assert_eq!(
+            mixed["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        let mixed_diags = mixed["joining_diagnostics"]
+            .as_array()
+            .expect("expected joining_diagnostics on legacy special frame mixed edit");
+        assert!(
+            mixed_diags
+                .iter()
+                .any(|d| d["code"] == "incompatible_material" && d["joint"] == "top_head"),
+            "{mixed_diags:?}"
+        );
+    }
+
+    #[test]
     fn locked_frame_takes_a_template_that_differs_only_in_materials() {
         let res = resources();
         let mut doc = road(&res);
@@ -2437,7 +2487,11 @@ mod member_materials_tests {
         let message = refused(json!({"reach": 999.0}), json!({"head_tube": "carbon"}));
         assert!(message.contains("reach"), "{message}");
         // A refused map does not let the accepted geometry change through.
-        refused(json!({"seat_od": 31.8}), json!({"top_tube": "carbon"}));
+        let map_message = refused(json!({"seat_od": 31.8}), json!({"top_tube": "carbon"}));
+        assert!(
+            map_message.contains("Unknown member material key: top_tube"),
+            "{map_message}"
+        );
     }
 
     #[test]
@@ -2491,12 +2545,32 @@ mod member_materials_tests {
             }
         }
         // A legacy special frame goes through its own branch: same rule.
-        call_err(
+        let legacy_refused = call_err(
             "project.geometry",
             json!({"document": legacy_long_john(&res),
                    "member_materials": {"chain_bridge": "carbon"}}),
             &res,
         );
+        assert_eq!(
+            legacy_refused["errors"][0]["message"],
+            "This frame has no chain_bridge tube: leave it out of member_materials."
+        );
+        // An assembly goes through the assembly edit path: same rule.
+        let asm: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/assembly_flat.json"
+        ))
+        .unwrap();
+        for key in ["chain_bridge", "steering_column"] {
+            let asm_refused = call_err(
+                "project.geometry",
+                json!({"document": asm, "member_materials": {key: "carbon"}}),
+                &res,
+            );
+            assert_eq!(
+                asm_refused["errors"][0]["message"],
+                format!("This frame has no {key} tube: leave it out of member_materials.")
+            );
+        }
         // The edit that adds the tube may give its material.
         let added = call(
             "project.geometry",
@@ -2507,6 +2581,20 @@ mod member_materials_tests {
         assert_eq!(
             added["document"]["geometry"]["member_materials"],
             json!({"chain_bridge": "carbon"})
+        );
+        // Removing a bridge while naming it in the same edit is refused.
+        let mut without_bridge = with_bridge(&doc);
+        without_bridge["bridges"] = json!({});
+        let removed_refused = call_err(
+            "project.geometry",
+            json!({"document": added["document"],
+                   "changes": {"rear_triangle": without_bridge},
+                   "member_materials": {"chain_bridge": "carbon"}}),
+            &res,
+        );
+        assert_eq!(
+            removed_refused["errors"][0]["message"],
+            "This frame has no chain_bridge tube: leave it out of member_materials."
         );
     }
 
