@@ -331,6 +331,25 @@ fn a_tap_beside_a_handle_without_a_field_opens_the_neighbour() {
     }
 }
 
+/// The tap also lands outside the field that had the focus; that must not take
+/// the focus away from the field the tap asked for.
+#[test]
+fn a_tap_with_the_panel_already_open_moves_the_focus() {
+    let mut h = with_project(vec2(1440.0, 900.0));
+    mark_touch(&mut h);
+    for id in ["head", "seat_top", "head", "head"] {
+        let at = handles(&h).into_iter().find(|(i, _)| i == id).expect("node").1;
+        touch_tap(&mut h, at);
+        check_opened(&mut h, id, "panel open");
+    }
+    // The same for a label's own panel, tapped twice.
+    for _ in 0..2 {
+        let at = app(&mut h).probe.readings.iter().find(|(i, _)| *i == "head_length").expect("head tube length placed").1.center();
+        touch_tap(&mut h, at);
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("reading-field", "head_length"))));
+    }
+}
+
 #[test]
 fn a_view_moved_by_touch_stays_when_the_width_changes() {
     for gesture in ["one finger", "two fingers"] {
@@ -640,4 +659,8 @@ fn touch_tap_on_a_plan_bend_opens_its_number() {
     touch_tap(&mut h, at);
     let field = Id::NULL.with(("form-field", "bend:0:offset_y_mm"));
     assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "the tap did not open the bend's number");
+    // A second tap, with the number already focused, must not take the focus away.
+    let at = app(&mut h).probe.handles[0].center();
+    touch_tap(&mut h, at);
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "the second tap lost the bend's number");
 }

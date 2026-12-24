@@ -569,6 +569,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
             // opens the bend's own number in the stay panel instead.
             if super::finger(ui) {
                 focus_offset_field(app, index);
+                super::keep_focus(app, ui.ctx());
             }
         }
         if resp.has_focus() {

@@ -180,6 +180,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         layout.params = layout.default_params;
     }
     app.probe.layout = Some(layout);
+    let asked = ui.data_mut(|d| d.remove_temp::<usize>(Id::NULL.with(TAP_FOCUS)));
+    if let (Some(index), Some(panel)) = (asked, app.panel_mut()) {
+        panel.focus = Some(index);
+    }
     // For `panel_header`: the right edge of a narrow window's parameter sheet,
     // not a number when there is none.
     let sheet = layout.params.filter(|_| layout.forced_sheet).map_or(f32::NAN, |r| r.right());
@@ -598,6 +602,18 @@ fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
             }
         }
     }
+    keep_focus(app, ctx);
+}
+
+const TAP_FOCUS: &str = "canvas-tap-focus";
+
+/// A tap on the drawing is also a click outside the field that had the focus,
+/// and egui takes the focus back at the end of that frame: ask again on the next.
+pub(crate) fn keep_focus(app: &BikeCraftApp, ctx: &egui::Context) {
+    // A dimension panel has one field, and asks for no focus when it is open already.
+    let Some(index) = app.panel().and_then(|p| p.focus.or((p.cmd == "dimension").then_some(0))) else { return };
+    ctx.data_mut(|d| d.insert_temp(Id::NULL.with(TAP_FOCUS), index));
+    ctx.request_repaint();
 }
 
 /// Focus the open panel's field `key`.
@@ -1092,7 +1108,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         }
         if own_click(&resp) {
-            app.open_reading(p.id);
+            open_tap(app, ui.ctx(), Tap::Reading(p.id));
         }
         // egui resolves a long touch as a context click and drops the pending drag.
         // Keep the reading grabbed so a slow swipe can still scrub its value.
@@ -1210,7 +1226,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             }
         }
         match tapped.filter(|p| on_canvas(*p)).map(|p| (p, aimed(p, true))) {
-            Some((_, Some(Aim::Reading(i)))) => app.open_reading(placed[i].p.id),
+            Some((_, Some(Aim::Reading(i)))) => open_tap(app, ui.ctx(), Tap::Reading(placed[i].p.id)),
             Some((_, Some(Aim::Node(i)))) => {
                 if let Some(tap) = node_tap(&handles[i].node) {
                     open_tap(app, ui.ctx(), tap);
