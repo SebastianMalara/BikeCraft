@@ -2677,7 +2677,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if let Some(r) = ui
         .memory(|m| m.focused())
         .and_then(|id| ui.ctx().read_response(id))
-        .filter(|r| r.gained_focus() && (!compact_stay_switch || r.layer_id == ui.layer_id()))
+        // A list open over the panel is another layer: its rows scroll the list, never what is behind it.
+        .filter(|r| r.gained_focus() && r.layer_id == ui.layer_id())
         .filter(|r| !fills_view(r.rect, clip))
     {
         let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
@@ -3065,7 +3066,10 @@ pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, sv
             None
         }
     };
-    ui.add_space(6.0);
+    // In its own column a low window needs this room for the text under the drawing.
+    if widgets::drawing_column(ui).is_none() {
+        ui.add_space(6.0);
+    }
     placed
 }
 

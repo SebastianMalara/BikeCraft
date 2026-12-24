@@ -343,8 +343,13 @@ fn settings_action(ui: &mut Ui, label: &str, enabled: bool) -> bool {
     }
 }
 
-/// The shared drop-down list, inside the Settings window: Tab closes it too, and each row
-/// stands for its choice when the window changes its layout.
+/// Where the title of the Settings window ends, for its lists.
+fn title_bottom_id() -> egui::Id {
+    egui::Id::NULL.with("settings-title-bottom")
+}
+
+/// The shared drop-down list, inside the Settings window: each row stands for its choice when the
+/// window changes its layout.
 #[inline(never)]
 fn settings_combo(
     ui: &mut Ui,
@@ -355,7 +360,6 @@ fn settings_combo(
     selected: Option<usize>,
     focus: &mut bikecraft_ui_kit::focus::Responsive,
 ) -> (egui::Response, Option<usize>) {
-    use egui::{Key, Modifiers};
     let anchor = ui.make_persistent_id(egui::IdSalt::new(id));
     let popup = anchor.with("popup");
     if egui::Popup::is_id_open(ui.ctx(), popup) {
@@ -368,10 +372,8 @@ fn settings_combo(
         .width(width)
         .truncate()
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-    let menu = widgets::drop_down(ui, combo, None, &mut |ui, _| {
-        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Tab) || i.consume_key(Modifiers::SHIFT, Key::Tab)) {
-            ui.close();
-        }
+    let title = ui.data(|d| d.get_temp::<f32>(title_bottom_id())).unwrap_or_default();
+    let menu = widgets::drop_down_under(ui, combo, None, title, &mut |ui, _| {
         for (index, &(label, equivalent)) in labels.iter().enumerate() {
             let on = selected == Some(index);
             let row = ui.selectable_label(on, label);
@@ -485,6 +487,7 @@ pub fn window(
             t.text,
         );
         p.hline(rect.x_range(), head.bottom(), Stroke::new(1.0, t.border));
+        ui.data_mut(|d| d.insert_temp(title_bottom_id(), head.bottom()));
         let grab = Rect::from_min_max(head.min, pos2(head.right() - 44.0, head.bottom()));
         let title = ui.interact(grab, ui.unique_id().with("title"), Sense::hover());
         crate::a11y::heading(ui, &title, lang.t("settings"));
@@ -860,7 +863,7 @@ mod tests {
     #[test]
     fn scrolling_an_option_focuses_it_in_the_requested_frame() {
         let ctx = egui::Context::default();
-        let mut target = None;
+        let (mut target, mut left) = (None, None);
         let id = "test-settings-choices";
         let key = egui::Id::NULL.with(id);
         let labels = [("A", key), ("B", key), ("C", key), ("D", key), ("E", key), ("F", key), ("G", key), ("H", key), ("I", key)];
@@ -869,7 +872,9 @@ mod tests {
                 .into_iter()
                 .map(|key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE })
                 .collect();
-            ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
+            // Lower than the nine rows, so that the list scrolls.
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 128.0)));
+            ctx.run_ui(egui::RawInput { events, screen_rect, ..Default::default() }, |ui| {
                 let mut focus = bikecraft_ui_kit::focus::Responsive::new(ui, key);
                 let anchor = ui.make_persistent_id(egui::IdSalt::new(id));
                 let popup = anchor.with("popup");
@@ -885,13 +890,19 @@ mod tests {
                         drawn.filter(|w| w.sense.is_focusable() && w.sense.senses_click()).map(|w| w.id).collect()
                     });
                     assert_eq!(rows.len(), labels.len());
-                    target = if key == egui::Key::End { rows.last() } else { rows.first() }.copied();
+                    let (to, from) = (rows.last().copied(), rows.first().copied());
+                    (target, left) = if key == egui::Key::End { (to, from) } else { (from, to) };
                 }
                 assert!(egui::Popup::is_id_open(ui.ctx(), popup));
             })
             .drop_without_applying_deltas();
             if frame == 3 || frame == 5 {
                 assert_eq!(ctx.memory(|m| m.focused()), target, "Option focus should settle on the next frame");
+                let shows = |id: Option<egui::Id>| {
+                    let row = ctx.read_response(id.unwrap()).unwrap();
+                    row.interact_rect.height() + 0.5 >= row.rect.height()
+                };
+                assert!(shows(target) && !shows(left), "the list scrolls to the row in use");
             }
         }
     }

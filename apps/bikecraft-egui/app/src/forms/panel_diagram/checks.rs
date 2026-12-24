@@ -703,7 +703,7 @@ pub(super) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         Some((img, img.min + vec2(x * img.width(), y * img.height())))
     });
     if let Some(img) = img {
-        bikecraft_ui_kit::widgets::show_letter(ui, lit.map(|i| state.with(slots[i].letter)), img);
+        bikecraft_ui_kit::widgets::show_letter(ui, focused.map(|i| state.with(slots[i].letter)), img);
     }
     let dim = theme::tokens(ui.ctx()).text;
     let (rect, _) = ui.allocate_exact_size(vec2(width, cap_h), Sense::hover());

@@ -3819,7 +3819,8 @@ impl DialogFocus {
 fn focus_ring(ctx: &egui::Context, params: Option<(egui::Id, Rect)>) {
     let Some(response) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { return };
     let rect = params.filter(|(id, _)| *id == response.id).map_or(response.interact_rect, |(_, rect)| rect);
-    if !rect.is_positive() || !response.enabled() {
+    // A row scrolled out of its list shows a sliver at most: a ring round that reads as a stray bar.
+    if !rect.is_positive() || !response.enabled() || rect.height() < response.rect.height().min(12.0) {
         return;
     }
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::TOP, egui::Id::NULL.with("focus-ring")));

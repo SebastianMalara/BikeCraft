@@ -276,6 +276,16 @@ fn drawing_column_id() -> Id {
     Id::NULL.with("drawing-column")
 }
 
+/// Which opening of a panel the column belongs to.
+fn drawing_opened_id() -> Id {
+    Id::NULL.with("drawing-opened")
+}
+
+/// Where the column's content starts, for [`drawing_room`].
+fn drawing_top_id() -> Id {
+    Id::NULL.with("drawing-top")
+}
+
 /// The column the drawing of the panel in front has beside its fields, while it has one.
 #[inline(never)]
 pub fn drawing_column(ui: &Ui) -> Option<Rect> {
@@ -287,7 +297,7 @@ pub fn drawing_column(ui: &Ui) -> Option<Rect> {
 pub fn set_drawing_column(ui: &Ui, column: Option<Rect>, opened: u64) {
     ui.data_mut(|d| {
         d.insert_temp(drawing_column_id(), column.unwrap_or(Rect::NOTHING));
-        d.insert_temp(drawing_column_id(), opened);
+        d.insert_temp(drawing_opened_id(), opened);
     });
 }
 
@@ -297,13 +307,13 @@ pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
     let Some(column) = drawing_column(ui) else { return draw(ui) };
     let mut left = ui.new_child(egui::UiBuilder::new().id_salt("drawing-column").max_rect(column).layout(Layout::top_down(Align::Min)));
     left.set_clip_rect(column.expand2(vec2(4.0, 0.0)));
-    let opened = ui.data(|d| d.get_temp::<u64>(drawing_column_id())).unwrap_or_default();
+    let opened = ui.data(|d| d.get_temp::<u64>(drawing_opened_id())).unwrap_or_default();
     let area = egui::ScrollArea::vertical().id_salt(("drawing-scroll", opened)).auto_shrink([false, false]);
     // One width with and without the bar: the height follows it, and could call the bar back.
     let width = column.width() - left.spacing().scroll.allocated_width();
     scroll_body(&mut left, area, &mut |ui| {
         let top = ui.cursor().top();
-        ui.data_mut(|d| d.insert_temp(drawing_column_id(), top));
+        ui.data_mut(|d| d.insert_temp(drawing_top_id(), top));
         ui.set_max_width(width);
         draw(ui);
     });
@@ -313,7 +323,7 @@ pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
 #[inline(never)]
 pub fn drawing_room(ui: &Ui) -> Option<f32> {
     let column = drawing_column(ui)?;
-    let top = ui.data(|d| d.get_temp::<f32>(drawing_column_id()))?;
+    let top = ui.data(|d| d.get_temp::<f32>(drawing_top_id()))?;
     Some(column.height() - (ui.cursor().top() - top) - 4.0)
 }
 
@@ -323,6 +333,10 @@ pub fn drawing_room(ui: &Ui) -> Option<f32> {
 pub fn show_letter(ui: &Ui, letter: Option<Id>, drawing: Rect) {
     let Some(column) = drawing_column(ui) else { return };
     let (last, now) = (Id::NULL.with("drawing-focus"), ui.memory(|m| m.focused()));
+    // In a list open over the panel: the field it was opened from stays the last one.
+    if now.and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| r.layer_id != ui.layer_id()) {
+        return;
+    }
     let same = now == ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<Option<Id>>(last), now));
     // The drawing's own letters and chips stand in its column: egui scrolls to those.
     let field = now.and_then(|id| ui.ctx().read_response(id)).filter(|r| !column.x_range().contains(r.rect.center().x));
@@ -361,16 +375,33 @@ struct List {
 /// walk the rows; Enter and Space pick one, the chosen one too. Picking a row and Escape close
 /// only the list and give the focus back to the control. With `filter`, the hint of its box, the
 /// typed text narrows the rows down: `rows` gets it in lower case.
-#[inline(never)]
 pub fn drop_down(
     ui: &mut Ui,
     combo: egui::ComboBox<'_>,
     filter: Option<&str>,
     rows: &mut dyn FnMut(&mut Ui, &str),
 ) -> egui::InnerResponse<Option<()>> {
+    drop_down_under(ui, combo, filter, 0.0, rows)
+}
+
+/// [`drop_down`] in a window whose title ends at `title`: a list that opens upward stops under it.
+#[inline(never)]
+pub fn drop_down_under(
+    ui: &mut Ui,
+    combo: egui::ComboBox<'_>,
+    filter: Option<&str>,
+    title: f32,
+    rows: &mut dyn FnMut(&mut Ui, &str),
+) -> egui::InnerResponse<Option<()>> {
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
-    let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
+    let window = ui.ctx().content_rect();
+    let mut height = (window.height() - 32.0).min(300.0);
+    if title > 0.0 {
+        // The larger of the room below the control and the room between it and the title.
+        let top = ui.cursor().top();
+        height = height.min((window.bottom() - top - ui.spacing().interact_size.y - 16.0).max(top - title - 14.0).max(96.0));
+    }
     let out = combo
         .height(f32::INFINITY)
         .popup_style(egui::style::StyleModifier::new(|style| {
@@ -407,9 +438,25 @@ pub fn drop_down(
                 ui.add_space(2.0);
             }
             let area = egui::ScrollArea::vertical().max_height(height - if filter.is_some() { 32.0 } else { 0.0 });
+            // No key leaves the list for what is behind it: Tab closes it, and a row has no neighbour aside.
+            let typing = ui.memory(|m| m.has_focus(edit));
+            let (tab, held) = ui.input_mut(|i| {
+                use egui::Modifiers as M;
+                if typing {
+                    (false, i.consume_key(M::SHIFT, Key::Tab))
+                } else {
+                    (i.consume_key(M::NONE, Key::Tab), i.consume_key(M::NONE, Key::ArrowLeft) | i.consume_key(M::NONE, Key::ArrowRight))
+                }
+            });
+            if tab {
+                ui.close();
+            }
+            if tab || held {
+                ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            }
             scroll_body(ui, area, &mut |ui| {
                 // Home and End move the cursor while the filter is being typed.
-                if !(ui.memory(|m| m.has_focus(edit)) && ui.input(|i| i.key_pressed(Key::Home) || i.key_pressed(Key::End))) {
+                if !(typing && ui.input(|i| i.key_pressed(Key::Home) || i.key_pressed(Key::End))) {
                     menu_keys(ui, edit);
                 }
                 rows(ui, &list.filter.to_lowercase());
