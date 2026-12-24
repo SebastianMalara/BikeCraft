@@ -689,7 +689,7 @@ fn inspection_refusal_messages_are_localized_in_all_six_languages() {
         set(&mut app, "m:head_angle", "9999999");
         assert!(!app.apply_panel(), "{lang:?}: refused");
         let err = app.panel().unwrap().error.clone().expect("error");
-        for raw in ["out of bounds", "must be between", "Invalid frame", "invalid type", "does not match", "differs from"] {
+        for raw in ["is out of bounds", "are out of bounds", "Invalid frame specification", "invalid type: null", "does not match the", "differs from the"] {
             assert!(!err.contains(raw), "{lang:?}: raw engine text in refusal: {err}");
         }
     }

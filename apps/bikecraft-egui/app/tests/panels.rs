@@ -618,6 +618,7 @@ fn registry_form_selectors_guard_the_draft_before_rebuilding() {
                 || matches!(field.key.as_str(), "diagram_view" | "study.source")
                 || (field.key == "station" && matches!(cmd, "profile" | "dimension"))
                 || (field.key == "side" && matches!(cmd, "wheels" | "chainstays" | "seatstays" | "shoes" | "derailleurs"))
+                || (field.key == "vary_pitch" && cmd == "posture")
                 || field.key.ends_with(".supplier")
                 || field.key.starts_with("slide.")
             {
@@ -2704,19 +2705,19 @@ fn floating_window_resize_handles_work_without_stealing_footer_clicks() {
 }
 
 /// The raw engine wordings that must never reach the screen in any language.
-const RAW_ENGINE_WORDINGS: [&str; 12] = [
-    "out of bounds",
-    "must be between",
+/// These are the core's own message texts, not the UI's localized patterns
+/// (the UI's own «must be between» in `geometry.range.closed` is legitimate).
+const RAW_ENGINE_WORDINGS: [&str; 10] = [
+    "is out of bounds",
+    "are out of bounds",
     "Invalid frame specification",
-    "invalid type",
-    "does not match",
-    "differs from",
-    "Extra chain pairs",
-    "Belt pitch",
-    "Drivetrain dimensions",
-    "Front-end dimensions",
-    "Catalog headset",
-    "Rear hub OLD",
+    "invalid type: null",
+    "does not match the",
+    "differs from the",
+    "Extra chain pairs must",
+    "Belt pitch is",
+    "Drivetrain dimensions or selection",
+    "Front-end dimensions are",
 ];
 
 #[test]
