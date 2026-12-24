@@ -5,9 +5,9 @@
 //! the project tab ([`crate::app::Doc::tree_closed`]).
 
 use bikecraft_ui_kit::panels::{self, TreeMode};
-use bikecraft_ui_kit::theme::{self, Tokens, size};
+use bikecraft_ui_kit::theme::{self, size, Tokens};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{Align2, CornerRadius, Id, Rect, Sense, Ui, pos2, vec2};
+use egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Ui};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands::WORKSPACES;
@@ -15,65 +15,156 @@ use crate::workspace::{move_tree, panel_header, part_label, resize_tree};
 
 pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMode, forced: bool) {
     let t = app.tokens;
-    let lang = app.lang();
-    widgets::paint_card(ui, rect, &t);
-    let ws = WORKSPACES[app.workspace].id;
-    let ws_env = WORKSPACES[app.workspace].env;
     if mode == TreeMode::Rail {
-        let expand = Rect::from_min_size(rect.min + vec2(8.0, 8.0), vec2(32.0, 32.0));
-        if widgets::icon_button_at(ui, expand, "chevrons-right", &format!("{} (⌘B)", lang.t("expand")), t.icon, t.hover).clicked() {
-            let mut p = app.prefs();
-            p.tree_collapsed = false;
-            if forced {
-                // No room for both: the parameter panel steps back to its header.
-                p.params_collapsed = true;
-            }
-            app.set_prefs(p);
-        }
-        let items: &[(&str, &str)] = &[("ruler", "geometry"), ("layers", "tubes"), ("cog", "components"), ("pencil-ruler", "dimensions")];
-        for (i, (icon, key)) in items.iter().enumerate() {
-            let r = Rect::from_min_size(rect.min + vec2(8.0, 52.0 + i as f32 * 38.0), vec2(32.0, 32.0));
-            if widgets::icon_button_at(ui, r, icon, lang.t(key), t.icon, t.hover).clicked() && ws == "progetto" {
-                if *key == "geometry" {
-                    app.open_command("primary");
-                } else if *key == "dimensions" {
-                    if forced {
-                        // On phones where the left panel is forced to a rail, open the
-                        // standard-dimensions sheet directly so "Show all dimensions" and
-                        // every per-reading control are immediately usable.
-                        app.open_command("standard_dims");
-                    } else {
-                        let mut p = app.prefs();
-                        p.tree_collapsed = false;
-                        app.set_prefs(p);
-                        app.doc_mut().tree_closed.remove("dimensions");
-                    }
-                }
-            }
-        }
-        return;
+        return rail(app, ui, rect, forced);
     }
-    let (icon, title) = match ws {
-        "progetto" => ("list-tree", lang.t("tree")),
-        "disegno" => ("layout-template", lang.t("sheets")),
-        _ => ("box", lang.t("bodies")),
-    };
-    panel_header(ui, &t, rect, icon, title);
+    widgets::paint_card(ui, rect, &t);
+    let collapse = header(app, ui, rect);
     // The header moves the panel (§3.7 rule 6); the collapse button stays clickable.
     let head = Rect::from_min_max(rect.min, pos2(rect.right() - 38.0, rect.top() + panels::HEADER_HEIGHT));
     move_tree(app, ui, head, rect);
-    let collapse = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-    if widgets::icon_button_at(ui, collapse, "chevrons-left", &format!("{} (⌘B)", lang.t("collapse")), t.icon, t.hover).clicked() {
+    if collapse.clicked() {
         let mut p = app.prefs();
         p.tree_collapsed = true;
         app.set_prefs(p);
     }
     resize_tree(app, ui, rect);
+    body(app, ui, rect);
+}
+
+/// The collapsed tree: `>>`, then in Progetto one icon for each of its groups.
+fn rail(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, forced: bool) {
+    let t = app.tokens;
+    let lang = app.lang();
+    let mut items = vec![("chevrons-right", "expand")];
+    if WORKSPACES[app.workspace].id == "progetto" {
+        items.push(("ruler", "geometry"));
+        if !app.doc().drawing.parts.is_empty() {
+            items.push(("layers", "tubes"));
+        }
+        if !crate::forms::componenti::tree(app).is_empty() {
+            items.push(("cog", "components"));
+        }
+        items.push(("pencil-ruler", "dimensions"));
+    }
+    let slot = |i| Rect::from_min_size(rect.min + panels::rail_slot(i, rect.height()), egui::Vec2::splat(panels::RAIL_BUTTON));
+    // As wide as the icons shown, which may be fewer than the layout left room for.
+    let width = slot(items.len() - 1).right() + 8.0 - rect.left();
+    widgets::paint_card(ui, Rect::from_min_size(rect.min, vec2(width, rect.height())), &t);
+    for (i, (icon, key)) in items.into_iter().enumerate() {
+        let id = Id::NULL.with(("rail", key));
+        let tip = if i == 0 { format!("{} (⌘B)", lang.t(key)) } else { lang.t(key).to_string() };
+        if !widgets::icon_button_id(ui, id, slot(i), icon, &tip, t.icon, t.hover).clicked() {
+            continue;
+        }
+        let group = match key {
+            "geometry" => {
+                app.open_command("primary");
+                if forced {
+                    continue;
+                }
+                key.to_string()
+            }
+            // With no room for the tree, the standard-dimensions sheet has every reading.
+            "dimensions" if forced => {
+                app.open_command("standard_dims");
+                continue;
+            }
+            "components" => format!("module:{}", lang.t(key)),
+            "expand" => String::new(),
+            _ => key.to_string(),
+        };
+        app.doc_mut().tree_closed.remove(&group);
+        ui.data_mut(|d| d.insert_temp(reveal_id(), group));
+        if forced {
+            // No room beside the rail: the tree opens over the work area until dismissed.
+            ui.data_mut(|d| d.insert_temp(flyout_id(), id));
+            egui::Popup::open_id(ui.ctx(), flyout_id());
+        } else {
+            let mut p = app.prefs();
+            p.tree_collapsed = false;
+            app.set_prefs(p);
+        }
+    }
+    if forced && egui::Popup::is_id_open(ui.ctx(), flyout_id()) {
+        flyout(app, ui, rect);
+    }
+}
+
+fn flyout_id() -> Id {
+    Id::NULL.with("tree-flyout")
+}
+
+/// The group to scroll to the next time the tree is drawn.
+fn reveal_id() -> Id {
+    Id::NULL.with("tree-reveal")
+}
+
+/// Set by a click on a row of the tree.
+fn picked_id() -> Id {
+    Id::NULL.with("tree-picked")
+}
+
+/// The tree over a window too narrow to hold it: the open panel stays as it is underneath.
+/// `<<`, Esc, a tap elsewhere or picking a row closes it.
+fn flyout(app: &mut BikeCraftApp, ui: &mut Ui, rail: Rect) {
+    let t = app.tokens;
+    let screen = ui.ctx().content_rect();
+    let width = panels::TREE.default.min(screen.width() - 16.0);
+    // A low window needs its whole height.
+    let top = if screen.bottom() - rail.top() < 320.0 { screen.top() + 8.0 } else { rail.top() };
+    let rect = Rect::from_min_size(pos2(rail.left().min(screen.right() - 8.0 - width), top), vec2(width, screen.bottom() - 8.0 - top));
+    ui.data_mut(|d| d.remove::<bool>(picked_id()));
+    let mut back = false;
+    egui::Popup::new(flyout_id(), ui.ctx().clone(), rect.min, ui.layer_id())
+        .open_memory(None)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .frame(egui::Frame::NONE)
+        .show(|ui| {
+            ui.allocate_exact_size(rect.size(), Sense::hover());
+            widgets::paint_card(ui, rect, &t);
+            let collapse = header(app, ui, rect);
+            // `>>` opens no group: the keyboard starts on `<<`.
+            if ui.data(|d| d.get_temp::<String>(reveal_id())).is_some_and(|g| g.is_empty()) && !ui.is_sizing_pass() {
+                collapse.request_focus();
+                ui.data_mut(|d| d.remove::<String>(reveal_id()));
+            }
+            back = collapse.clicked();
+            body(app, ui, rect);
+        });
+    if back || ui.data(|d| d.get_temp::<bool>(picked_id())).is_some() {
+        egui::Popup::close_id(ui.ctx(), flyout_id());
+    }
+    if back || (!egui::Popup::is_id_open(ui.ctx(), flyout_id()) && ui.input(|i| i.key_pressed(egui::Key::Escape))) {
+        if let Some(opener) = ui.data(|d| d.get_temp::<Id>(flyout_id())) {
+            ui.memory_mut(|m| m.request_focus(opener));
+        }
+    }
+}
+
+/// The tree's title bar; returns its `<<` button.
+fn header(app: &BikeCraftApp, ui: &mut Ui, rect: Rect) -> egui::Response {
+    let t = app.tokens;
+    let lang = app.lang();
+    let (icon, title) = match WORKSPACES[app.workspace].id {
+        "progetto" => ("list-tree", lang.t("tree")),
+        "disegno" => ("layout-template", lang.t("sheets")),
+        _ => ("box", lang.t("bodies")),
+    };
+    panel_header(ui, &t, rect, icon, title);
+    let collapse = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
+    widgets::icon_button_at(ui, collapse, "chevrons-left", &format!("{} (⌘B)", lang.t("collapse")), t.icon, t.hover)
+}
+
+fn body(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
+    let t = app.tokens;
+    let lang = app.lang();
+    let ws = WORKSPACES[app.workspace].id;
     let body = Rect::from_min_max(
         pos2(rect.left() + 6.0, rect.top() + panels::HEADER_HEIGHT + 6.0),
         pos2(rect.right() - 6.0, rect.bottom() - 6.0),
     );
-    let output = crate::forms::output_tree_groups(app, ws_env);
+    let output = crate::forms::output_tree_groups(app, WORKSPACES[app.workspace].env);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
     child.set_clip_rect(body);
     egui::ScrollArea::vertical().id_salt("tree-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
@@ -97,6 +188,7 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
                 }
             }
         }
+        widgets::reveal_focus(ui);
     });
 }
 
@@ -226,6 +318,14 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
 fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str, label: &str) -> (Rect, bool) {
     let mut open = !app.doc().tree_closed.contains(key);
     let (r, resp) = ui.push_id(("tree-group", key), |ui| tree_group(ui, t, icon, label, open)).inner;
+    // A rail icon asked for this group. Geometry leaves the focus to the panel it opens.
+    if !ui.is_sizing_pass() && ui.data(|d| d.get_temp::<String>(reveal_id())).is_some_and(|g| g == key) {
+        resp.scroll_to_me(Some(egui::Align::TOP));
+        if key != "geometry" {
+            resp.request_focus();
+        }
+        ui.data_mut(|d| d.remove::<String>(reveal_id()));
+    }
     if resp.clicked() {
         open = !open;
         let closed = &mut app.doc_mut().tree_closed;
@@ -252,9 +352,17 @@ fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (
         theme::font(10.0),
         if resp.hovered() { t.text } else { t.text_dim },
     );
+    focus_ring(ui, t, &resp);
     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 24.0, r.center().y), vec2(14.0, 14.0)), icon, t.icon);
     ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, label, theme::font_semibold(size::FONT_LABEL), t.text);
     (r, resp)
+}
+
+fn focus_ring(ui: &Ui, t: &Tokens, resp: &egui::Response) {
+    if resp.has_focus() {
+        let stroke = egui::Stroke::new(2.0, t.accent);
+        ui.painter().rect_stroke(resp.rect, CornerRadius::same(size::RADIUS_SM), stroke, egui::StrokeKind::Inside);
+    }
 }
 
 fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &str, selected: bool) -> egui::Response {
@@ -264,6 +372,10 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.accent_soft);
     } else if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.hover);
+    }
+    focus_ring(ui, t, &resp);
+    if resp.clicked() {
+        ui.data_mut(|d| d.insert_temp(picked_id(), true));
     }
     let mut x = r.left() + 26.0;
     if let Some(l) = letter {

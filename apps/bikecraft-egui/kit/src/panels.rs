@@ -39,6 +39,20 @@ pub const SNAP: f32 = 24.0;
 pub const EDGE_GAP: f32 = 8.0;
 /// The tree collapsed to icons.
 pub const RAIL_WIDTH: f32 = 48.0;
+/// The most icons a rail holds, and the side of each.
+const RAIL_ICONS: usize = 5;
+pub const RAIL_BUTTON: f32 = 32.0;
+
+/// Where icon `i` goes in a rail `height` high: one column while it fits, then more columns, so
+/// that no icon leaves a low window.
+pub fn rail_slot(i: usize, height: f32) -> egui::Vec2 {
+    if height >= 200.0 {
+        return egui::vec2(8.0, if i == 0 { 8.0 } else { 14.0 + i as f32 * 38.0 });
+    }
+    let margin = ((height - RAIL_BUTTON) / 2.0).clamp(0.0, 8.0);
+    let rows = (((height - 2.0 * margin + 2.0) / 34.0) as usize).max(1);
+    egui::vec2(8.0 + (i / rows) as f32 * 36.0, margin + (i % rows) as f32 * 34.0)
+}
 /// Share of the work-area width that must stay free for the drawing.
 pub const MIN_FREE_SHARE: f32 = 0.55;
 /// The parameter panel grows with its content up to this share of the work-area height.
@@ -362,7 +376,8 @@ pub fn layout(req: &Request) -> Layout {
     let tree_limit = budget - side(Some(PARAMS.min)) - 2.0 * EDGE_GAP;
     let sheet_alone = req.params_open && !prefs.params_collapsed && work.width() <= NARROW_WINDOW;
     let tree_shown = req.tree && !req.params_short && !sheet_alone;
-    let forced_rail = tree_shown && !prefs.tree_collapsed && tree_limit < TREE.min;
+    // No room for the whole tree, whatever the user chose.
+    let forced_rail = tree_shown && tree_limit < TREE.min;
     let tree_mode = match (tree_shown, prefs.tree_collapsed || forced_rail) {
         (false, _) => TreeMode::Hidden,
         (true, true) => TreeMode::Rail,
@@ -370,7 +385,7 @@ pub fn layout(req: &Request) -> Layout {
     };
     let tree_width = match tree_mode {
         TreeMode::Hidden => None,
-        TreeMode::Rail => Some(RAIL_WIDTH),
+        TreeMode::Rail => Some(rail_slot(RAIL_ICONS - 1, inner.height()).x + RAIL_BUTTON + 8.0),
         TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit)),
     };
     let tree_take = side(tree_width);
@@ -391,7 +406,13 @@ pub fn layout(req: &Request) -> Layout {
             Edge::Left => inner.left() + tree_inset,
             Edge::Right => inner.right() - tree_inset - width,
         };
-        Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, inner.height()))
+        let mut rect = Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, inner.height()));
+        // A rail lower than one button borrows the gaps around it.
+        let short = (RAIL_BUTTON + 2.0).min(work.height()) - rect.height();
+        if tree_mode == TreeMode::Rail && short > 0.0 {
+            rect = rect.expand2(egui::vec2(0.0, short / 2.0));
+        }
+        rect
     });
 
     let mut free = work;
