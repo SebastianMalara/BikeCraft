@@ -1109,7 +1109,7 @@ fn the_language_list_stops_under_the_settings_title() {
     let modal = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
     let shown = widgets(&hs.ctx, modal);
     let close = shown.iter().find(|w| w.role == Some(Role::Button) && w.rect.top() < 40.0).expect("the close button").rect;
-    let language = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).next_back().unwrap();
+    let language = shown.into_iter().rfind(|w| w.role == Some(Role::ComboBox)).unwrap();
     give_focus(&mut hs, language.id);
     press(&hs, Key::Enter, Modifiers::NONE);
     settle(&mut hs);
