@@ -296,6 +296,32 @@ pub(crate) fn footer_has_pending_apply(app: &BikeCraftApp, form: Option<&crate::
     !form.is_some_and(|form| form.read_only) && !componenti::cockpit_blocked(app) && app.typed_panel_pending_in(form)
 }
 
+/// The reason a disabled Apply cannot run, in the plan's priority order: a
+/// named prerequisite or lock, a load or failed load, an already-attached
+/// state, then the generic «edit a value».
+fn disabled_apply_reason(app: &BikeCraftApp, cmd_id: &str, form: Option<&crate::forms::Form>, blocked: bool, tube_locked: bool, tube_loading: bool, special_locked: bool) -> Option<String> {
+    let lang = app.lang();
+    if blocked {
+        return crate::forms::componenti::cockpit_block_error(app);
+    }
+    if tube_locked {
+        return Some(lang.t("extraTube.locked").to_owned());
+    }
+    if tube_loading {
+        return Some(lang.t("diagram.loading").to_owned());
+    }
+    if special_locked {
+        return Some(lang.t("special.catalog.locked").to_owned());
+    }
+    if cmd_id == crate::app::KINEMATICS && app.panel().and_then(|p| p.study.as_ref()).is_some_and(|s| s.window.attached()) {
+        return Some(lang.t("refusal.alreadyAttached").to_owned());
+    }
+    if form.is_some_and(|f| f.read_only) {
+        return None;
+    }
+    Some(lang.t("refusal.editToApply").to_owned())
+}
+
 pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode) {
     let t = app.tokens;
     let lang = app.lang();
@@ -564,8 +590,16 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         }
         return;
     }
-    let apply = widgets::button(&mut f, apply_label, widgets::Kind::Secondary, apply || shis_reapply && !blocked);
-    if !colour_wait && apply.clicked() {
+    let apply_enabled = apply || shis_reapply && !blocked;
+    let apply_btn = widgets::button(&mut f, apply_label, widgets::Kind::Secondary, apply_enabled);
+    if !apply_enabled {
+        // E2: a disabled action says why, beside it and to assistive technology.
+        if let Some(reason) = disabled_apply_reason(app, cmd_id, form.as_ref(), blocked, tube_locked, tube_loading, special_locked) {
+            apply_btn.clone().on_disabled_hover_text(&reason);
+            f.ctx().accesskit_node_builder(apply_btn.id, |node| node.set_description(reason));
+        }
+    }
+    if !colour_wait && apply_btn.clicked() {
         apply_form_panel(app, form.as_ref());
     }
     let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);

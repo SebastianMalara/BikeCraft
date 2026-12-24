@@ -3118,5 +3118,21 @@
     "es": "Las modificaciones siguen en el panel. Revisa los valores e inténtalo de nuevo.",
     "fr": "Vos modifications sont encore dans le panneau. Vérifiez les valeurs et réessayez.",
     "pt": "As alterações ainda estão no painel. Verifique os valores e tente novamente."
+  },
+  "refusal.editToApply": {
+    "it": "Modifica un valore per applicare.",
+    "en": "Edit a value to apply.",
+    "de": "Ändere einen Wert, um anzuwenden.",
+    "es": "Modifica un valor para aplicar.",
+    "fr": "Modifiez une valeur pour appliquer.",
+    "pt": "Modifique um valor para aplicar."
+  },
+  "refusal.alreadyAttached": {
+    "it": "La cinematica è già collegata. Usa «Stacca dal progetto» per scollegarla.",
+    "en": "The kinematics is already attached. Use «Detach from project» to detach it.",
+    "de": "Die Kinematik ist bereits verbunden. Verwende «Vom Projekt lösen» zum Lösen.",
+    "es": "La cinemática ya está conectada. Usa «Desconectar del proyecto» para desconectarla.",
+    "fr": "La cinématique est déjà liée. Utilisez « Détacher du projet » pour la détacher.",
+    "pt": "A cinemática já está ligada. Usa « Desta do projeto » para a destacar."
   }
 }
