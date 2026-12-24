@@ -482,7 +482,7 @@ mod tests {
     #[test]
     fn studio_tables_are_complete_in_every_language() {
         let it = studio(Lang::It).expect("Italian embedded");
-        assert!(it.len() > 4000, "{} Studio messages", it.len());
+        assert!(it.len() > 3000, "{} Studio messages", it.len());
         for l in Lang::ALL {
             let table = studio(l).expect("all languages embedded natively");
             assert_eq!(table.len(), it.len(), "{} has {} messages", l.code(), table.len());
@@ -491,6 +491,33 @@ mod tests {
                 assert_eq!(placeholders(other), placeholders(pattern), "{key} in {}", l.code());
             }
         }
+    }
+
+    /// Studio's tables hold only the messages the app can ask for, so a message named in the
+    /// sources must be there: a missing one would show as "?".
+    #[test]
+    fn every_message_named_in_the_sources_exists() {
+        let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        let (mut named, mut missing) = (0, Vec::new());
+        while let Some(dir) = dirs.pop() {
+            for path in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                let source = std::fs::read_to_string(&path).unwrap_or_default();
+                for call in [".t(\"", ".f(\""] {
+                    for key in source.split(call).skip(1).filter_map(|rest| rest.split('"').next()) {
+                        named += 1;
+                        if key != "no.such.key" && !Lang::It.has(key) {
+                            missing.push(format!("{}: {key}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(named > 1000, "{named} messages found in the sources");
+        assert!(missing.is_empty(), "{missing:#?}");
     }
 
     #[test]

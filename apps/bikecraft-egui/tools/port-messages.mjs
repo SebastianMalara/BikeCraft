@@ -3,8 +3,9 @@
 // Keys and {placeholders} stay as in Studio. Run from the repository root or anywhere:
 //   node apps/bikecraft-egui/tools/port-messages.mjs
 // Re-run after Studio's tables change; `cargo test` checks that every language has the
-// same keys as Italian.
-import {mkdirSync, writeFileSync} from "node:fs";
+// same keys as Italian. The web build embeds the Italian table, so the tables hold only the
+// messages the app uses: only keys already in studio.it.json are written. Add a new one there first.
+import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 
@@ -21,7 +22,8 @@ const extra = {
   pt: (await load("messages-pt.js")).portuguese,
 };
 
-const keys = Object.keys(messages).sort();
+const used = JSON.parse(readFileSync(join(out, "studio.it.json"), "utf8"));
+const keys = Object.keys(messages).filter((key) => key in used).sort();
 const tables = {it: {}, en: {}, de: {}, es: {}, fr: {}, pt: {}};
 for (const key of keys) {
   const entry = messages[key];
