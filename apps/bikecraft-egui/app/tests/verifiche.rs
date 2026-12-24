@@ -672,7 +672,9 @@ fn inspection_refuses_impossible_measurements_and_keeps_legacy_records() {
     set(&mut app, "m:reach", "");
     set(&mut app, "m:head_angle", "80");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    let records = &app.doc().document["inspection"]["records"];
+    // Assembly document: inspection lives under "frame".
+    let frame = if app.doc().document.get("assembly_version").is_some() { &app.doc().document["frame"] } else { &app.doc().document };
+    let records = &frame["inspection"]["records"];
     assert!(records.is_array() && !records.as_array().unwrap().is_empty(), "record saved");
     let measured = records[0]["readings"].as_array().unwrap().iter().find(|r| r["id"] == "head_angle").unwrap()["measured"].as_f64().unwrap();
     assert_eq!(measured, 80.0, "out-of-tolerance value recorded as measured");
