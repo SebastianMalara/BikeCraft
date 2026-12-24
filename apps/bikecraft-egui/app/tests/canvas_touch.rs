@@ -244,8 +244,22 @@ fn every_handle_with_a_number_opens_it() {
         assert!(!ids.is_empty(), "{name}: no handles");
         for id in ids {
             let Some(at) = handles(&h).into_iter().find(|(i, _)| *i == id).map(|(_, p)| p) else { continue };
+            // A handle without a field gives way to a neighbour in reach that opens
+            // something; only alone does it open nothing.
+            let (component, fields) = drivers(&mut h, &id);
+            let near = |q: Pos2| (q.x - at.x).abs() <= 12.0 && (q.y - at.y).abs() <= 12.0;
+            let idle = component.is_none() && expected(&fields).is_none();
+            let crowded = idle
+                && (handles(&h).into_iter().any(|(other, q)| {
+                    let (component, fields) = drivers(&mut h, &other);
+                    near(q) && (component.is_some() || expected(&fields).is_some())
+                }) || app(&mut h).probe.readings.iter().any(|(_, r)| r.distance_to_pos(at) <= 12.0));
             touch_tap(&mut h, at);
-            check_opened(&mut h, &id, name);
+            if crowded {
+                assert!(app(&mut h).panel().is_some(), "{name} {id}: the neighbour did not answer");
+            } else {
+                check_opened(&mut h, &id, name);
+            }
             close(&mut h);
         }
     }
@@ -271,6 +285,16 @@ fn off_centre_taps_answer_for_the_nearest_handle() {
                 {
                     continue;
                 }
+                // A handle without a field gives way to any neighbour in reach that
+                // opens something; that case has its own test.
+                let (component, fields) = drivers(&mut h, id);
+                let near = |q: Pos2| (q.x - p.x).abs() <= 12.0 && (q.y - p.y).abs() <= 12.0;
+                if component.is_none()
+                    && expected(&fields).is_none()
+                    && (all.iter().any(|(other, q)| other != id && near(*q)) || labels.iter().any(|r| r.distance_to_pos(p) <= 12.0))
+                {
+                    continue;
+                }
                 touch_tap(&mut h, p);
                 check_opened(&mut h, id, &format!("{w}x{height} {off:?}"));
                 close(&mut h);
@@ -278,6 +302,53 @@ fn off_centre_taps_answer_for_the_nearest_handle() {
             }
         }
         assert!(tried > 8, "{w}x{height}: only {tried} free points");
+    }
+}
+
+/// The junction handles have no field; a tap beside them must not go to waste
+/// while a handle or label that opens something is within reach.
+#[test]
+fn a_tap_beside_a_handle_without_a_field_opens_the_neighbour() {
+    for (w, height) in [(390.0, 844.0), (360.0, 740.0), (844.0, 390.0), (1440.0, 900.0)] {
+        let mut h = with_project(vec2(w, height));
+        mark_touch(&mut h);
+        close(&mut h);
+        let work = app(&mut h).probe.canvas.expect("canvas");
+        for id in ["head", "seat_top", "head_bottom"] {
+            for x in [-11.0, 0.0, 11.0] {
+                for y in [-11.0, 0.0, 11.0] {
+                    let at = handles(&h).into_iter().find(|(i, _)| i == id).unwrap_or_else(|| panic!("{w}x{height}: no {id}")).1;
+                    let p = at + vec2(x, y);
+                    if !work.contains(p) {
+                        continue;
+                    }
+                    touch_tap(&mut h, p);
+                    assert!(app(&mut h).panel().is_some(), "{w}x{height} {id} {x},{y}: the tap opened nothing");
+                    close(&mut h);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_view_moved_by_touch_stays_when_the_width_changes() {
+    for gesture in ["one finger", "two fingers"] {
+        let mut h = with_project(vec2(844.0, 390.0));
+        mark_touch(&mut h);
+        let work = app(&mut h).probe.canvas.expect("canvas");
+        let free = pos2(work.right() - 60.0, work.center().y);
+        let before = app(&mut h).doc().views[0].expect("view");
+        if gesture == "one finger" {
+            touch_drag(&mut h, free, free + vec2(-40.0, 30.0));
+        } else {
+            pinch(&mut h, free - vec2(120.0, 0.0), vec2(-40.0, 30.0));
+        }
+        let moved = app(&mut h).doc().views[0].expect("view");
+        assert!(moved != before, "{gesture}: the view did not move");
+        h.set_size(vec2(700.0, 390.0));
+        settle(&mut h);
+        assert!(app(&mut h).doc().views[0] == Some(moved), "{gesture}: a moved view was fitted again");
     }
 }
 
@@ -424,6 +495,18 @@ fn a_moved_line_survives_taps_near_it_and_tiny_drags() {
 }
 
 // ----- moving the view -----------------------------------------------------------
+
+/// Two fingers 80 px apart around `centre`, moved together by `delta`.
+fn pinch(h: &mut Harness<'static, State>, centre: Pos2, delta: Vec2) {
+    for (phase, c) in [(TouchPhase::Start, centre), (TouchPhase::Move, centre), (TouchPhase::Move, centre + delta), (TouchPhase::End, centre + delta)] {
+        touch(h, 0, phase, c - vec2(40.0, 0.0));
+        touch(h, 1, phase, c + vec2(40.0, 0.0));
+        h.event(Event::PointerMoved(c - vec2(40.0, 0.0)));
+        h.step();
+    }
+    h.event(Event::PointerGone);
+    settle(h);
+}
 
 #[test]
 fn two_fingers_pan_and_zoom() {

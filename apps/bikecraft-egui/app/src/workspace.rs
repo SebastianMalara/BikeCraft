@@ -652,18 +652,18 @@ enum Aim {
 /// The nearest handle or label within reach of `p`: at least [`REACH`] from its
 /// centre in every direction where nothing nearer exists. Only the area that
 /// answers grows; nothing is drawn differently. `handles` are (index, centre,
-/// drawn radius).
-fn aim(p: egui::Pos2, handles: &[(usize, egui::Pos2, f32)], labels: &[Rect]) -> Option<Aim> {
-    let nodes = handles.iter().filter_map(|&(i, at, radius)| {
+/// drawn radius, idle): an idle handle answers only where nothing else is in reach.
+fn aim(p: egui::Pos2, handles: &[(usize, egui::Pos2, f32, bool)], labels: &[Rect]) -> Option<Aim> {
+    let nodes = handles.iter().filter_map(|&(i, at, radius, idle)| {
         let reach = radius.max(REACH);
         let d = p - at;
-        (d.x.abs() <= reach && d.y.abs() <= reach).then(|| ((d.length() - radius).max(0.0), d.length(), Aim::Node(i)))
+        (d.x.abs() <= reach && d.y.abs() <= reach).then(|| (idle, (d.length() - radius).max(0.0), d.length(), Aim::Node(i)))
     });
     let readings = labels.iter().enumerate().filter_map(|(i, r)| {
         let area = Rect::from_center_size(r.center(), r.size().max(egui::Vec2::splat(2.0 * REACH)));
-        area.contains(p).then(|| (r.distance_to_pos(p), r.center().distance(p), Aim::Reading(i)))
+        area.contains(p).then(|| (false, r.distance_to_pos(p), r.center().distance(p), Aim::Reading(i)))
     });
-    nodes.chain(readings).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|(.., aim)| aim)
+    nodes.chain(readings).min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2))).map(|(.., aim)| aim)
 }
 
 /// The selector keys match the Componenti and drivetrain tree rows.
@@ -1115,7 +1115,9 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
         let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at));
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
-        let sense = match (tap.is_some(), movable) {
+        // A finger's tap on a handle that opens nothing still has to be reported,
+        // so that it can go to a neighbour.
+        let sense = match (finger || tap.is_some(), movable) {
             (true, true) => Sense::click_and_drag(),
             (true, false) => Sense::click(),
             (false, true) => Sense::drag(),
@@ -1172,18 +1174,24 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
 
     let on_canvas = |p: egui::Pos2| work.contains(p) && !covered.iter().any(|r| r.contains(p));
     // A finger means the nearest handle or label, whichever widget egui handed it to.
-    let aimed = |p: egui::Pos2| {
+    // For a tap, a handle that opens nothing gives way to one that does; a drag
+    // takes the nearest of any kind.
+    let aimed = |p: egui::Pos2, tap: bool| {
         if !finger || !on_canvas(p) {
             return None;
         }
-        let nodes: Vec<(usize, egui::Pos2, f32)> =
-            handles.iter().enumerate().filter(|(_, h)| on_canvas(h.at)).map(|(i, h)| (i, h.at, h.radius)).collect();
+        let nodes: Vec<(usize, egui::Pos2, f32, bool)> = handles
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| on_canvas(h.at))
+            .map(|(i, h)| (i, h.at, h.radius, tap && node_tap(&h.node).is_none()))
+            .collect();
         let labels: Vec<Rect> = placed.iter().map(|r| r.rect).collect();
         aim(p, &nodes, &labels)
     };
     let press = ui.input(|i| i.pointer.press_origin());
     if finger {
-        let aim = press.and_then(aimed);
+        let aim = press.and_then(|p| aimed(p, false));
         if (grabbed || held) && app.drag.is_none() && !multi {
             match (aim, press) {
                 (Some(Aim::Reading(i)), Some(o)) => {
@@ -1201,7 +1209,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
                 _ => {}
             }
         }
-        match tapped.filter(|p| on_canvas(*p)).map(|p| (p, aimed(p))) {
+        match tapped.filter(|p| on_canvas(*p)).map(|p| (p, aimed(p, true))) {
             Some((_, Some(Aim::Reading(i)))) => app.open_reading(placed[i].p.id),
             Some((_, Some(Aim::Node(i)))) => {
                 if let Some(tap) = node_tap(&handles[i].node) {
@@ -1238,7 +1246,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     // A finger's drag belongs to what it pressed; on empty canvas it moves the view.
     let panning = Id::NULL.with("canvas-panning");
     if canvas_resp.drag_started_by(egui::PointerButton::Primary) {
-        let empty = finger && !space && app.drag.is_none() && press.is_some_and(|o| aimed(o).is_none() && near_grip(o).is_none());
+        let empty = finger && !space && app.drag.is_none() && press.is_some_and(|o| aimed(o, false).is_none() && near_grip(o).is_none());
         ui.data_mut(|d| d.insert_temp(panning, empty));
     }
     if ui.data(|d| d.get_temp(panning)).unwrap_or(false) {
