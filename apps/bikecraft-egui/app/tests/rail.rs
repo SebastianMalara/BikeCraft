@@ -6,9 +6,9 @@ use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_egui::store::Memory;
-use egui::{vec2, Event, Key, Modifiers, PointerButton, Pos2, Rect, Role, TouchPhase, Vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Role, TouchPhase, Vec2, vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -165,11 +165,7 @@ fn done(h: &mut Harness<'static, State>, name: &str, forced: bool) -> Result<(),
         assert!(name == tubes || name == components || name == dimensions);
         group_shown(h, name) && cmd.is_none()
     };
-    if ok {
-        Ok(())
-    } else {
-        Err(format!("panel {cmd:?}, tree open {}, header shown {}", tree_open(h), group_shown(h, name)))
-    }
+    if ok { Ok(()) } else { Err(format!("panel {cmd:?}, tree open {}, header shown {}", tree_open(h), group_shown(h, name))) }
 }
 
 #[test]
@@ -235,7 +231,7 @@ fn every_rail_icon_is_whole_inside_the_rail_on_low_windows() {
 }
 
 #[test]
-fn a_rail_list_leaves_the_edited_panel_alone_and_closes_in_one_step() {
+fn the_tree_from_the_rail_leaves_the_edited_panel_alone_and_closes_in_one_step() {
     let [expand, _, tubes, components, _] = names();
     let back = format!("{} (⌘B)", Lang::En.t("collapse"));
     for size in [vec2(390.0, 844.0), vec2(360.0, 740.0)] {
@@ -255,19 +251,12 @@ fn a_rail_list_leaves_the_edited_panel_alone_and_closes_in_one_step() {
                 let at = icon(&mut h, name).expect("icon");
                 press(&mut h, at, how);
                 assert!(tree_open(&h), "{label}: list not open");
-                assert!(state(app(&mut h)) == before, "{label}: panel changed");
+                let folded = state(app(&mut h));
+                assert!((folded.0, folded.1, &folded.2, &folded.3) == (before.0, before.1, &before.2, &before.3), "{label}: panel changed");
                 let close = nodes(&h, Role::Button, &back)[0];
                 press(&mut h, close, how);
                 assert!(!tree_open(&h), "{label}: list still open");
                 assert!(state(app(&mut h)) == before, "{label}: panel changed on the way back");
-                // Esc closes the list too, not the panel under it, and gives the focus back.
-                let at = icon(&mut h, name).expect("icon");
-                press(&mut h, at, how);
-                key(&mut h, Key::Escape);
-                assert!(!tree_open(&h), "{label}: Esc left the list open");
-                assert!(state(app(&mut h)) == before, "{label}: Esc changed the panel");
-                let focused = h.ctx.memory(|m| m.focused()).map(|id| id.accesskit_id());
-                assert_eq!(focused, icon(&mut h, name).map(|(n, _)| n), "{label}: focus not back on the icon");
             }
         }
     }

@@ -378,7 +378,8 @@ pub fn layout(req: &Request) -> Layout {
     let tree_shown = req.tree && !req.params_short && !sheet_alone;
     // No room for the whole tree, whatever the user chose.
     let forced_rail = tree_shown && tree_limit < TREE.min;
-    let tree_mode = match (tree_shown, prefs.tree_collapsed || forced_rail) {
+    // A panel folded to its header leaves the room to a tree that was asked for.
+    let tree_mode = match (tree_shown, prefs.tree_collapsed || (forced_rail && !prefs.params_collapsed)) {
         (false, _) => TreeMode::Hidden,
         (true, true) => TreeMode::Rail,
         (true, false) => TreeMode::Full,
@@ -386,7 +387,7 @@ pub fn layout(req: &Request) -> Layout {
     let tree_width = match tree_mode {
         TreeMode::Hidden => None,
         TreeMode::Rail => Some(rail_slot(RAIL_ICONS - 1, inner.height()).x + RAIL_BUTTON + 8.0),
-        TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit)),
+        TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit.max(TREE.min))),
     };
     let tree_take = side(tree_width);
     let forced_sheet = req.params_open && (req.params_short || budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
