@@ -88,8 +88,16 @@ const CHIPS_BELOW: f32 = 240.0;
 /// with them in the chip row; with less room than that and its caption it folds into a strip.
 const MIN_LETTERS: f32 = 134.0;
 const MIN_NARROW: f32 = 100.0;
-/// And at least this high beside the fields of a low window, where its caption comes first.
+/// Beside the fields of a low window it gets no smaller than this to make room for its caption.
+/// `below` counts the longest caption, so a column two lines short of it still tries.
 const COLUMN_MIN: f32 = 72.0;
+
+/// How high a drawing beside the fields may be to leave its caption whole in the column. A column
+/// far too low for both (text at 150 % on a phone on its side) scrolls, the drawing at its size.
+pub(super) fn column_height(ui: &Ui, below: f32) -> Option<f32> {
+    let room = bikecraft_ui_kit::widgets::drawing_room(ui)? - below;
+    (room >= COLUMN_MIN - 24.0).then_some(room.max(COLUMN_MIN))
+}
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
@@ -875,9 +883,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         }
     }
     let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
-    // Beside the fields the drawing and its caption fit their column, where the drawing allows.
-    if let Some(room) = bikecraft_ui_kit::widgets::drawing_room(ui) {
-        height = height.min((room - below).max(COLUMN_MIN));
+    if let Some(column) = column_height(ui, below) {
+        height = height.min(column);
     }
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.

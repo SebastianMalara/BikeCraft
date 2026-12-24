@@ -683,8 +683,8 @@ pub(super) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         }
     }
     let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
-    if let Some(room) = bikecraft_ui_kit::widgets::drawing_room(ui) {
-        height = height.min((room - below).max(super::COLUMN_MIN));
+    if let Some(column) = super::column_height(ui, below) {
+        height = height.min(column);
     }
     let packed = temp_usize(ui, state);
     let unpack = |v: usize| v.checked_sub(1);
