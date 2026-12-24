@@ -263,16 +263,36 @@ impl Lang {
     }
 
     /// The text for `key`, falling back to English, then Italian, then "?".
+    ///
+    /// Native builds hold every text, so a key without one is a bug: debug and test builds
+    /// stop there. Italian is checked by itself, because the web build embeds only Italian
+    /// and the fallback would hide a text it lacks. A caller whose key may be unknown uses
+    /// [`Lang::find`].
     #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn t(self, key: &str) -> &'static str {
+        #[cfg(not(target_family = "wasm"))]
+        debug_assert!(self.complete_with(key, tables), "no interface text for \"{key}\" in {} or in Italian", self.code());
         self.t_with(key, tables)
     }
 
+    /// The text for a key that may be unknown (built from an id in a document or a library),
+    /// with the fallback of [`Lang::t`].
+    pub fn find(self, key: &str) -> Option<&'static str> {
+        self.find_with(key, tables)
+    }
+
     fn t_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables + Copy) -> &'static str {
-        self.lookup_with(key, tables_of)
-            .or_else(|| Lang::En.lookup_with(key, tables_of))
-            .or_else(|| Lang::It.lookup_with(key, tables_of))
-            .unwrap_or("?")
+        self.find_with(key, tables_of).unwrap_or("?")
+    }
+
+    fn find_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables + Copy) -> Option<&'static str> {
+        self.lookup_with(key, tables_of).or_else(|| Lang::En.lookup_with(key, tables_of)).or_else(|| Lang::It.lookup_with(key, tables_of))
+    }
+
+    /// Whether both this language and Italian hold `key`, with no fallback between them.
+    #[cfg(not(target_family = "wasm"))]
+    fn complete_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables + Copy) -> bool {
+        [self, Lang::It].into_iter().all(|l| l.lookup_with(key, tables_of).is_some())
     }
 
     /// Whether `key` exists in this language's own tables (no fallback).
@@ -524,10 +544,102 @@ mod tests {
     fn lookup_falls_back_and_fills() {
         assert_eq!(Lang::De.t("preset.road"), "Rennrad");
         assert_eq!(Lang::En.t("home"), "Start");
-        assert_eq!(Lang::Fr.t("no.such.key"), "?");
+        assert_eq!(Lang::Fr.find("no.such.key"), None);
+        assert_eq!(Lang::Fr.t_with("no.such.key", tables), "?");
         assert_eq!(fill("{a} · {b} {", &[("a", "1"), ("b", "2")]), "1 · 2 {");
         assert_eq!(Lang::En.f("close_title", &[("name", "Gravel")]), "Save the changes to “Gravel”?");
         assert_eq!(Lang::from_code("PT"), Some(Lang::Pt));
+    }
+
+    /// The guard of [`Lang::t`]: it names the key, and only where debug assertions are on.
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "no.such.key")]
+    fn an_unknown_key_stops_a_debug_build() {
+        Lang::En.t("no.such.key");
+    }
+
+    /// English must not hide a text Italian lacks, nor Italian one the active language lacks.
+    #[test]
+    fn the_guard_sees_through_the_fallback() {
+        for missing in Lang::ALL {
+            let without = |l: Lang| if l == missing { (None, None) } else { tables(l) };
+            for (lang, key) in Lang::ALL.into_iter().flat_map(|l| [(l, "preset.road"), (l, "language_menu")]) {
+                assert_ne!(lang.t_with(key, without), "?", "{key} in {} without {}", lang.code(), missing.code());
+                assert_eq!(lang.complete_with(key, without), lang != missing && missing != Lang::It, "{key} in {}", lang.code());
+            }
+        }
+    }
+
+    /// Errors, findings and states choose their text at run time: ask for each one the crate
+    /// can name (the guard in [`Lang::t`] stops on a missing text).
+    #[test]
+    fn every_error_and_state_has_its_text() {
+        use crate::{archive, share, templates};
+        use serde_json::json;
+
+        let mut keys: Vec<&str> = bikecraft_host::bcad::MESSAGE_KEYS.iter().map(|(_, key)| *key).collect();
+        keys.extend(crate::commands::COMMANDS.iter().map(|c| c.label));
+        keys.extend(crate::settings::Page::ALL.map(|p| p.key()));
+        keys.extend(bikecraft_presentation::standard_dimensions::LABELS.map(|(_, _, key)| key));
+        keys.extend(
+            ["heat_treatment", "back_purge", "torch_access", "thin_wall"].map(|code| -> &str { format!("joints.note.{code}").leak() }),
+        );
+        {
+            use archive::Error::*;
+            keys.extend(
+                [Unavailable, Unreadable, Full, Storage, DocumentSize, DocumentName, Note, Query, Missing, Altered]
+                    .map(archive::Error::key),
+            );
+        }
+        {
+            use share::Error::*;
+            keys.extend([TooLarge, Random, Format, Key, Authentication, Project].map(share::Error::key));
+        }
+        keys.extend(
+            [
+                "Choose distinct annotation anchors",
+                "Invalid anchor count or annotation offset",
+                "Annotation labels must",
+                "Drawing coordinates must",
+            ]
+            .into_iter()
+            .chain(["at most 40 annotations", ""])
+            .map(crate::forms::quote::error_key),
+        );
+        for l in Lang::ALL {
+            for key in &keys {
+                assert!(!l.t(key).is_empty(), "{key} in {}", l.code());
+            }
+            use templates::Error::*;
+            for error in [TooLarge, MissingField("frame".into()), Json, Invalid, DrawingOnly] {
+                assert!(!error.message(l).is_empty());
+            }
+            use crate::rider_file::{error_text, LoadError};
+            for error in [LoadError::NotRider, LoadError::Version(2), LoadError::Invalid("x".into())] {
+                assert!(!error_text(l, &error).is_empty());
+            }
+            for (kind, subjects) in [
+                ("negative_bb_drop", &[""][..]),
+                ("unusual_trail", &[""]),
+                ("toe_overlap", &[""]),
+                ("fork_axle_diameter_missing", &[""]),
+                ("fender_tire_overlap", &["front", "rear"]),
+                ("rack_overlap", &[""]),
+                ("cargo_overlap", &["frame_bag", "rack_load", "pannier_left", "pannier_right"]),
+                ("cage_boss_count", &["1"]),
+                ("cage_boss_misalignment", &["1"]),
+                ("rear_member_tire_overlap", &["chain_left", "chain_drive", "seat_left", "seat_drive"]),
+                ("stay_drivetrain_overlap", &["chain_left", "chain_drive", "seat_left", "seat_drive"]),
+                ("rear_wheel_side_overlap", &["bb_shell", "seat_tube"]),
+            ] {
+                for (subject, cause) in subjects.iter().flat_map(|s| [(s, "profile"), (s, "crown")]) {
+                    let finding = json!({"kind": kind, "subject": subject, "cause": cause});
+                    let text = crate::bottom::finding_text(l, crate::settings::Units::Millimetres, &finding);
+                    assert!(!text.is_empty() && text != kind, "{kind} in {}", l.code());
+                }
+            }
+        }
     }
 
     #[test]

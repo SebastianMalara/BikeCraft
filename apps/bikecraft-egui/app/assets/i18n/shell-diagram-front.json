@@ -410,7 +410,7 @@
   "fr": "Cercle sur le haut, carré aux cocottes et triangle au début de la partie basse.",
   "pt": "Círculo na parte alta, quadrado nas manetes e triângulo no início da parte baixa."
  },
- "diagram.handlebar-flat.hand_offset_x_mm": {
+ "diagram.handlebar.hand_offset_x_mm": {
   "it": "Dalla punta al punto della mano (+). Avanti positivo, indietro negativo.",
   "en": "From the tip to the hand point (+). Forward is positive, back negative.",
   "de": "Vom Lenkerende zum Handpunkt (+). Vorwärts ist positiv, rückwärts negativ.",
@@ -418,7 +418,7 @@
   "fr": "De l’extrémité au point de la main (+). Positif vers l’avant, négatif vers l’arrière.",
   "pt": "Da ponta ao ponto da mão (+). Para a frente é positivo, para trás negativo."
  },
- "diagram.handlebar-flat.hand_offset_z_mm": {
+ "diagram.handlebar.hand_offset_z_mm": {
   "it": "Dalla punta al punto della mano (+). In alto positivo, in basso negativo.",
   "en": "From the tip to the hand point (+). Up is positive, down negative.",
   "de": "Vom Lenkerende zum Handpunkt (+). Nach oben ist positiv, nach unten negativ.",

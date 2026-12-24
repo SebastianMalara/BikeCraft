@@ -46,13 +46,7 @@ fn display(ctx: &Ctx, value: &Value, suffix: &str) -> String {
 }
 
 fn localized(ctx: &Ctx, prefix: &str, id: &str) -> String {
-    let key = format!("{prefix}{id}");
-    let translation = ctx.t(&key);
-    if translation == "?" {
-        id.to_string()
-    } else {
-        translation
-    }
+    ctx.lang.find(&format!("{prefix}{id}")).unwrap_or(id).to_string()
 }
 
 fn text_input(ctx: &Ctx, key: &str, label: &str, value: &Value) -> Field {

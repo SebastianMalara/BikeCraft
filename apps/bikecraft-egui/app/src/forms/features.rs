@@ -628,9 +628,8 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
 /// A built-in preset's name in the interface language, by its stable id
 /// (the library keeps one Italian name); unknown ids show the library name.
 fn preset_name(c: &Ctx, id: &str) -> String {
-    let text = c.t(&format!("features.preset.{id}"));
-    if text != "?" {
-        return text;
+    if let Some(text) = c.lang.find(&format!("features.preset.{id}")) {
+        return text.into();
     }
     presets(c.app).iter().find(|p| p["id"] == id).and_then(|p| p["name"].as_str()).unwrap_or(id).into()
 }
