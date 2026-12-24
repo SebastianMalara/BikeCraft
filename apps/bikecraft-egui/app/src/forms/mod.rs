@@ -47,8 +47,10 @@ pub use lazy_compare as confronta;
 pub(crate) mod compare_door;
 pub mod esporta;
 pub mod genera;
+pub mod lazy_officina;
 pub mod modello;
 pub mod officina;
+pub(crate) mod officina_door;
 pub mod quote;
 pub mod tavola;
 
@@ -497,7 +499,7 @@ pub const REGISTRY: &[&[Panel]] = &[
 /// The Disegno and 3D panels (U4), one table per package. A panel's command may
 /// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
 pub const OUTPUT: &[&[Panel]] =
-    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
+    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina_door::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
 
 fn all_panels() -> impl Iterator<Item = &'static Panel> {
     REGISTRY.iter().chain(OUTPUT.iter()).flat_map(|t| t.iter())

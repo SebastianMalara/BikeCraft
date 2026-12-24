@@ -190,5 +190,21 @@
     "es": "{length} × {height} mm, espesor {thickness} mm · área {area} mm²",
     "fr": "{length} × {height} mm, épaisseur {thickness} mm · aire {area} mm²",
     "pt": "{length} × {height} mm, espessura {thickness} mm · área {area} mm²"
+  },
+  "officina.loading": {
+    "it": "Caricamento dell'officina…",
+    "en": "Loading the workshop…",
+    "de": "Werkstatt wird geladen…",
+    "es": "Cargando el taller…",
+    "fr": "Chargement de l'atelier…",
+    "pt": "A carregar a oficina…"
+  },
+  "officina.loadFailed": {
+    "it": "Impossibile caricare l'officina. Controlla la connessione e riprova.",
+    "en": "The workshop could not be loaded. Check the connection and try again.",
+    "de": "Die Werkstatt konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "es": "No se pudo cargar el taller. Comprueba la conexión y vuelve a intentarlo.",
+    "fr": "Impossible de charger l'atelier. Vérifiez la connexion et réessayez.",
+    "pt": "Não foi possível carregar a oficina. Verifique a ligação e tente novamente."
   }
 }
