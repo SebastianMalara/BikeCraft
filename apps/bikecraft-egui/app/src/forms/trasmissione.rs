@@ -855,7 +855,7 @@ fn apply_chain(d: &Draft) -> Outcome {
             json!({"mode":"derailleur","extra_pairs":null,"belt_pitch_mm":11,"belt_teeth":[]})
         };
         // Only fields of the chosen mode are edits (see `chain`); the others keep their saved values.
-        next["mode"] = json!(d.text("mode"));
+        d.text("mode").into_iter().for_each(|mode| next["mode"] = mode.into()); // no field, no change
         if let Some(pitch) = d.get("belt_pitch_mm") {
             next["belt_pitch_mm"] = pitch.clone();
         }

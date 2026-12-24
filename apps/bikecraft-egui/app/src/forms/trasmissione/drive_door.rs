@@ -119,7 +119,8 @@ mod tests {
         let mut rect = app(h).probe.layout.as_ref().unwrap().params.unwrap();
         rect.min.y += 40.0;
         let close = app(h).lang().t("common.close");
-        if h.query_all_by_label(close).any(|n| n.rect().top() > rect.top()) {
+        // The Close row sits in the panel's bottom band; a Close further down only scrolls into it.
+        if h.query_all_by_label(close).any(|n| n.rect().top() > rect.max.y - 60.0 && n.rect().bottom() <= rect.max.y) {
             rect.max.y -= 54.0;
         }
         rect.max.y -= 6.0;
@@ -361,5 +362,192 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn tab(h: &mut egui_kittest::Harness<'static, State>, shift: bool) {
+        let modifiers = if shift { Modifiers::SHIFT } else { Modifiers::NONE };
+        h.key_press_modifiers(modifiers, egui::Key::Tab);
+        h.run_steps(8);
+    }
+
+    #[test]
+    fn tab_reaches_a_close_button_in_the_gear_table_on_a_phone_on_its_side() {
+        for lang in Lang::ALL {
+            let mut h = harness(Vec2::new(844.0, 390.0), lang);
+            let opener = lang.t("cmd.gear_table");
+            let close = lang.t("common.close");
+            app(&mut h).tabs[0] = 3;
+            h.run_steps(3);
+            h.get_all_by_label(opener).next().unwrap().click();
+            h.run_steps(6);
+            assert!(app(&mut h).panel().is_some_and(|p| p.cmd == "gear_table"), "{lang:?}");
+            let focused =
+                |h: &egui_kittest::Harness<'static, State>| h.query_all_by_label(close).find(|n| n.is_focused()).map(|n| n.rect());
+            let mut found = None;
+            for _ in 0..12 {
+                tab(&mut h, false);
+                found = focused(&h);
+                if found.is_some() {
+                    break;
+                }
+            }
+            let at = found.unwrap_or_else(|| panic!("{lang:?}: no Close by Tab"));
+            let body = body_without_footer(&mut h);
+            assert!(body.expand(0.6).contains_rect(at), "{lang:?}: {at:?} in {body:?}");
+            tab(&mut h, true);
+            assert!(focused(&h).is_none() && app(&mut h).panel().is_some(), "{lang:?}: Shift+Tab goes back");
+            tab(&mut h, false);
+            h.key_press(egui::Key::Enter);
+            h.run_steps(4);
+            assert!(app(&mut h).panel().is_none(), "{lang:?}: Enter on Close");
+            assert!(h.get_all_by_label(opener).any(|n| n.is_focused()), "{lang:?}: focus back on the opener");
+            h.get_all_by_label(opener).next().unwrap().click();
+            h.run_steps(6);
+            h.key_press(egui::Key::Escape);
+            h.run_steps(4);
+            assert!(app(&mut h).panel().is_none(), "{lang:?}: Escape");
+            assert!(h.get_all_by_label(opener).any(|n| n.is_focused()), "{lang:?}: focus back on the opener");
+        }
+    }
+
+    /// The panel below its header, on a screen where the gear table has no Close row.
+    fn body_without_footer(h: &mut egui_kittest::Harness<'static, State>) -> Rect {
+        let mut rect = app(h).probe.layout.as_ref().unwrap().params.unwrap();
+        rect.min.y += 40.0;
+        rect
+    }
+
+    /// Label, field and reason of a refused value; a label with no room left is left out whole.
+    #[test]
+    fn a_refused_value_never_shows_half_a_label_on_a_phone() {
+        let mut bad = Vec::new();
+        // The last one is shorter still: there the label and the field may not both fit.
+        let sizes = PHONES.into_iter().chain([Vec2::new(844.0, 360.0)]);
+        for (size, lang) in sizes.flat_map(|s| Lang::ALL.map(|l| (s, l))) {
+            for (mode, key, text) in [
+                ("derailleur", "chain_pitch_mm", "abc"),
+                ("belt", "chain_pitch_mm", "99"),
+                ("derailleur", "extra_pairs", "abc"),
+                ("derailleur", "extra_pairs", "99"),
+                ("belt", "belt_pitch_mm", "abc"),
+                ("belt", "belt_pitch_mm", "99"),
+                ("belt", "belt_teeth", "118, 118"),
+                ("belt", "belt_teeth", "abc"),
+            ] {
+                // Scrolled to the top and to the end before Apply.
+                for wheel in [0.0, 2000.0, -2000.0] {
+                    let context = format!("{size} {lang:?} {key} {text} wheel {wheel}");
+                    let mut h = harness(size, lang);
+                    open(&mut h, "chain");
+                    set(&mut h, "mode", mode);
+                    h.run_steps(2);
+                    set(&mut h, key, text);
+                    h.run_steps(2);
+                    let center = body(&mut h).center();
+                    h.event(Event::PointerMoved(center));
+                    h.event(Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: Vec2::new(0.0, wheel),
+                        phase: egui::TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                        modifiers: Modifiers::NONE,
+                    });
+                    h.run_steps(12);
+                    assert!(!app(&mut h).apply_panel(), "{context}");
+                    h.run_steps(20);
+                    let error = app(&mut h).panel().unwrap().error.clone().unwrap();
+                    let message = label(&h, &error);
+                    let (input, all) = seen(&h, field(key));
+                    let name = h.ctx.read_response(field(key).with("label")).expect("label");
+                    let half = name.interact_rect.is_positive() && !name.interact_rect.expand(0.6).contains_rect(name.rect);
+                    if !all || half || !whole(&h, &error, message) || !body(&mut h).contains_rect(message) {
+                        bad.push(format!(
+                            "{context}: field {all} {input:?}, label {:?} shows {:?}, reason {message:?}",
+                            name.rect, name.interact_rect
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} cases\n{}", bad.len(), bad.join("\n"));
+    }
+
+    /// A drawing opened where nothing scrolls to it leaves nothing behind for later.
+    #[test]
+    fn an_opened_drawing_leaves_no_scroll_request_behind() {
+        for (size, cmd) in [(PHONES[0], "gear_table"), (PHONES[0], "chain"), (PHONES[2], "chain"), (PHONES[2], "gear_table")] {
+            let mut h = harness(size, Lang::It);
+            open(&mut h, cmd);
+            let show = app(&mut h).lang().t("diagram.show");
+            h.get_by_label(show).scroll_to_me();
+            h.run_steps(8);
+            h.get_by_label(show).click();
+            h.run_steps(10);
+            let flag = Id::NULL.with(("unfolded", app(&mut h).panel().unwrap().opened));
+            assert!(h.ctx.data(|d| d.get_temp::<bool>(flag)).is_none(), "{size} {cmd}");
+        }
+    }
+
+    /// A phone keyboard takes the window under 480 points and gives it back, mid-typing.
+    #[test]
+    fn typing_goes_on_when_the_window_crosses_the_short_height() {
+        let mut bad = Vec::new();
+        for (cmd, key, typed) in [("gear_table", "cadence_rpm", "75"), ("chain", "belt_teeth", "118, 120")] {
+            for tall in [PHONES[0], PHONES[1], Vec2::new(1440.0, 900.0)] {
+                let context = format!("{cmd} {tall}");
+                let mut h = harness(tall, Lang::It);
+                open(&mut h, cmd);
+                if cmd == "chain" {
+                    set(&mut h, "mode", "belt");
+                    h.run_steps(2);
+                }
+                let id = field(key);
+                h.ctx.memory_mut(|m| m.request_focus(id));
+                h.run_steps(6);
+                let select = |h: &egui_kittest::Harness<'static, State>| {
+                    egui::TextEdit::load_state(&h.ctx, id).and_then(|s| s.cursor.char_range()).expect("caret")
+                };
+                h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+                h.run_steps(2);
+                h.event(Event::Text(typed.into()));
+                h.run_steps(2);
+                h.key_press(egui::Key::ArrowLeft);
+                h.run_steps(2);
+                let caret = select(&h);
+                let value = |h: &mut egui_kittest::Harness<'static, State>| {
+                    let p = app(h).panel().unwrap();
+                    p.draft[p.draft_keys.iter().position(|k| k == key).unwrap()].clone()
+                };
+                assert_eq!(value(&mut h), typed, "{context}");
+                for height in [420.0, 320.0, tall.y, 400.0, tall.y] {
+                    let context = format!("{context} at {height}");
+                    h.set_size(Vec2::new(tall.x, height));
+                    h.run_steps(20);
+                    let focus = h.ctx.memory(|m| m.has_focus(id));
+
+                    let now = egui::TextEdit::load_state(&h.ctx, id).and_then(|s| s.cursor.char_range());
+                    let (rect, all) = seen(&h, id);
+                    // Header, buttons and gaps take 110 points (the short gear table has no buttons:
+                    // 50). A portrait sheet under 480 can leave the chain panel less than a field's
+                    // height beyond that (shared layout).
+                    let taken = if cmd == "gear_table" && height < 480.0 { 50.0 } else { 110.0 };
+                    let room = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap().height() - taken;
+                    assert!(room >= rect.height() || cmd == "chain" && height < 480.0, "{context}: {room}");
+                    if value(&mut h) != typed || !focus || now != Some(caret) || !all && room >= rect.height() {
+                        bad.push(format!(
+                            "{context}: value {}, focus {focus}, caret {}, in view {all} {rect:?}",
+                            value(&mut h),
+                            now == Some(caret)
+                        ));
+                    }
+                }
+                h.event(Event::Text("0".into()));
+                h.run_steps(2);
+                if value(&mut h).len() != typed.len() + 1 {
+                    bad.push(format!("{context}: typing does not go on"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

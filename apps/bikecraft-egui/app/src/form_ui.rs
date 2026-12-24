@@ -353,8 +353,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     } else {
         footer_rows(app, ui, rect, pads, &[lang.t(done_label), apply_label, lang.t("cancel")])
     };
+    // A short chain panel needs the room for a refused field with its label and reason.
+    let tight = bare || cmd_id == "chain" && short_screen(ui.ctx());
     let mut body = Rect::from_min_max(
-        pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + if bare { 4.0 } else { 10.0 }),
+        pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + if tight { 4.0 } else { 10.0 }),
         pos2(rect.right() - right_pad, foot.top() - 6.0),
     );
     let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
@@ -428,6 +430,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
     let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
+    let mut close_at_end = false;
     let out = egui::ScrollArea::vertical()
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
@@ -439,16 +442,28 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                     drawing = form_diagram(app, ui, form, opened, body.height(), false);
                 }
                 form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
+                // Set by a press on "show drawing", for this frame's layout only: nothing else reads it.
+                let unfolded = Id::NULL.with(("unfolded", opened));
                 if sideways && bare {
                     let top = ui.cursor().min;
                     drawing = form_diagram(app, ui, form, opened, body.height(), false);
                     // Unfolded below the gears, the drawing comes into view once it is there.
                     if drawing.is_some()
                         && crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready
-                        && ui.data_mut(|d| d.remove_temp::<bool>(Id::NULL.with(("unfolded", opened)))).is_some()
+                        && ui.data_mut(|d| d.remove_temp::<bool>(unfolded)).is_some()
                     {
                         ui.scroll_to_rect(Rect::from_min_max(top, ui.min_rect().max), Some(egui::Align::Max));
                     }
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<bool>(unfolded));
+                }
+                // Without the Close row, Tab still ends on a Close: after the last row.
+                if bare {
+                    let close = widgets::button(ui, lang.t("common.close"), widgets::Kind::Quiet, true);
+                    if close.gained_focus() {
+                        close.scroll_to_me(None);
+                    }
+                    close_at_end = close.clicked();
                 }
                 // On a phone stay-plan sheet the pinned schematic leaves a very short
                 // scroll viewport; egui's focus scroll aligns against min_rect() rather
@@ -475,6 +490,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                 ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
             }
         });
+    if close_at_end {
+        app.dismiss_panel();
+        return;
+    }
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
@@ -1265,6 +1284,11 @@ fn profile_bend_index(form: &crate::forms::Form, prefix: &str) -> Option<usize> 
         .filter_map(|f| f.key.strip_suffix(".fraction").filter(|k| profile_bend_prefix(&f.key) == Some(*k)))
         .position(|k| k == prefix)
         .map(|i| i + 1)
+}
+
+/// A control from the top of the view to its bottom or beyond: no scroll shows more of it.
+fn fills_view(control: Rect, view: Rect) -> bool {
+    control.top() <= view.top() && control.bottom() >= view.bottom()
 }
 
 /// A phone on its side leaves the drive panels too little height to pin the drawing: it folds
@@ -2517,8 +2541,21 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
-            let target = input_rect.unwrap_or(row);
-            ui.scroll_to_rect(target, Some(egui::Align::Center));
+            let mut target = input_rect.unwrap_or(row);
+            let mut align = egui::Align::Center;
+            // A short chain panel has no room for what follows the field (its empty error line):
+            // the label and the field come into view, or the field alone, never half a label.
+            if form.diagram == Some("chain") && short_screen(ui.ctx()) {
+                if let Some(field) = ui.ctx().read_response(input_id).map(|r| r.rect) {
+                    let named = Rect::from_x_y_ranges(row.x_range(), row.top()..=field.bottom());
+                    if named.height() <= ui.clip_rect().height() {
+                        target = named;
+                    } else {
+                        (target, align) = (field.translate(vec2(0.0, ui.spacing().item_spacing.y - 2.0)), egui::Align::Min);
+                    }
+                }
+            }
+            ui.scroll_to_rect(target, Some(align));
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
@@ -2527,7 +2564,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 let visible =
                     input_rect.map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
                 if visible {
-                    ui.memory_mut(|m| m.request_focus(input_id));
+                    // Asking again for a field that has the focus would drop its hold on the arrow
+                    // keys for one frame: the next ← would leave the field.
+                    ui.memory_mut(|m| {
+                        if !m.has_focus(input_id) {
+                            m.request_focus(input_id);
+                        }
+                    });
                     ui.ctx().request_repaint();
                 } else {
                     focus_next_frame(app, ui, i);
@@ -2554,22 +2597,23 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         .memory(|m| m.focused())
         .and_then(|id| ui.ctx().read_response(id))
         .filter(|r| r.gained_focus() && (!compact_stay_switch || r.layer_id == ui.layer_id()))
-        .filter(|r| r.rect.top() > clip.top() || r.rect.bottom() < clip.bottom())
+        .filter(|r| !fills_view(r.rect, clip))
     {
         let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
         r.scroll_to_me(if below_viewport { Some(egui::Align::Center) } else { None });
     }
-    // Phone keyboard inset: when the viewport changes size, scroll the focused Colori input
-    // back into view. A field clipped below the footer stops emitting IME output (egui sets
+    // Phone keyboard inset: when the viewport changes size, scroll the focused Colori, gear table
+    // or chain input back into view. A field clipped below the footer stops emitting IME output (egui sets
     // it only for a visible rect), so the web text agent loses DOM focus to the canvas and
     // typing no longer reaches the field (post-check MUST 05).
-    if app.panel().is_some_and(|p| p.cmd == "colours") {
+    if app.panel().is_some_and(|p| matches!(p.cmd, "colours" | "gear_table" | "chain")) {
         let viewport_id = Id::NULL.with("sc2-color-viewport");
         let size = ui.ctx().content_rect().size();
         let previous = ui.data(|d| d.get_temp::<egui::Vec2>(viewport_id));
         ui.data_mut(|d| d.insert_temp(viewport_id, size));
         if previous.is_some_and(|p| p != size) {
-            if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| r.layer_id == ui.layer_id()) {
+            let focused = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id));
+            if let Some(r) = focused.filter(|r| r.layer_id == ui.layer_id() && !fills_view(r.rect, ui.clip_rect())) {
                 ui.scroll_to_rect(r.rect, Some(egui::Align::Center));
                 ui.ctx().request_repaint();
             }
@@ -3329,6 +3373,24 @@ mod tests {
         assert!(super::route_field_visible("w0.type", true));
     }
     use super::*;
+
+    /// The focus scroll leaves out only what fills the view. A control with anything to bring
+    /// into view, taller than the view or not, is never left out.
+    #[test]
+    fn the_focus_scroll_leaves_out_no_control_with_something_out_of_view() {
+        let view = Rect::from_min_max(pos2(0.0, 100.0), pos2(200.0, 200.0));
+        let edges = [-50.0, 60.0, 99.0, 100.0, 101.0, 150.0, 199.0, 200.0, 201.0, 260.0, 400.0];
+        for top in edges {
+            for bottom in edges.into_iter().filter(|b| *b > top) {
+                let control = Rect::from_min_max(pos2(0.0, top), pos2(200.0, bottom));
+                // What the view shows of it, against the most any scroll could show.
+                let shown = (bottom.min(view.bottom()) - top.max(view.top())).max(0.0);
+                let most = (bottom - top).min(view.height());
+                assert_eq!(fills_view(control, view), shown == view.height(), "{top}..{bottom}");
+                assert!(shown == most || !fills_view(control, view), "{top}..{bottom} is left out of view");
+            }
+        }
+    }
 
     /// On the web the gear table first shows a short loading note, and the click that opens it
     /// gives the panel the focus. Whenever the table arrives, it opens at its first field.
