@@ -43,7 +43,7 @@ function tree(page) {
   }));
 }
 
-async function start(browser, { viewport = desktop, theme = 'light', lang = 'it', scale = 1 } = {}, session) {
+async function start(browser, { viewport = desktop, theme = 'light', lang = 'it', scale = 1, query } = {}, session) {
   const mobile = viewport.width < 1000;
   const context = session?.context
     || await browser.newContext({ viewport, screen: desktop, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
@@ -70,7 +70,7 @@ async function start(browser, { viewport = desktop, theme = 'light', lang = 'it'
   const press = async key => { await page.keyboard.press(key); await pause(page); };
   const focus = () => page.locator('#bikecraft_canvas').getAttribute('aria-activedescendant');
   const url = new URL(base);
-  url.search = new URLSearchParams({ lang, theme, scale });
+  url.search = new URLSearchParams({ lang, theme, scale, ...query });
   try {
     await page.goto(url.href);
     await page.waitForFunction(() => window.bikecraftFirstFrame && document.querySelectorAll('#studio-tree [data-node]').length > 10, null, { timeout: 70000 });
@@ -1240,8 +1240,29 @@ async function longPicker(browser, theme) {
   return report;
 }
 
+// egui's hidden text input stays where the last field was: a narrower window must not zoom
+// the page out to reach it.
+async function phoneTyping(browser, theme) {
+  const s = await start(browser, { viewport: phones[1], theme, query: { screen: 'work', panel: 'primary' } });
+  try {
+    await pause(s.page, 1500);
+    const field = (await tree(s.page)).filter(n => n.role === 'textbox' && !n.disabled && n.y > 60 && n.y + n.h < 784).sort((a, b) => b.x - a.x)[0];
+    await s.page.touchscreen.tap(field.x + field.w - 12, field.y + field.h / 2);
+    await pause(s.page, 300);
+    await s.page.keyboard.type('5');
+    await pause(s.page, 300);
+    assert.ok(await s.page.evaluate(() => parseFloat(document.querySelector('body > input').style.left)) > phones[0].width);
+    await s.page.setViewportSize(phones[0]);
+    await pause(s.page, 900);
+    // Before any screenshot: taking one resets the zoom.
+    const page = await s.page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, visualViewport.scale]);
+    await s.shot('phone-typing');
+    assert.deepEqual(page, [phones[0].width, phones[0].width, 1]);
+  } finally { await s.context.close(); }
+}
+
 (async () => {
-  const tests = { picker, settingsMatrix, settingsPopup, checkbox, treeContrast, historyContrast, keyboardMatrix, keyboardLists, reflow, round4Focus, round4Overflow, round4Width, round4Dirty, round4MenuSweep, round4SettingsSweep, round4RibbonSweep, round4Persistent, round4Gutter, round4OverflowActions, phonePending, phoneClose, phoneAbout, longPicker };
+  const tests = { picker, settingsMatrix, settingsPopup, checkbox, treeContrast, historyContrast, keyboardMatrix, keyboardLists, reflow, round4Focus, round4Overflow, round4Width, round4Dirty, round4MenuSweep, round4SettingsSweep, round4RibbonSweep, round4Persistent, round4Gutter, round4OverflowActions, phonePending, phoneClose, phoneAbout, longPicker, phoneTyping };
   const selected = (process.env.SHELL_CHECK || Object.keys(tests).join(',')).split(',');
   const themes = (process.env.SHELL_THEME || 'light,dark').split(',');
   const args = ['--disable-features=MacAppCodeSignClone'];
