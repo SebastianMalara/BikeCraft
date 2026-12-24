@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use bikecraft_egui::app::{BikeCraftApp, Prompt, Screen};
 use bikecraft_egui::engine::Engine;
 use bikecraft_egui::i18n::Lang;
-use bikecraft_egui::settings::Settings;
+use bikecraft_egui::settings::{Page, Settings};
 use bikecraft_egui::store::Memory;
 use egui::{vec2, Event, Id, Key, LayerId, Modifiers, MouseWheelUnit, Rect, Role, Vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -718,4 +718,364 @@ fn drop_down_lists_show_the_focused_option() {
     }
     println!("{walked:?}");
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Window sizes and what the phone or the window is turned into, both ways.
+const TURNS: [(Vec2, Vec2); 4] = [
+    (vec2(320.0, 568.0), vec2(568.0, 320.0)),
+    (vec2(360.0, 740.0), vec2(740.0, 360.0)),
+    (vec2(390.0, 844.0), vec2(844.0, 390.0)),
+    (vec2(1440.0, 900.0), vec2(1024.0, 600.0)),
+];
+
+/// Change the window and draw only the frames the app asks for itself, with no input.
+fn turn(hs: &mut Harness<'static, State>, size: Vec2, scale: f32) {
+    hs.set_size(size / scale);
+    for _ in 0..12 {
+        hs.step();
+        if hs.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay != std::time::Duration::ZERO {
+            return;
+        }
+    }
+    panic!("{size:?} at {scale}: the app never goes idle");
+}
+
+/// A layer above the app: where it is and where its controls are.
+type Floating = (LayerId, Rect, Vec<(Id, Rect)>);
+
+/// Every layer above the app with where it and its controls are.
+fn floating(ctx: &egui::Context) -> Vec<Floating> {
+    let layers: Vec<LayerId> =
+        ctx.memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order != egui::Order::Background).collect());
+    let mut floating: Vec<_> = layers
+        .into_iter()
+        .filter_map(|layer| {
+            let rect = ctx.memory(|m| m.area_rect(layer.id)).filter(|r| r.is_finite())?;
+            Some((layer, rect, widgets(ctx, layer).iter().filter(|w| w.rect.is_finite()).map(|w| (w.id, w.rect)).collect()))
+        })
+        .collect();
+    floating.sort_by_key(|f| f.0.id.value());
+    floating
+}
+
+/// What is on screen after a turn is inside the window and stays where it is.
+fn settled(hs: &mut Harness<'static, State>, name: &str) -> Result<(), String> {
+    let ctx = hs.ctx.clone();
+    let window = ctx.content_rect();
+    let seen = floating(&ctx);
+    if seen.is_empty() {
+        return Err(format!("{name}: nothing is open"));
+    }
+    for (layer, rect, _) in &seen {
+        if !window.expand(0.6).contains_rect(*rect) {
+            return Err(format!("{name}: {:?} is at {rect:?} in {window:?}", layer.order));
+        }
+        for w in widgets(&ctx, *layer).iter().filter(|w| w.role.is_some_and(|r| r != Role::Image) && w.visible.is_positive()) {
+            if w.visible.left() < window.left() - 0.6 || w.visible.right() > window.right() + 0.6 {
+                return Err(format!("{name}: “{}” spans {:?} in {window:?}", w.label, w.visible.x_range()));
+            }
+        }
+    }
+    hs.run_steps(5);
+    if floating(&ctx) != seen {
+        return Err(format!("{name}: it still moves without input, window {window:?}"));
+    }
+    Ok(())
+}
+
+type Case = (&'static str, fn(&mut BikeCraftApp), fn(&mut BikeCraftApp));
+
+#[test]
+fn whatever_is_open_is_in_place_after_a_turn_without_input() {
+    let cases: [Case; 12] = [
+        ("pending change", |a| a.pending_cmd = Some("tubes"), |a| a.pending_cmd = None),
+        ("unsaved close", |a| a.prompt = Some(Prompt::Close(a.docs[0].id)), |a| a.prompt = None),
+        (
+            "quit",
+            |a| {
+                a.docs[0].history.set_saved(String::new());
+                a.prompt = Some(Prompt::Quit);
+            },
+            |a| {
+                a.prompt = None;
+                a.docs[0].history.mark_saved();
+            },
+        ),
+        ("link import", |a| a.link_dialog = Some(String::new()), |a| a.link_dialog = None),
+        ("About", |a| a.about_open = true, |a| a.about_open = false),
+        ("templates", |a| a.open_templates(), |a| a.templates = None),
+        ("encrypted sharing", |a| a.open_share(None), |a| a.share = None),
+        ("archive", |a| a.open_archive(), |a| a.archive = None),
+        (
+            "import review",
+            |a| {
+                let preset = a.default_bcad_preset();
+                let bcad = include_str!("../../../../tests/fixtures/core_contract/v1/bcad_geometry.bcad");
+                a.review_bcad("Langstreckenrahmen mit integriertem Gepäckträger.bcad".into(), bcad.into(), preset);
+            },
+            |a| a.import_review = None,
+        ),
+        ("wizard", |a| a.wizard = Some(bikecraft_egui::wizard::Wizard::new()), |a| a.wizard = None),
+        ("settings", |a| a.settings_open = true, |a| a.settings_open = false),
+        ("drivetrain configurator", |a| a.open_command(bikecraft_egui::app::DRIVE_CONFIG), |a| a.close_panel()),
+    ];
+    let mut hs = harness();
+    projects(&mut hs, 2);
+    app(&mut hs).settings.lang = Lang::De;
+    let (mut run, mut failed) = (0, Vec::new());
+    for (a, b) in TURNS {
+        for (from, to) in [(a, b), (b, a)] {
+            for scale in [1.0, 1.3, 1.5] {
+                for (name, open, close) in cases {
+                    for doc in &mut app(&mut hs).docs {
+                        doc.history.mark_saved();
+                    }
+                    window(&mut hs, from, scale);
+                    open(app(&mut hs));
+                    settle(&mut hs);
+                    turn(&mut hs, to, scale);
+                    run += 1;
+                    if let Err(e) = settled(&mut hs, name) {
+                        failed.push(format!("{}x{} to {}x{} {scale}: {e}", from.x, from.y, to.x, to.y));
+                    }
+                    close(app(&mut hs));
+                    settle(&mut hs);
+                }
+            }
+        }
+    }
+    println!("{run} cases");
+    assert!(failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// Menus and lists sit at their buttons.
+#[test]
+fn menus_follow_a_turn_without_input() {
+    let mut hs = harness();
+    projects(&mut hs, 2);
+    app(&mut hs).settings.lang = Lang::De;
+    let (mut run, mut failed) = (0, Vec::new());
+    for (a, b) in TURNS {
+        for (from, to) in [(a, b), (b, a)] {
+            for scale in [1.0, 1.3, 1.5] {
+                window(&mut hs, from, scale);
+                let lang = app(&mut hs).settings.lang;
+                let mut check = |hs: &mut Harness<'static, State>, name: &str| {
+                    turn(hs, to, scale);
+                    // A menu whose button is gone at the new width closes.
+                    if !floating(&hs.ctx).is_empty() {
+                        run += 1;
+                        if let Err(e) = settled(hs, name) {
+                            failed.push(format!("{}x{} to {}x{} {scale}: {e}", from.x, from.y, to.x, to.y));
+                        }
+                    }
+                    egui::Popup::close_all(&hs.ctx);
+                    window(hs, from, scale);
+                };
+                for label in [lang.t("phone_bar.menu"), lang.t("template_project_menu"), lang.t("language_menu")] {
+                    let shown = widgets(&hs.ctx, LayerId::background());
+                    let Some(trigger) = shown.into_iter().find(|w| w.focusable && w.label == label) else { continue };
+                    hs.ctx.memory_mut(|m| m.request_focus(trigger.id));
+                    settle(&mut hs);
+                    hs.key_press(Key::Enter);
+                    settle(&mut hs);
+                    check(&mut hs, "menu");
+                }
+            }
+        }
+    }
+    println!("{run} cases");
+    assert!(failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// The picker sits at its colour well. A new app each time: after an earlier change of window
+/// the Colori panel behind it can work out a position that is not a number, which stops a
+/// debug build.
+#[test]
+fn the_colour_picker_follows_a_turn_without_input() {
+    let (mut run, mut failed) = (0, Vec::new());
+    for (a, b) in TURNS {
+        for (from, to) in [(a, b), (b, a)] {
+            for scale in [1.0, 1.3, 1.5] {
+                let mut hs = harness();
+                projects(&mut hs, 1);
+                window(&mut hs, from, scale);
+                app(&mut hs).open_command("colours");
+                settle(&mut hs);
+                let lang = app(&mut hs).lang();
+                let part = app(&mut hs).form().unwrap().fields.iter().find(|f| f.key == "base").unwrap().label.clone();
+                let well = lang.f("diagram.color_sc2.choosePart", &[("part", &part)]);
+                // A short window has no room for the panel's fields, so no well to open.
+                let Some(well) = hs.query_by_role_and_label(Role::Button, &well) else { continue };
+                well.click_accesskit();
+                settle(&mut hs);
+                if hs.ctx.memory(|m| m.top_modal_layer()).is_none() {
+                    continue;
+                }
+                turn(&mut hs, to, scale);
+                run += 1;
+                if let Err(e) = settled(&mut hs, "colour picker") {
+                    failed.push(format!("{}x{} to {}x{} {scale}: {e}", from.x, from.y, to.x, to.y));
+                }
+            }
+        }
+    }
+    println!("{run} cases");
+    assert!(run >= 12 && failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+#[test]
+fn project_picker_keeps_its_row_after_a_turn_without_input() {
+    let trigger = Id::NULL.with("app-tab-more");
+    for count in [8, 20] {
+        let mut hs = harness();
+        projects(&mut hs, count);
+        let (mut run, mut failed) = (0, Vec::new());
+        for (a, b) in TURNS {
+            for (from, to) in [(a, b), (b, a)] {
+                for scale in [1.0, 1.3, 1.5] {
+                    for key in [Key::End, Key::Home, Key::PageDown] {
+                        app(&mut hs).active = 0;
+                        window(&mut hs, from, scale);
+                        if !widgets(&hs.ctx, LayerId::background()).iter().any(|w| w.id == trigger) {
+                            continue;
+                        }
+                        hs.ctx.memory_mut(|m| m.request_focus(trigger));
+                        settle(&mut hs);
+                        hs.key_press(Key::Enter);
+                        settle(&mut hs);
+                        for key in [Key::Tab, key] {
+                            press(&hs, key, Modifiers::NONE);
+                            settle(&mut hs);
+                        }
+                        turn(&mut hs, to, scale);
+                        if focused_row(&hs, None).is_some() {
+                            run += 1;
+                            let step = format!("{}x{} to {}x{} {scale} {key:?}", from.x, from.y, to.x, to.y);
+                            if let Err(e) = row_is_whole(&hs, &step).and_then(|()| settled(&mut hs, &step)) {
+                                failed.push(e);
+                            }
+                        }
+                        egui::Popup::close_all(&hs.ctx);
+                        settle(&mut hs);
+                    }
+                }
+            }
+        }
+        println!("{count} projects: {run} cases");
+        assert!(run > 0 && failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+    }
+}
+
+/// A list left at its end by the wheel, with no row focused, has no blank room after a turn.
+#[test]
+fn project_picker_is_never_past_its_end_after_a_turn() {
+    let trigger = Id::NULL.with("app-tab-more");
+    let mut hs = harness();
+    projects(&mut hs, 20);
+    for (a, b) in TURNS {
+        for (from, to) in [(a, b), (b, a)] {
+            for scale in [1.0, 1.3, 1.5] {
+                window(&mut hs, from, scale);
+                hs.ctx.memory_mut(|m| m.request_focus(trigger));
+                settle(&mut hs);
+                hs.key_press(Key::Enter);
+                settle(&mut hs);
+                let layer = floating(&hs.ctx).first().expect("list").0;
+                wheel(&mut hs, layer, -20_000.0);
+                turn(&mut hs, to, scale);
+                if let Some((layer, place, _)) = floating(&hs.ctx).into_iter().next() {
+                    let last = widgets(&hs.ctx, layer).into_iter().filter(|w| w.focusable).map(|w| w.visible.bottom()).fold(0.0, f32::max);
+                    assert!(place.bottom() - last < 30.0, "{from:?} to {to:?} {scale}: rows end at {last}, the list is {place:?}");
+                }
+                egui::Popup::close_all(&hs.ctx);
+                settle(&mut hs);
+            }
+        }
+    }
+}
+
+/// Every row of choices in Settings reads, and is walked by Tab, in the order given here.
+#[test]
+fn settings_choices_keep_their_reading_and_tab_order() {
+    let mut hs = harness();
+    projects(&mut hs, 1);
+    let mut failed = Vec::new();
+    for size in [vec2(320.0, 568.0), vec2(390.0, 844.0), vec2(844.0, 390.0), vec2(1440.0, 900.0)] {
+        for scale in [1.0, 1.25, 1.5] {
+            window(&mut hs, size, scale);
+            for lang in [Lang::It, Lang::De] {
+                app(&mut hs).settings.lang = lang;
+                let words = |keys: &[&str]| keys.iter().map(|k| lang.t(k).to_owned()).collect::<Vec<_>>();
+                let accents = ["blue", "teal", "green", "orange", "violet"].map(|a| format!("colorSc2.accent.{a}"));
+                let pages: [(Page, Vec<Vec<String>>); 3] = [
+                    (
+                        Page::Appearance,
+                        vec![
+                            words(&["light", "dark", "system"]),
+                            words(&accents.each_ref().map(String::as_str)),
+                            vec!["100 %".into(), "125 %".into(), "150 %".into()],
+                        ],
+                    ),
+                    (Page::Units, vec![vec!["mm".into(), "in".into()]]),
+                    (Page::Navigation, vec![words(&["wheel_zoom", "wheel_pan"])]),
+                ];
+                for (page, rows) in pages {
+                    app(&mut hs).settings_page = page;
+                    app(&mut hs).settings_open = true;
+                    settle(&mut hs);
+                    let layer = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
+                    let at = format!("{}x{} {scale} {lang:?} {page:?}", size.x, size.y);
+                    for row in rows {
+                        let found = |hs: &Harness<'static, State>| -> Vec<(Id, Rect)> {
+                            let shown = widgets(&hs.ctx, layer);
+                            let radios: Vec<Shown> = shown.into_iter().filter(|w| w.role == Some(Role::RadioButton)).collect();
+                            row.iter().filter_map(|label| radios.iter().find(|w| &w.label == label).map(|w| (w.id, w.rect))).collect()
+                        };
+                        let shown = found(&hs);
+                        assert_eq!(shown.len(), row.len(), "{at}: {row:?}");
+                        let reads =
+                            |a: &Rect, b: &Rect| b.center().y > a.bottom() || (b.left() >= a.right() - 0.1 && b.center().y >= a.top());
+                        if !shown.windows(2).all(|w| reads(&w[0].1, &w[1].1)) {
+                            failed.push(format!("{at}: {row:?} drawn at {:?}", shown.iter().map(|w| w.1.min).collect::<Vec<_>>()));
+                        }
+                        // Side by side on the desktop they are one control, as before.
+                        let joined = row[0] != lang.t("colorSc2.accent.blue");
+                        if size.x == 1440.0 && joined && !shown.windows(2).all(|w| (w[1].1.left() - w[0].1.right()).abs() < 0.6) {
+                            failed.push(format!("{at}: {row:?} not joined"));
+                        }
+                        hs.ctx.memory_mut(|m| m.request_focus(shown[0].0));
+                        settle(&mut hs);
+                        for i in 1..row.len() {
+                            press(&hs, Key::Tab, Modifiers::NONE);
+                            settle(&mut hs);
+                            let focused = hs.ctx.memory(|m| m.focused());
+                            if focused != Some(found(&hs)[i].0) {
+                                failed.push(format!("{at}: Tab from “{}” does not reach “{}”", row[i - 1], row[i]));
+                                break;
+                            }
+                        }
+                    }
+                    app(&mut hs).settings_open = false;
+                    settle(&mut hs);
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// The footer's buttons end 16 points inside the desktop Settings window.
+#[test]
+fn settings_footer_keeps_its_place() {
+    let mut hs = harness();
+    projects(&mut hs, 1);
+    window(&mut hs, vec2(1440.0, 900.0), 1.0);
+    app(&mut hs).settings_open = true;
+    settle(&mut hs);
+    let layer = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
+    let place = hs.ctx.memory(|m| m.area_rect(layer.id)).unwrap();
+    let ok = app(&mut hs).lang().t("ok");
+    let ok = widgets(&hs.ctx, layer).into_iter().find(|w| w.label == ok).expect("OK");
+    assert_eq!(place.right() - ok.rect.right(), 16.0, "{place:?} {:?}", ok.rect);
 }

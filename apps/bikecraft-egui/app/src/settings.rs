@@ -307,20 +307,31 @@ fn setting_row(ui: &mut Ui, label: &str, hint: Option<&str>, add: &mut dyn FnMut
     }
 }
 
+/// One joined control where the labels fit side by side, else buttons that wrap or stack.
 #[inline(never)]
-fn choices(ui: &mut Ui, selected: Option<usize>, labels: &[&str]) -> Option<usize> {
-    ui.horizontal_wrapped(|ui| {
-        let mut clicked = None;
-        for (index, &label) in labels.iter().enumerate() {
-            let selected = selected == Some(index);
-            let response = ui.add(egui::Button::selectable(selected, label).wrap());
-            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, label));
-            if response.clicked() {
-                clicked = Some(index);
+fn choices(ui: &mut Ui, id: &str, selected: Option<usize>, labels: &[&str]) -> Option<usize> {
+    let options: Vec<(usize, String)> = labels.iter().enumerate().map(|(i, &label)| (i, label.to_owned())).collect();
+    if widgets::segmented_width(ui, &options) <= ui.available_width() {
+        let mut value = selected.unwrap_or(usize::MAX);
+        return widgets::segmented(ui, egui::Id::NULL.with(id), &mut value, &options).then_some(value);
+    }
+    // The row on the desktop runs from the right; the choices still read from the left.
+    ui.allocate_ui_with_layout(
+        vec2(ui.available_width(), size::CONTROL_HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
+        |ui| {
+            let mut clicked = None;
+            for (index, &label) in labels.iter().enumerate() {
+                let selected = selected == Some(index);
+                let response = ui.add(egui::Button::selectable(selected, label).wrap());
+                response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, label));
+                if response.clicked() {
+                    clicked = Some(index);
+                }
             }
-        }
-        clicked
-    })
+            clicked
+        },
+    )
     .inner
 }
 
@@ -749,7 +760,9 @@ pub fn window(
         } else {
             egui::Layout::right_to_left(egui::Align::Center)
         };
-        let mut f = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(8.0, padding))).layout(layout));
+        // A narrow window has no room for the desktop's wider margin.
+        let inset = if narrow { 8.0 } else { 16.0 };
+        let mut f = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(inset, padding))).layout(layout));
         if widgets::button(&mut f, ok, widgets::Kind::Primary, true).clicked() {
             out.push(Out::Close);
         }
@@ -790,7 +803,7 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
             setting_row(body_ui, lang.t("theme"), None, &mut |ui| {
                 let modes = [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System];
                 let selected = modes.iter().position(|&mode| mode == s.theme);
-                if let Some(index) = choices(ui, selected, &[lang.t("light"), lang.t("dark"), lang.t("system")]) {
+                if let Some(index) = choices(ui, "set-theme", selected, &[lang.t("light"), lang.t("dark"), lang.t("system")]) {
                     s.theme = modes[index];
                 }
             });
@@ -804,15 +817,24 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
                         Accent::Violet => "colorSc2.accent.violet",
                     })
                 };
+                // The colour's name, then the colours from blue to violet. The name is written
+                // last, as it follows the colour pointed at. In the desktop row, which runs
+                // from the right, that puts it left of them; narrower, it has its own line
+                // above, so the colours do not move as it changes.
+                let side = ui.layout().is_horizontal();
+                let line = (!side).then(|| ui.allocate_space(vec2(ui.available_width(), 18.0)).1);
+                let count = Accent::ALL.len() as f32;
+                let width = if side { count * 24.0 + (count - 1.0) * ui.spacing().item_spacing.x } else { ui.available_width() };
                 let mut shown = name_of(s.accent);
-                ui.horizontal_wrapped(|ui| {
-                    for a in Accent::ALL.iter().rev() {
-                        let name = name_of(*a);
-                        let col = theme::Tokens::new(t.dark, *a).accent;
+                let colours = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(!side);
+                ui.allocate_ui_with_layout(vec2(width, 24.0), colours, |ui| {
+                    for a in Accent::ALL {
+                        let name = name_of(a);
+                        let col = theme::Tokens::new(t.dark, a).accent;
                         let (r, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
-                        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, s.accent == *a, name));
+                        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, s.accent == a, name));
                         ui.painter().circle_filled(r.center(), 9.0, col);
-                        if s.accent == *a {
+                        if s.accent == a {
                             ui.painter().circle_stroke(r.center(), 11.5, Stroke::new(2.0, t.text));
                         }
                         if resp.has_focus() {
@@ -822,17 +844,20 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
                             shown = name;
                         }
                         if resp.clicked() {
-                            s.accent = *a;
+                            s.accent = a;
                             shown = name;
                         }
                     }
-                    ui.label(shown);
                 });
+                match line {
+                    Some(line) => ui.new_child(egui::UiBuilder::new().max_rect(line)).label(shown),
+                    None => ui.label(shown),
+                };
             });
             setting_row(body_ui, lang.t("ui_scale"), Some(lang.t("ui_scale_hint")), &mut |ui| {
                 let labels = Settings::SCALES.map(|scale| format!("{} %", (scale * 100.0) as u32));
                 let selected = Settings::SCALES.iter().position(|&scale| (s.ui_scale * 100.0).round() == scale * 100.0);
-                if let Some(index) = choices(ui, selected, &labels.each_ref().map(String::as_str)) {
+                if let Some(index) = choices(ui, "set-scale", selected, &labels.each_ref().map(String::as_str)) {
                     s.ui_scale = Settings::SCALES[index];
                 }
             });
@@ -850,7 +875,7 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
         Page::Units => {
             setting_row(body_ui, lang.t("length_unit"), Some(lang.t("length_hint")), &mut |ui| {
                 let units = [Units::Millimetres, Units::Inches];
-                if let Some(index) = choices(ui, units.iter().position(|&unit| unit == s.units), &units.map(Units::suffix)) {
+                if let Some(index) = choices(ui, "set-units", units.iter().position(|&unit| unit == s.units), &units.map(Units::suffix)) {
                     s.units = units[index];
                 }
             });
@@ -883,7 +908,7 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
             setting_row(body_ui, lang.t("wheel"), Some(lang.t("wheel_hint")), &mut |ui| {
                 let modes = [WheelMode::Zoom, WheelMode::Pan];
                 if let Some(index) =
-                    choices(ui, modes.iter().position(|&mode| mode == s.wheel), &[lang.t("wheel_zoom"), lang.t("wheel_pan")])
+                    choices(ui, "set-wheel", modes.iter().position(|&mode| mode == s.wheel), &[lang.t("wheel_zoom"), lang.t("wheel_pan")])
                 {
                     s.wheel = modes[index];
                 }

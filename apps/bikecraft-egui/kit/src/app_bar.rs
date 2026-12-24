@@ -298,7 +298,7 @@ pub fn show(ui: &mut Ui, strip: &Strip, rect: Rect) -> (Vec<TabAction>, Drawn) {
         }
         let resp = resp.on_hover_text(name.as_deref().unwrap_or(strip.labels.more));
         let screen = ui.ctx().content_rect();
-        let max_w = (screen.width() - 24.0).clamp(200.0, 320.0);
+        let max_w = (screen.width() - 24.0).clamp(180.0, 320.0);
         let max_h = (screen.height() - more.bottom() - 24.0).clamp(140.0, 360.0);
         let open = widgets::show_menu(egui::Popup::menu(&resp).id(popup_id), &mut |ui| {
             ui.set_min_width(220.0_f32.min(max_w));

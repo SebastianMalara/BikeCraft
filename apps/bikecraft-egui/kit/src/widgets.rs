@@ -230,16 +230,37 @@ fn menu_keys(ui: &Ui, trigger: Id) {
     });
 }
 
-/// Call it last in a scroll area: the control that has just taken the focus scrolls into view,
-/// and egui draws the frame again so that it never shows as focused while hidden.
+fn window_change_id() -> Id {
+    Id::NULL.with("window-changed")
+}
+
+/// Call once at the start of each frame. egui places dialogs, menus and lists with the sizes
+/// of the frame before, so after the window changes size or scale a few more frames are drawn.
+pub fn follow_window(ctx: &egui::Context) {
+    let id = window_change_id();
+    // A change of scale changes the size in points too.
+    let (window, now) = (ctx.content_rect(), ctx.cumulative_frame_nr());
+    if ctx.data(|d| d.get_temp::<Rect>(id)).is_some_and(|old| old != window) {
+        ctx.data_mut(|d| d.insert_temp(id, now + 3));
+    }
+    ctx.data_mut(|d| d.insert_temp(id, window));
+    if now < ctx.data(|d| d.get_temp::<u64>(id)).unwrap_or(0) {
+        ctx.request_repaint();
+    }
+}
+
+/// Call it last in a scroll area: the control that has just taken the focus, or holds it while
+/// the window changes, scrolls into view, and egui draws the frame again so that it never
+/// shows as focused while hidden.
 #[inline(never)]
 pub fn reveal_focus(ui: &Ui) {
     // A tap on a control at the edge must not move it from under the finger.
     if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
         return;
     }
+    let resized = ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
     if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| {
-        r.gained_focus()
+        (r.gained_focus() || resized)
             && r.layer_id == ui.layer_id()
             && ui.min_rect().contains(r.rect.center())
             && r.interact_rect.height() + 0.5 < r.rect.height()
@@ -498,11 +519,8 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
 /// A segmented choice; returns true when the selection changed.
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, options: &[(T, String)]) -> bool {
     let t = theme::tokens(ui.ctx());
-    let widths: Vec<f32> = options
-        .iter()
-        .map(|(_, l)| ui.painter().layout_no_wrap(l.clone(), theme::font_medium(size::FONT_LABEL), t.text).size().x + 22.0)
-        .collect();
-    let total: f32 = widths.iter().sum::<f32>() + 4.0;
+    let widths: Vec<f32> = options.iter().map(|(_, l)| segment_width(ui, l)).collect();
+    let total = segmented_width(ui, options);
     let (rect, _) = ui.allocate_exact_size(vec2(total, size::CONTROL_HEIGHT), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.control_border), StrokeKind::Inside);
     let mut x = rect.left() + 2.0;
@@ -527,6 +545,15 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
         x += w;
     }
     changed
+}
+
+/// The width [`segmented`] takes.
+pub fn segmented_width<T>(ui: &Ui, options: &[(T, String)]) -> f32 {
+    options.iter().map(|(_, l)| segment_width(ui, l)).sum::<f32>() + 4.0
+}
+
+fn segment_width(ui: &Ui, label: &str) -> f32 {
+    ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_LABEL), Color32::PLACEHOLDER).size().x + 22.0
 }
 
 /// A settings row: label on the left, control on the right (SolidCraft's prefs rows).
