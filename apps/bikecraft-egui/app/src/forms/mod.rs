@@ -861,6 +861,10 @@ pub fn instant(app: &mut BikeCraftApp, cmd: &str, key: &str, value: &str) -> Res
 /// A button in panel `cmd`: the new document and its history detail, or `None`
 /// when the button opened something else (an import).
 pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, String> {
+    if cmd == "dimension" && key == "parts.retry" {
+        member_mass_door::retry();
+        return Ok(None);
+    }
     let Some(p) = panel(cmd) else { return Ok(None) };
     Ok((p.action)(app, key)?.map(|next| (next, String::new())))
 }
