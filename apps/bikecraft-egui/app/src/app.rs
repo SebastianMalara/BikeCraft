@@ -810,17 +810,14 @@ impl BikeCraftApp {
             i18n::ensure_loaded(self.settings.lang, ctx);
             self.relabel();
         } else if self.applied_i18n != revision {
-            // A fetched table arrived: draw again with its text. The panel's error stays, unless it only asked to wait.
+            // A fetched table arrived: draw again. The panel's error stays, unless it only asked to wait (maybe in a fallback language).
             self.applied_i18n = revision;
-            let mut error = self.panel_mut().and_then(|p| p.error.take());
+            let error = self.panel_mut().and_then(|p| p.error.take());
             self.relabel();
-            let lang = self.lang();
-            for key in ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"] {
-                if error.as_deref() == Some(lang.t(key)) {
-                    error = None;
-                }
+            let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
+            if !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
+                self.set_panel_error(error);
             }
-            self.set_panel_error(error);
         }
     }
 

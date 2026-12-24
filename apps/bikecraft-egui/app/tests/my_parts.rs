@@ -1610,7 +1610,8 @@ fn late_texts_and_fields_keep_what_is_typed() {
 }
 
 /// Texts that arrive while the panel shows why it refused a file keep that
-/// message; one that only said to wait for them goes.
+/// message; one that only said to wait for them goes, also when it was set in
+/// the fallback language (Italian or English) before the panel's own came.
 #[test]
 fn late_texts_keep_the_panel_error() {
     let mut h = harness();
@@ -1621,10 +1622,12 @@ fn late_texts_keep_the_panel_error() {
     h.step();
     assert_eq!(error(h.state().as_ref().unwrap()), Some(t("mine.notParts")), "after the texts");
     for key in ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"] {
-        h.state_mut().as_mut().unwrap().panel_mut().unwrap().error = Some(t(key));
-        let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
-        h.step();
-        assert_eq!(error(h.state().as_ref().unwrap()), None, "{key}");
+        for lang in Lang::ALL {
+            h.state_mut().as_mut().unwrap().panel_mut().unwrap().error = Some(lang.t(key).to_owned());
+            let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+            h.step();
+            assert_eq!(error(h.state().as_ref().unwrap()), None, "{key} set in {}", lang.code());
+        }
     }
 }
 
