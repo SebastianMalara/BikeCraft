@@ -456,7 +456,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let crowded = pinned_scrolls(&child, opened);
     let mut drawing =
         form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
-    leave_room(&child, opened, body, sheet && !crowded);
+    if !crowded && (sheet || short_of_height(app, rect)) {
+        leave_room(&child, opened, body);
+    }
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
@@ -714,7 +716,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 intro(app, child);
                 pinned_drawing(app, child, form, opened, body.height(), sheet)
             };
-            leave_room(child, opened, body, sheet && !scroll_diagram);
+            if !scroll_diagram && (sheet || short_of_height(app, rect)) {
+                leave_room(child, opened, body);
+            }
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
             let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0);
@@ -1227,10 +1231,15 @@ fn pinned_scrolls(ui: &Ui, opened: u64) -> bool {
     ui.data(|d| d.get_temp::<bool>(crowded)).is_some()
 }
 
-/// On a small sheet the drawing and what else stays above the fields scrolls with them, when it
-/// leaves them less room than one takes. While one fits, field and drawing stay in view together.
-fn leave_room(ui: &Ui, opened: u64, body: Rect, sheet: bool) {
-    if sheet && body.bottom() - ui.cursor().top() < 40.0 {
+/// Whether a card got less height than its panel asked for: the window is low, or the user made it small.
+fn short_of_height(app: &BikeCraftApp, card: Rect) -> bool {
+    app.panel().and_then(|p| p.measured).is_some_and(|wanted| wanted > card.height() + 1.0)
+}
+
+/// On a small sheet or card the drawing and what else stays above the fields scrolls with them, when
+/// it leaves them less room than one takes. While one fits, field and drawing stay in view together.
+fn leave_room(ui: &Ui, opened: u64, body: Rect) {
+    if body.bottom() - ui.cursor().top() < 40.0 {
         let crowded = crowded_id(ui, opened);
         ui.data_mut(|d| d.insert_temp(crowded, true));
         ui.ctx().request_discard("The fields need the room");

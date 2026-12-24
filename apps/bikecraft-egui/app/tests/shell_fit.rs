@@ -1396,7 +1396,11 @@ macro_rules! shards {
 
 shards!(a_phone_on_its_side_shows_the_drawing_beside_each_field, ON_ITS_SIDE, drawing_beside_each_field);
 
-const UPRIGHT: [(Vec2, f32); 6] = [
+const NOT_ON_ITS_SIDE: [(Vec2, f32); 10] = [
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1440.0, 900.0), 1.5),
+    (vec2(632.0, 900.0), 1.0),
+    (vec2(632.0, 900.0), 1.5),
     (vec2(390.0, 844.0), 1.0),
     (vec2(390.0, 844.0), 1.5),
     (vec2(360.0, 740.0), 1.0),
@@ -1404,12 +1408,12 @@ const UPRIGHT: [(Vec2, f32); 6] = [
     (vec2(320.0, 568.0), 1.0),
     (vec2(320.0, 568.0), 1.5),
 ];
-/// On an upright phone every field, message and button of a panel comes whole into view too.
+/// On an upright phone and a computer every field, message and button of a panel comes whole into view too.
 fn everything_comes_into_view(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
     let Some((layer, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
     never_whole(hs, layer, place)
 }
-shards!(an_upright_phone_shows_every_field, UPRIGHT, everything_comes_into_view);
+shards!(every_field_comes_into_view, NOT_ON_ITS_SIDE, everything_comes_into_view);
 
 /// The keyboard of an upright phone takes half the window: the field in use stays whole above it.
 fn field_above_the_keyboard(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
@@ -1526,8 +1530,14 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
 }
 
 /// A phone upright and on its side, the smallest one, and a computer.
-const LIST_SIZES: [(Vec2, f32); 4] =
-    [(vec2(390.0, 844.0), 1.0), (vec2(320.0, 568.0), 1.5), (vec2(844.0, 390.0), 1.5), (vec2(1440.0, 900.0), 1.0)];
+const LIST_SIZES: [(Vec2, f32); 6] = [
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(360.0, 740.0), 1.5),
+    (vec2(320.0, 568.0), 1.5),
+    (vec2(844.0, 390.0), 1.5),
+    (vec2(632.0, 900.0), 1.5),
+    (vec2(1440.0, 900.0), 1.0),
+];
 shards!(every_drop_down_list_can_be_used, LIST_SIZES, lists_work);
 
 /// The texts drawn over the open panel, each with the place it may be seen in.
