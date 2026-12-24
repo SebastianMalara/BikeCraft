@@ -3340,6 +3340,17 @@ fn form_row(ui: &mut Ui, id: Id, label_w: f32, control_min: f32, letter: Option<
     ui.add_space(ROW_STEP - size::ROW_HEIGHT);
 }
 
+/// The free place for a letter nearest to its `home`: one step right, one left,
+/// then two, so on a small drawing it stays by its own tube.
+fn free_beside(placed: &[egui::Pos2], home: egui::Pos2) -> egui::Pos2 {
+    let (mut c, mut step) = (home, 24.0);
+    while placed.iter().any(|q| q.distance(c) < 24.0) {
+        c.x = home.x + step;
+        step = if step > 0.0 { -step } else { 24.0 - step };
+    }
+    c
+}
+
 /// The panel's schematic of the real frame: ground points of the solved frame,
 /// the form's members in the accent and its letters; returns the clicked field.
 fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form) -> Option<usize> {
@@ -3405,10 +3416,7 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         };
         let Some(mut c) = c else { continue };
         c.y -= 12.0;
-        while placed.iter().any(|q| q.distance(c) < 24.0) {
-            c.x += 24.0;
-        }
-        c = c.clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
+        c = free_beside(&placed, c).clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
         let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
         if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label, true), focused, false).clicked() {
@@ -3451,6 +3459,15 @@ mod tests {
                 assert!(shown == most || !fills_view(control, view), "{top}..{bottom} is left out of view");
             }
         }
+    }
+
+    /// The seat tube's letter used to walk right, past the down tube's, to the front wheel.
+    #[test]
+    fn a_crowded_letter_stays_by_its_own_tube() {
+        let (top, down) = (pos2(160.0, 20.0), pos2(210.0, 46.0));
+        assert_eq!(free_beside(&[top, down], pos2(187.0, 46.0)), pos2(163.0, 46.0), "left of its tube, not past the next letter");
+        assert_eq!(free_beside(&[top], top), pos2(184.0, 20.0), "one step to the right when that is free");
+        assert_eq!(free_beside(&[], down), down);
     }
 
     /// On the web the gear table first shows a short loading note, and the click that opens it
