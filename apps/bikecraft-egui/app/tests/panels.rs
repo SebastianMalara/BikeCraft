@@ -618,7 +618,6 @@ fn registry_form_selectors_guard_the_draft_before_rebuilding() {
                 || matches!(field.key.as_str(), "diagram_view" | "study.source")
                 || (field.key == "station" && matches!(cmd, "profile" | "dimension"))
                 || (field.key == "side" && matches!(cmd, "wheels" | "chainstays" | "seatstays" | "shoes" | "derailleurs"))
-                || (field.key == "vary_pitch" && cmd == "posture")
                 || field.key.ends_with(".supplier")
                 || field.key.starts_with("slide.")
             {
@@ -636,7 +635,18 @@ fn registry_form_selectors_guard_the_draft_before_rebuilding() {
             let Some(next) = next else { continue };
             let draft = &mut a.panel_mut().unwrap().draft[index];
             let before = std::mem::replace(draft, "pending proof".into());
-            a.choose_form_selector(&field.key, next);
+            a.choose_form_selector(&field.key, next.clone());
+            // Varia rebuilds in place: no question, and what was typed stays.
+            if field.key == "vary_pitch" && cmd == "posture" {
+                assert!(a.pending_cmd.is_none(), "Varia asked about a pending form");
+                assert_eq!(a.form().unwrap().field(&field.key).unwrap().value, next);
+                assert_eq!(a.panel().unwrap().draft[index], "pending proof", "Varia dropped the typing");
+                a.choose_form_selector(&field.key, field.value.clone());
+                assert_eq!(a.panel().unwrap().draft[index], "pending proof", "Varia dropped the typing");
+                a.panel_mut().unwrap().draft[index] = before;
+                checked.push(format!("{cmd}/{}", field.key));
+                continue;
+            }
             assert!(a.pending_cmd.is_some(), "{cmd}/{} changed a pending form", field.key);
             a.answer_pending(None);
             assert_eq!(a.form().unwrap().field(&field.key).unwrap().value, field.value, "{cmd}/{}", field.key);
@@ -647,6 +657,7 @@ fn registry_form_selectors_guard_the_draft_before_rebuilding() {
         a.close_panel();
     }
     assert!(checked.iter().any(|key| key == "tube_stock/view"));
+    assert!(checked.iter().any(|key| key == "posture/vary_pitch"));
     assert!(checked.iter().any(|key| key == "tube_stock/inventory.row"));
     println!("Guarded {} selectors: {}", checked.len(), checked.join(", "));
 }
