@@ -278,7 +278,7 @@ pub(in crate::forms) fn canvas(
     if let Some(first) = envelopes.first() {
         let projected: Vec<Pos2> = first.points.iter().map(|p| project(*p)).collect();
         if let Some(scale) = projection_scale(&first.points, &projected) {
-            for h in workspace::handles(app, project, scale) {
+            for h in workspace::handles(app, project, scale, workspace::touch_targets(ui)) {
                 blocks.push((h.at, h.radius + 3.0));
             }
         }

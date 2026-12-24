@@ -2871,6 +2871,22 @@
     "fr": "Faites glisser la ligne de cote pour la déplacer",
     "pt": "Arraste a linha de cota para a mover"
   },
+  "reading_line_tap_hint": {
+    "it": "Tocca la linea spostata per riportarla alla posizione automatica",
+    "en": "Tap a moved line to send it back to its automatic place",
+    "de": "Bewegte Maßlinie antippen, um sie automatisch zu positionieren",
+    "es": "Toca una línea movida para devolverla a su sitio automático",
+    "fr": "Touchez une ligne déplacée pour la remettre à sa place automatique",
+    "pt": "Toque numa linha movida para a devolver ao lugar automático"
+  },
+  "node_tap_hint": {
+    "it": "Tocca per modificare la quota che lo guida",
+    "en": "Tap to edit the dimension that drives it",
+    "de": "Antippen, um das führende Maß zu bearbeiten",
+    "es": "Toca para editar la cota que lo guía",
+    "fr": "Touchez pour modifier la cote qui le guide",
+    "pt": "Toque para editar a cota que o guia"
+  },
   "tree_show": {
     "it": "Mostra",
     "en": "Show",

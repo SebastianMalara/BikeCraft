@@ -186,6 +186,13 @@ pub(crate) fn new_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
 
 fn focus_new(app: &mut BikeCraftApp) {
     let Some(index) = new_bend_index(app) else { return };
+    focus_offset_field(app, index);
+}
+
+/// Focus the bend's own number field in the stay panel. A tap on the canvas bend
+/// opens its number this way, as a freshly added bend does; on a touch screen
+/// there are no arrow keys to nudge with, so the tap takes this path.
+fn focus_offset_field(app: &mut BikeCraftApp, index: usize) {
     let key = format!("bend:{index}:offset_y_mm");
     let Some(form) = app.form() else { return };
     let Some(field) = form.fields.iter().position(|field| field.key == key) else { return };
@@ -555,6 +562,11 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         resp.widget_info(|| egui::WidgetInfo::slider(true, unit.show(offset), &label));
         if resp.clicked() {
             resp.request_focus();
+            // On a touch screen there are no arrow keys to nudge with: the tap
+            // opens the bend's own number in the stay panel instead.
+            if ui.input(|i| i.has_touch_screen()) {
+                focus_offset_field(app, index);
+            }
         }
         if resp.has_focus() {
             ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { vertical_arrows: true, ..Default::default() }));

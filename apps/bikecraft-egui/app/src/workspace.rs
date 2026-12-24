@@ -445,9 +445,12 @@ pub(crate) struct Handle {
     pub(crate) at: egui::Pos2,
     origin: egui::Pos2,
     pub(crate) radius: f32,
+    /// The side of the square interact area (D1: at least 24 pt on touch, the
+    /// old 16 pt minimum with a mouse, never smaller than the drawn handle).
+    pub(crate) hit: f32,
 }
 
-pub(crate) fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32) -> Vec<Handle> {
+pub(crate) fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::Pos2, scale: f32, touch: bool) -> Vec<Handle> {
     let drawing = &app.doc().drawing;
     let mut out: Vec<Handle> = Vec::new();
     for node in drawing.nodes.iter().chain(&drawing.component_nodes) {
@@ -465,21 +468,33 @@ pub(crate) fn handles(app: &BikeCraftApp, to_screen: &dyn Fn([f32; 2]) -> egui::
         let origin = to_screen(node.xy);
         let mut at = origin;
         let component = node.component.is_some();
-        let spacing = (10.0 * scale).max(if component { 22.0 } else { 11.0 });
-        let mut k = 0;
-        while out.iter().any(|h| h.at.distance(at) < spacing) {
-            let angle = k as f32 * std::f32::consts::PI / 3.0;
-            let distance = (20.0 * scale).max(spacing) * (1.0 + (k / 6) as f32);
-            at = origin + vec2(distance * angle.cos(), distance * angle.sin());
-            k += 1;
-        }
         let radius = if component {
             4.5
         } else {
             let nominal = if node.id.contains("joint") || node.id.contains(':') { 6.0 } else { 10.0 };
             (nominal * scale).max(4.5)
         };
-        out.push(Handle { node: node.clone(), at, origin, radius });
+        let hit = (radius * 2.0).max(if touch { 24.0 } else { 16.0 });
+        let spacing = (10.0 * scale).max(if component { 22.0 } else { 11.0 });
+        let spacing = if touch { spacing.max(24.0) } else { spacing };
+        let mut k = 0;
+        // On touch the handles move apart until their square hit areas cannot
+        // overlap (Chebyshev gap against both sides), so the nearest handle
+        // always answers; with a mouse the old spacing and hits are kept.
+        while out.iter().any(|h| {
+            if touch {
+                let d = h.at - at;
+                d.x.abs().max(d.y.abs()) < (h.hit + hit) / 2.0
+            } else {
+                h.at.distance(at) < spacing
+            }
+        }) {
+            let angle = k as f32 * std::f32::consts::PI / 3.0;
+            let distance = (20.0 * scale).max(spacing) * (1.0 + (k / 6) as f32);
+            at = origin + vec2(distance * angle.cos(), distance * angle.sin());
+            k += 1;
+        }
+        out.push(Handle { node: node.clone(), at, origin, radius, hit });
     }
     out
 }
@@ -541,6 +556,38 @@ fn driver_names(lang: crate::i18n::Lang, node: &Node) -> String {
 }
 
 type Selectors = Vec<(&'static str, String)>;
+
+/// The standard reading a node driver edits, so a tap on the node can open its
+/// number (the same panel a drag on that reading's label opens).
+fn reading_id(driver: &str) -> Option<&'static str> {
+    let key = driver.strip_prefix("v/").unwrap_or(driver);
+    sd::LABELS.iter().find(|l| l.0 == key).map(|l| l.0)
+}
+
+/// Clip `r` against `others` one edge at a time, along the axis of least
+/// penetration (D1: a target never answers inside a panel, a bar or another
+/// target's area — only the overlapping edge gives way, so the rest of the
+/// area stays). A rect clipped away entirely turns negative and answers nothing.
+fn clip_out(mut r: Rect, others: &[Rect]) -> Rect {
+    for o in others {
+        let overlap = r.intersect(*o);
+        if overlap.width() <= 0.0 || overlap.height() <= 0.0 {
+            continue;
+        }
+        if overlap.width() <= overlap.height() {
+            if o.center().x >= r.center().x {
+                r.max.x = r.max.x.min(o.left());
+            } else {
+                r.min.x = r.min.x.max(o.right());
+            }
+        } else if o.center().y >= r.center().y {
+            r.max.y = r.max.y.min(o.top());
+        } else {
+            r.min.y = r.min.y.max(o.bottom());
+        }
+    }
+    r
+}
 
 /// The selector keys match the Componenti and drivetrain tree rows.
 fn component_panel(id: &str) -> Option<(&'static str, Selectors)> {
@@ -797,45 +844,25 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     features::paint(app, &painter, &markers, project);
     covered.extend(crate::forms::diagram::power_unit_canvas(app, ui, &painter, uncovered, &to_screen));
 
-    // Clicking a tube selects it (and opens its dimension); the empty canvas clears.
-    let handles = handles(app, &to_screen, scale);
-    if canvas_resp.clicked() {
-        if let Some(p) = canvas_resp.interact_pointer_pos() {
-            if let Some(key) = features::hit(&markers, p, project) {
-                features::open(app, &key);
-            } else {
-                let hit = parts
-                    .iter()
-                    .filter_map(|(id, pts, half)| {
-                        let dist = pts.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min);
-                        (dist <= half.max(5.0) + 2.0).then_some((dist, id.clone()))
-                    })
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .map(|(_, id)| id);
-                if let Some(id) = hit {
-                    app.open_tube(&id);
-                } else if !app.doc().selected.as_deref().is_some_and(|id| app.tube_panel_open(id)) {
-                    // Empty canvas clears the highlight, unless the open panel is that tube's own.
-                    app.doc_mut().selected = None;
-                }
-            }
-        }
-    }
+    let touch = touch_targets(ui);
+    let handles = handles(app, &to_screen, scale, touch);
 
     // Standard readings, placed on the uncovered canvas clear of tubes, nodes and
     // the overlays, then the node handles on top.
     let mut placed = Vec::new();
     let mut unplaced = Vec::new();
+    // The document's pinned reading steps, shared by the placement below and by
+    // the tap that sends a moved reading back to its automatic lane.
+    let pinned = sd::layout(&app.doc().document);
     if app.settings.readings {
         // Studio's live set (`refresh`): the chosen readings with the document's
         // pinned steps, minus those an added dimension already draws.
         let choice = sd::Choice { active: true, hidden: app.settings.hidden_readings.iter().cloned().collect() };
-        let steps = sd::layout(&app.doc().document);
         let phone_compact = app.phone_compact_readings(work.width());
         let rows: Vec<sd::Reading> = sd::on_screen(&app.doc().drawing.scene, "side", &choice, true, phone_compact)
             .into_iter()
             .map(|mut r| {
-                r.step = steps.get(r.id).and_then(serde_json::Value::as_i64);
+                r.step = pinned.get(r.id).and_then(serde_json::Value::as_i64);
                 r
             })
             .collect();
@@ -846,7 +873,12 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
                 r.expand(half + 3.0)
             })
             .collect();
-        blockers.extend(handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0)).expand(3.0)));
+        blockers.extend(handles.iter().map(|h| {
+            // On touch the label placement keeps clear of the whole hit box, not
+            // just the drawn disc, so no label ever lands inside a handle's area.
+            let side = if touch { h.hit } else { h.radius * 2.0 };
+            Rect::from_center_size(h.at, egui::Vec2::splat(side)).expand(3.0)
+        }));
         blockers.extend(covered.iter().copied());
         let canvas = uncovered.intersect(work);
         let font = theme::font_semibold(READING_FONT);
@@ -886,7 +918,90 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     app.probe.readings = placed.iter().map(|p| (p.p.id, p.rect)).collect();
     app.probe.grips = placed.iter().map(|p| (p.p.id, p.grip.clone())).collect();
     app.probe.unplaced = unplaced;
+    // The probe keeps the drawn discs (the U1 invariant: no reading covers one);
+    // the hit boxes go to the context data below, centred on the same nodes.
     app.probe.handles = handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.radius * 2.0))).collect();
+
+    // D1: on touch every tappable target answers in at least 24x24 CSS px. The
+    // label boxes grow to that minimum (clamped to the canvas), the handle boxes
+    // never reach outside the canvas or into a label, so two areas never overlap
+    // and the nearest target always answers. With a mouse every box is what it
+    // was before. The nominal areas are recorded for the tests in debug builds.
+    let label_rect = |r: &Reading| -> Rect {
+        if !touch {
+            return r.rect;
+        }
+        let size = r.rect.size();
+        let grow = vec2(((24.0 - size.x) / 2.0).max(0.0), ((24.0 - size.y) / 2.0).max(0.0));
+        r.rect.expand2(grow).intersect(work)
+    };
+    let label_hits: Vec<Rect> = placed.iter().map(label_rect).collect();
+    let hit_rects: Vec<Rect> = handles
+        .iter()
+        .map(|h| {
+            // Never answer outside the canvas, under a panel or a bar, or (on
+            // touch) inside a dimension label: only the overlapping edge gives
+            // way, so the nearest target always answers.
+            let hit = Rect::from_center_size(h.at, egui::Vec2::splat(h.hit));
+            let hit = clip_out(hit.intersect(work), &covered);
+            if touch { clip_out(hit, &label_hits) } else { hit }
+        })
+        .collect();
+    // Recorded for the tests in debug builds only; the release module keeps
+    // none of this.
+    if cfg!(debug_assertions) {
+        let nominal_hits: Vec<Rect> =
+            handles.iter().map(|h| Rect::from_center_size(h.at, egui::Vec2::splat(h.hit))).collect();
+        ui.ctx().data_mut(|data| {
+            data.insert_temp(Id::NULL.with("canvas-handle-hits"), nominal_hits);
+            data.insert_temp(Id::NULL.with("canvas-label-hits"), label_hits.clone());
+        });
+    }
+
+    // The dimension line under the pointer (Studio's grip): dragging it moves the
+    // reading to another lane, a document edit (`dimension_layout`). On touch the
+    // grab band is 24 pt wide; with a mouse it stays the old 5 pt radius.
+    let grip_radius = if touch { 12.0 } else { GRIP_RADIUS };
+    let near_grip = |p: egui::Pos2| {
+        placed
+            .iter()
+            .map(|r| (r, r.grip.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min)))
+            .filter(|(_, d)| *d <= grip_radius)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(r, _)| r)
+    };
+
+    // Clicking a tube selects it (and opens its dimension); the empty canvas clears.
+    // A tap on a moved reading's dimension line sends that reading back to its
+    // automatic lane, one undo step (the drag moves it, the tap undoes the move).
+    if canvas_resp.clicked() {
+        if let Some(p) = canvas_resp.interact_pointer_pos() {
+            let on_line = near_grip(p).filter(|_| !placed.iter().any(|x| label_rect(x).contains(p)));
+            if let Some(r) = on_line.filter(|r| pinned.contains_key(r.p.id)) {
+                let mut steps = pinned.clone();
+                steps.remove(r.p.id);
+                let doc = sd::with_layout(&app.doc().document, steps);
+                app.commit(doc, "dimension_layout", sd::code(r.p.id));
+            } else if let Some(key) = features::hit(&markers, p, project) {
+                features::open(app, &key);
+            } else {
+                let hit = parts
+                    .iter()
+                    .filter_map(|(id, pts, half)| {
+                        let dist = pts.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min);
+                        (dist <= half.max(5.0) + 2.0).then_some((dist, id.clone()))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, id)| id);
+                if let Some(id) = hit {
+                    app.open_tube(&id);
+                } else if !app.doc().selected.as_deref().is_some_and(|id| app.tube_panel_open(id)) {
+                    // Empty canvas clears the highlight, unless the open panel is that tube's own.
+                    app.doc_mut().selected = None;
+                }
+            }
+        }
+    }
 
     let active = match &app.drag {
         Some(Drag { target: DragTarget::Reading(id) | DragTarget::Lane { id, .. }, .. }) => Some(*id),
@@ -895,19 +1010,11 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     // The dimension line under the pointer (Studio's grip): dragging it moves the
     // reading to another lane, a document edit (`dimension_layout`).
     let hover = ui.input(|i| i.pointer.hover_pos()).filter(|p| work.contains(*p) && !covered.iter().any(|r| r.contains(*p)));
-    let near_grip = |p: egui::Pos2| {
-        placed
-            .iter()
-            .map(|r| (r, r.grip.windows(2).map(|w| distance_to_segment(p, w[0], w[1])).fold(f32::INFINITY, f32::min)))
-            .filter(|(_, d)| *d <= GRIP_RADIUS)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(r, _)| r)
-    };
-    let grip_hover = hover.filter(|p| !placed.iter().any(|r| r.rect.contains(*p))).and_then(near_grip).map(|r| r.p.id);
+    let grip_hover = hover.filter(|p| !placed.iter().any(|r| label_rect(r).contains(*p))).and_then(near_grip).map(|r| r.p.id);
     let space = ui.input(|i| i.key_down(egui::Key::Space));
     if canvas_resp.drag_started_by(egui::PointerButton::Primary) && !space && app.drag.is_none() {
         let press = ui.input(|i| i.pointer.press_origin());
-        if let Some(r) = press.filter(|p| !placed.iter().any(|r| r.rect.contains(*p))).and_then(near_grip) {
+        if let Some(r) = press.filter(|p| !placed.iter().any(|r| label_rect(r).contains(*p))).and_then(near_grip) {
             let (id, axis, spacing, min, max) = (r.p.id, r.p.axis, r.p.spacing, r.p.min, r.p.max);
             start_drag(app, DragTarget::Lane { id, axis, spacing, min, max }, press.unwrap_or_default(), r.p.step as f64, [0.0; 2]);
         }
@@ -919,7 +1026,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let mut interactions = Vec::new();
     for r in &placed {
         let id = r.p.id;
-        let resp = ui.interact(r.rect, Id::NULL.with(("reading", id)), Sense::click_and_drag());
+        let resp = ui.interact(label_rect(r), Id::NULL.with(("reading", id)), Sense::click_and_drag());
         let emphasized = resp.hovered() || resp.dragged() || active == Some(id) || editing == Some(id) || grip_hover == Some(id);
         let line = Stroke::new(if emphasized { 1.5 } else { 1.0 }, d.dimension.gamma_multiply(if emphasized { 1.0 } else { 0.8 }));
         for l in &r.lines {
@@ -953,7 +1060,11 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             });
         }
         let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
-        let resp = resp.on_hover_text(format!("{name} {value}\n{hint}\n{}", lang.t("reading_line_hint")));
+        let mut tip = format!("{name} {value}\n{hint}\n{}", lang.t("reading_line_hint"));
+        if pinned.contains_key(p.id) {
+            tip.push_str(&format!("\n{}", lang.t("reading_line_tap_hint")));
+        }
+        let resp = resp.on_hover_text(tip);
         if editable && (resp.hovered() || resp.dragged()) {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         }
@@ -970,21 +1081,25 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     }
 
     let locked = app.doc().drawing.scene["constraints"]["frame_locked"] == true;
-    for h in &handles {
+    for (hi, h) in handles.iter().enumerate() {
         if h.at != h.origin {
             painter.line_segment([h.origin, h.at], Stroke::new(1.0, d.handle.gamma_multiply(0.7)));
         }
         let node = &h.node;
         let component = node.component.as_deref();
         let movable = !locked && !node.drivers.is_empty();
-        let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
-        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at));
+        // A tap on a movable frame node opens the number of its first driving
+        // dimension, the same panel a drag on that reading's label opens.
+        let driver_reading = if component.is_none() && movable { node.drivers.iter().find_map(|d| reading_id(d)) } else { None };
+        let hit = hit_rects[hi];
+        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !hit.is_negative();
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
-        let sense = match (component.is_some(), movable) {
-            (true, true) => Sense::click_and_drag(),
-            (true, false) => Sense::click(),
-            (false, true) => Sense::drag(),
-            (false, false) => Sense::hover(),
+        let sense = match (component.is_some(), movable, driver_reading.is_some()) {
+            (true, true, _) => Sense::click_and_drag(),
+            (true, false, _) => Sense::click(),
+            (false, true, true) => Sense::click_and_drag(),
+            (false, true, false) => Sense::drag(),
+            (false, false, _) => Sense::hover(),
         };
         let response = available.then(|| ui.interact(hit, Id::NULL.with(("node", node.id.as_str())), sense));
         let hovered = response.as_ref().is_some_and(egui::Response::hovered);
@@ -1000,14 +1115,27 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             let name = component_name(lang, id);
             let key = node.id.rsplit('/').next().unwrap_or("");
             let title = component_tooltip(app, &name, id, key);
-            let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") };
+            let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") }.to_string();
             if resp.clicked() {
                 open_component(app, ui.ctx(), id);
             }
             (title, hint, egui::Role::Button)
         } else {
             let names = driver_names(lang, node);
-            let hint = if movable { lang.t("node_hint") } else { lang.t("drawing.sideLocked") };
+            let hint = if movable {
+                if driver_reading.is_some() {
+                    format!("{}\n{}", lang.t("node_hint"), lang.t("node_tap_hint"))
+                } else {
+                    lang.t("node_hint").to_string()
+                }
+            } else {
+                lang.t("drawing.sideLocked").to_string()
+            };
+            if movable && resp.clicked() {
+                if let Some(id) = driver_reading {
+                    app.open_reading(id);
+                }
+            }
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
         resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
@@ -1131,8 +1259,13 @@ fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<eg
         .collect()
 }
 
+/// The touch context: a touch screen has been used, or the window is phone-narrow.
+pub(crate) fn touch_targets(ui: &Ui) -> bool {
+    ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0)
+}
+
 fn handle_size(ui: &Ui) -> f32 {
-    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) { 44.0 } else { 24.0 }
+    if touch_targets(ui) { 44.0 } else { 24.0 }
 }
 
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
@@ -1348,11 +1481,28 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     let reserved = if ui.layer_id().order == egui::Order::Middle { 100.0 } else { 64.0 };
     let clip = Rect::from_min_max(head.min, pos2(head.right() - reserved, head.bottom()));
-    // A title with no room for it ends in an ellipsis; the whole one shows on hover.
+    let left = head.left() + 36.0;
     let font = theme::font_semibold(size::FONT_HEADING);
-    let shown = widgets::elide(ui, title, font.clone(), clip.right() - head.left() - 36.0);
-    ui.painter().with_clip_rect(clip).text(pos2(head.left() + 36.0, head.center().y), Align2::LEFT_CENTER, shown, font, t.text);
+    // One line when it fits, exactly as before; otherwise up to two wrapped lines
+    // (the last elided with … when even two are not enough), so the whole title
+    // stays readable at the default width. The hover text and the accessibility
+    // heading keep the full name either way, and the buttons keep their reserve.
+    let galley = header_title(ui.painter(), title, (clip.right() - left).max(1.0), font, t.text);
+    ui.painter().with_clip_rect(clip).galley(pos2(left, head.center().y - galley.size().y / 2.0), galley, t.text);
     ui.painter().hline(head.left() + 1.0..=head.right() - 1.0, head.bottom(), Stroke::new(1.0, t.border));
+}
+
+/// The header title as a galley that fits `max_w`: the single line when it fits,
+/// otherwise at most two wrapped rows, the last trimmed to an ellipsis when even
+/// two rows are not enough (egui's own row limit does the trimming).
+fn header_title(painter: &egui::Painter, title: &str, max_w: f32, font: egui::FontId, color: Color32) -> std::sync::Arc<egui::Galley> {
+    let single = painter.layout_no_wrap(title.to_owned(), font.clone(), color);
+    if single.size().x <= max_w {
+        return single;
+    }
+    let mut job = egui::text::LayoutJob::simple(title.to_owned(), font, color, max_w);
+    job.wrap.max_rows = 2;
+    painter.layout_job(job)
 }
 
 /// Drag the inner edge of a panel to change its width (kept within its limits).
@@ -1455,3 +1605,53 @@ pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rec
 }
 
 // ----- parameter panel -------------------------------------------------------------------
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    fn layout(title: &str, max_w: f32) -> std::sync::Arc<egui::Galley> {
+        let ctx = egui::Context::default();
+        let mut out = None;
+        let mut full = ctx.run_ui(egui::RawInput::default(), |ui| {
+            out = Some(header_title(ui.painter(), title, max_w, theme::font_semibold(size::FONT_HEADING), Color32::WHITE));
+        });
+        full.textures_delta.clear();
+        out.expect("galley")
+    }
+
+    #[test]
+    fn a_title_that_fits_stays_one_line() {
+        let g = layout("Reach", 204.0);
+        assert_eq!(g.rows.len(), 1);
+        assert_eq!(g.job.text, "Reach");
+    }
+
+    #[test]
+    fn the_suspension_title_wraps_whole_at_the_default_width() {
+        // P06: "Cinematica della sospensione" was clipped at the kinematics
+        // window's default 304 pt width (204 pt of text after icon and buttons).
+        let g = layout("Cinematica della sospensione", 204.0);
+        assert!(g.rows.len() <= 2, "{} rows", g.rows.len());
+        assert!(g.size().y <= panels::HEADER_HEIGHT, "two rows must fit the {} pt header: {:?}", panels::HEADER_HEIGHT, g.size());
+        assert_eq!(g.job.text, "Cinematica della sospensione", "the whole name stays readable");
+        assert!(g.size().x <= 204.0 + 0.01, "the galley respects the button reserve: {:?}", g.size());
+    }
+
+    #[test]
+    fn the_german_template_title_wraps_whole() {
+        // Row 9 of the slim evidence: "Schablone Rahmentas…" cut by the buttons.
+        let g = layout("Schablone Rahmentasche", 160.0);
+        assert!(g.rows.len() <= 2, "{} rows", g.rows.len());
+        assert_eq!(g.job.text, "Schablone Rahmentasche");
+        assert!(g.size().y <= panels::HEADER_HEIGHT, "{:?}", g.size());
+    }
+
+    #[test]
+    fn an_overlong_title_elides_with_an_ellipsis() {
+        let g = layout("Schablone Rahmentasche mit verlängertem Zuschnitt und Zusatz", 120.0);
+        assert!(g.rows.len() <= 2, "{} rows", g.rows.len());
+        assert!(g.elided, "the second row was not trimmed to an ellipsis");
+        assert!(g.size().y <= panels::HEADER_HEIGHT, "{:?}", g.size());
+    }
+}
