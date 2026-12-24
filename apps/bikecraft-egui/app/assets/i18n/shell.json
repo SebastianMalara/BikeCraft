@@ -2871,13 +2871,13 @@
     "fr": "Faites glisser la ligne de cote pour la déplacer",
     "pt": "Arraste a linha de cota para a mover"
   },
-  "reading_line_tap_hint": {
-    "it": "Tocca la linea spostata per riportarla alla posizione automatica",
-    "en": "Tap a moved line to send it back to its automatic place",
-    "de": "Bewegte Maßlinie antippen, um sie automatisch zu positionieren",
-    "es": "Toca una línea movida para devolverla a su sitio automático",
-    "fr": "Touchez une ligne déplacée pour la remettre à sa place automatique",
-    "pt": "Toque numa linha movida para a devolver ao lugar automático"
+  "node_click_hint": {
+    "it": "Fai clic per modificare la quota che lo guida",
+    "en": "Click to edit the dimension that drives it",
+    "de": "Anklicken, um das führende Maß zu bearbeiten",
+    "es": "Haz clic para editar la cota que lo guía",
+    "fr": "Cliquez pour modifier la cote qui le guide",
+    "pt": "Clique para editar a cota que o guia"
   },
   "node_tap_hint": {
     "it": "Tocca per modificare la quota che lo guida",

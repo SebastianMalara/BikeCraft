@@ -381,7 +381,10 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let start = projection.axle_x as f32 - 40.0;
     let content = [start, -half, projection.end_x as f32 + 36.0 - start, 2.0 * half];
     if !bend_drag || touch_navigation {
-        navigate(app, ui, work, covered, 2);
+        let canvas = navigate(app, ui, work, covered, 2);
+        if super::finger(ui) && !space {
+            super::finger_pan(app, ui, &canvas, 2);
+        }
     }
     let mut fit_area = fit_area;
     if !chain && fit_area.width() < 380.0 {
@@ -564,7 +567,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
             resp.request_focus();
             // On a touch screen there are no arrow keys to nudge with: the tap
             // opens the bend's own number in the stay panel instead.
-            if ui.input(|i| i.has_touch_screen()) {
+            if super::finger(ui) {
                 focus_offset_field(app, index);
             }
         }

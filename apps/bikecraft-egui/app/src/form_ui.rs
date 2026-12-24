@@ -915,7 +915,8 @@ pub(crate) fn footer_rows(
         let used: f32 = labels.iter().copied().chain(stay).map(|l| footer_label_width(ui, l, app.tokens.text) + FOOTER_GAP).sum();
         // Zoomed in there is no height to give back: a long title is cut instead.
         let title = app.panel().filter(|_| rect.height() > 240.0).map_or(0.0, |p| {
-            let title = app.lang().t(&format!("cmd.{}", p.cmd)).to_owned();
+            // The dimension panel has no command name: `t` stops debug builds on it.
+            let title = app.lang().find(&format!("cmd.{}", p.cmd)).unwrap_or_default().to_owned();
             ui.painter().layout_no_wrap(title, theme::font_semibold(size::FONT_HEADING), app.tokens.text).size().x
         });
         if used + (title + 90.0).max(160.0) <= rect.width() {
