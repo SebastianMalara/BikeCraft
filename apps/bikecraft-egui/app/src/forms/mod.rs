@@ -874,23 +874,31 @@ pub(crate) fn localize_engine_error(app: &BikeCraftApp, form: &Form, message: &s
         }
         return lang.t("refusal.fallback").to_owned();
     }
-    // "X must be between Y and Z" — the rule's own limits, parsed from the message.
+    // "X must be between Y and Z" — the rule's own limits, parsed from the
+    // message. Only core wordings (snake_case subject) are parsed; the UI's
+    // own localized range messages use the field label and pass through.
     if let Some((subject, lo, hi)) = parse_must_be_between(message) {
-        let label = form
-            .fields
-            .iter()
-            .find(|f| f.key == subject || f.key.replace('_', " ").eq_ignore_ascii_case(&subject))
-            .map_or_else(|| subject.replace('_', " "), |f| f.label.clone());
-        return lang.f("geometry.range.closed", &[("field", &label), ("min", &lo), ("max", &hi)]);
+        if subject.contains('_') || subject.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+            let label = form
+                .fields
+                .iter()
+                .find(|f| f.key == subject || f.key.replace('_', " ").eq_ignore_ascii_case(&subject))
+                .map_or_else(|| subject.replace('_', " "), |f| f.label.clone());
+            return lang.f("geometry.range.closed", &[("field", &label), ("min", &lo), ("max", &hi)]);
+        }
     }
     // Known core wordings that carry no actionable detail: neutral fallback.
-    if message.contains("is out of bounds")
+    // Only messages that start like a core error (Capitalized subject, engine
+    // phrasing) are rewritten; already-localized panel messages pass through.
+    let core_wording = message.contains("is out of bounds")
         || message.contains("are out of bounds")
-        || message.contains("does not match")
-        || message.contains("differs from")
+        || message.starts_with("Catalog ")
+        || message.starts_with("Manual ")
+        || message.starts_with("Component ")
         || message.contains("Invalid frame specification")
-        || message.contains("invalid frame")
-    {
+        || message.contains("Rear hub OLD differs")
+        || message.contains("Front axle diameter differs");
+    if core_wording {
         return lang.t("refusal.fallback").to_owned();
     }
     // Not a known engine wording: pass through (already localized or custom).
