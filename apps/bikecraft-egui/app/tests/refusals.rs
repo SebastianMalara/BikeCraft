@@ -301,3 +301,85 @@ fn new_fields_reaching_an_open_panel_keep_its_refusal() {
 }
 
 const REOPENED: usize = 45;
+
+/// A wrong value, then a good one in another field, and Apply: the refused field
+/// comes into view, not the one typed into last. Card, phone sheet and window.
+#[test]
+fn the_refused_field_comes_into_view_when_another_was_edited_last() {
+    let mut wrong = Vec::new();
+    let mut checked = Vec::new();
+    for size in [egui::vec2(1440.0, 900.0), egui::vec2(390.0, 844.0), egui::vec2(360.0, 740.0), egui::vec2(844.0, 390.0)] {
+        let settings = Settings { lang: Lang::It, ..Settings::default() };
+        let mut h: Harness<'_, State> = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+        h.step();
+        let (mut loaded, mut seen, mut count) = ("", BTreeSet::new(), 0);
+        for target in targets() {
+            if target.cmd == "primary" || seen.contains(target.cmd) {
+                continue;
+            }
+            if loaded != target.project {
+                let document = serde_json::from_str(target.project).unwrap();
+                assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+                loaded = target.project;
+            }
+            target.open(h.state_mut().as_mut().unwrap());
+            h.state_mut().as_mut().unwrap().reset_draft();
+            h.run_steps(3);
+            // The first and the last number of the panel that holds one.
+            let app = h.state_mut().as_mut().unwrap();
+            let Some(form) = app.form() else { continue };
+            let numbers: Vec<usize> =
+                (0..form.fields.len()).filter(|i| matches!(form.fields[*i].kind, Kind::Number { .. }) && form.fields[*i].enabled).collect();
+            let filled = |i: &&usize| !app.panel().unwrap().draft[**i].is_empty();
+            let (Some(&bad), Some(&good)) = (numbers.iter().find(filled), numbers.iter().rev().find(filled)) else { continue };
+            if bad == good {
+                continue;
+            }
+            let key = form.fields[bad].key.clone();
+            let panel = app.panel_mut().unwrap();
+            panel.draft[bad] = "abc".into();
+            h.run_steps(2);
+            let panel = h.state_mut().as_mut().unwrap().panel_mut().unwrap();
+            // The same number, written another way: an edit that is surely good.
+            let text = &mut panel.draft[good];
+            let tail = if text.contains([',', '.']) { "0" } else { ",0" };
+            text.push_str(tail);
+            panel.focus = Some(good);
+            h.run_steps(3);
+            if h.state_mut().as_mut().unwrap().apply_panel() {
+                continue;
+            }
+            h.run_steps(8);
+            seen.insert(target.cmd);
+            count += 1;
+            let app = h.state().as_ref().unwrap();
+            let panel = app.panel().unwrap();
+            let at = format!("{size:?} {}.{key}", target.cmd);
+            if panel.error_field.and_then(|i| panel.draft_keys.get(i)) != Some(&key) {
+                wrong.push(format!("{at}: marked {:?}, {:?}", panel.error_field.and_then(|i| panel.draft_keys.get(i)), panel.error));
+                continue;
+            }
+            let visible = app.probe.window.or_else(|| app.probe.layout.and_then(|l| l.params)).unwrap();
+            let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some()).map(|n| n.rect()).collect();
+            let reason = h
+                .query_all_by_label(panel.error.as_deref().unwrap())
+                .filter(|n| n.accesskit_node().role() == egui::Role::Label && n.accesskit_node().bounding_box().is_some());
+            let reason: Vec<_> = reason.map(|n| n.rect()).collect();
+            let ok = marked.len() == 1
+                && reason.len() == 1
+                && visible.contains_rect(marked[0].shrink(1.0))
+                && !reason[0].shrink(1.0).intersects(marked[0].shrink(1.0));
+            if !ok {
+                wrong.push(format!("{at}: field {marked:?} reason {reason:?} in {visible:?}"));
+            }
+        }
+        checked.push(count);
+    }
+    assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+    assert_eq!(checked, TWO_EDITS);
+}
+
+const TWO_EDITS: [usize; 4] = [35, 35, 35, 35];
