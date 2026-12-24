@@ -334,9 +334,12 @@ impl ViewXf {
     pub fn fit(content: [f32; 4], mut target: Rect, work: Rect) -> Self {
         let [x, y, w, h] = content;
         // In a small window an open panel can leave the drawing almost no room, or none: it then
-        // goes partly under the panel, at a size that can still be read.
+        // goes partly under the panel, at a size that can still be read. It stays on the canvas,
+        // clear of its edges: past a low one the toolbar would hide the bicycle.
         if target.size().min_elem() < 60.0 {
-            target.min = target.min.min(target.max - egui::Vec2::splat(120.0));
+            let grown = Rect::from_min_max(target.min.min(target.max - egui::Vec2::splat(120.0)), target.max);
+            let room = work.shrink(8.0);
+            target = grown.translate((room.min - grown.min).max(egui::Vec2::ZERO)).intersect(room);
         }
         let fitted = bikecraft_ui_kit::panels::fit_drawing(target, w, h);
         let scale = (fitted.width() / w.max(1e-3)).max(MIN_SCALE);

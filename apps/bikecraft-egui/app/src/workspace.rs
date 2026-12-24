@@ -724,7 +724,18 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
     let vb = app.doc().drawing.view_box;
     let canvas_resp = navigate(app, ui, work, covered, 0);
     let mut covered = covered.to_vec();
+    // A view the user has not moved follows the window's width: a phone that turns gets the whole
+    // bicycle again. A keyboard that opens changes only the height.
+    let id = Id::NULL.with(("fitted-view", app.doc().id));
+    let fitted = ui.data(|d| d.get_temp::<(f32, ViewXf)>(id));
+    if fitted.is_some_and(|(width, view)| width != work.width() && app.doc().views[0] == Some(view)) {
+        app.doc_mut().views[0] = None;
+    }
+    let new = app.doc().views[0].is_none();
     let xf = *app.doc_mut().views[0].get_or_insert_with(|| ViewXf::fit(vb, fit_area, work));
+    if new {
+        ui.data_mut(|d| d.insert_temp(id, (work.width(), xf)));
+    }
     let sheet = xf.to_screen(work, vb);
     paint_raster(app, ui, work, work, xf.visible(work));
     app.probe.sheet = Some(sheet);

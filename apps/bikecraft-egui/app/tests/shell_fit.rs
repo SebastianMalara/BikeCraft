@@ -1746,3 +1746,32 @@ const FOOTER_SIZES: [(Vec2, f32); 16] = [
     (vec2(1440.0, 900.0), 1.5),
 ];
 shards!(every_footer_stays_in_its_card, FOOTER_SIZES, footer_inside_the_card);
+
+/// A phone on its side leaves a low canvas, lower still with large text: the whole bicycle is on it
+/// from the first view, and after the phone turns, while the user has not moved the view.
+#[test]
+fn the_first_view_shows_the_whole_bicycle_between_the_bars() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let mut out = Vec::new();
+    for size in [vec2(844.0, 390.0), vec2(667.0, 340.0), vec2(568.0, 320.0)] {
+        for scale in [1.0, 1.3, 1.5] {
+            for turned in [false, true] {
+                window(&mut hs, if turned { vec2(size.y, size.x) } else { size }, scale);
+                app(&mut hs).doc_mut().views = [None; 2];
+                settle(&mut hs);
+                if turned {
+                    turn(&mut hs, size, scale);
+                }
+                let probe = &app(&mut hs).probe;
+                let (bike, canvas, bar) = (probe.sheet.unwrap(), probe.canvas.unwrap(), probe.bottom_bar.unwrap());
+                let room = Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), bar.top()));
+                // Clear of the edges too, so that no handle of a node is cut in half.
+                if !room.shrink(6.0).contains_rect(bike) {
+                    out.push(format!("{size:?} at {scale}, turned {turned}: {bike:?} leaves {room:?}"));
+                }
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
