@@ -1991,12 +1991,12 @@ fn both_panels_stay_readable_on_a_phone() {
                 let row = h.query_all_by(|n| n.label().is_some_and(|l| l.contains("8,07"))).next().unwrap().rect();
                 assert!(row.bottom() < panel.bottom() - 48.0, "{context}: the first gears show without scrolling, {row:?} in {panel:?}");
             }
-            if width > height {
+            if width > height && cmd == "chain" {
                 // Opened on a phone on its side, the drawing scrolls away with the fields.
                 let letter = |h: &Harness<'static, State>| {
                     h.query_all_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with("A — "))).next().unwrap().rect()
                 };
-                let flag = if cmd == "chain" { "diagram_open_chain" } else { "diagram_open_chainrings" };
+                let flag = "diagram_open_chain";
                 app(&mut h).settings.flags.insert(flag.into(), true);
                 h.run_steps(3);
                 let before = letter(&h);
@@ -2013,5 +2013,29 @@ fn both_panels_stay_readable_on_a_phone() {
                 app(&mut h).settings.flags.remove(flag);
             }
         }
+    }
+}
+
+#[test]
+fn a_phone_on_its_side_names_the_internal_gear_above_the_first_gears() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let c = configurator(a);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    apply_once(a);
+    h.set_size(Vec2::new(844.0, 390.0));
+    app(&mut h).open_command("gear_table");
+    h.run_steps(5);
+    let mut panel = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
+    panel.max.y -= 6.0;
+    let gear = format!("{} ", app(&mut h).lang().t("driveWizard.gear"));
+    for text in [gear.as_str(), "km/h"] {
+        let rect = h
+            .query_all_by(|n| n.label().or_else(|| n.value()).is_some_and(|l| l.contains(text)))
+            .next()
+            .unwrap_or_else(|| panic!("no {text}"))
+            .rect();
+        assert!(panel.contains_rect(rect), "{text}: {rect:?} in {panel:?}");
     }
 }

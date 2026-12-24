@@ -33,6 +33,9 @@ pub(crate) fn status_for(lang: Lang) -> Status {
     #[cfg(not(target_family = "wasm"))]
     {
         let _ = lang;
+        #[cfg(test)]
+        return TEXTS.get();
+        #[cfg(not(test))]
         Status::Ready
     }
 }
@@ -53,17 +56,18 @@ pub(crate) fn module_status() -> Status {
     #[cfg(not(target_family = "wasm"))]
     {
         #[cfg(test)]
-        if LOADING.get() {
-            return Status::Loading;
-        }
+        return MODULE.get();
+        #[cfg(not(test))]
         Status::Ready
     }
 }
 
 #[cfg(test)]
 thread_local! {
-    /// A test's stand-in for the second module still on its way.
-    pub(crate) static LOADING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// A test's stand-in for the second module on its way, or not coming.
+    pub(crate) static MODULE: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
+    /// The same for the module with its texts, which a panel's drawing waits for.
+    pub(crate) static TEXTS: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
 }
 
 /// Whether the second module is here, without starting its load.

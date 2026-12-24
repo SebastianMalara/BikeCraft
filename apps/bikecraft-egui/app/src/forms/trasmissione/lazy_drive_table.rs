@@ -51,9 +51,10 @@ pub(super) fn build(c: &Ctx, f: &mut Form) {
     // Instant: the table follows the typing and nothing waits for Apply.
     f.push(field.behaviour(Behaviour::Instant).letter('A'));
     let labels = [("ratio", c.t("drive.ratio")), ("rollout", c.t("drive.rollout")), ("speed", speed_at.clone())];
-    for ((letter, (key, label)), value) in ('B'..='D').zip(labels).zip(results(selected)) {
-        f.push(Field::new(key, label, Kind::Info, value).letter(letter));
-    }
+    let numbers = ('B'..='D')
+        .zip(labels)
+        .zip(results(selected))
+        .map(|((letter, (key, label)), value)| Field::new(key, label, Kind::Info, value).letter(letter));
     let mut columns = vec![c.t("drive.cog")];
     let rings = array(&drivetrain["chainrings"]);
     columns.extend(rings.iter().map(|r| c.lang.f("drive.gearTeeth", &[("count", &value(&r["teeth"]))])));
@@ -82,10 +83,16 @@ pub(super) fn build(c: &Ctx, f: &mut Form) {
             row
         })
         .collect();
-    let mut caption = format!("{} · {speed_at}", c.t("drive.tableCaption"));
-    if let Some(gear) = gear.as_u64() {
-        caption += &format!(" · {} {}", c.t("driveWizard.gear"), gear + 1);
+    let gear = gear.as_u64().map(|gear| format!("{} {}", c.t("driveWizard.gear"), gear + 1));
+    let table = Field::new("ratios", "", Kind::Table { columns, rows }, "");
+    if crate::form_ui::short_screen(&c.app.ctx) {
+        // The gears come first, right under the cadence; their units say what they are.
+        f.fields[0].hint = gear;
+        f.push(table);
+        f.fields.extend(numbers);
+    } else {
+        f.fields.extend(numbers);
+        f.heading(&[Some(c.t("drive.tableCaption")), Some(speed_at), gear].into_iter().flatten().collect::<Vec<_>>().join(" · "));
+        f.push(table);
     }
-    f.heading(&caption);
-    f.push(Field::new("ratios", "", Kind::Table { columns, rows }, ""));
 }
