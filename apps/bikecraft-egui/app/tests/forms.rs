@@ -2619,7 +2619,7 @@ fn slider_rejects_bad_position_inline_and_a_post_mount_brake_on_a_flat_insert() 
     set(a, "mount_family", "post_mount");
     assert!(!a.apply_panel());
     let reason = a.panel().unwrap().error.as_deref().unwrap();
-    assert!(reason.contains("flat_mount") && reason.contains("post_mount"), "{reason}");
+    assert!(reason.contains("flat mount") && reason.contains("post mount"), "{reason}");
     assert_eq!(a.doc().document, before);
 }
 

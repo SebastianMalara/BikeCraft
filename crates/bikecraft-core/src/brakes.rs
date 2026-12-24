@@ -161,7 +161,13 @@ impl Brakes {
                 "Change the rear brake or sliding dropout (insert {}, brake {})",
                 expected,
                 mount.unwrap_or(kind)
-            )));
+            ))
+            .mismatch(
+                "dropout_insert",
+                expected,
+                "brake",
+                &serde_json::json!(mount.unwrap_or(kind)),
+            ));
         }
         if let Some(Brake::Disc(disc)) = &self.rear {
             if let Some(diameter) = binding["parameters"]["rotor_diameter_mm"].as_f64() {

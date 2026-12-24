@@ -3335,6 +3335,14 @@
     "fr": "fixation du frein configuré",
     "pt": "fixação do travão configurado"
   },
+  "refusal.part.dropout_insert": {
+    "it": "attacco del freno sull’inserto del forcellino",
+    "en": "brake mount of the dropout insert",
+    "de": "Bremsaufnahme des Ausfallende-Einsatzes",
+    "es": "anclaje de freno del inserto de la puntera",
+    "fr": "fixation de frein de l’insert de patte",
+    "pt": "fixação do travão do inserto da ponteira"
+  },
   "refusal.part.teeth_part": {
     "it": "denti della parte",
     "en": "part tooth counts",

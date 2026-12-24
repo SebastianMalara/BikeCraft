@@ -2775,10 +2775,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             }
             if (!driving || f.enabled) && ui.clip_rect().is_positive() {
                 let clip = ui.clip_rect();
-                // A control taller than the body can only be partly in view.
-                let visible = control
-                    .filter(|rect| rect.height() <= clip.height())
-                    .map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
+                let visible =
+                    input_rect.map_or_else(|| clip.intersects(row), |rect| rect.top() >= clip.top() && rect.bottom() <= clip.bottom());
                 if visible {
                     // Asking again for a field that has the focus would drop its hold on the arrow
                     // keys for one frame: the next ← would leave the field.
