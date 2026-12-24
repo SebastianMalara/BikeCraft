@@ -885,11 +885,8 @@ pub(in crate::forms) fn show_miter_zoom_body(app: &BikeCraftApp, ui: &mut Ui, sv
     let mut pan_delta = vec2(0.0, 0.0);
     let mut close_now = false;
 
-    // Keyboard controls inside lightbox: Esc closes ONLY the zoom, +/- zoom, arrows pan.
+    // The shell handles Esc. The lightbox owns zoom and pan keys.
     ctx.input_mut(|i| {
-        if i.consume_key(Modifiers::NONE, Key::Escape) {
-            close_now = true;
-        }
         if i.consume_key(Modifiers::NONE, Key::Plus) || i.consume_key(Modifiers::NONE, Key::Equals) {
             zoom_150 = true;
         }

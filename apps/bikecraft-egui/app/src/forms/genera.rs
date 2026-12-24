@@ -178,6 +178,9 @@ fn apply_colours(d: &Draft) -> Outcome {
     let mut look = read(d.app)?;
     for (key, value) in d.pairs() {
         let colour = value.as_str().filter(|s| !s.is_empty()).map(str::to_ascii_lowercase);
+        if colour.as_deref().is_some_and(|text| parse_hex_colour(text).is_none()) {
+            return Err(d.field_error(key, "Invalid color, part or number of decals".into()));
+        }
         match (key, colour) {
             ("base", colour) => look.base = colour,
             (part, Some(colour)) => {
@@ -273,7 +276,11 @@ fn apply_decals(d: &Draft) -> Outcome {
         if let Some(tube) = d.get(&mark_key(mark, "tube")) {
             next["tube"] = tube.clone();
         }
-        if let Some(colour) = d.get(&mark_key(mark, "color")).and_then(Value::as_str) {
+        let colour_key = mark_key(mark, "color");
+        if let Some(colour) = d.get(&colour_key).and_then(Value::as_str) {
+            if parse_hex_colour(colour).is_none() {
+                return Err(d.field_error(&colour_key, "Invalid decal identifier, tube, placement or color".into()));
+            }
             next["color"] = json!(colour.to_ascii_lowercase());
         }
         for &(field, _) in PLACEMENT {
@@ -290,7 +297,11 @@ fn apply_decals(d: &Draft) -> Outcome {
         }
         let text_key = mark_key(mark, "text");
         if let Some(i) = d.form.fields.iter().position(|f| f.key == text_key && d.get(&f.key).is_some()) {
-            next["art"]["text"] = json!(d.draft[i]);
+            let text = &d.draft[i];
+            if text.trim().is_empty() || text.chars().count() > 40 || text.chars().any(char::is_control) {
+                return Err(d.field_error(&text_key, "Text decals require one line of up to 40 characters".into()));
+            }
+            next["art"]["text"] = json!(text);
         }
         marks.push(next);
     }

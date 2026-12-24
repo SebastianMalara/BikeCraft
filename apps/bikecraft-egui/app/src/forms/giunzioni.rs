@@ -20,12 +20,12 @@ const FINE: [&str; 2] = ["gap_mm", "adhesive_gap_mm"];
 type Report = Rc<Result<Value, String>>;
 
 thread_local! {
-    static REPORT: RefCell<Option<(String, Report)>> = const { RefCell::new(None) };
+    static REPORT: RefCell<Option<((u64, u64), Report)>> = const { RefCell::new(None) };
 }
 
 /// The `project.joining` report of the active document, once per revision.
 fn report(app: &BikeCraftApp) -> Report {
-    let revision = app.doc().history.revision().to_owned();
+    let revision = (app.doc().id, app.generation);
     REPORT.with_borrow_mut(|cache| {
         if let Some((_, out)) = cache.as_ref().filter(|(rev, _)| *rev == revision) {
             return out.clone();

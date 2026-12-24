@@ -384,8 +384,8 @@ pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<
 
 fn workshop(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
-    let mut form = Form { window: true, ..Default::default() };
     let view = workshop_view(ctx.app);
+    let mut form = Form { window: true, transient_draft: view != "inventory", ..Default::default() };
     let setup = setup_of(ctx.sel);
     form.push(selector(
         "view",
@@ -661,16 +661,27 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
 
 /// #240: the stock in hand typed in the window: the text per specification
 /// (the export worker reads the pieces) and the saw kerf.
-fn typed_stock(app: &BikeCraftApp) -> Result<Value, String> {
-    let invalid = || app.lang().t("shop.invalidStock").to_string();
+fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let invalid = || lang.t("shop.invalidStock").to_string();
     let form = app.form().ok_or_else(invalid)?;
-    let hand: Vec<[String; 2]> = form
-        .fields
-        .iter()
-        .filter(|f| f.key.starts_with("hand."))
-        .map(|f| [f.label.clone(), typed(app, &f.key).unwrap_or_default()])
-        .collect();
-    let kerf = typed(app, "kerf").and_then(|t| parse(app.settings.units, Unit::Mm, &t)).ok_or_else(invalid)?;
+    let panel = app.panel().ok_or_else(invalid)?;
+    let unit_mm = app.settings.units.parse(1.0);
+    let mut total = 0;
+    let mut hand = Vec::new();
+    for (field, text) in form.fields.iter().zip(&panel.draft).filter(|(field, _)| field.key.starts_with("hand.")) {
+        let text = text.trim();
+        let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
+            let message = format!("{}\n{}", field.label, invalid());
+            return Err(app.invalid_panel_field(&field.key, message));
+        };
+        total += qty;
+        hand.push([field.label.clone(), text.to_owned()]);
+    }
+    let kerf = typed(app, "kerf")
+        .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
+        .filter(|value| (0.0..=10.0).contains(value))
+        .ok_or_else(|| app.invalid_panel_field("kerf", invalid()))?;
     Ok(json!({"kerf_mm": kerf, "hand": hand}))
 }
 
@@ -965,14 +976,15 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
 /// The setup typed in the window over the last one applied, range-checked as
 /// Studio's inputs (tilt ±45°, extensions ±100 mm; #245 allowances 0–50 mm). A
 /// view shows only some of these fields; the others keep their applied values.
-fn typed_setup(app: &BikeCraftApp) -> Result<Value, String> {
+fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
     let lang = app.lang();
     let units = app.settings.units;
     let invalid = || lang.t("shop.invalidFixture").to_string();
     let mut setup = setup_of(&app.panel().map(|p| p.sel.clone()).unwrap_or_default());
     for (key, field, unit, [min, max]) in SETUP_FIELDS {
         if let Some(text) = typed(app, key) {
-            let v = parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(invalid)?;
+            let v =
+                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.invalid_panel_field(key, invalid()))?;
             setup[*field] = json!(v);
         }
     }
@@ -1644,21 +1656,28 @@ fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         } else {
             store(app, "study_open", "true");
         }
-        app.reset_draft();
+        app.refresh_draft();
         return Ok(None);
     }
     if key == "pack" {
         pack_start(app)?;
-        app.reset_draft();
+        app.refresh_draft();
         return Ok(None);
     }
     if key == "pack_cancel" {
         pack_cancel(app);
-        app.reset_draft();
+        app.refresh_draft();
         return Ok(None);
     }
     if key == "compute" {
-        let request = typed_miter_request(app)?;
+        let request = typed_miter_request(app).map_err(|error| {
+            if let Some(key) = ["head_lower", "head_upper"].into_iter().find(|key| head_diameter(app, key).is_none()) {
+                if error == app.lang().t("miter.error.headRange") {
+                    return app.invalid_panel_field(key, error);
+                }
+            }
+            error
+        })?;
         store(app, "computed", request.to_string());
         // The typed study diameters stay in their fields, as in Studio's form.
         match request.get("head_diameters_mm") {
@@ -1675,7 +1694,7 @@ fn miter_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if let Some(file) = miter_file(app, key)? {
         crate::export_job::save(app, file, Some(miter_saved))?;
     }
-    app.reset_draft();
+    app.refresh_draft();
     Ok(None)
 }
 
@@ -1799,13 +1818,12 @@ fn pack_request(lang: Lang, joint: &str, head: Option<[f64; 2]>) -> Value {
     request
 }
 
+fn head_diameter(app: &BikeCraftApp, key: &str) -> Option<f64> {
+    parse(app.settings.units, Unit::Mm, &typed(app, key)?).filter(|v| (30.0..=90.0).contains(v))
+}
+
 fn typed_head(app: &BikeCraftApp) -> Result<[f64; 2], String> {
-    let diameter = |key: &str| {
-        typed(app, key)
-            .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
-            .filter(|v| (30.0..=90.0).contains(v))
-            .ok_or_else(|| app.lang().t("miter.error.headRange").to_string())
-    };
+    let diameter = |key| head_diameter(app, key).ok_or_else(|| app.lang().t("miter.error.headRange").to_owned());
     Ok([diameter("head_lower")?, diameter("head_upper")?])
 }
 
@@ -1894,7 +1912,7 @@ pub fn pack_step(app: &mut BikeCraftApp, ctx: &egui::Context) {
     if let Some(run) = finished {
         // Remove the progress/cancel rows before reporting an error. Otherwise
         // form_panel sees the wrong draft length and resets the error with it.
-        app.reset_draft();
+        app.refresh_draft();
         let saved = pack_export(app, run).and_then(|file| {
             let file = crate::family_files::identify(&app.doc().document, file);
             crate::export_job::save(app, file, Some(pack_saved))

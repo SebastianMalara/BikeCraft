@@ -1,14 +1,14 @@
 //! Integration & regression tests for SC2-6 (Intestature) and SC2-7 (Passaggio cavi).
 
 use bikecraft_egui::app::{BikeCraftApp, Screen};
-use bikecraft_egui::forms::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_joint, officina, Kind};
+use bikecraft_egui::forms::{Kind, miter_angle_deg, miter_quarter_words, miter_quarter_words_for_joint, officina};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
 use bikecraft_egui::settings::Settings;
 use egui::{Key, Modifiers, Vec2};
-use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
 
 const ALL_LANGS: [Lang; 6] = [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
 
@@ -294,7 +294,7 @@ fn routing_segmented_switch_fits_all_languages_and_arrow_keys_work() {
 }
 
 #[test]
-fn routing_boss_direct_add_matches_borracce_and_edit_in_borracce_commits_first() {
+fn routing_boss_direct_add_matches_borracce_and_handoff_requires_apply() {
     let mut h1 = harness_in(Vec2::new(1440.0, 900.0), Lang::It);
     let mut h2 = harness_in(Vec2::new(1440.0, 900.0), Lang::It);
     app(&mut h1).open_sample();
@@ -314,7 +314,7 @@ fn routing_boss_direct_add_matches_borracce_and_edit_in_borracce_commits_first()
     assert_eq!(boss_mount, borracce_mount, "default mount must match Borracce › Aggiungi identically");
 
     // Pending note is shown while unapplied.
-    assert!(app(&mut h2).has_session_revert());
+    assert!(app(&mut h2).staged_panel());
     assert!(app(&mut h2).form().unwrap().field("session_pending").is_some());
 
     // Post-check 3: if apply_panel() fails in "Modifica in Borracce", stay in panel with error shown.
@@ -325,10 +325,12 @@ fn routing_boss_direct_add_matches_borracce_and_edit_in_borracce_commits_first()
         let orig = app(&mut h2).panel().unwrap().draft[idx].clone();
         app(&mut h2).panel_mut().unwrap().draft[idx] = "not-a-number".into();
         app(&mut h2).form_action("edit_bottles");
+        app(&mut h2).answer_pending(Some(true));
         settle(&mut h2);
         assert_eq!(app(&mut h2).panel().unwrap().cmd, "routing", "must stay in routing on apply error");
         assert!(app(&mut h2).panel().unwrap().error.is_some(), "error must be displayed");
         app(&mut h2).panel_mut().unwrap().draft[idx] = orig;
+        app(&mut h2).answer_pending(None);
         app(&mut h2).panel_mut().unwrap().error = None;
         app(&mut h2).form_action("remove_item");
         app(&mut h2).form_select("view", "boss".into());
@@ -337,11 +339,13 @@ fn routing_boss_direct_add_matches_borracce_and_edit_in_borracce_commits_first()
     // Clicking "Modifica in Borracce" applies the session first (1 named step), then opens Borracce on attacco-1!
     let start_steps = steps(app(&mut h2));
     app(&mut h2).form_action("edit_bottles");
+    assert_eq!(app(&mut h2).panel().unwrap().cmd, "routing");
+    app(&mut h2).answer_pending(Some(true));
     settle(&mut h2);
     assert_eq!(app(&mut h2).panel().unwrap().cmd, "bottles");
     assert_eq!(app(&mut h2).panel().unwrap().sel.get("mount").map(String::as_str), Some("attacco-1"));
     assert_eq!(app(&mut h2).doc().document["accessories"].as_array().unwrap().len(), 1);
-    assert_eq!(steps(app(&mut h2)), start_steps, "stays one folded history step");
+    assert_eq!(steps(app(&mut h2)), start_steps + 1, "confirming the handoff commits one history step");
 
     // Post-check 4: project that ALREADY has attacco-1 allocates attacco-2 matching Borracce › Aggiungi.
     app(&mut h1).form_select("mount", String::new());
@@ -402,7 +406,66 @@ fn routing_steering_direct_add_guide_only_fallback_and_plot() {
 }
 
 #[test]
-fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
+fn pending_navigation_labels_the_action_that_keeps_the_preview() {
+    for lang in ALL_LANGS {
+        let mut h = harness_in(Vec2::new(390.0, 844.0), lang);
+        let a = app(&mut h);
+        a.new_from_starter("blank");
+        a.open_command("chainstays");
+        a.form_instant("per_side", "true");
+        assert!(a.staged_panel());
+        a.open_command("seatstays");
+        settle(&mut h);
+        h.get_by_role_and_label(egui::Role::Button, lang.t("panel.stay")).click();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.panel().map(|p| p.cmd), Some("chainstays"));
+        assert!(a.pending_cmd.is_none() && a.staged_panel());
+        a.open_command("seatstays");
+        settle(&mut h);
+        h.key_press(Key::Escape);
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.panel().map(|p| p.cmd), Some("chainstays"));
+        assert!(a.pending_cmd.is_none() && a.staged_panel());
+    }
+}
+
+#[test]
+fn routing_row_actions_reveal_the_invalid_field_without_changing_the_project() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It);
+        let a = app(&mut h);
+        a.open_sample();
+        a.open_command("routing");
+        a.form_action("add_guide");
+        assert!(a.apply_panel());
+        a.settings.flags.insert("diagram_open_routing".into(), false);
+        settle(&mut h);
+        let a = app(&mut h);
+        let index = a.panel().unwrap().draft_keys.iter().position(|key| key == "g.distance_mm").unwrap();
+        let baseline = a.doc().document.clone();
+        let history = steps(a);
+        let selection = a.panel().unwrap().sel.clone();
+        a.panel_mut().unwrap().draft[index].clear();
+        for action in ["add_route", "add_guide", "remove_item"] {
+            app(&mut h).form_action(action);
+            settle(&mut h);
+            let a = app(&mut h);
+            assert_eq!(a.doc().document, baseline);
+            assert_eq!(steps(a), history);
+            assert_eq!(a.panel().unwrap().sel, selection);
+            assert!(a.panel().unwrap().draft[index].is_empty());
+            let panel = a.probe.layout.unwrap().params.unwrap();
+            let field = h.get_by_role_and_label(egui::Role::TextInput, "Distanza lungo il tubo");
+            assert!(field.is_focused(), "{size:?} {action}");
+            assert!(field.rect().bottom() <= panel.bottom() - bikecraft_ui_kit::panels::FOOTER_HEIGHT, "{size:?} {action}");
+        }
+    }
+}
+
+#[test]
+fn routing_discard_preserves_history_on_each_exit_path() {
     // Test all 6 exit paths (MUST 1): Annulla/×/Esc, command switch, tab switch, Home.
     for path in ["annulla", "esc", "command", "tab", "home", "apply_keeps"] {
         let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It);
@@ -417,14 +480,15 @@ fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
         app(&mut h).form_action("add_guide");
         app(&mut h).form_action("add_route");
         settle(&mut h);
-        assert!(app(&mut h).has_session_revert());
+        assert!(app(&mut h).staged_panel());
         assert_eq!(app(&mut h).doc().document["cables"]["guides"].as_array().unwrap().len(), 1);
         assert_eq!(app(&mut h).doc().document["cables"]["routes"].as_array().unwrap().len(), 1);
 
         match path {
             "annulla" => {
-                app(&mut h).dismiss_panel();
-                assert_eq!(app(&mut h).doc().document, base_doc, "Annulla/× must revert");
+                h.get_by_role_and_label(egui::Role::Button, "Annulla").click();
+                settle(&mut h);
+                assert_eq!(app(&mut h).doc().document, base_doc, "Annulla must revert");
                 assert_eq!(steps(app(&mut h)), base_steps, "no leftover history step");
                 assert!(!app(&mut h).doc().history.can_redo(), "no redo ghost");
             }
@@ -438,18 +502,22 @@ fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
                 settle(&mut h);
                 h.key_press(Key::Escape);
                 settle(&mut h);
-                assert!(app(&mut h).panel().is_none(), "Esc must close Passaggio cavi after pointer add");
+                assert!(app(&mut h).pending_cmd.is_some());
+                app(&mut h).answer_pending(Some(false));
+                assert!(app(&mut h).panel().is_none(), "Discard closes Passaggio cavi");
                 assert_eq!(app(&mut h).doc().document, base_doc, "Esc must revert");
                 assert_eq!(steps(app(&mut h)), base_steps);
             }
             "command" => {
                 app(&mut h).open_command("material");
+                app(&mut h).answer_pending(Some(false));
                 assert_eq!(app(&mut h).panel().unwrap().cmd, "material");
                 assert_eq!(app(&mut h).doc().document, base_doc, "command switch must revert unapplied additions");
                 assert_eq!(steps(app(&mut h)), base_steps);
             }
             "tab" => {
                 app(&mut h).switch_to(0);
+                app(&mut h).answer_pending(Some(false));
                 app(&mut h).switch_to(1);
                 assert_eq!(app(&mut h).doc().document, base_doc, "tab switch must revert unapplied additions");
                 assert_eq!(steps(app(&mut h)), base_steps);
@@ -457,13 +525,14 @@ fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
             "home" => {
                 let ctx = h.ctx.clone();
                 app(&mut h).run(Action::Home, &ctx);
+                app(&mut h).answer_pending(Some(false));
                 assert_eq!(app(&mut h).screen, Screen::Home);
                 assert_eq!(app(&mut h).doc().document, base_doc, "Home must revert unapplied additions");
                 assert_eq!(steps(app(&mut h)), base_steps);
             }
             "apply_keeps" => {
                 assert!(app(&mut h).apply_panel());
-                assert!(!app(&mut h).has_session_revert());
+                assert!(!app(&mut h).staged_panel());
                 assert!(app(&mut h).form().unwrap().field("session_pending").is_none());
                 assert_eq!(steps(app(&mut h)), base_steps + 1, "one single history step after Apply");
                 let detail = &app(&mut h).doc().history.steps().last().unwrap().detail;
@@ -480,16 +549,18 @@ fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
     let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It);
     app(&mut h).open_sample();
     settle(&mut h);
-    let base_doc = app(&mut h).doc().document.clone();
     app(&mut h).open_command("routing");
     app(&mut h).form_action("add_guide");
+    assert!(app(&mut h).apply_panel());
     let ctx = h.ctx.clone();
     app(&mut h).run(Action::Undo, &ctx);
-    assert_eq!(app(&mut h).doc().document, base_doc);
+    let base_doc = app(&mut h).doc().document.clone();
     assert!(app(&mut h).doc().history.can_redo(), "Undo leaves redo available");
     let steps_after_undo = steps(app(&mut h));
-    assert!(!app(&mut h).has_session_revert(), "Undo must clear revert snapshot");
-    app(&mut h).dismiss_panel();
+    app(&mut h).form_action("add_guide");
+    app(&mut h).run(Action::Undo, &ctx);
+    assert!(app(&mut h).staged_panel(), "Undo waits for the pending preview");
+    app(&mut h).close_panel();
     assert_eq!(app(&mut h).doc().document, base_doc, "Annulla after Undo must not restore stale doc");
     assert_eq!(steps(app(&mut h)), steps_after_undo, "Annulla after Undo must preserve redo stack");
     assert!(app(&mut h).doc().history.can_redo(), "redo stack unchanged");
@@ -513,13 +584,15 @@ fn routing_revert_all_six_exit_paths_and_undo_invalidates_snapshot() {
         h.key_press(Key::Escape);
         settle(&mut h);
         assert!(app(&mut h).panel().is_some(), "first Esc in {focus_id:?} must NOT close Passaggio cavi");
-        assert!(app(&mut h).has_session_revert(), "first Esc in {focus_id:?} must keep unapplied addition");
+        assert!(app(&mut h).staged_panel(), "first Esc in {focus_id:?} must keep unapplied addition");
         assert_eq!(app(&mut h).doc().document["cables"]["guides"].as_array().unwrap().len(), 1);
         assert!(!h.ctx.egui_wants_keyboard_input(), "first Esc must leave {focus_id:?}");
         // Second Esc (no text field focused): reverts and closes cleanly.
         h.key_press(Key::Escape);
         settle(&mut h);
-        assert!(app(&mut h).panel().is_none(), "second Esc must close Passaggio cavi");
+        assert!(app(&mut h).pending_cmd.is_some());
+        app(&mut h).answer_pending(Some(false));
+        assert!(app(&mut h).panel().is_none(), "Discard closes Passaggio cavi");
         assert_eq!(app(&mut h).doc().document, base_doc, "second Esc must revert unapplied addition");
         assert_eq!(steps(app(&mut h)), base_steps);
     }

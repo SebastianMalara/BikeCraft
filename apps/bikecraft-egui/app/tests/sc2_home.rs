@@ -6,9 +6,9 @@ use bikecraft_egui::app::{BikeCraftApp, Screen, ViewXf};
 use bikecraft_egui::forms::Kind;
 use bikecraft_egui::settings::{Recent, Settings};
 use egui::Vec2;
-use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
 
 const GRAVEL: &str = include_str!("../../../../examples/gravel-drivetrain.json");
 const CONFIGURE: &str = "open_configurator";
@@ -252,7 +252,7 @@ fn compatibility_collapsed_and_phone_modes_keep_one_reachable_close() {
 }
 
 #[test]
-fn mount_refit_is_single_and_fork_cockpit_and_seating_share_one_history_step() {
+fn mount_refit_is_single_and_each_apply_preserves_a_revision() {
     for (cmd, action, field, value, slot) in [
         ("fork", "mount_front", "fork_offset", "55", "front_end"),
         ("stem", "mount_front", "stem_length_mm", "100", "front_end"),
@@ -284,9 +284,12 @@ fn mount_refit_is_single_and_fork_cockpit_and_seating_share_one_history_step() {
         h.step();
         let app = get_app(&mut h);
         assert_eq!(app.doc().views[0], Some(fitted), "{cmd} fit was not stable");
+        let mounted = app.doc().document.clone();
         set(app, field, value);
         assert!(app.apply_panel(), "{cmd}: {:?}", app.panel().and_then(|panel| panel.error.clone()));
-        assert_eq!(steps(app), before + 1, "{cmd} mount + edit + Apply must share one step");
+        assert_eq!(steps(app), before + 2, "{cmd} mount and Apply are separate");
+        app.go_to(before_index + 1);
+        assert_eq!(app.doc().document, mounted);
         app.go_to(before_index);
         assert!(app.doc().document[slot].is_null(), "{cmd} Undo did not unmount");
         app.go_to(before_index + 1);
@@ -294,6 +297,6 @@ fn mount_refit_is_single_and_fork_cockpit_and_seating_share_one_history_step() {
         app.doc_mut().views[0] = Some(custom);
         app.form_action(action);
         assert_eq!(app.doc().views[0], Some(custom), "{cmd} unchanged mount moved the view");
-        assert_eq!(steps(app), before + 1, "{cmd} unchanged mount added history");
+        assert_eq!(steps(app), before + 2, "{cmd} unchanged mount added history");
     }
 }

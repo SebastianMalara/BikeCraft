@@ -10,7 +10,7 @@ use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -89,16 +89,6 @@ fn check_undo(a: &mut BikeCraftApp, before: &Value) {
     assert_eq!(bytes(&doc(a)), bytes(&after), "redo brings the edit back");
 }
 
-/// A button: one undo step that undoes and redoes.
-#[track_caller]
-fn press_one(a: &mut BikeCraftApp, key: &str) {
-    let before = doc(a);
-    let n = steps(a);
-    a.form_action(key);
-    assert_eq!(steps(a), n + 1, "{key}: one undo step ({:?})", a.panel().and_then(|p| p.error.clone()));
-    check_undo(a, &before);
-}
-
 /// The document the core returns for Studio's `project.geometry` edit of the tube overrides.
 fn studio_overrides(a: &BikeCraftApp, before: &Value, overrides: Value) -> Value {
     let scene = a.engine.side(before, "it").unwrap().scene;
@@ -157,12 +147,12 @@ fn station_editor_starts_from_the_trimmed_stock_walls() {
     let expected = studio_overrides(a, &before, json!({"down_tube": o}));
     assert_eq!(bytes(&doc(a)), bytes(&expected), "same document as the core's geometry edit");
 
-    // Editing one station of an existing profile changes only that station and folds into the open session step.
+    // Editing one station changes only that station and records an independent confirmation.
     let before = override_of(a, "down_tube");
     let before_steps = steps(a);
     set(a, "s2.wall_mm", "1.1");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 1);
     let after = override_of(a, "down_tube");
     let (b, n) = (stations_of(&before), stations_of(&after));
     assert_eq!(b.len(), n.len());
@@ -218,7 +208,7 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     set(a, "s0.wall_mm", &shown(a, "s0.wall_mm"));
     let before_steps = steps(a);
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 1);
     let o = override_of(a, "top_tube");
     let st = stations_of(&o);
     assert_eq!(st.len(), count + 1);
@@ -226,10 +216,10 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     let added = st.iter().position(|s| (s["at"].as_f64().unwrap() - middle).abs() < 1e-3).expect("the added station");
     assert!(a.form().unwrap().field("n0.pos").is_none(), "added rows go once applied");
 
-    // Remove it again: the ends are still the same (still folded into the open session step).
+    // Remove it again in the next confirmation, preserving the ends.
     set(a, &format!("s{added}.remove"), "true");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 2);
     let o = override_of(a, "top_tube");
     assert_eq!(stations_of(&o).len(), count);
     assert_eq!(ends(&o), (first.clone(), last.clone()));
@@ -238,11 +228,11 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
     a.form_action("add_bend");
     assert!(a.form().unwrap().field("nb0.fraction").is_some());
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 3);
     assert_eq!(override_of(a, "top_tube")["bends"].as_array().unwrap().len(), 1);
     set(a, "reference", "stock");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 4);
     let o = override_of(a, "top_tube");
     let st = o["stations"].as_array().unwrap();
     assert_eq!(st.first().unwrap()["s_mm"], 0.0);
@@ -250,10 +240,14 @@ fn adding_and_removing_stations_keeps_the_tube_ends() {
         assert_eq!(st.first().unwrap()[k], first[k], "start {k}");
         assert_eq!(st.last().unwrap()[k], last[k], "end {k}");
     }
-    // The reset goes back to the catalogue tube, still folded into the open session step.
+    // Reset previews the catalogue tube and can be confirmed as its own step.
+    let edited = doc(a);
     a.form_action("reset");
-    assert_eq!(steps(a), before_steps, "folded into one session undo step");
+    assert_eq!(steps(a), before_steps + 4);
     assert!(override_of(a, "top_tube").is_null());
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), before_steps + 5);
+    check_undo(a, &edited);
 }
 
 /// #310 final review 4: Profilo from the command on a butted catalogue tube
@@ -428,7 +422,7 @@ fn special_frame_refusals_show_in_the_panel() {
 }
 
 #[test]
-fn special_footer_keeps_untouched_frames_and_folds_changed_applies() {
+fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     let mut h = with_sample();
     let a = app(&mut h);
     let before = doc(a);
@@ -454,18 +448,20 @@ fn special_footer_keeps_untouched_frames_and_folds_changed_applies() {
     assert_eq!(a.toasts.last().unwrap().at, last_toast);
     a.doc_mut().views[0] = Some(bikecraft_egui::app::ViewXf { center: [10.0, 20.0], scale: 2.0 });
     set(a, "cfg.boom_x_mm", "730.00");
-    assert!(a.panel_pending());
+    assert!(!a.panel_pending(), "equivalent numeric input leaves the panel clean");
     assert!(a.apply_panel());
     assert_eq!(a.doc().views[0].unwrap().scale, 2.0);
     assert_eq!(a.toasts.last().unwrap().at, last_toast);
-    assert_eq!(steps(a), n + 1);
+    assert_eq!(steps(a), n + 1, "equivalent numeric input leaves history unchanged");
+    let previous = doc(a);
     set(a, "cfg.boom_x_mm", "780");
     set(a, "cfg.stoker_seat_length_mm", "510");
     set(a, "cfg.stoker_seat_angle_deg", "74");
     set(a, "cfg.stoker_bb_z_mm", "15");
     set(a, "variant", "mixte");
     assert!(a.apply_panel());
-    assert_eq!(steps(a), n + 1);
+    assert_eq!(steps(a), n + 2);
+    check_undo(a, &previous);
     a.close_panel();
     a.open_command("special");
     assert_eq!(shown(a, "variant"), "mixte");
@@ -607,14 +603,53 @@ fn step_through_layout_applies_as_studio() {
 }
 
 #[test]
+fn routing_add_validates_the_old_row_before_switching() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("routing");
+    a.form_action("add_guide");
+    assert!(a.apply_panel());
+    let baseline = doc(a);
+    let history = steps(a);
+
+    set(a, "g.distance_mm", "bad");
+    let selection = a.panel().unwrap().sel.clone();
+    a.form_action("add_guide");
+    let panel = a.panel().unwrap();
+    assert_eq!(panel.sel, selection);
+    assert_eq!(panel.draft[panel.focus.unwrap()], "bad");
+    assert!(panel.error.is_some());
+    assert_eq!(doc(a), baseline);
+
+    set(a, "g.distance_mm", "180");
+    a.form_action("add_guide");
+    assert_eq!(shown(a, "item"), "g:guida-2");
+    assert_eq!(doc(a)["cables"]["guides"][0]["distance_mm"], 180.0);
+    assert_eq!(steps(a), history);
+    a.close_panel();
+    assert_eq!(doc(a), baseline);
+
+    a.open_command("routing");
+    a.form_select("item", "g:guida-1".into());
+    set(a, "g.distance_mm", "180");
+    a.form_action("add_guide");
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), history + 1);
+    assert_eq!(doc(a)["cables"]["guides"][0]["distance_mm"], 180.0);
+    assert_eq!(doc(a)["cables"]["guides"][1]["id"], "guida-2");
+    check_undo(a, &baseline);
+}
+
+#[test]
 fn cable_routing_applies() {
     let mut h = with_sample();
     let a = app(&mut h);
     let initial = doc(a);
     let start_steps = steps(a);
     a.open_command("routing");
-    // Add a guide (Studio's defaults) and edit it within one panel session: folded into one undo step.
-    press_one(a, "add_guide");
+    // Add a guide with Studio's defaults and edit the same preview.
+    a.form_action("add_guide");
+    assert_eq!(steps(a), start_steps);
     let guides = doc(a)["cables"]["guides"].clone();
     assert_eq!(guides[0]["id"], "guida-1");
     assert_eq!(guides[0]["tube"], "down_tube");
@@ -624,15 +659,17 @@ fn cable_routing_applies() {
     set(a, "g.distance_mm", "180");
     set(a, "g.channels", "2");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), start_steps + 1, "guide add and edit fold into one session step");
+    assert_eq!(steps(a), start_steps + 1, "guide add and edit share one confirmation");
     let mut g = guides[0].clone();
     g["distance_mm"] = json!(180.0);
     g["channels"] = json!(2);
     let expected = a.engine.operation("assembly.cables", json!({"document": before, "changes": {"guides": [g]}})).unwrap();
     assert_eq!(bytes(&doc(a)), bytes(&expected));
+    check_undo(a, &initial);
+    let saved_guide = doc(a);
 
     a.form_action("add_route");
-    assert_eq!(steps(a), start_steps + 1, "still one session step");
+    assert_eq!(steps(a), start_steps + 1, "the added route is staged");
     assert_eq!(shown(a, "item"), "r:percorso-1");
     // Route through the guide's second channel, external.
     a.form_action("add_point");
@@ -644,8 +681,8 @@ fn cable_routing_applies() {
     set(a, "w1.channel", "2");
     set(a, "r.routing", "external");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), start_steps + 1, "route edit stays in the same session step");
-    check_undo(a, &initial);
+    assert_eq!(steps(a), start_steps + 2, "the route adds one confirmation");
+    check_undo(a, &saved_guide);
     let route = doc(a)["cables"]["routes"][0].clone();
     assert_eq!(route["routing"], "external");
     assert_eq!(route["waypoints"][1], json!({"guide": "guida-1", "channel": 2}));
@@ -671,7 +708,8 @@ fn cable_routing_applies() {
     assert_eq!(steps(a), n);
     assert_eq!(bytes(&doc(a)), bytes(&before));
 
-    // The steering sweep: free points turn with the bars; no undo step.
+    // Discard the refused edit, then run the steering sweep without recording an undo step.
+    a.reset_draft();
     a.form_select("view", "steering".into());
     set(a, "mv:percorso-1:3", "true");
     a.form_action("run_steering");
@@ -680,13 +718,15 @@ fn cable_routing_applies() {
     assert_eq!(steps(a), n);
     assert!(!a.panel_pending(), "the run's settings are the shown ones");
 
-    // Remove the line, then the guide (folded into one step in the reopened session).
+    // Remove the line and then the guide in the same preview.
     a.form_select("view", "lines".into());
     a.form_select("item", "r:percorso-1".into());
-    press_one(a, "remove_item");
+    a.form_action("remove_item");
     a.form_select("item", "g:guida-1".into());
     a.form_action("remove_item");
-    assert_eq!(steps(a), n + 1, "removals in the reopened session fold into one step");
+    assert_eq!(steps(a), n);
+    assert!(a.apply_panel());
+    assert_eq!(steps(a), n + 1);
     assert!(doc(a)["cables"]["guides"].as_array().unwrap().is_empty());
     check_undo(a, &before);
 }
@@ -700,7 +740,8 @@ fn cable_points_move_up_and_down_before_apply() {
     let initial = doc(a);
     let start_steps = steps(a);
     a.open_command("routing");
-    press_one(a, "add_route");
+    a.form_action("add_route");
+    assert_eq!(steps(a), start_steps);
     // Saved points [0,0,0], [100,0,0]; add a third and type into the first.
     a.form_action("add_point");
     set(a, "nw0.x", "300");
@@ -720,7 +761,7 @@ fn cable_points_move_up_and_down_before_apply() {
     };
     assert_eq!((typed(a, "nw0.x"), typed(a, "w0.z")), ("300".to_string(), "15".to_string()), "typed values follow their point");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), start_steps + 1, "add and reorder fold into one session step");
+    assert_eq!(steps(a), start_steps + 1, "add and reorder share one confirmation");
     check_undo(a, &initial);
     let route = doc(a)["cables"]["routes"][0].clone();
     assert_eq!(route["waypoints"], json!([[300.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 0.0, 15.0]]));
@@ -873,15 +914,17 @@ fn reversed_stock_orders_the_chips_and_preserves_the_trimmed_station() {
     a.form_select("member", "down_tube".into());
     set(a, "reference", "stock");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), start_steps + 1, "first apply starts the profile session step");
+    assert_eq!(steps(a), start_steps + 1, "first Apply saves the stock reference");
+    let stock = doc(a);
+    check_undo(a, &initial);
     a.form_action("add_station");
     set(a, "n0.pos", "600");
     set(a, "n0.wall_mm", "1.2");
     set(a, "reverse", "true");
     set(a, "trim_start_mm", "50");
     assert!(a.apply_panel(), "apply failed: {:?}", a.panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(a), start_steps + 1, "second apply in the same session folds into one undo step");
-    check_undo(a, &initial);
+    assert_eq!(steps(a), start_steps + 2, "second Apply saves the added and reversed station");
+    check_undo(a, &stock);
     a.open_tube("down_tube");
     let f = a.form().unwrap();
     let Kind::Chips(opts) = &f.field("station").unwrap().kind else { panic!() };

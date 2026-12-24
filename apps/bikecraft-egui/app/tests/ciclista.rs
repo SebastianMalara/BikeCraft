@@ -7,7 +7,7 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::Vec2;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -186,6 +186,48 @@ fn show_rider_changes_only_the_flag_and_tree_rows_open_panels() {
     }
 }
 
+#[test]
+fn show_rider_has_a_close_only_footer_and_keeps_the_view_setting() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+
+    for size in [Vec2::new(1440., 900.), Vec2::new(390., 844.)] {
+        let mut h = Harness::builder().with_size(size).with_max_steps(16).build_ui_state(
+            |ui, state: &mut State| {
+                state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false)).ui(ui);
+            },
+            None,
+        );
+        h.step();
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(equipped(), None, "opened", true));
+        let baseline = bytes(a.doc().history.document());
+        a.settings.flags.insert("show_rider".into(), false);
+        a.open_command("show_rider");
+        h.run();
+        let check_footer = |h: &Harness<'static, State>| {
+            assert!(h.query_by_role_and_label(Role::Button, "Applica").is_none());
+            assert!(h.query_by_role_and_label(Role::Button, "Annulla").is_none());
+            assert!(h.query_by_role_and_label(Role::Button, "Fatto").is_none());
+            assert_eq!(h.query_all_by_role_and_label(Role::Button, "Chiudi").count(), 1);
+        };
+        check_footer(&h);
+        h.get_by_role_and_label(Role::CheckBox, Lang::It.t("riderProfile.drawing.showLayer")).click();
+        h.run();
+        assert_eq!(h.state().as_ref().unwrap().settings.flags.get("show_rider"), Some(&true));
+        check_footer(&h);
+        h.get_by_role_and_label(Role::Button, "Chiudi").click();
+        h.run();
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.panel().is_none());
+        assert_eq!(bytes(&a.doc().document), baseline);
+        assert_eq!(bytes(a.doc().history.document()), baseline);
+        assert_eq!(a.doc().history.steps().len(), 1);
+        a.open_command("show_rider");
+        assert_eq!(a.form().unwrap().field("show_rider").unwrap().value, "true");
+    }
+}
+
 fn shots(theme: ThemeMode) -> Harness<'static, State> {
     let settings = Settings { theme, lang: Lang::It, ..Settings::default() };
     let mut h = Harness::builder().with_size(Vec2::new(1440., 900.)).with_pixels_per_point(1.).with_max_steps(12).wgpu().build_ui_state(
@@ -320,8 +362,7 @@ fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     assert!(preview.contains("175 mm") && preview.contains("95 mm"), "{preview}");
     assert!(!preview.contains("Cleat") && preview.contains("243 mm"), "{preview}");
     assert!(app.apply_panel());
-    // Both feet edited inside one panel opening coalesce into one history step.
-    assert_eq!(app.doc().history.steps().len(), 2);
+    assert_eq!(app.doc().history.steps().len(), 3);
 
     let feet = &app.doc().drawing.scene["drivetrain"]["pedal_fit"]["feet"];
     let lateral = |side: &str| feet[side]["pedal_axis_point_mm"][1].as_f64().unwrap();
@@ -477,8 +518,7 @@ fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_reference"], "heel");
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_mm"], 175.0);
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["cleat_stack_mm"], 11.0);
-    // Repeated Apply in the same panel session stays 1 undo step.
-    assert_eq!(app.doc().history.steps().len(), 2);
+    assert_eq!(app.doc().history.steps().len(), 3);
 
     // 2) Edit distance to 95 (from heel), then toggle heel -> toe: converts to 175,
     // which happens to equal saved 175! Verify Apply saves toe: 175 without double-converting.
@@ -490,23 +530,26 @@ fn shoe_reference_toggle_preserves_axle_unsaved_edits_and_session_undo() {
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_reference"], "toe");
     assert_eq!(app.doc().document["drivetrain"]["pedal_fit"]["left"]["fore_aft_mm"], 175.0);
-    assert_eq!(app.doc().history.steps().len(), 2);
+    assert_eq!(app.doc().history.steps().len(), 4);
+    let left = app.doc().document.clone();
 
-    // Edit right shoe too in the same session, then Undo restores the entire session in one step.
+    // Applying a change to the right shoe preserves the prior left shoe revision.
     app.form_select("side", "right".into());
     set(&mut app, "mounting", "platform");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), 2);
+    assert_eq!(app.doc().history.steps().len(), 5);
+    app.go_to(3);
+    assert_eq!(app.doc().document, left);
     app.go_to(0);
     assert_eq!(bytes(&app.doc().document), bytes(&before));
-    app.go_to(1);
+    app.go_to(4);
 
     // Closing and reopening starts a fresh history step.
     app.close_panel();
     app.open_command("shoes");
     set(&mut app, "length_mm", "275");
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), 3);
+    assert_eq!(app.doc().history.steps().len(), 6);
 }
 
 #[test]
@@ -561,35 +604,42 @@ fn posture_diagram_letters_session_undo_and_missing_components() {
     assert_eq!(a.panel().unwrap().error.as_deref(), Some(Lang::En.t("diagram.posture.err_foot_motion")));
     assert_eq!(a.doc().history.steps().len(), 1);
 
-    // Repeated Apply + remove on a brand-new rider restores the initial document cleanly (no extra step).
+    // The two applies are each undoable. Remove previews the initial rider state.
     set(&mut a, "phase_b_deg", "270");
     set(&mut a, "torso_deg", "42");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
     assert_eq!(a.doc().history.steps().len(), 2);
     set(&mut a, "thigh_mm", "456");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 3);
     a.form_action("remove");
-    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.doc().history.steps().len(), 3);
     assert_eq!(bytes(&a.doc().document), bytes(&before));
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), 4);
 
-    // Save a rider, close and reopen, then Apply twice + remove: all coalesce into one undo step.
+    // Reopen the panel, make two confirmations and then confirm removal.
     set(&mut a, "torso_deg", "44");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 5);
     let saved = a.doc().document.clone();
     a.close_panel();
     a.open_command("posture");
     set(&mut a, "torso_deg", "46");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), 3);
+    assert_eq!(a.doc().history.steps().len(), 6);
     set(&mut a, "thigh_mm", "460");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), 3);
+    assert_eq!(a.doc().history.steps().len(), 7);
+    let last_rider = a.doc().document.clone();
     a.form_action("remove");
-    assert_eq!(a.doc().history.steps().len(), 3);
+    assert_eq!(a.doc().history.steps().len(), 7);
     assert!(a.doc().document["rider"].is_null());
-    a.go_to(1);
+    assert!(a.apply_panel());
+    assert_eq!(a.doc().history.steps().len(), 8);
+    a.go_to(6);
+    assert_eq!(a.doc().document, last_rider);
+    a.go_to(4);
     assert_eq!(bytes(&a.doc().document), bytes(&saved));
 }
 

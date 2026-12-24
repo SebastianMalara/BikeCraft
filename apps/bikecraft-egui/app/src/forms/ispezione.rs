@@ -175,14 +175,17 @@ pub fn save(d: &Draft) -> Outcome {
         let kept = |key: &str, field: &str| old.filter(|_| d.get(field).is_none()).and_then(|r| r[key].as_f64());
         let Some(measured) = kept("measured", &m).or_else(|| d.num(&m, unit)) else {
             if d.text(&m).is_some_and(|t| !t.is_empty()) {
-                return Err(lang.t("inspection.invalid").into());
+                return Err(d.field_error(&m, lang.t("inspection.invalid").into()));
             }
             continue;
         };
         let tolerance = match (kept("tolerance", &t), d.text(&t).filter(|t| !t.is_empty())) {
             (Some(kept), _) => kept,
             (None, None) => default,
-            (None, Some(_)) => d.num(&t, unit).filter(|t| (0. ..=100.).contains(t)).ok_or_else(|| lang.t("inspection.invalid"))?,
+            (None, Some(_)) => d
+                .num(&t, unit)
+                .filter(|t| (0. ..=100.).contains(t))
+                .ok_or_else(|| d.field_error(&t, lang.t("inspection.invalid").into()))?,
         };
         let stored = existing.and_then(|i| reading(Some(&records[i]), id)).and_then(|r| r["design"].as_f64());
         let now = design.as_array().into_iter().flatten().find(|r| r["id"] == id).and_then(|r| r["value"].as_f64());
@@ -200,6 +203,9 @@ pub fn save(d: &Draft) -> Outcome {
     let mut record = json!({"id":id,"revision":revision,"readings":readings});
     for key in ["measured_on", "note"] {
         if let Some(text) = d.text(key).filter(|t| !t.is_empty()) {
+            if text.chars().count() > 120 || text.chars().any(char::is_control) {
+                return Err(d.field_error(key, lang.f("inspection.invalidText", &[("field", &d.form.field(key).unwrap().label)])));
+            }
             record[key] = json!(text);
         }
     }

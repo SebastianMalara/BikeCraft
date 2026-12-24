@@ -49,14 +49,10 @@ pub enum Action {
     Quit,
     /// Pick a JSON file for the open panel; when one is chosen the panel's action
     /// `key` runs again with the file ([`crate::app::BikeCraftApp::pick_panel_file`]).
-    PickPanelFile(&'static str),
+    PickPanelFile(&'static str, u64),
     /// Pick a rider profile (`.bcrider`) for the bike wizard or Rider → Profile.
-    OpenRider,
+    OpenRider(u64),
 }
-
-/// What a picked file is for.
-#[cfg(not(target_family = "wasm"))]
-pub type FrameSaveCheckpoint = (u64, bikecraft_host::history::SaveCheckpoint);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
@@ -72,9 +68,9 @@ pub enum Purpose {
     /// A template file to start a new project from.
     TemplateStart,
     /// A JSON file for the open panel's action `key` (a study to load).
-    Panel(&'static str),
+    Panel(&'static str, u64),
     /// A rider profile (`.bcrider`, or a project with a rider).
-    Rider,
+    Rider(u64),
 }
 
 pub enum Msg {
@@ -90,17 +86,23 @@ pub enum Msg {
     /// Document `doc` (its tab id) was written; `revision` is the one written.
     Saved {
         doc: u64,
+        request: u64,
         label: String,
         path: Option<PathBuf>,
         revision: String,
-        #[cfg(not(target_family = "wasm"))]
-        checkpoint: Option<FrameSaveCheckpoint>,
+        pending: bool,
         #[cfg(target_family = "wasm")]
         bytes: Vec<u8>,
     },
     /// The save dialog for `doc` was dismissed.
     SaveCancelled {
         doc: u64,
+        request: u64,
+    },
+    SaveFailed {
+        doc: u64,
+        request: u64,
+        error: String,
     },
     Failed(String),
 }
@@ -138,10 +140,10 @@ fn filter(purpose: Purpose) -> (&'static str, &'static [&'static str]) {
         Purpose::CsvPreset => ("JSON", &["json"]),
         Purpose::Share => ("BikeCraft share", &["bikecraft-share"]),
         Purpose::Template | Purpose::TemplateStart => ("BikeCraft template", &["json"]),
-        Purpose::Panel("inventory.import") => ("CSV", &["csv"]),
-        Purpose::Panel("confronta.photo") => ("JPEG or PNG", &["jpg", "jpeg", "png"]),
-        Purpose::Panel(_) => ("JSON", &["json"]),
-        Purpose::Rider => ("BikeCraft rider", &["bcrider", "json"]),
+        Purpose::Panel("inventory.import", _) => ("CSV", &["csv"]),
+        Purpose::Panel("confronta.photo", _) => ("JPEG or PNG", &["jpg", "jpeg", "png"]),
+        Purpose::Panel(..) => ("JSON", &["json"]),
+        Purpose::Rider(_) => ("BikeCraft rider", &["bcrider", "json"]),
     }
 }
 
@@ -170,14 +172,14 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, current:
 pub fn pick_save(
     tx: Sender<Msg>,
     ctx: egui::Context,
-    doc: u64,
+    (doc, request, pending): (u64, u64, bool),
     current: Option<PathBuf>,
     name: String,
     bytes: Vec<u8>,
-    (revision, checkpoint): (String, Option<FrameSaveCheckpoint>),
+    revision: String,
 ) {
     if no_dialogs() {
-        let _ = tx.send(Msg::SaveCancelled { doc });
+        let _ = tx.send(Msg::SaveCancelled { doc, request });
         ctx.request_repaint();
         return;
     }
@@ -189,10 +191,12 @@ pub fn pick_save(
     spawn(async move {
         let msg = match dialog.save_file().await {
             Some(handle) => match handle.write(&bytes).await {
-                Ok(()) => Msg::Saved { doc, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision, checkpoint },
-                Err(e) => Msg::Failed(e.to_string()),
+                Ok(()) => {
+                    Msg::Saved { doc, request, label: handle.file_name(), path: Some(handle.path().to_path_buf()), revision, pending }
+                }
+                Err(e) => Msg::SaveFailed { doc, request, error: e.to_string() },
             },
-            None => Msg::SaveCancelled { doc },
+            None => Msg::SaveCancelled { doc, request },
         };
         let _ = tx.send(msg);
         ctx.request_repaint();
@@ -208,10 +212,18 @@ pub fn pick_open(tx: Sender<Msg>, ctx: egui::Context, purpose: Purpose, _current
 }
 
 #[cfg(target_family = "wasm")]
-pub fn pick_save(tx: Sender<Msg>, ctx: egui::Context, doc: u64, _current: Option<PathBuf>, name: String, bytes: Vec<u8>, revision: String) {
+pub fn pick_save(
+    tx: Sender<Msg>,
+    ctx: egui::Context,
+    (doc, request, pending): (u64, u64, bool),
+    _current: Option<PathBuf>,
+    name: String,
+    bytes: Vec<u8>,
+    revision: String,
+) {
     let msg = match web::download(&bytes, &name) {
-        Ok(()) => Msg::Saved { doc, label: name, path: None, revision, bytes },
-        Err(e) => Msg::Failed(e),
+        Ok(()) => Msg::Saved { doc, request, label: name, path: None, revision, pending, bytes },
+        Err(error) => Msg::SaveFailed { doc, request, error },
     };
     let _ = tx.send(msg);
     ctx.request_repaint();
@@ -228,8 +240,8 @@ pub mod web {
     use wasm_bindgen::closure::Closure;
     use wasm_bindgen::{JsCast, JsValue};
 
-    use super::{filter, Msg, Purpose};
-    use crate::settings::{Recent, RECENT_LIMIT};
+    use super::{Msg, Purpose, filter};
+    use crate::settings::{RECENT_LIMIT, Recent};
 
     #[derive(serde::Deserialize, serde::Serialize)]
     struct Snapshot {

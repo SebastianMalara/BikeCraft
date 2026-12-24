@@ -111,6 +111,14 @@
     "it": "Sommità dello sterzo",
     "pt": "Topo do tubo de direção"
   },
+  "componenti.invalidIdentity": {
+    "it": "Compila {field} con un massimo di 200 caratteri.",
+    "en": "Enter a value for {field} using up to 200 characters.",
+    "de": "Gib für {field} einen Wert mit höchstens 200 Zeichen ein.",
+    "es": "Introduce un valor para {field} de hasta 200 caracteres.",
+    "fr": "Renseignez {field} avec 200 caractères au maximum.",
+    "pt": "Preencha {field} com até 200 caracteres."
+  },
   "componenti.invalidLibrary": {
     "de": "Ungültiges Bibliotheks-JSON.",
     "en": "Invalid library JSON.",

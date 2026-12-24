@@ -12,11 +12,11 @@ use std::path::PathBuf;
 use bikecraft_egui::app::{BikeCraftApp, Screen};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
-use bikecraft_egui::model3d::{self, mesh, Model, Overlay, Pick, View};
+use bikecraft_egui::model3d::{self, Model, Overlay, Pick, View, mesh};
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_ui_kit::panels;
-use egui::{vec2, Event, Modifiers, PointerButton, Pos2, Rect, Vec2};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui::{Event, Modifiers, PointerButton, Pos2, Rect, Vec2, vec2};
+use egui_kittest::{Harness, kittest::Queryable};
 use serde_json::Value;
 
 type State = Option<BikeCraftApp>;
@@ -318,7 +318,10 @@ fn a_quick_escape_tap_clears_the_measurement() {
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(a.doc().model.measure, model3d::Measure::default());
-    assert!(a.panel().is_none());
+    assert_eq!(a.panel().map(|p| p.cmd), Some("measure3d"));
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(app(&mut h).panel().is_none());
 }
 
 fn body_rows(a: &BikeCraftApp) -> Vec<(String, String)> {

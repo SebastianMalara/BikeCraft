@@ -7,15 +7,15 @@ use std::{fs, path::Path};
 
 use bikecraft_egui::{
     app::BikeCraftApp,
-    forms::{componenti::my_parts, Kind},
+    forms::{Kind, componenti::my_parts},
     i18n::Lang,
-    io::{Msg, Purpose},
+    io::Msg,
     settings::Settings,
     store::{Memory, Store, StoreError},
 };
 use egui::Vec2;
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const KEY: &str = my_parts::KEY;
 
@@ -549,7 +549,8 @@ fn harness() -> Harness<'static, State> {
 
 fn import(h: &mut Harness<'static, State>, bytes: Vec<u8>) {
     let a = h.state_mut().as_mut().unwrap();
-    a.tx.send(Msg::Opened { purpose: Purpose::Panel("mine.import"), label: "parts.bcparts.json".into(), path: None, bytes }).unwrap();
+    let purpose = a.panel_file_purpose("mine.import");
+    a.tx.send(Msg::Opened { purpose, label: "parts.bcparts.json".into(), path: None, bytes }).unwrap();
     for _ in 0..4 {
         h.step();
     }
@@ -1392,12 +1393,12 @@ fn a_change_starts_from_the_stored_library() {
     let mut a = app();
     let store = Unstamped::default();
     let fork = fixture("fork-measured.bcpart.json");
-    store.0 .0.borrow_mut().set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
+    store.0.0.borrow_mut().set(KEY, &stored(std::slice::from_ref(&fork))).unwrap();
     a.store = Box::new(store.clone());
     open_mine(&mut a);
     assert_eq!(library(&a).parts.len(), 1);
     let tube = fixture("tube-datasheet.bcpart.json");
-    store.0 .0.borrow_mut().set(KEY, &stored(&[fork, tube])).unwrap();
+    store.0.0.borrow_mut().set(KEY, &stored(&[fork, tube])).unwrap();
     start(&mut a, "tube", "blank");
     typ(&mut a, "rec.maker", "Acme");
     act(&mut a, "mine.save");
@@ -1606,6 +1607,28 @@ fn late_texts_and_fields_keep_what_is_typed() {
     let a = h.state_mut().as_mut().unwrap();
     assert!(a.form().unwrap().field(&format!("mine.update.top_tube|{id}")).is_some());
     assert_eq!(field_draft(a, "down_tube"), other, "after the new fields");
+}
+
+/// Texts that arrive while the panel shows why it refused a file keep that
+/// message; one that only said to wait for them goes, also when it was set in
+/// the fallback language (Italian or English) before the panel's own came.
+#[test]
+fn late_texts_keep_the_panel_error() {
+    let mut h = harness();
+    open_mine(h.state_mut().as_mut().unwrap());
+    import(&mut h, b"{\"format\":\"something\"}".to_vec());
+    assert_eq!(error(h.state().as_ref().unwrap()), Some(t("mine.notParts")));
+    let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+    h.step();
+    assert_eq!(error(h.state().as_ref().unwrap()), Some(t("mine.notParts")), "after the texts");
+    for key in ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"] {
+        for lang in Lang::ALL {
+            h.state_mut().as_mut().unwrap().panel_mut().unwrap().error = Some(lang.t(key).to_owned());
+            let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+            h.step();
+            assert_eq!(error(h.state().as_ref().unwrap()), None, "{key} set in {}", lang.code());
+        }
+    }
 }
 
 /// The text in the open panel for a field (what is typed or picked).
@@ -1925,7 +1948,7 @@ fn a_waiting_change_keeps_where_the_user_was_going() {
     deferred::frame(&mut a, &ctx);
     assert_eq!(only(&a, "draft")["record"]["dimensions_mm"]["offset"], json!(47.0));
     assert_eq!(a.panel().map(|p| p.cmd), Some("fork"));
-    // A failure keeps the window with its error and forgets the destination.
+    // A failure keeps the window and suspends the destination for repair.
     reopen(&mut a, "draft");
     typ(&mut a, "rec.dimensions_mm.offset", "abc");
     let other = hold();
@@ -1933,7 +1956,8 @@ fn a_waiting_change_keeps_where_the_user_was_going() {
     a.dismiss_panel();
     drop(other);
     deferred::frame(&mut a, &ctx);
-    assert_eq!((error(&a), a.pending_cmd), (Some(t("mine.notReady")), None));
+    assert_eq!((error(&a), a.pending_cmd), (Some(t("mine.notReady")), Some("dismiss")));
+    a.answer_pending(None);
     assert!(a.panel().is_some());
     // Stop waiting: the save never runs, the panel takes input again, and
     // nothing closes it afterwards.
@@ -2029,7 +2053,7 @@ fn a_waiting_change_keeps_its_tab() {
 /// keeps Try again on; the start still waits (the web smoke runs it).
 #[test]
 fn a_failed_load_keeps_try_again_while_the_start_waits() {
-    use bikecraft_egui::forms::{componenti::deferred, Ctx, Field, Form};
+    use bikecraft_egui::forms::{Ctx, Field, Form, componenti::deferred};
     let a = app();
     let sel = [("parts.pending".to_owned(), "mine.start".to_owned())].into();
     let c = Ctx { lang: Lang::En, units: a.settings.units, app: &a, sel: &sel };

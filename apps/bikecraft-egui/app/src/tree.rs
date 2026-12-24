@@ -5,9 +5,9 @@
 //! the project tab ([`crate::app::Doc::tree_closed`]).
 
 use bikecraft_ui_kit::panels::{self, TreeMode};
-use bikecraft_ui_kit::theme::{self, size, Tokens};
+use bikecraft_ui_kit::theme::{self, Tokens, size};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Ui};
+use egui::{Align2, CornerRadius, Id, Rect, Sense, Ui, pos2, vec2};
 
 use crate::app::{BikeCraftApp, PRIMARY};
 use crate::commands::WORKSPACES;
@@ -308,11 +308,6 @@ fn module_groups(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, groups: Vec<cr
         (eye.set)(app, &sel, !eye.shown);
     }
     if let Some(row) = open {
-        app.open_command(row.cmd);
-        if app.panel().is_some_and(|p| p.cmd == row.cmd) {
-            for (k, v) in row.sel {
-                app.form_select(&k, v);
-            }
-        }
+        app.open_panel_selection(row.cmd, row.sel);
     }
 }

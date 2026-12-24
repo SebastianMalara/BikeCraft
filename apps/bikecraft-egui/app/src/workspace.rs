@@ -6,11 +6,11 @@
 use bikecraft_ui_kit::history_bar;
 use bikecraft_ui_kit::panels::{self, Edge, Request};
 use bikecraft_ui_kit::ribbon::{self, Ribbon};
-use bikecraft_ui_kit::theme::{self, size, Tokens};
+use bikecraft_ui_kit::theme::{self, Tokens, size};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use crate::app::{mac, BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP};
+use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP, mac};
 use crate::commands::{self, WORKSPACES};
 use crate::engine::{Drawing, Engine, Node};
 use crate::raster;
@@ -83,7 +83,12 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         match action {
             ribbon::Action::Workspace(i) => app.set_workspace(i),
             ribbon::Action::Tab(i) => app.tabs[app.workspace] = i,
-            ribbon::Action::Command(id) => app.run_command(id, &ui.ctx().clone()),
+            ribbon::Action::Command(id) => {
+                if let Some(opener) = ui.memory(|m| m.focused()) {
+                    app.dialog_opener(opener);
+                }
+                app.run_command(id, ui.ctx());
+            }
         }
     }
 
@@ -136,7 +141,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     fit_area.max.y -= 34.0;
     let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
     let session_id = card_session_id(app);
-    let opened = app.panel().filter(|_| params_open).map_or(0, |p| p.opened);
+    let opened = app.panel().filter(|_| shown).map_or(0, |p| p.opened);
     let ctx = ui.ctx().clone();
     let (previous, mut fallback, opener) = ctx.data(|d| d.get_temp::<CardSession>(session_id)).unwrap_or_default();
     if opened != previous {
@@ -193,12 +198,6 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         crate::form_ui::params_panel(app, ui, panel_area, layout.params_mode);
     }
 
-    // egui releases ordinary widget focus at the start of the Escape frame.
-    // Save whether the last focus belonged to this card before that can happen.
-    let id = card_id(app);
-    let focus_in_card = layout.params.is_some()
-        && ui.memory(|m| m.focused()).and_then(|focused| ui.ctx().read_response(focused)).is_some_and(|r| r.layer_id.id == id);
-    ui.data_mut(|d| d.insert_temp(id.with("focused"), focus_in_card));
     let return_focus = session_id.with("add-tube-return-focus");
     if let Some(closed_at) = ctx.data(|d| d.get_temp::<u64>(return_focus)) {
         // A sheet may disappear in a discarded pass, including after keyboard confirmation.
@@ -232,10 +231,6 @@ pub(crate) fn close_add_tube(app: &mut BikeCraftApp, ctx: &egui::Context) {
 
 fn card_id(app: &BikeCraftApp) -> Id {
     Id::NULL.with(("floating-card", app.doc().id))
-}
-
-pub(crate) fn card_owns_escape(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp(card_id(app).with("focused"))).unwrap_or_default()
 }
 
 fn edited_bounds(app: &BikeCraftApp, work: Rect, fit: Rect, readings: &[(&str, Rect)]) -> Option<Rect> {
@@ -1106,16 +1101,12 @@ fn arc(a: egui::Pos2, b: egui::Pos2, r: f32, large: bool, sweep: bool) -> Vec<eg
 }
 
 fn handle_size(ui: &Ui) -> f32 {
-    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) {
-        44.0
-    } else {
-        24.0
-    }
+    if ui.input(|i| i.has_touch_screen() || i.content_rect().width() < 720.0) { 44.0 } else { 24.0 }
 }
 
 fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, value: f64, xy: [f32; 2]) {
     let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
-    if !plan_bend && crate::workspace::plan_door::stay_pending(app) {
+    if !plan_bend && app.panel_pending() {
         let message = app.lang().t("plan.pending").to_string();
         if let Some(panel) = app.panel_mut() {
             panel.error = Some(message);

@@ -49,6 +49,7 @@ pub struct Invalid;
 /// The wizard's draft: nothing reaches a project before Create.
 #[derive(Clone, Debug, Default)]
 pub struct Wizard {
+    pub(crate) opened: u64,
     /// Index in [`USES`].
     pub use_index: usize,
     /// Index in [`FRAMES`].
@@ -71,7 +72,8 @@ pub struct Wizard {
 
 impl Wizard {
     pub fn new() -> Self {
-        Self { use_index: 1, ..Self::default() }
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self { opened: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed), use_index: 1, ..Self::default() }
     }
 
     pub fn family(&self) -> &'static str {
@@ -349,7 +351,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
     match outcome {
         Outcome::Create => create(app),
         Outcome::Cancel => app.wizard = None,
-        Outcome::LoadRider => app.send(crate::io::Action::OpenRider),
+        Outcome::LoadRider => app.pick_rider_file(),
         Outcome::None => {}
     }
 }

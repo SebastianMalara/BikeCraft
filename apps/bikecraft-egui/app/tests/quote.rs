@@ -129,6 +129,9 @@ fn picks_set_datums_and_fixed_points() {
     let mut h = harness();
     let a = app(&mut h);
     a.open_command("add_dim");
+    a.form_action("pick0");
+    a.answer_pick(Pick::Datum("bb".into()));
+    assert!(!a.panel_holds(), "picking the same anchor leaves the draft clean");
     edit(a, "label", "Kept");
     a.form_action("pick0");
     assert_eq!(a.pick_request(), Some("pick0"));
@@ -136,6 +139,9 @@ fn picks_set_datums_and_fixed_points() {
     let form = a.form().unwrap();
     assert_eq!(form.field("src0").unwrap().value, "rear_axle");
     assert_eq!(form.field("label").unwrap().value, "Kept");
+    a.dismiss_panel();
+    assert_eq!(a.pending_cmd, Some("dismiss"), "the picked datum and stashed text are still pending");
+    a.answer_pending(None);
 
     a.form_instant("src1", "point");
     a.form_action("pick1");

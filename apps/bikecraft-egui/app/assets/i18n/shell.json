@@ -1,4 +1,36 @@
 {
+  "panel.immediate": {
+    "it": "Questi comandi modificano subito il progetto. Per tornare indietro, usa la cronologia.",
+    "en": "These controls change the project immediately. Use Undo to reverse them.",
+    "de": "Diese Bedienelemente ändern das Projekt sofort. Zum Rückgängigmachen den Verlauf verwenden.",
+    "es": "Estos controles cambian el proyecto de inmediato. Usa Deshacer para revertirlos.",
+    "fr": "Ces commandes modifient le projet immédiatement. Utilisez l’historique pour revenir en arrière.",
+    "pt": "Estes controlos alteram o projeto imediatamente. Use Desfazer para reverter."
+  },
+  "panel.unapplied": {
+    "it": "Salvata la versione confermata. Le modifiche del pannello restano da applicare.",
+    "en": "Saved the confirmed version. Panel changes still need to be applied.",
+    "de": "Bestätigte Version gespeichert. Die Änderungen im Bedienfeld müssen noch angewendet werden.",
+    "es": "Se guardó la versión confirmada. Los cambios del panel siguen pendientes de aplicar.",
+    "fr": "Version confirmée enregistrée. Les modifications du panneau restent à appliquer.",
+    "pt": "A versão confirmada foi guardada. As alterações do painel ainda estão por aplicar."
+  },
+  "panel.applyOtherSide": {
+    "it": "Applica e passa all'altro lato",
+    "en": "Apply and switch to the other side",
+    "de": "Anwenden und zur anderen Seite wechseln",
+    "es": "Aplicar y pasar al otro lado",
+    "fr": "Appliquer et passer à l’autre côté",
+    "pt": "Aplicar e mudar para o outro lado"
+  },
+  "panel.stay": {
+    "it": "Resta nel pannello",
+    "en": "Stay in the panel",
+    "de": "Im Bedienfeld bleiben",
+    "es": "Permanecer en el panel",
+    "fr": "Rester dans le panneau",
+    "pt": "Permanecer no painel"
+  },
   "warning_one": {
     "it": "avviso",
     "en": "warning",
@@ -1888,12 +1920,12 @@
     "pt": "Cole o link de partilha completo"
   },
   "pending_body": {
-    "it": "Il pannello ha modifiche non applicate. Applicarle prima di aprire l'altro comando?",
-    "en": "The panel has changes that are not applied. Apply them before opening the other command?",
-    "de": "Das Panel hat nicht angewendete Änderungen. Vor dem Öffnen des anderen Befehls anwenden?",
-    "es": "El panel tiene cambios sin aplicar. ¿Aplicarlos antes de abrir el otro comando?",
-    "fr": "Le panneau contient des modifications non appliquées. Les appliquer avant d’ouvrir l’autre commande ?",
-    "pt": "O painel tem alterações não aplicadas. Aplicá-las antes de abrir o outro comando?"
+    "it": "Applicare le modifiche prima di uscire dal pannello?",
+    "en": "Apply the changes before leaving this panel?",
+    "de": "Änderungen vor dem Verlassen dieses Bereichs anwenden?",
+    "es": "¿Aplicar los cambios antes de salir del panel?",
+    "fr": "Appliquer les modifications avant de quitter ce panneau ?",
+    "pt": "Aplicar as alterações antes de sair do painel?"
   },
   "pending_title": {
     "it": "Modifiche in sospeso",

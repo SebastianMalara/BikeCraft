@@ -6,7 +6,7 @@
 use std::{fs, path::Path};
 
 use bikecraft_egui::{app::BikeCraftApp, engine, forms::Kind, i18n::Lang, settings::Settings};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// A road frame with a declared rear triangle (core contract fixture).
 fn rear_frame() -> Value {
@@ -66,7 +66,7 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     let s0 = steps(&a);
     // The frame default: TIG, then a typed gap.
     a.form_instant("frame_method", "tig");
-    assert_eq!(steps(&a), s0 + 1, "{:?}", error(&a));
+    assert_eq!(steps(&a), s0, "{:?}", error(&a));
     assert_eq!(joining(&a)["default"], json!({"method": "tig"}));
     // The frame default reads the filler of a real frame joint, not the
     // material-less seat-tube cope that now leads the table.
@@ -82,7 +82,7 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     assert_eq!(steps(&a), s0 + 1, "{:?}", error(&a));
     set(&mut a, "j.fillet_radius_mm", "8");
     assert!(a.apply_panel(), "{:?}", error(&a));
-    assert_eq!(steps(&a), s0 + 1);
+    assert_eq!(steps(&a), s0 + 2);
     assert_eq!(joining(&a)["joints"]["top_head"], json!({"method": "fillet_brazed", "fillet_radius_mm": 8.0}));
     let rows = table(&a);
     let top = rows.iter().find(|r| r[0] == "Top tube → head tube").unwrap();
@@ -91,18 +91,24 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     let down = rows.iter().find(|r| r[0] == "Down tube → head tube").unwrap();
     assert_eq!(down[1], "TIG welding (frame default)");
     assert!(down[2].contains("gap 0.15"), "{down:?}");
+    let overridden = a.doc().document.clone();
     // Out of the documented limits: refused, nothing changes.
     set(&mut a, "j.fillet_radius_mm", "16");
     assert!(!a.apply_panel());
     assert!(error(&a).is_some_and(|e| e.contains("fillet_radius_mm must be 0–15 mm")), "{:?}", error(&a));
-    assert_eq!(steps(&a), s0 + 1);
+    assert_eq!(steps(&a), s0 + 2);
+    a.reset_draft();
     // Back to the frame default removes the override.
     a.form_instant("joint_method", "");
-    assert_eq!(steps(&a), s0 + 1);
+    assert_eq!(steps(&a), s0 + 2);
     assert!(joining(&a)["joints"].is_null());
     // Clearing the default leaves the document without `joining`, as before.
     a.form_instant("frame_method", "");
     assert!(joining(&a).is_null());
+    assert!(a.apply_panel());
+    assert_eq!(steps(&a), s0 + 3);
+    a.go_to(s0 + 1);
+    assert_eq!(a.doc().document, overridden);
 }
 
 #[test]
@@ -158,6 +164,8 @@ fn diagrams_follow_the_method_and_reset_in_one_step() {
         a.form_instant("frame_method", method);
         assert_eq!(a.form().unwrap().field(&format!("d.{key}")).unwrap().letter, Some('E'));
     }
+    assert!(a.apply_panel());
+    assert_eq!(steps(&a), count + 1);
     a.go_to(0);
     assert!(joining(&a).is_null());
     a.go_to(1);

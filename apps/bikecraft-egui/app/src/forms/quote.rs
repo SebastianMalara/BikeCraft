@@ -768,6 +768,23 @@ fn typed(sel: &BTreeMap<String, String>, id: &str, key: &str) -> Option<String> 
     sel.get(&format!("t:{key}")).cloned()
 }
 
+#[cfg_attr(target_family = "wasm", inline(never))]
+pub(crate) fn selection_pending(units: crate::settings::Units, panel: &crate::app::ParamPanel, form: Option<&Form>) -> bool {
+    if panel.annotation_baseline.is_empty() || panel.sel.get("for").is_some_and(|id| id != panel.sel.get("item").map_or("", String::as_str))
+    {
+        return false;
+    }
+    form.is_some_and(|form| {
+        form.fields.iter().zip(&panel.draft).any(|(field, text)| {
+            panel
+                .annotation_baseline
+                .iter()
+                .find(|(key, _)| *key == field.key)
+                .is_some_and(|(_, shown)| super::draft_differs(units, field.unit(), text, shown))
+        })
+    })
+}
+
 fn annotation(c: &Ctx) -> Form {
     let mut f = Form::default();
     let e = editing(c.app, c.app.panel().map_or("add_dim", |p| p.cmd), c.sel);
@@ -860,6 +877,15 @@ fn stash(app: &mut BikeCraftApp) {
     if panel.sel.get("for") != Some(&id) {
         panel.sel.retain(|key, _| !(key.starts_with("t:") || key.starts_with("src") || key == "kind" || key == "hint"));
         panel.sel.insert("for".into(), id);
+        panel.annotation_baseline = form
+            .fields
+            .iter()
+            .zip(&panel.draft_base)
+            .filter(|(field, _)| {
+                matches!(field.kind, Kind::Text | Kind::Number { .. }) || field.key == "kind" || field.key.starts_with("src")
+            })
+            .map(|(field, shown)| (field.key.clone(), shown.clone()))
+            .collect();
     }
     for (field, text) in form.fields.iter().zip(&panel.draft) {
         if matches!(field.kind, Kind::Text | Kind::Number { .. }) {
@@ -890,33 +916,45 @@ fn annotation_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome
 }
 
 fn annotation_apply(d: &Draft) -> Outcome {
-    let next = save(d.app, collect(d.app, d.form, d.draft, d.sel)?)?;
+    let item = collect(d.app, d.form, d.draft, d.sel).map_err(|(field, error)| {
+        d.error_field.set(field);
+        error
+    })?;
+    let next = save(d.app, item)?;
     Ok(Some(next))
 }
 
 /// The item the form describes, Studio's `submit` payload row.
-fn collect(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Value, String> {
+fn collect(app: &BikeCraftApp, form: &Form, draft: &[String], sel: &BTreeMap<String, String>) -> Result<Value, super::FormError> {
     let lang = app.lang();
     let cmd = app.panel().map_or("add_dim", |p| p.cmd);
     let e = editing(app, cmd, sel);
     let text = |key: &str| form.fields.iter().position(|f| f.key == key).map(|i| draft[i].trim().to_owned());
-    let number = |key: &str| -> Result<f64, String> {
+    let number = |key: &str, coordinate: bool| {
         let raw = text(key).unwrap_or_default();
-        super::parse(app.settings.units, Unit::Mm, &raw).ok_or_else(|| {
+        let value = super::parse(app.settings.units, Unit::Mm, &raw).ok_or_else(|| {
             let label = form.field(key).map_or(key, |f| f.label.as_str());
-            lang.f("field_invalid", &[("field", label), ("text", &raw)])
-        })
+            let field = form.fields.iter().position(|field| field.key == key);
+            (field, lang.f("field_invalid", &[("field", label), ("text", &raw)]))
+        })?;
+        if coordinate && value.abs() > 3000.0 {
+            let field = form.fields.iter().position(|field| field.key == key);
+            return Err((field, lang.t("annotation.errorCoordinates").into()));
+        }
+        Ok(value)
     };
     let mut anchors = Vec::new();
     for (i, source) in e.sources.iter().enumerate().take(anchor_count(&e.kind)) {
         anchors.push(if source == POINT {
-            json!({"kind":"point", "x_mm": number(&format!("x{i}"))?, "z_mm": number(&format!("z{i}"))?})
+            json!({"kind":"point", "x_mm": number(&format!("x{i}"), true)?, "z_mm": number(&format!("z{i}"), true)?})
         } else {
             json!({"kind":"datum", "datum": source})
         });
     }
     let id = if e.id.is_empty() { format!("a-{}", uuid()) } else { e.id.clone() };
-    Ok(json!({"id": id, "kind": e.kind, "label": text("label").unwrap_or_default(), "anchors": anchors, "offset_mm": number("offset")?}))
+    Ok(
+        json!({"id": id, "kind": e.kind, "label": text("label").unwrap_or_default(), "anchors": anchors, "offset_mm": number("offset", false)?}),
+    )
 }
 
 /// A random id in the shape of `crypto.randomUUID()`.
@@ -959,13 +997,29 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         "save" => {
             let form = app.form().unwrap_or_default();
             let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
-            let item = collect(app, &form, &draft, &sel)?;
+            let item = match collect(app, &form, &draft, &sel) {
+                Ok(item) => item,
+                Err((field, error)) => {
+                    return Err(app.focus_panel_error(field, error));
+                }
+            };
             let item_id = item["id"].as_str().unwrap_or_default().to_owned();
-            let next = save(app, item)?;
+            let next = save(app, item).map_err(|error| {
+                let lang = app.lang();
+                if error == lang.t("annotation.errorText") {
+                    app.invalid_panel_field("label", error)
+                } else if error == lang.t("annotation.errorCount") {
+                    // This form builds the exact anchor count for the selected kind.
+                    app.invalid_panel_field("offset", error)
+                } else {
+                    error
+                }
+            })?;
             if let Some(panel) = app.panel_mut() {
                 panel
                     .sel
                     .retain(|key, _| !(key.starts_with("t:") || key.starts_with("src") || key == "kind" || key == "hint" || key == "for"));
+                panel.annotation_baseline.clear();
                 panel.sel.insert("item".into(), item_id);
             }
             Ok(Some(next))
@@ -974,6 +1028,7 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let id = app.panel().and_then(|p| p.sel.get("item").cloned()).unwrap_or_default();
             let next = write(app, items(&app.doc().document).iter().filter(|row| row["id"] != id.as_str()).cloned().collect())?;
             if let Some(panel) = app.panel_mut() {
+                panel.annotation_baseline.clear();
                 panel.sel.clear();
             }
             Ok(Some(next))

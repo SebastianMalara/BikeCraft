@@ -263,6 +263,7 @@ impl Lang {
     }
 
     /// The text for `key`, falling back to English, then Italian, then "?".
+    #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn t(self, key: &str) -> &'static str {
         self.t_with(key, tables)
     }

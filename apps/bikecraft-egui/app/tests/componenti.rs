@@ -2,12 +2,12 @@
 
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::engine;
-use bikecraft_egui::forms::{self, componenti, Kind};
+use bikecraft_egui::forms::{self, Kind, componenti};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::Vec2;
 use egui_kittest::Harness;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -75,6 +75,7 @@ fn add_brake(a: &mut BikeCraftApp, side: &str) {
     choose(a, "side", side);
     a.form_action("add");
     assert!(a.doc().document["brakes"][side].is_object(), "{:?}", a.panel().unwrap().error);
+    assert!(a.apply_panel());
 }
 
 fn assert_accessory_diagram(a: &BikeCraftApp) {
@@ -137,6 +138,7 @@ fn accessory_numbers_have_a_lazy_diagram_and_distinct_letters() {
     assert_eq!(a.form().unwrap().field("bore_diameter_mm").unwrap().letter, Some('S'));
     assert_accessory_diagram(a);
 
+    assert!(a.apply_panel());
     a.open_command("bags");
     choose(a, "outline_editor", "custom");
     assert_eq!(a.form().unwrap().field("vertex_0_0").unwrap().letter, Some('X'));
@@ -166,7 +168,7 @@ fn accessory_numbers_have_a_lazy_diagram_and_distinct_letters() {
 }
 
 #[test]
-fn accessory_mount_and_repeated_applies_share_one_history_step() {
+fn accessory_add_and_each_changed_apply_are_separate_confirmations() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
     a.open_command("pump");
@@ -174,12 +176,19 @@ fn accessory_mount_and_repeated_applies_share_one_history_step() {
     let before = a.doc().document.clone();
     a.form_action("add");
     assert!(a.doc().document["pump"].is_object());
-    for length in ["370", "375"] {
+    assert_eq!(a.doc().history.current(), opening);
+    assert!(a.apply_panel());
+    let mounted = a.doc().document.clone();
+    for (extra, length) in ["370", "375"].into_iter().enumerate() {
         set(a, "extended_length_mm", length);
         assert!(a.apply_panel());
-        assert_eq!(a.doc().history.current(), opening + 1);
+        assert_eq!(a.doc().history.current(), opening + 2 + extra);
     }
     assert_eq!(a.doc().document["pump"]["extended_length_mm"], 375.);
+    a.go_to(opening + 2);
+    assert_eq!(a.doc().document["pump"]["extended_length_mm"], 370.);
+    a.go_to(opening + 1);
+    assert_eq!(a.doc().document, mounted);
     a.go_to(opening);
     assert_eq!(a.doc().document, before);
 }
@@ -449,6 +458,7 @@ fn prepare_showcase(a: &mut BikeCraftApp) {
         a.open_command(cmd);
         a.form_action("add");
         assert!(a.panel().unwrap().error.is_none(), "{cmd}: {:?}", a.panel().unwrap().error);
+        assert!(a.apply_panel());
     }
     a.close_panel();
     a.tabs[0] =
@@ -600,7 +610,7 @@ fn component_inspection_runs_once_per_document_not_per_repaint() {
 }
 
 #[test]
-fn saved_shapes_alias_keeps_the_parts_session_and_folds_project_actions() {
+fn saved_shapes_alias_preserves_the_panel_and_each_project_confirmation() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
     let part = catalog_selection(a);
@@ -611,6 +621,7 @@ fn saved_shapes_alias_keeps_the_parts_session_and_folds_project_actions() {
     a.form_action("catalog_apply");
     assert_eq!(a.doc().history.current(), at + 1);
 
+    let catalog_doc = a.doc().document.clone();
     a.open_command("parts_library");
     assert_eq!(a.panel().unwrap().cmd, "from_catalog");
     assert_eq!(a.panel().unwrap().opened, opened);
@@ -625,13 +636,15 @@ fn saved_shapes_alias_keeps_the_parts_session_and_folds_project_actions() {
     let final_doc = a.doc().document.clone();
     assert!(final_doc["component_presets"]["stem"].is_object());
     assert!(final_doc["component_presets"]["fork"].is_object());
-    assert_eq!(a.doc().history.current(), at + 1);
+    assert_eq!(a.doc().history.current(), at + 2);
     choose(a, "view", "catalog");
     assert_eq!(a.form().unwrap().field("catalog_part").unwrap().value, part);
     assert_eq!(a.form().unwrap().field("slot").unwrap().value, "stem");
     a.go_to(at);
     assert_eq!(a.doc().document, initial);
     a.go_to(at + 1);
+    assert_eq!(a.doc().document, catalog_doc);
+    a.go_to(at + 2);
     assert_eq!(a.doc().document, final_doc);
 }
 
@@ -686,16 +699,18 @@ fn frame_only_shape_review_labels_the_wheels_added_by_assembly_promotion() {
         assert_ne!(lang.t("diagram.handlebar-flat.view"), lang.t("diagram.handlebar-drop.view"));
         assert!(form.fields.iter().any(|field| field.label == lang.t("parts.review.assumedWheels")));
         assert!(form.fields.iter().any(|field| field.label == lang.t("parts.review.assumedFrontEnd")));
-        assert!(form
-            .fields
-            .iter()
-            .filter(|f| f.key.starts_with("review/") || f.key.starts_with("part:review/"))
-            .all(|f| !f.label.contains('?') && !f.value.contains("Generic assumed tire")));
-        assert!(form
-            .fields
-            .iter()
-            .filter(|f| f.key.starts_with("part:review/frame/"))
-            .all(|f| f.value.ends_with(" mm") || f.value.ends_with('°')));
+        assert!(
+            form.fields
+                .iter()
+                .filter(|f| f.key.starts_with("review/") || f.key.starts_with("part:review/"))
+                .all(|f| !f.label.contains('?') && !f.value.contains("Generic assumed tire"))
+        );
+        assert!(
+            form.fields
+                .iter()
+                .filter(|f| f.key.starts_with("part:review/frame/"))
+                .all(|f| f.value.ends_with(" mm") || f.value.ends_with('°'))
+        );
         assert!(!form.fields.iter().any(|field| field.key.starts_with("part:review/geometry/")));
     }
     assert_eq!(a.doc().history.current(), at);
@@ -712,7 +727,7 @@ fn shis_option(a: &BikeCraftApp, code: &str) -> String {
 }
 
 #[test]
-fn shis_pick_reapply_and_fatto_share_one_validated_session() {
+fn shis_changed_confirmations_add_steps_and_unchanged_reapply_does_not() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
     a.doc_mut().document["frame"]["geometry"]["lower_headset_stack"] = json!(12);
@@ -729,10 +744,10 @@ fn shis_pick_reapply_and_fatto_share_one_validated_session() {
     let committed = a.doc().history.steps().len();
     set(a, "spacer_stack_mm", "25");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), committed, "spacer folds into the same session");
+    assert_eq!(a.doc().history.steps().len(), committed + 1, "the spacer Apply is independently undoable");
     assert_eq!(a.form().unwrap().field("headset_preset").unwrap().value, cane, "C does not change preset identity");
     assert!(a.apply_panel(), "same-preset reapply must not hit the empty-edit return");
-    assert_eq!(a.doc().history.steps().len(), committed);
+    assert_eq!(a.doc().history.steps().len(), committed + 1);
     assert_eq!(a.doc().document["front_end"]["spacer_stack_mm"], 25.0);
 
     set(a, "headset_preset", "custom");
@@ -744,11 +759,11 @@ fn shis_pick_reapply_and_fatto_share_one_validated_session() {
     assert!(a.finish_panel(), "Fatto runs the pending SHIS transaction: {:?}", a.panel().unwrap().error);
     assert!(a.panel().is_none());
     assert_eq!(a.doc().document["component_presets"]["headset"]["id"], "ritchey-comp-integrated-is-straight");
-    assert_eq!(a.doc().history.current(), opening + 1, "mount/edit/reapply/Fatto is one undo step");
+    assert_eq!(a.doc().history.current(), opening + 4);
 }
 
 #[test]
-fn headset_mount_edit_apply_and_undo_are_one_step() {
+fn headset_mount_and_apply_have_independent_undo_steps() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
     a.new_from_starter("blank");
@@ -757,14 +772,17 @@ fn headset_mount_edit_apply_and_undo_are_one_step() {
     a.open_command("headset");
     a.form_action("mount_front");
     assert!(a.doc().document["front_end"].is_object());
+    let mounted = a.doc().document.clone();
     let cane = shis_option(a, "ZS44/28.6 | EC44/40");
     set(a, "headset_preset", &cane);
     set(a, "spacer_stack_mm", "22");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.current(), opening + 1, "mount and Apply share one history step");
+    assert_eq!(a.doc().history.current(), opening + 2);
     assert_eq!(a.doc().document["front_end"]["spacer_stack_mm"], 22.0);
+    a.go_to(opening + 1);
+    assert_eq!(a.doc().document, mounted);
     a.go_to(opening);
-    assert_eq!(a.doc().document, before, "one Undo removes mount and Apply together");
+    assert_eq!(a.doc().document, before);
 }
 
 #[test]
@@ -911,7 +929,7 @@ fn missing_fork_data_names_the_datum_and_never_blocks() {
 }
 
 #[test]
-fn catalogue_and_manual_declarations_replace_each_other_in_one_step() {
+fn catalogue_and_manual_declarations_replace_each_other_on_each_apply() {
     let mut h = harness(ThemeMode::Light, 1.0, false);
     let a = app(&mut h);
     a.open_command("headset");
@@ -919,13 +937,15 @@ fn catalogue_and_manual_declarations_replace_each_other_in_one_step() {
     set(a, "headset_upper", "ZS44/28.6");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
     assert!(frame_standard(a)["upper"].is_string());
+    let manual = a.doc().document.clone();
     let cane = shis_option(a, "ZS44/28.6 | EC44/40");
     set(a, "headset_preset", &cane);
     let steps = a.doc().history.steps().len();
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-    assert_eq!(a.doc().history.steps().len(), steps, "the replacement folds into the panel session step");
+    assert_eq!(a.doc().history.steps().len(), steps + 1);
     assert!(frame_standard(a).is_null(), "the catalogue apply removed the manual key");
     assert!(a.doc().document["component_presets"]["headset"]["id"].is_string());
+    let catalogue = a.doc().document.clone();
     // Catalogue first, then a manual pick removes the binding; A/B values stay.
     let lower = a.doc().document["frame"]["geometry"]["lower_headset_stack"].clone();
     let upper = a.doc().document["front_end"]["upper_headset_stack_mm"].clone();
@@ -935,6 +955,10 @@ fn catalogue_and_manual_declarations_replace_each_other_in_one_step() {
     assert_eq!(frame_standard(a)["lower"], "EC44/30");
     assert_eq!(a.doc().document["frame"]["geometry"]["lower_headset_stack"], lower, "A stays");
     assert_eq!(a.doc().document["front_end"]["upper_headset_stack_mm"], upper, "B stays");
+    a.go_to(steps);
+    assert_eq!(a.doc().document, catalogue);
+    a.go_to(steps - 1);
+    assert_eq!(a.doc().document, manual);
 }
 
 #[test]
@@ -1035,17 +1059,21 @@ fn undo_after_reopen_and_apply_mount_undo_restore_the_frame() {
     a.go_to(opening);
     assert_eq!(a.doc().document, before, "one Undo removes the mount and keeps the declaration");
     assert_eq!(frame_standard(a)["upper"], "ZS44/28.6");
-    // Same session: Apply then mount then one Undo restores the pre-session frame.
+    // Apply and mount each have their own Undo step.
     a.new_from_starter("blank");
     let pre = a.doc().document.clone();
     let opening = a.doc().history.current();
     a.open_command("headset");
     set(a, "headset_lower", "EC44/30");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    let bare = a.doc().document.clone();
     a.form_action("mount_front");
     assert!(a.doc().document["front_end"].is_object());
+    assert_eq!(a.doc().history.current(), opening + 2);
+    a.go_to(opening + 1);
+    assert_eq!(a.doc().document, bare);
     a.go_to(opening);
-    assert_eq!(a.doc().document, pre, "Apply + mount fold into one undo step");
+    assert_eq!(a.doc().document, pre);
 }
 
 #[test]
@@ -1202,7 +1230,15 @@ fn fatto_and_panel_replacement_return_to_the_other_pending_wheel_side() {
     let a = app(&mut h);
     pending_wheel_scenario(a);
     a.open_command("fork");
+    assert_eq!(a.pending_cmd, Some("fork"));
+    a.answer_pending(Some(true));
     assert_returns_to_pending_front(a);
+    assert_eq!(a.pending_cmd, Some("fork"));
+    assert!(!a.finish_panel());
+    assert_eq!(a.panel().map(|p| p.cmd), Some("fork"));
+    assert!(a.pending_cmd.is_none());
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_bsd_mm"], 584.0);
+    assert_eq!(a.doc().document["wheels"]["rear"]["rim_bsd_mm"], 559.0);
 }
 
 #[test]

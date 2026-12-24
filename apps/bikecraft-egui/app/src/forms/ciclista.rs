@@ -4,9 +4,9 @@ use crate::i18n::Lang;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use bikecraft_core::anthropometry::{self, BodyInputs, ReferenceGroup};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::{format, no_action, no_instant, parse, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit, format, no_action, no_instant, parse};
 use crate::app::BikeCraftApp;
 
 pub mod assisted;
@@ -336,7 +336,7 @@ fn save_profile(d: &Draft) -> Outcome {
 }
 
 fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if matches!(key, "estimates" | "save_rider") && app.panel_pending() && !app.apply_panel() {
+    if key == "save_rider" && app.panel_pending() && !app.apply_panel() {
         return Ok(None);
     }
     if key == "save_rider" {
@@ -348,11 +348,15 @@ fn profile_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         return Ok(None);
     }
     if key == "load_rider" {
-        app.send(crate::io::Action::OpenRider);
+        app.pick_rider_file();
         return Ok(None);
     }
     let rider = &app.doc().document["rider"];
     if key == "estimates" {
+        let panel = app.panel().unwrap();
+        let form = app.form().unwrap();
+        let typed = super::apply(app, panel.cmd, &form, &panel.draft, &panel.sel)?;
+        let rider = typed.as_ref().map_or(rider, |(doc, _)| &doc["rider"]);
         return rider_edit(app, with_profile(rider, rider["body_measurements"].clone(), rider["posture_preference"].clone(), true));
     }
     let form = profile(&context(app));
@@ -423,11 +427,7 @@ fn localize_rider_error(lang: crate::i18n::Lang, error: String) -> String {
         "Axle reference must be between heel and toe" => "diagram.shoes.err_reference",
         _ => return error,
     };
-    if lang.has(key) {
-        lang.t(key).into()
-    } else {
-        error
-    }
+    if lang.has(key) { lang.t(key).into() } else { error }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -898,7 +898,7 @@ fn save_shoes(d: &Draft) -> Outcome {
 }
 
 fn visibility(ctx: &Ctx) -> Form {
-    let mut form = Form::default();
+    let mut form = Form { read_only: true, ..Form::default() };
     form.push(
         ctx.check("show_rider", "riderProfile.drawing.showLayer", ctx.app.settings.flags.get("show_rider").copied().unwrap_or(false))
             .behaviour(Behaviour::Instant),
@@ -936,7 +936,7 @@ fn fit_reason(ctx: &Ctx, reason: &str) -> String {
 }
 
 fn fit(ctx: &Ctx) -> Form {
-    let mut form = Form { window: true, ..Form::default() };
+    let mut form = Form { window: true, transient_draft: true, ..Form::default() };
     let mode = ctx.sel("mode", "bike");
     form.push(
         ctx.choice(

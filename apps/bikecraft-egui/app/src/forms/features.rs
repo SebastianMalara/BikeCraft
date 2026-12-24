@@ -10,7 +10,7 @@ use super::tubi::section;
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use egui::{Pos2, Stroke};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -1259,8 +1259,11 @@ pub fn hit(markers: &[(String, [f32; 3], bool)], at: Pos2, project: impl Fn([f32
 
 /// Open the Features editor on `key` (`m:<id>` or `g:<id>`).
 pub fn open(app: &mut BikeCraftApp, key: &str) {
+    if !app.panel().is_some_and(|p| p.cmd == "features") {
+        app.open_panel_selection("features", vec![("item".into(), key.into())]);
+        return;
+    }
     if !app.panel_pending() {
-        app.open_command("features");
         select(app, key.into());
     }
 }

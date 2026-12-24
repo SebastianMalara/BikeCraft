@@ -271,11 +271,7 @@ fn sorted_positions<'a>(c: &Ctx, p: &'a Profile, d: &Draft) -> (Vec<(f64, &'a St
             Node::End => 1.,
             Node::Station => {
                 let pos = d.num(&format!("{}.pos", row.key), if p.nodes { Unit::Pct } else { Unit::Mm }).unwrap_or_default();
-                if p.nodes {
-                    pos
-                } else {
-                    pos / stock
-                }
+                if p.nodes { pos } else { pos / stock }
             }
         };
         positions.push((if reverse { 1. - pos } else { pos }, row));
@@ -294,7 +290,7 @@ fn sorted_positions<'a>(c: &Ctx, p: &'a Profile, d: &Draft) -> (Vec<(f64, &'a St
 pub(crate) fn profile_state(app: &BikeCraftApp, form: &Form, draft: &[String]) -> Option<ProfileViewState> {
     let c = super::super::ciclista::context(app);
     let p = profile_model(&c);
-    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![], error_field: Default::default() };
     let (positions, selected, ..) = sorted_positions(&c, &p, &d);
     let (_, row) = positions.get(selected)?;
     let station_key = row.key.clone();
@@ -310,7 +306,7 @@ pub(crate) fn profile_state(app: &BikeCraftApp, form: &Form, draft: &[String]) -
 pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[String]) -> Form {
     let c = super::super::ciclista::context(app);
     let p = profile_model(&c);
-    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![] };
+    let d = Draft { app, cmd: "profile", form, draft, sel: c.sel, edits: vec![], error_field: Default::default() };
     let (positions, selected, stock, trim, length) = sorted_positions(&c, &p, &d);
     let Some((_, row)) = positions.get(selected) else { return form.clone() };
     let key = &row.key;
@@ -458,23 +454,17 @@ fn snap(start: f64, delta: f64, shift: bool) -> f64 {
 }
 
 /// Absolute displacement from press: independent of frame rate and snap changes.
-/// A clean drag is one project edit. Pending keyboard edits stay in the draft.
-pub(crate) fn resize(
-    app: &BikeCraftApp,
-    ui: &egui::Ui,
-    response: &egui::Response,
-    letter: char,
-    index: usize,
-) -> Option<(usize, String, bool)> {
+/// Keep the snapped width or height in the panel draft.
+pub(crate) fn resize(app: &BikeCraftApp, ui: &egui::Ui, response: &egui::Response, letter: char, index: usize) -> Option<(usize, String)> {
     let units = app.settings.units;
     let id = response.id.with("resize");
     if response.drag_started() {
         let start = parse(units, Unit::Mm, app.panel()?.draft.get(index)?)?;
-        ui.data_mut(|m| m.insert_temp(id, (start, !app.panel_pending())));
+        ui.data_mut(|m| m.insert_temp(id, start));
     }
-    let (start, clean) = ui.data(|m| m.get_temp::<(f64, bool)>(id))?;
+    let start = ui.data(|m| m.get_temp::<f64>(id))?;
     if response.drag_stopped() {
-        return Some((index, app.panel()?.draft.get(index)?.clone(), clean));
+        return Some((index, app.panel()?.draft.get(index)?.clone()));
     }
     let delta = response.total_drag_delta()?;
     let value = snap(start, if letter == 'W' { delta.x } else { -delta.y } as f64, ui.input(|i| i.modifiers.shift));
@@ -487,7 +477,7 @@ pub(crate) fn resize(
         egui::FontId::proportional(13.),
         app.tokens.accent,
     );
-    Some((index, text, false))
+    Some((index, text))
 }
 
 /// Linked axes for equal-sided presets. A deliberate independent height edit

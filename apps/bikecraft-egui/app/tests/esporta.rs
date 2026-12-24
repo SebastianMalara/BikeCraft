@@ -368,6 +368,42 @@ fn stay_plane_exports_keep_the_same_unbroken_linework_as_the_sheet() {
 }
 
 #[test]
+fn pdf_export_has_one_close_button_with_one_or_many_sheets() {
+    use egui::Role;
+
+    for size in [(1650., 962.), (390., 844.)] {
+        let mut h = harness(size, ThemeMode::Light, 1., false);
+        let a = app(&mut h);
+        a.settings.lang = Lang::It;
+        load(a, "albarda-m.json");
+        for batch in [false, true] {
+            let a = app(&mut h);
+            if batch {
+                tavola::import(a, "gravel-drivetrain.json".into(), &example("gravel-drivetrain.json"), View::Side).unwrap();
+            }
+            let before = bikecraft_host::project::save(a.doc().history.document());
+            let history = a.doc().history.current();
+            a.open_command("export_pdf");
+            settle(&mut h);
+            for label in ["Applica", "Annulla", "Fatto"] {
+                assert!(h.query_by_role_and_label(Role::Button, label).is_none(), "{size:?} {batch}: {label}");
+            }
+            assert_eq!(h.query_all_by_role_and_label(Role::Button, "Chiudi").count(), 1);
+            assert!(h.query_by_role_and_label(Role::Button, "Scarica PDF").is_some());
+            for label in ["Scarica PDF multiprogetto", "Scarica ZIP"] {
+                assert_eq!(h.query_by_role_and_label(Role::Button, label).is_some(), batch, "{size:?}: {label}");
+            }
+            h.get_by_role_and_label(Role::Button, "Chiudi").click();
+            settle(&mut h);
+            let a = app(&mut h);
+            assert!(a.panel().is_none());
+            assert_eq!(bikecraft_host::project::save(&a.doc().document), before);
+            assert_eq!(a.doc().history.current(), history);
+        }
+    }
+}
+
+#[test]
 fn p1_collection_produces_three_pages_and_a_zip_in_order() {
     let mut h = harness((1440., 900.), ThemeMode::Light, 1., false);
     let app = app(&mut h);

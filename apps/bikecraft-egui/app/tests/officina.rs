@@ -12,7 +12,7 @@ use bikecraft_egui::{
     export_job::Export,
     forms::{self, officina, Kind},
     i18n::Lang,
-    io::{Msg, Purpose},
+    io::Msg,
     settings::{Settings, ThemeMode},
     sheet_pdf::{self, job::Job},
 };
@@ -352,7 +352,8 @@ fn state<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
 
 /// The machine profile arrives as the file dialog or the browser sends it.
 fn pick(h: &mut Harness<'static, State>, name: &str, bytes: Vec<u8>) {
-    let msg = Msg::Opened { purpose: Purpose::Panel(officina::CNC_PROFILE), label: name.into(), path: None, bytes };
+    let purpose = state(h).panel_file_purpose(officina::CNC_PROFILE);
+    let msg = Msg::Opened { purpose, label: name.into(), path: None, bytes };
     state(h).tx.send(msg).unwrap();
     settle(h);
 }
@@ -972,7 +973,9 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     // A bad piece is refused and keeps the last plan.
     set(&mut a, &zona, "750 x0");
     a.form_action(WINDOW_APPLY);
-    assert_eq!(error(&a).as_deref(), Some(a.lang().t("shop.invalidStock")));
+    assert_eq!(error(&a), Some(format!("ZONA12750\n{}", a.lang().t("shop.invalidStock"))));
+    let panel = a.panel().unwrap();
+    assert_eq!(panel.draft_keys[panel.focus.expect("refused specification")], zona);
     assert_eq!(file(&mut a, "download").1, bytes);
     assert_eq!(snapshot(&a), before, "the plan is a read-only estimate");
 }
@@ -1140,6 +1143,97 @@ fn project_checks_list_the_joint_notes() {
 /// #247: the rack survives a fresh app instance, supplies the existing hand
 /// fields and only changes when the builder edits it, never on a cut or export.
 #[test]
+fn stock_selectors_settle_the_old_form_before_showing_the_destination() {
+    for (selector, destination) in [("view", "cutlist"), ("inventory.row", "0")] {
+        for answer in [None, Some(false), Some(true)] {
+            let mut a = app(Lang::En);
+            a.store = Box::new(bikecraft_egui::store::Memory::default());
+            open(&mut a, example("albarda-m"));
+            a.open_command("tube_stock");
+            let before = snapshot(&a);
+            set(&mut a, "inventory.spec", "Saved tube");
+            set(&mut a, "inventory.mm", "600");
+            a.form_action("inventory.save");
+            assert_eq!(error(&a), None);
+            let original = a.form().unwrap().field(selector).unwrap().value.clone();
+            let stock = a.store.get("bikecraft.stock.v1").unwrap();
+            set(&mut a, "inventory.spec", "Pending tube");
+            set(&mut a, "inventory.mm", "700");
+            a.choose_form_selector(selector, original.clone());
+            assert!(a.pending_cmd.is_none());
+            assert!(a.panel_pending(), "Picking the current value must preserve the draft");
+            a.choose_form_selector(selector, destination.into());
+            assert!(a.pending_cmd.is_some(), "{selector}");
+            a.answer_pending(answer);
+            let shown = a.form().unwrap().field(selector).unwrap().value.clone();
+            assert_eq!(shown, if answer.is_none() { original.as_str() } else { destination });
+            let now = a.store.get("bikecraft.stock.v1").unwrap();
+            if answer == Some(true) {
+                assert!(now.unwrap().contains("Pending tube"));
+            } else {
+                assert_eq!(now, stock);
+            }
+            assert_eq!(a.panel_pending(), answer.is_none());
+            assert_eq!(snapshot(&a), before);
+        }
+    }
+}
+
+#[test]
+fn stock_validation_focuses_the_first_bad_cell_and_retries_the_switch() {
+    let mut a = app(Lang::En);
+    a.store = Box::new(bikecraft_egui::store::Memory::default());
+    open(&mut a, example("albarda-m"));
+    a.open_command("tube_stock");
+    let base = snapshot(&a);
+    let invalid =
+        [("inventory.spec", "", "Tube"), ("inventory.mm", "0", "600"), ("inventory.qty", "1.5", "1"), ("inventory.at", "Rack;A", "Rack A")];
+    for (key, bad, _) in invalid {
+        set(&mut a, key, bad);
+    }
+    a.choose_form_selector("view", "cutlist".into());
+    for (key, _, good) in invalid {
+        a.answer_pending(Some(true));
+        let panel = a.panel().unwrap();
+        assert_eq!(panel.draft_keys[panel.focus.expect("refused field")], key);
+        assert!(panel.error.is_some());
+        assert_eq!(a.form().unwrap().field("view").unwrap().value, "inventory");
+        assert!(a.store.get("bikecraft.stock.v1").unwrap().is_none());
+        set(&mut a, key, good);
+    }
+    a.answer_pending(Some(true));
+    assert!(a.pending_cmd.is_none());
+    assert_eq!(a.form().unwrap().field("view").unwrap().value, "cutlist");
+    assert_eq!(a.store.get("bikecraft.stock.v1").unwrap().as_deref(), Some(r#"[["Tube","600","1","Rack A"]]"#));
+    assert_eq!(snapshot(&a), base);
+}
+
+#[test]
+fn workshop_manual_stock_refusal_focuses_its_specification_before_switching() {
+    let mut a = app(Lang::En);
+    a.store = Box::new(bikecraft_egui::store::Memory::default());
+    open(&mut a, example("albarda-m"));
+    a.open_command("tube_stock");
+    a.form_select("view", "stock".into());
+    let base = snapshot(&a);
+    let form = a.form().unwrap();
+    let field = form.fields.iter().filter(|field| field.key.starts_with("hand.")).nth(1).unwrap();
+    set(&mut a, &field.key, "600 x101");
+    a.choose_form_selector("view", "inventory".into());
+    a.answer_pending(Some(true));
+    let panel = a.panel().unwrap();
+    assert_eq!(panel.draft_keys[panel.focus.expect("refused specification")], field.key);
+    assert!(panel.error.as_ref().is_some_and(|error| error.starts_with(&field.label)));
+    assert_eq!(a.form().unwrap().field("view").unwrap().value, "stock");
+    assert!(a.store.get("bikecraft.stock.v1").unwrap().is_none());
+    set(&mut a, &field.key, "600 x2");
+    a.answer_pending(Some(true));
+    assert!(a.pending_cmd.is_none());
+    assert_eq!(a.form().unwrap().field("view").unwrap().value, "inventory");
+    assert_eq!(snapshot(&a), base);
+}
+
+#[test]
 fn workshop_stock_survives_restart_and_tracks_each_cut() {
     use bikecraft_egui::store::Files;
     let dir = std::env::temp_dir().join(format!("bikecraft-rack-{}", std::process::id()));
@@ -1248,7 +1342,8 @@ fn stock_csv_round_trips_and_rejects_partial_imports() {
     a.store = Box::new(Memory::default());
     assert!(table(a, "inventory.rows").is_empty());
     let send = |h: &mut Harness<'static, State>, bytes| {
-        let msg = Msg::Opened { purpose: Purpose::Panel("inventory.import"), label: name.clone(), path: None, bytes };
+        let purpose = state(h).panel_file_purpose("inventory.import");
+        let msg = Msg::Opened { purpose, label: name.clone(), path: None, bytes };
         state(h).tx.send(msg).unwrap();
         settle(h);
     };

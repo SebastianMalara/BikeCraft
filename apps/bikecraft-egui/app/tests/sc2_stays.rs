@@ -4,16 +4,20 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_ui_kit::panels;
 use egui::{Event, Key, Modifiers, Pos2, Rect, Vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::Value;
 
 type State = Option<BikeCraftApp>;
 type HistoryRow = (String, String, Value, String);
 
 fn harness() -> Harness<'static, State> {
+    harness_at(Vec2::new(1440.0, 900.0))
+}
+
+fn harness_at(size: Vec2) -> Harness<'static, State> {
     let settings = Settings { lang: Lang::It, ..Settings::default() };
-    let mut h = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(16).build_ui_state(
+    let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(16).build_ui_state(
         move |ui, app: &mut State| {
             let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
             app.ui(ui);
@@ -101,7 +105,7 @@ fn canvas_text(h: &Harness<'static, State>) -> Vec<String> {
 }
 
 #[test]
-fn independent_actions_require_apply_or_discard() {
+fn stay_actions_share_a_preview_until_apply_or_discard() {
     let mut h = harness();
     load_longtail(&mut h);
     let original_doc = app(&mut h).doc().document.clone();
@@ -116,12 +120,10 @@ fn independent_actions_require_apply_or_discard() {
     assert_ne!(app(&mut h).doc().document, original_doc);
     assert_eq!(history(app(&mut h)), original_history, "preview must not touch history");
     app(&mut h).form_instant("per_side", "true");
-    let pending = app(&mut h).lang().t("plan.pending");
-    assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(pending));
-    assert_eq!(history(app(&mut h)), original_history, "blocked side mode must not commit");
+    assert_eq!(app(&mut h).form().unwrap().field("per_side").unwrap().value, "true");
+    assert_eq!(history(app(&mut h)), original_history, "side mode stays in the bend preview");
     app(&mut h).form_action("unlock_catalog");
-    assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(pending), "catalogue unlock is blocked by the same pending bend");
-    assert_eq!(history(app(&mut h)), original_history, "blocked catalogue unlock must not commit");
+    assert_eq!(history(app(&mut h)), original_history, "catalogue unlock must not commit");
     cancel(&mut h);
     assert_eq!(app(&mut h).doc().document, original_doc);
     assert_eq!(history(app(&mut h)), original_history, "Annulla restores document and history exactly");
@@ -133,14 +135,17 @@ fn independent_actions_require_apply_or_discard() {
     let applied_history = history(app(&mut h));
     assert_eq!(applied_history.1.len(), original_history.1.len() + 1);
     app(&mut h).form_instant("per_side", "true");
-    assert_eq!(history(app(&mut h)).1.len(), applied_history.1.len() + 1, "post-Apply side mode is an independent step");
+    assert_eq!(history(app(&mut h)), applied_history);
+    assert!(app(&mut h).apply_panel());
+    assert_eq!(history(app(&mut h)).1.len(), applied_history.1.len() + 1, "confirmed side mode is its own step");
 }
 
 #[test]
-fn previews_preserve_redo_and_repeated_apply_is_one_step() {
+fn previews_preserve_redo_and_each_apply_is_one_step() {
     let mut h = harness();
     load_longtail(&mut h);
     app(&mut h).form_instant("per_side", "true");
+    assert!(app(&mut h).apply_panel());
     let current = app(&mut h).doc().history.current();
     app(&mut h).go_to(current - 1);
     let original_doc = app(&mut h).doc().document.clone();
@@ -163,11 +168,12 @@ fn previews_preserve_redo_and_repeated_apply_is_one_step() {
     edit_number(&mut h, "bend:0:fraction", "20");
     assert_eq!(history(app(&mut h)).0, once.0, "the repeated edit is still a preview");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(history(app(&mut h)).1.len(), once.1.len(), "Apply after another edit still folds into the same session step");
+    assert_eq!(history(app(&mut h)).1.len(), once.1.len() + 1, "A new Apply adds one step");
 
     let mut h = harness();
     load_longtail(&mut h);
     app(&mut h).form_instant("per_side", "true");
+    assert!(app(&mut h).apply_panel());
     let current = app(&mut h).doc().history.current();
     app(&mut h).go_to(current - 1);
     let original_doc = app(&mut h).doc().document.clone();
@@ -236,7 +242,7 @@ fn save_completion_during_next_edit_preserves_dirty_state() {
     settle(&mut h);
     assert!(app(&mut h).apply_panel());
     let after = history(app(&mut h));
-    assert_eq!(after.1.len(), before.1.len() + 1, "Apply Save Edit Apply remains one session step");
+    assert_eq!(after.1.len(), before.1.len() + 2, "each Apply adds one step");
     assert!(app(&mut h).doc().dirty(), "the new revision is dirty against the completed Save");
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -277,7 +283,12 @@ fn independent_canvas_drag_is_blocked_while_preview_is_pending() {
     h.step();
     h.event(Event::PointerMoved(at + egui::vec2(30.0, 0.0)));
     h.step();
-    h.event(Event::PointerButton { pos: at + egui::vec2(30.0, 0.0), button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    h.event(Event::PointerButton {
+        pos: at + egui::vec2(30.0, 0.0),
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
     settle(&mut h);
     assert!(app(&mut h).drag.is_none(), "independent canvas drag must not start");
     assert_eq!(app(&mut h).doc().document, preview);
@@ -337,6 +348,7 @@ fn home_keeps_dirty_project_open_but_dirty_tab_close_asks() {
     let mut h = harness();
     load_longtail(&mut h);
     app(&mut h).form_instant("per_side", "true");
+    assert!(app(&mut h).apply_panel());
     let baseline = app(&mut h).doc().document.clone();
     assert!(app(&mut h).doc().dirty());
     app(&mut h).form_action("add_bend");
@@ -367,6 +379,7 @@ fn inicio_tab_routes_through_stay_pending_guard() {
     let mut h = harness();
     load_longtail(&mut h);
     app(&mut h).form_instant("per_side", "true");
+    assert!(app(&mut h).apply_panel());
     let baseline = app(&mut h).doc().document.clone();
     app(&mut h).form_action("add_bend");
     // The visible Start tab must ask, not jump straight to Start with a bend pending.
@@ -431,17 +444,13 @@ fn marker_follows_g_edit_and_insertion_preserves_warning_owner() {
 #[test]
 fn focused_add_bend_is_fully_inside_the_scroll_body_at_phone_size() {
     let settings = Settings { lang: Lang::It, ..Settings::default() };
-    let mut h = Harness::builder()
-        .with_size(Vec2::new(390.0, 844.0))
-        .with_pixels_per_point(1.0)
-        .with_max_steps(48)
-        .build_ui_state(
-            move |ui, app: &mut State| {
-                let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
-                app.ui(ui);
-            },
-            None,
-        );
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).with_pixels_per_point(1.0).with_max_steps(48).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+            app.ui(ui);
+        },
+        None,
+    );
     h.step();
     load_longtail(&mut h);
     app(&mut h).form_select("diagram_view", "plan".into());
@@ -480,8 +489,127 @@ fn focused_add_bend_is_fully_inside_the_scroll_body_at_phone_size() {
     );
     let add = h.get_by_role_and_label(egui::accesskit::Role::Button, "Aggiungi piega");
     let rect = add.rect();
-    assert!(
-        body.contains_rect(rect),
-        "focused Aggiungi piega {rect:?} must be fully inside the scroll body {body:?} (panel {panel:?})"
-    );
+    assert!(body.contains_rect(rect), "focused Aggiungi piega {rect:?} must be fully inside the scroll body {body:?} (panel {panel:?})");
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn cancel_then_save(cmd: &'static str, edit: impl Fn(&mut Harness<'static, State>)) {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    for (preset, size) in ["blank", "gravel"]
+        .into_iter()
+        .flat_map(|preset| [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)].into_iter().map(move |size| (preset, size)))
+    {
+        let mut h = harness_at(size);
+        let ctx = h.ctx.clone();
+        let tick = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("bikecraft-cancel-{}-{tick}-{cmd}-{preset}.json", std::process::id()));
+        let a = app(&mut h);
+        if cmd == "saddle" && preset == "gravel" {
+            let fixture = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+            assert!(a.load(fixture, None, "opened", true));
+        } else {
+            a.new_from_starter(preset);
+        }
+        if cmd == "saddle" && a.doc().document["seating"].is_null() {
+            a.open_command(cmd);
+            a.form_action("mount_seat");
+            assert!(a.doc().document["seating"].is_object());
+        }
+        app(&mut h).doc_mut().path = Some(path.clone());
+        let index = app(&mut h).active;
+        app(&mut h).save_doc(index, &ctx, false);
+        settle(&mut h);
+        let baseline = fs::read(&path).unwrap();
+        let before = app(&mut h).doc().document.clone();
+        let before_history = history(app(&mut h));
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        edit(&mut h);
+        settle(&mut h);
+        assert_ne!(app(&mut h).doc().document, before, "{cmd}, {preset}");
+        assert_eq!(history(app(&mut h)), before_history);
+        app(&mut h).toasts.clear();
+        app(&mut h).save_doc(index, &ctx, false);
+        settle(&mut h);
+        assert_eq!(fs::read(&path).unwrap(), baseline, "Save with pending edits: {cmd}, {preset}");
+        assert!(app(&mut h).staged_panel());
+        let toasts = &app(&mut h).toasts;
+        assert_eq!(toasts.len(), 1);
+        assert_eq!(toasts[0].text, Lang::It.t("panel.unapplied"));
+        assert_eq!(toasts[0].kind, bikecraft_egui::app::ToastKind::Warning);
+        cancel(&mut h);
+        app(&mut h).save_doc(index, &ctx, false);
+        settle(&mut h);
+        assert_eq!(fs::read(path).unwrap(), baseline, "{cmd}, {preset}");
+        assert_eq!(app(&mut h).doc().document, before);
+        assert_eq!(history(app(&mut h)), before_history);
+        assert!(!app(&mut h).doc().dirty());
+
+        app(&mut h).open_command(cmd);
+        settle(&mut h);
+        edit(&mut h);
+        settle(&mut h);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Applica").click();
+        settle(&mut h);
+        let a = app(&mut h);
+        assert_eq!(a.doc().history.current(), before_history.0 + 1);
+        assert_eq!(&a.doc().document, a.doc().history.document());
+        a.go_to(before_history.0);
+        assert_eq!(a.doc().document, before);
+        assert!(!a.doc().dirty());
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_seatstays_preserves_saved_bytes() {
+    cancel_then_save("seatstays", |h| app(h).form_instant("per_side", "true"));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_chainstays_preserves_saved_bytes() {
+    cancel_then_save("chainstays", |h| app(h).form_instant("per_side", "true"));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_frame_lock_preserves_saved_bytes() {
+    cancel_then_save("lock", |h| app(h).form_instant("frame_locked", "true"));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_solve_mode_preserves_saved_bytes() {
+    cancel_then_save("solve_modes", |h| app(h).form_instant("bb_mode", "bb_height"));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_joining_method_preserves_saved_bytes() {
+    cancel_then_save("joints", |h| app(h).form_instant("frame_method", "tig"));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn cancel_saddle_position_mode_preserves_saved_bytes() {
+    use egui::accesskit::Role;
+
+    cancel_then_save("saddle", |h| {
+        let label = Lang::It.t("equipment.saddleControl");
+        assert_eq!(app(h).form().unwrap().field("position_control").unwrap().value, "manual");
+        h.get_by_role_and_label(Role::ComboBox, label).focus();
+        settle(h);
+        h.get_by_role_and_label(Role::ComboBox, label).click();
+        settle(h);
+        h.get_by_role_and_label(Role::ListBoxOption, "Altezza radiale della sella").click();
+        settle(h);
+        let a = app(h);
+        let target = &a.doc().document["seating"]["position_control"];
+        assert_eq!(target["mode"], "height");
+        assert!(target["height_mm"].as_f64().is_some_and(|height| height > 0.));
+        assert_eq!(a.form().unwrap().diagram, Some("saddle-height"));
+    });
 }

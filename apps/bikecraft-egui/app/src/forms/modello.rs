@@ -207,7 +207,7 @@ fn view_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
 // ----- Section -------------------------------------------------------------------------------
 
 fn build_section(c: &Ctx) -> Form {
-    let mut form = Form::default();
+    let mut form = Form { transient_draft: true, ..Form::default() };
     let Some(m) = model_or_note(c, &mut form) else { return form };
     let s = state(c).section;
     form.push(c.check("on", "cadPreview.section.enable", s.on).behaviour(Behaviour::Instant));

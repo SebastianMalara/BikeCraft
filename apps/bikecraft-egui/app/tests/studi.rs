@@ -12,10 +12,10 @@ use bikecraft_egui::{
 };
 use egui::{Id, Key, Vec2};
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
     Harness,
+    kittest::{NodeT, Queryable},
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const STUDIES: &[&str] = &["long_john", "longtail", "tandem", "power_unit", "beam"];
 const PREVIEW: &str = "window.apply";
@@ -30,11 +30,7 @@ fn power_frame(document: &Value) -> &Value {
 }
 
 fn power_frame_mut(document: &mut Value) -> &mut Value {
-    if document.get("assembly_version").is_some() {
-        &mut document["frame"]
-    } else {
-        document
-    }
+    if document.get("assembly_version").is_some() { &mut document["frame"] } else { document }
 }
 
 fn power_row(document: &Value) -> &Value {
@@ -61,10 +57,6 @@ fn custom_power_configuration() -> Value {
 }
 
 fn apply_power_configuration(app: &mut BikeCraftApp, configuration: &Value) -> Value {
-    apply_power_configuration_session(app, configuration, true)
-}
-
-fn apply_power_configuration_session(app: &mut BikeCraftApp, configuration: &Value, new_step: bool) -> Value {
     app.open_command("power_unit");
     app.panel_mut().unwrap().sel.insert("study.preview.project".into(), json!({"configuration": configuration}).to_string());
     app.reset_draft();
@@ -72,7 +64,7 @@ fn apply_power_configuration_session(app: &mut BikeCraftApp, configuration: &Val
     let history = app.doc().history.steps().len();
     app.form_action(PREVIEW);
     assert!(app.panel().unwrap().error.is_none(), "{:?}", app.panel().unwrap().error);
-    assert_eq!(app.doc().history.steps().len(), history + usize::from(new_step));
+    assert_eq!(app.doc().history.steps().len(), history + 1);
     let mut expected = before.clone();
     power_frame_mut(&mut expected)["studies"]["power_unit"] = json!({"configuration": configuration});
     assert_eq!(app.doc().document, expected, "Apply changes only the saved motor row");
@@ -383,13 +375,19 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
                             .focus();
                     }
                     if cmd == "long_john" {
-                        // Esc also cancels while editing a focused field.
+                        // A focused study edit must ask before closing.
                         set(h.state_mut().as_mut().unwrap(), "handlebar_deg", "15");
                         h.ctx.memory_mut(|m| m.request_focus(Id::NULL.with(("form-field", "handlebar_deg"))));
                     }
                     settle(&mut h);
                     h.key_press(Key::Escape);
                     settle(&mut h);
+                    if cmd == "long_john" {
+                        let app = h.state_mut().as_mut().unwrap();
+                        assert_eq!(app.pending_cmd, Some("dismiss"));
+                        app.answer_pending(Some(false));
+                        settle(&mut h);
+                    }
                     let app = h.state().as_ref().unwrap();
                     assert!(app.panel().is_none(), "{cmd} did not cancel");
                     assert_eq!(app.probe.sheet, before, "{cmd} moved the drawing");
@@ -444,7 +442,7 @@ fn saved_studies_round_trip_and_follow_history_while_open() {
         a.form_action(PREVIEW);
         set(&mut a, field, second);
         assert!(a.apply_panel());
-        assert_eq!(a.doc().history.steps().len(), 2, "{cmd}: one session");
+        assert_eq!(a.doc().history.steps().len(), 3, "{cmd}: two changed confirmations");
         assert!(a.panel().unwrap().sel.is_empty());
         assert!(!a.panel_pending());
         let next = a.doc().document.clone();
@@ -455,6 +453,8 @@ fn saved_studies_round_trip_and_follow_history_while_open() {
         assert_eq!(input(&a), default);
         assert_eq!(a.doc().document, original);
         a.go_to(1);
+        assert_eq!(input(&a), first);
+        a.go_to(2);
         assert_eq!(input(&a), second);
         let bytes = bikecraft_host::project::save(&next);
         let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
@@ -487,7 +487,7 @@ fn longtail_sources_keep_their_own_saved_dimensions() {
     a.form_select("study.source", "preset".into());
     set(&mut a, "deck_length_mm", "840");
     a.form_action(PREVIEW);
-    assert_eq!(a.doc().history.steps().len(), 2);
+    assert_eq!(a.doc().history.steps().len(), 3);
     let longtail = &a.doc().document["studies"]["longtail"];
     assert_eq!(longtail["source"], "preset");
     assert_eq!(longtail["preset"]["configuration"]["deck_length_mm"].as_f64(), Some(840.0));
@@ -496,6 +496,8 @@ fn longtail_sources_keep_their_own_saved_dimensions() {
     assert_eq!(a.form().unwrap().field("deck_length_mm").unwrap().value, "830");
     a.go_to(0);
     a.go_to(1);
+    assert_eq!(a.form().unwrap().field("deck_length_mm").unwrap().value, "830");
+    a.go_to(2);
     assert_eq!(a.form().unwrap().field("deck_length_mm").unwrap().value, "840");
 }
 
@@ -620,9 +622,9 @@ fn motor_study_draws_its_numbers() {
         h.state_mut().as_mut().unwrap().set_prefs(prefs);
         settle(&mut h);
         let mut rects = Vec::new();
-        for i in 0..lettered.len() {
+        for (i, (letter, ..)) in lettered.iter().enumerate() {
             let r = h.get_by_role_and_label(egui::Role::Button, &name(i)).rect();
-            assert!(r.width() >= 24.0 && r.height() >= 24.0, "{width}: {} target is {:?}", lettered[i].0, r.size());
+            assert!(r.width() >= 24.0 && r.height() >= 24.0, "{width}: {letter} target is {:?}", r.size());
             rects.push(r);
         }
         for (i, a) in rects.iter().enumerate() {
@@ -905,11 +907,12 @@ fn motor_completed_save_is_a_history_boundary() {
         .tx
         .send(Msg::Saved {
             doc: id,
+            request: 0,
             label: "motor.json".into(),
             path: None,
             revision,
-            #[cfg(not(target_family = "wasm"))]
-            checkpoint: None,
+            pending: false,
+
             #[cfg(target_family = "wasm")]
             bytes,
         })
@@ -921,7 +924,7 @@ fn motor_completed_save_is_a_history_boundary() {
     second["housing_length_mm"] = json!(302.0);
     {
         let a = h.state_mut().as_mut().unwrap();
-        apply_power_configuration_session(a, &second, true);
+        apply_power_configuration(a, &second);
     }
     assert!(h.state().as_ref().unwrap().doc().dirty(), "B is a new unsaved step");
     h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
@@ -938,7 +941,7 @@ fn motor_completed_save_is_a_history_boundary() {
 }
 
 #[test]
-fn motor_failed_and_cancelled_saves_keep_session_folding() {
+fn motor_failed_and_cancelled_saves_keep_separate_applies() {
     for cancelled in [false, true] {
         let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
         let ctx = h.ctx.clone();
@@ -953,7 +956,7 @@ fn motor_failed_and_cancelled_saves_keep_session_folding() {
         let id = h.state().as_ref().unwrap().doc().id;
         let history = h.state().as_ref().unwrap().doc().history.steps().len();
         if cancelled {
-            h.state().as_ref().unwrap().tx.send(Msg::SaveCancelled { doc: id }).unwrap();
+            h.state().as_ref().unwrap().tx.send(Msg::SaveCancelled { doc: id, request: 0 }).unwrap();
         } else {
             h.state().as_ref().unwrap().tx.send(Msg::Failed("save failed".into())).unwrap();
         }
@@ -962,9 +965,10 @@ fn motor_failed_and_cancelled_saves_keep_session_folding() {
         second["housing_length_mm"] = json!(312.0);
         {
             let a = h.state_mut().as_mut().unwrap();
-            apply_power_configuration_session(a, &second, false);
+            apply_power_configuration(a, &second);
         }
-        assert_eq!(h.state().as_ref().unwrap().doc().history.steps().len(), history, "B folds after {cancelled}");
+        assert_eq!(h.state().as_ref().unwrap().doc().history.steps().len(), history + 1, "B appends after {cancelled}");
+        h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
         h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
         assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "Undo reaches P after {cancelled}");
     }
@@ -987,13 +991,11 @@ fn motor_in_flight_save_preserves_clean_a_and_then_p() {
         let a = h.state().as_ref().unwrap();
         (a.doc().id, a.doc().history.revision().to_string(), a.doc().document.clone())
     };
-    let checkpoint = h.state().as_ref().unwrap().frame_save_checkpoint();
-    assert!(checkpoint.is_some(), "the motor panel captures A before B folds it");
     let mut second = custom_power_configuration();
     second["housing_length_mm"] = json!(322.0);
     {
         let a = h.state_mut().as_mut().unwrap();
-        apply_power_configuration_session(a, &second, false);
+        apply_power_configuration(a, &second);
     }
     #[cfg(target_family = "wasm")]
     let bytes = bikecraft_host::project::save(&saved);
@@ -1003,11 +1005,12 @@ fn motor_in_flight_save_preserves_clean_a_and_then_p() {
         .tx
         .send(Msg::Saved {
             doc: id,
+            request: 0,
             label: "motor.json".into(),
             path: None,
             revision,
-            #[cfg(not(target_family = "wasm"))]
-            checkpoint,
+            pending: false,
+
             #[cfg(target_family = "wasm")]
             bytes,
         })
@@ -1017,22 +1020,22 @@ fn motor_in_flight_save_preserves_clean_a_and_then_p() {
     third["housing_length_mm"] = json!(323.0);
     {
         let a = h.state_mut().as_mut().unwrap();
-        apply_power_configuration_session(a, &third, false);
+        apply_power_configuration(a, &third);
     }
 
-    // From C, two consecutive Undos reach clean A and then P.
+    h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
+    assert!(h.state().as_ref().unwrap().doc().dirty(), "B is dirty");
     h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
     {
         let a = h.state().as_ref().unwrap();
-        assert!(bikecraft_host::json::same(&a.doc().document, &saved), "first Undo reaches A");
+        assert!(bikecraft_host::json::same(&a.doc().document, &saved), "two Undos reach A");
         assert!(!a.doc().dirty(), "A is clean");
     }
-    // In a separate assertion, Redo from A reaches dirty C.
     h.state_mut().as_mut().unwrap().run(Action::Redo, &ctx);
-    assert!(h.state().as_ref().unwrap().doc().dirty(), "Redo from A reaches dirty C");
+    assert!(h.state().as_ref().unwrap().doc().dirty(), "Redo from A reaches dirty B");
     h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
     h.state_mut().as_mut().unwrap().run(Action::Undo, &ctx);
-    assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "second Undo reaches P");
+    assert!(bikecraft_host::json::same(&h.state().as_ref().unwrap().doc().document, &original), "Undo reaches P");
 }
 
 #[test]

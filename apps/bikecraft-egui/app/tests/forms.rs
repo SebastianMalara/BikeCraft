@@ -226,47 +226,46 @@ fn history_names_say_what_changed_in_words() {
     a.open_command("lock");
     let label = a.form().unwrap().field("frame_locked").expect("frame_locked").label.clone();
     a.form_instant("frame_locked", "true");
+    assert!(a.apply_panel());
     let text = name(a);
     assert!(text.contains(&label) && text.contains(a.lang().t("p4.on")) && !text.contains("frame_locked"), "{text}");
     a.close_panel();
     a.open_command("lock");
     a.form_instant("frame_locked", "false");
+    assert!(a.apply_panel());
     assert!(name(a).contains(a.lang().t("p4.off")));
 }
 
-/// Q266 (06b): everything one open panel does is one undo step, named by what it
-/// changed; reopening the panel starts a new step.
+/// Instant project fields keep a preview until a changed confirmation.
 #[test]
-fn instant_edits_of_one_panel_session_are_one_history_step() {
+fn instant_lock_edits_commit_only_changed_confirmations() {
     let mut h = with_sample();
     let a = app(&mut h);
     let start = steps(a);
     a.open_command("lock");
-    // Ticking then unticking leaves no step at all.
     a.form_instant("frame_locked", "true");
-    assert_eq!(steps(a), start + 1);
+    assert_eq!(steps(a), start);
+    assert!(a.panel_pending());
     a.form_instant("frame_locked", "false");
+    assert!(a.apply_panel());
     assert_eq!(steps(a), start, "tick and untick: no step");
     a.form_instant("frame_locked", "true");
-    assert_eq!(steps(a), start + 1);
-    // Another session of the panel is another step.
-    a.close_panel();
-    a.open_command("lock");
-    a.form_instant("frame_locked", "false");
-    assert_eq!(steps(a), start + 2);
-    // A save ends the step: the next edit of the open panel is a new step, named alone.
-    let saved = steps(a);
+    apply_one(a);
+    let locked = a.doc().document.clone();
     a.doc_mut().history.mark_saved();
-    a.form_instant("frame_locked", "true");
-    assert_eq!(steps(a), saved + 1, "after a save the session starts a new step");
-    let text = bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
-    assert!(!text.contains(" · "), "{text}");
+    a.form_instant("frame_locked", "false");
+    assert_eq!(steps(a), start + 1);
+    apply_one(a);
+    assert_eq!(steps(a), start + 2);
+    a.go_to(start);
+    assert_eq!(a.doc().document, locked);
+    assert!(!a.doc().dirty(), "Undo returns to the saved revision");
 }
 
-/// A session's step is named by each changed field once, with its last value, and
+/// A confirmation's step is named by each changed field once, with its last value, and
 /// by no field that is back at the value the session began with.
 #[test]
-fn a_session_names_each_field_once_with_its_last_value() {
+fn confirmation_names_each_changed_field_once_with_its_last_value() {
     let mut h = with_sample();
     let a = app(&mut h);
     let name = |a: &BikeCraftApp| bikecraft_egui::app::step_label(a.lang(), a.doc().history.steps().last().unwrap()).0;
@@ -287,13 +286,17 @@ fn a_session_names_each_field_once_with_its_last_value() {
     a.form_instant("rear_mode", &others[0].0);
     a.form_instant("bb_mode", &bb_other);
     a.form_instant("rear_mode", &others[1].0);
-    assert_eq!(steps(a), start + 1);
+    assert_eq!(steps(a), start);
+    apply_one(a);
     let text = name(a);
     assert_eq!(text.matches(" → ").count(), 2, "one entry per field: {text}");
     assert!(text.contains(&format!("→ {}", others[1].1)) && !text.contains(&format!("→ {}", others[0].1)), "last value only: {text}");
-    // A field back at its start value leaves the name.
+    // Returning one field to its confirmed value leaves it out of the next description.
     a.form_instant("rear_mode", &first);
+    a.form_instant("rear_mode", &others[1].0);
+    a.form_instant("bb_mode", &bb_now);
     assert_eq!(steps(a), start + 1);
+    apply_one(a);
     let text = name(a);
     assert_eq!(text.matches(" → ").count(), 1, "the rear field is back at its start: {text}");
 }
@@ -323,7 +326,7 @@ fn rear_sections_and_sleeves_edit_as_one_step() {
     let after_first_apply = steps(a);
     set(a, "seat_sleeve.on", "false");
     assert!(a.apply_panel());
-    assert!(steps(a) <= after_first_apply, "repeat Apply stays in the opening's history step");
+    assert_eq!(steps(a), after_first_apply + 1);
     assert!(geo(a)["seat_sleeve"].is_null());
     // Undo walks back over all of them.
     a.go_to(0);
@@ -367,6 +370,7 @@ fn tube_profile_catalogue_and_stays() {
     assert_eq!(o["centreline_stations"][2]["kind"], "round");
     assert_eq!(o["centreline_stations"][2]["width_mm"], 38.0);
     a.form_action("reset");
+    assert!(a.apply_panel());
     assert!(geo(a)["tube_overrides"]["down_tube"].is_null());
 
     a.open_command("tube_catalog");
@@ -399,8 +403,9 @@ fn tube_profile_catalogue_and_stays() {
     a.open_command("chainstays");
     let before = steps(a);
     a.form_instant("per_side", "true");
-    assert_eq!(steps(a), before + 1);
+    assert_eq!(steps(a), before);
     assert_eq!(geo(a)["rear_triangle"]["chain_stays_per_side"], true);
+    apply_one(a);
 }
 
 #[test]
@@ -439,6 +444,8 @@ fn add_tube_session_and_saved_tubes() {
     a.open_command("add_tube");
     set(a, "start_fraction", "30");
     a.dismiss_panel();
+    assert!(a.pending_cmd.is_some());
+    a.answer_pending(Some(false));
     assert_eq!(geo(a), saved);
     a.open_command("add_tube");
     a.form_select("member", "aggiuntivo-1".into());
@@ -518,6 +525,7 @@ fn add_tube_rejects_bad_dimensions_and_locked_frame() {
     a.close_panel();
     a.open_command("lock");
     a.form_instant("frame_locked", "true");
+    assert!(a.apply_panel());
     let locked_geo = geo(a);
     a.open_command("add_tube");
     assert!(a.form().unwrap().field("unlock").is_some());
@@ -542,7 +550,8 @@ fn topology_and_rear_triangle() {
     if geo(a)["rear_triangle"]["dropouts"].is_null() {
         let before = steps(a);
         a.form_action("seed");
-        assert_eq!(steps(a), before + 1);
+        assert_eq!(steps(a), before);
+        apply_one(a);
     }
     set(a, "plate_thickness_mm", "6");
     apply_one(a);
@@ -557,6 +566,7 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
     a.open_command("rear_triangle");
     if geo(a)["rear_triangle"]["dropouts"].is_null() {
         a.form_action("seed");
+        apply_one(a);
     }
     // The legacy plate: one axle hole, no fittings.
     let legacy = geo(a)["rear_triangle"]["dropouts"].clone();
@@ -568,13 +578,13 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
     // The hanger area: one undo step, the plate grows to cover it.
     let before = steps(a);
     a.form_instant("fitting:hanger", "true");
-    assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before, "{:?}", a.panel().and_then(|p| p.error.clone()));
     let hanger = geo(a)["rear_triangle"]["dropouts"]["fittings"]["hanger"].clone();
     assert_eq!(hanger["hole_diameter_mm"], 10.0);
     assert!(a.form().unwrap().field("hanger.z_mm").is_some());
     let height = geo(a)["rear_triangle"]["dropouts"]["plate_height_mm"].as_f64().unwrap();
     assert!(height >= 2. * (24. + 9.) - 1e-9, "{height}");
-    // Moving it lower grows the plate again in the same step.
+    // Moving it lower grows the plate again on the next confirmation.
     set(a, "hanger.z_mm", "-30");
     apply_one(a);
     let height = geo(a)["rear_triangle"]["dropouts"]["plate_height_mm"].as_f64().unwrap();
@@ -589,6 +599,8 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
     let (length, height) = dropout_plate::fit(&spec);
     let before = steps(a);
     a.form_action("fit_plate");
+    assert_eq!(steps(a), before);
+    assert!(a.apply_panel());
     assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
     let d = geo(a)["rear_triangle"]["dropouts"].clone();
     assert_eq!((d["plate_length_mm"].as_f64(), d["plate_height_mm"].as_f64()), (Some(length), Some(height)));
@@ -640,13 +652,14 @@ fn kickstand_plate_is_added_edited_checked_and_removed_from_the_rear_editor() {
     a.open_command("rear_triangle");
     if geo(a)["rear_triangle"]["dropouts"].is_null() {
         a.form_action("seed");
+        apply_one(a);
     }
     assert!(geo(a)["rear_triangle"].get("kickstand_plate").is_none());
     assert_eq!(a.form().unwrap().field("kickstand").map(|f| f.value.as_str()), Some("false"));
     // On: the generic 18 mm plate behind the shell, one undo step.
     let before = steps(a);
     a.form_instant("kickstand", "true");
-    assert_eq!(steps(a), before + 1, "{:?}", a.panel().and_then(|p| p.error.clone()));
+    assert_eq!(steps(a), before, "{:?}", a.panel().and_then(|p| p.error.clone()));
     let declared: Value = serde_json::from_str(kickstand_plate::DEFAULT_JSON).unwrap();
     assert_eq!(geo(a)["rear_triangle"]["kickstand_plate"], declared);
     let scene = |a: &BikeCraftApp| a.doc().drawing.scene["rear_triangle"]["kickstand_plate"].clone();
@@ -692,6 +705,7 @@ fn modes_locks_and_sources() {
     a.form_instant("mode", "effective_top_tube_stack");
     assert_eq!(a.doc().drawing.scene["constraints"]["mode"], "effective_top_tube_stack");
     assert!(engine::active_controls(&a.doc().drawing.scene).contains(&"effective_top_tube"));
+    assert!(a.apply_panel());
 
     a.open_command("lock");
     assert_eq!(a.form().unwrap().notes, [a.lang().t("geometry.lockFormHelp")]);
@@ -699,6 +713,7 @@ fn modes_locks_and_sources() {
     a.form_instant("lock:stack", "true");
     assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"], serde_json::json!(["stack"]));
     a.form_instant("frame_locked", "true");
+    assert!(a.apply_panel());
     a.open_command("rear");
     let form = a.form().unwrap();
     assert!(form.fields.iter().filter(|f| f.behaviour == Behaviour::Draft && matches!(f.kind, Kind::Number { .. })).all(|f| !f.enabled));
@@ -746,10 +761,12 @@ fn driving_diagram_badges_focus_the_selectors_without_editing_the_bike() {
     a.form_instant("mode", "effective_top_tube_stack");
     assert_eq!(a.doc().drawing.scene["constraints"]["mode"], "effective_top_tube_stack");
     assert_eq!(geo(a), original_geometry);
-    assert_eq!(steps(a), history + 1);
+    assert_eq!(steps(a), history);
+    apply_one(a);
 
     a.open_command("lock");
     a.form_instant("frame_locked", "true");
+    assert!(a.apply_panel());
     a.open_command("solve_modes");
     settle(&mut h);
     assert!(app(&mut h).form().unwrap().fields.iter().all(|field| !field.enabled));
@@ -1104,7 +1121,7 @@ fn wheels_letters_and_history_follow_the_open_panel() {
     let before = a.doc().document.clone();
     let start = steps(a);
     a.open_command("wheels");
-    for side in ["front", "rear"] {
+    for (index, side) in ["front", "rear"].into_iter().enumerate() {
         a.form_select("side", side.into());
         let form = a.form().unwrap();
         assert_eq!(form.diagram, Some("wheels"));
@@ -1114,7 +1131,7 @@ fn wheels_letters_and_history_follow_the_open_panel() {
         set(a, "rim_depth_mm", "12");
         set(a, "rim_width_mm", "25");
         assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
-        assert_eq!(steps(a), start + 1);
+        assert_eq!(steps(a), start + index + 1);
     }
     assert_eq!(a.doc().document["wheels"]["front"]["rim_depth_mm"], 12.0);
     assert_eq!(a.doc().document["wheels"]["rear"]["rim_width_mm"], 25.0);
@@ -1122,12 +1139,15 @@ fn wheels_letters_and_history_follow_the_open_panel() {
     a.open_command("wheels");
     set(a, "rim_depth_mm", "13");
     apply_one(a);
-    a.go_to(a.doc().history.current() - 2);
+    a.go_to(start);
+    assert_eq!(a.doc().document["wheels"]["front"]["rim_depth_mm"], 12.0);
+    assert_eq!(a.doc().document["wheels"]["rear"], before["wheels"]["rear"]);
+    a.go_to(start - 1);
     assert_eq!(a.doc().document, before);
 }
 
 #[test]
-fn stem_diagram_letters_mount_and_single_undo_session() {
+fn stem_diagram_letters_and_each_confirmation_are_preserved() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_sample();
     let before_doc = app(&mut h).doc().document.clone();
@@ -1194,29 +1214,30 @@ fn stem_diagram_letters_mount_and_single_undo_session() {
     assert!(bar_err.contains("Manubrio") && bar_err.contains("31.8"), "bar err: {bar_err}");
     set(app(&mut h), "stem_bar_clamp_diameter_mm", "31.8");
 
-    // Mount + multiple Apply edits during one opening fold into a single undo step.
+    // Invalid Apply adds no step, then each changed Apply is undoable.
     assert_eq!(steps(app(&mut h)), before_steps + 1);
     set(app(&mut h), "stem_length_mm", "105");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    assert_eq!(steps(app(&mut h)), before_steps + 2);
     set(app(&mut h), "stem_angle_deg", "-10");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    assert_eq!(steps(app(&mut h)), before_steps + 3);
+    let previous = app(&mut h).doc().document.clone();
     set(app(&mut h), "stem_clamp_height_mm", "44");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(steps(app(&mut h)), before_steps + 1);
+    assert_eq!(steps(app(&mut h)), before_steps + 4);
     assert_eq!(app(&mut h).doc().document["front_end"]["stem_length_mm"], 105.0);
     assert_eq!(app(&mut h).doc().document["front_end"]["stem_angle_deg"], -10.0);
     assert_eq!(app(&mut h).doc().document["front_end"]["stem_clamp_height_mm"], 44.0);
 
-    // One Undo restores the whole opening back to the unmounted state.
-    let target = app(&mut h).doc().history.current() - 1;
-    app(&mut h).go_to(target);
+    app(&mut h).go_to(before_steps + 2);
+    assert_eq!(app(&mut h).doc().document, previous);
+    app(&mut h).go_to(before_steps - 1);
     assert_eq!(app(&mut h).doc().document, before_doc);
 }
 
 #[test]
-fn handlebar_diagram_remaps_only_on_apply_and_undoes_the_opening() {
+fn handlebar_diagram_remaps_only_on_apply_and_undoes_each_confirmation() {
     use egui_kittest::kittest::Queryable;
     let mut h = with_sample();
     let before = app(&mut h).doc().document.clone();
@@ -1248,6 +1269,7 @@ fn handlebar_diagram_remaps_only_on_apply_and_undoes_the_opening() {
         assert_eq!(form.field(key).unwrap().letter, Some(letter), "{key}");
     }
     assert!(h.query_by_label(lang.t("diagram.handlebar.pending")).is_none());
+    let drop = app(&mut h).doc().document.clone();
     set(app(&mut h), "handlebar_clamp_diameter_mm", "25.4");
     assert!(!app(&mut h).apply_panel());
     assert!(app(&mut h).panel().unwrap().error.as_deref().unwrap().contains("attacco"));
@@ -1255,9 +1277,11 @@ fn handlebar_diagram_remaps_only_on_apply_and_undoes_the_opening() {
     set(app(&mut h), "drop_reach_mm", "85");
     assert!(app(&mut h).apply_panel());
     assert_eq!(app(&mut h).doc().document["front_end"]["drop_reach_mm"], 85.);
-    assert_eq!(steps(app(&mut h)), initial_steps + 1);
+    assert_eq!(steps(app(&mut h)), initial_steps + 3);
     let target = app(&mut h).doc().history.current() - 1;
     app(&mut h).go_to(target);
+    assert_eq!(app(&mut h).doc().document, drop);
+    app(&mut h).go_to(initial_steps - 1);
     assert_eq!(app(&mut h).doc().document, before);
 }
 
@@ -1386,6 +1410,7 @@ fn stack_edit_keeps_ground_geometry_with_and_without_locks() {
                 a.form_instant(&format!("lock:{key}"), "true");
             }
             assert_eq!(a.doc().drawing.scene["constraints"]["locked_fields"].as_array().unwrap().len(), keys.len());
+            apply_one(a);
             a.open_command("primary");
         }
         let before = keys.map(|key| ground(a, key));
@@ -1421,6 +1446,7 @@ fn stack_edit_keeps_ground_geometry_with_and_without_locks() {
         if locked {
             a.open_command("lock");
             a.form_instant("lock:head_length", "true");
+            apply_one(a);
             a.open_command("primary");
             let before = a.doc().document.clone();
             let history = steps(a);
@@ -1474,7 +1500,7 @@ fn seat_slot_is_edited_with_the_sleeves_and_warns_at_the_joint() {
     assert!(notes[0].contains("32,5") && notes[0].contains("Orizzontale"), "{notes:?}");
     set(a, "seat_slot.on", "false");
     assert!(a.apply_panel());
-    assert!(steps(a) <= 2, "repeat Apply stays in the opening's history step");
+    assert_eq!(steps(a), 3);
     assert!(geo(a)["seat_slot"].is_null());
 }
 
@@ -1590,19 +1616,19 @@ fn no_tube_stays_highlighted_after_its_panel_goes() {
 fn cancelling_the_pending_question_keeps_the_open_panels_highlight() {
     let mut h = with_sample();
     let a = app(&mut h);
-    a.open_tube("down_tube");
-    a.panel_mut().unwrap().draft[0] = "700".into();
+    a.open_tube("top_tube");
+    set(a, "top_tube", "700");
     assert!(a.panel_pending());
-    a.open_tube("top_tube");
+    a.open_tube("down_tube");
     assert!(a.pending_cmd.is_some(), "the question is asked");
-    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "the target waits for the answer");
+    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "the target waits for the answer");
     a.answer_pending(None);
-    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "Cancel: the open panel keeps its tube");
-    assert!(a.tube_panel_open("down_tube") && a.panel_pending(), "and its typed value");
-    a.open_tube("top_tube");
+    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "Cancel: the open panel keeps its tube");
+    assert!(a.tube_panel_open("top_tube") && a.panel_pending(), "and its typed value");
+    a.open_tube("down_tube");
     a.answer_pending(Some(false));
-    assert_eq!(a.doc().selected.as_deref(), Some("top_tube"), "Discard: the other tube is opened and highlighted");
-    assert!(a.tube_panel_open("top_tube"));
+    assert_eq!(a.doc().selected.as_deref(), Some("down_tube"), "Discard: the other tube is opened and highlighted");
+    assert!(a.tube_panel_open("down_tube"));
 }
 
 #[test]
@@ -1703,7 +1729,8 @@ fn one_untick_repairs_either_saved_longtail_stay_fault() {
         assert_eq!(a.doc().document, before);
         let history = steps(a);
         a.form_instant("per_side", "false");
-        assert_eq!(steps(a), history + 1);
+        assert_eq!(steps(a), history);
+        apply_one(a);
         assert_eq!(a.form().unwrap().field("per_side").unwrap().value, "false");
         let repaired = geo(a);
         let stays = &repaired["rear_triangle"]["stays"];
@@ -1737,7 +1764,7 @@ fn chainstay_bends_have_numeric_fields_and_catalogue_unlock() {
     }
     assert!(a.apply_panel());
     let bends = geo(a)["rear_triangle"]["stays"].clone();
-    assert_eq!(steps(a), before, "repeated Apply folds into the same session step");
+    assert_eq!(steps(a), before + 1);
     let bend = &bends["chain_drive"]["bends"][0];
     assert_eq!(bend["offset_y_mm"], -12.5);
     assert_eq!(bend["radius_mm"], 105.0);
@@ -1799,7 +1826,7 @@ fn removing_a_chainstay_bend_respects_pending_edits_and_stay_linkage() {
     let before_stays = &engine::geometry(&before)["rear_triangle"]["stays"];
     assert_eq!(drive[0], before_stays["chain_drive"]["bends"][1]);
     assert!(a.apply_panel());
-    assert_eq!(a.doc().history.current(), step, "Remove folds into the same session step");
+    assert_eq!(a.doc().history.current(), step + 1);
     a.go_to(step - 1);
     assert_eq!(a.doc().document, original);
 }
@@ -1977,7 +2004,7 @@ fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached()
         assert!(form.fields.iter().all(|f| f.letter.is_none()), "{cmd} unmounted has no letters");
     }
 
-    // Mount inside Sella -> opens diagram immediately, folds mount + mode switch + repeated Apply into 1 Undo.
+    // Mount opens the saddle diagram and records one confirmation.
     let a = app(&mut h);
     a.open_command("saddle");
     let before_mount = a.doc().document.clone();
@@ -2000,17 +2027,19 @@ fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached()
     assert!(a.panel().and_then(|p| p.error.as_deref()).is_some());
     assert!(a.panel_pending());
     assert!(a.apply_panel());
-    assert_eq!(steps(a), base_steps + 1, "mount + Apply stay in one session step");
+    assert_eq!(steps(a), base_steps + 2);
 
-    // Switch position_control to height, edit height, Apply -> still one Undo step.
+    // Switch to height and confirm that mode and the numeric edit together.
     a.form_instant("position_control", "height");
     assert_eq!(a.form().unwrap().diagram, Some("saddle-height"));
     assert_eq!(a.form().unwrap().field("height_mm").and_then(|f| f.letter), Some('I'));
     set(a, "height_mm", "745");
     assert!(a.apply_panel());
-    assert_eq!(steps(a), base_steps + 1, "mount + Apply + mode + Apply fold into one Undo step");
+    assert_eq!(steps(a), base_steps + 3);
 
-    // Undo once restores unmounted state.
+    a.go_to(before_idx + 2);
+    assert_eq!(a.doc().document["seating"]["saddle_fore_aft_mm"], 12.0);
+    assert!(a.doc().document["seating"]["position_control"].is_null());
     a.go_to(before_idx);
     assert_eq!(a.doc().document, before_mount);
 
@@ -2030,7 +2059,7 @@ fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached()
     set(a, "post_kind", "dropper");
     assert_eq!(a.form().unwrap().diagram, Some("seatpost-rigid"));
     assert!(a.apply_panel());
-    assert_eq!(steps(a), mounted_step, "mount + dropper switch fold into one session step");
+    assert_eq!(steps(a), mounted_step + 1);
     let dropper_form = a.form().unwrap();
     assert_eq!(dropper_form.diagram, Some("seatpost-dropper"));
     assert_eq!(dropper_form.field("dropper_travel_mm").and_then(|f| f.letter), Some('G'));
@@ -2042,7 +2071,7 @@ fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached()
     set(a, "dropper_travel_mm", "125");
     set(a, "dropper_compression_mm", "125");
     assert!(a.apply_panel(), "full compression (compression == travel) is valid");
-    assert_eq!(steps(a), mounted_step + 1, "reopened panel creates a fresh undo step");
+    assert_eq!(steps(a), mounted_step + 2);
 
     // Validation errors are localized; exceeded free depth warns without blocking.
     set(a, "dropper_compression_mm", "140");
@@ -2064,6 +2093,7 @@ fn seating_diagrams_cover_mount_modes_dropper_pitched_ground_undo_and_detached()
     a.open_command("saddle");
     a.form_instant("position_control", "saddle_xy");
     assert_eq!(a.form().unwrap().diagram, Some("saddle-xy"));
+    assert!(a.apply_panel());
     a.open_command("seatpost");
     let calc_form = a.form().unwrap();
     assert_eq!(calc_form.diagram, Some("seatpost-dropper-calc"));
@@ -2165,7 +2195,7 @@ fn seating_phone_sheet_keeps_badges_on_drawing_and_persists_fold() {
 }
 
 #[test]
-fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
+fn tube_profile_diagram_keyboard_bends_phone_and_undo_per_apply() {
     use egui_kittest::kittest::Queryable;
 
     let mut h = with_sample();
@@ -2254,7 +2284,7 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
     set(app(&mut h), "nb1.offset_mm", "18");
     set(app(&mut h), "nb1.radius_mm", "60");
     assert!(app(&mut h).apply_panel(), "apply failed: {:?}", app(&mut h).panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(app(&mut h)), start_steps + 1, "folded into single session step");
+    assert_eq!(steps(app(&mut h)), start_steps + 2);
     settle(&mut h);
     let bends = geo(app(&mut h))["tube_overrides"]["down_tube"]["bends"].as_array().unwrap().clone();
     assert_eq!(bends.len(), 2);
@@ -2264,7 +2294,7 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
     // Reorder saved bends: move the second committed bend (70%, +18 mm, R 60) ahead of 30% to 20%.
     set(app(&mut h), "b1.fraction", "20");
     assert!(app(&mut h).apply_panel(), "reorder apply failed: {:?}", app(&mut h).panel().and_then(|p| p.error.clone()));
-    assert_eq!(steps(app(&mut h)), start_steps + 1, "reorder folded into single session step");
+    assert_eq!(steps(app(&mut h)), start_steps + 3);
     settle(&mut h);
     let bends = geo(app(&mut h))["tube_overrides"]["down_tube"]["bends"].as_array().unwrap().clone();
     assert_eq!(bends.len(), 2);
@@ -2294,19 +2324,22 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
     settle(&mut h);
     assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "b1.radius_mm")))));
 
+    let before_removal = app(&mut h).doc().document.clone();
     // Remove Bend 1 + Apply -> only one bend remains; clicking G falls back to b0.radius_mm cleanly.
     set(app(&mut h), "b0.remove", "true");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(steps(app(&mut h)), start_steps + 1, "still one session step after bend removal");
+    assert_eq!(steps(app(&mut h)), start_steps + 4);
     settle(&mut h);
     h.get_by_role_and_label(egui::Role::Button, &g_badge).click();
     settle(&mut h);
     settle(&mut h);
     assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "b0.radius_mm")))));
 
-    // Single Undo reverses the entire session back to initial; reopen starts a new step.
+    // Undo restores both bends and the preceding confirmations retain their own revisions.
     let current = app(&mut h).doc().history.current();
     app(&mut h).go_to(current - 1);
+    assert_eq!(app(&mut h).doc().document, before_removal);
+    app(&mut h).go_to(start_steps - 1);
     assert_eq!(app(&mut h).doc().document, initial);
     app(&mut h).go_to(current);
     app(&mut h).close_panel();
@@ -2314,7 +2347,7 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
     app(&mut h).form_select("member", "down_tube".into());
     set(app(&mut h), "roll_deg", "15");
     assert!(app(&mut h).apply_panel());
-    assert_eq!(steps(app(&mut h)), start_steps + 2, "reopen starts a fresh undo step");
+    assert_eq!(steps(app(&mut h)), start_steps + 5);
 
     // Phone layout (390x844): starts folded, expands with all 11 disjoint >=24 pt targets, persists fold.
     let mut phone = harness_of(Vec2::new(390.0, 844.0));
@@ -2385,12 +2418,11 @@ fn tube_profile_diagram_keyboard_bends_phone_and_single_session_undo() {
 }
 
 #[test]
-fn slider_picker_and_numeric_and_stop_edits_fold_per_panel() {
+fn slider_picker_numeric_and_stop_edits_each_confirm_separately() {
     let mut h = with_sample();
     let a = app(&mut h);
     a.open_command("from_catalog");
     a.form_select("slot", "rear_dropout".into());
-    let tip = a.doc().history.current();
     if geo(a)["rear_triangle"].is_null() {
         a.form_action("slide.seed");
     }
@@ -2402,6 +2434,7 @@ fn slider_picker_and_numeric_and_stop_edits_fold_per_panel() {
         "{:?}",
         form.fields.iter().map(|f| (&f.key, &f.value)).collect::<Vec<_>>()
     );
+    let tip = a.doc().history.current();
     a.form_action("slide.apply");
     let pair = &a.doc().document["component_presets"]["rear_dropout"];
     assert_eq!(pair["interfaces"]["motion"], "horizontal", "{:?}", a.panel().unwrap().error);
@@ -2416,7 +2449,7 @@ fn slider_picker_and_numeric_and_stop_edits_fold_per_panel() {
     set(a, "slider_position_mm", "3.4");
     assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
     assert!(geo(a)["chainstay"].as_f64().unwrap() > start + 3.);
-    assert_eq!(a.doc().history.current(), tip + 2);
+    assert_eq!(a.doc().history.current(), tip + 6);
     a.form_select("slide.view", "shell".into());
     let form = a.form().unwrap();
     assert_eq!(form.fields.iter().filter_map(|f| f.letter).collect::<String>(), "GHIJKLM");

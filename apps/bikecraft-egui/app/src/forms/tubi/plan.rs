@@ -1,7 +1,6 @@
 //! Stay plan selector and labels shared by the panel and canvas.
 use super::{Behaviour, Ctx, Field, Form, Kind};
 use crate::{app::BikeCraftApp, i18n::Lang, settings::Units};
-use bikecraft_host::history::History;
 use bikecraft_presentation::stay_plane::Plan;
 use serde_json::Value;
 
@@ -14,14 +13,9 @@ pub(crate) struct BendKey {
     pub fraction: f64,
 }
 
-/// A stay preview and its last-applied baseline. This is deliberately separate
-/// from the legacy `session_revert` history-revert path.
-#[derive(Clone, Debug)]
+/// Identity of the bend added in this opening, for the selection and focus.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct StaySession {
-    pub baseline_doc: Value,
-    pub original_history: History,
-    pub saved_revision: Option<String>,
-    pub details: Vec<String>,
     pub new_bend: Option<BendKey>,
 }
 
@@ -42,42 +36,13 @@ pub(crate) struct EditContext {
 }
 
 pub(crate) fn session_pending(app: &BikeCraftApp) -> bool {
-    let Some(panel) = app.panel().filter(|p| family(p.cmd).is_some()) else { return false };
-    app.panel_pending() || panel.stay_session.as_ref().is_some_and(|session| app.doc().document != session.baseline_doc)
+    app.panel().is_some_and(|p| family(p.cmd).is_some()) && app.panel_pending()
 }
 
 pub(crate) fn end_session(app: &mut BikeCraftApp) {
-    if app.panel().is_some_and(|p| family(p.cmd).is_some()) {
-        if let Some(panel) = app.panel_mut() {
-            panel.stay_session = None;
-            panel.session = None;
-            panel.session_revert = None;
-        }
+    if let Some(panel) = app.panel_mut().filter(|p| family(p.cmd).is_some()) {
+        panel.stay_session = None;
     }
-}
-
-pub(crate) fn saved(app: &mut BikeCraftApp, revision: String) {
-    if let Some(session) = app.panel_mut().and_then(|p| p.stay_session.as_mut()) {
-        session.saved_revision = Some(revision);
-    }
-}
-
-/// Restore only the displayed document. History, including redo and the latest
-/// saved marker, is already the original or last-applied state and is untouched.
-pub(crate) fn discard(app: &mut BikeCraftApp) -> bool {
-    if app.panel().is_none_or(|panel| family(panel.cmd).is_none()) {
-        return false;
-    }
-    app.cancel_drag();
-    let baseline = app.panel().and_then(|p| p.stay_session.as_ref().map(|s| s.baseline_doc.clone()));
-    let changed = baseline.is_some();
-    if let Some(document) = baseline {
-        app.doc_mut().document = document;
-        app.redraw();
-    }
-    end_session(app);
-    app.reset_draft();
-    changed
 }
 
 pub(super) fn view(c: &Ctx, f: &mut Form) {
@@ -126,11 +91,7 @@ pub(crate) fn locked(scene: &Value) -> bool {
 
 /// Ignore sub-micron numerical residue from projecting catalogue bends.
 pub(crate) fn vertical_offset(mm: f64) -> f64 {
-    if mm.abs() <= 0.001 {
-        0.0
-    } else {
-        mm
-    }
+    if mm.abs() <= 0.001 { 0.0 } else { mm }
 }
 
 pub(crate) fn clearance_labels(
@@ -213,11 +174,7 @@ fn clearance_label(
     } else {
         format!("{label} {distance} {}", units.suffix())
     };
-    if status.is_empty() {
-        (value, false)
-    } else {
-        (format!("⚠ {value} · {status}"), true)
-    }
+    if status.is_empty() { (value, false) } else { (format!("⚠ {value} · {status}"), true) }
 }
 
 #[cfg(test)]

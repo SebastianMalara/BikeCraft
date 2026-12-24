@@ -804,7 +804,7 @@ pub(crate) fn apply_wheels(d: &Draft<'_>) -> Outcome {
     let side = selected_side(d.sel);
     let mounted = d.doc()["wheels"][side].is_object();
     let etrto = match d.get("etrto").and_then(Value::as_str) {
-        Some(text) => Some(parse_etrto(text).ok_or_else(|| d.app.lang().t("diagram.cockpit.etrtoInvalid").to_string())?),
+        Some(text) => Some(parse_etrto(text).ok_or_else(|| d.field_error("etrto", d.app.lang().t("diagram.cockpit.etrtoInvalid").into()))?),
         None => None,
     };
     let preset = d

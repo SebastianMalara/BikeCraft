@@ -36,7 +36,7 @@ fn choices(c: &Ctx, values: &[(&str, &str)]) -> Vec<(String, String)> {
 
 fn paper(c: &Ctx) -> Form {
     let options = Options::for_app(c.app);
-    let mut f = Form::default();
+    let mut f = Form { transient_draft: true, ..Form::default() };
     f.push(c.choice(
         "paper",
         "common.format",
@@ -69,7 +69,7 @@ fn paper(c: &Ctx) -> Form {
 
 fn title(c: &Ctx) -> Form {
     let options = Options::for_app(c.app);
-    let mut f = Form::default();
+    let mut f = Form { transient_draft: true, ..Form::default() };
     f.push(Field::new("title", c.t("sheet.title"), Kind::Text, options.title));
     f.push(Field::new("subtitle", c.t("sheet.subtitle"), Kind::Text, options.subtitle));
     let languages = [
@@ -114,7 +114,7 @@ fn apply_settings(d: &Draft) -> Outcome {
                     None
                 } else {
                     let scale = value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=200.0).contains(n));
-                    Some(scale.ok_or_else(|| d.app.lang().t("sheet.invalidScale").to_owned())? as u16)
+                    Some(scale.ok_or_else(|| d.field_error("scale", d.app.lang().t("sheet.invalidScale").into()))? as u16)
                 };
             }
             _ => {}

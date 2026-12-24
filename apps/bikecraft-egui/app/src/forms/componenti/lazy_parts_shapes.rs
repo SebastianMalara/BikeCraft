@@ -340,15 +340,17 @@ pub(super) fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
     let Some(slot) = form.field("library_slot").map(|field| field.value.as_str()) else {
         return match action {
             "library_place" => {
-                let number = |key, unit| {
+                let mut number = |key, unit| {
                     let text = panel_text(app, key).unwrap_or_default();
-                    crate::forms::parse(app.settings.units, unit, &text)
-                        .ok_or_else(|| app.lang().f("field_invalid", &[("field", &form.field(key).unwrap().label), ("text", &text)]))
+                    crate::forms::parse(app.settings.units, unit, &text).ok_or_else(|| {
+                        let error = app.lang().f("field_invalid", &[("field", &form.field(key).unwrap().label), ("text", &text)]);
+                        app.invalid_panel_field(key, error)
+                    })
                 };
                 let roll = number("roll_deg", Unit::Deg)?;
                 let offset = number("offset_mm", Unit::Mm)?;
                 let facing = panel_text(app, "facing").unwrap_or_else(|| "same".into());
-                let result = placement(app, &panel.sel, roll, offset, &facing)?;
+                let result = placement(app, &app.panel().unwrap().sel, roll, offset, &facing)?;
                 remember_shape_input(app);
                 let panel = app.panel().unwrap();
                 let input = alignment_input(app, &panel.sel, &form);
@@ -359,9 +361,14 @@ pub(super) fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             }
             "library_import" => {
                 let raw = panel_text(app, "library_json").unwrap_or_default();
-                let input: Value = serde_json::from_str(&raw).map_err(|_| app.lang().t("componenti.invalidLibrary").to_string())?;
-                let valid = app.engine.query("component.validate_library", json!({"library":input}))?;
-                update_library(app, valid["library"]["presets"].as_array().map_or(&[], Vec::as_slice))?;
+                let input: Value = serde_json::from_str(&raw)
+                    .map_err(|_| app.invalid_panel_field("library_json", app.lang().t("componenti.invalidLibrary").into()))?;
+                let valid = app
+                    .engine
+                    .query("component.validate_library", json!({"library":input}))
+                    .map_err(|error| app.invalid_panel_field("library_json", error))?;
+                update_library(app, valid["library"]["presets"].as_array().map_or(&[], Vec::as_slice))
+                    .map_err(|error| library_conflict(app, "library_json", error))?;
                 app.panel_mut().unwrap().sel.remove("library_json");
                 app.reset_draft();
                 app.toast(app.lang().t("library.saved"), false);
@@ -370,18 +377,26 @@ pub(super) fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             _ => Ok(None),
         };
     };
-    let doc = &app.doc().document;
     if action == "library_extract" {
         // Studio's library-save-form extracts, then stores a personal revision.
         let name = panel_text(app, "name").unwrap_or_default();
         let id = panel_text(app, "id").unwrap_or_default();
+        for (key, text) in [("name", &name), ("id", &id)] {
+            if text.trim().is_empty() || text.chars().count() > 200 {
+                let label = form.field(key).map_or(key, |field| field.label.as_str());
+                let message = app.lang().f("componenti.invalidIdentity", &[("field", label)]);
+                return Err(app.invalid_panel_field(key, message));
+            }
+        }
         let revision = panel_text(app, "revision")
             .and_then(|value| value.parse::<u64>().ok())
-            .filter(|&value| value > 0)
-            .ok_or_else(|| app.lang().t("componenti.invalidRevision").to_string())?;
-        let result = app.engine.query("component.extract", json!({"document":doc,"slot":slot,"id":id,"name":name,"revision":revision}))?;
+            .filter(|value| (1..=1_000_000).contains(value))
+            .ok_or_else(|| app.invalid_panel_field("revision", app.lang().t("componenti.invalidRevision").into()))?;
+        let result = app
+            .engine
+            .query("component.extract", json!({"document":app.doc().document,"slot":slot,"id":id,"name":name,"revision":revision}))?;
         let preset = &result["preset"];
-        update_library(app, std::slice::from_ref(preset))?;
+        update_library(app, std::slice::from_ref(preset)).map_err(|error| library_conflict(app, "revision", error))?;
         app.form_select("preset", preset_id(preset));
         app.form_select("library_mode", "parts".into());
         app.toast(app.lang().t("library.saved"), false);
@@ -396,7 +411,7 @@ pub(super) fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
         .chain(registry(app)["presets"].as_array().into_iter().flatten())
         .find(|preset| preset_id(preset) == id)
         .ok_or_else(|| app.lang().t("catalogPreset.chooseVariant").to_string())?;
-    let payload = json!({"document":doc,"slot":slot,"preset":preset});
+    let payload = json!({"document":app.doc().document,"slot":slot,"preset":preset});
     let revision = app.doc().history.revision();
     let fingerprint = json!([revision, slot, preset]).to_string();
     match action {
@@ -411,6 +426,10 @@ pub(super) fn library_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
         "library_apply" if form.field("library_apply").is_some() => app.engine.operation("component.apply", payload).map(Some),
         _ => Ok(None),
     }
+}
+
+fn library_conflict(app: &mut BikeCraftApp, field: &str, error: String) -> String {
+    if error == app.lang().t("componenti.revisionExists") { app.invalid_panel_field(field, error) } else { error }
 }
 
 const POINTS: &[(&str, &str)] = &[

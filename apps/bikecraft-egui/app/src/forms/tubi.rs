@@ -8,9 +8,9 @@ mod plates;
 
 use std::collections::BTreeMap;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::{no_action, no_instant, Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{Anchor, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit, no_action, no_instant};
 use crate::app::BikeCraftApp;
 use crate::forms::{format, parse};
 use crate::i18n::Lang;
@@ -96,14 +96,20 @@ pub(super) fn number_field(c: &Ctx, key: &str, label: &str, unit: Unit, v: Optio
 pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64, f64)) -> Result<f64, String> {
     let lang = d.app.lang();
     let units = d.app.settings.units;
-    let Some(f) = d.form.field(key) else { return exact.ok_or_else(|| key.to_string()) };
+    let Some((index, f)) = d.form.fields.iter().enumerate().find(|(_, field)| field.key == key) else {
+        return exact.ok_or_else(|| key.to_string());
+    };
     let unit = f.unit().unwrap_or(Unit::Plain);
-    let text = d.text(key).unwrap_or_default();
+    let text = d.draft[index].trim();
     let v = match exact {
         Some(v) if text == f.value.trim() => v,
-        _ => parse(units, unit, &text).ok_or_else(|| lang.f("field_invalid", &[("field", &f.label), ("text", &text)]))?,
+        _ => parse(units, unit, text).ok_or_else(|| {
+            d.error_field.set(Some(index));
+            lang.f("field_invalid", &[("field", &f.label), ("text", text)])
+        })?,
     };
     if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
+        d.error_field.set(Some(index));
         let u = crate::forms::unit_text(units, unit);
         let (a, b) = (format!("{}{u}", format(lang, units, unit, range.0)), format!("{}{u}", format(lang, units, unit, range.1)));
         return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
@@ -516,7 +522,7 @@ fn stay_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             None => return Ok(None),
         },
     };
-    if app.panel_pending() {
+    if app.typed_panel_pending() {
         return Err(app.lang().t("plan.pending").into());
     }
     let side = plan::selected_side(app, family);
@@ -976,22 +982,14 @@ impl Section {
 
 /// The kind a preset is stored as (a square is a rectangle).
 fn stored_kind(preset: &str) -> &str {
-    if preset == "square" {
-        "rectangular"
-    } else {
-        preset
-    }
+    if preset == "square" { "rectangular" } else { preset }
 }
 
 /// `presetOf`: a rectangle with equal sides is a square.
 fn preset_of(st: &Value) -> String {
     let kind = st["kind"].as_str().unwrap_or("round");
     let (w, h) = (st["width_mm"].as_f64().unwrap_or(0.0), st["height_mm"].as_f64().unwrap_or(-1.0));
-    if kind == "rectangular" && (w - h).abs() < 1e-9 {
-        "square".into()
-    } else {
-        kind.into()
-    }
+    if kind == "rectangular" && (w - h).abs() < 1e-9 { "square".into() } else { kind.into() }
 }
 
 #[derive(Clone, Debug)]
@@ -1759,11 +1757,7 @@ fn guide_defaults(tube: &str) -> Value {
 fn cables_layout(c: &Ctx) -> Value {
     let doc = &c.app.doc().document;
     let l = &doc["cables"];
-    if l.is_object() {
-        l.clone()
-    } else {
-        json!({"guides": [], "routes": []})
-    }
+    if l.is_object() { l.clone() } else { json!({"guides": [], "routes": []}) }
 }
 
 fn list<'a>(v: &'a Value, key: &str) -> Vec<&'a Value> {

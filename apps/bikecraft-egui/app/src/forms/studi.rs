@@ -20,6 +20,12 @@ pub(crate) fn persists(cmd: &str) -> bool {
     PROJECT_STUDIES.contains(&cmd) || cmd == "power_unit"
 }
 
+pub(crate) fn selection_pending(app: &BikeCraftApp, panel: &crate::app::ParamPanel) -> bool {
+    Study::from_command(panel.cmd).is_some_and(|study| {
+        panel.sel.contains_key(POWER_PREVIEW) || panel.sel.get(SOURCE).is_some_and(|source| source != study.default_source(app))
+    })
+}
+
 /// The saved motor row, shared by the panel and the on-demand canvas door.
 pub(crate) fn saved_power(document: &Value) -> Option<&Value> {
     let row = &engine::frame(document)["studies"]["power_unit"];
@@ -856,7 +862,7 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     if let (Some(row), Err(error), None) = (initial_study_error, &solved, shown_error) {
         form.fields[row].label = super::diagram::study_error(ctx.lang, &form, error);
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t("apply"), Kind::Button, ""));
+    form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
     form
 }
 
@@ -982,20 +988,37 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
-    let edits = super::changed(app, &form, &panel.draft)?;
-    let source_changed = panel.sel.get(SOURCE).is_some_and(|source| source != study.default_source(app));
+    let edits = match super::changed_with_focus(app, &form, &panel.draft) {
+        Ok(edits) => edits,
+        Err((field, error)) => {
+            return Err(app.focus_panel_error(field, error));
+        }
+    };
+    let source_changed = selection_pending(app, panel);
     if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
         app.reset_draft();
         return Ok(None);
     }
-    let mut inputs = edited_inputs(&ctx, study, edits)?;
-    let solved = preview(&ctx, study, &inputs).map_err(|error| {
-        if study == Study::Power {
-            engine_error(&ctx, &error)
-        } else {
-            super::diagram::study_error(ctx.lang, &form, &error)
+    let required = edits.iter().find(|(field, value)| {
+        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
+    });
+    let invalid = required.map(|(field, _)| ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")]));
+    let field = required.or_else(|| edits.first()).and_then(|(f, _)| form.fields.iter().position(|row| row.key == f.key));
+    let solved = if let Some(error) = invalid {
+        Err(error)
+    } else {
+        let inputs = edited_inputs(&ctx, study, edits)?;
+        preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
+            if study == Study::Power { engine_error(&ctx, &error) } else { super::diagram::study_error(ctx.lang, &form, &error) }
+        })
+    };
+    let (solved, mut inputs) = match solved {
+        Ok(value) => value,
+        Err(error) => {
+            return Err(app.focus_panel_error(field, error));
         }
-    })?;
+    };
+    let Some(panel) = app.panel() else { return Ok(None) };
     if study != Study::Power {
         let cmd = panel.cmd;
         let source = study.source(&ctx);
@@ -1015,7 +1038,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         if let Some(panel) = app.panel_mut() {
             panel.sel.remove(SOURCE);
         }
-        app.commit_form_session(next, cmd, "");
+        app.commit_step(next, cmd, "");
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
@@ -1031,7 +1054,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if let Some(panel) = app.panel_mut() {
         panel.sel.remove(POWER_PREVIEW);
     }
-    app.commit_form_session(next, "power_unit", "");
+    app.commit_step(next, "power_unit", "");
     let message = study_text(app.lang(), SAVED, "done");
     // The toast is what AccessKit announces, so it names the visible envelope state
     // when the deferred drawing can actually paint it: once per Apply, not per repaint.

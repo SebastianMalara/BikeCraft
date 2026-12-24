@@ -9,8 +9,8 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_ui_kit::panels;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, Vec2};
-use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
+use egui_kittest::kittest::{By, NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -147,7 +147,7 @@ fn a_workspace_panel_closes_when_its_workspace_is_left() {
     assert!(a.panel().is_none(), "the 3D report panel closed with its workspace");
     assert!(a.probe.layout.is_some_and(|l| l.params.is_none()) && a.probe.window.is_none(), "nothing drawn over the sheet");
 
-    // A Progetto panel with typed values waits hidden and comes back with Progetto.
+    // Leaving Project asks before discarding the active panel's typed values.
     run(&mut h, "primary");
     app(&mut h).panel_mut().unwrap().draft[0] = "401".into();
     assert!(app(&mut h).panel_pending());
@@ -155,11 +155,12 @@ fn a_workspace_panel_closes_when_its_workspace_is_left() {
     settle(&mut h);
     let a = app(&mut h);
     assert!(a.panel().is_some_and(|p| p.cmd == "primary"), "typed values are kept");
-    assert!(a.probe.layout.is_some_and(|l| l.params.is_none()), "but the panel is hidden in Drawing");
-    h.get_by_role_and_label(egui::Role::Tab, "Project").click();
+    assert_eq!(bikecraft_egui::commands::WORKSPACES[a.workspace].id, "progetto");
+    assert!(a.pending_cmd.is_some());
+    a.answer_pending(None);
     settle(&mut h);
     let a = app(&mut h);
-    assert!(a.probe.layout.is_some_and(|l| l.params.is_some()), "back in Project, the panel shows again");
+    assert!(a.probe.layout.is_some_and(|l| l.params.is_some()), "Stay keeps the panel in Project");
     assert_eq!(a.panel().unwrap().draft[0], "401");
 
     // Progetto's 3D view keeps a 3D panel open from its own view bar.
@@ -332,8 +333,10 @@ fn inspectors_wrap_at_their_minimum_width() {
         // Dropout plates (Fit plate, Export DXF and its note) and per-side chainstays.
         run(&mut h, "rear_triangle");
         app(&mut h).form_action("seed");
+        assert!(app(&mut h).apply_panel());
         run(&mut h, "chainstays");
         app(&mut h).form_instant("per_side", "true");
+        assert!(app(&mut h).apply_panel());
         settle(&mut h);
         let (mut rows, mut choices) = (0, 0);
         for cmd in std::iter::once("primary").chain(bikecraft_egui::forms::commands()) {
@@ -426,6 +429,281 @@ fn assert_bar_fits(h: &Harness<'static, State>, at: &str) {
 }
 
 #[test]
+fn round3_typed_geometry_requires_a_dismissal_decision() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        app(&mut h).new_from_starter("blank");
+        run(&mut h, "primary");
+        app(&mut h).panel_mut().unwrap().draft[0] = "390.0".into();
+        settle(&mut h);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(app(&mut h).panel().is_none(), "{size:?}: retyping the value created a draft");
+        run(&mut h, "primary");
+        app(&mut h).panel_mut().unwrap().draft[0] = "410".into();
+        settle(&mut h);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(h.query_by_role_and_label(egui::Role::Button, "Resta nel pannello").is_some(), "{size:?}: typed Reach was lost");
+    }
+}
+
+#[test]
+fn round3_special_refusal_reveals_the_required_field() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        app(&mut h).new_from_starter("blank");
+        run(&mut h, "special");
+        let a = app(&mut h);
+        a.form_select("family", "long_john".into());
+        let field = a.panel().unwrap().draft_keys.iter().position(|key| key == "cfg.deck_length_mm").unwrap();
+        let before = a.doc().document.clone();
+        a.panel_mut().unwrap().draft[field].clear();
+        assert!(!if size.x < 500.0 { a.finish_panel() } else { a.apply_panel() });
+        settle(&mut h);
+        assert_eq!(app(&mut h).doc().document, before);
+        let b = open_panel(&mut h);
+        let input = h.get_by_role_and_label(egui::Role::TextInput, "Lunghezza del pianale");
+        assert!(input.is_focused() && input.rect().bottom() < b.bottom() - panels::FOOTER_HEIGHT, "{size:?}: special dimension");
+    }
+}
+
+#[test]
+fn round3_registry_draft_dismissal_and_numeric_recovery() {
+    use bikecraft_egui::forms::{self, Behaviour, Kind};
+    use egui::{Id, Key, Role};
+
+    let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        let mut h = harness_in(size, Lang::It, false);
+        let mut coverage = (0, 0);
+        let has_apply = |h: &mut Harness<'static, State>| {
+            let card = open_panel(h);
+            h.query_all_by_role_and_label(Role::Button, Lang::It.t("apply")).any(|node| {
+                let center = node.rect().center();
+                card.contains(center) && center.y >= card.bottom() - panels::FOOTER_HEIGHT && !node.accesskit_node().is_disabled()
+            })
+        };
+        let mut confirmed = Vec::new();
+        for cmd in forms::commands() {
+            let open = |h: &mut Harness<'static, State>| {
+                let a = app(h);
+                if a.has_doc() {
+                    a.close_doc(a.active);
+                }
+                assert!(a.load(fixture.clone(), None, "opened", true));
+                a.open_command(cmd);
+                if cmd == "tube_stock" {
+                    a.form_select("inventory.row", "down_tube".into());
+                }
+                settle(h);
+            };
+            open(&mut h);
+            let a = app(&mut h);
+            if a.panel().is_none_or(|p| p.cmd != cmd) {
+                continue;
+            }
+            let Some(form) = a.form() else { continue };
+            let mut candidates = form.fields.iter().enumerate().filter(|(_, field)| field.enabled && field.behaviour == Behaviour::Draft);
+            let edit = candidates.find_map(|(i, field)| {
+                let next = match &field.kind {
+                    Kind::Number { .. } if !field.value.is_empty() => String::new(),
+                    Kind::Text => format!("{} A", field.value),
+                    Kind::Check => (field.value != "true").to_string(),
+                    Kind::Choice(options) | Kind::Chips(options) => options.iter().find(|(value, _)| value != &field.value)?.0.clone(),
+                    _ => return None,
+                };
+                Some((i, next))
+            });
+            if let Some((index, next)) = edit {
+                assert!(!has_apply(&mut h), "{size:?} {cmd}: untouched form should not show a pending Apply");
+                coverage.0 += 1;
+                for mouse in [false, true] {
+                    if mouse {
+                        open(&mut h);
+                    }
+                    app(&mut h).panel_mut().unwrap().draft[index].clone_from(&next);
+                    settle(&mut h);
+                    let asks = has_apply(&mut h);
+                    if asks && !mouse {
+                        confirmed.push(cmd);
+                    }
+                    if mouse {
+                        let card = open_panel(&mut h);
+                        let close = h
+                            .query_all_by_role_and_label(Role::Button, Lang::It.t("close"))
+                            .find(|node| card.contains(node.rect().center()) && node.rect().center().y < card.top() + 40.0)
+                            .unwrap_or_else(|| panic!("{cmd} has no header close"));
+                        close.click();
+                    } else {
+                        for _ in 0..3 {
+                            h.key_press(Key::Escape);
+                            settle(&mut h);
+                            if app(&mut h).pending_cmd.is_some() || app(&mut h).panel().is_none() {
+                                break;
+                            }
+                        }
+                    }
+                    settle(&mut h);
+                    let a = app(&mut h);
+                    assert_eq!(a.pending_cmd.is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                    assert_eq!(a.panel().is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                }
+            }
+            for (index, field) in form.fields.iter().enumerate().filter(|(_, f)| {
+                f.enabled && f.behaviour == Behaviour::Draft && !f.value.is_empty() && matches!(f.kind, Kind::Number { .. })
+            }) {
+                open(&mut h);
+                let a = app(&mut h);
+                let before = a.doc().document.clone();
+                a.panel_mut().unwrap().draft[index].clear();
+                if a.apply_panel() {
+                    continue;
+                }
+                settle(&mut h);
+                assert_eq!(app(&mut h).doc().document, before, "{size:?} {cmd} {}", field.key);
+                let card = open_panel(&mut h);
+                let id = Id::NULL.with(("form-field", &field.key));
+                assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "{size:?} {cmd} {}", field.key);
+                let input = h.ctx.read_response(id).unwrap().rect;
+                assert!(input.bottom() < card.bottom() - panels::FOOTER_HEIGHT, "{size:?} {cmd} {}", field.key);
+                coverage.1 += 1;
+                break;
+            }
+        }
+        for cmd in ["title_block", "paper", "tube_stock", "cut_list", "steering"] {
+            assert!(confirmed.contains(&cmd), "{size:?}: {cmd} must offer Apply and keep its changed draft");
+        }
+        assert!(coverage.0 >= 30 && coverage.1 >= 8, "{size:?}: {coverage:?}");
+        println!("{size:?}: {} dismissal panels and {} numeric refusals", coverage.0, coverage.1);
+    }
+}
+
+#[test]
+fn registry_form_selectors_guard_the_draft_before_rebuilding() {
+    use bikecraft_egui::forms::{self, Behaviour, Kind};
+
+    let fixture = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    a.store = Box::new(bikecraft_egui::store::Memory::default());
+    assert!(a.load(fixture, None, "Gravel", true));
+    let mut checked = Vec::new();
+    for cmd in forms::commands() {
+        a.open_command(cmd);
+        let Some(form) = a.form().filter(|_| a.panel().is_some_and(|p| p.cmd == cmd)) else {
+            a.close_panel();
+            continue;
+        };
+        let Some(index) = form
+            .fields
+            .iter()
+            .position(|f| f.enabled && f.behaviour == Behaviour::Draft && matches!(f.kind, Kind::Number { .. } | Kind::Text))
+        else {
+            a.close_panel();
+            continue;
+        };
+        for field in form.fields.iter().filter(|f| f.enabled && f.behaviour == Behaviour::Selector) {
+            // These have their own transactional editor, local filters, or deliberately change a seed.
+            if matches!(cmd, "from_catalog" | "special" | "routing")
+                || matches!(field.key.as_str(), "diagram_view" | "study.source")
+                || (field.key == "station" && matches!(cmd, "profile" | "dimension"))
+                || (field.key == "side" && matches!(cmd, "wheels" | "chainstays" | "seatstays" | "shoes" | "derailleurs"))
+                || field.key.ends_with(".supplier")
+                || field.key.starts_with("slide.")
+            {
+                continue;
+            }
+            let next = match &field.kind {
+                Kind::Choice(options) | Kind::Chips(options) => options
+                    .iter()
+                    .find(|(value, _)| value != &field.value && !field.unavailable.contains_key(value))
+                    .map(|(value, _)| value.clone()),
+                Kind::Switch(options) => options.iter().find(|(value, _)| *value != field.value).map(|(value, _)| (*value).to_owned()),
+                Kind::Check => Some((field.value != "true").to_string()),
+                _ => None,
+            };
+            let Some(next) = next else { continue };
+            let draft = &mut a.panel_mut().unwrap().draft[index];
+            let before = std::mem::replace(draft, "pending proof".into());
+            a.choose_form_selector(&field.key, next);
+            assert!(a.pending_cmd.is_some(), "{cmd}/{} changed a pending form", field.key);
+            a.answer_pending(None);
+            assert_eq!(a.form().unwrap().field(&field.key).unwrap().value, field.value, "{cmd}/{}", field.key);
+            assert_eq!(a.panel().unwrap().draft[index], "pending proof");
+            a.panel_mut().unwrap().draft[index] = before;
+            checked.push(format!("{cmd}/{}", field.key));
+        }
+        a.close_panel();
+    }
+    assert!(checked.iter().any(|key| key == "tube_stock/view"));
+    assert!(checked.iter().any(|key| key == "tube_stock/inventory.row"));
+    println!("Guarded {} selectors: {}", checked.len(), checked.join(", "));
+}
+
+#[test]
+fn pending_repair_footer_fits_in_every_locale() {
+    for size in [Vec2::new(1440.0, 900.0), Vec2::new(390.0, 844.0)] {
+        for lang in Lang::ALL {
+            let mut h = harness_in(size, lang, false);
+            let a = app(&mut h);
+            a.new_from_starter("blank");
+            run(&mut h, "primary");
+            let a = app(&mut h);
+            a.panel_mut().unwrap().draft[0].clear();
+            a.open_command("solve_modes");
+            a.answer_pending(Some(true));
+            assert_eq!(a.pending_cmd, Some("solve_modes"), "{size:?} {lang:?}");
+            settle(&mut h);
+            let panel = params(&mut h);
+            let height = |key| {
+                let button = h.get_by_role_and_label(egui::Role::Button, lang.t(key));
+                assert!(panel.contains_rect(button.rect()), "{size:?} {lang:?} {key}: {:?} outside {panel:?}", button.rect());
+                button.rect().center().y
+            };
+            let apply = height("apply");
+            for key in ["cancel", "done"] {
+                assert_eq!(height(key), apply, "{size:?} {lang:?} {key}");
+            }
+            assert!(height("panel.stay") <= apply, "{size:?} {lang:?}");
+
+            let a = app(&mut h);
+            a.close_panel();
+            assert!(a.load(
+                serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap(),
+                None,
+                "Gravel",
+                true
+            ));
+            run(&mut h, "size_run");
+            let stack = h
+                .query_all(
+                    By::new().role(egui::Role::TextInput).predicate(|node| node.label().is_some_and(|label| label.contains("A Stack"))),
+                )
+                .next()
+                .unwrap();
+            stack.focus();
+            settle(&mut h);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("abc".into()));
+            settle(&mut h);
+            let a = app(&mut h);
+            a.dismiss_panel();
+            assert!(a.pending_cmd.is_some());
+            a.answer_pending(Some(true));
+            settle(&mut h);
+            let card = app(&mut h).probe.window.unwrap();
+            for label in [lang.f("run.create", &[("n", "4")]), lang.t("panel.stay").to_owned(), lang.t("cancel").to_owned()] {
+                let button = h
+                    .query_all_by_role_and_label(egui::Role::Button, &label)
+                    .find(|button| button.rect().center().y > card.center().y)
+                    .unwrap();
+                assert!(card.contains_rect(button.rect()), "{size:?} {lang:?} {label}: {:?} outside {card:?}", button.rect());
+            }
+        }
+    }
+}
+
+#[test]
 fn the_phone_layout_keeps_start_and_the_project_usable() {
     // Start at phone width: the rail keeps its icons and the cards one readable column.
     let mut h = harness(PHONE);
@@ -467,8 +745,9 @@ fn the_phone_layout_keeps_start_and_the_project_usable() {
     run(&mut h, "export_pdf");
     let panel = params(&mut h);
     assert!(Rect::from_min_size(Pos2::ZERO, PHONE).contains_rect(panel), "export panel {panel:?}");
-    let done = h.get_by_label("Done").rect();
-    assert!(panel.contains_rect(done), "Done {done:?} in {panel:?}");
+    let footer = Rect::from_min_max(Pos2::new(panel.left(), body(panel).bottom()), panel.max);
+    let close = h.query_all_by_role_and_label(egui::Role::Button, "Close").filter(|button| footer.contains_rect(button.rect()));
+    assert_eq!(close.count(), 1, "single Close inside the PDF footer {footer:?}");
     assert_bar_fits(&h, "export");
 }
 
@@ -1100,7 +1379,7 @@ fn seatstay_plan_edits_share_one_undo_step() {
     let rear = &bikecraft_egui::engine::geometry(&a.doc().document)["rear_triangle"];
     assert_eq!(rear["stays"]["seat_left"]["bends"][0]["radius_mm"], 90.0);
     assert!(rear["stays"]["seat_drive"]["bends"].as_array().unwrap().is_empty());
-    assert_eq!(a.doc().history.current(), before + 2, "side mode and the stay session are independent steps");
+    assert_eq!(a.doc().history.current(), before + 1, "side mode and bend edits are confirmed together");
     a.go_to(before);
     assert_eq!(a.doc().document, initial);
     h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
@@ -1642,8 +1921,7 @@ fn csv_import_review_fits_phone_and_diagrams_both_wheels_separately() {
             "RearTireW": { "field": "rear_tire_width", "unit": "mm" }
         }
     });
-    let custom_csv =
-        "Reach,Stack,HA,HT,SA,ST,CS,Drop,RearOLD,BBWidth,BBBore,SeatBendH,LHS,FrontBSD,FrontTireH,RearBSD,RearTireH,RearTireW\n\
+    let custom_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,RearOLD,BBWidth,BBBore,SeatBendH,LHS,FrontBSD,FrontTireH,RearBSD,RearTireH,RearTireW\n\
 390,590,71,150,73.5,490,430,72,142,68,34,180,12,622,40,584,47,48\n";
     app(&mut h).settings.flags.insert("import_diagram_open".into(), true);
     app(&mut h).review_csv(
@@ -1785,8 +2063,7 @@ fn csv_import_review_fits_phone_and_diagrams_both_wheels_separately() {
             "RTW": { "field": "rear_tire_width", "unit": "mm" }
         }
     });
-    let all_31_csv =
-        "Reach,Stack,HA,HT,SA,ST,CS,Drop,SBH,SBO,SJI,SSD,TJI,DJI,OLD,BBW,BBOD,BBB,HOD,HUOD,HID,SOD,SW,FL,FO,LHS,FBSD,FTH,RBSD,RTH,RTW\n\
+    let all_31_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,SBH,SBO,SJI,SSD,TJI,DJI,OLD,BBW,BBOD,BBB,HOD,HUOD,HID,SOD,SW,FL,FO,LHS,FBSD,FTH,RBSD,RTH,RTW\n\
 390,590,71,150,73.5,490,430,72,180,10,30,40,20,25,142,68,40,34,38,38,34,31.8,0.9,405,45,12,622,40,584,47,48\n";
     app(&mut h).review_csv(
         "all-31.csv".into(),
@@ -1849,8 +2126,8 @@ fn drive_configurator_fits_phone_390_without_horizontal_clipping() {
         }
     }
     let cancel = h.get_by_role_and_label(egui::accesskit::Role::Button, "Cancel").rect();
-    let apply = h.get_by_role_and_label(egui::accesskit::Role::Button, "Apply").rect();
-    assert!(cancel.right() <= PHONE.x && cancel.bottom() <= PHONE.y && apply.right() <= PHONE.x && apply.bottom() <= PHONE.y);
+    let add = h.get_by_role_and_label(egui::accesskit::Role::Button, "Add").rect();
+    assert!(cancel.right() <= PHONE.x && cancel.bottom() <= PHONE.y && add.right() <= PHONE.x && add.bottom() <= PHONE.y);
 }
 
 #[test]
@@ -1858,11 +2135,7 @@ fn wcag_contrast_ratios_hold_in_light_and_dark_themes() {
     let lum = |c: egui::Color32| {
         let ch = |v: u8| {
             let s = f64::from(v) / 255.0;
-            if s <= 0.04045 {
-                s / 12.92
-            } else {
-                ((s + 0.055) / 1.055).powf(2.4)
-            }
+            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
         };
         0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
     };
@@ -1966,8 +2239,10 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     assert!(!app(&mut h).form().unwrap().read_only, "mass after enable is editable");
     assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).count(), 1);
     assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &cancel).count(), 1);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    settle(&mut h);
 
-    // Editable Kind::W window (tolerances): Apply commits in one undo step; Cancel & Esc discard drafts.
+    // Apply commits in one undo step. Cancel discards directly and Escape asks first.
     run(&mut h, "tolerances");
     assert!(!app(&mut h).form().unwrap().read_only, "tolerances is editable");
     let steps_before = app(&mut h).doc().history.steps().len();
@@ -2004,11 +2279,16 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     settle(&mut h);
     h.key_press(egui::Key::Escape);
     settle(&mut h);
-    assert!(app(&mut h).panel().is_none(), "Esc dismisses window");
-    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Esc adds no history step");
+    assert_eq!(app(&mut h).pending_cmd, Some("dismiss"), "Esc asks before discarding the typed edit");
+    app(&mut h).answer_pending(None);
+    assert_eq!(app(&mut h).panel().unwrap().draft[idx], "9", "Stay keeps the typed edit");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    app(&mut h).answer_pending(Some(false));
+    assert!(app(&mut h).panel().is_none(), "Discard dismisses the window");
+    assert_eq!(app(&mut h).doc().history.steps().len(), steps_before + 1, "Discard adds no history step");
 
-    // Collaudo telaio (inspection): two Applies in one open session fold into ONE undo step;
-    // one Undo returns straight to the pre-session empty reading.
+    // Collaudo telaio gives each changed measurement confirmation its own revision.
     run(&mut h, "inspection");
     assert!(!app(&mut h).form().unwrap().read_only, "inspection is editable");
     assert!(app(&mut h).doc().document["frame"].get("inspection").is_none());
@@ -2020,21 +2300,20 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
     settle(&mut h);
     assert_eq!(app(&mut h).doc().history.steps().len(), insp_steps_before + 1, "first Apply pushes one step");
+    let first_inspection = app(&mut h).doc().document.clone();
     let head_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "m:head_angle").expect("m:head_angle");
     app(&mut h).panel_mut().unwrap().draft[head_idx] = "73".into();
     settle(&mut h);
     h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
     settle(&mut h);
-    assert_eq!(
-        app(&mut h).doc().history.steps().len(),
-        insp_steps_before + 1,
-        "second Apply in same Collaudo session folds into one undo step"
-    );
+    assert_eq!(app(&mut h).doc().history.steps().len(), insp_steps_before + 2, "second Apply has its own undo step");
+    app(&mut h).go_to(insp_cur_before + 1);
+    assert_eq!(app(&mut h).doc().document, first_inspection);
     app(&mut h).go_to(insp_cur_before);
     settle(&mut h);
-    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "one Undo returns to pre-session empty Collaudo reading");
+    assert!(app(&mut h).doc().document["frame"].get("inspection").is_none(), "two Undos restore the empty Collaudo reading");
 
-    // Le mie parti keeps its own Close footer even when a draft input (e.g., mine.trim) is pending.
+    // A changed My Parts draft has an enabled Apply and asks before closing.
     run(&mut h, "from_catalog");
     app(&mut h).form_select("view", "mine".into());
     settle(&mut h);
@@ -2056,16 +2335,19 @@ fn read_only_floating_reports_and_form_states_show_expected_footers() {
     let panel = open_panel(&mut h);
     assert_eq!(
         h.query_all_by_role_and_label(egui::accesskit::Role::Button, &apply).filter(|n| panel.expand(2.0).contains_rect(n.rect())).count(),
-        0,
-        "dirty My parts never swaps Close for generic Apply"
+        1,
+        "dirty My Parts offers one Apply"
     );
     assert_eq!(
         h.query_all_by_role_and_label(egui::accesskit::Role::Button, &footer_close)
             .filter(|n| panel.expand(2.0).contains_rect(n.rect()))
             .count(),
-        1,
-        "dirty My parts keeps single footer Chiudi"
+        0,
+        "dirty My Parts does not show a Close-only footer"
     );
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert_eq!(app(&mut h).pending_cmd, Some("dismiss"));
 }
 
 #[test]

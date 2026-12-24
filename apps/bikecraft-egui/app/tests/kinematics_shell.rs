@@ -12,9 +12,9 @@ use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use egui::{Key, Modifiers, Vec2};
-use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use serde_json::{json, Value};
+use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::{Value, json};
 
 type State = Option<BikeCraftApp>;
 
@@ -154,8 +154,8 @@ fn one_apply_is_one_undo_step_and_undo_redo_reopen_the_window() {
     settle(&mut h);
     assert_eq!(steps(app(&mut h)), 1);
 
-    // An unattached preset is a valid draft: Apply attaches it, one step.
-    h.get_by_label("Apply to project").click();
+    // An unattached preset can be saved as one step without editing it first.
+    h.get_by_label("Save").click();
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(steps(a), 2);
@@ -178,7 +178,7 @@ fn one_apply_is_one_undo_step_and_undo_redo_reopen_the_window() {
     assert_eq!(a.doc().document["suspension_kinematics"]["end_angle_deg"], -22.0);
     let second = a.doc().document.clone();
     // Nothing left to apply: a second click adds no step.
-    h.get_by_label("Apply to project").click();
+    h.get_by_label("Save").click();
     settle(&mut h);
     assert_eq!(steps(app(&mut h)), 3);
 
@@ -215,7 +215,7 @@ fn apply_keeps_the_selected_travel_sample() {
     settle(&mut h);
     let scrubbed = sample(app(&mut h));
     assert!(scrubbed > 0);
-    h.get_by_label("Apply to project").click();
+    h.get_by_label("Save").click();
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(steps(a), 2);
@@ -231,7 +231,7 @@ fn a_saved_study_can_be_detached_with_undo() {
     app(&mut h).open_command(KINEMATICS);
     settle(&mut h);
     assert!(h.query_by_label("Detach from project").is_none(), "nothing to detach yet");
-    h.get_by_label("Apply to project").click();
+    h.get_by_label("Save").click();
     settle(&mut h);
     // An unrelated edit (Reach), then the window again.
     app(&mut h).close_panel();
@@ -265,7 +265,7 @@ fn a_saved_study_can_be_detached_with_undo() {
 }
 
 #[test]
-fn unapplied_edits_ask_before_the_window_closes() {
+fn cancel_discards_and_escape_asks_before_the_window_closes() {
     let mut h = harness(english(), false);
     app(&mut h).open_command(KINEMATICS);
     settle(&mut h);
@@ -274,13 +274,13 @@ fn unapplied_edits_ask_before_the_window_closes() {
     let revision = app(&mut h).doc().history.revision().to_owned();
     h.get_by_label("Cancel").click();
     settle(&mut h);
-    assert!(study_open(app(&mut h)), "Cancel asks first");
-    assert!(app(&mut h).pending_cmd.is_some());
-    // Cancel in the question keeps the draft.
-    h.get_all_by_label("Cancel").last().unwrap().click();
-    settle(&mut h);
+    assert!(!study_open(app(&mut h)), "Cancel discards directly");
     assert!(app(&mut h).pending_cmd.is_none());
-    assert!(app(&mut h).panel_pending(), "the draft is kept");
+    assert_eq!(app(&mut h).doc().history.revision(), revision);
+    app(&mut h).open_command(KINEMATICS);
+    settle(&mut h);
+    h.get_by_label("Driver sweep angle").set_value_accesskit(-21.0);
+    settle(&mut h);
     // Esc inside the card asks too; Discard closes without an edit.
     h.get_by_role_and_label(egui::Role::Button, "Move panel").focus();
     settle(&mut h);
@@ -326,7 +326,7 @@ fn a_refused_apply_keeps_the_project_bytes_and_the_draft() {
     settle(&mut h);
     let before = bytes(app(&mut h));
     let revision = app(&mut h).doc().history.revision().to_owned();
-    h.get_by_label("Apply to project").click();
+    h.get_by_label("Save").click();
     settle(&mut h);
     let a = app(&mut h);
     assert_eq!(bytes(a), before, "a refused Apply leaves the project bytes unchanged");

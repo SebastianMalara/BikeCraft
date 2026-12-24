@@ -7,7 +7,7 @@
 //! Keep `chainstay_plan` out of the names here and in their arguments' types.
 
 use bikecraft_ui_kit::theme;
-use egui::{pos2, vec2, Align2, CursorIcon, Rect, Sense, Stroke, StrokeKind, Ui};
+use egui::{Align2, CursorIcon, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::Value;
 
 use super::chainstay_plan;
@@ -84,21 +84,6 @@ pub(crate) fn end_stay(app: &mut BikeCraftApp) {
     crate::forms::tubi::plan::end_session(app);
 }
 
-pub(crate) fn stay_saved(app: &mut BikeCraftApp, doc: u64, revision: String) {
-    if app.has_doc() && app.doc().id == doc {
-        crate::forms::tubi::plan::saved(app, revision);
-    }
-}
-
-pub(crate) fn discard_stay(app: &mut BikeCraftApp) -> bool {
-    crate::forms::tubi::plan::discard(app)
-}
-
-pub(crate) fn discard_stay_and_close(app: &mut BikeCraftApp) {
-    discard_stay(app);
-    app.close_panel();
-}
-
 fn stay_wait(app: &mut BikeCraftApp) -> bool {
     deferred::status_for(app.lang());
     let message = app.lang().t("plan.loading").to_string();
@@ -110,11 +95,7 @@ fn stay_wait(app: &mut BikeCraftApp) -> bool {
 
 #[inline(never)]
 pub(crate) fn stay_action(app: &mut BikeCraftApp, key: &str) -> bool {
-    if deferred::module_here() {
-        chainstay_plan::action(app, key)
-    } else {
-        stay_wait(app)
-    }
+    if deferred::module_here() { chainstay_plan::action(app, key) } else { stay_wait(app) }
 }
 
 #[inline(never)]
@@ -122,18 +103,10 @@ pub(crate) fn apply_stay(app: &mut BikeCraftApp) -> bool {
     if !stay_pending(app) && app.panel().is_some_and(|p| p.stay_session.is_none()) {
         return true;
     }
-    if deferred::module_here() {
-        chainstay_plan::apply(app)
-    } else {
-        stay_wait(app)
-    }
+    if deferred::module_here() { chainstay_plan::apply(app) } else { stay_wait(app) }
 }
 
 #[inline(never)]
 pub(crate) fn preview_stay_numeric(app: &mut BikeCraftApp) -> bool {
-    if deferred::module_here() {
-        chainstay_plan::preview_numeric(app)
-    } else {
-        stay_wait(app)
-    }
+    if deferred::module_here() { chainstay_plan::preview_numeric(app) } else { stay_wait(app) }
 }

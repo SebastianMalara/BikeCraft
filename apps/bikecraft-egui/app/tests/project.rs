@@ -10,8 +10,8 @@ use bikecraft_egui::engine::Engine;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
-use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 
 type State = Option<BikeCraftApp>;
 
@@ -130,11 +130,12 @@ fn a_save_that_finishes_after_more_edits_leaves_them_unsaved() {
     let id = a.doc().id;
     a.tx.send(Msg::Saved {
         doc: id,
+        request: 0,
         label: "x.json".into(),
         path: None,
         revision: rev0,
-        #[cfg(not(target_family = "wasm"))]
-        checkpoint: None,
+        pending: false,
+
         #[cfg(target_family = "wasm")]
         bytes,
     })

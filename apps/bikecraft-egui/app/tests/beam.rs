@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use bikecraft_egui::app::BikeCraftApp;
-use bikecraft_egui::io::{Msg, Purpose};
+use bikecraft_egui::io::Msg;
 use bikecraft_egui::settings::Settings;
 use egui::{Id, Vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -44,7 +44,8 @@ fn fixture(name: &str) -> Value {
 
 /// The picked file the panel asked for arrives (as the dialog or the browser sends it).
 fn pick(h: &mut Harness<'static, State>, bytes: Vec<u8>) {
-    let msg = Msg::Opened { purpose: Purpose::Panel("beam_open"), label: "study.json".into(), path: None, bytes };
+    let purpose = app(h).panel_file_purpose("beam_open");
+    let msg = Msg::Opened { purpose, label: "study.json".into(), path: None, bytes };
     app(h).tx.send(msg).unwrap();
     settle(h);
 }
