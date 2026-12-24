@@ -2624,21 +2624,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
-            let mut target = input_rect.unwrap_or(row);
-            let mut align = egui::Align::Center;
-            // A short chain panel has no room for what follows the field (its empty error line):
-            // the label and the field come into view, or the field alone, never half a label.
-            if form.diagram == Some("chain") && short_screen(ui.ctx()) {
-                if let Some(field) = ui.ctx().read_response(input_id).map(|r| r.rect) {
-                    let named = Rect::from_x_y_ranges(row.x_range(), row.top()..=field.bottom());
-                    if named.height() <= ui.clip_rect().height() {
-                        target = named;
-                    } else {
-                        (target, align) = (field.translate(vec2(0.0, ui.spacing().item_spacing.y - 2.0)), egui::Align::Min);
-                    }
-                }
-            }
-            ui.scroll_to_rect(target, Some(align));
+            let target = input_rect.unwrap_or(row);
+            ui.scroll_to_rect(target, Some(egui::Align::Center));
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }

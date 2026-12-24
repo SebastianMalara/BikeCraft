@@ -250,18 +250,16 @@ pub fn follow_window(ctx: &egui::Context) {
     }
 }
 
-/// Call it last in a scroll area: the control that has just taken the focus scrolls into view, and
-/// so does the one that has it when the area changes height (a phone's keyboard opens) or the window
-/// changes. egui draws the frame again, so that it never shows as focused while hidden.
+/// Call it last in a scroll area: the control that has just taken the focus, or holds it while the
+/// window changes (a phone turns, its keyboard opens), scrolls into view, and egui draws the frame
+/// again so that it never shows as focused while hidden.
 #[inline(never)]
 pub fn reveal_focus(ui: &Ui) {
     // A tap on a control at the edge must not move it from under the finger.
     if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
         return;
     }
-    let room = ui.clip_rect().height() as u32;
-    let resized = ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or(ui.unique_id().with("room"), room), room)) != room
-        || ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
+    let resized = ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
     if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| {
         (r.gained_focus() || resized)
             && r.layer_id == ui.layer_id()
@@ -404,13 +402,11 @@ pub fn drop_down(
         });
     let popup = out.response.id.with("popup");
     let open = egui::Popup::is_id_open(ui.ctx(), popup);
-    // The window has changed (a phone turned): measure the list again, egui keeps its old width.
-    let (seen, window) = (popup.with("window"), ui.ctx().content_rect());
-    if ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or(seen, window), window)) != window && open {
-        if let Some(mut state) = egui::AreaState::load(ui.ctx(), popup) {
-            state.size = None;
-            ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
-        }
+    // In the frame the window changes (a phone turns), measure the list again: egui keeps its width.
+    let changed = ui.ctx().cumulative_frame_nr() + 3 == ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
+    if let Some(mut state) = egui::AreaState::load(ui.ctx(), popup).filter(|_| open && changed) {
+        state.size = None;
+        ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
     }
     // The list has closed: the focus goes back to its control, unless a click elsewhere took it.
     if !open {
