@@ -259,8 +259,9 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
         }
         set(&mut app, field, invalid);
         assert!(!app.apply_panel());
-        // The decal rules give no detail to translate: the neutral sentence, never the core's English.
-        let error = if cmd == "decals" { app.lang().t("refusal.fallback") } else { error };
+        // The core's placement rule gives no detail to translate: the neutral sentence, never its English.
+        // The text rule's sentence is the form's own and is not translated yet.
+        let error = if field == "decal-1:station_pct" { app.lang().t("refusal.fallback") } else { error };
         assert_eq!(app.panel().unwrap().error.as_deref(), Some(error));
         assert_eq!(bytes(&app), before);
         assert_eq!(app.doc().history.steps().len(), 1);
