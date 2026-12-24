@@ -963,6 +963,19 @@ fn size_run_asks_for_missing_custom_frame_inputs() {
 }
 
 #[test]
+fn size_run_steps_stay_in_one_row_on_a_computer() {
+    for lang in [Lang::It, Lang::En, Lang::De] {
+        let mut h = harness_in(Vec2::new(1440., 900.), lang, false);
+        app(&mut h).open_sample();
+        settle(&mut h);
+        run(&mut h, "size_run");
+        settle(&mut h);
+        let top = |name: String| h.get_by_role_and_label(egui::Role::Label, &name).rect().top();
+        assert_eq!(top("A Stack".into()), top(format!("C {}", lang.t("run.sizeRun.seat"))), "{lang:?}");
+    }
+}
+
+#[test]
 fn configure_keeps_cadence_clear_of_the_scale_at_laptop_widths() {
     for lang in [Lang::It, Lang::En] {
         for width in [900., 1280.] {

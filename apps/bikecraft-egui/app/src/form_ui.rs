@@ -28,7 +28,7 @@ const TUBE_DIAGRAM_OPEN: &str = "tube_diagram_open";
 /// The Primary dimensions diagram, at most this high.
 const DIAGRAM_HEIGHT: f32 = 150.0;
 const REAR_DIAGRAM_HEIGHT: f32 = 276.0;
-fn is_check_cmd(cmd: &str) -> bool {
+pub(crate) fn is_check_cmd(cmd: &str) -> bool {
     matches!(cmd, "mass" | "tolerances" | "steering" | "lean" | "fork_travel" | "uci" | "inspection" | "drive_compat")
 }
 
@@ -93,6 +93,8 @@ pub(crate) fn diagram_open_key(id: &str) -> &'static str {
 /// `content_height` otherwise undercounts), so a panel that is not at its height cap has room
 /// for it and its fields.
 const CAPTION_SPACE: f32 = 124.0;
+/// A body height that folds no drawing.
+const UNFOLDED: f32 = 1000.0;
 const ROW_STEP: f32 = 34.0;
 /// The reference caption and its ground/frame switch on top of Dimensioni principali.
 const REFERENCE_HEIGHT: f32 = 18.0 + size::CONTROL_HEIGHT + 8.0;
@@ -104,6 +106,8 @@ pub(crate) struct CardContent {
     pub modal: bool,
     pub drawing: bool,
     pub tall: bool,
+    /// A drawing that can stand beside the fields: the pinned one, or one among them.
+    pub beside: bool,
 }
 
 pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
@@ -111,23 +115,46 @@ pub(crate) fn panel_content(app: &BikeCraftApp) -> CardContent {
         return CardContent { modal: true, ..Default::default() };
     }
     if let Some(panel) = app.panel().filter(|p| p.cmd == "size_run") {
-        return CardContent { height: panel.measured.unwrap_or(520.0), wide: true, tall: true, ..Default::default() };
+        return CardContent { height: panel.measured.unwrap_or(520.0), wide: true, tall: true, beside: true, ..Default::default() };
     }
     if app.panel().is_some_and(|p| p.study.is_some()) {
-        return CardContent { height: 560.0, wide: true, drawing: true, tall: true, ..Default::default() };
+        return CardContent { height: 560.0, wide: true, drawing: true, tall: true, beside: true, ..Default::default() };
     }
     let measured = app.panel().and_then(|p| p.measured);
     if let Some(form) = app.form() {
         let height = measured.unwrap_or_else(|| panels::HEADER_HEIGHT + 22.0 + form_height(&form) + panels::FOOTER_HEIGHT);
         let drawing = form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
-        let tall = form.window || form.fields.iter().any(|f| matches!(f.kind, Kind::Svg { .. } | Kind::Diagram { .. } | Kind::Plot { .. }));
-        return CardContent { height, wide: form.window, drawing, tall, ..Default::default() };
+        let inline = form.fields.iter().any(|f| inline_drawing(&f.kind));
+        return CardContent {
+            height,
+            wide: form.window,
+            drawing,
+            tall: form.window || inline,
+            beside: drawing || inline,
+            ..Default::default()
+        };
     }
-    CardContent {
-        height: measured.unwrap_or_else(|| content_height(app)),
-        drawing: app.panel().is_some_and(|p| p.cmd == "primary"),
-        ..Default::default()
-    }
+    let primary = app.panel().is_some_and(|p| p.cmd == "primary");
+    CardContent { height: measured.unwrap_or_else(|| content_height(app)), drawing: primary, beside: primary, ..Default::default() }
+}
+
+/// A drawing or a plot between a form's fields.
+fn inline_drawing(kind: &Kind) -> bool {
+    matches!(kind, Kind::Svg { .. } | Kind::Diagram { .. } | Kind::Plot { .. })
+}
+
+/// On a phone on its side ([`panels::Layout::params_columns`]) the drawing stands left of the
+/// fields: take its column off `body`, for [`widgets::beside_fields`].
+fn split_columns(app: &BikeCraftApp, ui: &Ui, body: &mut Rect) -> bool {
+    const FIELDS: f32 = 284.0;
+    let column = app.probe.layout.filter(|l| l.params_columns).map(|_| {
+        let split = (body.right() - FIELDS).min(body.left() + 282.0);
+        let left = Rect::from_min_max(body.min, pos2(split - 12.0, body.bottom()));
+        body.min.x = split;
+        left
+    });
+    widgets::set_drawing_column(ui, column);
+    column.is_some()
 }
 
 /// The open panel holds a drawing that explains its numbers (rule zero): the layout lets it
@@ -298,10 +325,38 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     widgets::paint_card(ui, rect, &t);
     ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
-    panel_header(ui, &t, rect, icon, title);
+    let collapsed = mode == ParamsMode::Collapsed;
+    // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
+    // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
+    let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
+    let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
+    let apply = footer_has_pending_apply(app, form.as_ref());
+    // A saved SHIS selection can be reapplied while catalogue mode wins (D6/D11).
+    let shis_reapply = cmd_id == "headset"
+        && form.as_ref().is_some_and(|form| {
+            form.field("headset_preset").is_some_and(|field| field.value != "custom")
+                && app
+                    .panel()
+                    .is_some_and(|p| diagram::cockpit_headset_mode(app, form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
+        });
+    let apply_label = lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" });
+    // Nothing to edit (a result table, a list of checks): one Close button.
+    let closes = !app.pending_repair && !apply && (matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only));
+    let labels: &[&str] = match cmd_id {
+        _ if closes => &[lang.t("common.close")],
+        "add_tube" if !app.pending_repair && !apply => &[lang.t("done"), lang.t("cancel")],
+        _ => &[lang.t(done_label), apply_label, lang.t("cancel")],
+    };
+    // Compatibility closes from its header: on a phone its results take the empty footer.
+    let bare = mode == ParamsMode::Sheet && cmd_id == "drive_compat" && !app.pending_repair;
+    let (foot, foot_inner, recovery) = if collapsed || bare {
+        (Rect::from_min_max(rect.left_bottom(), rect.max), rect, None)
+    } else {
+        footer_rows(app, ui, rect, pads, labels)
+    };
+    header_beside(ui, &t, rect, foot_inner, icon, title);
 
     card::controls(app, ui, rect, title, false);
-    let collapsed = mode == ParamsMode::Collapsed;
     let cb = Rect::from_min_size(pos2(rect.right() - 66.0, rect.top() + 6.0), vec2(28.0, 28.0));
     if mode != ParamsMode::Sheet
         && widgets::icon_button_at(
@@ -332,33 +387,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
 
-    // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
-    // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
-    let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
-    let done_label = if app.wheel_side_pending() { "panel.applyOtherSide" } else { "done" };
-    let apply = footer_has_pending_apply(app, form.as_ref());
-    // A saved SHIS selection can be reapplied while catalogue mode wins (D6/D11).
-    let shis_reapply = cmd_id == "headset"
-        && form.as_ref().is_some_and(|form| {
-            form.field("headset_preset").is_some_and(|field| field.value != "custom")
-                && app
-                    .panel()
-                    .is_some_and(|p| diagram::cockpit_headset_mode(app, form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
-        });
-    let apply_label = lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" });
-    // On a short screen the gear table gives its Close row to the gears; the header still closes it.
-    let bare = cmd_id == "gear_table" && short_screen(ui.ctx());
-    let (foot, foot_inner, recovery) = if bare {
-        (Rect::from_min_max(rect.left_bottom(), rect.max), rect, None)
-    } else {
-        footer_rows(app, ui, rect, pads, &[lang.t(done_label), apply_label, lang.t("cancel")])
-    };
-    // A short chain panel needs the room for a refused field with its label and reason.
-    let tight = bare || cmd_id == "chain" && short_screen(ui.ctx());
     let mut body = Rect::from_min_max(
-        pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + if tight { 4.0 } else { 10.0 }),
+        pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
         pos2(rect.right() - right_pad, foot.top() - 6.0),
     );
+    let sheet = mode == ParamsMode::Sheet && !split_columns(app, ui, &mut body);
     let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
     let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
@@ -420,51 +453,27 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     } else {
         card::focus_on_open(app, &child, &child.response());
     }
-    let sideways = form.as_ref().and_then(|form| form.diagram).is_some_and(|id| on_its_side(ui.ctx(), id, body.height()));
-    let mut drawing = form.as_ref().filter(|_| !sideways).and_then(|form| {
-        pinned_schematic(app, &mut child, form);
-        form_diagram(app, &mut child, form, opened, body.height(), mode == ParamsMode::Sheet)
-    });
+    let crowded = pinned_scrolls(&child, opened);
+    let mut drawing =
+        form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
+    leave_room(&child, opened, body, sheet && !crowded);
     let pinned_height = child.cursor().top() - diagram_top;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
     let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
-    let mut close_at_end = false;
     let out = egui::ScrollArea::vertical()
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
+        .min_scrolled_height(0.0)
         .show(&mut child, |ui| {
             if is_primary {
-                primary_form(app, ui, mode == ParamsMode::Sheet, body.height());
+                primary_form(app, ui, sheet, body.height());
             } else if let Some(form) = &form {
-                if sideways && !bare {
-                    drawing = form_diagram(app, ui, form, opened, body.height(), false);
+                if crowded {
+                    drawing = pinned_drawing(app, ui, form, opened, body.height(), sheet);
                 }
-                form_panel(app, ui, form, mode == ParamsMode::Sheet, drawing);
-                // Set by a press on "show drawing", for this frame's layout only: nothing else reads it.
-                let unfolded = Id::NULL.with(("unfolded", opened));
-                if sideways && bare {
-                    let top = ui.cursor().min;
-                    drawing = form_diagram(app, ui, form, opened, body.height(), false);
-                    // Unfolded below the gears, the drawing comes into view once it is there.
-                    if drawing.is_some()
-                        && crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready
-                        && ui.data_mut(|d| d.remove_temp::<bool>(unfolded)).is_some()
-                    {
-                        ui.scroll_to_rect(Rect::from_min_max(top, ui.min_rect().max), Some(egui::Align::Max));
-                    }
-                } else {
-                    ui.data_mut(|d| d.remove_temp::<bool>(unfolded));
-                }
-                // Without the Close row, Tab still ends on a Close: after the last row.
-                if bare {
-                    let close = widgets::button(ui, lang.t("common.close"), widgets::Kind::Quiet, true);
-                    if close.gained_focus() {
-                        close.scroll_to_me(None);
-                    }
-                    close_at_end = close.clicked();
-                }
+                form_panel(app, ui, form, sheet, drawing);
                 // On a phone stay-plan sheet the pinned schematic leaves a very short
                 // scroll viewport; egui's focus scroll aligns against min_rect() rather
                 // than the clip rect, so the last control (Aggiungi piega) can stop just
@@ -474,7 +483,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                     ui.add_space(56.0);
                 }
             } else if let Some(id) = target {
-                reading_form(app, ui, id, mode == ParamsMode::Sheet);
+                reading_form(app, ui, id, sheet);
             } else {
                 let phase = cmd.map_or("", |c| c.phase());
                 ui.add_space(6.0);
@@ -489,11 +498,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
             }
+            widgets::reveal_focus(ui);
         });
-    if close_at_end {
-        app.dismiss_panel();
-        return;
-    }
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
@@ -507,11 +513,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         had_focus,
     );
     card::resize_handles(app, ui, rect, false);
-    let mut f = footer_row(ui, foot_inner, app.pending_repair);
-    // Nothing to edit (a result table, a list of checks): one Close button.
-    if !app.pending_repair && !apply && (matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only)) {
+    let mut f = footer_row(ui, foot_inner, foot.height() > panels::FOOTER_HEIGHT);
+    if closes {
         // Compatibility keeps its inline header Close, including while collapsed.
-        if cmd_id != "drive_compat" && !bare && widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
+        if cmd_id != "drive_compat" && widgets::button(&mut f, lang.t("common.close"), widgets::Kind::Quiet, true).clicked() {
             app.dismiss_panel();
         }
         return;
@@ -526,8 +531,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
         let width = footer_label_width(&f, cancel, t.text) + footer_label_width(&f, done, t.text) + FOOTER_GAP;
         let mut rect = f.max_rect();
-        rect.min.x = rect.right() - width;
-        let mut buttons = f.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        rect.min.x = rect.left().max(rect.right() - width - 1.0);
+        let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+        let mut buttons = f.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
         let cancel = widgets::button(&mut buttons, cancel, widgets::Kind::Quiet, true);
         let done = widgets::button(&mut buttons, done, widgets::Kind::Primary, !tube_locked && !tube_loading);
         if tube_locked {
@@ -591,7 +597,20 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
-        panel_header(ui, &t, rect, icon, title);
+        let pads @ (left_pad, right_pad) = card::side_pads(layout, rect, modal);
+        let apply = footer_has_pending_apply(app, form);
+        let named =
+            form.and_then(|form| form.field(WINDOW_APPLY)).filter(|field| !apply && field.enabled && field.label != lang.t("apply"));
+        let apply_label = app
+            .panel()
+            .and_then(|p| p.sizes.as_ref())
+            .map_or_else(|| named.map_or(lang.t("apply"), |field| field.label.as_str()), |sizes| sizes.create_label.as_str());
+        let (foot, foot_inner, recovery) = if form.is_some_and(|f| f.read_only) && !apply {
+            footer_rows(app, ui, rect, pads, &[lang.t("common.close")])
+        } else {
+            footer_rows(app, ui, rect, pads, &[apply_label, lang.t("cancel")])
+        };
+        header_beside(ui, &t, rect, foot_inner, icon, title);
         if crate::forms::officina::pack_progress(app).is_some()
             || (form.is_some_and(|f| f.field("pack").is_some()) && crate::export_job::busy())
         {
@@ -632,19 +651,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 return;
             }
         }
-        let pads @ (left_pad, right_pad) = card::side_pads(layout, rect, modal);
-        let apply = footer_has_pending_apply(app, form);
-        let named =
-            form.and_then(|form| form.field(WINDOW_APPLY)).filter(|field| !apply && field.enabled && field.label != lang.t("apply"));
-        let apply_label = app
-            .panel()
-            .and_then(|p| p.sizes.as_ref())
-            .map_or_else(|| named.map_or(lang.t("apply"), |field| field.label.as_str()), |sizes| sizes.create_label.as_str());
-        let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &[apply_label, lang.t("cancel")]);
         let mut body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
         );
+        let columns = split_columns(app, ui, &mut body);
         let error = app.panel().and_then(|p| p.error.as_deref());
         let status_text = error.map(|text| (text, t.error)).or_else(|| app.pending_repair.then(|| (lang.t("pending_title"), t.text_dim)));
         if let Some((error, ink)) = status_text {
@@ -678,7 +689,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         } else {
             None
         };
-        let draw = |app: &mut BikeCraftApp, child: &mut Ui| {
+        let intro = |app: &BikeCraftApp, ui: &mut Ui| {
             if app.panel().is_some_and(|p| p.cmd == "power_unit") {
                 let fallback = if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Failed
                 {
@@ -686,24 +697,37 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 } else {
                     "diagram.loading"
                 };
-                child.label(
+                ui.label(
                     egui::RichText::new(crate::forms::studi::study_text(lang, "diagram.pu.intro", fallback))
                         .size(size::FONT_SMALL)
                         .color(t.text),
                 );
             }
-            pinned_schematic(app, child, form);
-            let sheet = layout.is_some_and(|l| l.forced_sheet);
-            let scroll_diagram =
-                parts && sheet && (form.diagram == Some("parts_alignment") || form.fields.iter().any(|f| f.key.starts_with("part:")));
-            let drawing = if scroll_diagram { None } else { form_diagram(app, child, form, opened, body.height(), sheet) };
+        };
+        let draw = |app: &mut BikeCraftApp, child: &mut Ui| {
+            let sheet = forced_sheet && !columns;
+            let scroll_diagram = pinned_scrolls(child, opened)
+                || parts && sheet && (form.diagram == Some("parts_alignment") || form.fields.iter().any(|f| f.key.starts_with("part:")));
+            let drawing = if scroll_diagram {
+                None
+            } else {
+                intro(app, child);
+                pinned_drawing(app, child, form, opened, body.height(), sheet)
+            };
+            leave_room(child, opened, body, sheet && !scroll_diagram);
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
             let out = scroll.show(child, |ui| {
-                let drawing = if scroll_diagram { form_diagram(app, ui, form, opened, body.height(), sheet) } else { drawing };
-                form_panel(app, ui, form, rect.width() >= 460.0, drawing);
+                let drawing = if scroll_diagram {
+                    intro(app, ui);
+                    pinned_drawing(app, ui, form, opened, body.height(), sheet)
+                } else {
+                    drawing
+                };
+                form_panel(app, ui, form, !columns && rect.width() >= 460.0, drawing);
+                widgets::reveal_focus(ui);
                 drawing.and_then(|d| d.clicked)
             });
             if let Some(index) = out.inner {
@@ -732,7 +756,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         if !modal {
             card::resize_handles(app, ui, rect, true);
         }
-        let mut footer = footer_row(ui, foot_inner, app.pending_repair);
+        let mut footer = footer_row(ui, foot_inner, foot.height() > panels::FOOTER_HEIGHT);
         // A window that acts through its own buttons closes; it has nothing to apply.
         if crate::forms::componenti::deferred::parked(app) {
             stop_button(app, &mut footer);
@@ -742,9 +766,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             }
         } else {
             let enabled = apply || named.is_some();
-            if widgets::button(&mut footer, named.map_or(lang.t("apply"), |field| field.label.as_str()), widgets::Kind::Primary, enabled)
-                .clicked()
-            {
+            let label = named.map_or(lang.t("apply"), |field| field.label.as_str());
+            if widgets::fitted_button(&mut footer, label, widgets::Kind::Primary, enabled).clicked() {
                 apply_form_panel(app, Some(form));
             }
             if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -786,27 +809,27 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
-        panel_header(ui, &t, rect, icon, title);
-        card::controls(app, ui, rect, title, true);
-        let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
-        let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
         let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, false);
         let attached = study.window.attached();
         let labels = [lang.t(study.window.apply_label()), lang.t(if attached { "kinematics.detach" } else { "cancel" }), lang.t("cancel")];
         let count = if attached { 3 } else { 2 };
         let (foot, foot_inner, recovery) = footer_rows(app, ui, rect, pads, &labels[..count]);
-        let body = Rect::from_min_max(
+        header_beside(ui, &t, rect, foot_inner, icon, title);
+        card::controls(app, ui, rect, title, true);
+        let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
+        let close = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover).clicked();
+        let mut body = Rect::from_min_max(
             pos2(rect.left() + left_pad, rect.top() + panels::HEADER_HEIGHT + 10.0),
             pos2(rect.right() - right_pad, foot.top() - 6.0),
         );
+        split_columns(app, ui, &mut body);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
         body_scroll_style(&mut child);
-        egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]).show(&mut child, |ui| {
-            study.window.body(ui, lang, &tr, tyre);
-        });
+        let scroll = egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]);
+        widgets::scroll_body(&mut child, scroll, &mut |ui| study.window.body(ui, lang, &tr, tyre));
         card::resize_handles(app, ui, rect, true);
-        let mut footer = footer_row(ui, foot_inner, app.pending_repair);
+        let mut footer = footer_row(ui, foot_inner, foot.height() > panels::FOOTER_HEIGHT);
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
         pending_stay(app, &mut footer, recovery);
@@ -855,6 +878,18 @@ fn stop_button(app: &mut BikeCraftApp, ui: &mut Ui) {
 
 const FOOTER_GAP: f32 = 6.0;
 
+/// A panel's header, with its title clear of the footer's buttons when `row` puts them up there.
+pub(crate) fn header_beside(ui: &Ui, t: &Tokens, rect: Rect, row: Rect, icon: &str, title: &str) {
+    let line = rect.top() + panels::HEADER_HEIGHT;
+    let mut head = rect;
+    if row.bottom() < line {
+        // `panel_header` keeps the width of the buttons it knows clear of the title.
+        head.max.x = row.left() + if ui.layer_id().order == egui::Order::Middle { 94.0 } else { 58.0 };
+        ui.painter().hline(rect.x_range().shrink(1.0), line, Stroke::new(1.0, t.border));
+    }
+    panel_header(ui, t, head, icon, title);
+}
+
 #[inline(never)]
 fn footer_label_width(ui: &Ui, label: &str, ink: egui::Color32) -> f32 {
     (ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), ink).size().x + 24.0).max(64.0)
@@ -868,28 +903,46 @@ pub(crate) fn footer_rows(
     (left, right): (f32, f32),
     labels: &[&str],
 ) -> (Rect, Rect, Option<Rect>) {
+    if short_screen(ui.ctx()) {
+        // Height is what a phone on its side lacks: the buttons go beside the title when they fit.
+        let stay = app.pending_repair.then(|| app.lang().t("panel.stay"));
+        let used: f32 = labels.iter().copied().chain(stay).map(|l| footer_label_width(ui, l, app.tokens.text) + FOOTER_GAP).sum();
+        // Zoomed in there is no height to give back: a long title is cut instead.
+        let title = app.panel().filter(|_| rect.height() > 240.0).map_or(0.0, |p| {
+            let title = app.lang().t(&format!("cmd.{}", p.cmd)).to_owned();
+            ui.painter().layout_no_wrap(title, theme::font_semibold(size::FONT_HEADING), app.tokens.text).size().x
+        });
+        if used + (title + 90.0).max(160.0) <= rect.width() {
+            let right = rect.right() - 36.0 - FOOTER_GAP;
+            let row = Rect::from_min_max(pos2(right - used, rect.top() + 6.0), pos2(right, rect.top() + panels::HEADER_HEIGHT - 6.0));
+            return (Rect::from_min_max(rect.left_bottom(), rect.max), row, None);
+        }
+    }
     let mut foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
     let mut row = Rect::from_min_max(foot.min + vec2(left, 10.0), foot.max - vec2(right, 10.0));
-    let recovery = if app.pending_repair {
-        let lang = app.lang();
-        let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
-        let mut used = 0.0;
-        for label in labels {
-            let width = footer_label_width(ui, label, app.tokens.text);
-            if used > 0.0 && used + width > row.width() {
-                foot.min.y -= extra;
-                row = row.translate(vec2(0.0, -extra));
-                used = 0.0;
-            }
-            used += width + FOOTER_GAP;
-        }
-        (used + footer_label_width(ui, lang.t("panel.stay"), app.tokens.text) > row.width()).then(|| {
+    // Buttons that do not fit side by side take more rows ([`footer_row`] wraps them).
+    let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
+    let mut used = 0.0;
+    for label in labels {
+        let width = footer_label_width(ui, label, app.tokens.text);
+        if used > 0.0 && used + width > row.width() {
             foot.min.y -= extra;
-            row.translate(vec2(0.0, -extra))
-        })
-    } else {
-        None
-    };
+            row = row.translate(vec2(0.0, -extra));
+            used = 0.0;
+        }
+        if width > row.width() {
+            // A single long label wraps inside its button.
+            let taller = widgets::button_size(ui, label, Some(row.width())).y - size::CONTROL_HEIGHT;
+            foot.min.y -= taller;
+            row.min.y -= taller;
+        }
+        used += width + FOOTER_GAP;
+    }
+    let stay = app.pending_repair && used + footer_label_width(ui, app.lang().t("panel.stay"), app.tokens.text) > row.width();
+    let recovery = stay.then(|| {
+        foot.min.y -= extra;
+        row.translate(vec2(0.0, -extra))
+    });
     ui.painter().hline(foot.left() + 1.0..=foot.right() - 1.0, foot.top(), Stroke::new(1.0, app.tokens.border));
     (foot, row, recovery)
 }
@@ -983,7 +1036,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             hovered: false,
         })
         .collect();
-    let room = left - rows - 6.0;
+    let room = if widgets::drawing_column(ui).is_some() { UNFOLDED } else { left - rows - 6.0 };
     let open_key = "diagram_open";
     let spec = Spec {
         id: "primary",
@@ -1000,7 +1053,9 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         state: "",
     };
     let drawn = ui.cursor().top();
-    let shown = diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots);
+    let mut shown = None;
+    widgets::beside_fields(ui, &mut |ui| shown = Some(diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots)));
+    let Some(shown) = shown else { return };
     if let Some(open) = shown.toggled {
         app.settings.flags.insert(open_key.to_owned(), open);
     }
@@ -1143,6 +1198,43 @@ fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Fo
         focus_next_frame(app, ui, i);
     }
     ui.add_space(4.0);
+}
+
+/// What stays in view while a form's fields scroll: its schematic and its diagram.
+fn pinned_drawing(
+    app: &mut BikeCraftApp,
+    ui: &mut Ui,
+    form: &crate::forms::Form,
+    opened: u64,
+    body_h: f32,
+    sheet: bool,
+) -> Option<FormDiagram> {
+    let mut drawing = None;
+    widgets::beside_fields(ui, &mut |ui| {
+        pinned_schematic(app, ui, form);
+        drawing = form_diagram(app, ui, form, opened, body_h, sheet);
+    });
+    drawing
+}
+
+fn crowded_id(ui: &Ui, opened: u64) -> Id {
+    Id::NULL.with(("crowded", opened, ui.ctx().content_rect().height() as u32))
+}
+
+/// Whether what stays above the fields of this panel scrolls with them, see [`leave_room`].
+fn pinned_scrolls(ui: &Ui, opened: u64) -> bool {
+    let crowded = crowded_id(ui, opened);
+    ui.data(|d| d.get_temp::<bool>(crowded)).is_some()
+}
+
+/// On a small sheet the drawing and what else stays above the fields scrolls with them, when it
+/// leaves them less room than one takes. While one fits, field and drawing stay in view together.
+fn leave_room(ui: &Ui, opened: u64, body: Rect, sheet: bool) {
+    if sheet && body.bottom() - ui.cursor().top() < 40.0 {
+        let crowded = crowded_id(ui, opened);
+        ui.data_mut(|d| d.insert_temp(crowded, true));
+        ui.ctx().request_discard("The fields need the room");
+    }
 }
 
 fn letters_shown(form: &crate::forms::Form) -> bool {
@@ -1291,15 +1383,10 @@ fn fills_view(control: Rect, view: Rect) -> bool {
     control.top() <= view.top() && control.bottom() >= view.bottom()
 }
 
-/// A phone on its side leaves the drive panels too little height to pin the drawing: it folds
-/// to one strip, with no row of letters, and scrolls with the fields.
-fn on_its_side(ctx: &egui::Context, id: &str, body_h: f32) -> bool {
-    id == "chain" && body_h < 160.0 || id == "guide_gears" && short_screen(ctx)
-}
-
-/// A phone on its side: the gear table puts its gears before the numbers and the drawing.
+/// A phone on its side: an open panel takes the toolbar's height, its drawing goes beside its
+/// fields, and the gear table puts its gears before the numbers.
 pub(crate) fn short_screen(ctx: &egui::Context) -> bool {
-    ctx.content_rect().height() < 480.0
+    ctx.content_rect().height() < panels::SHORT_WINDOW
 }
 
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
@@ -1312,6 +1399,9 @@ fn form_diagram(
     body_h: f32,
     chips: bool,
 ) -> Option<FormDiagram> {
+    // In its own column the drawing never folds; it scrolls there when it is the taller.
+    let column = widgets::drawing_column(ui).map(|c| c.height());
+    let body_h = if column.is_some() { UNFOLDED } else { body_h };
     let (mut id, mut start) = match form.diagram {
         Some("frame_feature" | "frame_joints" | "frame_sleeves") => {
             let (start, id) = diagram::frame_group(app, ui, form, opened)?;
@@ -1344,11 +1434,9 @@ fn form_diagram(
         || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals" | "derailleur_front" | "derailleur_rear");
     let part_rows = form.fields.get(start).is_some_and(|f| f.key.starts_with("part:"));
     let open_key = if part_rows || id == "parts_alignment" { "diagram_open_parts" } else { diagram_open_key(id) };
-    let strip = chips || on_its_side(ui.ctx(), id, body_h);
-    if (drivetrain || guide) && strip && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
+    if (drivetrain || guide) && chips && !app.settings.flags.get(open_key).copied().unwrap_or_default() {
         if diagram::toggle(ui, app.lang().t("diagram.show"), false).clicked() {
             app.settings.flags.insert(open_key.into(), true);
-            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("unfolded", opened)), true));
             ui.ctx().request_repaint();
         }
         return None;
@@ -1761,6 +1849,7 @@ fn form_diagram(
         (true, false) | (false, true) => max_height,
         (false, false) => (body_h - 138.0).clamp(72.0, max_height),
     };
+    let height = column.map_or(height, |c| height.min(c.max(desktop_floor)));
     let at = ui.cursor().top();
     let phone_floor = match id {
         _ if guide => 130.0,
@@ -1993,6 +2082,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     let mut skip_to = 0;
     let mut visible_study_row = None;
+    // Without a pinned drawing, the first one among the fields takes the column beside them.
+    let aside = form.diagram.is_none() && !form.schematic && !pinned && widgets::drawing_column(ui).is_some();
+    let aside = aside.then(|| form.fields.iter().position(|f| inline_drawing(&f.kind))).flatten();
     for (i, f) in form.fields.iter().enumerate() {
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
@@ -2041,430 +2133,441 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         });
         let mut input_id = id;
         let mut input_rect = None;
-        ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {
-            Kind::Info if slider && f.key != "slide.controls" => {
-                widgets::dimension_value_row(ui, result_letter.map(|letter| (id, letter)), &f.label, &f.value, label_w);
-            }
-            _ if result_letter.is_some() => {
-                let value = match &f.kind {
-                    Kind::Check if frame => lang.t(if f.value == "true" { "p4.on" } else { "p4.off" }).to_owned(),
-                    Kind::Choice(options) => {
-                        options.iter().find(|(v, _)| v == &f.value).map(|(_, l)| l.clone()).unwrap_or_else(|| f.value.clone())
-                    }
-                    _ => f.unit().map_or_else(|| f.value.clone(), |unit| format!("{} {}", f.value, crate::forms::unit_text(units, unit))),
-                };
-                widgets::lettered_value_row(ui, id, result_letter.unwrap(), &f.label, &value, label_w);
-            }
-            Kind::Hidden => (),
-            Kind::Heading => {
-                let label = crate::forms::diagram::stay_heading(app, &f.label).unwrap_or_else(|| f.label.clone());
-                widgets::section_icon(ui, f.icon, &label);
-            }
-            // A read-only row: the label takes all the room its value leaves.
-            Kind::Info if f.key == "slide.controls" => {
-                if let Some(position) = crate::forms::componenti::deferred::slide_control(ui, lang, &f.value) {
-                    events.push(FormEvent::Action(format!("slide.move.{position}")));
+        let mut row = |ui: &mut Ui| {
+            ui.add_enabled_ui(f.enabled || result_letter.is_some(), |ui| match &f.kind {
+                Kind::Info if slider && f.key != "slide.controls" => {
+                    widgets::dimension_value_row(ui, result_letter.map(|letter| (id, letter)), &f.label, &f.value, label_w);
                 }
-            }
-            Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error") => {
-                let ink = if f.key == "study.error" { t.error } else { t.success };
-                if !f.label.is_empty() {
-                    ui.label(egui::RichText::new(&f.label).size(size::FONT_SMALL).color(ink));
-                }
-            }
-            Kind::Info => {
-                if f.key == "session_pending" {
-                    let col = if t.dark {
-                        egui::Color32::from_rgb(
-                            ((u16::from(t.accent.r()) + u16::from(t.text.r())) / 2) as u8,
-                            ((u16::from(t.accent.g()) + u16::from(t.text.g())) / 2) as u8,
-                            ((u16::from(t.accent.b()) + u16::from(t.text.b())) / 2) as u8,
-                        )
-                    } else {
-                        t.accent
+                _ if result_letter.is_some() => {
+                    let value = match &f.kind {
+                        Kind::Check if frame => lang.t(if f.value == "true" { "p4.on" } else { "p4.off" }).to_owned(),
+                        Kind::Choice(options) => {
+                            options.iter().find(|(v, _)| v == &f.value).map(|(_, l)| l.clone()).unwrap_or_else(|| f.value.clone())
+                        }
+                        _ => {
+                            f.unit().map_or_else(|| f.value.clone(), |unit| format!("{} {}", f.value, crate::forms::unit_text(units, unit)))
+                        }
                     };
-                    ui.label(egui::RichText::new(&f.value).size(size::FONT_SMALL).color(col));
-                } else {
-                    widgets::value_row(ui, &f.label, &f.value, label_w);
+                    widgets::lettered_value_row(ui, id, result_letter.unwrap(), &f.label, &value, label_w);
                 }
-            }
-            Kind::Number { unit, .. } => {
-                let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
-                let row = widgets::Row {
-                    letter: letter.as_deref(),
-                    label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
-                    unit: crate::forms::unit_text(units, *unit),
-                    label_width: label_w,
-                    invalid,
-                };
-                let out = widgets::number_row(ui, id, row, text);
-                if gears && out.response.changed() {
-                    // A cadence refused while it is typed comes into view with its reason.
-                    focus_next_frame(app, ui, i);
+                Kind::Hidden => (),
+                Kind::Heading => {
+                    let label = crate::forms::diagram::stay_heading(app, &f.label).unwrap_or_else(|| f.label.clone());
+                    widgets::section_icon(ui, f.icon, &label);
                 }
-                if form.diagram == Some("tube_profile") {
-                    if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
-                        let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
-                        let a11y_label = format!("{bend_label} · {}", f.label);
-                        ui.ctx().accesskit_node_builder(out.response.id, |n| {
-                            n.clear_labelled_by();
-                            n.set_label(a11y_label);
-                        });
-                    }
-                } else if slider {
-                    out.response.clone().accessible_name(&f.label);
-                }
-                if invalid && f.error.is_none() {
-                    ui.ctx().accesskit_node_builder(out.response.id, |n| {
-                        n.set_description(lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]));
-                    });
-                }
-                if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
-                        events.push(FormEvent::Preview);
-                    } else {
-                        events.push(FormEvent::Apply);
+                // A read-only row: the label takes all the room its value leaves.
+                Kind::Info if f.key == "slide.controls" => {
+                    if let Some(position) = crate::forms::componenti::deferred::slide_control(ui, lang, &f.value) {
+                        events.push(FormEvent::Action(format!("slide.move.{position}")));
                     }
                 }
-                ui.add_space(ROW_STEP - size::ROW_HEIGHT);
-            }
-            Kind::Switch(options) => {
-                let mut selected = text.as_str();
-                let mut draw = |ui: &mut Ui| {
-                    let label_id = (!f.label.is_empty()).then(|| ui.label(&f.label).id);
-                    ui.scope(|ui| {
-                        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
-                            n.set_role(egui::Role::RadioGroup);
-                            if let Some(lid) = label_id {
-                                n.push_labelled_by(lid.accesskit_id());
-                            } else if f.key == "view" {
-                                n.set_label(lang.t("cables.routing.title"));
-                            }
-                        });
-                        let mut changed = widgets::segmented(ui, id, &mut selected, options);
-                        changed |= switch_keys(ui, id, &mut selected, options);
-                        changed
-                    })
-                    .inner
-                };
-                let changed = if compact_stay_switch { ui.horizontal_wrapped(draw).inner } else { draw(ui) };
-                if changed {
-                    let event = if f.behaviour == Behaviour::Instant { FormEvent::Instant } else { FormEvent::Select };
-                    events.push(event(f.key.clone(), selected.to_owned()));
-                }
-                if !compact_stay_switch {
-                    ui.add_space(4.0);
-                }
-            }
-            Kind::Chips(options) => {
-                ui.horizontal_wrapped(|ui| {
-                    if form.diagram.is_some_and(|id| id.starts_with("slider_")) {
-                        ui.spacing_mut().interact_size.y = 32.;
+                Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error") => {
+                    let ink = if f.key == "study.error" { t.error } else { t.success };
+                    if !f.label.is_empty() {
+                        ui.label(egui::RichText::new(&f.label).size(size::FONT_SMALL).color(ink));
                     }
-                    ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
-                        n.set_role(egui::Role::Group);
-                        n.set_label(f.label.as_str());
-                    });
-                    for (value, label) in options {
-                        let active = if f.behaviour == Behaviour::Selector { &f.value } else { &*text };
-                        let chip = if f.behaviour == Behaviour::Instant {
-                            ui.button(label.as_str())
+                }
+                Kind::Info => {
+                    if f.key == "session_pending" {
+                        let col = if t.dark {
+                            egui::Color32::from_rgb(
+                                ((u16::from(t.accent.r()) + u16::from(t.text.r())) / 2) as u8,
+                                ((u16::from(t.accent.g()) + u16::from(t.text.g())) / 2) as u8,
+                                ((u16::from(t.accent.b()) + u16::from(t.text.b())) / 2) as u8,
+                            )
                         } else {
-                            ui.selectable_label(active == value, label)
+                            t.accent
                         };
-                        ui.ctx().accesskit_node_builder(chip.id, |n| n.set_role(egui::Role::Button));
-                        if chip.clicked() && active != value {
-                            if f.behaviour == Behaviour::Selector {
-                                events.push(FormEvent::Select(f.key.clone(), value.clone()));
-                            } else if f.behaviour == Behaviour::Instant {
-                                events.push(FormEvent::Instant(f.key.clone(), value.clone()));
-                            } else {
-                                *text = value.clone();
-                            }
-                        }
-                    }
-                });
-            }
-            Kind::Choice(options) => {
-                let mut chosen = text.clone();
-                // Beside its label on a phone, the drive mode would break inside a word.
-                let stacked_model = form.diagram == Some("chain")
-                    || wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
-                let mut show_combo = |ui: &mut Ui, label: Id| {
-                    // The chosen text wraps in the box; the list is as wide as its longest option.
-                    let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
-                    let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
-                    let combo = if form.diagram == Some("add_tube") && matches!(f.key.as_str(), "start" | "end") {
-                        combo.height(288.0)
+                        ui.label(egui::RichText::new(&f.value).size(size::FONT_SMALL).color(col));
                     } else {
-                        combo
+                        widgets::value_row(ui, &f.label, &f.value, label_w);
+                    }
+                }
+                Kind::Number { unit, .. } => {
+                    let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                    let row = widgets::Row {
+                        letter: letter.as_deref(),
+                        label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
+                        unit: crate::forms::unit_text(units, *unit),
+                        label_width: label_w,
+                        invalid,
                     };
-                    let result = combo.show_ui(ui, |ui| {
-                        // Keep both insert interfaces and the reference-only warning visible on phones.
-                        if f.key == "slide.pair" {
-                            ui.set_width((ui.ctx().content_rect().width() - 40.).clamp(128., 560.));
-                            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                        } else if options.len() > LONG_CHOICE {
-                            widgets::fit_list(ui, 480.0);
-                        }
-                        // A long list (catalogue models) gets a filter box on top.
-                        let mut filter = String::new();
-                        if options.len() > LONG_CHOICE || f.key == "slide.pair" {
-                            let key = id.with("filter");
-                            filter = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
-                            let edit = ui
-                                .add(
-                                    egui::TextEdit::singleline(&mut filter)
-                                        .hint_text(lang.t("driveConfig.filter"))
-                                        .desired_width(f32::INFINITY),
-                                )
-                                .accessible_name(lang.t("driveConfig.filter"));
-                            if !edit.has_focus() && filter.is_empty() {
-                                edit.request_focus();
-                            }
-                            ui.data_mut(|d| d.insert_temp(key, filter.clone()));
-                        }
-                        let filter = filter.to_lowercase();
-                        let panel = app.panel().map(|p| p.cmd).unwrap_or("");
-                        for (v, l) in options.iter().filter(|(v, l)| {
-                            v.is_empty()
-                                || l.to_lowercase().contains(&filter)
-                                || crate::forms::tubi::catalog_code_search(panel, &f.key, v, &filter)
-                        }) {
-                            let option = if let Some(reason) = f.unavailable.get(v) {
-                                ui.add_enabled(false, egui::Label::new(format!("{l} — {reason}")).wrap())
-                                    .accessible_name(format!("{l} — {reason}"))
-                            } else {
-                                ui.selectable_value(&mut chosen, v.clone(), l)
-                            };
-                            crate::a11y::option(&option, chosen == *v);
-                        }
-                        widgets::reveal_focus(ui);
-                    });
-                    input_id = result.response.id;
-                    input_rect = Some(result.response.rect);
-                    if (form.diagram.is_some() || study)
-                        && (f.letter.is_some() || (form.diagram == Some("cable_route") && route_waypoint_prefix(&f.key).is_some()))
-                    {
-                        ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
+                    let out = widgets::number_row(ui, id, row, text);
+                    if gears && out.response.changed() {
+                        // A cadence refused while it is typed comes into view with its reason.
+                        focus_next_frame(app, ui, i);
                     }
-                    crate::a11y::choice(result, label);
-                };
-                if stacked_model {
-                    let label = ui.add(egui::Label::new(egui::RichText::new(&f.label).font(theme::font(size::FONT_LABEL)).color(t.text)));
-                    ui.add_space(2.0);
-                    show_combo(ui, label.id);
-                    ui.add_space(ROW_STEP - size::ROW_HEIGHT);
-                } else {
-                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, show_combo);
-                }
-                if chosen != *text {
-                    match f.behaviour {
-                        Behaviour::Selector => {
-                            select_focus = Some(i);
-                            events.push(FormEvent::Select(f.key.clone(), chosen));
-                        }
-                        Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), chosen)),
-                        Behaviour::Draft => {
-                            if f.key == "fore_aft_reference" && app.panel().is_some_and(|p| p.cmd == "shoes") {
-                                shoe_ref_change = Some((text.clone(), chosen.clone()));
-                            }
-                            *text = chosen;
-                        }
-                    }
-                }
-            }
-            Kind::Check => {
-                let mut on = text == "true";
-                let before = on;
-                // A lone checkbox needs little room: the label takes the rest of the row.
-                form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let cb = if frame {
-                            ui.add_sized(vec2(24.0, 24.0), egui::Checkbox::without_text(&mut on))
-                        } else {
-                            ui.checkbox(&mut on, "")
-                        }
-                        .labelled_by(label)
-                        .accessible_name(&f.label);
-                        input_id = cb.id;
-                        if frame {
-                            input_rect = Some(cb.rect);
-                        }
-                        if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
-                            if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
-                                let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
-                                let a11y_label = lang.f("tube.removeRow", &[("label", &bend_label)]);
-                                ui.ctx().accesskit_node_builder(cb.id, |n| {
-                                    n.clear_labelled_by();
-                                    n.set_label(a11y_label);
-                                });
-                            }
-                        }
-                    });
-                });
-                if on != before {
-                    let v = on.to_string();
-                    match f.behaviour {
-                        Behaviour::Draft => *text = v,
-                        Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), v)),
-                        Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), v)),
-                    }
-                }
-            }
-            Kind::Text => {
-                let mut left = false;
-                if let Some(resolved) = &colour_row {
-                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
-                        let width = (ui.available_width() - 28.0).max(24.0);
-                        left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
-                        let rect = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover()).0;
-                        let well_id = diagram::colour_well_id(&f.key);
-                        let name = if lang.has("diagram.color_sc2.choosePart") {
-                            lang.f("diagram.color_sc2.choosePart", &[("part", &f.label)])
-                        } else {
-                            format!("{} {}", lang.t("catalogPreset.choose"), f.label)
-                        };
-                        let response = widgets::icon_button_id(ui, well_id, rect, "circle-dot", &name, t.icon, t.hover);
-                        response.widget_info(|| {
-                            let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone());
-                            info.current_text_value = Some(resolved.hex.clone());
-                            info
-                        });
-                        ui.painter().rect(
-                            rect.shrink(2.0),
-                            CornerRadius::same(2),
-                            resolved.color,
-                            Stroke::new(1.0, t.control_border),
-                            StrokeKind::Inside,
-                        );
-                        if resolved.invalid {
-                            ui.painter().line_segment([rect.left_top(), rect.right_bottom()], Stroke::new(1.5, t.error));
-                        }
-                        let active =
-                            ui.data(|d| d.get_temp::<String>(diagram::colour_active_id(opened))).as_deref() == Some(f.key.as_str());
-                        if active {
-                            ui.data_mut(|d| d.insert_temp(well_id.with("rect"), rect));
-                        }
-                        if response.clicked() {
-                            response.request_focus();
-                            ui.data_mut(|d| {
-                                d.insert_temp(diagram::colour_active_id(opened), f.key.clone());
-                                d.insert_temp(well_id.with("focus"), true);
-                                d.insert_temp(well_id.with("rect"), rect);
-                                d.insert_temp(well_id.with("armed"), false);
+                    if form.diagram == Some("tube_profile") {
+                        if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
+                            let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
+                            let a11y_label = format!("{bend_label} · {}", f.label);
+                            ui.ctx().accesskit_node_builder(out.response.id, |n| {
+                                n.clear_labelled_by();
+                                n.set_label(a11y_label);
                             });
                         }
-                    });
-                } else {
-                    // Other colour fields keep their original read-only preview.
-                    let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
-                    form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
-                        let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
-                        left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
-                        if let Some(colour) = swatch {
-                            let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                            ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
-                        }
-                    });
-                }
-                // An instant text acts once the typing is done: Tab, Enter or a click away.
-                if left && f.behaviour == Behaviour::Instant && text.trim() != f.value.trim() {
-                    events.push(FormEvent::Instant(f.key.clone(), text.clone()));
-                }
-            }
-            Kind::Table { columns, rows } => {
-                // An instant table picks a row: its value is the picked row.
-                let pick = (f.behaviour == Behaviour::Instant).then(|| f.value.parse().ok());
-                let cmd_id = app.panel().map(|p| p.cmd).unwrap_or("");
-                // Belt lengths stack too, when their last column would leave the panel.
-                let check = (is_check_cmd(cmd_id) || cmd_id == "chain").then_some((cmd_id, f.key.as_str(), form));
-                if let Some(row) = form_table(ui, columns, rows, pick, check) {
-                    events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
-                }
-            }
-            Kind::Plot { x, y, series } if f.key == "steering_plot" => {
-                if !diagram::show_steering_plot(app, ui) {
-                    form_plot(ui, lang, &f.label, x, y, series);
-                }
-            }
-            Kind::Plot { x, y, series } => form_plot(ui, lang, &f.label, x, y, series),
-            Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
-                photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
-            }
-            Kind::Svg { svg, height } => {
-                let placed =
-                    form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
-                if f.key == "template" && crate::forms::componenti::deferred::module_here() {
-                    if let Some(rect) = placed {
-                        if ui.interact(rect, id.with("z"), Sense::click()).clicked() {
-                            events.push(FormEvent::Action("zoom_preview".into()));
-                        }
+                    } else if slider {
+                        out.response.clone().accessible_name(&f.label);
                     }
-                }
-            }
-            Kind::PanelDiagram(_) => (),
-            Kind::Diagram { svg, height, marks } => {
-                if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
-                    for &(letter, [x, y]) in marks {
-                        let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
-                        let target = Id::NULL.with(("form-field", &form.fields[index].key));
-                        let center = img.min + vec2(x * img.width(), y * img.height());
-                        let draggable = f.key == "sketch" && matches!(letter, 'W' | 'H');
-                        let handle_name = if draggable && lang.has("diagram.tube_profile.drag_handle") {
-                            lang.f("diagram.tube_profile.drag_handle", &[("field", &form.fields[index].label)])
+                    if invalid && f.error.is_none() {
+                        ui.ctx().accesskit_node_builder(out.response.id, |n| {
+                            n.set_description(lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]));
+                        });
+                    }
+                    if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
+                            events.push(FormEvent::Preview);
                         } else {
-                            form.fields[index].label.clone()
+                            events.push(FormEvent::Apply);
+                        }
+                    }
+                    ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+                }
+                Kind::Switch(options) => {
+                    let mut selected = text.as_str();
+                    let mut draw = |ui: &mut Ui| {
+                        let label_id = (!f.label.is_empty()).then(|| ui.label(&f.label).id);
+                        ui.scope(|ui| {
+                            ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+                                n.set_role(egui::Role::RadioGroup);
+                                if let Some(lid) = label_id {
+                                    n.push_labelled_by(lid.accesskit_id());
+                                } else if f.key == "view" {
+                                    n.set_label(lang.t("cables.routing.title"));
+                                }
+                            });
+                            let mut changed = widgets::segmented(ui, id, &mut selected, options);
+                            changed |= switch_keys(ui, id, &mut selected, options);
+                            changed
+                        })
+                        .inner
+                    };
+                    let changed = if compact_stay_switch { ui.horizontal_wrapped(draw).inner } else { draw(ui) };
+                    if changed {
+                        let event = if f.behaviour == Behaviour::Instant { FormEvent::Instant } else { FormEvent::Select };
+                        events.push(event(f.key.clone(), selected.to_owned()));
+                    }
+                    if !compact_stay_switch {
+                        ui.add_space(4.0);
+                    }
+                }
+                Kind::Chips(options) => {
+                    ui.horizontal_wrapped(|ui| {
+                        if form.diagram.is_some_and(|id| id.starts_with("slider_")) {
+                            ui.spacing_mut().interact_size.y = 32.;
+                        }
+                        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+                            n.set_role(egui::Role::Group);
+                            n.set_label(f.label.as_str());
+                        });
+                        for (value, label) in options {
+                            let active = if f.behaviour == Behaviour::Selector { &f.value } else { &*text };
+                            let chip = if f.behaviour == Behaviour::Instant {
+                                ui.button(label.as_str())
+                            } else {
+                                ui.selectable_label(active == value, label)
+                            };
+                            ui.ctx().accesskit_node_builder(chip.id, |n| n.set_role(egui::Role::Button));
+                            if chip.clicked() && active != value {
+                                if f.behaviour == Behaviour::Selector {
+                                    events.push(FormEvent::Select(f.key.clone(), value.clone()));
+                                } else if f.behaviour == Behaviour::Instant {
+                                    events.push(FormEvent::Instant(f.key.clone(), value.clone()));
+                                } else {
+                                    *text = value.clone();
+                                }
+                            }
+                        }
+                    });
+                }
+                Kind::Choice(options) => {
+                    let mut chosen = text.clone();
+                    // Beside its label on a phone, the drive mode would break inside a word.
+                    let stacked_model = form.diagram == Some("chain")
+                        || wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
+                    let mut show_combo = |ui: &mut Ui, label: Id| {
+                        // The chosen text wraps in the box; the list is as wide as its longest option.
+                        let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
+                        let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
+                        let combo = if form.diagram == Some("add_tube") && matches!(f.key.as_str(), "start" | "end") {
+                            combo.height(288.0)
+                        } else {
+                            combo
                         };
-                        let response = badge(
-                            ui,
-                            id.with(letter),
-                            img,
-                            center,
-                            (&letter.to_string(), &handle_name, true),
-                            ui.memory(|m| m.has_focus(target)),
-                            draggable,
-                        );
-                        if draggable && (response.dragged() || response.drag_stopped()) {
-                            resize = section::resize(app, ui, &response, letter, index);
+                        let result = combo.show_ui(ui, |ui| {
+                            // Keep both insert interfaces and the reference-only warning visible on phones.
+                            if f.key == "slide.pair" {
+                                ui.set_width((ui.ctx().content_rect().width() - 40.).clamp(128., 560.));
+                                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                            } else if options.len() > LONG_CHOICE {
+                                widgets::fit_list(ui, 480.0);
+                            }
+                            // A long list (catalogue models) gets a filter box on top.
+                            let mut filter = String::new();
+                            if options.len() > LONG_CHOICE || f.key == "slide.pair" {
+                                let key = id.with("filter");
+                                filter = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
+                                let edit = ui
+                                    .add(
+                                        egui::TextEdit::singleline(&mut filter)
+                                            .hint_text(lang.t("driveConfig.filter"))
+                                            .desired_width(f32::INFINITY),
+                                    )
+                                    .accessible_name(lang.t("driveConfig.filter"));
+                                if !edit.has_focus() && filter.is_empty() {
+                                    edit.request_focus();
+                                }
+                                ui.data_mut(|d| d.insert_temp(key, filter.clone()));
+                            }
+                            let filter = filter.to_lowercase();
+                            let panel = app.panel().map(|p| p.cmd).unwrap_or("");
+                            for (v, l) in options.iter().filter(|(v, l)| {
+                                v.is_empty()
+                                    || l.to_lowercase().contains(&filter)
+                                    || crate::forms::tubi::catalog_code_search(panel, &f.key, v, &filter)
+                            }) {
+                                let option = if let Some(reason) = f.unavailable.get(v) {
+                                    ui.add_enabled(false, egui::Label::new(format!("{l} — {reason}")).wrap())
+                                        .accessible_name(format!("{l} — {reason}"))
+                                } else {
+                                    ui.selectable_value(&mut chosen, v.clone(), l)
+                                };
+                                crate::a11y::option(&option, chosen == *v);
+                            }
+                            widgets::reveal_focus(ui);
+                        });
+                        input_id = result.response.id;
+                        input_rect = Some(result.response.rect);
+                        if (form.diagram.is_some() || study)
+                            && (f.letter.is_some() || (form.diagram == Some("cable_route") && route_waypoint_prefix(&f.key).is_some()))
+                        {
+                            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("diagram-choice", opened, &f.key)), input_id));
                         }
-                        if response.clicked() {
-                            focus_next_frame(app, ui, index);
+                        crate::a11y::choice(result, label);
+                    };
+                    if stacked_model {
+                        let label =
+                            ui.add(egui::Label::new(egui::RichText::new(&f.label).font(theme::font(size::FONT_LABEL)).color(t.text)));
+                        ui.add_space(2.0);
+                        show_combo(ui, label.id);
+                        ui.add_space(ROW_STEP - size::ROW_HEIGHT);
+                    } else {
+                        form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, show_combo);
+                    }
+                    if chosen != *text {
+                        match f.behaviour {
+                            Behaviour::Selector => {
+                                select_focus = Some(i);
+                                events.push(FormEvent::Select(f.key.clone(), chosen));
+                            }
+                            Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), chosen)),
+                            Behaviour::Draft => {
+                                if f.key == "fore_aft_reference" && app.panel().is_some_and(|p| p.cmd == "shoes") {
+                                    shoe_ref_change = Some((text.clone(), chosen.clone()));
+                                }
+                                *text = chosen;
+                            }
                         }
                     }
                 }
-            }
-            Kind::Button => {
-                ui.add_space(4.0);
-                let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
-                let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
-                let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
-                    .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
-                let button = button(ui, &f.label, enabled);
-                input_id = button.id;
-                if let Some(reason) = lock_reason {
-                    ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
-                }
-                if focus_retry && f.key == "parts.retry" {
-                    button.request_focus();
-                }
-                if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {
-                    button.request_focus();
-                }
-                if f.key == "pack_cancel" {
-                    ui.ctx().accesskit_node_builder(button.id, |n| n.set_label(format!("{} — {}", f.label, lang.t("miter.pack.download"))));
-                }
-                if button.clicked() {
-                    events.push(FormEvent::Action(f.key.clone()));
-                }
-                ui.add_space(4.0);
-                if f.key == "download_pdf" {
-                    if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
-                        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+                Kind::Check => {
+                    let mut on = text == "true";
+                    let before = on;
+                    // A lone checkbox needs little room: the label takes the rest of the row.
+                    form_row(ui, id, f32::INFINITY, CHECK_WIDTH, letter.as_deref(), &f.label, |ui, label| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let cb = if frame {
+                                ui.add_sized(vec2(24.0, 24.0), egui::Checkbox::without_text(&mut on))
+                            } else {
+                                ui.checkbox(&mut on, "")
+                            }
+                            .labelled_by(label)
+                            .accessible_name(&f.label);
+                            input_id = cb.id;
+                            if frame {
+                                input_rect = Some(cb.rect);
+                            }
+                            if form.diagram == Some("tube_profile") && f.key.ends_with(".remove") {
+                                if let Some(bend_num) = profile_bend_prefix(&f.key).and_then(|bk| profile_bend_index(form, bk)) {
+                                    let bend_label = lang.f("tube.bend", &[("index", &bend_num.to_string())]);
+                                    let a11y_label = lang.f("tube.removeRow", &[("label", &bend_label)]);
+                                    ui.ctx().accesskit_node_builder(cb.id, |n| {
+                                        n.clear_labelled_by();
+                                        n.set_label(a11y_label);
+                                    });
+                                }
+                            }
+                        });
+                    });
+                    if on != before {
+                        let v = on.to_string();
+                        match f.behaviour {
+                            Behaviour::Draft => *text = v,
+                            Behaviour::Selector => events.push(FormEvent::Select(f.key.clone(), v)),
+                            Behaviour::Instant => events.push(FormEvent::Instant(f.key.clone(), v)),
+                        }
                     }
                 }
-            }
-        });
+                Kind::Text => {
+                    let mut left = false;
+                    if let Some(resolved) = &colour_row {
+                        form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
+                            let width = (ui.available_width() - 28.0).max(24.0);
+                            left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
+                            let rect = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover()).0;
+                            let well_id = diagram::colour_well_id(&f.key);
+                            let name = if lang.has("diagram.color_sc2.choosePart") {
+                                lang.f("diagram.color_sc2.choosePart", &[("part", &f.label)])
+                            } else {
+                                format!("{} {}", lang.t("catalogPreset.choose"), f.label)
+                            };
+                            let response = widgets::icon_button_id(ui, well_id, rect, "circle-dot", &name, t.icon, t.hover);
+                            response.widget_info(|| {
+                                let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone());
+                                info.current_text_value = Some(resolved.hex.clone());
+                                info
+                            });
+                            ui.painter().rect(
+                                rect.shrink(2.0),
+                                CornerRadius::same(2),
+                                resolved.color,
+                                Stroke::new(1.0, t.control_border),
+                                StrokeKind::Inside,
+                            );
+                            if resolved.invalid {
+                                ui.painter().line_segment([rect.left_top(), rect.right_bottom()], Stroke::new(1.5, t.error));
+                            }
+                            let active =
+                                ui.data(|d| d.get_temp::<String>(diagram::colour_active_id(opened))).as_deref() == Some(f.key.as_str());
+                            if active {
+                                ui.data_mut(|d| d.insert_temp(well_id.with("rect"), rect));
+                            }
+                            if response.clicked() {
+                                response.request_focus();
+                                ui.data_mut(|d| {
+                                    d.insert_temp(diagram::colour_active_id(opened), f.key.clone());
+                                    d.insert_temp(well_id.with("focus"), true);
+                                    d.insert_temp(well_id.with("rect"), rect);
+                                    d.insert_temp(well_id.with("armed"), false);
+                                });
+                            }
+                        });
+                    } else {
+                        // Other colour fields keep their original read-only preview.
+                        let swatch = hex_colour(text).or_else(|| f.hint.as_deref().and_then(|h| h.split_whitespace().find_map(hex_colour)));
+                        form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, |ui, label| {
+                            let width = ui.available_width() - if swatch.is_some() { 24.0 } else { 0.0 };
+                            left = ui.add(egui::TextEdit::singleline(text).id(id).desired_width(width)).labelled_by(label).lost_focus();
+                            if let Some(colour) = swatch {
+                                let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                ui.painter().rect(rect, CornerRadius::same(3), colour, Stroke::new(1.0, t.border), StrokeKind::Inside);
+                            }
+                        });
+                    }
+                    // An instant text acts once the typing is done: Tab, Enter or a click away.
+                    if left && f.behaviour == Behaviour::Instant && text.trim() != f.value.trim() {
+                        events.push(FormEvent::Instant(f.key.clone(), text.clone()));
+                    }
+                }
+                Kind::Table { columns, rows } => {
+                    // An instant table picks a row: its value is the picked row.
+                    let pick = (f.behaviour == Behaviour::Instant).then(|| f.value.parse().ok());
+                    let cmd_id = app.panel().map(|p| p.cmd).unwrap_or("");
+                    // Belt lengths stack too, when their last column would leave the panel.
+                    let check = (is_check_cmd(cmd_id) || cmd_id == "chain").then_some((cmd_id, f.key.as_str(), form));
+                    if let Some(row) = form_table(ui, columns, rows, pick, check) {
+                        events.push(FormEvent::Instant(f.key.clone(), row.to_string()));
+                    }
+                }
+                Kind::Plot { x, y, series } if f.key == "steering_plot" => {
+                    if !diagram::show_steering_plot(app, ui) {
+                        form_plot(ui, lang, &f.label, x, y, series);
+                    }
+                }
+                Kind::Plot { x, y, series } => form_plot(ui, lang, &f.label, x, y, series),
+                Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
+                    photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
+                }
+                Kind::Svg { svg, height } => {
+                    let placed =
+                        form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
+                    if f.key == "template" && crate::forms::componenti::deferred::module_here() {
+                        if let Some(rect) = placed {
+                            if ui.interact(rect, id.with("z"), Sense::click()).clicked() {
+                                events.push(FormEvent::Action("zoom_preview".into()));
+                            }
+                        }
+                    }
+                }
+                Kind::PanelDiagram(_) => (),
+                Kind::Diagram { svg, height, marks } => {
+                    if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
+                        for &(letter, [x, y]) in marks {
+                            let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
+                            let target = Id::NULL.with(("form-field", &form.fields[index].key));
+                            let center = img.min + vec2(x * img.width(), y * img.height());
+                            let draggable = f.key == "sketch" && matches!(letter, 'W' | 'H');
+                            let handle_name = if draggable && lang.has("diagram.tube_profile.drag_handle") {
+                                lang.f("diagram.tube_profile.drag_handle", &[("field", &form.fields[index].label)])
+                            } else {
+                                form.fields[index].label.clone()
+                            };
+                            let response = badge(
+                                ui,
+                                id.with(letter),
+                                img,
+                                center,
+                                (&letter.to_string(), &handle_name, true),
+                                ui.memory(|m| m.has_focus(target)),
+                                draggable,
+                            );
+                            if draggable && (response.dragged() || response.drag_stopped()) {
+                                resize = section::resize(app, ui, &response, letter, index);
+                            }
+                            if response.clicked() {
+                                focus_next_frame(app, ui, index);
+                            }
+                        }
+                    }
+                }
+                Kind::Button => {
+                    ui.add_space(4.0);
+                    let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
+                    let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
+                    let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
+                        .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
+                    let button = button(ui, &f.label, enabled);
+                    input_id = button.id;
+                    if let Some(reason) = lock_reason {
+                        ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
+                    }
+                    if focus_retry && f.key == "parts.retry" {
+                        button.request_focus();
+                    }
+                    if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {
+                        button.request_focus();
+                    }
+                    if f.key == "pack_cancel" {
+                        ui.ctx()
+                            .accesskit_node_builder(button.id, |n| n.set_label(format!("{} — {}", f.label, lang.t("miter.pack.download"))));
+                    }
+                    if button.clicked() {
+                        events.push(FormEvent::Action(f.key.clone()));
+                    }
+                    ui.add_space(4.0);
+                    if f.key == "download_pdf" {
+                        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
+                            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
+                        }
+                    }
+                }
+            });
+        };
+        if aside == Some(i) {
+            widgets::beside_fields(ui, &mut row);
+        } else {
+            row(ui);
+        }
         if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
         }
@@ -2602,23 +2705,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
         r.scroll_to_me(if below_viewport { Some(egui::Align::Center) } else { None });
     }
-    // Phone keyboard inset: when the viewport changes size, scroll the focused Colori, gear table
-    // or chain input back into view. A field clipped below the footer stops emitting IME output (egui sets
-    // it only for a visible rect), so the web text agent loses DOM focus to the canvas and
-    // typing no longer reaches the field (post-check MUST 05).
-    if app.panel().is_some_and(|p| matches!(p.cmd, "colours" | "gear_table" | "chain")) {
-        let viewport_id = Id::NULL.with("sc2-color-viewport");
-        let size = ui.ctx().content_rect().size();
-        let previous = ui.data(|d| d.get_temp::<egui::Vec2>(viewport_id));
-        ui.data_mut(|d| d.insert_temp(viewport_id, size));
-        if previous.is_some_and(|p| p != size) {
-            let focused = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id));
-            if let Some(r) = focused.filter(|r| r.layer_id == ui.layer_id() && !fills_view(r.rect, ui.clip_rect())) {
-                ui.scroll_to_rect(r.rect, Some(egui::Align::Center));
-                ui.ctx().request_repaint();
-            }
-        }
-    }
     if bend_drag {
         return; // The preview fields never become unapplied form edits.
     }
@@ -2729,6 +2815,7 @@ fn form_table(
     check: Option<(&str, &str, &crate::forms::Form)>,
 ) -> Option<usize> {
     const GAP: f32 = 12.0;
+    const LETTER: f32 = 24.0;
     let t = theme::tokens(ui.ctx());
     let count = rows.iter().map(Vec::len).chain([columns.len()]).max().unwrap_or(0);
     if count == 0 {
@@ -2755,8 +2842,8 @@ fn form_table(
     };
     let compat = check.filter(|(cmd, _, _)| *cmd == "drive_compat").map(|(_, _, form)| crate::forms::trasmissione::compat_marks(form));
     if kind != 0 || compat.is_some() {
-        natural[0] += 26.0;
-        least[0] += 26.0;
+        natural[0] += LETTER + GAP;
+        least[0] += LETTER + GAP;
     }
     let room = ui.available_width() - GAP * (count - 1) as f32;
     let sum = |w: &[f32]| w.iter().sum::<f32>();
@@ -2819,7 +2906,7 @@ fn form_table(
                     ui.set_width(w);
                     if let Some(mark) = mark {
                         ui.horizontal_top(|ui| {
-                            let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
+                            let (rect, _) = ui.allocate_exact_size(vec2(LETTER, 24.0), Sense::hover());
                             let id = crate::forms::trasmissione::compat_row_id(mark.row);
                             let letter = mark.letter.to_string();
                             let response = badge_with(ui, id, rect, rect.center(), (&letter, a11y, true), false, false, true);
@@ -2860,7 +2947,7 @@ fn form_table(
                                     node.push_described_by(caption.accesskit_id());
                                 });
                             }
-                            let label_w = (w - 30.0).max(1.0);
+                            let label_w = (w - LETTER - GAP).max(1.0);
                             ui.allocate_ui_with_layout(vec2(label_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                                 ui.set_width(label_w);
                                 let label = ui.add(egui::Label::new(rich).wrap());
@@ -2956,10 +3043,13 @@ fn form_table(
     let clicked = if fits || stacked_cold {
         ui.vertical(|ui| draw(ui)).inner
     } else {
+        use egui::scroll_area::ScrollBarVisibility;
+        // egui keeps the bar at the edge of the view: over the fields, while the table is still below.
+        let below = ui.cursor().top() >= ui.clip_rect().bottom();
         egui::ScrollArea::horizontal()
             .id_salt(ui.next_auto_id())
             .auto_shrink([false, true])
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .scroll_bar_visibility(if below { ScrollBarVisibility::AlwaysHidden } else { ScrollBarVisibility::AlwaysVisible })
             .show(ui, |ui| draw(ui))
             .inner
     };

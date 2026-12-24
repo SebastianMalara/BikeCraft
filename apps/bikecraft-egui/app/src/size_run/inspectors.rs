@@ -179,7 +179,7 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value
             ui.label(format!("{} {} mm", l.t("run.effective"), mm(l, &row["solved"]["effective_reach"])));
         });
     }
-    ui.collapsing(l.t("run.contacts"), |ui| {
+    egui::CollapsingHeader::new(l.t("run.contacts")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let mut fields = Vec::new();
         for target in row["fit"].as_array().into_iter().flatten() {
             let name = target["id"].as_str().unwrap();

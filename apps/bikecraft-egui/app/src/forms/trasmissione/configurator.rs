@@ -1094,8 +1094,12 @@ const GAP: f32 = 16.0;
 
 /// The window's size and place on `screen`: the widest window the shared
 /// rules allow (two columns), at most 85% of the screen each way and centred,
-/// so it never opens cut off; the columns scroll inside it.
+/// so it never opens cut off; the columns scroll inside it. A phone on its side gives it the
+/// whole screen.
 pub fn window_rect(screen: Rect) -> Rect {
+    if screen.height() < panels::SHORT_WINDOW {
+        return Rect::from_center_size(screen.center(), (screen.size() - egui::Vec2::splat(16.0)).min(vec2(panels::WINDOW.max, 700.0)));
+    }
     let w = if screen.width() < 520.0 {
         (screen.width() - 24.0).clamp(240.0, panels::WINDOW.max).min(screen.width())
     } else {
@@ -1136,7 +1140,11 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
-        crate::workspace::panel_header(ui, &t, rect, icon, title);
+        let apply = lang.t("apply");
+        let clean = lang.t(if app.doc().document["drivetrain"].is_object() { "done" } else { "componenti.add" });
+        let label = if config.has_edits() { apply } else { clean };
+        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &[label, lang.t("cancel")]);
+        crate::form_ui::header_beside(ui, &t, rect, row, icon, title);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close_button = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
         if focus_close {
@@ -1145,10 +1153,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
-        let apply = lang.t("apply");
-        let clean = lang.t(if app.doc().document["drivetrain"].is_object() { "done" } else { "componenti.add" });
-        let label = if config.has_edits() { apply } else { clean };
-        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &[label, lang.t("cancel")]);
         let body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
@@ -1156,7 +1160,8 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if body.width() < 640.0 {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-single").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-single").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 let col_w = (body.width() - 12.0).max(160.0);
                 ui.set_width(col_w);
                 ui.set_max_width(col_w);
@@ -1173,18 +1178,20 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             ui.painter().vline(left.right() + GAP / 2.0, body.y_range(), Stroke::new(1.0, t.border));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(left).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(left.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 ui.set_width(left.width() - 10.0);
                 choices(ui, &t, lang, &mut config);
             });
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(right.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 ui.set_width(right.width() - 10.0);
                 gears(ui, &t, lang, &mut config);
             });
         }
-        let mut footer = crate::form_ui::footer_row(ui, row, app.pending_repair);
+        let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > panels::FOOTER_HEIGHT);
         config.pending_text = config.rejected_input().is_some();
         let edited = config.has_edits();
         let label = if edited { apply } else { clean };

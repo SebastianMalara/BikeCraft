@@ -28,8 +28,17 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let lang = app.lang();
     let ws = &WORKSPACES[app.workspace];
 
+    // Panels (§3.7).
+    let prefs = app.prefs();
+    let content = crate::form_ui::panel_content(app);
+    // Another workspace's panel (kept for its typed values) stays hidden here.
+    let shown = app.panel_shown();
+    let params_open = shown && !content.modal;
+    // On a phone on its side an open panel takes the toolbar's height too.
+    let short = params_open && !(prefs.params_collapsed && !content.wide) && crate::form_ui::short_screen(ui.ctx());
+
     // Ribbon (two levels), from the command table.
-    let ribbon_rect = Rect::from_min_size(area.min, vec2(area.width(), ribbon::height()));
+    let ribbon_rect = Rect::from_min_size(area.min, vec2(area.width(), if short { 0.0 } else { ribbon::height() }));
     let mac = mac(ui.ctx());
     let workspaces: Vec<ribbon::Workspace> = WORKSPACES
         .iter()
@@ -79,7 +88,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         groups: &groups,
         more_label: lang.t("more"),
     };
-    for action in ribbon::show(ui, &r, ribbon_rect) {
+    let actions = if short { Vec::new() } else { ribbon::show(ui, &r, ribbon_rect) };
+    for action in actions {
         match action {
             ribbon::Action::Workspace(i) => app.set_workspace(i),
             ribbon::Action::Tab(i) => app.tabs[app.workspace] = i,
@@ -106,19 +116,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
 
     // The canvas fills the whole work area, between the ribbon and the status bar
     // (§3.7 rule 0). The bottom tables, when open, lie over it like the panels.
-    let full_work_h = area.height() - ribbon::height() - history_bar::HEIGHT;
+    let full_work_h = area.height() - ribbon_rect.height() - history_bar::HEIGHT;
     let open_h = if app.settings.bottom_open { (full_work_h * history_bar::MAX_OPEN_SHARE - history_bar::HEIGHT).max(0.0) } else { 0.0 };
     let bar = Rect::from_min_max(pos2(area.left(), area.bottom() - history_bar::HEIGHT - open_h), area.max);
     let work = Rect::from_min_max(pos2(area.left(), ribbon_rect.bottom()), pos2(area.right(), area.bottom() - history_bar::HEIGHT));
     // Panels stay above the open tables.
     let panel_area = Rect::from_min_max(work.min, pos2(work.right(), bar.top()));
 
-    // Panels (§3.7).
-    let prefs = app.prefs();
-    let content = crate::form_ui::panel_content(app);
-    // Another workspace's panel (kept for its typed values) stays hidden here.
-    let shown = app.panel_shown();
-    let params_open = shown && !content.modal;
     let plan = crate::forms::tubi::plan::active(app);
     // When the stay plan is active, cap the expanded sheet at the collapsed share so the
     // narrow canvas below keeps enough height for the projection, its banners and badges.
@@ -132,6 +136,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_drawing: content.drawing,
         params_tall: content.tall,
         params_expanded_sheet: crate::form_ui::panel_diagram_expanded(app) && !plan,
+        params_check: app.panel().is_some_and(|p| crate::form_ui::is_check_cmd(p.cmd)),
+        params_short: short,
+        params_beside: content.beside,
     });
     app.probe.canvas = Some(work);
 

@@ -184,7 +184,8 @@ pub fn show_menu(popup: egui::Popup<'_>, contents: &mut dyn FnMut(&mut Ui)) -> b
 /// A control that takes the focus out of view scrolls into view, see [`reveal_focus`].
 #[inline(never)]
 pub fn scroll_body(ui: &mut Ui, scroll: egui::ScrollArea, contents: &mut dyn FnMut(&mut Ui)) {
-    scroll.animated(false).show(ui, |ui| {
+    // A low body does without egui's own minimum, or the last row would end under its edge.
+    scroll.animated(false).min_scrolled_height(0.0).show(ui, |ui| {
         contents(ui);
         reveal_focus(ui);
     });
@@ -249,16 +250,18 @@ pub fn follow_window(ctx: &egui::Context) {
     }
 }
 
-/// Call it last in a scroll area: the control that has just taken the focus, or holds it while
-/// the window changes, scrolls into view, and egui draws the frame again so that it never
-/// shows as focused while hidden.
+/// Call it last in a scroll area: the control that has just taken the focus scrolls into view, and
+/// so does the one that has it when the area changes height (a phone's keyboard opens) or the window
+/// changes. egui draws the frame again, so that it never shows as focused while hidden.
 #[inline(never)]
 pub fn reveal_focus(ui: &Ui) {
     // A tap on a control at the edge must not move it from under the finger.
     if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
         return;
     }
-    let resized = ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
+    let room = ui.clip_rect().height() as u32;
+    let resized = ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or(ui.unique_id().with("room"), room), room)) != room
+        || ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
     if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| {
         (r.gained_focus() || resized)
             && r.layer_id == ui.layer_id()
@@ -268,6 +271,43 @@ pub fn reveal_focus(ui: &Ui) {
         reveal(ui, r.rect);
         ui.ctx().request_discard("Reveal the focused control");
     }
+}
+
+fn drawing_column_id() -> Id {
+    Id::NULL.with("drawing-column")
+}
+
+/// The column the drawing of the panel in front has beside its fields, while it has one.
+#[inline(never)]
+pub fn drawing_column(ui: &Ui) -> Option<Rect> {
+    ui.data(|d| d.get_temp::<Rect>(drawing_column_id())).filter(|r| r.is_positive())
+}
+
+/// Say where the drawing of the panel being drawn goes, see [`beside_fields`].
+pub fn set_drawing_column(ui: &Ui, column: Option<Rect>) {
+    ui.data_mut(|d| d.insert_temp(drawing_column_id(), column.unwrap_or(Rect::NOTHING)));
+}
+
+/// Draw a panel's drawing: in its own column when it has one, else in line with the fields.
+#[inline(never)]
+pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
+    let Some(column) = drawing_column(ui) else { return draw(ui) };
+    let mut left = ui.new_child(egui::UiBuilder::new().id_salt("drawing-column").max_rect(column).layout(Layout::top_down(Align::Min)));
+    left.set_clip_rect(column.expand2(vec2(4.0, 0.0)));
+    let mut area = egui::ScrollArea::vertical().id_salt("drawing-scroll").auto_shrink([false, false]);
+    // A field that takes the focus brings the drawing back over its letters and its caption.
+    let (last, now) = (Id::NULL.with("drawing-focus"), ui.memory(|m| m.focused()));
+    if now != ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<Option<Id>>(last), now))
+        && now.and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| !column.contains(r.rect.center()))
+    {
+        area = area.vertical_scroll_offset(0.0);
+    }
+    // One width with and without the bar: the height follows it, and could call the bar back.
+    let width = column.width() - left.spacing().scroll.allocated_width();
+    scroll_body(&mut left, area, &mut |ui| {
+        ui.set_max_width(width);
+        draw(ui);
+    });
 }
 
 /// Call it first in a drop-down list with names up to `width` wide: they wrap in a narrower window.
@@ -520,13 +560,26 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, options: &[(T, String)]) -> bool {
     let t = theme::tokens(ui.ctx());
     let widths: Vec<f32> = options.iter().map(|(_, l)| segment_width(ui, l)).collect();
-    let total = segmented_width(ui, options);
-    let (rect, _) = ui.allocate_exact_size(vec2(total, size::CONTROL_HEIGHT), Sense::hover());
+    // Segments that do not fit side by side go on more lines.
+    let room = if ui.layout().main_wrap() { ui.max_rect().width() } else { ui.available_width() } - 4.0;
+    let (mut lines, mut line, mut total) = (1.0, 0.0, 0.0f32);
+    for w in &widths {
+        if line > 0.0 && line + w > room {
+            (lines, line) = (lines + 1.0, 0.0);
+        }
+        line += w;
+        total = total.max(line);
+    }
+    let line_h = size::CONTROL_HEIGHT - 4.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(total, line_h * lines) + Vec2::splat(4.0), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.control_border), StrokeKind::Inside);
-    let mut x = rect.left() + 2.0;
+    let mut at = rect.min + Vec2::splat(2.0);
     let mut changed = false;
     for ((v, label), w) in options.iter().zip(widths) {
-        let seg = Rect::from_min_size(pos2(x, rect.top() + 2.0), vec2(w, rect.height() - 4.0));
+        if at.x + w > rect.right() {
+            at = pos2(rect.left() + 2.0, at.y + line_h);
+        }
+        let seg = Rect::from_min_size(at, vec2(w, line_h));
         let resp = ui.interact(seg, id.with(label), Sense::click());
         let selected = *v == *value;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, label));
@@ -542,7 +595,7 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
             *value = *v;
             changed = true;
         }
-        x += w;
+        at.x += w;
     }
     changed
 }

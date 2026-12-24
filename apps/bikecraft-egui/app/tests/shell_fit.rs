@@ -13,9 +13,10 @@ use bikecraft_egui::engine::Engine;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::{Page, Settings};
 use bikecraft_egui::store::Memory;
-use egui::{vec2, Event, Id, Key, LayerId, Modifiers, MouseWheelUnit, Rect, Role, Vec2};
+use egui::{pos2, vec2, Event, Id, Key, LayerId, Modifiers, MouseWheelUnit, Rect, Role, Vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
+use serde_json::json;
 
 type State = Option<BikeCraftApp>;
 
@@ -1079,3 +1080,526 @@ fn settings_footer_keeps_its_place() {
     let ok = widgets(&hs.ctx, layer).into_iter().find(|w| w.label == ok).expect("OK");
     assert_eq!(place.right() - ok.rect.right(), 16.0, "{place:?} {:?}", ok.rect);
 }
+
+/// Every panel of the app, the ones with a window of their own included.
+fn every_panel() -> Vec<&'static str> {
+    let mut commands = bikecraft_egui::forms::commands();
+    commands.extend([bikecraft_egui::app::KINEMATICS, bikecraft_egui::app::DRIVE_CONFIG]);
+    commands.extend(["primary", "size_run"].into_iter().filter(|c| !commands.contains(c)).collect::<Vec<_>>());
+    commands
+}
+
+/// A project with a drivetrain, wheels and a cockpit, so that no panel opens empty.
+fn full_project(hs: &mut Harness<'static, State>, lang: Lang) {
+    let project = include_str!("../../../../examples/gravel-drivetrain.json");
+    assert!(app(hs).load(serde_json::from_str(project).unwrap(), None, "opened", true));
+    app(hs).screen = Screen::Work;
+    speak(hs, lang);
+}
+
+/// Change the language, which draws the project again, and give it eight parts that do not fit.
+fn speak(hs: &mut Harness<'static, State>, lang: Lang) {
+    app(hs).settings.lang = lang;
+    settle(hs);
+    let wrong = |required: serde_json::Value, component: serde_json::Value| json!({ "status": "incompatible", "required": required, "component": component });
+    app(hs).doc_mut().drawing.scene["drivetrain"]["catalog"] = json!({
+        "front_derailleur": { "id": "shimano-fd-rx822-f", "checks": {
+            "largest_ring": wrong(json!(44), json!({ "min": 46, "max": 48 })), "chainline": wrong(json!(45.0), json!(47.0)),
+            "front_speeds": wrong(json!(3), json!(2)), "ring_jump": wrong(json!(20), json!({ "max": 16 })),
+        } },
+        "rear_derailleur": { "id": "shimano-rd-rx822-sgs", "checks": {
+            "largest_cog": wrong(json!(46), json!({ "min": 32, "max": 36 })), "smallest_cog": wrong(json!(10), json!({ "min": 11 })),
+            "capacity": wrong(json!(56), json!({ "max": 41 })), "rear_speeds": wrong(json!(11), json!(12)),
+        } },
+    });
+    settle(hs);
+}
+
+/// Where the open panel is, and its layer.
+fn panel_place(hs: &Harness<'static, State>) -> Option<(LayerId, Rect)> {
+    let probe = &hs.state().as_ref().unwrap().probe;
+    let place = match hs.ctx.memory(|m| m.top_modal_layer()) {
+        Some(_) => probe.window?,
+        None => probe.layout?.params?,
+    };
+    Some((hs.ctx.layer_id_at(place.center())?, place))
+}
+
+/// Run `check` on every panel, a share of them for each of the `SHARDS` tests.
+const SHARDS: usize = 6;
+fn every_panel_at(shard: usize, sizes: &[(Vec2, f32)], lang: Lang, check: impl Fn(&mut Harness<'static, State>, &str) -> Vec<String>) {
+    let mut hs = harness();
+    full_project(&mut hs, lang);
+    let (mut cases, mut failed) = (0, Vec::new());
+    for &(size, scale) in sizes {
+        window(&mut hs, size, scale);
+        for cmd in every_panel().into_iter().skip(shard).step_by(SHARDS) {
+            println!("{shard}: {}x{} {scale} {cmd}", size.x, size.y);
+            // The drawing is fitted again in what the panel leaves of the window.
+            app(&mut hs).doc_mut().views = Default::default();
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            if app(&mut hs).panel().is_none() {
+                continue;
+            }
+            cases += 1;
+            for e in check(&mut hs, cmd) {
+                failed.push(format!("{}x{} {scale} {cmd}: {e}", size.x, size.y));
+                println!("BAD {}", failed.last().unwrap());
+            }
+            egui::Popup::close_all(&hs.ctx);
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    println!("{cases} cases");
+    assert!(cases > 10 && failed.is_empty(), "{} failures in {cases} cases:\n{}", failed.len(), failed.join("\n"));
+}
+
+const ON_ITS_SIDE: [(Vec2, f32); 4] =
+    [(vec2(844.0, 390.0), 1.0), (vec2(844.0, 390.0), 1.5), (vec2(667.0, 375.0), 1.0), (vec2(667.0, 340.0), 1.0)];
+
+/// On a phone on its side the drawing stays in view beside the field in use, whichever it is, and
+/// every field, message and button of the panel comes whole into view.
+fn drawing_beside_each_field(hs: &mut Harness<'static, State>, cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let ctx = hs.ctx.clone();
+    let Some((layer, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+    let header = place.top() + 40.0;
+    let drawing = |hs: &Harness<'static, State>| {
+        let shown = widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::Image)).map(|w| w.visible);
+        shown.filter(|r| r.is_positive() && place.contains_rect(*r)).max_by(|a, b| a.area().total_cmp(&b.area()))
+    };
+    let has_drawing = drawing(hs);
+    if has_drawing.is_none() {
+        println!("no drawing: {cmd}");
+    }
+    let control = |w: &Shown| {
+        w.focusable
+            && w.rect.top() > header
+            && w.rect.is_positive()
+            && w.role.is_some_and(|r| r != Role::ScrollBar && r != Role::Image && r != Role::Region)
+            && has_drawing.is_none_or(|d| !d.expand(1.0).contains_rect(w.rect))
+    };
+    let controls: Vec<(Id, String)> = widgets(&ctx, layer).into_iter().filter(|w| control(w)).map(|w| (w.id, w.label)).collect();
+    // The first, the last and some between them.
+    let step = (controls.len() / 6).max(1);
+    let last = controls.len().saturating_sub(1);
+    for (i, (id, label)) in controls.iter().enumerate().filter(|(i, _)| i % step == 0 || *i == last) {
+        give_focus(hs, *id);
+        let Some(field) = ctx.read_response(*id) else {
+            out.push(format!("control {i} “{label}” left"));
+            continue;
+        };
+        let whole = field.interact_rect.height() + 0.6 >= field.rect.height().min(place.height() / 3.0);
+        if !whole || !place.contains_rect(field.interact_rect) {
+            out.push(format!("control {i} “{label}” is at {:?}, visible {:?}, panel {place:?}", field.rect, field.interact_rect));
+        }
+        // A letter or a view button beside the fields belongs to the drawing itself, and so does
+        // a handle on a second drawing among them.
+        let on_a_drawing = widgets(&ctx, layer).iter().any(|w| w.role == Some(Role::Image) && w.rect.contains(field.rect.center()));
+        if let Some(before) = has_drawing.filter(|d| !on_a_drawing && !d.x_range().contains(field.rect.center().x)) {
+            match drawing(hs) {
+                Some(now) if now.height() >= 72.0_f32.min(before.height() - 1.0) && !now.shrink(1.0).intersects(field.interact_rect) => {}
+                now => out.push(format!("with “{label}” in use the drawing is at {now:?}, the field at {:?}", field.interact_rect)),
+            }
+        }
+    }
+    ctx.memory_mut(|m| m.stop_text_input());
+    out.extend(never_whole(hs, layer, place));
+    out
+}
+
+/// Focus a control the way a screen reader and the letters of a drawing do.
+fn give_focus(hs: &mut Harness<'static, State>, id: Id) {
+    hs.event(Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+        action: egui::accesskit::Action::Focus,
+        target_tree: egui::accesskit::TreeId::ROOT,
+        target_node: id.accesskit_id(),
+        data: None,
+    }));
+    settle(hs);
+}
+
+/// Where the pointer turns the wheel: over the drawing's column, and over the fields.
+const COLUMNS: [f32; 2] = [0.25, 0.8];
+fn scroll_panel(hs: &mut Harness<'static, State>, place: Rect, columns: &[f32], by: f32) {
+    for x in columns {
+        // A drawing pinned above the fields does not scroll: its bar says which part does.
+        let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+        let bars = shown.iter().filter(|w| w.role == Some(Role::ScrollBar) && w.rect.height() > w.rect.width());
+        let x = place.lerp_inside(vec2(*x, 0.6)).x;
+        let beside = |r: &&Shown| if r.rect.right() >= x { r.rect.right() - x } else { f32::INFINITY };
+        let bar = bars.min_by(|a, b| beside(a).total_cmp(&beside(b)));
+        hs.event(Event::PointerMoved(pos2(x, bar.map_or(place.lerp_inside(vec2(0.0, 0.6)).y, |b| b.visible.center().y))));
+        hs.event(Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(0.0, by),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        hs.run_steps(if by.abs() > 1000.0 { 8 } else { 3 });
+    }
+}
+
+/// Turn the wheel sideways over each table that is wider than the panel.
+fn scroll_tables(hs: &mut Harness<'static, State>, layer: LayerId, by: f32) {
+    for bar in widgets(&hs.ctx, layer).iter().filter(|w| w.role == Some(Role::ScrollBar) && w.rect.width() > w.rect.height()) {
+        hs.event(Event::PointerMoved(pos2(bar.rect.center().x, bar.rect.top() - 6.0)));
+        hs.event(Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(by, 0.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        hs.run_steps(4);
+    }
+}
+
+/// Scroll each column of the panel from its top to its end: the texts and controls that never
+/// show whole. A drawing changes its view while the fields beside it scroll.
+fn never_whole(hs: &mut Harness<'static, State>, layer: LayerId, place: Rect) -> Vec<String> {
+    let mut left: Vec<(Id, String)> = Vec::new();
+    let mut seen: HashSet<Id> = HashSet::new();
+    // Again in small steps for what the first ones jump over.
+    for (column, step) in [(COLUMNS[0], -24.0), (COLUMNS[1], -24.0), (COLUMNS[0], -6.0), (COLUMNS[1], -6.0)] {
+        // A wide table scrolls sideways too.
+        let sideways = step == -6.0;
+        if sideways && left.iter().all(|(id, _)| seen.contains(id)) {
+            break;
+        }
+        scroll_panel(hs, place, &COLUMNS, 40_000.0);
+        let mut last = Vec::new();
+        for _ in 0..(3840.0 / -step) as usize {
+            let mut at = Vec::new();
+            for by in if sideways { &[4000.0, -80.0, -80.0, -80.0, -4000.0][..] } else { &[0.0] } {
+                if sideways {
+                    scroll_tables(hs, layer, *by);
+                }
+                let now = widgets(&hs.ctx, layer);
+                let bars: Vec<Rect> =
+                    now.iter().filter(|w| w.role == Some(Role::ScrollBar) && w.rect.height() > w.rect.width()).map(|w| w.rect).collect();
+                let split = bars.iter().map(|b| b.right()).fold(f32::INFINITY, f32::min);
+                at.extend(now.iter().map(|w| w.rect));
+                for w in now.into_iter().filter(|w| {
+                    w.role.is_some_and(|r| r != Role::Image && r != Role::ScrollBar) && w.rect.is_positive() && w.rect.width() > 12.0
+                }) {
+                    // A text of some lines may take more room than there is: it is read while it scrolls.
+                    let long = w.visible.height() > 36.0 && (!w.focusable || w.rect.height() > 48.0);
+                    let room = w.visible.height() + 1.0 >= w.rect.height() || long;
+                    if w.visible.is_positive()
+                        && room
+                        && w.visible.width() + 1.0 >= w.rect.width()
+                        && place.expand(0.6).contains_rect(w.visible)
+                    {
+                        seen.insert(w.id);
+                    } else if !sideways
+                        && (bars.len() < 2 || (w.rect.center().x < split) == (column == COLUMNS[0]))
+                        // What comes up above the fields is the drawing's other view.
+                        && w.rect.bottom() > place.top()
+                        && !left.iter().any(|(id, _)| *id == w.id)
+                    {
+                        left.push((w.id, format!("“{}” {:?}", w.label, w.rect)));
+                    }
+                }
+            }
+            if at == last {
+                break;
+            }
+            last = at;
+            scroll_panel(hs, place, &[column], step);
+        }
+    }
+    left.retain(|(id, _)| !seen.contains(id));
+    left.into_iter().map(|(_, what)| format!("never whole: {what}, panel {place:?}")).collect()
+}
+
+macro_rules! shards {
+    ($name:ident, $sizes:expr, $check:expr) => {
+        mod $name {
+            use super::*;
+            #[test]
+            fn part_1() {
+                every_panel_at(0, &$sizes, Lang::De, $check)
+            }
+            #[test]
+            fn part_2() {
+                every_panel_at(1, &$sizes, Lang::De, $check)
+            }
+            #[test]
+            fn part_3() {
+                every_panel_at(2, &$sizes, Lang::De, $check)
+            }
+            #[test]
+            fn part_4() {
+                every_panel_at(3, &$sizes, Lang::De, $check)
+            }
+            #[test]
+            fn part_5() {
+                every_panel_at(4, &$sizes, Lang::De, $check)
+            }
+            #[test]
+            fn part_6() {
+                every_panel_at(5, &$sizes, Lang::De, $check)
+            }
+        }
+    };
+}
+
+shards!(a_phone_on_its_side_shows_the_drawing_beside_each_field, ON_ITS_SIDE, drawing_beside_each_field);
+
+const UPRIGHT: [(Vec2, f32); 6] = [
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(390.0, 844.0), 1.5),
+    (vec2(360.0, 740.0), 1.0),
+    (vec2(360.0, 740.0), 1.5),
+    (vec2(320.0, 568.0), 1.0),
+    (vec2(320.0, 568.0), 1.5),
+];
+/// On an upright phone every field, message and button of a panel comes whole into view too.
+fn everything_comes_into_view(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let Some((layer, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+    never_whole(hs, layer, place)
+}
+shards!(an_upright_phone_shows_every_field, UPRIGHT, everything_comes_into_view);
+
+/// The keyboard of an upright phone takes half the window: the field in use stays whole above it.
+fn field_above_the_keyboard(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let ctx = hs.ctx.clone();
+    let full = ctx.content_rect().size();
+    let Some((layer, _)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+    let fields: Vec<(Id, String)> =
+        widgets(&ctx, layer).into_iter().filter(|w| w.focusable && w.role == Some(Role::TextInput)).map(|w| (w.id, w.label)).collect();
+    let step = (fields.len() / 3).max(1);
+    let last = fields.len().saturating_sub(1);
+    for (i, (id, label)) in fields.iter().enumerate().filter(|(i, _)| i % step == 0 || *i == last) {
+        give_focus(hs, *id);
+        for height in [420.0, 400.0] {
+            hs.set_size(vec2(full.x, height));
+            settle(hs);
+            let place = panel_place(hs).map(|p| p.1);
+            match ctx.read_response(*id) {
+                Some(f)
+                    if ctx.memory(|m| m.has_focus(*id))
+                        && f.interact_rect.height() + 0.6 >= f.rect.height()
+                        && place.is_some_and(|p| p.contains_rect(f.rect)) => {}
+                f => out.push(format!("{height}: field {i} “{label}” shows {:?} in {place:?}", f.map(|f| (f.rect, f.interact_rect)))),
+            }
+        }
+        hs.set_size(full);
+        settle(hs);
+    }
+    ctx.memory_mut(|m| m.stop_text_input());
+    out
+}
+shards!(the_field_in_use_stays_above_the_keyboard, [(vec2(390.0, 844.0), 1.0), (vec2(360.0, 740.0), 1.0)], field_above_the_keyboard);
+
+/// The texts drawn over the open panel, each with the place it may be seen in.
+fn texts(hs: &Harness<'static, State>, place: Rect) -> Vec<(String, Rect, Rect)> {
+    // What was painted before the card itself lies under it.
+    let covers = |r: Rect| r.contains_rect(place.shrink(2.0)) && place.expand(2.0).contains_rect(r);
+    let card = |s: &egui::epaint::ClippedShape| matches!(&s.shape, egui::Shape::Rect(r) if covers(r.rect) && r.fill.is_opaque());
+    let first = hs.output().shapes.iter().rposition(card).unwrap_or_default();
+    let shapes = hs.output().shapes[first..].iter().filter(|s| place.expand(1.0).contains_rect(s.clip_rect));
+    let texts = shapes.filter_map(|s| match &s.shape {
+        egui::Shape::Text(t) => Some((t.galley.text().to_owned(), t.visual_bounding_rect(), s.clip_rect)),
+        _ => None,
+    });
+    texts.filter(|(_, at, clip)| at.is_positive() && at.intersects(*clip)).collect()
+}
+
+/// From its top to its end no text or unit of the panel is under a scroll bar, or cut at a side.
+fn clear_of_the_scroll_bar(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some((layer, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+    let mut last = Vec::new();
+    for page in 0..24 {
+        let shown = widgets(&hs.ctx, layer);
+        let bars: Vec<Rect> =
+            shown.iter().filter(|w| w.role == Some(Role::ScrollBar) && w.rect.height() > w.rect.width()).map(|w| w.rect).collect();
+        let now = texts(hs, place);
+        let at: Vec<Rect> = now.iter().map(|t| t.1).collect();
+        if at == last {
+            break;
+        }
+        last = at;
+        // The title is the header's own, and a long value scrolls inside its field.
+        let fields: Vec<Rect> = shown.iter().filter(|w| w.role == Some(Role::TextInput)).map(|w| w.rect.expand(1.0)).collect();
+        let body =
+            |t: &&(String, Rect, Rect)| t.1.top() > place.top() + 40.0 && !fields.iter().any(|f| f.contains_rect(t.1.intersect(t.2)));
+        for (text, at, clip) in now.iter().filter(body) {
+            let sideways = shown.iter().any(|w| w.role == Some(Role::ScrollBar) && w.rect.width() > w.rect.height());
+            if let Some(bar) = bars.iter().find(|b| b.shrink(0.5).intersects(at.intersect(*clip))) {
+                out.push(format!("page {page}: “{text}” {:?} is under the bar at {:?}", at.x_range(), bar.x_range()));
+            } else if !sideways && (at.right() > clip.right() + 0.6 || at.left() < clip.left() - 0.6) {
+                out.push(format!("page {page}: “{text}” {:?} is cut at {:?}", at.x_range(), clip.x_range()));
+            }
+        }
+        scroll_panel(hs, place, &COLUMNS, -place.height() / 3.0);
+    }
+    out
+}
+
+const EVERY_SIZE: [(Vec2, f32); 12] = [
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1440.0, 900.0), 1.5),
+    (vec2(632.0, 900.0), 1.0),
+    (vec2(632.0, 900.0), 1.5),
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(390.0, 844.0), 1.5),
+    (vec2(360.0, 740.0), 1.0),
+    (vec2(360.0, 740.0), 1.5),
+    (vec2(320.0, 568.0), 1.0),
+    (vec2(320.0, 568.0), 1.5),
+    (vec2(844.0, 390.0), 1.0),
+    (vec2(844.0, 390.0), 1.5),
+];
+shards!(no_text_is_under_the_scroll_bar, EVERY_SIZE, clear_of_the_scroll_bar);
+
+/// The same on cards that the user made as wide as they go.
+#[test]
+fn a_widened_table_is_clear_of_the_scroll_bar() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    window(&mut hs, vec2(1440.0, 900.0), 1.0);
+    let mut failed = Vec::new();
+    for lang in Lang::ALL {
+        speak(&mut hs, lang);
+        for width in [304.0, 420.0, 520.0, 632.0] {
+            let prefs = bikecraft_ui_kit::panels::PanelPrefs { params_width: width, ..app(&mut hs).prefs() };
+            app(&mut hs).set_prefs(prefs);
+            for cmd in
+                ["drive_compat", "inspection", "uci", "steering", "lean", "mass", "fork_travel", "chain", "gear_table", "tube_catalog"]
+            {
+                app(&mut hs).open_command(cmd);
+                settle(&mut hs);
+                failed.extend(clear_of_the_scroll_bar(&mut hs, cmd).into_iter().map(|e| format!("{lang:?} {width} {cmd}: {e}")));
+                app(&mut hs).close_panel();
+                settle(&mut hs);
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// On an upright phone, with the drawing open, one whole result of a check stays in view.
+#[test]
+fn a_check_shows_a_whole_result_beside_its_open_drawing_on_a_phone() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    window(&mut hs, vec2(390.0, 844.0), 1.0);
+    let mut failed = Vec::new();
+    for lang in Lang::ALL {
+        speak(&mut hs, lang);
+        for cmd in ["drive_compat", "inspection", "uci"] {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            open_drawing(&mut hs);
+            let (_, place) = panel_place(&hs).unwrap();
+            let shown = texts(&hs, place);
+            let rows: Vec<Rect> = hs
+                .query_all_by_role(Role::Row)
+                .filter_map(|row| row.query_all_by_role(Role::Cell).map(|cell| cell.rect()).reduce(|a, b| a.union(b)))
+                .collect();
+            let whole = rows.iter().any(|row| {
+                let mut inside = shown.iter().filter(|(_, at, _)| row.expand(1.0).contains_rect(*at)).peekable();
+                inside.peek().is_some()
+                    && inside.all(|(_, _, clip)| {
+                        clip.expand(0.6).y_range().contains(row.top()) && clip.expand(0.6).y_range().contains(row.bottom())
+                    })
+            });
+            let image =
+                widgets(&hs.ctx, panel_place(&hs).unwrap().0).into_iter().any(|w| w.role == Some(Role::Image) && w.visible.height() > 80.0);
+            if !whole || !image {
+                failed.push(format!(
+                    "{lang:?} {cmd}: drawing {image}, rows {:?} in {place:?}, texts {:?}",
+                    rows.iter().take(3).collect::<Vec<_>>(),
+                    shown.iter().map(|t| (&t.0, t.1.y_range(), t.2.y_range())).collect::<Vec<_>>()
+                ));
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// Press the panel's “show the drawing” strip, if the drawing is folded.
+fn open_drawing(hs: &mut Harness<'static, State>) {
+    let label = app(hs).lang().t("diagram.show");
+    let (layer, _) = panel_place(hs).unwrap();
+    if let Some(strip) = widgets(&hs.ctx, layer).into_iter().find(|w| w.label == label) {
+        give_focus(hs, strip.id);
+        press(hs, Key::Enter, Modifiers::NONE);
+        settle(hs);
+    }
+}
+
+/// The buttons that end a panel are whole, apart from each other and inside its card.
+fn footer_inside_the_card(hs: &mut Harness<'static, State>, cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for lang in Lang::ALL {
+        speak(hs, lang);
+        let Some((layer, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+        let shown = widgets(&hs.ctx, layer);
+        for w in shown.iter().filter(|w| {
+            w.focusable && w.role.is_some() && !place.expand(0.6).x_range().contains(w.rect.left())
+                || w.focusable && w.role.is_some() && !place.expand(0.6).x_range().contains(w.rect.right())
+        }) {
+            out.push(format!("{lang:?}: “{}” {:?} is outside {place:?}", w.label, w.rect));
+        }
+        let ends =
+            ["close", "common.close", "cancel", "apply", "done", "power.study.save", "shop.apply", "componenti.add"].map(|k| lang.t(k));
+        // Elsewhere Add is a button among the fields.
+        let ends = &ends[..if cmd == bikecraft_egui::app::DRIVE_CONFIG { 8 } else { 7 }];
+        let ends: Vec<&Shown> = shown.iter().filter(|w| w.role == Some(Role::Button) && ends.contains(&w.label.as_str())).collect();
+        if ends.is_empty() {
+            out.push(format!("{lang:?}: no button ends it"));
+        }
+        // Between them and the header a list of fields has room for two of them.
+        let foot = ends.iter().map(|w| w.rect.top()).filter(|y| *y > place.top() + 40.0).fold(place.bottom(), f32::min);
+        let scrolls = shown.iter().any(|w| w.role == Some(Role::ScrollBar) && w.rect.height() > w.rect.width());
+        if scrolls && foot - place.top() < 40.0 + 96.0 {
+            out.push(format!("{lang:?}: {} points for its fields in {place:?}", foot - place.top() - 40.0));
+        }
+        // On a phone on its side they share the header, and leave its title whole.
+        if hs.ctx.content_rect().size() == vec2(844.0, 390.0) {
+            for (text, at, clip) in texts(hs, place).iter().filter(|t| t.1.bottom() < place.top() + 42.0) {
+                if at.right() > clip.right() + 0.6 {
+                    out.push(format!("{lang:?}: “{text}” {:?} is cut at {:?}", at.x_range(), clip.x_range()));
+                }
+            }
+        }
+        for (i, w) in ends.iter().enumerate() {
+            let whole = (w.visible.area() - w.rect.area()).abs() < 1.0;
+            if !whole || !place.contains_rect(w.rect) || ends[..i].iter().any(|o| o.rect.shrink(0.5).intersects(w.rect)) {
+                out.push(format!("{lang:?}: “{}” {:?}, visible {:?}, in {place:?}", w.label, w.rect, w.visible));
+            }
+        }
+    }
+    speak(hs, Lang::De);
+    out
+}
+
+const FOOTER_SIZES: [(Vec2, f32); 16] = [
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(390.0, 844.0), 1.3),
+    (vec2(390.0, 844.0), 1.5),
+    (vec2(360.0, 740.0), 1.0),
+    (vec2(360.0, 740.0), 1.3),
+    (vec2(360.0, 740.0), 1.5),
+    (vec2(320.0, 568.0), 1.0),
+    (vec2(320.0, 568.0), 1.3),
+    (vec2(320.0, 568.0), 1.5),
+    (vec2(844.0, 390.0), 1.0),
+    (vec2(844.0, 390.0), 1.3),
+    (vec2(844.0, 390.0), 1.5),
+    (vec2(632.0, 900.0), 1.0),
+    (vec2(632.0, 900.0), 1.5),
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1440.0, 900.0), 1.5),
+];
+shards!(every_footer_stays_in_its_card, FOOTER_SIZES, footer_inside_the_card);

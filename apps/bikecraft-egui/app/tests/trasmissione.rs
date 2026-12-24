@@ -1982,35 +1982,42 @@ fn both_panels_stay_readable_on_a_phone() {
             }
             let panel = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
             let letters = h.query_all_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with("A — "))).count();
-            assert_eq!(letters, 0, "{cmd} at {context}: the folded drawing takes one strip, not a row of letters too");
+            let aside = width > height;
+            assert_eq!(letters, usize::from(aside), "{cmd} at {context}: a strip above the fields, or the whole drawing beside them");
             if cmd == "chain" {
                 let combo = app(&mut h).form().unwrap().field("mode").unwrap().label.clone();
                 let picker = h.query_all_by(|n| n.role() == Role::ComboBox && n.label().as_deref() == Some(combo.as_str())).next().unwrap();
-                assert!(picker.rect().width() > panel.width() * 0.75, "{context}: the mode fits on one line, {:?}", picker.rect());
+                let share = if aside { 0.4 } else { 0.75 };
+                assert!(picker.rect().width() > panel.width() * share, "{context}: the mode fits on one line, {:?}", picker.rect());
             } else if height > width {
                 let row = h.query_all_by(|n| n.label().is_some_and(|l| l.contains("8,07"))).next().unwrap().rect();
                 assert!(row.bottom() < panel.bottom() - 48.0, "{context}: the first gears show without scrolling, {row:?} in {panel:?}");
             }
-            if width > height && cmd == "chain" {
-                // Opened on a phone on its side, the drawing scrolls away with the fields.
+            if aside {
+                // On a phone on its side the drawing stays where it is while the fields scroll.
                 let letter = |h: &Harness<'static, State>| {
                     h.query_all_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with("A — "))).next().unwrap().rect()
                 };
-                let flag = "diagram_open_chain";
-                app(&mut h).settings.flags.insert(flag.into(), true);
-                h.run_steps(3);
-                let before = letter(&h);
-                h.event(Event::PointerMoved(panel.center()));
+                let first = |h: &Harness<'static, State>| {
+                    let field = |n: &egui_kittest::Node<'_>| {
+                        matches!(n.accesskit_node().role(), Role::ComboBox | Role::TextInput)
+                            && panel.contains(n.rect().center())
+                            && n.rect().left() > panel.center().x - 60.0
+                    };
+                    h.query_all_by(|_| true).filter(field).map(|n| n.rect().top()).fold(f32::INFINITY, f32::min)
+                };
+                let before = (letter(&h), first(&h));
+                h.event(Event::PointerMoved(panel.lerp_inside(Vec2::new(0.8, 0.6))));
                 h.event(Event::MouseWheel {
                     unit: egui::MouseWheelUnit::Point,
-                    delta: Vec2::new(0.0, -90.0),
+                    delta: Vec2::new(0.0, -20.0),
                     phase: egui::TouchPhase::Move,
                     source: egui::MouseWheelSource::Wheel,
                     modifiers: Modifiers::NONE,
                 });
                 h.run_steps(20);
-                assert!(letter(&h).top() < before.top() - 60.0, "{cmd} at {context}: {before:?}");
-                app(&mut h).settings.flags.remove(flag);
+                let after = (letter(&h), first(&h));
+                assert!(after.0 == before.0 && after.1 != before.1, "{cmd} at {context}: {before:?} {after:?}");
             }
         }
     }

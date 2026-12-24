@@ -96,10 +96,23 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 draft.clone().unwrap_or_else(|| if has_source { steps[i].map(|n| l.number(n, 2)) } else { Default::default() });
             let mut changed = false;
             ui.horizontal_wrapped(|ui| {
-                for (j, (name, field)) in ["Stack", "Reach", l.t("run.sizeRun.seat")].into_iter().zip(STEP_FIELDS[i]).enumerate() {
-                    ui.vertical(|ui| {
-                        let letter = char::from(b'A' + (i * 3 + j) as u8);
-                        let label = ui.label(format!("{letter} {name}"));
+                let names = ["Stack", "Reach", l.t("run.sizeRun.seat")];
+                let labels: [_; 3] = std::array::from_fn(|j| format!("{} {}", char::from(b'A' + (i * 3 + j) as u8), names[j]));
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let widths = labels.each_ref().map(|label| {
+                    let galley = ui.painter().layout_no_wrap(label.clone(), font.clone(), ui.visuals().text_color());
+                    galley.size().x.max(72.).min(ui.max_rect().width())
+                });
+                // The scroll bar must not wrap a row that fits without it: the gaps make up for its width.
+                // A step that still does not fit beside the others goes to the next row.
+                let gap = ui.spacing().item_spacing.x;
+                ui.spacing_mut().item_spacing.x = ((ui.max_rect().width() - widths.iter().sum::<f32>()) / 2.).floor().clamp(2., gap);
+                let height = ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y + ui.spacing().interact_size.y;
+                for (j, ((name, label), field)) in names.into_iter().zip(labels).zip(STEP_FIELDS[i]).enumerate() {
+                    let size = vec2(widths[j], height);
+                    ui.allocate_ui_with_layout(size, egui::Layout::top_down(egui::Align::Min), |ui| {
+                        let label = ui.label(label);
+                        ui.spacing_mut().item_spacing.x = gap;
                         let input = ui
                             .horizontal(|ui| {
                                 let value = &mut values[j];
@@ -155,7 +168,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
         }
     }
     guide(ui, options, l, "size_run", &fields);
-    ui.collapsing(l.t("run.angleLimits"), |ui| {
+    egui::CollapsingHeader::new(l.t("run.angleLimits")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let fields = ui
             .horizontal_wrapped(|ui| {
                 [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
@@ -166,7 +179,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             .inner;
         guide(ui, options, l, "size_run_angles", &fields);
     });
-    ui.collapsing(l.t("run.targets"), |ui| {
+    egui::CollapsingHeader::new(l.t("run.targets")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let fields = ui
             .horizontal_wrapped(|ui| {
                 [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
@@ -234,7 +247,22 @@ pub(crate) fn guide(ui: &mut Ui, options: &usvg::Options<'_>, l: Lang, id: &str,
         open: true,
         state: "",
     };
-    let shown = diagram::show(ui, options, l, &spec, &slots);
+    // Beside the fields there is room for one guide: the one of the field in use, else the first.
+    if widgets::drawing_column(ui).is_some() {
+        let key = Id::NULL.with("size-run-guide");
+        let frame = ui.ctx().cumulative_frame_nr();
+        let (mut active, seen) = ui.data(|d| d.get_temp::<(Id, u64)>(key)).unwrap_or((Id::NULL, 0));
+        if slots.iter().any(|slot| ui.memory(|m| m.has_focus(slot.field))) || id == "size_run" && seen + 1 < frame {
+            active = Id::NULL.with(id);
+        }
+        if active != Id::NULL.with(id) {
+            return;
+        }
+        ui.data_mut(|d| d.insert_temp(key, (active, frame)));
+    }
+    let mut shown = None;
+    widgets::beside_fields(ui, &mut |ui| shown = Some(diagram::show(ui, options, l, &spec, &slots)));
+    let Some(shown) = shown else { return };
     if let Some(i) = shown.clicked {
         // The badge click is also an outside click on the input. Focus after that event.
         ui.data_mut(|data| data.insert_temp(Id::NULL.with("size-run-focus"), Some(slots[i].field)));
@@ -285,77 +313,82 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
 
     let mut inspect_now = false;
     let opened = app.panel().unwrap().opened;
-    let scroll = egui::ScrollArea::vertical().id_salt(("size-run", opened)).auto_shrink([false, false]).animated(false).show(body, |ui| {
-        ui.spacing_mut().interact_size = vec2(24., 24.);
-        if state.apply {
-            ui.disable();
-        }
-        setup(&mut state, ui, lang, app.engine.svg_options());
-        let fresh = state.key == state.request_key(app);
-        let bad_step = invalid_steps(&state);
-        let error = !state.error.is_empty() || state.invalid_label;
-        let message = if bad_step {
-            lang.t("run.sizeRun.number")
-        } else if state.missing_steps() || state.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) {
-            lang.t("run.sizeRun.complete")
-        } else if state.selected().is_empty() {
-            lang.t("run.sizeRun.select")
-        } else if !fresh {
-            lang.t("run.loading")
-        } else if error {
-            if state.invalid_label {
-                lang.t("run.invalidLabel")
+    let scroll = egui::ScrollArea::vertical()
+        .id_salt(("size-run", opened))
+        .auto_shrink([false, false])
+        .min_scrolled_height(0.0)
+        .animated(false)
+        .show(body, |ui| {
+            ui.spacing_mut().interact_size = vec2(24., 24.);
+            if state.apply {
+                ui.disable();
+            }
+            setup(&mut state, ui, lang, app.engine.svg_options());
+            let fresh = state.key == state.request_key(app);
+            let bad_step = invalid_steps(&state);
+            let error = !state.error.is_empty() || state.invalid_label;
+            let message = if bad_step {
+                lang.t("run.sizeRun.number")
+            } else if state.missing_steps() || state.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) {
+                lang.t("run.sizeRun.complete")
+            } else if state.selected().is_empty() {
+                lang.t("run.sizeRun.select")
+            } else if !fresh {
+                lang.t("run.loading")
+            } else if error {
+                if state.invalid_label {
+                    lang.t("run.invalidLabel")
+                } else {
+                    &state.error
+                }
+            } else if state.reply["can_apply"] == false {
+                lang.t("run.sizeRun.failed")
+            } else if state.selected().iter().all(|n| {
+                let key = if *n < 0 { "down" } else { "up" };
+                state.rules[key].as_array().is_some_and(|v| v.iter().all(|x| x.as_f64() == Some(0.)))
+            }) {
+                lang.t("run.sizeRun.coincident")
             } else {
-                &state.error
-            }
-        } else if state.reply["can_apply"] == false {
-            lang.t("run.sizeRun.failed")
-        } else if state.selected().iter().all(|n| {
-            let key = if *n < 0 { "down" } else { "up" };
-            state.rules[key].as_array().is_some_and(|v| v.iter().all(|x| x.as_f64() == Some(0.)))
-        }) {
-            lang.t("run.sizeRun.coincident")
-        } else {
-            ""
-        };
-        let notice = ui.make_persistent_id("size-run-notice");
-        if !ui.data(|d| d.get_temp::<String>(notice)).is_some_and(|previous| previous == message) {
-            ui.data_mut(|d| d.insert_temp(notice, message.to_owned()));
-            if bad_step || error && fresh {
-                app.announcements.alert(message);
-            } else if !message.is_empty() {
-                app.announcements.status(message);
-            }
-        }
-        if !bad_step && !message.is_empty() {
-            ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message);
-        }
-        if let Some(document) = state.oversized.as_ref().filter(|_| state.key == state.request_key(app)) {
-            let download = ui.button(lang.t("run.download"));
-            if applying {
-                download.scroll_to_me(Some(egui::Align::Center));
-            }
-            if download.clicked() {
-                let job = Job::FamilyRecovery { document: document.clone(), limit: bikecraft_host::project::MAX_PROJECT_BYTES };
-                if let Err(e) = export_job::save(app, export_job::Export::encode("family.zip", job), None) {
-                    app.toast(e, true)
+                ""
+            };
+            let notice = ui.make_persistent_id("size-run-notice");
+            if !ui.data(|d| d.get_temp::<String>(notice)).is_some_and(|previous| previous == message) {
+                ui.data_mut(|d| d.insert_temp(notice, message.to_owned()));
+                if bad_step || error && fresh {
+                    app.announcements.alert(message);
+                } else if !message.is_empty() {
+                    app.announcements.status(message);
                 }
             }
-        }
-        state.comparison(ui, lang, app.engine.svg_options());
-        inspect_now = state.panel_diagram_inspect_action(app, ui);
-        if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
-            let rect = focused.rect;
-            let clip = ui.clip_rect();
-            if focused.gained_focus()
-                && focused.layer_id == ui.layer_id()
-                && rect.intersects(ui.min_rect())
-                && (rect.top() < clip.top() || rect.bottom() > clip.bottom())
-            {
-                focused.scroll_to_me(Some(egui::Align::Center));
+            if !bad_step && !message.is_empty() {
+                ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message);
             }
-        }
-    });
+            if let Some(document) = state.oversized.as_ref().filter(|_| state.key == state.request_key(app)) {
+                let download = ui.button(lang.t("run.download"));
+                if applying {
+                    download.scroll_to_me(Some(egui::Align::Center));
+                }
+                if download.clicked() {
+                    let job = Job::FamilyRecovery { document: document.clone(), limit: bikecraft_host::project::MAX_PROJECT_BYTES };
+                    if let Err(e) = export_job::save(app, export_job::Export::encode("family.zip", job), None) {
+                        app.toast(e, true)
+                    }
+                }
+            }
+            state.comparison(ui, lang, app.engine.svg_options());
+            inspect_now = state.panel_diagram_inspect_action(app, ui);
+            if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
+                let rect = focused.rect;
+                let clip = ui.clip_rect();
+                if focused.gained_focus()
+                    && focused.layer_id == ui.layer_id()
+                    && rect.intersects(ui.min_rect())
+                    && (rect.top() < clip.top() || rect.bottom() > clip.bottom())
+                {
+                    focused.scroll_to_me(Some(egui::Align::Center));
+                }
+            }
+        });
     state.pending = !state.excluded.is_empty() || state.rules != state.baseline || invalid_steps(&state);
     let reserved = notice_rect.map_or(0., |r| r.height() + 4.);
     crate::form_ui::remember_height(app, ui.ctx(), scroll.content_size.y + inset + reserved, None);
@@ -369,7 +402,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         )
         .id
     });
-    let mut footer = crate::form_ui::footer_row(ui, row, app.pending_repair);
+    let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > bikecraft_ui_kit::panels::FOOTER_HEIGHT);
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();
         return;

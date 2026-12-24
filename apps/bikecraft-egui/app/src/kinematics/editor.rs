@@ -24,8 +24,12 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> boo
     }
 
     ui.small(tr("kinematics.datum"));
+    // The letters say it alone where the two numbers need the room.
+    let title =
+        ui.painter().layout_no_wrap(tr("kinematics.pivot").into(), egui::TextStyle::Body.resolve(ui.style()), ui.visuals().text_color());
+    let narrow = title.size().x + 188.0 > ui.clip_rect().width();
     Grid::new("study-pivots").show(ui, |ui| {
-        ui.label(tr("kinematics.pivot"));
+        ui.label(if narrow { "" } else { tr("kinematics.pivot") });
         ui.label("X (mm)");
         ui.label("Z (mm)");
         ui.end_row();
@@ -98,23 +102,22 @@ fn change_layout(study: &mut Study, four_bar: bool) {
 }
 
 fn section(ui: &mut Ui, key: &str, tr: &Text, add: impl FnOnce(&mut Ui) -> bool) -> bool {
-    egui::CollapsingHeader::new(tr(key)).id_salt(key).show(ui, add).body_returned.unwrap_or(false)
+    egui::CollapsingHeader::new(tr(key)).id_salt(key).wrap_mode(egui::TextWrapMode::Wrap).show(ui, add).body_returned.unwrap_or(false)
 }
 
 fn number(ui: &mut Ui, lang: Lang, value: &mut f64, speed: f64, suffix: &str) -> egui::Response {
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.x = 78.0;
-        ui.add(
-            DragValue::new(value)
-                .speed(speed)
-                .custom_formatter(move |v, digits| lang.number(v, *digits.end()))
-                .custom_parser(|s| {
-                    crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-"))
-                })
-                .suffix(suffix),
-        )
-    })
-    .inner
+    // Not in a scope of its own, which would not go to the next row of a wrapping line.
+    let width = 78.0f32.min((ui.clip_rect().width() - 48.0) / 2.0);
+    let before = std::mem::replace(&mut ui.spacing_mut().interact_size.x, width);
+    let field = ui.add(
+        DragValue::new(value)
+            .speed(speed)
+            .custom_formatter(move |v, digits| lang.number(v, *digits.end()))
+            .custom_parser(|s| crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-")))
+            .suffix(suffix),
+    );
+    ui.spacing_mut().interact_size.x = before;
+    field
 }
 
 fn pivot(ui: &mut Ui, lang: Lang, name: &str, value: &mut Point) -> bool {

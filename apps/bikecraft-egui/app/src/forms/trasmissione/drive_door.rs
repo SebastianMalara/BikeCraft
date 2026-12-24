@@ -207,11 +207,23 @@ mod tests {
                 assert!(body.contains_rect(cell), "{lang:?}: {ratio} at {cell:?} in {body:?}");
                 assert!(cell.height() > 24.0, "with its speed, {cell:?}");
             }
+            // One row for each cog: at least three are whole, with the drawing beside them.
+            let mut rows: Vec<i32> = h
+                .query_all_by(|n| n.label().or_else(|| n.value()).is_some_and(|l| l.contains("km/h") && l.contains(" · ")))
+                .map(|n| n.rect())
+                .filter(|r| body.contains_rect(*r))
+                .map(|r| r.top().round() as i32)
+                .collect();
+            rows.sort_unstable();
+            rows.dedup();
+            assert!(rows.len() >= 3, "{lang:?}: {} whole rows in {body:?}", rows.len());
+            let drawing = h.query_all_by_role(Role::Image).any(|n| n.rect().intersect(body).height() > 90.0);
+            assert!(drawing, "{lang:?}: no drawing in view");
         }
     }
 
-    /// Opened from the end of the short table, the drawing comes into view; a letter leads to
-    /// its field, which is in view and lit.
+    /// The drawing stands open beside the fields; a letter leads to its field, which is in view
+    /// and lit, and the drawing stays.
     #[test]
     fn a_letter_leads_to_its_field_on_a_phone_on_its_side() {
         for (cmd, fields) in [
@@ -220,14 +232,9 @@ mod tests {
         ] {
             for ((letter, key), texts) in fields.iter().flat_map(|f| [Status::Loading, Status::Ready].map(|t| (f, t))) {
                 let mut h = harness(Vec2::new(844.0, 390.0), Lang::It);
-                open(&mut h, cmd);
-                let show = app(&mut h).lang().t("diagram.show").to_string();
-                h.get_by_label(&show).scroll_to_me();
-                h.run_steps(8);
                 // The first drawing of a session waits for its texts; later ones are there at once.
                 deferred::TEXTS.set(texts);
-                h.get_by_label(&show).click();
-                h.run_steps(4);
+                open(&mut h, cmd);
                 deferred::TEXTS.set(Status::Ready);
                 h.run_steps(10);
                 let prefix = format!("{letter} — ");
@@ -238,13 +245,15 @@ mod tests {
                     .unwrap();
                 let at = badge.rect();
                 badge.click();
-                if cmd == "gear_table" {
-                    let body = body(&mut h);
-                    assert!(body.contains_rect(at), "{cmd} {letter}: the opened drawing shows, {at:?} in {body:?}");
-                }
+                let body = body(&mut h);
+                assert!(body.contains_rect(at), "{cmd} {letter}: the opened drawing shows, {at:?} in {body:?}");
                 h.run_steps(10);
                 assert!(h.ctx.memory(|m| m.has_focus(field(key))), "{cmd} {letter}");
-                assert!(seen(&h, field(key)).1, "{cmd} {letter}: {:?}", seen(&h, field(key)));
+                let (input, whole) = seen(&h, field(key));
+                assert!(whole, "{cmd} {letter}: {input:?}");
+                let drawings = h.query_all_by_role(Role::Image).map(|n| n.rect().intersect(body));
+                let drawing = drawings.max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
+                assert!(drawing.height() > 90.0 && !drawing.intersects(input), "{cmd} {letter}: {drawing:?}, {input:?} in {body:?}");
             }
         }
     }
@@ -372,8 +381,9 @@ mod tests {
 
     #[test]
     fn tab_reaches_a_close_button_in_the_gear_table_on_a_phone_on_its_side() {
-        for lang in Lang::ALL {
-            let mut h = harness(Vec2::new(844.0, 390.0), lang);
+        let sizes = [Vec2::new(844.0, 390.0), Vec2::new(667.0, 375.0), Vec2::new(667.0, 340.0)];
+        for (size, lang) in sizes.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {
+            let mut h = harness(size, lang);
             let opener = lang.t("cmd.gear_table");
             let close = lang.t("common.close");
             app(&mut h).tabs[0] = 3;
@@ -392,8 +402,11 @@ mod tests {
                 }
             }
             let at = found.unwrap_or_else(|| panic!("{lang:?}: no Close by Tab"));
-            let body = body_without_footer(&mut h);
-            assert!(body.expand(0.6).contains_rect(at), "{lang:?}: {at:?} in {body:?}");
+            assert_eq!(h.query_all_by_label(close).count(), 1, "{lang:?}: one Close");
+            // Whole, in the panel's header row.
+            let panel = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
+            let header = Rect::from_min_size(panel.min, Vec2::new(panel.width(), 40.0));
+            assert!(header.expand(0.6).contains_rect(at), "{lang:?}: {at:?} in {header:?}");
             tab(&mut h, true);
             assert!(focused(&h).is_none() && app(&mut h).panel().is_some(), "{lang:?}: Shift+Tab goes back");
             tab(&mut h, false);
@@ -401,6 +414,24 @@ mod tests {
             h.run_steps(4);
             assert!(app(&mut h).panel().is_none(), "{lang:?}: Enter on Close");
             assert!(h.get_all_by_label(opener).any(|n| n.is_focused()), "{lang:?}: focus back on the opener");
+            for way in ["Space", "a tap"] {
+                h.get_all_by_label(opener).next().unwrap().click();
+                h.run_steps(6);
+                if way == "Space" {
+                    for _ in 0..40 {
+                        tab(&mut h, false);
+                        if focused(&h).is_some() {
+                            break;
+                        }
+                    }
+                    h.key_press(egui::Key::Space);
+                } else {
+                    h.get_by_label(close).click();
+                }
+                h.run_steps(4);
+                assert!(app(&mut h).panel().is_none(), "{lang:?}: {way} on Close");
+                assert!(h.get_all_by_label(opener).any(|n| n.is_focused()), "{lang:?}: focus back on the opener");
+            }
             h.get_all_by_label(opener).next().unwrap().click();
             h.run_steps(6);
             h.key_press(egui::Key::Escape);
@@ -410,19 +441,13 @@ mod tests {
         }
     }
 
-    /// The panel below its header, on a screen where the gear table has no Close row.
-    fn body_without_footer(h: &mut egui_kittest::Harness<'static, State>) -> Rect {
-        let mut rect = app(h).probe.layout.as_ref().unwrap().params.unwrap();
-        rect.min.y += 40.0;
-        rect
-    }
-
     /// Label, field and reason of a refused value; a label with no room left is left out whole.
     #[test]
     fn a_refused_value_never_shows_half_a_label_on_a_phone() {
         let mut bad = Vec::new();
         // The last one is shorter still: there the label and the field may not both fit.
-        let sizes = PHONES.into_iter().chain([Vec2::new(844.0, 360.0)]);
+        let short = [Vec2::new(844.0, 360.0), Vec2::new(667.0, 375.0), Vec2::new(667.0, 340.0)];
+        let sizes = PHONES.into_iter().chain(short);
         for (size, lang) in sizes.flat_map(|s| Lang::ALL.map(|l| (s, l))) {
             for (mode, key, text) in [
                 ("derailleur", "chain_pitch_mm", "abc"),
@@ -479,10 +504,15 @@ mod tests {
             let mut h = harness(size, Lang::It);
             open(&mut h, cmd);
             let show = app(&mut h).lang().t("diagram.show");
-            h.get_by_label(show).scroll_to_me();
-            h.run_steps(8);
-            h.get_by_label(show).click();
-            h.run_steps(10);
+            if size == PHONES[2] {
+                // On its side the drawing already stands beside the fields.
+                assert!(h.query_by_label(show).is_none(), "{size} {cmd}");
+            } else {
+                h.get_by_label(show).scroll_to_me();
+                h.run_steps(8);
+                h.get_by_label(show).click();
+                h.run_steps(10);
+            }
             let flag = Id::NULL.with(("unfolded", app(&mut h).panel().unwrap().opened));
             assert!(h.ctx.data(|d| d.get_temp::<bool>(flag)).is_none(), "{size} {cmd}");
         }
