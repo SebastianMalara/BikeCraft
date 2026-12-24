@@ -180,9 +180,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         layout.params = layout.default_params;
     }
     app.probe.layout = Some(layout);
-    // For `panel_header`: where the parameter sheet of a narrow window is.
-    // An empty rectangle stands for none.
-    let sheet = layout.params.filter(|_| layout.forced_sheet).unwrap_or(Rect::NOTHING);
+    // For `panel_header`: the right edge of a narrow window's parameter sheet,
+    // not a number when there is none.
+    let sheet = layout.params.filter(|_| layout.forced_sheet).map_or(f32::NAN, |r| r.right());
     ui.data_mut(|d| d.insert_temp(Id::NULL.with("sheet-header"), sheet));
     // What lies over the canvas: the wheel and drags there belong to it, not to the view.
     let mut covered = layout.panels();
@@ -552,7 +552,7 @@ enum Tap {
     Component(String),
     Reading(&'static str),
     /// A panel, the selectors that show the value and its field.
-    Field(&'static str, Selectors, String),
+    Field(&'static str, Vec<(String, String)>, String),
 }
 
 /// What a tap on a node opens: its component, or the first of its dimensions that
@@ -566,7 +566,7 @@ fn node_tap(node: &Node) -> Option<Tap> {
         if let Some(label) = sd::LABELS.iter().find(|l| l.0 == key) {
             return Some(Tap::Reading(label.0));
         }
-        let member = |id: &str| vec![("member", id.to_owned())];
+        let member = |id: &str| vec![("member".to_owned(), id.to_owned())];
         let (cmd, selectors, field) = match key.split('/').collect::<Vec<_>>()[..] {
             ["seat_stay_drop"] => ("seatstays", Vec::new(), key.to_owned()),
             ["longtail", field] => ("longtail", Vec::new(), field.to_owned()),
@@ -579,7 +579,7 @@ fn node_tap(node: &Node) -> Option<Tap> {
             ["rear_triangle", "stays", role, "bends", i, leaf] => {
                 let (family, side) = role.split_once('_')?;
                 let cmd = if family == "chain" { "chainstays" } else { "seatstays" };
-                (cmd, vec![("side", side.to_owned())], format!("bend:{i}:{leaf}"))
+                (cmd, vec![("side".to_owned(), side.to_owned())], format!("bend:{i}:{leaf}"))
             }
             _ => return None,
         };
@@ -587,14 +587,14 @@ fn node_tap(node: &Node) -> Option<Tap> {
     })
 }
 
-fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: &Tap) {
+fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
     match tap {
-        Tap::Component(id) => open_component(app, ctx, id),
+        Tap::Component(id) => open_component(app, ctx, &id),
         Tap::Reading(id) => app.open_reading(id),
         Tap::Field(cmd, selectors, field) => {
-            app.open_panel_selection(cmd, selectors.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect());
-            if app.panel().is_some_and(|p| p.cmd == *cmd) {
-                focus_field(app, field);
+            app.open_panel_selection(cmd, selectors);
+            if app.panel().is_some_and(|p| p.cmd == cmd) {
+                focus_field(app, &field);
             }
         }
     }
@@ -1151,7 +1151,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
         // A finger's tap is aimed below; a mouse, a key or a screen reader means this widget.
-        if let Some(tap) = tap.as_ref().filter(|_| own_click(&resp)) {
+        if let Some(tap) = tap.filter(|_| own_click(&resp)) {
             open_tap(app, ui.ctx(), tap);
         }
         resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
@@ -1213,7 +1213,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             Some((_, Some(Aim::Reading(i)))) => app.open_reading(placed[i].p.id),
             Some((_, Some(Aim::Node(i)))) => {
                 if let Some(tap) = node_tap(&handles[i].node) {
-                    open_tap(app, ui.ctx(), &tap);
+                    open_tap(app, ui.ctx(), tap);
                 }
             }
             Some((p, None)) => tapped_canvas = Some(p),
@@ -1573,7 +1573,7 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     // A phone sheet has only its close button; buttons beside the title (a short
     // screen) end left of the sheet's edge and keep the usual room.
-    let sheet = ui.data(|d| d.get_temp::<Rect>(Id::NULL.with("sheet-header"))).is_some_and(|p| (p.right() - rect.right()).abs() < 1.0);
+    let sheet = ui.data(|d| d.get_temp::<f32>(Id::NULL.with("sheet-header"))).is_some_and(|x| (x - rect.right()).abs() < 1.0);
     let reserved = if sheet {
         40.0
     } else if ui.layer_id().order == egui::Order::Middle {
@@ -1603,14 +1603,10 @@ const TITLE_MIN: f32 = 12.0;
 /// A header title in `max_w`: one row; else two rows broken at spaces; else a
 /// smaller heading on two rows; only then an ellipsis.
 fn header_title(painter: &egui::Painter, title: &str, max_w: f32, color: Color32) -> std::sync::Arc<egui::Galley> {
-    let font = theme::font_semibold(size::FONT_HEADING);
-    let single = painter.layout_no_wrap(title.to_owned(), font, color);
-    if single.size().x <= max_w {
-        return single;
-    }
-    let wrapped = |size: f32| {
+    let wrapped = |size: f32, rows: usize| {
         let mut job = egui::text::LayoutJob::simple(title.to_owned(), theme::font_semibold(size), color, max_w);
-        job.wrap.max_rows = 2;
+        job.wrap.max_rows = rows;
+        job.wrap.break_anywhere = rows == 1;
         painter.layout_job(job)
     };
     // A word wider than a row would be broken inside: shrink before that.
@@ -1620,17 +1616,10 @@ fn header_title(painter: &egui::Painter, title: &str, max_w: f32, color: Color32
     [size::FONT_HEADING, 13.0, TITLE_MIN]
         .into_iter()
         .filter(|size| word_fits(*size))
-        .map(wrapped)
+        .map(|size| wrapped(size, 2))
         .find(|galley| !galley.elided)
-        .unwrap_or_else(|| {
-            if word_fits(TITLE_MIN) {
-                return wrapped(TITLE_MIN);
-            }
-            // A word wider than the header even at the small size: one cut row.
-            let mut job = egui::text::LayoutJob::simple(title.to_owned(), theme::font_semibold(TITLE_MIN), color, max_w);
-            job.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
-            painter.layout_job(job)
-        })
+        // A word wider than the header even at the small size: one cut row.
+        .unwrap_or_else(|| wrapped(TITLE_MIN, if word_fits(TITLE_MIN) { 2 } else { 1 }))
 }
 
 /// Drag the inner edge of a panel to change its width (kept within its limits).
