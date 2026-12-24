@@ -168,6 +168,13 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
         {
             return;
         }
+        // The deferred panels' doors drop actions while the shared module
+        // loads; wait for it before driving their buttons (native: always ready).
+        #[cfg(target_family = "wasm")]
+        if crate::forms::componenti::deferred::module_status() == crate::forms::componenti::deferred::Status::Loading {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
+        }
         run.next += 1;
         if let Some((label, key)) = prepare(app, step) {
             let start = crate::export_job::now();
