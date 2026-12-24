@@ -1620,7 +1620,8 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
     let clip = Rect::from_min_max(head.min, pos2(head.right() - reserved, head.bottom()));
     let left = head.left() + 36.0;
     // The hover text and the accessibility heading keep the full name.
-    let galley = header_title(ui.painter(), title, (clip.right() - left).max(1.0), t.text);
+    // One point spare: a galley rounds to whole pixels and can end past the width it was given.
+    let galley = header_title(ui.painter(), title, (clip.right() - left - 1.0).max(1.0), t.text);
     if cfg!(debug_assertions) {
         let rows: Vec<String> = galley.rows.iter().map(|r| r.text()).collect();
         let size = galley.job.sections[0].format.font_id.size;
