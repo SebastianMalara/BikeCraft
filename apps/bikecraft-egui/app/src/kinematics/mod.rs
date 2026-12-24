@@ -226,13 +226,14 @@ impl StudyWindow {
     /// remove it (`project.kinematics.apply` with `null`).
     /// Why Apply has nothing to commit: no edit, and no study still to attach.
     pub fn idle_reason(&self) -> Option<&'static str> {
+        // A study with no solution says why in the window's own body.
         let idle = !self.has_edits() && self.pending_study().is_none();
-        idle.then_some(if self.attached() { "refusal.alreadyAttached" } else { "refusal.editToApply" })
+        (idle && self.attached()).then_some("kinematics.already_attached")
     }
 
     pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
         let idle = self.idle_reason();
-        let enabled = has_project && idle.is_none();
+        let enabled = has_project && (self.has_edits() || self.pending_study().is_some());
         let button = widgets::button(ui, tr(self.apply_label()), widgets::Kind::Primary, enabled);
         if let Some(reason) = idle {
             ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(tr(reason)));

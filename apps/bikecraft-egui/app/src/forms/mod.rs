@@ -875,7 +875,11 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<S
     let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
     let lang = app.lang();
     let fallback = || (None, lang.t("refusal.fallback").to_owned());
-    let Some(refusal) = refusal else { return fallback() };
+    // A rule that gives no detail: English keeps the core's own sentence, the
+    // other languages never show it.
+    let Some(refusal) = refusal else {
+        return if lang == crate::i18n::Lang::En { (None, message) } else { fallback() };
+    };
     let value = |name: &str| refusal.values.iter().find(|(key, _)| *key == name).map(|(_, v)| v);
     let part = |name: &str| value(name).and_then(Value::as_str).unwrap_or_default();
     // Lengths, angles or bare counts, told by the datum's name.

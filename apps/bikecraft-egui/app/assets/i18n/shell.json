@@ -3127,14 +3127,6 @@
     "fr": "Modifiez une valeur pour appliquer.",
     "pt": "Modifique um valor para aplicar."
   },
-  "refusal.alreadyAttached": {
-    "it": "La cinematica è già collegata. Usa «Stacca dal progetto» per scollegarla.",
-    "en": "The kinematics is already attached. Use «Detach from project» to detach it.",
-    "de": "Die Kinematik ist bereits verbunden. Verwende «Vom Projekt lösen» zum Lösen.",
-    "es": "La cinemática ya está conectada. Usa «Desconectar del proyecto» para desconectarla.",
-    "fr": "La cinématique est déjà liée. Utilisez « Détacher du projet » pour la détacher.",
-    "pt": "A cinemática já está ligada. Usa « Desta do projeto » para a destacar."
-  },
   "refusal.below": {
     "it": "{field}: usa un valore minore di {limit}.",
     "en": "{field}: use a value below {limit}.",

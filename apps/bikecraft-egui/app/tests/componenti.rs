@@ -346,7 +346,12 @@ fn core_errors_leave_document_unchanged() {
     let history = a.doc().history.steps().len();
     set(a, "compression_mm", "50");
     assert!(!a.apply_panel());
-    assert!(a.panel().unwrap().error.as_deref().is_some_and(|e| e.contains("Pump compression")));
+    // The refusal names the field in the panel's language and marks it.
+    let form = a.form().unwrap();
+    let index = form.fields.iter().position(|f| f.key == "compression_mm").unwrap();
+    let error = a.panel().unwrap().error.clone().unwrap();
+    assert!(error.contains(&form.fields[index].label) && !error.contains("Pump compression"), "{error}");
+    assert_eq!(a.panel().unwrap().error_field, Some(index));
     assert_eq!(a.doc().document, before);
     assert_eq!(a.doc().history.steps().len(), history);
     set(a, "compression_mm", "15");

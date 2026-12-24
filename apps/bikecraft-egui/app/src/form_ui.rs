@@ -2782,9 +2782,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 if visible {
                     // Asking again for a field that has the focus would drop its hold on the arrow
                     // keys for one frame: the next ← would leave the field.
-                    if !ui.memory(|m| m.has_focus(input_id)) {
+                    // The focused row can add a caption above the body: look once more, but
+                    // only scroll then, or Escape could not take the focus away.
+                    let recheck = Id::NULL.with(("focus-recheck", opened));
+                    let again = ui.data_mut(|d| d.remove_temp::<usize>(recheck)) == Some(i);
+                    if !again && !ui.memory(|m| m.has_focus(input_id)) {
                         ui.memory_mut(|m| m.request_focus(input_id));
-                        // The focused row can add a caption above the body: look once more.
+                        ui.data_mut(|d| d.insert_temp(recheck, i));
                         focus_next_frame(app, ui, i);
                     }
                     ui.ctx().request_repaint();
@@ -3746,7 +3750,7 @@ mod tests {
             ("failed", "wheels", Status::Failed, false, "diagram.failed"),
             ("special lock", "special", Status::Ready, true, "special.catalog.locked"),
             ("tube lock", "add_tube", Status::Ready, true, "extraTube.locked"),
-            ("attached", crate::app::KINEMATICS, Status::Ready, false, "refusal.alreadyAttached"),
+            ("attached", crate::app::KINEMATICS, Status::Ready, false, "kinematics.already_attached"),
             ("local tool", "gear_table", Status::Ready, false, ""),
         ];
         let mut wrong = Vec::new();
