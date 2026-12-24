@@ -597,7 +597,8 @@ fn posture_diagram_letters_session_undo_and_missing_components() {
     assert!(!a.panel_pending(), "readout rows must not make posture pending on open");
 
     // Localized validation failure on duplicate phases.
-    set(&mut a, "vary_pitch", "true");
+    // Varia is a selector since E5: toggling it rebuilds the form in place.
+    a.choose_form_selector("vary_pitch", "true".into());
     set(&mut a, "phase_a_deg", "90");
     set(&mut a, "phase_b_deg", "90");
     assert!(!a.apply_panel());
@@ -909,12 +910,20 @@ fn varia_off_disables_the_four_pitch_inputs_and_restores_their_drafts() {
     // E5: with Varia off, the four phase/tilt inputs are disabled; toggling it
     // on brings them back with what was typed; Apply commits once.
     let mut app = app();
-    let before = app.doc().document.clone();
     app.open_command("posture");
-    // The fixture has foot_motion saved: Varia starts on.
+    // The fixture saves no foot_motion: Varia starts off and the pitch inputs
+    // are disabled.
     let form = app.form().unwrap();
     let vary = form.field("vary_pitch").expect("vary_pitch");
-    assert_eq!(vary.value, "true", "fixture saves foot_motion");
+    assert_eq!(vary.value, "false", "fixture saves no foot_motion");
+    for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
+        assert!(!form.field(key).expect(key).enabled, "{key} disabled while Varia is off");
+    }
+    // The independent pedal phase stays available.
+    assert!(form.field("phase_deg").expect("phase_deg").enabled, "phase_deg stays enabled");
+    // Turn Varia on: the pitch inputs enable.
+    app.choose_form_selector("vary_pitch", "true".into());
+    let form = app.form().unwrap();
     for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
         assert!(form.field(key).expect(key).enabled, "{key} enabled while Varia is on");
     }
@@ -923,10 +932,8 @@ fn varia_off_disables_the_four_pitch_inputs_and_restores_their_drafts() {
     app.choose_form_selector("vary_pitch", "false".into());
     let form = app.form().unwrap();
     for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
-        assert!(!form.field(key).expect(key).enabled, "{key} disabled while Varia is off");
+        assert!(!form.field(key).expect(key).enabled, "{key} disabled again");
     }
-    // The independent pedal phase stays available.
-    assert!(form.field("phase_deg").expect("phase_deg").enabled, "phase_deg stays enabled");
     // Turn Varia back on: the typed draft returns.
     app.choose_form_selector("vary_pitch", "true".into());
     let form = app.form().unwrap();
@@ -940,7 +947,6 @@ fn varia_off_disables_the_four_pitch_inputs_and_restores_their_drafts() {
     let steps = app.doc().history.steps().len();
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().history.steps().len(), steps + 1, "one undo step");
-    let _ = before;
 }
 
 #[test]
@@ -949,6 +955,8 @@ fn varia_off_apply_keeps_the_saved_foot_motion() {
     // disabled fields' drafts; the saved JSON changes only by the toggle.
     let mut app = app();
     app.open_command("posture");
+    // Turn Varia on, type a pitch value, then turn Varia off again.
+    app.choose_form_selector("vary_pitch", "true".into());
     set(&mut app, "phase_b_deg", "271");
     app.choose_form_selector("vary_pitch", "false".into());
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
