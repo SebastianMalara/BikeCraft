@@ -245,3 +245,59 @@ fn on_a_phone_the_refused_field_is_in_view_and_described_by_the_one_reason() {
 }
 
 const IN_VIEW: usize = 428;
+
+/// A newer part revision saved in another window brings fields the open panel
+/// has not drawn yet: the refusal, its field and the typed text stay.
+#[test]
+fn new_fields_reaching_an_open_panel_keep_its_refusal() {
+    let settings = Settings { lang: Lang::It, ..Settings::default() };
+    let mut h: Harness<'_, State> =
+        Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+    h.step();
+    let (mut loaded, mut seen, mut lost) = ("", BTreeSet::new(), Vec::new());
+    for target in targets() {
+        if target.cmd == "primary" || seen.contains(target.cmd) {
+            continue;
+        }
+        if loaded != target.project {
+            let document = serde_json::from_str(target.project).unwrap();
+            assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+            loaded = target.project;
+        }
+        target.open(h.state_mut().as_mut().unwrap());
+        h.state_mut().as_mut().unwrap().reset_draft();
+        h.run_steps(3);
+        let app = h.state_mut().as_mut().unwrap();
+        let Some(index) = app.form().and_then(|f| f.fields.iter().position(|f| f.key == target.key)) else { continue };
+        app.panel_mut().unwrap().draft[index] = "abc".into();
+        h.run_steps(2);
+        if h.state_mut().as_mut().unwrap().apply_panel() {
+            continue;
+        }
+        h.run_steps(3);
+        seen.insert(target.cmd);
+        let panel = h.state_mut().as_mut().unwrap().panel_mut().unwrap();
+        let error = panel.error.clone();
+        // As if the panel had been drawn before the last field existed.
+        let gone = (0..panel.draft_keys.len()).rev().find(|i| panel.draft_keys[*i] != target.key).unwrap();
+        panel.draft.remove(gone);
+        panel.draft_keys.remove(gone);
+        panel.draft_base.remove(gone);
+        if let Some(i) = panel.error_field.as_mut().filter(|i| **i > gone) {
+            *i -= 1;
+        }
+        h.run_steps(3);
+        let panel = h.state().as_ref().unwrap().panel().unwrap();
+        let at = panel.draft_keys.iter().position(|k| *k == target.key);
+        if panel.error != error || panel.error_field != at || at.map(|i| panel.draft[i].as_str()) != Some("abc") {
+            lost.push(format!("{}: {:?} -> {:?}, field {:?} at {at:?}", target.name(), error, panel.error, panel.error_field));
+        }
+    }
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
+    assert_eq!(seen.len(), REOPENED);
+}
+
+const REOPENED: usize = 45;
