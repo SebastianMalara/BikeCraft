@@ -1609,6 +1609,25 @@ fn late_texts_and_fields_keep_what_is_typed() {
     assert_eq!(field_draft(a, "down_tube"), other, "after the new fields");
 }
 
+/// Texts that arrive while the panel shows why it refused a file keep that
+/// message; one that only said to wait for them goes.
+#[test]
+fn late_texts_keep_the_panel_error() {
+    let mut h = harness();
+    open_mine(h.state_mut().as_mut().unwrap());
+    import(&mut h, b"{\"format\":\"something\"}".to_vec());
+    assert_eq!(error(h.state().as_ref().unwrap()), Some(t("mine.notParts")));
+    let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+    h.step();
+    assert_eq!(error(h.state().as_ref().unwrap()), Some(t("mine.notParts")), "after the texts");
+    for key in ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"] {
+        h.state_mut().as_mut().unwrap().panel_mut().unwrap().error = Some(t(key));
+        let _ = bikecraft_egui::i18n::install_parts(Lang::Pt, "{}");
+        h.step();
+        assert_eq!(error(h.state().as_ref().unwrap()), None, "{key}");
+    }
+}
+
 /// The text in the open panel for a field (what is typed or picked).
 fn field_draft(a: &BikeCraftApp, key: &str) -> String {
     let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
