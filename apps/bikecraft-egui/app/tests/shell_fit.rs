@@ -999,7 +999,7 @@ fn project_picker_is_never_past_its_end_after_a_turn() {
 /// The panels' drop-down lists stay inside the window, with the focused option whole.
 #[test]
 fn a_drop_down_list_follows_a_turn_without_input() {
-    let (mut run, mut failed) = (0, Vec::new());
+    let (mut run, mut none, mut gone, mut failed) = (0, 0, 0, Vec::new());
     for cmd in ["chain", "add_tube", "chainrings"] {
         for (a, b) in TURNS {
             for (from, to) in [(a, b), (b, a)] {
@@ -1011,20 +1011,28 @@ fn a_drop_down_list_follows_a_turn_without_input() {
                     settle(&mut hs);
                     let Some((layer, _)) = panel_place(&hs) else { continue };
                     let combo = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::ComboBox) && w.focusable);
-                    let Some(combo) = combo.filter(|w| w.visible.height() > 20.0) else { continue };
+                    // No list to open: none in the panel, or scrolled out of view.
+                    let Some(combo) = combo.filter(|w| w.visible.height() > 20.0) else {
+                        none += 1;
+                        continue;
+                    };
                     give_focus(&mut hs, combo.id);
                     press(&hs, Key::Enter, Modifiers::NONE);
                     settle(&mut hs);
                     let popup = LayerId::new(egui::Order::Foreground, combo.id.with("popup"));
-                    if !egui::Popup::is_id_open(&hs.ctx, popup.id) {
-                        continue;
-                    }
+                    assert!(egui::Popup::is_id_open(&hs.ctx, popup.id), "{cmd} {from:?} {scale}: the list does not open");
                     press(&hs, Key::End, Modifiers::NONE);
                     settle(&mut hs);
                     turn(&mut hs, to, scale);
                     let step = format!("{cmd} {}x{} to {}x{} {scale}", from.x, from.y, to.x, to.y);
-                    // A list whose control changes place may close; one that stays open fits.
+                    // A list closes only with its control: one still in view has its list open.
                     if !egui::Popup::is_id_open(&hs.ctx, popup.id) {
+                        let shown = panel_place(&hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+                        if shown.iter().any(|w| w.id == combo.id && w.visible.height() > 20.0) {
+                            failed.push(format!("{step}: the list closed, its control is in view"));
+                        } else {
+                            gone += 1;
+                        }
                         continue;
                     }
                     run += 1;
@@ -1038,8 +1046,9 @@ fn a_drop_down_list_follows_a_turn_without_input() {
             }
         }
     }
-    println!("{run} cases");
-    assert!(run >= 12 && failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+    println!("{run} cases, {none} with no list to open, {gone} with the control gone");
+    assert!(failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
+    assert_eq!((run, none, gone), (42, 6, 0), "cases walked, without a list, with the control gone");
 }
 
 /// Every row of choices in Settings reads, and is walked by Tab, in the order given here.
@@ -1193,9 +1202,14 @@ fn every_panel_at(shard: usize, sizes: &[(Vec2, f32)], lang: Lang, check: impl F
                 failed.push(format!("{}x{} {scale} {cmd}: {e}", size.x, size.y));
                 println!("BAD {}", failed.last().unwrap());
             }
-            egui::Popup::close_all(&hs.ctx);
             app(&mut hs).close_panel();
             settle(&mut hs);
+            // A list left open goes with its panel: nothing is closed for it here.
+            if egui::Popup::is_any_open(&hs.ctx) {
+                failed.push(format!("{}x{} {scale} {cmd}: a list outlives its panel", size.x, size.y));
+                egui::Popup::close_all(&hs.ctx);
+                settle(&mut hs);
+            }
         }
     }
     println!("{cases} cases");
@@ -1219,6 +1233,11 @@ fn drawing_beside_each_field(hs: &mut Harness<'static, State>, cmd: &str) -> Vec
     let has_drawing = drawing(hs);
     if has_drawing.is_none() {
         println!("no drawing: {cmd}");
+    }
+    // Under 300 points of window (844x390 with text 150 %) the column has about 120: the drawing,
+    // its letters and a caption cannot all show at once, and it scrolls.
+    if app(hs).probe.layout.is_some_and(|l| l.params_columns) && ctx.content_rect().height() >= 300.0 {
+        out.extend(cut_beside_the_drawing(hs, place, has_drawing));
     }
     let control = |w: &Shown| {
         w.focusable
@@ -1256,6 +1275,52 @@ fn drawing_beside_each_field(hs: &mut Harness<'static, State>, cmd: &str) -> Vec
     out
 }
 
+/// The texts under a drawing that stands beside the fields which the panel opens with cut through.
+fn cut_beside_the_drawing(hs: &Harness<'static, State>, place: Rect, drawing: Option<Rect>) -> Vec<String> {
+    let Some(drawing) = drawing else { return Vec::new() };
+    let under = |at: &Rect| at.center().y > drawing.bottom() && drawing.x_range().expand(12.0).contains(at.center().x);
+    texts(hs, place)
+        .into_iter()
+        .filter(|(_, at, clip)| under(at) && at.height() < clip.height() && at.bottom() > clip.bottom() + 0.6)
+        .map(|(text, at, clip)| format!("“{text}” {:?} is cut at {:?} on opening", at.y_range(), clip.y_range()))
+        .collect()
+}
+
+#[test]
+fn the_text_under_the_drawing_is_whole_beside_the_belt_fields() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::De);
+    let mut failed = Vec::new();
+    for size in [vec2(667.0, 340.0), vec2(667.0, 375.0), vec2(844.0, 390.0)] {
+        // 667x340 with text 130 % leaves the column 121 points: the drawing's 72, the letters and
+        // the belt's three lines of caption are 18 more, so it scrolls.
+        for scale in [1.0, 1.3].into_iter().filter(|&s| size.y > 340.0 || s == 1.0) {
+            for lang in Lang::ALL {
+                window(&mut hs, size, scale);
+                speak(&mut hs, lang);
+                for mode in ["derailleur", "belt"] {
+                    app(&mut hs).open_command("chain");
+                    let panel = app(&mut hs).panel_mut().unwrap();
+                    let i = panel.draft_keys.iter().position(|k| k == "mode").unwrap();
+                    panel.draft[i] = mode.into();
+                    settle(&mut hs);
+                    let (layer, place) = panel_place(&hs).unwrap();
+                    let images = widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::Image)).map(|w| w.visible);
+                    let drawing = images.filter(|r| r.is_positive()).max_by(|a, b| a.area().total_cmp(&b.area()));
+                    if app(&mut hs).probe.layout.is_some_and(|l| l.params_columns) {
+                        for e in cut_beside_the_drawing(&hs, place, drawing) {
+                            failed.push(format!("{}x{} {scale} {lang:?} {mode}: {e}", size.x, size.y));
+                        }
+                    }
+                    app(&mut hs).close_panel();
+                    settle(&mut hs);
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
 /// Focus a control the way a screen reader and the letters of a drawing do.
 fn give_focus(hs: &mut Harness<'static, State>, id: Id) {
     hs.event(Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
@@ -1265,6 +1330,51 @@ fn give_focus(hs: &mut Harness<'static, State>, id: Id) {
         data: None,
     }));
     settle(hs);
+}
+
+/// A drawing the user has scrolled stays there while the letter of the field in use is in view.
+#[test]
+fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    window(&mut hs, vec2(667.0, 340.0), 1.0);
+    let (mut scrolled, mut kept) = (0, Vec::new());
+    for cmd in every_panel() {
+        app(&mut hs).open_command(cmd);
+        settle(&mut hs);
+        let beside = app(&mut hs).panel().is_some() && app(&mut hs).probe.layout.is_some_and(|l| l.params_columns);
+        let at = panel_place(&hs).filter(|_| beside);
+        if let Some((layer, place)) = at {
+            let top = |hs: &Harness<'static, State>| {
+                let images = widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::Image) && place.contains(w.rect.center()));
+                images.max_by(|a, b| a.rect.area().total_cmp(&b.rect.area())).map(|w| w.rect)
+            };
+            let before = top(&hs);
+            // Opened again, it starts from the top: the scroll does not outlive the panel.
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            assert_eq!(top(&hs), before, "{cmd} opens where the last scroll left a drawing");
+            scroll_panel(&mut hs, place, &COLUMNS[..1], -12.0);
+            if let Some((before, moved)) = before.zip(top(&hs)).filter(|(a, b)| b.top() < a.top() - 4.0) {
+                scrolled += 1;
+                let field = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::TextInput) && w.rect.left() > before.right());
+                if let Some(field) = field {
+                    give_focus(&mut hs, field.id);
+                    if top(&hs).is_some_and(|now| (now.top() - moved.top()).abs() < 1.0) {
+                        kept.push(cmd);
+                    }
+                }
+            }
+        }
+        app(&mut hs).close_panel();
+        settle(&mut hs);
+    }
+    // The first field of these has its letter in view after a small scroll.
+    for cmd in ["rear", "profile", "sleeves", "derailleurs", "posture", "mass"] {
+        assert!(kept.contains(&cmd), "{cmd} moved its drawing: {kept:?} of {scrolled} stayed");
+    }
 }
 
 /// Where the pointer turns the wheel: over the drawing's column, and over the fields.
@@ -1310,10 +1420,12 @@ fn never_whole(hs: &mut Harness<'static, State>, layer: LayerId, place: Rect) ->
     let mut left: Vec<(Id, String)> = Vec::new();
     let mut seen: HashSet<Id> = HashSet::new();
     // Again in small steps for what the first ones jump over.
-    for (column, step) in [(COLUMNS[0], -24.0), (COLUMNS[1], -24.0), (COLUMNS[0], -6.0), (COLUMNS[1], -6.0)] {
+    // The last pair is for a text a point or two shorter than what it scrolls in.
+    let passes = [-24.0, -6.0, -1.5].into_iter().flat_map(|step| COLUMNS.map(|column| (column, step)));
+    for (column, step) in passes {
         // A wide table scrolls sideways too.
         let sideways = step == -6.0;
-        if sideways && left.iter().all(|(id, _)| seen.contains(id)) {
+        if step > -24.0 && left.iter().all(|(id, _)| seen.contains(id)) {
             break;
         }
         scroll_panel(hs, place, &COLUMNS, 40_000.0);
@@ -1332,8 +1444,11 @@ fn never_whole(hs: &mut Harness<'static, State>, layer: LayerId, place: Rect) ->
                 for w in now.into_iter().filter(|w| {
                     w.role.is_some_and(|r| r != Role::Image && r != Role::ScrollBar) && w.rect.is_positive() && w.rect.width() > 12.0
                 }) {
-                    // A text of some lines may take more room than there is: it is read while it scrolls.
-                    let long = w.visible.height() > 36.0 && (!w.focusable || w.rect.height() > 48.0);
+                    // Only a text taller than the visible area, a row's own included, may be partly out of
+                    // view: it is read while it scrolls. The header and the buttons take their part of the panel.
+                    let body = bars.iter().filter(|b| b.right() >= w.rect.center().x).min_by(|a, b| a.right().total_cmp(&b.right()));
+                    let view = body.map_or(place.height() - 86.0, |b| b.height());
+                    let long = (!w.focusable || w.role == Some(Role::Button)) && w.rect.height() + 1.0 > view && w.visible.height() > 36.0;
                     let room = w.visible.height() + 1.0 >= w.rect.height() || long;
                     if w.visible.is_positive()
                         && room
@@ -1508,6 +1623,21 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
             if let Err(e) = row_is_whole(hs, "at the end") {
                 bad(e);
             }
+            // Down from the last row is the first, and up from there the last one again.
+            for (key, down) in [(Key::ArrowDown, true), (Key::ArrowUp, false), (Key::ArrowUp, false), (Key::ArrowDown, true)] {
+                let option = |id: Option<Id>| options.iter().position(|r| Some(r.id) == id);
+                let before = option(ctx.memory(|m| m.focused()));
+                press(hs, key, Modifiers::NONE);
+                settle(hs);
+                let now = option(ctx.memory(|m| m.focused()));
+                let next = before.map(|at| (at + if down { 1 } else { count - 1 }) % count);
+                if count > 1 && now != next {
+                    bad(format!("{key:?} goes from {before:?} to {now:?}"));
+                }
+                if let Err(e) = row_is_whole(hs, "after an arrow") {
+                    bad(e);
+                }
+            }
             // The first Escape closes the list alone.
             press(hs, Key::Escape, Modifiers::NONE);
             settle(hs);
@@ -1633,9 +1763,11 @@ fn a_widened_table_is_clear_of_the_scroll_bar() {
 fn a_check_shows_a_whole_result_beside_its_open_drawing_on_a_phone() {
     let mut hs = harness();
     full_project(&mut hs, Lang::It);
-    window(&mut hs, vec2(390.0, 844.0), 1.0);
     let mut failed = Vec::new();
-    for lang in Lang::ALL {
+    for (size, lang) in
+        [vec2(390.0, 844.0), vec2(360.0, 740.0), vec2(320.0, 568.0)].into_iter().flat_map(|size| Lang::ALL.map(|lang| (size, lang)))
+    {
+        window(&mut hs, size, 1.0);
         speak(&mut hs, lang);
         for cmd in ["drive_compat", "inspection", "uci"] {
             app(&mut hs).open_command(cmd);
@@ -1658,7 +1790,7 @@ fn a_check_shows_a_whole_result_beside_its_open_drawing_on_a_phone() {
                 widgets(&hs.ctx, panel_place(&hs).unwrap().0).into_iter().any(|w| w.role == Some(Role::Image) && w.visible.height() > 80.0);
             if !whole || !image {
                 failed.push(format!(
-                    "{lang:?} {cmd}: drawing {image}, rows {:?} in {place:?}, texts {:?}",
+                    "{size:?} {lang:?} {cmd}: drawing {image}, rows {:?} in {place:?}, texts {:?}",
                     rows.iter().take(3).collect::<Vec<_>>(),
                     shown.iter().map(|t| (&t.0, t.1.y_range(), t.2.y_range())).collect::<Vec<_>>()
                 ));
@@ -1708,8 +1840,8 @@ fn footer_inside_the_card(hs: &mut Harness<'static, State>, cmd: &str) -> Vec<St
         if scrolls && foot - place.top() < 40.0 + 96.0 {
             out.push(format!("{lang:?}: {} points for its fields in {place:?}", foot - place.top() - 40.0));
         }
-        // On a phone on its side they share the header, and leave its title whole.
-        if hs.ctx.content_rect().size() == vec2(844.0, 390.0) {
+        // Where they share the header, on a short window, they leave its title whole.
+        {
             for (text, at, clip) in texts(hs, place).iter().filter(|t| t.1.bottom() < place.top() + 42.0) {
                 if at.right() > clip.right() + 0.6 {
                     out.push(format!("{lang:?}: “{text}” {:?} is cut at {:?}", at.x_range(), clip.x_range()));
@@ -1724,8 +1856,56 @@ fn footer_inside_the_card(hs: &mut Harness<'static, State>, cmd: &str) -> Vec<St
         }
     }
     speak(hs, Lang::De);
+    out.extend(view_switch_whole_or_gone(hs));
     out
 }
+
+/// The 2D/3D switch is whole on the screen and clear of the panel, or gone with its keyboard stop.
+fn view_switch_whole_or_gone(hs: &mut Harness<'static, State>) -> Option<String> {
+    let window = hs.ctx.content_rect();
+    // A dialog lies over everything: what is under it is not in use.
+    if app(hs).probe.window.is_some() {
+        return None;
+    }
+    let place = app(hs).probe.layout.and_then(|l| l.params);
+    let (switch, label) = (app(hs).probe.view_bar, app(hs).lang().t("view_2d"));
+    match switch {
+        Some(bar) if !window.contains_rect(bar) || place.is_some_and(|p| p.shrink(0.5).intersects(bar)) => {
+            Some(format!("the view switch is at {bar:?}, the panel at {place:?} in {window:?}"))
+        }
+        None if hs.query_by_label(label).is_some() => Some("the view switch is hidden and reachable".into()),
+        _ => None,
+    }
+}
+
+/// The sizes the footer's sweep does not have: the title is whole or ends in an ellipsis, and the
+/// view switch is whole or gone.
+fn header_and_switch(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for lang in Lang::ALL {
+        speak(hs, lang);
+        let Some((_, place)) = panel_place(hs) else { return vec!["no panel in view".into()] };
+        for (text, at, clip) in texts(hs, place).iter().filter(|t| t.1.bottom() < place.top() + 42.0) {
+            if at.right() > clip.right() + 0.6 {
+                out.push(format!("{lang:?}: “{text}” {:?} is cut at {:?}", at.x_range(), clip.x_range()));
+            }
+        }
+        out.extend(view_switch_whole_or_gone(hs));
+    }
+    speak(hs, Lang::De);
+    out
+}
+
+const HEADER_SIZES: [(Vec2, f32); 7] = [
+    (vec2(667.0, 375.0), 1.0),
+    (vec2(667.0, 375.0), 1.5),
+    (vec2(667.0, 340.0), 1.0),
+    (vec2(667.0, 340.0), 1.5),
+    (vec2(568.0, 320.0), 1.0),
+    (vec2(568.0, 320.0), 1.3),
+    (vec2(568.0, 320.0), 1.5),
+];
+shards!(every_header_and_switch_is_whole, HEADER_SIZES, header_and_switch);
 
 const FOOTER_SIZES: [(Vec2, f32); 16] = [
     (vec2(390.0, 844.0), 1.0),
@@ -1754,9 +1934,20 @@ fn the_first_view_shows_the_whole_bicycle_between_the_bars() {
     let mut hs = harness();
     full_project(&mut hs, Lang::It);
     let mut out = Vec::new();
-    for size in [vec2(844.0, 390.0), vec2(667.0, 340.0), vec2(568.0, 320.0)] {
+    let sizes = [
+        vec2(1440.0, 900.0),
+        vec2(632.0, 900.0),
+        vec2(390.0, 844.0),
+        vec2(360.0, 740.0),
+        vec2(320.0, 568.0),
+        vec2(844.0, 390.0),
+        vec2(667.0, 340.0),
+        vec2(568.0, 320.0),
+    ];
+    for size in sizes {
         for scale in [1.0, 1.3, 1.5] {
-            for turned in [false, true] {
+            // A computer's window does not turn.
+            for turned in [false, true].into_iter().take(if size.x > 1000.0 { 1 } else { 2 }) {
                 window(&mut hs, if turned { vec2(size.y, size.x) } else { size }, scale);
                 app(&mut hs).doc_mut().views = [None; 2];
                 settle(&mut hs);
@@ -1770,8 +1961,57 @@ fn the_first_view_shows_the_whole_bicycle_between_the_bars() {
                 if !room.shrink(6.0).contains_rect(bike) {
                     out.push(format!("{size:?} at {scale}, turned {turned}: {bike:?} leaves {room:?}"));
                 }
+                // At 568x320 and 150 % the canvas is 29 points high, lower than the switch: it goes.
+                let no_room = size == vec2(568.0, 320.0) && scale == 1.5;
+                match probe.view_bar {
+                    None if no_room => (),
+                    Some(switch) if !no_room && room.expand(0.6).contains_rect(switch) && !switch.intersects(bike) => (),
+                    switch => out.push(format!("{size:?} at {scale}, turned {turned}: the switch {switch:?}, the bicycle {bike:?}")),
+                }
             }
         }
     }
     assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// A panel that closes under its open list takes the list with it: the focus goes back to what
+/// opened the panel, and the next opening starts afresh.
+#[test]
+fn a_panel_closed_with_its_list_open_leaves_nothing_behind() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0), vec2(844.0, 390.0)] {
+        window(&mut hs, size, 1.0);
+        let label = app(&mut hs).lang().t("cmd.add_tube");
+        let shown = widgets(&hs.ctx, LayerId::background());
+        let opener = shown.into_iter().find(|w| w.focusable && w.label == label);
+        let mut first = None;
+        for round in 0..2 {
+            match &opener {
+                Some(opener) => {
+                    give_focus(&mut hs, opener.id);
+                    press(&hs, Key::Enter, Modifiers::NONE);
+                }
+                // A narrow window has no button for it in the ribbon.
+                None => app(&mut hs).open_command("add_tube"),
+            }
+            settle(&mut hs);
+            let (layer, _) = panel_place(&hs).unwrap();
+            let combo = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::ComboBox) && w.focusable).unwrap();
+            give_focus(&mut hs, combo.id);
+            press(&hs, Key::Enter, Modifiers::NONE);
+            settle(&mut hs);
+            let chosen = focused_row(&hs, None).map(|(_, _, at)| at);
+            assert!(chosen.is_some(), "{size:?}, opening {round}: the focus is not in the list");
+            assert_eq!(*first.get_or_insert(chosen), chosen, "{size:?}: the list does not start afresh");
+            press(&hs, Key::End, Modifiers::NONE);
+            settle(&mut hs);
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+            assert!(!egui::Popup::is_any_open(&hs.ctx) && floating(&hs.ctx).is_empty(), "{size:?}: {:?}", floating(&hs.ctx).len());
+            if let Some(opener) = &opener {
+                assert_eq!(hs.ctx.memory(|m| m.focused()), Some(opener.id), "{size:?}: the focus after closing");
+            }
+        }
+    }
 }

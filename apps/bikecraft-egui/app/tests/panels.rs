@@ -2201,11 +2201,12 @@ fn close_labels_are_distinct_in_all_six_languages() {
 fn tools_close_and_only_editors_apply() {
     use bikecraft_egui::forms::{confirmation, Behaviour, Confirmation, Kind};
     let (mut failed, mut cases) = (Vec::new(), 0);
-    for (name, project) in [
-        ("frame only", include_str!("../../../../examples/albarda-custom-m.json")),
-        ("complete", include_str!("../../../../examples/gravel-drivetrain.json")),
-    ] {
-        let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It, false);
+    let frame = ("frame only", include_str!("../../../../examples/albarda-custom-m.json"));
+    let complete = ("complete", include_str!("../../../../examples/gravel-drivetrain.json"));
+    // Both projects on a computer, the whole one on a phone in every language too.
+    let runs = [(frame, Vec2::new(1440.0, 900.0), Lang::It), (complete, Vec2::new(1440.0, 900.0), Lang::It)];
+    for ((name, project), size, lang) in runs.into_iter().chain(Lang::ALL.map(|lang| (complete, Vec2::new(390.0, 844.0), lang))) {
+        let mut h = harness_in(size, lang, false);
         assert!(app(&mut h).load(serde_json::from_str(project).unwrap(), None, name, true));
         app(&mut h).screen = bikecraft_egui::app::Screen::Work;
         settle(&mut h);
@@ -2228,7 +2229,7 @@ fn tools_close_and_only_editors_apply() {
             if confirmation(cmd) == Some(Confirmation::Tool) {
                 // Compatibility closes from its header.
                 if (close, cancel, apply) != (usize::from(cmd != "drive_compat"), 0, 0) {
-                    failed.push(format!("{name}, {cmd}: {close} Close, {cancel} Cancel, {apply} Apply"));
+                    failed.push(format!("{name} {size:?} {lang:?}, {cmd}: {close} Close, {cancel} Cancel, {apply} Apply"));
                 }
             } else if apply > 0 {
                 let input = |k: &Kind| {
