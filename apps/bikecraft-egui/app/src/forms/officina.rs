@@ -137,12 +137,7 @@ fn range(lang: Lang, v: &Value) -> String {
 
 /// A Studio message when the key exists, the fallback otherwise (`pointLabels[id] ? text(…) : id`).
 fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
-    let text = lang.t(key);
-    if text == "?" || text.is_empty() {
-        fallback.to_string()
-    } else {
-        text.to_string()
-    }
+    lang.find(key).filter(|text| !text.is_empty()).unwrap_or(fallback).to_string()
 }
 
 pub(crate) fn member_label(lang: Lang, id: &str) -> String {
@@ -907,7 +902,7 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
             None => t(&format!("shop.jointLabels.{joint}")),
         };
         let flange = format!("shop.flangeLabels.{}", cut["flange_status"].as_str().unwrap_or_default());
-        let status = if lang.t(&flange) != "?" && cut["flange_status"].is_string() {
+        let status = if lang.find(&flange).is_some() && cut["flange_status"].is_string() {
             t(&flange)
         } else {
             t(&format!("shop.statusLabels.{}", cut["status"].as_str().unwrap_or_default()))
@@ -2649,12 +2644,12 @@ mod tests {
     #[test]
     fn joint_sheet_prints_pair_lengths_with_locale_rounding() {
         let report = json!({"trunnions":[{
-            "id":"shift", "hardware":{"routing":"exposed"},
+            "id":"shift", "hardware":{"style":"flats", "routing":"exposed"},
             "station_mm":112.47, "edges_mm":[-21.26, 13.0], "spacing_mm":4.24,
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
             "contact":true, "gap_mm":-3.46, "lever_deg":10.25, "steering_deg":-2.}
         },{
-            "id":"touching", "hardware":{"routing":"exposed"},
+            "id":"touching", "hardware":{"style":"flats", "routing":"exposed"},
             "station_mm":212., "edges_mm":[-0.0, -0.04], "spacing_mm":-0.04,
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
                 "contact":true, "gap_mm":-0.04, "lever_deg":10., "steering_deg":-2.}

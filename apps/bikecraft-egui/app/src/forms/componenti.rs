@@ -1550,14 +1550,10 @@ fn clearance_table(c: &Ctx, form: &mut Form, report: &Value, targets: &str, stat
         .into_iter()
         .flatten()
         .map(|(id, result)| {
-            let key = format!("{targets}{id}");
-            let label = c.t(&key);
-            let label = if label == key && id.ends_with("_bottle") {
-                c.lang.f("cargo.target.bottle", &[("id", id.trim_end_matches("_bottle"))])
-            } else if label == key {
-                id.clone()
-            } else {
-                label
+            let label = match (c.lang.find(&format!("{targets}{id}")), id.strip_suffix("_bottle")) {
+                (Some(label), _) => label.into(),
+                (None, Some(mount)) => c.lang.f("cargo.target.bottle", &[("id", mount)]),
+                (None, None) => id.clone(),
             };
             let lower = result["lower_mm"].as_f64();
             let shown = lower.map_or_else(String::new, |v| super::format(c.lang, c.units, Unit::Mm, (v * 100.0).floor() / 100.0));

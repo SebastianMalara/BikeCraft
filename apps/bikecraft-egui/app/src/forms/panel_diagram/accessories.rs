@@ -1,6 +1,6 @@
 //! Technical accessory views. Their artwork and captions travel with the diagram bundle.
 
-use super::{hidden_caption, text, Slot, Spec};
+use super::{hidden_caption, text, text_key, Slot, Spec};
 use crate::i18n::{fill, Lang};
 use std::borrow::Cow;
 
@@ -149,8 +149,7 @@ pub(super) fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'stat
 
 fn datum(lang: Lang, spec: &Spec, slot: Option<&Slot>, draft: &DraftView<'_>) -> Cow<'static, str> {
     if let Some(slot) = slot {
-        let datum = text(lang, spec.id, slot.key);
-        let datum = if datum == "?" { slot.name } else { datum };
+        let datum = lang.find(&text_key(lang, spec.id, slot.key)).unwrap_or(slot.name);
         if slot.key == "distance_mm" && !draft.tube.is_empty() {
             let ends = match draft.tube {
                 "down_tube" => Some(("bb", "down_head_joint")),

@@ -91,13 +91,18 @@ const MIN_NARROW: f32 = 100.0;
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
+    lang.t(&text_key(lang, id, part))
+}
+
+/// The key of [`text`], for a part the diagram may lack.
+fn text_key(lang: Lang, id: &str, part: &str) -> String {
     let id = if matches!(id, "own_fork" | "own_fork_axial") { "fork" } else { id };
     // A variant of a diagram (`motor-rack` of `motor`) keeps the base's texts it does not replace.
     let own = format!("diagram.{id}.{part}");
     if lang.has(&own) {
-        return lang.t(&own);
+        return own;
     }
-    lang.t(&format!("diagram.{}.{part}", id.split('-').next().unwrap_or(id)))
+    format!("diagram.{}.{part}", id.split('-').next().unwrap_or(id))
 }
 
 /// The SVG with the lines of `key` in the accent. A line takes the dimension ink of the
@@ -985,7 +990,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     } else {
         id
     };
-    let marks = if guide { fit::marks(lang, spec) } else { Cow::Borrowed(text(lang, marks_id, "marks")) };
+    // The frame drawings place their letters in `frame::position`; the overviews have none.
+    let marks =
+        if guide { fit::marks(lang, spec) } else { Cow::Borrowed(lang.find(&text_key(lang, marks_id, "marks")).unwrap_or_default()) };
     let (hover, clicked) = if chips {
         chip_row(ui, state, slots, lit, columns, tube_profile, tab_badges)
     } else {
