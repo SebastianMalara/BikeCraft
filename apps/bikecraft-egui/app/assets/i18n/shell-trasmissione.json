@@ -2174,5 +2174,13 @@
     "es": "Fijado por la correa del catálogo",
     "fr": "Fixé par la courroie du catalogue",
     "pt": "Definido pela correia do catálogo"
+  },
+  "driveConfig.rangeError": {
+    "it": "{field}: usa un valore tra {min} e {max}.",
+    "en": "{field}: use a value between {min} and {max}.",
+    "de": "{field}: Verwende einen Wert zwischen {min} und {max}.",
+    "es": "{field}: usa un valor entre {min} y {max}.",
+    "fr": "{field} : utilise une valeur entre {min} et {max}.",
+    "pt": "{field}: usa um valor entre {min} e {max}."
   }
 }

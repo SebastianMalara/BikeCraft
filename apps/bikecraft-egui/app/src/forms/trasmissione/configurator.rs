@@ -776,8 +776,14 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
     let lang = app.lang();
     if let Some((key, text)) = config.rejected_input() {
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
-        let label = INPUT_LABELS[key];
-        return Err(lang.f("field_invalid", &[("field", lang.t(label)), ("text", text.trim())]));
+        let label = lang.t(INPUT_LABELS[key]);
+        let trimmed = text.trim();
+        // A number outside its range gets the range, not «not a number».
+        if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
+            let fmt = |v: f64| lang.number(v, 0);
+            return Err(lang.f("driveConfig.rangeError", &[("field", &label), ("min", &fmt(lo)), ("max", &fmt(hi))]));
+        }
+        return Err(lang.f("field_invalid", &[("field", &label), ("text", trimmed)]));
     }
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
         return Err(lang.f("driveConfig.applyBlocked", &[("reason", message(lang, &block).as_str())]));
@@ -1359,6 +1365,16 @@ const INPUT_LABELS: [&str; 6] = [
     "driveConfig.ringTeeth",
     "driveConfig.cogTeeth",
 ];
+
+/// The accepted range of each numeric input, as passed to `number_field`.
+fn input_range(key: usize) -> Option<(f64, f64)> {
+    match key {
+        CRANK => Some((100.0, 220.0)),
+        SHORTER | LONGER => Some((0.0, 200.0)),
+        CADENCE => Some((20.0, 200.0)),
+        _ => None,
+    }
+}
 
 /// Teeth typed by hand: the draft lives in the configurator; it applies when the
 /// field loses focus (Enter or Tab).

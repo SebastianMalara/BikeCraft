@@ -3110,5 +3110,13 @@
     "es": "Vista previa",
     "fr": "Aperçu",
     "pt": "Pré-visual."
+  },
+  "refusal.fallback": {
+    "it": "Le modifiche sono ancora nel pannello. Controlla i valori inseriti e riprova.",
+    "en": "Your edits are still in the panel. Check the values and try again.",
+    "de": "Deine Änderungen sind noch im Panel. Prüfe die Werte und versuche es erneut.",
+    "es": "Las modificaciones siguen en el panel. Revisa los valores e inténtalo de nuevo.",
+    "fr": "Vos modifications sont encore dans le panneau. Vérifiez les valeurs et réessayez.",
+    "pt": "As alterações ainda estão no painel. Verifique os valores e tente novamente."
   }
 }

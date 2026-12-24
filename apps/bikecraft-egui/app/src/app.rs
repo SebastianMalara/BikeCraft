@@ -2233,7 +2233,11 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Err((field, e)) => self.refuse_panel(field, e),
+            Err((field, e)) => {
+                // Map raw engine text to the panel's language (E1/E3).
+                let e = crate::forms::localize_engine_error(self, &form, &e);
+                self.refuse_panel(field, e)
+            }
         }
     }
 

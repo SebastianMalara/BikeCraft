@@ -389,6 +389,10 @@ pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
         "seat_od" => (20.0, 50.0),
         "seat_wall" => (0.0, 5.0),
         "seat_bend_height" => (20.0, 300.0),
+        // Drivetrain sizing (crates/bikecraft-core/src/drive_sizing.rs `validate`).
+        "belt_pitch_mm" => (5.0, 30.0),
+        "extra_pairs" => (-10.0, 10.0),
+        "chain_pitch_mm" => (5.0, 30.0),
         _ => return (None, None),
     };
     (Some(r.0), Some(r.1))
@@ -676,7 +680,7 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                     let v = parse(units, *unit, text)
                         .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let u = unit_text(units, *unit);
@@ -855,6 +859,49 @@ pub(crate) fn apply_with_focus(
             let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
             (next, detail)
         }))
+}
+
+/// Map a raw engine refusal to the panel's language. Only messages that match
+/// a known core wording are rewritten; anything else (already localized panel
+/// errors, custom messages) passes through unchanged. Range limits are parsed
+/// from the rule's own message, not copied here.
+pub(crate) fn localize_engine_error(app: &BikeCraftApp, form: &Form, message: &str) -> String {
+    let lang = app.lang();
+    // Serde rejection of an emptied required number.
+    if message.contains("invalid type: null") {
+        if let Some(field) = form.fields.iter().find(|f| matches!(f.kind, Kind::Number { .. }) && f.enabled) {
+            return lang.f("field_invalid", &[("field", &field.label), ("text", "")]);
+        }
+        return lang.t("refusal.fallback").to_owned();
+    }
+    // "X must be between Y and Z" — the rule's own limits, parsed from the message.
+    if let Some((subject, lo, hi)) = parse_must_be_between(message) {
+        let label = form
+            .fields
+            .iter()
+            .find(|f| f.key == subject || f.key.replace('_', " ").eq_ignore_ascii_case(&subject))
+            .map_or_else(|| subject.replace('_', " "), |f| f.label.clone());
+        return lang.f("geometry.range.closed", &[("field", &label), ("min", &lo), ("max", &hi)]);
+    }
+    // Known core wordings that carry no actionable detail: neutral fallback.
+    if message.contains("is out of bounds")
+        || message.contains("are out of bounds")
+        || message.contains("does not match")
+        || message.contains("differs from")
+        || message.contains("Invalid frame specification")
+        || message.contains("invalid frame")
+    {
+        return lang.t("refusal.fallback").to_owned();
+    }
+    // Not a known engine wording: pass through (already localized or custom).
+    message.to_owned()
+}
+
+/// Parse "X must be between Y and Z" into (subject, min, max).
+fn parse_must_be_between(message: &str) -> Option<(String, String, String)> {
+    let (subject, rest) = message.split_once(" must be between ")?;
+    let (lo, hi) = rest.split_once(" and ")?;
+    Some((subject.trim().to_owned(), lo.trim().to_owned(), hi.trim().trim_end_matches('.').to_owned()))
 }
 
 /// An instant field changed to `value`: the new document (and the history
