@@ -760,8 +760,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             updated["special_frame"] = p["document"]["special_frame"].clone();
             // The bare frame does not show a legacy Long John's steering column.
             if p["member_materials"].is_null() {
-                models::retain_member_materials(&p["document"]["geometry"], &mut updated);
+                let source = documents::load_document(&p["document"])?;
+                models::retain_member_materials(&source, &mut updated);
             }
+            models::check_member_materials(p, &updated)?;
             special_frames::resolve(&updated, resources)?;
             return Ok(json!({"document":updated}));
         }
@@ -2058,30 +2060,29 @@ mod member_materials_tests {
     #[test]
     fn special_frame_apply_without_change_type_retains_materials() {
         let res = resources();
-        // Start from a regular frame with materials set.
-        let created = call("project.new", json!({"preset": "gravel"}), &res);
-        let mut doc = created["document"].clone();
-        doc["geometry"]["member_materials"] = json!({
-            "head_tube": "carbon",
-            "steering_column": "steel"
-        });
-        let doc = documents::load_document(&doc).unwrap();
+        // A material Long John (no front_offset_x_mm) has a steering-column tube.
+        let cargo = call(
+            "project.special_frame.apply",
+            json!({"document": road(&res), "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        let chosen = with_map(
+            "project.geometry",
+            json!({"document": cargo["document"]}),
+            json!({"head_tube": "carbon", "steering_column": "steel"}),
+            &res,
+        );
 
-        // Apply long_john without change_type: steering_column should be kept
-        // (Long John has a steering member), head_tube kept.
-        // Material Long John (no front_offset_x_mm) has a steering-column extra tube.
+        // Regenerating it without change_type keeps both choices.
         let result = call(
             "project.special_frame.apply",
-            json!({"document": doc, "family": "long_john", "variant": "diamond"}),
+            json!({"document": chosen, "family": "long_john", "variant": "diamond"}),
             &res,
         );
         let updated = &result["document"];
-        let map = updated["geometry"]["member_materials"].as_object().unwrap();
-        assert_eq!(map.get("head_tube").unwrap(), &json!("carbon"));
         assert_eq!(
-            map.get("steering_column").unwrap(),
-            &json!("steel"),
-            "Long John keeps steering_column"
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "steering_column": "steel"})
         );
 
         // Apply wheel_deck without change_type: steering_column must be dropped.
@@ -2225,13 +2226,13 @@ mod member_materials_tests {
                 let spec = models::frame_spec(&project["geometry"]).unwrap();
                 // The frame as resolved says which stays it has.
                 let graph = crate::connectivity::report(&spec).unwrap();
-                let mut source = project["geometry"].clone();
-                source["member_materials"] = frame_and_stays();
+                let mut source = project.clone();
+                source["geometry"]["member_materials"] = frame_and_stays();
                 let mut target = project.clone();
                 models::retain_member_materials(&source, &mut target);
                 for member in graph["members"].as_array().unwrap() {
                     let id = member["id"].as_str().unwrap();
-                    if let Some(material) = source["member_materials"].get(id) {
+                    if let Some(material) = source["geometry"]["member_materials"].get(id) {
                         assert_eq!(
                             &target["geometry"]["member_materials"][id],
                             material,
@@ -2411,6 +2412,108 @@ mod member_materials_tests {
         assert!(message.contains("reach"), "{message}");
         // A refused map does not let the accepted geometry change through.
         refused(json!({"seat_od": 31.8}), json!({"top_tube": "carbon"}));
+    }
+
+    #[test]
+    fn a_saved_null_map_is_refused() {
+        let res = resources();
+        let mut doc = road(&res);
+        doc["geometry"]["member_materials"] = Value::Null;
+        assert!(documents::load_document(&doc).is_err());
+    }
+
+    #[test]
+    fn the_old_bare_form_keeps_its_materials_through_a_special_frame() {
+        let res = resources();
+        let mut bare = road(&res)["geometry"].clone();
+        bare["member_materials"] = json!({"head_tube": "carbon"});
+        let applied = call(
+            "project.special_frame.apply",
+            json!({"document": bare, "family": "wheel_deck", "variant": "diamond"}),
+            &res,
+        );
+        assert_eq!(
+            applied["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+    }
+
+    fn with_bridge(document: &Value) -> Value {
+        let spec = models::frame_spec(&document["geometry"]).unwrap();
+        let mut rear = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear["bridges"] = json!({"chain_bridge": {
+            "axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0
+        }});
+        rear
+    }
+
+    #[test]
+    fn an_edit_naming_an_absent_tube_is_refused() {
+        let res = resources();
+        let doc = road(&res);
+        for changes in [json!({}), json!({"seat_od": 31.8})] {
+            for key in ["chain_bridge", "steering_column"] {
+                let refused = call_err(
+                    "project.geometry",
+                    json!({"document": doc, "changes": changes, "member_materials": {key: "carbon"}}),
+                    &res,
+                );
+                assert_eq!(
+                    refused["errors"][0]["message"],
+                    format!("This frame has no {key} tube: leave it out of member_materials.")
+                );
+            }
+        }
+        // The edit that adds the tube may give its material.
+        let added = call(
+            "project.geometry",
+            json!({"document": doc, "changes": {"rear_triangle": with_bridge(&doc)},
+                   "member_materials": {"chain_bridge": "carbon"}}),
+            &res,
+        );
+        assert_eq!(
+            added["document"]["geometry"]["member_materials"],
+            json!({"chain_bridge": "carbon"})
+        );
+    }
+
+    #[test]
+    fn an_entry_for_an_absent_tube_does_not_wake_up() {
+        let res = resources();
+        let mut doc = road(&res);
+        doc["geometry"]["member_materials"] =
+            json!({"head_tube": "steel", "chain_bridge": "carbon", "steering_column": "carbon"});
+        let doc = documents::load_document(&doc).expect("a hand-made file still opens");
+        let added = call(
+            "project.rear_triangle",
+            json!({"document": doc, "configuration": with_bridge(&doc)}),
+            &res,
+        );
+        let cargo = call(
+            "project.special_frame.apply",
+            json!({"document": doc, "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        for applied in [added, cargo] {
+            assert_eq!(
+                applied["document"]["geometry"]["member_materials"],
+                json!({"head_tube": "steel"})
+            );
+        }
+    }
+
+    #[test]
+    fn a_null_ground_target_is_an_omitted_one() {
+        let res = resources();
+        let edit = |extra: Value| {
+            let mut payload = json!({"document": road(&res), "changes": {"seat_od": 31.8}});
+            payload
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            call("project.geometry", payload, &res)
+        };
+        assert_eq!(edit(json!({"ground_targets": null})), edit(json!({})));
     }
 
     #[test]

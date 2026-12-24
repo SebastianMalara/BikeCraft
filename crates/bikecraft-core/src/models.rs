@@ -152,36 +152,51 @@ pub const MEMBER_MATERIAL_KEYS: &[&str] = &[
     "steering_column",
 ];
 
-/// Copy the source's `member_materials` to the target, keeping only the members
-/// the target frame has. Every route that can remove or replace a member calls
-/// it. The head tube always exists. A frame without a `rear_triangle` block
-/// still has its four stays; a block has the stays and bridges it names, so a
-/// removed bridge loses its selection. `steering_column` exists on a Long John
-/// only, material or legacy (a `wheel_deck` extra named `steering-column` is
-/// outside this feature).
-pub fn retain_member_materials(source_geometry: &Value, target_document: &mut Value) {
-    let Some(mut map) = source_geometry["member_materials"].as_object().cloned() else {
+/// Whether the frame of this frame document has the member. The head tube
+/// always exists. A frame without a `rear_triangle` block still has its four
+/// stays; a block has the stays and bridges it names. `steering_column` exists
+/// on a Long John only, material or legacy (a `wheel_deck` extra named
+/// `steering-column` is outside this feature).
+fn has_member(document: &Value, key: &str) -> bool {
+    let geometry = &document["geometry"];
+    let rear = &geometry["rear_triangle"];
+    match key {
+        "head_tube" => true,
+        "steering_column" => match geometry["front_cargo"]["family"].as_str() {
+            Some(family) => {
+                family == "long_john"
+                    && geometry["topology"]["extra_tubes"]
+                        .as_array()
+                        .is_some_and(|t| t.iter().any(|t| t["id"] == "steering-column"))
+            }
+            None => document["special_frame"]["family"] == "long_john",
+        },
+        "chain_bridge" | "seat_bridge" => !rear["bridges"][key].is_null(),
+        _ => rear.is_null() || !rear["stays"][key].is_null(),
+    }
+}
+
+/// An edit may only name tubes the resulting frame has.
+pub fn check_member_materials(payload: &Value, result: &Value) -> CoreResult<()> {
+    let frame = result.get("frame").unwrap_or(result);
+    let named = payload["member_materials"].as_object();
+    match named.and_then(|map| map.keys().find(|key| !has_member(frame, key))) {
+        Some(key) => Err(CoreError::validation(format!(
+            "This frame has no {key} tube: leave it out of member_materials."
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Copy the source document's `member_materials` to the target, keeping only the
+/// members that exist both before and after the change. Every route that can
+/// remove or replace a member calls it, with the loaded source.
+pub fn retain_member_materials(source: &Value, target_document: &mut Value) {
+    let Some(mut map) = source["geometry"]["member_materials"].as_object().cloned() else {
         return;
     };
-    let geometry = &target_document["geometry"];
-    let has_steering = match geometry["front_cargo"]["family"].as_str() {
-        Some(family) => {
-            family == "long_john"
-                && geometry["topology"]["extra_tubes"]
-                    .as_array()
-                    .is_some_and(|t| t.iter().any(|t| t["id"] == "steering-column"))
-        }
-        None => target_document["special_frame"]["family"] == "long_john",
-    };
-    let rear = &geometry["rear_triangle"];
     for &key in MEMBER_MATERIAL_KEYS {
-        let present = match key {
-            "head_tube" => true,
-            "steering_column" => has_steering,
-            "chain_bridge" | "seat_bridge" => !rear["bridges"][key].is_null(),
-            _ => rear.is_null() || !rear["stays"][key].is_null(),
-        };
-        if !present {
+        if !(has_member(source, key) && has_member(target_document, key)) {
             map.remove(key);
         }
     }

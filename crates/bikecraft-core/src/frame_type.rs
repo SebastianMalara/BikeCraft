@@ -216,7 +216,7 @@ fn restore_geometry(
     }
     // Member material retention: one shared function filters the map to the
     // members that exist in the new design and sets or removes it in place.
-    models::retain_member_materials(&source["geometry"], &mut result);
+    models::retain_member_materials(source, &mut result);
     result
 }
 

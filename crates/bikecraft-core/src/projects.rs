@@ -1286,7 +1286,7 @@ pub(crate) fn apply_geometry_with_components(
             "rear_triangle" | "topology" | "front_cargo" | "longtail" | "tandem_variant"
         )
     }) {
-        models::retain_member_materials(&original, &mut d);
+        models::retain_member_materials(&original_doc, &mut d);
     }
     for field in changed {
         d["evidence"][field] =
@@ -1515,14 +1515,18 @@ mod tests {
     #[test]
     fn retain_member_materials_filters_to_existing_members() {
         // Source has selections for head_tube, chain_left, chain_bridge, steering_column.
-        let source_geometry = json!({
+        let source_geometry = json!({"geometry": {
             "member_materials": {
                 "head_tube": "steel",
                 "chain_left": "carbon",
                 "chain_bridge": "aluminium",
                 "steering_column": "titanium"
-            }
-        });
+            },
+            // The source frame has all four: a Long John with a chainstay bridge.
+            "rear_triangle": {"stays": {"chain_left": {}}, "bridges": {"chain_bridge": {}}},
+            "front_cargo": {"family": "long_john", "variant": "diamond"},
+            "topology": {"extra_tubes": [{"id": "steering-column"}]}
+        }});
         // Target has a rear_triangle with chain_left but no chain_bridge, and is not Long John.
         let mut target = json!({
             "geometry": {
@@ -1614,7 +1618,7 @@ mod tests {
         );
 
         // Empty result removes the key.
-        let source_empty = json!({"member_materials": {"steering_column": "steel"}});
+        let source_empty = json!({"geometry": {"member_materials": {"steering_column": "steel"}}});
         let mut target_plain =
             json!({"geometry": {"member_materials": {"steering_column": "steel"}}});
         models::retain_member_materials(&source_empty, &mut target_plain);
