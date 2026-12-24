@@ -524,8 +524,10 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                     }
                     app(&mut h).panel_mut().unwrap().draft[index].clone_from(&next);
                     settle(&mut h);
-                    let asks = has_apply(&mut h);
-                    if asks && !mouse {
+                    let applies = has_apply(&mut h);
+                    // A check asks before it loses typed values, with nothing to apply.
+                    let asks = applies || matches!(cmd, "steering" | "lean" | "fork_travel" | "uci");
+                    if applies && !mouse {
                         confirmed.push(cmd);
                     }
                     if mouse {
@@ -548,6 +550,10 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                     let a = app(&mut h);
                     assert_eq!(a.pending_cmd.is_some(), asks, "{size:?} {cmd} mouse={mouse}");
                     assert_eq!(a.panel().is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                    if asks && !applies {
+                        let count = |key: &str| h.query_all_by_role_and_label(Role::Button, Lang::It.t(key)).count();
+                        assert_eq!((count("apply"), count("discard"), count("panel.stay")), (0, 1, 1), "{size:?} {cmd}: the question");
+                    }
                 }
             }
             for (index, field) in form.fields.iter().enumerate().filter(|(_, f)| {
@@ -571,8 +577,12 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                 break;
             }
         }
-        for cmd in ["title_block", "paper", "tube_stock", "cut_list", "steering"] {
+        for cmd in ["title_block", "paper", "tube_stock", "cut_list"] {
             assert!(confirmed.contains(&cmd), "{size:?}: {cmd} must offer Apply and keep its changed draft");
+        }
+        // These run from their own button and never change the project.
+        for cmd in ["steering", "lean", "fork_travel", "uci"] {
+            assert!(!confirmed.contains(&cmd), "{size:?}: {cmd} has nothing to apply");
         }
         assert!(coverage.0 >= 30 && coverage.1 >= 8, "{size:?}: {coverage:?}");
         println!("{size:?}: {} dismissal panels and {} numeric refusals", coverage.0, coverage.1);
@@ -2170,6 +2180,60 @@ fn close_labels_are_distinct_in_all_six_languages() {
         assert!(header_close.contains("Esc"), "{lang:?}: header close keeps shortcut hint ({header_close:?})");
         assert!(!footer_close.contains("Esc"), "{lang:?}: footer close is plain label ({footer_close:?})");
     }
+}
+
+/// A panel that only shows, checks or exports has one Close and no Apply, in every state, and
+/// opening and closing it changes neither the project nor its history.
+#[test]
+fn tools_close_and_only_editors_apply() {
+    use bikecraft_egui::forms::{confirmation, Behaviour, Confirmation, Kind};
+    let (mut failed, mut cases) = (Vec::new(), 0);
+    for (name, project) in [
+        ("frame only", include_str!("../../../../examples/albarda-custom-m.json")),
+        ("complete", include_str!("../../../../examples/gravel-drivetrain.json")),
+    ] {
+        let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It, false);
+        assert!(app(&mut h).load(serde_json::from_str(project).unwrap(), None, name, true));
+        app(&mut h).screen = bikecraft_egui::app::Screen::Work;
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        for cmd in bikecraft_egui::forms::commands() {
+            let before = (app(&mut h).doc().document.clone(), app(&mut h).doc().history.steps().len());
+            app(&mut h).open_command(cmd);
+            settle(&mut h);
+            if app(&mut h).panel().is_none() {
+                continue;
+            }
+            let Some(form) = app(&mut h).form() else { continue };
+            cases += 1;
+            let panel = open_panel(&mut h).expand(2.0);
+            let count = |key: &str| {
+                let buttons = h.query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t(key));
+                buttons.filter(|n| panel.contains_rect(n.rect())).count()
+            };
+            let (close, cancel, apply) = (count("common.close"), count("cancel"), count("apply"));
+            if confirmation(cmd) == Some(Confirmation::Tool) {
+                // Compatibility closes from its header.
+                if (close, cancel, apply) != (usize::from(cmd != "drive_compat"), 0, 0) {
+                    failed.push(format!("{name}, {cmd}: {close} Close, {cancel} Cancel, {apply} Apply"));
+                }
+            } else if apply > 0 {
+                let input = |k: &Kind| {
+                    matches!(k, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text)
+                };
+                if !form.fields.iter().any(|f| f.behaviour != Behaviour::Selector && input(&f.kind)) {
+                    let keys: Vec<&str> = form.fields.iter().map(|f| f.key.as_str()).collect();
+                    failed.push(format!("{name}, {cmd}: Apply with nothing to edit in {keys:?}"));
+                }
+            }
+            app(&mut h).close_panel();
+            settle(&mut h);
+            if before != (app(&mut h).doc().document.clone(), app(&mut h).doc().history.steps().len()) {
+                failed.push(format!("{name}, {cmd}: opening and closing changed the project"));
+            }
+        }
+    }
+    assert!(cases > 150 && failed.is_empty(), "{cases} cases:\n{}", failed.join("\n"));
 }
 
 #[test]

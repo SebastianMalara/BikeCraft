@@ -1564,7 +1564,13 @@ impl BikeCraftApp {
     #[inline(never)]
     pub fn panel_holds(&self) -> bool {
         use crate::forms::componenti::deferred;
-        crate::form_ui::footer_has_pending_apply(self, self.form().as_ref()) || deferred::parked(self)
+        let form = self.form();
+        crate::form_ui::footer_has_pending_apply(self, form.as_ref()) || deferred::parked(self) || self.check_typed(form.as_ref())
+    }
+
+    /// A check holds values typed but not calculated: there is nothing to apply, only to lose.
+    pub(crate) fn check_typed(&self, form: Option<&crate::forms::Form>) -> bool {
+        form.is_some_and(|f| f.read_only && f.transient_draft) && self.typed_panel_pending_in(form)
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
