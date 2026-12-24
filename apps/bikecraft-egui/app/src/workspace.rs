@@ -13,6 +13,7 @@ use egui::{Align2, Color32, CornerRadius, CursorIcon, Id, Rect, Sense, Stroke, S
 use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf, ZOOM_STEP, mac};
 use crate::commands::{self, WORKSPACES};
 use crate::engine::{Drawing, Engine, Node};
+use crate::forms::componenti::deferred;
 use crate::raster;
 use crate::settings::WheelMode;
 use bikecraft_presentation::standard_dimensions as sd;
@@ -826,12 +827,21 @@ fn pending_component() -> Id {
     Id::NULL.with("drawing-pending-component")
 }
 
+/// The web draws some rows of a panel only once the second module is here.
+fn module_loading(app: &BikeCraftApp) -> bool {
+    deferred::status_for(app.lang()) == deferred::Status::Loading
+}
+
 fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
-    if app.pending_cmd.is_some() {
+    // Asking for the module's state starts its download: only while a number waits.
+    let waiting = ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_some());
+    if app.pending_cmd.is_some() || waiting && module_loading(app) {
         return;
     }
     let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String, String)>(pending_component()));
     if let Some((doc, id, key)) = pending {
+        // Rows that just arrived are not in the draft yet, and would read as typed values.
+        app.refresh_draft();
         if app.doc().id == doc && !app.panel_pending() {
             if let Some((cmd, selectors)) = component_panel(&id) {
                 if app.panel().is_some_and(|p| p.cmd == cmd) {
@@ -867,6 +877,10 @@ fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &s
         }
         if app.panel().is_some_and(|p| p.cmd == cmd) {
             focus_field(app, key);
+            // Its row may not be in the panel yet: ask again once the module is here.
+            if module_loading(app) {
+                ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned(), key.to_owned())));
+            }
         }
     }
 }
@@ -1744,6 +1758,64 @@ pub(crate) fn window_moves(ui: &Ui, t: &Tokens, key: &str, head: Rect, rect: Rec
 }
 
 // ----- parameter panel -------------------------------------------------------------------
+
+#[cfg(test)]
+mod late_module_tests {
+    use super::*;
+    use crate::forms::componenti::deferred::{self, Status};
+
+    /// On the web the headset and wheel panels get some of their rows only when the
+    /// second module is here; a first tap still ends on the number it asked for.
+    #[test]
+    fn a_tap_before_the_module_is_here_still_focuses_its_number() {
+        let open = |size| {
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                |ui, app: &mut Option<BikeCraftApp>| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            h.state_mut().as_mut().unwrap().open_sample();
+            for _ in 0..4 {
+                h.step();
+            }
+            h
+        };
+        let key = |node: &Node| match node_tap(node)? {
+            Tap::Component(id, key) => component_panel(&id).map(|_| key).filter(|k| !matches!(&**k, "exposed_length_mm" | "spacer_stack_mm")),
+            Tap::Field(_, _, field) => Some(field),
+            Tap::Reading(_) => None,
+        };
+        for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
+            let sample = open(size);
+            let drawing = &sample.state().as_ref().unwrap().doc().drawing;
+            let mut nodes: Vec<Node> = drawing.nodes.iter().chain(&drawing.component_nodes).cloned().collect();
+            nodes.retain(|n| key(n).is_some());
+            assert!(nodes.len() > 3, "no handles with a form field");
+            for node in nodes {
+                deferred::MODULE.set(Status::Loading);
+                deferred::TEXTS.set(Status::Loading);
+                let mut h = open(size);
+                let ctx = h.ctx.clone();
+                open_tap(h.state_mut().as_mut().unwrap(), &ctx, node_tap(&node).unwrap());
+                for _ in 0..4 {
+                    h.step();
+                }
+                deferred::MODULE.set(Status::Ready);
+                deferred::TEXTS.set(Status::Ready);
+                for _ in 0..8 {
+                    h.step();
+                }
+                let field = Id::NULL.with(("form-field", key(&node).unwrap()));
+                assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{size}: {}", node.id);
+                let panel = h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().params.unwrap();
+                let rect = h.ctx.read_response(field).expect("field drawn").rect;
+                assert!(panel.expand(1.0).contains_rect(rect), "{size}: {} at {rect:?}, panel {panel:?}", node.id);
+            }
+        }
+    }
+}
 
 #[cfg(test)]
 mod title_tests {
