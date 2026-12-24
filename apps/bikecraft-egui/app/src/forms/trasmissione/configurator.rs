@@ -781,9 +781,10 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         // A number outside its range gets the range, not «not a number».
         if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
             let fmt = |v: f64| lang.number(v, 0);
-            return Err(lang.f("driveConfig.rangeError", &[("field", &label), ("min", &fmt(lo)), ("max", &fmt(hi))]));
+            let (lo_str, hi_str) = (fmt(lo), fmt(hi));
+            return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
         }
-        return Err(lang.f("field_invalid", &[("field", &label), ("text", trimmed)]));
+        return Err(lang.f("field_invalid", &[("field", label), ("text", trimmed)]));
     }
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
         return Err(lang.f("driveConfig.applyBlocked", &[("reason", message(lang, &block).as_str())]));
