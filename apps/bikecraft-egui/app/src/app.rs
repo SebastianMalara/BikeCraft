@@ -331,11 +331,15 @@ pub struct ViewXf {
 
 impl ViewXf {
     /// Fit a `content` box (drawing units) into `target`, for a canvas filling `work`.
-    pub fn fit(content: [f32; 4], target: Rect, work: Rect) -> Self {
+    pub fn fit(content: [f32; 4], mut target: Rect, work: Rect) -> Self {
         let [x, y, w, h] = content;
+        // In a small window an open panel can leave the drawing almost no room, or none: it then
+        // goes partly under the panel, at a size that can still be read.
+        if target.size().min_elem() < 60.0 {
+            target.min = target.min.min(target.max - egui::Vec2::splat(120.0));
+        }
         let fitted = bikecraft_ui_kit::panels::fit_drawing(target, w, h);
-        // No room left to fit into must not turn the centre into a non-number.
-        let scale = (fitted.width() / w.max(1e-3)).max(1e-3);
+        let scale = (fitted.width() / w.max(1e-3)).max(MIN_SCALE);
         let off = (work.center() - fitted.center()) / scale;
         Self { center: [x + w / 2.0 + off.x, y + h / 2.0 + off.y], scale }
     }
@@ -4040,5 +4044,18 @@ mod tests {
         let c = v.center;
         v.pan(egui::vec2(40.0, -20.0));
         assert!((c[0] - v.center[0] - 1.0).abs() < 1e-4 && (v.center[1] - c[1] - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_drawing_fitted_into_no_room_keeps_a_usable_view() {
+        let work = Rect::from_min_size(egui::pos2(0.0, 36.0), egui::vec2(562.0, 196.0));
+        for target in [
+            Rect::from_min_max(egui::pos2(20.0, 60.0), egui::pos2(-10.0, 180.0)),
+            Rect::from_min_max(egui::pos2(20.0, 160.0), egui::pos2(280.0, 150.0)),
+            Rect::ZERO,
+        ] {
+            let v = ViewXf::fit([0.0, 0.0, 1700.0, 1000.0], target, work);
+            assert!(v.scale > 0.06 && v.center.iter().all(|c| c.is_finite()), "{target:?}: {v:?}");
+        }
     }
 }
