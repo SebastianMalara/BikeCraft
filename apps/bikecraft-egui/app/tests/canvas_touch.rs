@@ -177,20 +177,89 @@ fn expected(drivers: &[String]) -> Option<(&'static str, Id)> {
     })
 }
 
+/// Component handles whose panel has no field for the number: the saddle handle
+/// reports the post's exposed length, the stem handle the spacers under it.
+const NO_FIELD: [(&str, &str); 2] = [("saddle", "exposed_length_mm"), ("stem", "spacer_stack_mm")];
+
+/// A panel and, when it has one, the field of the number.
+type Want = (&'static str, Option<Id>);
+
+/// What the handle `id` opens: a component its own panel, on the field of the
+/// handle's number (the last part of its id).
+fn wanted(h: &mut Harness<'static, State>, id: &str) -> Option<Want> {
+    let (component, drivers) = drivers(h, id);
+    let Some(component) = component else { return expected(&drivers).map(|(cmd, field)| (cmd, Some(field))) };
+    let kind = component.split(':').next().unwrap_or_default();
+    let cmd = match kind {
+        "fork" => "fork",
+        "headset" => "headset",
+        "stem" => "stem",
+        "handlebar" => "handlebar",
+        "saddle" => "saddle",
+        "post" => "seatpost",
+        "wheel.front" | "wheel.rear" => "wheels",
+        "brake" => "brakes",
+        "crankset" => "cranks",
+        "chain" => "chain",
+        "pedals" => "pedals",
+        "chainring" | "cassette" => "chainrings",
+        other => panic!("{id}: no panel listed here for {other}"),
+    };
+    let key = id.rsplit('/').next().unwrap_or_default();
+    Some((cmd, (!NO_FIELD.contains(&(kind, key))).then(|| Id::NULL.with(("form-field", key)))))
+}
+
+/// The open panel and focused field are `want`, and the field is in view.
+fn check_panel(h: &mut Harness<'static, State>, want: Want, what: &str) {
+    let (cmd, field) = want;
+    assert_eq!(app(h).panel().map(|p| p.cmd), Some(cmd), "{what}: wrong panel");
+    let Some(field) = field else { return };
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{what}: its field is not focused");
+    let panel = app(h).probe.layout.and_then(|l| l.params).expect("panel");
+    let rect = h.ctx.read_response(field).expect("the focused field is drawn").rect;
+    assert!(panel.expand(1.0).contains_rect(rect), "{what}: the field {rect:?} is outside the panel {panel:?}");
+}
+
 /// What a tap on the handle `id` must have done.
 fn check_opened(h: &mut Harness<'static, State>, id: &str, what: &str) {
-    let (component, drivers) = drivers(h, id);
-    let cmd = app(h).panel().map(|p| p.cmd);
-    if component.is_some() {
-        assert!(cmd.is_some(), "{what} {id}: the component opened no panel");
-        return;
+    match wanted(h, id) {
+        Some(want) => check_panel(h, want, &format!("{what} {id}")),
+        None => assert_eq!(app(h).panel().map(|p| p.cmd), None, "{what} {id}: has no field anywhere, yet a panel opened"),
     }
-    let Some((want, field)) = expected(&drivers) else {
-        assert_eq!(cmd, None, "{what} {id} {drivers:?}: has no field anywhere, yet a panel opened");
-        return;
+}
+
+/// The nearest things in reach of a finger at `p` that open something: handles
+/// (from their drawn edge) and labels, more than one when they are as near.
+fn openers(h: &mut Harness<'static, State>, p: Pos2) -> Vec<Want> {
+    let mut found: Vec<(f32, f32, Want)> = Vec::new();
+    let discs = app(h).probe.handles.clone();
+    for ((id, at), disc) in handles(h).into_iter().zip(discs) {
+        let (radius, d) = (disc.width() / 2.0, p - at);
+        if d.x.abs() > radius.max(12.0) || d.y.abs() > radius.max(12.0) {
+            continue;
+        }
+        if let Some(want) = wanted(h, &id) {
+            found.push(((d.length() - radius).max(0.0), d.length(), want));
+        }
+    }
+    for (id, r) in app(h).probe.readings.clone() {
+        if Rect::from_center_size(r.center(), r.size().max(Vec2::splat(24.0))).contains(p) {
+            let (cmd, field) = expected(&[id.to_owned()]).expect("a label opens its number");
+            found.push((r.distance_to_pos(p), r.center().distance(p), (cmd, Some(field))));
+        }
+    }
+    let Some(best) = found.iter().map(|f| (f.0, f.1)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))) else {
+        return Vec::new();
     };
-    assert_eq!(cmd, Some(want), "{what} {id} {drivers:?}");
-    assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{what} {id} {drivers:?}: its field is not focused");
+    found.into_iter().filter(|f| (f.0 - best.0).abs() < 0.5 && (f.1 - best.1).abs() < 0.5).map(|f| f.2).collect()
+}
+
+/// The open panel and focused field are one of `want`.
+fn check_one_of(h: &mut Harness<'static, State>, want: &[Want], what: &str) {
+    let cmd = app(h).panel().map(|p| p.cmd);
+    let focused = h.ctx.memory(|m| m.focused());
+    let hit = want.iter().find(|w| Some(w.0) == cmd && (w.1.is_none() || w.1 == focused));
+    assert!(hit.is_some(), "{what}: opened {cmd:?} {focused:?}, the nearest are {want:?}");
 }
 
 fn close(h: &mut Harness<'static, State>) {
@@ -246,19 +315,12 @@ fn every_handle_with_a_number_opens_it() {
             let Some(at) = handles(&h).into_iter().find(|(i, _)| *i == id).map(|(_, p)| p) else { continue };
             // A handle without a field gives way to a neighbour in reach that opens
             // something; only alone does it open nothing.
-            let (component, fields) = drivers(&mut h, &id);
-            let near = |q: Pos2| (q.x - at.x).abs() <= 12.0 && (q.y - at.y).abs() <= 12.0;
-            let idle = component.is_none() && expected(&fields).is_none();
-            let crowded = idle
-                && (handles(&h).into_iter().any(|(other, q)| {
-                    let (component, fields) = drivers(&mut h, &other);
-                    near(q) && (component.is_some() || expected(&fields).is_some())
-                }) || app(&mut h).probe.readings.iter().any(|(_, r)| r.distance_to_pos(at) <= 12.0));
+            let neighbours = if wanted(&mut h, &id).is_none() { openers(&mut h, at) } else { Vec::new() };
             touch_tap(&mut h, at);
-            if crowded {
-                assert!(app(&mut h).panel().is_some(), "{name} {id}: the neighbour did not answer");
-            } else {
+            if neighbours.is_empty() {
                 check_opened(&mut h, &id, name);
+            } else {
+                check_one_of(&mut h, &neighbours, &format!("{name} beside {id}"));
             }
             close(&mut h);
         }
@@ -322,8 +384,10 @@ fn a_tap_beside_a_handle_without_a_field_opens_the_neighbour() {
                     if !work.contains(p) {
                         continue;
                     }
+                    let want = openers(&mut h, p);
+                    assert!(!want.is_empty(), "{w}x{height} {id} {x},{y}: nothing to open in reach");
                     touch_tap(&mut h, p);
-                    assert!(app(&mut h).panel().is_some(), "{w}x{height} {id} {x},{y}: the tap opened nothing");
+                    check_one_of(&mut h, &want, &format!("{w}x{height} {id} {x},{y}"));
                     close(&mut h);
                 }
             }
@@ -335,18 +399,72 @@ fn a_tap_beside_a_handle_without_a_field_opens_the_neighbour() {
 /// the focus away from the field the tap asked for.
 #[test]
 fn a_tap_with_the_panel_already_open_moves_the_focus() {
-    let mut h = with_project(vec2(1440.0, 900.0));
-    mark_touch(&mut h);
-    for id in ["head", "seat_top", "head", "head"] {
-        let at = handles(&h).into_iter().find(|(i, _)| i == id).expect("node").1;
-        touch_tap(&mut h, at);
-        check_opened(&mut h, id, "panel open");
+    // The last two sizes are phones; 260x563 is 390x844 at 150 %.
+    for (w, height) in [(1440.0, 900.0), (360.0, 740.0), (260.0, 563.0)] {
+        let mut h = with_project(vec2(w, height));
+        mark_touch(&mut h);
+        // The headset stack is a low field in its panel.
+        for id in ["head", "seat_top", "component/headset/lower_headset_stack", "head", "head", "component/fork/fork_offset", "seat_top"] {
+            let at = reveal(&mut h, id);
+            touch_tap(&mut h, at);
+            check_opened(&mut h, id, &format!("{w}x{height} panel open"));
+        }
+        // The same for a label's own panel, tapped twice.
+        close(&mut h);
+        for _ in 0..2 {
+            let at = app(&mut h).probe.readings.iter().find(|(i, _)| *i == "head_length").map(|(_, r)| r.center());
+            let Some(at) = at.filter(|at| app(&mut h).probe.layout.and_then(|l| l.params).is_none_or(|p| !p.contains(*at))) else { break };
+            touch_tap(&mut h, at);
+            assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("reading-field", "head_length"))), "{w}x{height}");
+        }
     }
-    // The same for a label's own panel, tapped twice.
-    for _ in 0..2 {
-        let at = app(&mut h).probe.readings.iter().find(|(i, _)| *i == "head_length").expect("head tube length placed").1.center();
-        touch_tap(&mut h, at);
-        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("reading-field", "head_length"))));
+}
+
+/// Where the handle `id` is, panned into the uncovered part of the canvas first
+/// if the tree or a panel lies over it.
+fn reveal(h: &mut Harness<'static, State>, id: &str) -> Pos2 {
+    let at =
+        |h: &Harness<'static, State>| handles(h).into_iter().find(|(i, _)| i == id).map(|(_, p)| p).unwrap_or_else(|| panic!("no {id}"));
+    let free = app(h).probe.layout.expect("layout").free;
+    let p = at(h);
+    // A low strip has the view bar over its lower part: keep to its top.
+    let spot = pos2(free.center().x, free.top() + free.height().min(120.0) / 4.0);
+    if free.shrink(12.0).contains(p) && (free.height() >= 120.0 || p.y <= spot.y + 8.0) {
+        return p;
+    }
+    let delta = spot - p;
+    app(h).doc_mut().views[0].as_mut().expect("view").pan(delta);
+    settle(h);
+    at(h)
+}
+
+/// The mouse click and the finger tap, once and again, on every component handle.
+#[test]
+fn a_component_handle_focuses_its_number_by_finger_and_mouse() {
+    for finger in [true, false] {
+        let mut h = with_project(vec2(1440.0, 900.0));
+        for name in ["albarda-m", "advanced-tubing", "longtail-wizard-project"] {
+            load_example(&mut h, name);
+            if finger {
+                mark_touch(&mut h);
+            }
+            app(&mut h).doc_mut().views[0] = None;
+            close(&mut h);
+            let ids: Vec<String> = handles(&h).into_iter().map(|(id, _)| id).filter(|id| id.starts_with("component/")).collect();
+            assert!(!ids.is_empty(), "{name}: no component handles");
+            for id in ids {
+                for turn in ["first", "second"] {
+                    let at = reveal(&mut h, &id);
+                    if finger {
+                        touch_tap(&mut h, at);
+                    } else {
+                        click(&mut h, at);
+                    }
+                    check_opened(&mut h, &id, &format!("{name} finger {finger} {turn}"));
+                }
+                close(&mut h);
+            }
+        }
     }
 }
 
@@ -369,6 +487,70 @@ fn a_view_moved_by_touch_stays_when_the_width_changes() {
         settle(&mut h);
         assert!(app(&mut h).doc().views[0] == Some(moved), "{gesture}: a moved view was fitted again");
     }
+    // The chainstay plan keeps its own view.
+    let size = vec2(1650.0, 962.0);
+    let turned = vec2(1100.0, 962.0);
+    for gesture in ["none", "one finger", "two fingers", "wheel", "off screen"] {
+        let mut h = open_plan(size);
+        if gesture != "wheel" {
+            mark_touch(&mut h);
+        }
+        let work = app(&mut h).probe.canvas.expect("canvas");
+        let free = pos2(work.left() + 260.0, work.bottom() - 160.0);
+        let fitted = app(&mut h).doc().plan_view.expect("plan view");
+        match gesture {
+            "one finger" => touch_drag(&mut h, free, free + vec2(60.0, -40.0)),
+            "two fingers" => pinch(&mut h, free, vec2(60.0, -40.0)),
+            "wheel" => {
+                h.event(Event::PointerMoved(free));
+                h.event(Event::Zoom(1.3));
+                settle(&mut h);
+            }
+            "off screen" => {
+                app(&mut h).doc_mut().plan_view.as_mut().expect("plan view").pan(vec2(9000.0, 0.0));
+                settle(&mut h);
+            }
+            _ => {}
+        }
+        let moved = app(&mut h).doc().plan_view.expect("plan view");
+        assert_eq!(moved != fitted, gesture != "none", "plan {gesture}: moved");
+        for (turn, size) in [("turned", turned), ("turned back", size)] {
+            h.set_size(size);
+            settle(&mut h);
+            let after = app(&mut h).doc().plan_view.expect("plan view");
+            match gesture {
+                "none" => assert_eq!(after == fitted, turn == "turned back", "plan nobody moved, {turn}: not refitted"),
+                "off screen" => assert!(after != moved, "plan off screen, {turn}: not refitted"),
+                _ => assert!(after == moved, "plan {gesture}, {turn}: a moved view was fitted again"),
+            }
+        }
+    }
+}
+
+/// The chainstay plan of a project with one bend.
+fn open_plan(size: Vec2) -> Harness<'static, State> {
+    let mut h = harness(size, None);
+    h.step();
+    {
+        let a = app(&mut h);
+        let doc = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+        assert!(a.load(doc, None, "test", false));
+    }
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    app(&mut h).run_command("chainstays", &ctx);
+    settle(&mut h);
+    {
+        let a = app(&mut h);
+        a.form_action("add_bend");
+        assert!(a.apply_panel(), "commit the fixture bend");
+        a.close_panel();
+        a.open_command("chainstays");
+        a.form_select("diagram_view", "plan".into());
+    }
+    settle(&mut h);
+    assert_eq!(app(&mut h).probe.handles.len(), 1, "no bend handle");
+    h
 }
 
 #[test]
@@ -633,27 +815,7 @@ fn every_panel_title_is_whole() {
 
 #[test]
 fn touch_tap_on_a_plan_bend_opens_its_number() {
-    let mut h = harness(vec2(1650.0, 962.0), None);
-    h.step();
-    {
-        let a = app(&mut h);
-        let doc = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
-        assert!(a.load(doc, None, "test", false));
-    }
-    settle(&mut h);
-    let ctx = h.ctx.clone();
-    app(&mut h).run_command("chainstays", &ctx);
-    settle(&mut h);
-    {
-        let a = app(&mut h);
-        a.form_action("add_bend");
-        assert!(a.apply_panel(), "commit the fixture bend");
-        a.close_panel();
-        a.open_command("chainstays");
-        a.form_select("diagram_view", "plan".into());
-    }
-    settle(&mut h);
-    assert_eq!(app(&mut h).probe.handles.len(), 1, "no bend handle");
+    let mut h = open_plan(vec2(1650.0, 962.0));
     mark_touch(&mut h);
     let at = app(&mut h).probe.handles[0].center();
     touch_tap(&mut h, at);

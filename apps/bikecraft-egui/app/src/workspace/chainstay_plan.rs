@@ -413,17 +413,22 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
     // Re-fit the projection when the canvas area moves: on a phone the schematic sheet
     // opening or closing takes the top of the canvas, and a stale fit would leave the
-    // projection hidden under it. Small moves are ignored so a pan, a zoom and minor
-    // panel changes are kept.
-    let fit_key = Id::NULL.with(("stay-fit", app.doc().id, family, side));
-    let area_moved = ui
-        .data(|d| d.get_temp::<Rect>(fit_key))
-        .is_some_and(|prev| (prev.min - fit_area.min).length() > 24.0 || (prev.max - fit_area.max).length() > 24.0);
-    if area_moved {
-        app.doc_mut().plan_view = None;
+    // projection hidden under it. As on the main drawing, a view the person moved stays,
+    // unless none of the drawing would be left on screen. Small moves are ignored.
+    let fit_key = Id::NULL.with(("stay-fit", app.doc().id));
+    let last = ui.data(|d| d.get_temp::<(Rect, ViewXf)>(fit_key));
+    if let (Some((prev, fitted)), Some(view)) = (last, app.doc().plan_view) {
+        let area_moved = (prev.min - fit_area.min).length() > 24.0 || (prev.max - fit_area.max).length() > 24.0;
+        let at = |x: f32, y: f32| work.center() + vec2((x - view.center[0]) * view.scale, (y - view.center[1]) * view.scale);
+        let drawn = Rect::from_min_max(at(content[0], content[1]), at(content[0] + content[2], content[1] + content[3]));
+        if area_moved && (view == fitted || !free.intersects(drawn)) {
+            app.doc_mut().plan_view = None;
+        }
     }
+    let new = app.doc().plan_view.is_none();
     let xf = *app.doc_mut().plan_view.get_or_insert_with(|| ViewXf::fit(content, fit_area.shrink2(vec2(12.0, 28.0)), work));
-    ui.data_mut(|d| d.insert_temp(fit_key, fit_area));
+    let fitted = last.filter(|_| !new).map_or(xf, |(_, fitted)| fitted);
+    ui.data_mut(|d| d.insert_temp(fit_key, (fit_area, fitted)));
     let to_screen = |[x, y]: [f32; 2]| work.center() + vec2((x - xf.center[0]) * xf.scale, (y - xf.center[1]) * xf.scale);
     ui.painter().rect_filled(work, 0.0, app.tokens.drawing.bg);
     if let Some(image) = &plan.image {

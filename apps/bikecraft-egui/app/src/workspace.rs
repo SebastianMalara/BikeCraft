@@ -553,7 +553,8 @@ type Selectors = Vec<(&'static str, String)>;
 
 /// Where the number behind a handle is edited.
 enum Tap {
-    Component(String),
+    /// A component and the value its handle shows.
+    Component(String, String),
     Reading(&'static str),
     /// A panel, the selectors that show the value and its field.
     Field(&'static str, Vec<(String, String)>, String),
@@ -563,7 +564,7 @@ enum Tap {
 /// an existing panel has a field for. `None` when no panel holds any of them.
 fn node_tap(node: &Node) -> Option<Tap> {
     if let Some(id) = &node.component {
-        return Some(Tap::Component(id.clone()));
+        return Some(Tap::Component(id.clone(), node.id.rsplit('/').next().unwrap_or_default().to_owned()));
     }
     node.drivers.iter().find_map(|driver| {
         let key = driver.strip_prefix("v/").unwrap_or(driver);
@@ -593,7 +594,7 @@ fn node_tap(node: &Node) -> Option<Tap> {
 
 fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
     match tap {
-        Tap::Component(id) => open_component(app, ctx, &id),
+        Tap::Component(id, key) => open_component(app, ctx, &id, &key),
         Tap::Reading(id) => app.open_reading(id),
         Tap::Field(cmd, selectors, field) => {
             app.open_panel_selection(cmd, selectors);
@@ -829,12 +830,13 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
     if app.pending_cmd.is_some() {
         return;
     }
-    let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String)>(pending_component()));
-    if let Some((doc, id)) = pending {
+    let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String, String)>(pending_component()));
+    if let Some((doc, id, key)) = pending {
         if app.doc().id == doc && !app.panel_pending() {
             if let Some((cmd, selectors)) = component_panel(&id) {
                 if app.panel().is_some_and(|p| p.cmd == cmd) {
                     set_component_selectors(app, selectors);
+                    focus_field(app, &key);
                 }
             }
         }
@@ -850,17 +852,21 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
     }
 }
 
-fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str) {
+/// Open the panel of the component `id`, on the field `key` when it has one.
+fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &str) {
     let Some((cmd, selectors)) = component_panel(id) else { return };
     let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
     if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);
-        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned())));
+        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned(), key.to_owned())));
     } else {
         app.open_command(cmd);
         if !same {
             set_component_selectors(app, selectors);
+        }
+        if app.panel().is_some_and(|p| p.cmd == cmd) {
+            focus_field(app, key);
         }
     }
 }
