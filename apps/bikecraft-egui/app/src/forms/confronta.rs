@@ -605,7 +605,7 @@ fn calibrate(app: &BikeCraftApp) -> Result<(), String> {
 
 fn fit_photo(app: &BikeCraftApp, size: [u32; 2], recipe: &[Point; 2]) -> Result<Value, String> {
     let payload = calibration_payload(app, size, &recipe.map(|point| point.parts()))?;
-    comparison::calibration(&payload, app.engine.resources()).map_err(|e| e.message)
+    comparison::calibration(&payload, app.engine.resources()).map_err(|e| app.engine.refused(e))
 }
 
 fn show_calibration(app: &BikeCraftApp, calibration: Value, recipe: [Point; 2]) -> String {
@@ -906,7 +906,7 @@ pub fn gif_settings(app: &BikeCraftApp) -> Value {
 }
 
 fn gif(app: &BikeCraftApp) -> Result<Job, String> {
-    let animation = morph::from_payload(&morph_payload(app)?, app.engine.resources()).map_err(|e| e.message)?;
+    let animation = morph::from_payload(&morph_payload(app)?, app.engine.resources()).map_err(|e| app.engine.refused(e))?;
     let frames: Vec<String> = serde_json::from_value(animation["frames"].clone()).map_err(|e| e.to_string())?;
     let options = gif_settings(app);
     serde_json::from_value::<sheet_pdf::animation::Options>(options.clone()).map_err(|_| app.lang().t("core.exportFailed").to_owned())?;
@@ -922,7 +922,7 @@ pub fn open_project(app: &BikeCraftApp, name: String, bytes: &[u8]) -> Result<()
         return Err(lang.t("comparison.projectTooBig").into());
     }
     let document: Value = serde_json::from_slice(bytes).map_err(|_| lang.t("comparison.unreadableJson").to_owned())?;
-    comparison::from_payload(&payload(app, Some(&document), &anchor(app)), app.engine.resources()).map_err(|e| e.message)?;
+    comparison::from_payload(&payload(app, Some(&document), &anchor(app)), app.engine.resources()).map_err(|e| app.engine.refused(e))?;
     let status = lang.f("comparison.referenceOpened", &[("file", &name)]);
     set_reference(app, Some(document), name, Some(status));
     Ok(())

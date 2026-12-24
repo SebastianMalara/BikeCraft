@@ -198,6 +198,8 @@ pub const REFERENCE_FIELDS: &[&str] =
     &["reach", "stack", "head_angle", "seat_angle", "bb_drop", "effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal"];
 
 pub struct Engine {
+    /// Messages of refused engine calls, with their rule data.
+    refusals: std::sync::Mutex<std::collections::HashMap<String, Option<Box<bikecraft_core::Refusal>>>>,
     resources: Resources,
     tubes: Vec<CatalogTube>,
     options: usvg::Options<'static>,
@@ -258,7 +260,7 @@ impl Engine {
         db.load_font_data(drawing_font().to_vec());
         db.set_sans_serif_family("DejaVu Sans");
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
-        Ok(Self { resources, tubes, options })
+        Ok(Self { refusals: Default::default(), resources, tubes, options })
     }
 
     pub fn sample_document() -> Value {
@@ -280,7 +282,7 @@ impl Engine {
             document
         };
         let preview = bikecraft_presentation::preview_in_language(document, "side", &self.resources, Some(&json!(language)), None)
-            .map_err(|e| e.message.clone())?;
+            .map_err(|e| self.refused(e))?;
         let solve_micros = elapsed_micros(t);
         let t = now();
         let svg = preview["svg"].as_str().ok_or("preview without svg")?;
@@ -361,7 +363,7 @@ impl Engine {
     pub fn set_dimension(&self, document: &Value, dim: &Dimension, value: f64) -> Result<Value, String> {
         let input = json!({"document": document, "view": "side", "member": dim.member,
                            "dimension": dim.key, "value": value});
-        let next = bikecraft_presentation::side_dimensions::change(&input, &self.resources).map_err(|e| e.message.clone())?;
+        let next = bikecraft_presentation::side_dimensions::change(&input, &self.resources).map_err(|e| self.refused(e))?;
         Ok(next["document"].clone())
     }
 
@@ -381,7 +383,7 @@ impl Engine {
                 target[*key] = json!(value);
             }
         }
-        bikecraft_presentation::preview(&next, "side", &self.resources).map_err(|e| e.message.clone())?;
+        bikecraft_presentation::preview(&next, "side", &self.resources).map_err(|e| self.refused(e))?;
         Ok(next)
     }
 
@@ -478,7 +480,7 @@ impl Engine {
         for (k, v) in extra {
             payload[k] = v;
         }
-        let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| e.message.clone())?;
+        let next = bikecraft_core::assembly::apply_geometry(document, &payload, &self.resources).map_err(|e| self.refused(e))?;
         self.settle(&next)
     }
 
@@ -486,20 +488,33 @@ impl Engine {
     /// `frame_locked`, `locked_fields`), as Studio's `editConstraints`.
     pub fn set_constraints(&self, document: &Value, constraints: Value) -> Result<Value, String> {
         let next = bikecraft_core::assembly::apply_geometry(document, &json!({"constraints": constraints}), &self.resources)
-            .map_err(|e| e.message.clone())?;
+            .map_err(|e| self.refused(e))?;
         self.settle(&next)
     }
 
     /// Run a core operation through the versioned contract and return the
     /// document of its result (the modules behind some operations are private).
     pub fn operation(&self, operation: &str, payload: Value) -> Result<Value, String> {
-        let response =
-            bikecraft_core::execute(&json!({"contract_version": 1, "operation": operation, "payload": payload}), &self.resources);
-        if response["ok"] != true {
-            let e = &response["errors"][0];
-            return Err(e["message"].as_str().or(e["code"].as_str()).unwrap_or("error").to_string());
+        let request = json!({"contract_version": 1, "operation": operation, "payload": payload});
+        let result = bikecraft_core::execute_typed(&request, &self.resources).map_err(|e| self.refused(e))?;
+        self.settle(&result["document"])
+    }
+
+    /// The engine's message for a refusal, remembering its data for the panel.
+    pub(crate) fn refused(&self, e: bikecraft_core::CoreError) -> String {
+        self.remember(e.message.clone(), e.refusal);
+        e.message
+    }
+
+    fn remember(&self, message: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
+        if let Ok(mut map) = self.refusals.lock() {
+            map.insert(message, refusal);
         }
-        self.settle(&response["result"]["document"])
+    }
+
+    /// `None` when `message` is not engine text.
+    pub fn refusal(&self, message: &str) -> Option<Option<Box<bikecraft_core::Refusal>>> {
+        self.refusals.lock().ok()?.get(message).cloned()
     }
 
     /// Run a core operation and return its whole `result` (reports, tables,
@@ -523,13 +538,13 @@ impl Engine {
         for (k, v) in edit.as_object().into_iter().flatten() {
             input[k] = v.clone();
         }
-        let next = bikecraft_presentation::tube_bend::change(&input, &self.resources).map_err(|e| e.message.clone())?;
+        let next = bikecraft_presentation::tube_bend::change(&input, &self.resources).map_err(|e| self.refused(e))?;
         Ok(next["document"].clone())
     }
 
     /// The document as the solver normalises it (what Studio keeps after an edit).
     pub(crate) fn settle(&self, document: &Value) -> Result<Value, String> {
-        let solved = bikecraft_presentation::preview(document, "side", &self.resources).map_err(|e| e.message.clone())?;
+        let solved = bikecraft_presentation::preview(document, "side", &self.resources).map_err(|e| self.refused(e))?;
         Ok(solved["document"].clone())
     }
 
@@ -565,7 +580,7 @@ impl Engine {
     pub fn move_node(&self, document: &Value, scene: &Value, id: &str, target: [f64; 2]) -> Result<Value, String> {
         let input = json!({"document": document, "view": "side", "node": id, "target": target, "snap": false,
                            "values": active_values(scene)});
-        let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| e.message.clone())?;
+        let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| self.refused(e))?;
         Ok(next["document"].clone())
     }
 
@@ -579,7 +594,7 @@ impl Engine {
         let view = if id.starts_with("bend:seatstay_") { "seat_plan" } else { "top" };
         let input = json!({"document": document, "view": view, "node": id, "target": [0.0, 0.0],
                            "lateral_offset_mm": offset, "values": active_values(scene)});
-        let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| e.message.clone())?;
+        let next = bikecraft_presentation::direct_edit::preview(&input, &self.resources).map_err(|e| self.refused(e))?;
         Ok(next["document"].clone())
     }
 
@@ -590,12 +605,12 @@ impl Engine {
 
     /// A new project from a starter, titled in `language`.
     pub fn new_project(&self, preset: &str, language: &str) -> Result<Value, String> {
-        bikecraft_core::projects::new_in(preset, None, language, &self.resources).map_err(|e| e.message.clone())
+        bikecraft_core::projects::new_in(preset, None, language, &self.resources).map_err(|e| self.refused(e))
     }
 
     /// Check that `document` solves (used when opening a file).
     pub fn validate(&self, document: &Value) -> Result<(), String> {
-        bikecraft_presentation::preview(document, "side", &self.resources).map(|_| ()).map_err(|e| e.message.clone())
+        bikecraft_presentation::preview(document, "side", &self.resources).map(|_| ()).map_err(|e| self.refused(e))
     }
 
     /// The SVG options with the app's drawing font, for previews ([`crate::preview`]).
@@ -611,6 +626,7 @@ impl Engine {
     /// The document as Studio holds it after opening or creating a project.
     pub fn normalize(&self, document: &Value) -> Result<Value, bikecraft_host::HostError> {
         bikecraft_host::project::normalize(document, &self.resources)
+            .inspect_err(|e| self.remember(e.message.clone(), e.refusal.clone()))
     }
 }
 

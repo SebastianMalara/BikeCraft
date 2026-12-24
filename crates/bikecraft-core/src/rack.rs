@@ -52,25 +52,27 @@ impl Default for RearRack {
 
 impl RearRack {
     pub(crate) fn validate(&self) -> CoreResult<()> {
-        if !matches!(self.lower_reference.as_str(), "dropout" | "axle")
-            || [
-                (self.deck_length_mm, 120., 500.),
-                (self.deck_width_mm, 70., 250.),
-                (self.deck_height_mm, 90., 650.),
-                (self.deck_offset_mm, -300., 200.),
-                (self.deck_pitch_deg, -30., 30.),
-                (self.deck_thickness_mm, 2., 25.),
-                (self.upper_fraction, 0.05, 0.95),
-                (self.upper_outboard_mm, 0., 35.),
-                (self.lower_radius_mm, 0., 70.),
-                (self.lower_angle_deg, -180., 180.),
-                (self.lower_outboard_mm, 0., 35.),
-                (self.rod_diameter_mm, 5., 18.),
-            ]
-            .into_iter()
-            .any(|(value, min, max)| !(min..=max).contains(&value))
-        {
+        if !matches!(self.lower_reference.as_str(), "dropout" | "axle") {
             return Err(CoreError::validation("Invalid rear rack parameters"));
+        }
+        for (field, value, min, max) in [
+            ("deck_length_mm", self.deck_length_mm, 120., 500.),
+            ("deck_width_mm", self.deck_width_mm, 70., 250.),
+            ("deck_height_mm", self.deck_height_mm, 90., 650.),
+            ("deck_offset_mm", self.deck_offset_mm, -300., 200.),
+            ("deck_pitch_deg", self.deck_pitch_deg, -30., 30.),
+            ("deck_thickness_mm", self.deck_thickness_mm, 2., 25.),
+            ("upper_fraction", self.upper_fraction, 0.05, 0.95),
+            ("upper_outboard_mm", self.upper_outboard_mm, 0., 35.),
+            ("lower_radius_mm", self.lower_radius_mm, 0., 70.),
+            ("lower_angle_deg", self.lower_angle_deg, -180., 180.),
+            ("lower_outboard_mm", self.lower_outboard_mm, 0., 35.),
+            ("rod_diameter_mm", self.rod_diameter_mm, 5., 18.),
+        ] {
+            if !(min..=max).contains(&value) {
+                return Err(CoreError::validation("Invalid rear rack parameters")
+                    .range(field, min, max, true));
+            }
         }
         Ok(())
     }

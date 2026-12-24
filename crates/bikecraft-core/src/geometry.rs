@@ -94,7 +94,13 @@ pub(crate) fn seat_fit_datum(spec: &FrameSpec) -> CoreResult<(P, P)> {
 }
 
 pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
-    seat_joint(spec, spec.seat_joint_inset, "Seat joint inset")
+    seat_joint(
+        spec,
+        spec.seat_joint_inset,
+        "Seat joint inset",
+        "seat_joint_inset",
+        0.,
+    )
 }
 
 pub fn seat_stay_joint(spec: &FrameSpec) -> CoreResult<P> {
@@ -102,10 +108,18 @@ pub fn seat_stay_joint(spec: &FrameSpec) -> CoreResult<P> {
         spec,
         spec.seat_joint_inset + spec.seat_stay_drop,
         "Seat stay drop",
+        "seat_stay_drop",
+        spec.seat_joint_inset,
     )
 }
 
-fn seat_joint(spec: &FrameSpec, inset: f64, label: &str) -> CoreResult<P> {
+fn seat_joint(
+    spec: &FrameSpec,
+    inset: f64,
+    label: &str,
+    field: &'static str,
+    taken: f64,
+) -> CoreResult<P> {
     let (cap, bend) = seat_points(spec);
     if inset == 0. {
         return Ok(cap);
@@ -129,7 +143,14 @@ fn seat_joint(spec: &FrameSpec, inset: f64, label: &str) -> CoreResult<P> {
     if inset >= norm(tangent) {
         return Err(CoreError::geometry(format!(
             "{label} must keep the joint on the upper straight section of the seat tube"
-        )));
+        ))
+        .refused(
+            "below",
+            [
+                ("field", serde_json::json!(field)),
+                ("limit", serde_json::json!(norm(tangent) - taken)),
+            ],
+        ));
     }
     Ok(sub(cap, scale(unit(tangent)?, inset)))
 }

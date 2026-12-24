@@ -35,7 +35,7 @@ pub const PANELS: &[Panel] = &[
 ];
 
 fn read(app: &BikeCraftApp) -> Result<Appearance, String> {
-    engine::frame(&app.doc().document).get("appearance").map_or_else(|| Ok(Appearance::default()), appearance::read).map_err(|e| e.message)
+    engine::frame(&app.doc().document).get("appearance").map_or_else(|| Ok(Appearance::default()), appearance::read).map_err(|e| app.engine.refused(e))
 }
 
 fn part_label(c: &Ctx, part: &str) -> String {
@@ -967,7 +967,7 @@ pub(crate) fn preview(app: &BikeCraftApp) -> Option<Result<bikecraft_core::cad::
     #[cfg(not(target_family = "wasm"))]
     Some(
         bikecraft_core::cad::preview_mesh_with(&app.doc().document, bikecraft_core::cad::Space::Ground, cope(app), app.engine.resources())
-            .map_err(|e| e.message),
+            .map_err(|e| app.engine.refused(e)),
     )
 }
 
@@ -1251,7 +1251,7 @@ fn mass(app: &BikeCraftApp) -> Result<(Value, Vec<Value>, Value), String> {
             Some(&json!(lang.code())),
             None,
         )
-        .map_err(|e| e.message)?;
+        .map_err(|e| app.engine.refused(e))?;
         (preview["mass_properties"].clone(), super::esporta::catalog_evidence(&preview, lang))
     } else {
         (scene["mass_properties"].clone(), super::esporta::catalog_evidence(scene, lang))

@@ -2048,19 +2048,38 @@ impl BikeCraftApp {
     }
 
     fn set_panel_error(&mut self, e: Option<String>) {
+        // A generic error has no field, unless the refused rule names one.
+        let (named, e) = self.worded(e);
+        let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
         if let Some(p) = self.panel_mut() {
             p.error = e;
-            // A generic error has no field: clear any field marking.
-            p.error_field = None;
+            p.error_field = field;
         }
+    }
+
+    /// An engine refusal in the panel's language, and the form field it names.
+    fn worded(&self, error: Option<String>) -> (Option<usize>, Option<String>) {
+        let Some(error) = error else { return (None, None) };
+        let (named, error) = crate::forms::localize_refusal(self, error);
+        let field = named.and_then(|key| self.form().and_then(|form| form.fields.iter().position(|f| f.key == key)));
+        (field, Some(error))
+    }
+
+    /// Where a refusal that names no field belongs: the first one typed into.
+    fn first_edited(&self) -> Option<usize> {
+        let p = self.panel().filter(|_| crate::forms::componenti::cockpit_block_error(self).is_none())?;
+        p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
+        // The refused rule's own field wins over the caller's guess.
+        let (named, error) = self.worded(Some(error));
+        let field = named.or(field).or_else(|| self.first_edited());
         if let Some(panel) = self.panel_mut() {
             panel.focus = field;
             panel.error_field = field;
-            panel.error = Some(error);
+            panel.error = error;
         }
         self.ctx.request_repaint();
         false
@@ -2233,11 +2252,7 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Err((field, e)) => {
-                // Map raw engine text to the panel's language (E1/E3).
-                let e = crate::forms::localize_engine_error(self, &form, &e);
-                self.refuse_panel(field, e)
-            }
+            Err((field, e)) => self.refuse_panel(field, e),
         }
     }
 

@@ -67,6 +67,8 @@ pub fn export_step(
 pub struct HostError {
     pub key: String,
     pub message: String,
+    /// The core's refusal data, for a UI that words it itself.
+    pub refusal: Option<Box<bikecraft_core::Refusal>>,
 }
 
 impl HostError {
@@ -74,6 +76,7 @@ impl HostError {
         Self {
             key: key.into(),
             message: message.into(),
+            refusal: None,
         }
     }
 }
@@ -83,6 +86,7 @@ impl From<CoreError> for HostError {
         Self {
             key: e.code,
             message: e.message,
+            refusal: e.refusal,
         }
     }
 }

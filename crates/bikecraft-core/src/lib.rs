@@ -25,6 +25,7 @@ mod crank_sweep;
 pub mod documents;
 pub mod drive_config;
 mod drivetrain;
+pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, EXTRA_PAIRS};
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod fenders;
@@ -114,9 +115,61 @@ pub struct CoreError {
     pub code: String,
     pub path: String,
     pub message: String,
+    /// The refused rule and its values, for a UI that words it in its own
+    /// language. Never serialised: hosts keep `message`.
+    #[serde(skip)]
+    pub refusal: Option<Box<Refusal>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub rule: &'static str,
+    pub values: Vec<(&'static str, Value)>,
 }
 
 impl CoreError {
+    pub fn refused<const N: usize>(
+        mut self,
+        rule: &'static str,
+        values: [(&'static str, Value); N],
+    ) -> Self {
+        self.refusal = Some(Box::new(Refusal {
+            rule,
+            values: values.into(),
+        }));
+        self
+    }
+    /// A measure outside `min`..`max`; `closed` when the bounds are allowed.
+    pub fn range(self, field: &'static str, min: f64, max: f64, closed: bool) -> Self {
+        let rule = if closed { "closed" } else { "open" };
+        self.refused(
+            rule,
+            [
+                ("field", json!(field)),
+                ("min", json!(min)),
+                ("max", json!(max)),
+            ],
+        )
+    }
+    /// Two measures that have to agree and do not.
+    pub fn mismatch(
+        self,
+        first: &'static str,
+        a: impl Serialize,
+        second: &'static str,
+        b: impl Serialize,
+    ) -> Self {
+        self.refused(
+            "mismatch",
+            [
+                ("first", json!(first)),
+                ("a", json!(a)),
+                ("second", json!(second)),
+                ("b", json!(b)),
+            ],
+        )
+    }
+
     pub fn new(
         code: impl Into<String>,
         path: impl Into<String>,
@@ -126,6 +179,7 @@ impl CoreError {
             code: code.into(),
             path: path.into(),
             message: message.into(),
+            refusal: None,
         }
     }
     pub fn validation(message: impl Into<String>) -> Self {
@@ -1836,8 +1890,13 @@ pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<
     steering::analyze(solved, angle_deg, None, 1., front)
 }
 
+/// [`execute`] for a Rust caller: the result, or the error with its refusal data.
+pub fn execute_typed(request: &Value, resources: &Resources) -> CoreResult<Value> {
+    validate_request(request).and_then(|(op, p)| dispatch(op, p, resources))
+}
+
 pub fn execute(request: &Value, resources: &Resources) -> Value {
-    let outcome = validate_request(request).and_then(|(op, p)| dispatch(op, p, resources));
+    let outcome = execute_typed(request, resources);
     response(
         request
             .get("request_id")

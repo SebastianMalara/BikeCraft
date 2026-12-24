@@ -389,10 +389,9 @@ pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
         "seat_od" => (20.0, 50.0),
         "seat_wall" => (0.0, 5.0),
         "seat_bend_height" => (20.0, 300.0),
-        // Drivetrain sizing (crates/bikecraft-core/src/drive_sizing.rs `validate`).
-        "belt_pitch_mm" => (5.0, 30.0),
-        "extra_pairs" => (-10.0, 10.0),
-        "chain_pitch_mm" => (5.0, 30.0),
+        "belt_pitch_mm" => bikecraft_core::BELT_PITCH_MM,
+        "extra_pairs" => (bikecraft_core::EXTRA_PAIRS.0.into(), bikecraft_core::EXTRA_PAIRS.1.into()),
+        "chain_pitch_mm" => bikecraft_core::CHAIN_PITCH_MM,
         _ => return (None, None),
     };
     (Some(r.0), Some(r.1))
@@ -853,7 +852,15 @@ pub(crate) fn apply_with_focus(
                     _ => None,
                 })
                 .or_else(|| d.first_edit());
-            (field, message)
+            // An emptied number the engine cannot read: name the field, not its parser.
+            let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
+            match emptied.filter(|_| app.engine.refusal(&message).is_some_and(|refusal| refusal.is_none())) {
+                Some((f, _)) => {
+                    let index = form.fields.iter().position(|other| other.key == f.key);
+                    (index, app.lang().f("refusal.empty", &[("field", &f.label)]))
+                }
+                None => (field, message),
+            }
         })?
         .map(|next| {
             let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
@@ -861,55 +868,76 @@ pub(crate) fn apply_with_focus(
         }))
 }
 
-/// Map a raw engine refusal to the panel's language. Only messages that match
-/// a known core wording are rewritten; anything else (already localized panel
-/// errors, custom messages) passes through unchanged. Range limits are parsed
-/// from the rule's own message, not copied here.
-pub(crate) fn localize_engine_error(app: &BikeCraftApp, form: &Form, message: &str) -> String {
+/// An engine refusal in the panel's language, with the field its rule names.
+/// The wording comes from the rule's data, never from the engine's sentence;
+/// a rule without data gets the neutral fallback. Other text passes through.
+pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<String>, String) {
+    let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
     let lang = app.lang();
-    // Serde rejection of an emptied required number.
-    if message.contains("invalid type: null") {
-        if let Some(field) = form.fields.iter().find(|f| matches!(f.kind, Kind::Number { .. }) && f.enabled) {
-            return lang.f("field_invalid", &[("field", &field.label), ("text", "")]);
+    let fallback = || (None, lang.t("refusal.fallback").to_owned());
+    let Some(refusal) = refusal else { return fallback() };
+    let value = |name: &str| refusal.values.iter().find(|(key, _)| *key == name).map(|(_, v)| v);
+    let part = |name: &str| value(name).and_then(Value::as_str).unwrap_or_default();
+    // Lengths, angles or bare counts, told by the datum's name.
+    let measure = |datum: &str, v: Option<&Value>| match v {
+        Some(Value::String(text)) => text.replace('_', " "),
+        Some(v) => match v.as_f64() {
+            Some(number) => {
+                let unit = if datum.ends_with("_deg") || datum.ends_with("_angle") {
+                    Unit::Deg
+                } else if datum == "extra_pairs" || datum.starts_with("teeth") {
+                    Unit::Plain
+                } else {
+                    Unit::Mm
+                };
+                format!("{}{}", format(lang, app.settings.units, unit, number), unit_text(app.settings.units, unit))
+            }
+            None => v.to_string(),
+        },
+        None => String::new(),
+    };
+    match refusal.rule {
+        "mismatch" => {
+            let (first, second) = (part("first"), part("second"));
+            let name = |key: &str| lang.t(&format!("refusal.part.{key}")).to_owned();
+            let args = [("first", name(first)), ("a", measure(first, value("a"))), ("second", name(second)), ("b", measure(second, value("b")))];
+            (None, lang.f("refusal.mismatch", &args.each_ref().map(|(k, v)| (*k, v.as_str()))))
         }
-        return lang.t("refusal.fallback").to_owned();
-    }
-    // "X must be between Y and Z" — the rule's own limits, parsed from the
-    // message. Only core wordings (snake_case subject) are parsed; the UI's
-    // own localized range messages use the field label and pass through.
-    if let Some((subject, lo, hi)) = parse_must_be_between(message) {
-        if subject.contains('_') || subject.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
-            let label = form
-                .fields
-                .iter()
-                .find(|f| f.key == subject || f.key.replace('_', " ").eq_ignore_ascii_case(&subject))
-                .map_or_else(|| subject.replace('_', " "), |f| f.label.clone());
-            return lang.f("geometry.range.closed", &[("field", &label), ("min", &lo), ("max", &hi)]);
+        "disc_first" => (None, lang.t("refusal.discFirst").to_owned()),
+        // The value comes from the fitted wheel: say where it is edited.
+        "mounted" => {
+            let field = part("field");
+            let width = value("limit").filter(|v| !v.is_null());
+            let place = format!("{} → {}", lang.t("tab.componenti"), lang.t("cmd.wheels"));
+            let message = match width {
+                Some(_) => lang.f("refusal.mountedTyre", &[("width", &measure(field, width)), ("place", &place)]),
+                None => lang.f("refusal.mountedWheel", &[("place", &place)]),
+            };
+            (Some(field.to_owned()), message)
+        }
+        rule => {
+            let field = part("field");
+            let form = app.form();
+            let label = match form.as_ref().and_then(|form| form.field(field)) {
+                Some(f) => f.label.clone(),
+                None => match [format!("geometry.field.{field}"), format!("refusal.part.{field}")].into_iter().find(|key| lang.has(key)) {
+                    Some(key) => lang.t(&key).to_owned(),
+                    None => return fallback(),
+                },
+            };
+            let key = match rule {
+                "open" => "geometry.range.open",
+                "closed" => "geometry.range.closed",
+                "below" => "refusal.below",
+                "above" => "refusal.above",
+                _ => return fallback(),
+            };
+            let args = ["min", "max", "limit"].map(|name| (name, measure(field, value(name))));
+            let [(a, min), (b, max), (c, limit)] = &args;
+            let text = lang.f(key, &[("field", &label), (a, min), (b, max), (c, limit)]);
+            (Some(field.to_owned()), text)
         }
     }
-    // Known core wordings that carry no actionable detail: neutral fallback.
-    // Only messages that start like a core error (Capitalized subject, engine
-    // phrasing) are rewritten; already-localized panel messages pass through.
-    let core_wording = message.contains("is out of bounds")
-        || message.contains("are out of bounds")
-        || message.starts_with("Catalog ")
-        || message.starts_with("Manual ")
-        || message.starts_with("Component ")
-        || message.contains("Invalid frame specification")
-        || message.contains("Rear hub OLD differs")
-        || message.contains("Front axle diameter differs");
-    if core_wording {
-        return lang.t("refusal.fallback").to_owned();
-    }
-    // Not a known engine wording: pass through (already localized or custom).
-    message.to_owned()
-}
-
-/// Parse "X must be between Y and Z" into (subject, min, max).
-fn parse_must_be_between(message: &str) -> Option<(String, String, String)> {
-    let (subject, rest) = message.split_once(" must be between ")?;
-    let (lo, hi) = rest.split_once(" and ")?;
-    Some((subject.trim().to_owned(), lo.trim().to_owned(), hi.trim().trim_end_matches('.').to_owned()))
 }
 
 /// An instant field changed to `value`: the new document (and the history

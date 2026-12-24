@@ -286,18 +286,30 @@ impl Stay {
     }
 
     fn validate(&self) -> CoreResult<()> {
-        if !self.diameter_mm.is_finite()
-            || self.diameter_mm <= 2.
-            || self.diameter_mm >= 80.
-            || !self.wall_mm.is_finite()
-            || self.wall_mm <= 0.
-            || self.wall_mm >= 20.
-            || 2. * self.wall_mm >= self.diameter_mm
-            || self
-                .start_offset_mm
-                .iter()
-                .chain(self.end_offset_mm.iter())
-                .any(|x| !x.is_finite() || x.abs() > 500.)
+        for (field, value, min, max) in [
+            ("diameter_mm", self.diameter_mm, 2., 80.),
+            ("wall_mm", self.wall_mm, 0., 20.),
+        ] {
+            if !(value.is_finite() && min < value && value < max) {
+                return Err(
+                    CoreError::validation("Invalid stay dimensions").range(field, min, max, false)
+                );
+            }
+        }
+        if 2. * self.wall_mm >= self.diameter_mm {
+            return Err(CoreError::validation("Invalid stay dimensions").refused(
+                "below",
+                [
+                    ("field", json!("wall_mm")),
+                    ("limit", json!(self.diameter_mm / 2.)),
+                ],
+            ));
+        }
+        if self
+            .start_offset_mm
+            .iter()
+            .chain(self.end_offset_mm.iter())
+            .any(|x| !x.is_finite() || x.abs() > 500.)
             || self.bends.len() > 3
         {
             return invalid("Invalid stay dimensions");

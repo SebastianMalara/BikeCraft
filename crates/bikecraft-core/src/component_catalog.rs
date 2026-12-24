@@ -433,15 +433,27 @@ pub(crate) fn apply(
                 .get("steerer_diameter_mm")
                 .and_then(Value::as_f64)
                 .or_else(|| doc["front_end"]["steerer_diameter_mm"].as_f64());
-            if !matches_if_known(
-                shis_mate(&headset["upper_shis"]).or_else(|| headset["upper_steerer"].as_f64()),
-                steerer,
-            ) || !matches_if_known(
-                shis_mate(&headset["lower_shis"])
-                    .or_else(|| headset["headset_crown_race"].as_f64()),
-                fork["interfaces"]["crown_race_seat"].as_f64(),
-            ) {
-                return fail("Catalog headset SHIS does not match the fork");
+            for (end, wanted, part, actual) in [
+                (
+                    "headset_upper",
+                    shis_mate(&headset["upper_shis"]).or_else(|| headset["upper_steerer"].as_f64()),
+                    "steerer",
+                    steerer,
+                ),
+                (
+                    "headset_lower",
+                    shis_mate(&headset["lower_shis"])
+                        .or_else(|| headset["headset_crown_race"].as_f64()),
+                    "crown_seat",
+                    fork["interfaces"]["crown_race_seat"].as_f64(),
+                ),
+            ] {
+                if !matches_if_known(wanted, actual) {
+                    return Err(CoreError::geometry(
+                        "Catalog headset SHIS does not match the fork",
+                    )
+                    .mismatch(part, actual, end, wanted));
+                }
             }
         }
         _ => {}
@@ -456,19 +468,37 @@ pub(crate) fn apply(
             .is_some_and(|fields| !fields.is_empty())
         {
             let fit = manual_shis_fit(&doc, declaration, Some(snapshot));
-            if fit.refused() {
-                return fail("Manual headset standard does not match the catalog fork");
+            for (end, side) in [("headset_upper", fit.upper), ("headset_lower", fit.lower)] {
+                if let Some(ShisMateFit::Mismatch {
+                    datum,
+                    declared,
+                    actual,
+                }) = side.map(|side| side.mate)
+                {
+                    let part = match datum {
+                        ShisDatum::Steerer => "steerer",
+                        ShisDatum::CrownRaceSeat => "crown_seat",
+                    };
+                    return Err(CoreError::geometry(
+                        "Manual headset standard does not match the catalog fork",
+                    )
+                    .mismatch(part, actual, end, declared));
+                }
             }
         }
     }
-    if slot == "hub_rear"
-        && measures
+    if slot == "hub_rear" {
+        if let Some((axle, hole)) = measures
             .get("axle_diameter_mm")
             .and_then(Value::as_f64)
             .zip(doc["frame"]["geometry"]["rear_triangle"]["dropouts"]["axle_diameter_mm"].as_f64())
-            .is_some_and(|(axle, hole)| axle > hole + 1e-6)
-    {
-        return fail("Rear hub axle diameter exceeds the declared dropout hole.");
+            .filter(|(axle, hole)| *axle > hole + 1e-6)
+        {
+            return Err(CoreError::geometry(
+                "Rear hub axle diameter exceeds the declared dropout hole.",
+            )
+            .mismatch("hub_axle", axle, "dropout_hole", hole));
+        }
     }
     if let Some(side) = sides(slot, "hub_").or_else(|| sides(slot, "rotor_")) {
         let opposite = if slot.starts_with("hub_") {
@@ -483,20 +513,46 @@ pub(crate) fn apply(
             .zip(other_mount)
             .is_some_and(|(a, b)| !a.eq_ignore_ascii_case(b))
         {
-            return fail("Catalog rotor mount does not match the hub");
+            return Err(
+                CoreError::geometry("Catalog rotor mount does not match the hub").mismatch(
+                    "rotor",
+                    if slot.starts_with("rotor_") {
+                        new_mount
+                    } else {
+                        other_mount
+                    },
+                    "hub_mount",
+                    if slot.starts_with("rotor_") {
+                        other_mount
+                    } else {
+                        new_mount
+                    },
+                ),
+            );
         }
     }
     if let Some(side) = sides(slot, "rotor_").or_else(|| sides(slot, "caliper_")) {
         let brake = &doc["brakes"][side];
         if brake.is_null() || brake["kind"] == "rim" {
-            return fail("Configure a disc brake on this wheel first");
+            return Err(
+                CoreError::geometry("Configure a disc brake on this wheel first")
+                    .refused("disc_first", []),
+            );
         }
         if slot.starts_with("caliper_")
             && bindings[slot] != *snapshot
             && measures["mount_family"] != brake["mount_family"]
             && !(measures["mount_family"] == "flat_mount" && brake["mount_family"] == "flat_thru")
         {
-            return fail("Catalog caliper mount does not match the configured brake");
+            return Err(CoreError::geometry(
+                "Catalog caliper mount does not match the configured brake",
+            )
+            .mismatch(
+                "caliper",
+                &measures["mount_family"],
+                "brake",
+                &brake["mount_family"],
+            ));
         }
         if slot.starts_with("caliper_")
             && brake["mount_family"] == "flat_thru"
@@ -525,7 +581,15 @@ pub(crate) fn apply(
                     .get(teeth_key)
                     .is_some_and(|expected| *expected != teeth)
                 {
-                    return fail("Catalog tooth counts do not match the new gear rows");
+                    return Err(CoreError::geometry(
+                        "Catalog tooth counts do not match the new gear rows",
+                    )
+                    .mismatch(
+                        "teeth_part",
+                        &measures[teeth_key],
+                        "teeth_rows",
+                        &teeth,
+                    ));
                 }
                 if let Some(line) = measures.get("chainline_mm").and_then(Value::as_f64) {
                     let mean = rows
@@ -534,7 +598,15 @@ pub(crate) fn apply(
                         .sum::<f64>()
                         / rows.len() as f64;
                     if !matching_dimensions(line, mean) {
-                        return fail("Catalog chainline does not match the new gear rows");
+                        return Err(CoreError::geometry(
+                            "Catalog chainline does not match the new gear rows",
+                        )
+                        .mismatch(
+                            "chainline_part",
+                            line,
+                            "chainline_rows",
+                            mean,
+                        ));
                     }
                 }
                 patch.insert(rows_key.into(), gear_rows.clone());
