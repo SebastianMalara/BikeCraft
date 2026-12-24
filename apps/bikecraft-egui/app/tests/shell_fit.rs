@@ -660,7 +660,8 @@ fn walk_list(hs: &mut Harness<'static, State>, name: &str, find: impl Fn(&Shown)
     let layer = ctx.memory(|m| m.top_modal_layer()).or(panel_place(hs).map(|(layer, _)| layer)).unwrap_or(LayerId::background());
     let trigger = widgets(&ctx, layer).into_iter().find(|w| w.focusable && find(w)).ok_or(format!("{name}: no trigger"))?.id;
     let mut most = 0;
-    for key in [Key::Tab, Key::ArrowDown] {
+    // Tab closes a list, so only the arrows walk it.
+    for key in [Key::ArrowDown] {
         ctx.memory_mut(|m| m.request_focus(trigger));
         settle(hs);
         hs.key_press(Key::Enter);
@@ -999,7 +1000,7 @@ fn project_picker_is_never_past_its_end_after_a_turn() {
 /// The panels' drop-down lists stay inside the window, with the focused option whole.
 #[test]
 fn a_drop_down_list_follows_a_turn_without_input() {
-    let (mut run, mut none, mut gone, mut failed) = (0, 0, 0, Vec::new());
+    let (mut run, mut none, mut gone, mut failed) = (0, Vec::new(), 0, Vec::new());
     for cmd in ["chain", "add_tube", "chainrings"] {
         for (a, b) in TURNS {
             for (from, to) in [(a, b), (b, a)] {
@@ -1013,7 +1014,7 @@ fn a_drop_down_list_follows_a_turn_without_input() {
                     let combo = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::ComboBox) && w.focusable);
                     // No list to open: none in the panel, or scrolled out of view.
                     let Some(combo) = combo.filter(|w| w.visible.height() > 20.0) else {
-                        none += 1;
+                        none.push(format!("{cmd} {}x{} {scale}", from.x, from.y));
                         continue;
                     };
                     give_focus(&mut hs, combo.id);
@@ -1046,9 +1047,75 @@ fn a_drop_down_list_follows_a_turn_without_input() {
             }
         }
     }
-    println!("{run} cases, {none} with no list to open, {gone} with the control gone");
+    println!("{run} cases, {} with no list to open, {gone} with the control gone", none.len());
     assert!(failed.is_empty(), "{} of {run} failed:\n{}", failed.len(), failed.join("\n"));
-    assert_eq!((run, none, gone), (42, 6, 0), "cases walked, without a list, with the control gone");
+    // These start with the list scrolled out of view in a low or a wide window.
+    let low = [
+        "chain 568x320 1.5",
+        "chain 740x360 1.5",
+        "chain 1440x900 1.5",
+        "chain 1024x600 1",
+        "add_tube 568x320 1.5",
+        "add_tube 740x360 1.5",
+    ];
+    assert_eq!(none, low, "turns with no list to open in view");
+    assert_eq!((run, gone), (42, 0), "cases walked, with the control gone");
+}
+
+/// A row scrolled out of its list takes its focus ring with it: no edge of one stays behind.
+#[test]
+fn a_scrolled_list_leaves_no_ring_of_a_row_out_of_view() {
+    let mut hs = harness();
+    app(&mut hs).settings.lang = Lang::De;
+    window(&mut hs, vec2(320.0, 440.0), 1.5);
+    app(&mut hs).settings_open = true;
+    settle(&mut hs);
+    let modal = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
+    let pages = widgets(&hs.ctx, modal).into_iter().find(|w| w.role == Some(Role::ComboBox) && w.focusable).unwrap();
+    give_focus(&mut hs, pages.id);
+    press(&hs, Key::Enter, Modifiers::NONE);
+    settle(&mut hs);
+    let (layer, ..) = focused_row(&hs, None).expect("a row of the list has the focus");
+    let (mut slivers, mut whole) = (Vec::new(), 0);
+    for step in 0..60 {
+        wheel(&mut hs, layer, -3.0);
+        settle(&mut hs);
+        for shape in &hs.output().shapes {
+            if let egui::Shape::Rect(ring) = &shape.shape {
+                if ring.stroke.width == 3.0 && ring.stroke.color == egui::Color32::WHITE {
+                    if ring.rect.height() < 14.0 {
+                        slivers.push(format!("step {step}: {:?}", ring.rect));
+                    } else {
+                        whole += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(whole > 0, "no ring was drawn at all");
+    let (_, rows, at) = focused_row(&hs, Some(layer)).expect("the focus stays on its row");
+    assert!(rows[at].visible.height() < 1.0, "the focused row did not leave the view: {:?}", rows[at].visible);
+    assert!(slivers.is_empty(), "{}", slivers.join("\n"));
+}
+
+/// The language list of Settings, opened upward on the smallest phone, leaves the window's title.
+#[test]
+fn the_language_list_stops_under_the_settings_title() {
+    let mut hs = harness();
+    app(&mut hs).settings.lang = Lang::De;
+    window(&mut hs, vec2(320.0, 568.0), 1.5);
+    app(&mut hs).settings_open = true;
+    settle(&mut hs);
+    let modal = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
+    let shown = widgets(&hs.ctx, modal);
+    let close = shown.iter().find(|w| w.role == Some(Role::Button) && w.rect.top() < 40.0).expect("the close button").rect;
+    let language = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).last().unwrap();
+    give_focus(&mut hs, language.id);
+    press(&hs, Key::Enter, Modifiers::NONE);
+    settle(&mut hs);
+    let (layer, ..) = focused_row(&hs, None).expect("a row of the list has the focus");
+    let list = hs.ctx.memory(|m| m.area_rect(layer.id)).unwrap();
+    assert!(list.top() >= close.bottom() && list.bottom() <= hs.ctx.content_rect().bottom(), "{list:?} covers the title over {close:?}");
 }
 
 /// Every row of choices in Settings reads, and is walked by Tab, in the order given here.
@@ -1216,8 +1283,8 @@ fn every_panel_at(shard: usize, sizes: &[(Vec2, f32)], lang: Lang, check: impl F
     assert!(cases > 10 && failed.is_empty(), "{} failures in {cases} cases:\n{}", failed.len(), failed.join("\n"));
 }
 
-const ON_ITS_SIDE: [(Vec2, f32); 4] =
-    [(vec2(844.0, 390.0), 1.0), (vec2(844.0, 390.0), 1.5), (vec2(667.0, 375.0), 1.0), (vec2(667.0, 340.0), 1.0)];
+const ON_ITS_SIDE: [(Vec2, f32); 5] =
+    [(vec2(844.0, 390.0), 1.0), (vec2(844.0, 390.0), 1.5), (vec2(667.0, 375.0), 1.0), (vec2(667.0, 340.0), 1.0), (vec2(667.0, 340.0), 1.3)];
 
 /// On a phone on its side the drawing stays in view beside the field in use, whichever it is, and
 /// every field, message and button of the panel comes whole into view.
@@ -1234,10 +1301,17 @@ fn drawing_beside_each_field(hs: &mut Harness<'static, State>, cmd: &str) -> Vec
     if has_drawing.is_none() {
         println!("no drawing: {cmd}");
     }
-    // Under 300 points of window (844x390 with text 150 %) the column has about 120: the drawing,
-    // its letters and a caption cannot all show at once, and it scrolls.
-    if app(hs).probe.layout.is_some_and(|l| l.params_columns) && ctx.content_rect().height() >= 300.0 {
-        out.extend(cut_beside_the_drawing(hs, place, has_drawing));
+    if app(hs).probe.layout.is_some_and(|l| l.params_columns) {
+        // The column of a window under 300 points (844x390 with text 150 %) or of 667x340 at 130 %
+        // is about 120: a drawing and a caption of several lines cannot both show on opening. There
+        // every text cut on opening has to come whole by scrolling the column.
+        let low = ctx.content_rect().height() < 300.0;
+        let cut = cut_beside_the_drawing(hs, place, has_drawing);
+        if low {
+            out.extend(never_whole_by_scrolling(hs, place, &cut));
+        } else {
+            out.extend(cut.into_iter().map(|c| c.1));
+        }
     }
     let control = |w: &Shown| {
         w.focusable
@@ -1275,14 +1349,40 @@ fn drawing_beside_each_field(hs: &mut Harness<'static, State>, cmd: &str) -> Vec
     out
 }
 
-/// The texts under a drawing that stands beside the fields which the panel opens with cut through.
-fn cut_beside_the_drawing(hs: &Harness<'static, State>, place: Rect, drawing: Option<Rect>) -> Vec<String> {
+/// Those of the texts cut on opening that no scroll of the drawing's column shows whole. The panel
+/// is left scrolled.
+fn never_whole_by_scrolling(hs: &mut Harness<'static, State>, place: Rect, cut: &[(String, String)]) -> Vec<String> {
+    let mut left: Vec<&(String, String)> = cut.iter().collect();
+    for _ in 0..40 {
+        if left.is_empty() {
+            break;
+        }
+        scroll_panel(hs, place, &COLUMNS[..1], -6.0);
+        // Off the letters, whose hover would change the caption.
+        hs.event(Event::PointerMoved(pos2(1.0, 1.0)));
+        settle(hs);
+        let shown = texts(hs, place);
+        left.retain(|c| {
+            !shown
+                .iter()
+                .any(|(text, at, clip)| *text == c.0 && clip.expand(0.6).y_range().contains(at.top()) && at.bottom() <= clip.bottom() + 0.6)
+        });
+    }
+    left.into_iter().map(|c| format!("{} and never whole", c.1)).collect()
+}
+
+/// The texts under a drawing that stands beside the fields which the panel opens with cut through,
+/// each with what to say of it.
+fn cut_beside_the_drawing(hs: &Harness<'static, State>, place: Rect, drawing: Option<Rect>) -> Vec<(String, String)> {
     let Some(drawing) = drawing else { return Vec::new() };
     let under = |at: &Rect| at.center().y > drawing.bottom() && drawing.x_range().expand(12.0).contains(at.center().x);
     texts(hs, place)
         .into_iter()
         .filter(|(_, at, clip)| under(at) && at.height() < clip.height() && at.bottom() > clip.bottom() + 0.6)
-        .map(|(text, at, clip)| format!("“{text}” {:?} is cut at {:?} on opening", at.y_range(), clip.y_range()))
+        .map(|(text, at, clip)| {
+            let said = format!("“{text}” {:?} is cut at {:?} on opening", at.y_range(), clip.y_range());
+            (text, said)
+        })
         .collect()
 }
 
@@ -1292,9 +1392,7 @@ fn the_text_under_the_drawing_is_whole_beside_the_belt_fields() {
     full_project(&mut hs, Lang::De);
     let mut failed = Vec::new();
     for size in [vec2(667.0, 340.0), vec2(667.0, 375.0), vec2(844.0, 390.0)] {
-        // 667x340 with text 130 % leaves the column 121 points: the drawing's 72, the letters and
-        // the belt's three lines of caption are 18 more, so it scrolls.
-        for scale in [1.0, 1.3].into_iter().filter(|&s| size.y > 340.0 || s == 1.0) {
+        for scale in [1.0, 1.3, 1.5] {
             for lang in Lang::ALL {
                 window(&mut hs, size, scale);
                 speak(&mut hs, lang);
@@ -1308,7 +1406,19 @@ fn the_text_under_the_drawing_is_whole_beside_the_belt_fields() {
                     let images = widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::Image)).map(|w| w.visible);
                     let drawing = images.filter(|r| r.is_positive()).max_by(|a, b| a.area().total_cmp(&b.area()));
                     if app(&mut hs).probe.layout.is_some_and(|l| l.params_columns) {
-                        for e in cut_beside_the_drawing(&hs, place, drawing) {
+                        let cut = cut_beside_the_drawing(&hs, place, drawing);
+                        // 667x340 with text 130 %: the column is 121 points, the drawing 99 and the belt
+                        // caption 40 (55 in German, too much even under the least drawing of 72). The
+                        // longest caption of its letters keeps the drawing from shrinking.
+                        let low =
+                            (size.y, scale, mode) == (340.0, 1.3, "belt") && matches!(lang, Lang::De | Lang::It | Lang::Fr | Lang::Pt);
+                        let cut = if low {
+                            assert!(!cut.is_empty(), "the {lang:?} belt caption fits at 667x340 130 %: drop this exception");
+                            never_whole_by_scrolling(&mut hs, place, &cut)
+                        } else {
+                            cut.into_iter().map(|c| c.1).collect()
+                        };
+                        for e in cut {
                             failed.push(format!("{}x{} {scale} {lang:?} {mode}: {e}", size.x, size.y));
                         }
                     }
@@ -1337,7 +1447,7 @@ fn give_focus(hs: &mut Harness<'static, State>, id: Id) {
 fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
     let mut hs = harness();
     full_project(&mut hs, Lang::It);
-    window(&mut hs, vec2(667.0, 340.0), 1.0);
+    window(&mut hs, vec2(667.0, 340.0), 1.3);
     let (mut scrolled, mut kept) = (0, Vec::new());
     for cmd in every_panel() {
         app(&mut hs).open_command(cmd);
@@ -1349,6 +1459,11 @@ fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
                 let images = widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::Image) && place.contains(w.rect.center()));
                 images.max_by(|a, b| a.rect.area().total_cmp(&b.rect.area())).map(|w| w.rect)
             };
+            // The first opening of all may move its drawing to a letter; the ones after it are alike.
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
             let before = top(&hs);
             // Opened again, it starts from the top: the scroll does not outlive the panel.
             app(&mut hs).close_panel();
@@ -1372,9 +1487,63 @@ fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
         settle(&mut hs);
     }
     // The first field of these has its letter in view after a small scroll.
-    for cmd in ["rear", "profile", "sleeves", "derailleurs", "posture", "mass"] {
+    for cmd in ["stem", "saddle", "seatpost", "derailleurs", "tolerances", "inspection"] {
         assert!(kept.contains(&cmd), "{cmd} moved its drawing: {kept:?} of {scrolled} stayed");
     }
+}
+
+/// The other way: scrolled out of view, the letter of the field in use comes back with its drawing.
+#[test]
+fn a_hidden_letter_scrolls_into_view_with_its_field() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (mut tried, mut failed) = (Vec::new(), Vec::new());
+    for (size, scale) in [(vec2(667.0, 340.0), 1.3), (vec2(844.0, 390.0), 1.5)] {
+        window(&mut hs, size, scale);
+        // The drawings of chainline and rider_profile are plain ones: nothing there follows the field.
+        for cmd in every_panel().into_iter().filter(|c| !matches!(*c, "chainline" | "rider_profile")) {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            let beside = app(&mut hs).panel().is_some() && app(&mut hs).probe.layout.is_some_and(|l| l.params_columns);
+            if let Some((layer, place)) = panel_place(&hs).filter(|_| beside) {
+                let shown = |hs: &Harness<'static, State>| widgets(&hs.ctx, layer);
+                let letter = |hs: &Harness<'static, State>| {
+                    shown(hs).into_iter().find(|w| w.label.starts_with("A \u{2014} ") && w.role == Some(Role::Button))
+                };
+                let drawing = shown(&hs).into_iter().filter(|w| w.role == Some(Role::Image) && place.contains(w.rect.center()));
+                let drawing = drawing.max_by(|a, b| a.rect.area().total_cmp(&b.rect.area())).map(|w| w.rect);
+                // A letter on the drawing, not one in the row of letters under it.
+                let on_it = letter(&hs).zip(drawing).filter(|(a, d)| d.contains(a.rect.center()));
+                if let Some((_, drawing)) = on_it {
+                    scroll_panel(&mut hs, place, &COLUMNS[..1], -600.0);
+                    hs.event(Event::PointerMoved(pos2(1.0, 1.0)));
+                    settle(&mut hs);
+                    let hidden = letter(&hs).is_none_or(|w| w.visible.height() < 20.0);
+                    let fields = shown(&hs).into_iter().filter(|w| w.role == Some(Role::TextInput) && w.rect.left() > drawing.right());
+                    // The field whose row is marked A.
+                    let marks: Vec<Rect> = texts(&hs, place)
+                        .into_iter()
+                        .filter(|(text, at, _)| text == "A" && at.left() > drawing.right())
+                        .map(|t| t.1)
+                        .collect();
+                    let marked = |w: &Shown| marks.iter().any(|m| (m.center().y - w.rect.center().y).abs() < 14.0);
+                    if let Some(field) = fields.into_iter().find(marked).filter(|_| hidden) {
+                        give_focus(&mut hs, field.id);
+                        let now = letter(&hs);
+                        tried.push(format!("{cmd} {scale}"));
+                        if now.as_ref().is_none_or(|w| w.visible.height() < 20.0) {
+                            failed.push(format!("{cmd} {scale}: {:?}", now.map(|w| (w.rect, w.visible))));
+                        }
+                    }
+                }
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    println!("{tried:?}");
+    assert!(tried.len() >= 3, "too few panels hide their first letter: {tried:?}");
+    assert!(failed.is_empty(), "{} of {tried:?}:\n{}", failed.len(), failed.join("\n"));
 }
 
 /// Where the pointer turns the wheel: over the drawing's column, and over the fields.
@@ -1448,7 +1617,11 @@ fn never_whole(hs: &mut Harness<'static, State>, layer: LayerId, place: Rect) ->
                     // view: it is read while it scrolls. The header and the buttons take their part of the panel.
                     let body = bars.iter().filter(|b| b.right() >= w.rect.center().x).min_by(|a, b| a.right().total_cmp(&b.right()));
                     let view = body.map_or(place.height() - 86.0, |b| b.height());
-                    let long = (!w.focusable || w.role == Some(Role::Button)) && w.rect.height() + 1.0 > view && w.visible.height() > 36.0;
+                    // Two rows of the vents report are taller than what its fields scroll in (88 pt in 74 at
+                    // 1440x900 with text 150 %, 216 in 60 at 320x568): they are read while they scroll.
+                    let paragraph =
+                        ["E \u{2014} Oberrohr \u{2192} ", "F \u{2014} Unterrohr \u{2192} "].iter().any(|p| w.label.starts_with(p));
+                    let long = (!w.focusable || paragraph) && w.rect.height() + 1.0 > view && w.visible.height() > 36.0;
                     let room = w.visible.height() + 1.0 >= w.rect.height() || long;
                     if w.visible.is_positive()
                         && room
@@ -1614,6 +1787,30 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
                 bad(e);
             }
             let count = options.len();
+            // No key in an open list moves the panel, or the drawing, behind it.
+            let behind =
+                |hs: &Harness<'static, State>| -> Vec<(Id, Rect)> { widgets(&hs.ctx, layer).into_iter().map(|w| (w.id, w.rect)).collect() };
+            let still = behind(hs);
+            use Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End, Home, PageDown, PageUp, Tab};
+            for key in [PageDown, PageDown, PageUp, PageUp, Home, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, End, PageUp, Tab] {
+                press(hs, key, Modifiers::NONE);
+                settle(hs);
+                let now = behind(hs);
+                let moved = still.iter().find_map(|(id, at)| {
+                    let new = now.iter().find(|w| w.0 == *id)?.1;
+                    ((new.min - at.min).length() > 0.6).then_some((*at, new))
+                });
+                if let Some((from, to)) = moved {
+                    bad(format!("{key:?} moves the panel behind it: {from:?} to {to:?}"));
+                    break;
+                }
+            }
+            if egui::Popup::is_id_open(&ctx, popup.id) {
+                bad("Tab leaves the list open".into());
+            }
+            give_focus(hs, list.id);
+            press(hs, accept, Modifiers::NONE);
+            settle(hs);
             press(hs, Key::End, Modifiers::NONE);
             settle(hs);
             match focused_row(hs, Some(popup)) {
@@ -1660,7 +1857,8 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
 }
 
 /// A phone upright and on its side, the smallest one, and a computer.
-const LIST_SIZES: [(Vec2, f32); 6] = [
+const LIST_SIZES: [(Vec2, f32); 7] = [
+    (vec2(667.0, 375.0), 1.0),
     (vec2(390.0, 844.0), 1.0),
     (vec2(360.0, 740.0), 1.5),
     (vec2(320.0, 568.0), 1.5),
@@ -1980,11 +2178,15 @@ fn the_first_view_shows_the_whole_bicycle_between_the_bars() {
 fn a_panel_closed_with_its_list_open_leaves_nothing_behind() {
     let mut hs = harness();
     full_project(&mut hs, Lang::It);
+    let mut without_opener = Vec::new();
     for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0), vec2(844.0, 390.0)] {
         window(&mut hs, size, 1.0);
         let label = app(&mut hs).lang().t("cmd.add_tube");
         let shown = widgets(&hs.ctx, LayerId::background());
         let opener = shown.into_iter().find(|w| w.focusable && w.label == label);
+        if opener.is_none() {
+            without_opener.push((size.x, size.y));
+        }
         let mut first = None;
         for round in 0..2 {
             match &opener {
@@ -2014,4 +2216,6 @@ fn a_panel_closed_with_its_list_open_leaves_nothing_behind() {
             }
         }
     }
+    // An upright phone has no ribbon button for the panel: the focus check needs one, so it is left out there.
+    assert_eq!(without_opener, [(390.0, 844.0)], "sizes with no button to give the focus back to");
 }
