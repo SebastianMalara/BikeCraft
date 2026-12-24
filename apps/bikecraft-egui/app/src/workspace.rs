@@ -34,8 +34,11 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // Another workspace's panel (kept for its typed values) stays hidden here.
     let shown = app.panel_shown();
     let params_open = shown && !content.modal;
-    // On a phone on its side an open panel takes the toolbar's height too.
-    let short = params_open && !(prefs.params_collapsed && !content.wide) && crate::form_ui::short_screen(ui.ctx());
+    // On a phone on its side an open panel takes the toolbar's height too, and so does a check
+    // with its drawing open on a small phone: a whole result must show under the drawing.
+    let short = params_open
+        && !(prefs.params_collapsed && !content.wide)
+        && (crate::form_ui::short_screen(ui.ctx()) || crate::form_ui::crowded_check(app, ui.ctx()));
 
     // Ribbon (two levels), from the command table.
     let ribbon_rect = Rect::from_min_size(area.min, vec2(area.width(), if short { 0.0 } else { ribbon::height() }));
@@ -146,7 +149,16 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // the view bar. Used only when the view is (re)fitted, never to follow panels.
     let mut fit_area = layout.drawing_area();
     fit_area.max.y -= 34.0;
-    let view_bar = Rect::from_center_size(pos2(layout.free.center().x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
+    // On a low canvas the view bar goes to a corner and the frame is fitted beside it.
+    let low = fit_area.height() < 60.0;
+    let x = if low { layout.free.right() - 83.0 } else { layout.free.center().x };
+    let view_bar = Rect::from_center_size(pos2(x, panel_area.bottom() - 8.0 - 17.0), vec2(150.0, 34.0));
+    // A canvas with no room for it has no view bar, nor its keyboard stops.
+    let bar_shown = ws.id == "progetto" && layout.free.expand(0.5).contains_rect(view_bar);
+    if low && bar_shown {
+        fit_area = layout.free.shrink(8.0);
+        fit_area.max.x = view_bar.left() - 8.0;
+    }
     let session_id = card_session_id(app);
     let opened = app.panel().filter(|_| shown).map_or(0, |p| p.opened);
     let ctx = ui.ctx().clone();
@@ -170,7 +182,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // What lies over the canvas: the wheel and drags there belong to it, not to the view.
     let mut covered = layout.panels();
     covered.push(bar);
-    if ws.id == "progetto" {
+    if bar_shown {
         covered.push(view_bar);
     }
     if !plan && matches!(&app.drag, Some(Drag { target: DragTarget::PlanBend { .. }, .. })) {
@@ -183,7 +195,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         ("progetto", true) | ("3d", _) => crate::model3d::show(app, ui, work, fit_area, &covered),
         _ => crate::sheet::show(app, ui, work, fit_area, &covered),
     }
-    if ws.id == "progetto" {
+    if bar_shown {
         view_bar_ui(app, ui, view_bar, plan);
         app.probe.view_bar = Some(view_bar);
     }
@@ -1335,13 +1347,10 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     let reserved = if ui.layer_id().order == egui::Order::Middle { 100.0 } else { 64.0 };
     let clip = Rect::from_min_max(head.min, pos2(head.right() - reserved, head.bottom()));
-    ui.painter().with_clip_rect(clip).text(
-        pos2(head.left() + 36.0, head.center().y),
-        Align2::LEFT_CENTER,
-        title,
-        theme::font_semibold(size::FONT_HEADING),
-        t.text,
-    );
+    // A title with no room for it ends in an ellipsis; the whole one shows on hover.
+    let font = theme::font_semibold(size::FONT_HEADING);
+    let shown = widgets::elide(ui, title, font.clone(), clip.right() - head.left() - 36.0);
+    ui.painter().with_clip_rect(clip).text(pos2(head.left() + 36.0, head.center().y), Align2::LEFT_CENTER, shown, font, t.text);
     ui.painter().hline(head.left() + 1.0..=head.right() - 1.0, head.bottom(), Stroke::new(1.0, t.border));
 }
 

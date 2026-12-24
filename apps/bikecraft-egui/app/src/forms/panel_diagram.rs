@@ -88,6 +88,8 @@ const CHIPS_BELOW: f32 = 240.0;
 /// with them in the chip row; with less room than that and its caption it folds into a strip.
 const MIN_LETTERS: f32 = 134.0;
 const MIN_NARROW: f32 = 100.0;
+/// And at least this high beside the fields of a low window, where its caption comes first.
+const COLUMN_MIN: f32 = 72.0;
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
@@ -872,7 +874,11 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
-    let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    // Beside the fields the drawing and its caption fit their column, where the drawing allows.
+    if let Some(room) = bikecraft_ui_kit::widgets::drawing_room(ui) {
+        height = height.min((room - below).max(COLUMN_MIN));
+    }
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
@@ -1060,6 +1066,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
                 ui.ctx().request_repaint();
             }
         }
+    }
+    if let Some(img) = img {
+        bikecraft_ui_kit::widgets::show_letter(ui, focused.map(|i| state.with(slots[i].letter)), img);
     }
     let now = hot.map_or(0, |h| h + 1) | focused.map_or(0, |f| f + 1) << 8 | usize::from(moved_now) << 16;
     if now != packed {

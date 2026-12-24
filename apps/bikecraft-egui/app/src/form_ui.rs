@@ -153,7 +153,7 @@ fn split_columns(app: &BikeCraftApp, ui: &Ui, body: &mut Rect) -> bool {
         body.min.x = split;
         left
     });
-    widgets::set_drawing_column(ui, column);
+    widgets::set_drawing_column(ui, column, app.panel().map_or(0, |p| p.opened));
     column.is_some()
 }
 
@@ -907,7 +907,7 @@ pub(crate) fn footer_rows(
     (left, right): (f32, f32),
     labels: &[&str],
 ) -> (Rect, Rect, Option<Rect>) {
-    if short_screen(ui.ctx()) {
+    if short_screen(ui.ctx()) || crowded_check(app, ui.ctx()) {
         // Height is what a phone on its side lacks: the buttons go beside the title when they fit.
         let stay = app.pending_repair.then(|| app.lang().t("panel.stay"));
         let used: f32 = labels.iter().copied().chain(stay).map(|l| footer_label_width(ui, l, app.tokens.text) + FOOTER_GAP).sum();
@@ -1396,6 +1396,17 @@ fn fills_view(control: Rect, view: Rect) -> bool {
 /// fields, and the gear table puts its gears before the numbers.
 pub(crate) fn short_screen(ctx: &egui::Context) -> bool {
     ctx.content_rect().height() < panels::SHORT_WINDOW
+}
+
+/// A check with its drawing open on a small phone: it takes the toolbar's height and puts its
+/// buttons in the header, or no whole result shows under the drawing.
+#[inline(never)]
+pub(crate) fn crowded_check(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
+    let window = ctx.content_rect();
+    window.width() <= 460.0
+        && window.height() < 760.0
+        && app.panel().is_some_and(|p| is_check_cmd(p.cmd))
+        && panel_diagram_expanded(app)
 }
 
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;

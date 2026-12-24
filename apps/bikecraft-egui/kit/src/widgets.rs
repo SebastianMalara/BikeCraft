@@ -281,9 +281,13 @@ pub fn drawing_column(ui: &Ui) -> Option<Rect> {
     ui.data(|d| d.get_temp::<Rect>(drawing_column_id())).filter(|r| r.is_positive())
 }
 
-/// Say where the drawing of the panel being drawn goes, see [`beside_fields`].
-pub fn set_drawing_column(ui: &Ui, column: Option<Rect>) {
-    ui.data_mut(|d| d.insert_temp(drawing_column_id(), column.unwrap_or(Rect::NOTHING)));
+/// Say where the drawing of the panel being drawn goes, see [`beside_fields`], and which opening
+/// of a panel it is: each one starts with its drawing unscrolled.
+pub fn set_drawing_column(ui: &Ui, column: Option<Rect>, opened: u64) {
+    ui.data_mut(|d| {
+        d.insert_temp(drawing_column_id(), column.unwrap_or(Rect::NOTHING));
+        d.insert_temp(drawing_column_id(), opened);
+    });
 }
 
 /// Draw a panel's drawing: in its own column when it has one, else in line with the fields.
@@ -292,20 +296,49 @@ pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
     let Some(column) = drawing_column(ui) else { return draw(ui) };
     let mut left = ui.new_child(egui::UiBuilder::new().id_salt("drawing-column").max_rect(column).layout(Layout::top_down(Align::Min)));
     left.set_clip_rect(column.expand2(vec2(4.0, 0.0)));
-    let mut area = egui::ScrollArea::vertical().id_salt("drawing-scroll").auto_shrink([false, false]);
-    // A field that takes the focus brings the drawing back over its letters and its caption.
-    let (last, now) = (Id::NULL.with("drawing-focus"), ui.memory(|m| m.focused()));
-    if now != ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<Option<Id>>(last), now))
-        && now.and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| !column.contains(r.rect.center()))
-    {
-        area = area.vertical_scroll_offset(0.0);
-    }
+    let opened = ui.data(|d| d.get_temp::<u64>(drawing_column_id())).unwrap_or_default();
+    let area = egui::ScrollArea::vertical().id_salt(("drawing-scroll", opened)).auto_shrink([false, false]);
     // One width with and without the bar: the height follows it, and could call the bar back.
     let width = column.width() - left.spacing().scroll.allocated_width();
     scroll_body(&mut left, area, &mut |ui| {
+        let top = ui.cursor().top();
+        ui.data_mut(|d| d.insert_temp(drawing_column_id(), top));
         ui.set_max_width(width);
         draw(ui);
     });
+}
+
+/// The height left in the drawing's column from here down, less a few points to spare.
+#[inline(never)]
+pub fn drawing_room(ui: &Ui) -> Option<f32> {
+    let column = drawing_column(ui)?;
+    let top = ui.data(|d| d.get_temp::<f32>(drawing_column_id()))?;
+    Some(column.height() - (ui.cursor().top() - top) - 4.0)
+}
+
+/// A field beside the drawing that takes the focus gets its `letter` shown. The drawing scrolls
+/// only if that letter is out of view, or the drawing itself has been scrolled away.
+#[inline(never)]
+pub fn show_letter(ui: &Ui, letter: Option<Id>, drawing: Rect) {
+    let Some(column) = drawing_column(ui) else { return };
+    let (last, now) = (Id::NULL.with("drawing-focus"), ui.memory(|m| m.focused()));
+    let same = now == ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<Option<Id>>(last), now));
+    // The drawing's own letters and chips stand in its column: egui scrolls to those.
+    let field = now.and_then(|id| ui.ctx().read_response(id)).filter(|r| !column.x_range().contains(r.rect.center().x));
+    if same || field.is_none() {
+        return;
+    }
+    let view = ui.clip_rect();
+    let letter = letter.and_then(|id| ui.ctx().read_response(id)).map(|r| r.rect);
+    let least = drawing.height().min(72.0);
+    if drawing.intersect(view).height() < least || letter.is_some_and(|l| !view.contains_rect(l)) {
+        let bottom = letter.map_or(drawing.top(), |l| l.bottom()).max(drawing.top() + least);
+        // A letter too far under the drawing for both stays below: the drawing does not leave.
+        let bottom = if bottom - drawing.top() <= view.height() { bottom } else { drawing.top() + view.height() };
+        let to = Rect::from_x_y_ranges(drawing.x_range(), drawing.top()..=bottom);
+        ui.scroll_to_rect_animation(to, None, egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
 }
 
 /// What an open drop-down list remembers, under the id of its popup.
