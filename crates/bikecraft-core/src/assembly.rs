@@ -1364,7 +1364,7 @@ fn apply_assembly_changes(
         .iter()
         .find(|field| changes.contains_key(**field))
     {
-        let width = (*field == "rear_tire_width").then(|| assembly.wheels.rear.tire_width_mm);
+        let width = (*field == "rear_tire_width").then_some(assembly.wheels.rear.tire_width_mm);
         return Err(
             CoreError::geometry("Edit the mounted wheel to change tire dimensions").refused(
                 "mounted",

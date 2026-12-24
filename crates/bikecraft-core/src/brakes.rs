@@ -166,7 +166,7 @@ impl Brakes {
                 "dropout_insert",
                 expected,
                 "brake",
-                &serde_json::json!(mount.unwrap_or(kind)),
+                serde_json::json!(mount.unwrap_or(kind)),
             ));
         }
         if let Some(Brake::Disc(disc)) = &self.rear {
