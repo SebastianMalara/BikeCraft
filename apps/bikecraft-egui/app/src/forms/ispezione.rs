@@ -159,6 +159,25 @@ fn with_records(app: &BikeCraftApp, records: Vec<Value>) -> Outcome {
     app.engine.normalize(&document).map(Some).map_err(|e| e.message)
 }
 
+/// Whether a measured value is possible for its datum. Frame angles sit inside
+/// an open 0°–180°; unsigned lengths are positive; signed datums (bb_drop) accept
+/// any finite value. Untouched legacy readings bypass this check.
+fn plausible(id: &str, value: f64) -> bool {
+    if !value.is_finite() {
+        return false;
+    }
+    match id {
+        "head_angle" | "seat_angle" => value > 0.0 && value < 180.0,
+        "bb_drop" => true,
+        _ => value > 0.0,
+    }
+}
+
+fn impossible_message(lang: crate::i18n::Lang, id: &str, label: &str) -> String {
+    let key = if matches!(id, "head_angle" | "seat_angle") { "inspection.impossibleAngle" } else { "inspection.impossibleLength" };
+    lang.f(key, &[("field", label)])
+}
+
 pub fn save(d: &Draft) -> Outcome {
     let document = d.doc();
     let mut records = records(document);
@@ -173,12 +192,17 @@ pub fn save(d: &Draft) -> Outcome {
         // An untouched field keeps the stored value: its text is rounded for display.
         let old = existing.and_then(|i| reading(Some(&records[i]), id));
         let kept = |key: &str, field: &str| old.filter(|_| d.get(field).is_none()).and_then(|r| r[key].as_f64());
+        let edited = d.get(&m).is_some();
         let Some(measured) = kept("measured", &m).or_else(|| d.num(&m, unit)) else {
             if d.text(&m).is_some_and(|t| !t.is_empty()) {
                 return Err(d.field_error(&m, lang.t("inspection.invalid").into()));
             }
             continue;
         };
+        if edited && !plausible(id, measured) {
+            let label = d.form.field(&m).map_or_else(|| id.to_string(), |f| f.label.clone());
+            return Err(d.field_error(&m, impossible_message(lang, id, &label)));
+        }
         let tolerance = match (kept("tolerance", &t), d.text(&t).filter(|t| !t.is_empty())) {
             (Some(kept), _) => kept,
             (None, None) => default,

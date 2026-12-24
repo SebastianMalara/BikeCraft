@@ -3697,5 +3697,6 @@
   "miter.pack.end.end": "Ende",
   "miter.pack.end.none": "—",
   "file.miterPackName": "ausklink-schablonen-{project}-{paper}",
-  "headset.declareWithoutFork": "Du kannst den Standard auch ohne Gabel einstellen. Montiere sie, um das Schaftrohr zu prüfen und B und C einzustellen."
+  "headset.declareWithoutFork": "Du kannst den Standard auch ohne Gabel einstellen. Montiere sie, um das Schaftrohr zu prüfen und B und C einzustellen.",
+  "rider.pitchNeedsVaria": "Aktiviere «Fußneigung variieren», um diese Winkel zu bearbeiten."
 }

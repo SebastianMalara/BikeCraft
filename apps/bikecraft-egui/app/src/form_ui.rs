@@ -396,14 +396,12 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
     let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
+    // One refusal presentation for every panel: the reason shows above the footer.
     let footer_status = match cmd_id {
         _ if app.pending_repair && error.is_none() => Some((lang.t("pending_title"), t.text_dim)),
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" | "derailleurs" | "chain" => {
-            error.map(|message| (message, t.error))
-        }
-        _ => None,
+        _ => error.map(|message| (message, t.error)),
     };
     if let Some((message, ink)) = footer_status {
         let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
@@ -2028,7 +2026,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     };
     if stale_draft {
         // Fields came, went or reordered (My parts arrived, a newer revision or view appeared).
+        // The refusal stays: refresh_draft keeps the typed values that caused it.
+        let error = app.panel().and_then(|p| p.error.clone());
         app.refresh_draft();
+        if let Some(p) = app.panel_mut() {
+            if p.error.is_none() {
+                p.error = error;
+            }
+        }
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
@@ -2071,6 +2076,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let lettered = letters_shown(form) && form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
+    // The panel's refusal marks its field while the error shows (E1).
+    let panel_error = app.panel().and_then(|p| p.error.clone());
+    let panel_error_field = app.panel().and_then(|p| p.error_field);
     let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
     let study = pinned && app.panel().is_some_and(|p| crate::forms::studi::persists(p.cmd));
     let driving = form.diagram == Some("solve_modes");
@@ -2204,7 +2212,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     }
                 }
                 Kind::Number { unit, .. } => {
-                    let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                    let invalid = f.error.is_some()
+                        || panel_error_field == Some(i) && panel_error.is_some()
+                        || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                     let row = widgets::Row {
                         letter: letter.as_deref(),
                         label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
@@ -2590,7 +2600,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let colour_error =
             colour_row.as_ref().filter(|resolved| resolved.invalid && f.error.is_none()).map(|_| lang.t("appearance_hex_help"));
-        if let Some(reason) = f.error.as_deref().or(colour_error) {
+        // The panel's refusal shows its reason beside the field it names (E1).
+        let panel_reason = if panel_error_field == Some(i) { panel_error.as_deref() } else { None };
+        if let Some(reason) = f.error.as_deref().or(panel_reason).or(colour_error) {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
             if f.key == "slider_position_mm" {
                 if let Kind::Number { min: Some(b), max: Some(c), .. } = f.kind {

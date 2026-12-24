@@ -3697,5 +3697,6 @@
   "miter.pack.end.end": "Fine",
   "miter.pack.end.none": "—",
   "file.miterPackName": "dime-intestature-{project}-{paper}",
-  "headset.declareWithoutFork": "Puoi impostare lo standard anche senza forcella. Montala per controllare il cannotto e impostare B e C."
+  "headset.declareWithoutFork": "Puoi impostare lo standard anche senza forcella. Montala per controllare il cannotto e impostare B e C.",
+  "rider.pitchNeedsVaria": "Attiva «Varia l'inclinazione del piede» per modificare questi angoli."
 }

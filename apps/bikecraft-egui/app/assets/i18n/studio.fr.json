@@ -3697,5 +3697,6 @@
   "miter.pack.end.end": "Fin",
   "miter.pack.end.none": "—",
   "file.miterPackName": "gabarits-grugeage-{project}-{paper}",
-  "headset.declareWithoutFork": "Tu peux définir la norme même sans fourche. Monte-la pour contrôler le pivot et régler B et C."
+  "headset.declareWithoutFork": "Tu peux définir la norme même sans fourche. Monte-la pour contrôler le pivot et régler B et C.",
+  "rider.pitchNeedsVaria": "Active « Varier l'inclinaison du pied » pour modifier ces angles."
 }

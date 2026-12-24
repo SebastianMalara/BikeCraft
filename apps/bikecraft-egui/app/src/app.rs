@@ -190,6 +190,8 @@ pub struct ParamPanel {
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
+    /// The field the current error belongs to: stays marked while the error shows.
+    pub error_field: Option<usize>,
     /// Return from the dimension row to the slider badge that opened it.
     pub slider_badge: Option<egui::Id>,
     /// Selector values of a [`crate::forms`] panel (which tube, which side).
@@ -1410,6 +1412,7 @@ impl BikeCraftApp {
                 p.draft[i] = text;
             }
             p.error = None;
+            p.error_field = None;
             // The study keeps its draft across unrelated edits and reopens when
             // the saved study changes (undo, redo). After its own Apply or
             // Detach the window already shows the saved study: it stays, with
@@ -2047,6 +2050,8 @@ impl BikeCraftApp {
     fn set_panel_error(&mut self, e: Option<String>) {
         if let Some(p) = self.panel_mut() {
             p.error = e;
+            // A generic error has no field: clear any field marking.
+            p.error_field = None;
         }
     }
 
@@ -2054,6 +2059,7 @@ impl BikeCraftApp {
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
         if let Some(panel) = self.panel_mut() {
             panel.focus = field;
+            panel.error_field = field;
             panel.error = Some(error);
         }
         self.ctx.request_repaint();
@@ -2196,6 +2202,7 @@ impl BikeCraftApp {
         if let Some((index, field)) = form.fields.iter().enumerate().find(|(_, f)| f.key == "slider_position_mm" && f.error.is_some()) {
             if let Some(p) = self.panel_mut() {
                 p.focus = Some(index);
+                p.error_field = Some(index);
                 p.error.clone_from(&field.error);
             }
             return false;
@@ -2358,7 +2365,11 @@ impl BikeCraftApp {
             crate::forms::telaio::select_special(self, key, value);
             return;
         }
-        let filtering = key.ends_with(".supplier") || key.starts_with("slide.");
+        // A supplier only filters the list; Varia rebuilds the posture form in place.
+        // Both keep the other fields' typed drafts through the rebuild.
+        let filtering = key.ends_with(".supplier")
+            || key.starts_with("slide.")
+            || (key == "vary_pitch" && self.panel().is_some_and(|p| p.cmd == "posture"));
         if from_user && !filtering && !wheel_side && self.panel().is_some_and(|p| p.cmd != "from_catalog") {
             let form = self.form();
             if form.as_ref().and_then(|f| f.field(key)).is_some_and(|field| field.value == value) {

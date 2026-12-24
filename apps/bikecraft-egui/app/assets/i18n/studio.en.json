@@ -3697,5 +3697,6 @@
   "miter.pack.end.end": "End",
   "miter.pack.end.none": "—",
   "file.miterPackName": "miter-templates-{project}-{paper}",
-  "headset.declareWithoutFork": "You can set the standard even without a fork. Mount it to check the steerer and set B and C."
+  "headset.declareWithoutFork": "You can set the standard even without a fork. Mount it to check the steerer and set B and C.",
+  "rider.pitchNeedsVaria": "Turn on «Vary foot pitch» to edit these angles."
 }
