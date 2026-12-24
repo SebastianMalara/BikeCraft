@@ -10,7 +10,7 @@ use crate::icons;
 use crate::theme::{self, size, Tokens};
 use egui::{
     pos2, vec2, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, Ui,
+    StrokeKind, Ui, Vec2,
 };
 
 /// A floating card: panel fill, hairline border, soft shadow, 8 pt corners.
@@ -65,28 +65,82 @@ pub enum Kind {
 }
 
 pub fn button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
-    text_button(ui, text, kind, enabled, false, size::CONTROL_HEIGHT)
+    text_button(ui, text, kind, enabled, None, size::CONTROL_HEIGHT)
+}
+
+/// A [`button`] that takes the whole width and wraps its text when that is wider than the column.
+#[inline(never)]
+pub fn fitted_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
+    let width = ui.max_rect().width();
+    let wide = (button_size(ui, text, None).x > width).then_some(width);
+    text_button(ui, text, kind, enabled, wide, size::CONTROL_HEIGHT)
 }
 
 /// A full-width panel action that grows to fit wrapped text.
 pub fn wide_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
-    text_button(ui, text, Kind::Secondary, enabled, true, size::CONTROL_HEIGHT)
+    let width = ui.available_width();
+    text_button(ui, text, Kind::Secondary, enabled, Some(width), size::CONTROL_HEIGHT)
 }
 
 /// [`wide_button`] at least [`size::BENCH_HEIGHT`] tall, for forms used at the bench.
 pub fn bench_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
-    text_button(ui, text, Kind::Secondary, enabled, true, size::BENCH_HEIGHT)
+    let width = ui.available_width();
+    text_button(ui, text, Kind::Secondary, enabled, Some(width), size::BENCH_HEIGHT)
 }
 
-fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool, least: f32) -> Response {
-    let t = theme::tokens(ui.ctx());
-    let wrap = if wide { (ui.available_width() - 24.0).max(1.0) } else { f32::INFINITY };
+/// The text and size of a button, or of a full-width one when `wide` gives its width.
+#[inline(never)]
+fn button_layout(ui: &Ui, text: &str, wide: Option<f32>, least: f32) -> (std::sync::Arc<egui::Galley>, Vec2) {
+    let wrap = wide.map_or(f32::INFINITY, |w| (w - 24.0).max(1.0));
     let mut job = egui::text::LayoutJob::simple(text.to_owned(), theme::font_medium(size::FONT_BUTTON), Color32::PLACEHOLDER, wrap);
     job.halign = Align::Center;
     let g = ui.painter().layout_job(job);
-    let w = if wide { ui.available_width() } else { (g.size().x + 24.0).max(64.0) };
-    let h = if wide { (g.size().y + 10.0).max(least) } else { least };
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), if enabled { Sense::click() } else { Sense::hover() });
+    let size = wide.map_or(vec2((g.size().x + 24.0).max(64.0), least), |w| vec2(w, (g.size().y + 10.0).max(least)));
+    (g, size)
+}
+
+/// The size [`button`] takes, or [`wide_button`] in `wide` points.
+pub fn button_size(ui: &Ui, text: &str, wide: Option<f32>) -> Vec2 {
+    button_layout(ui, text, wide, size::CONTROL_HEIGHT).1
+}
+
+/// A dialog's buttons, the main one first: label, kind, enabled.
+pub type Actions<'a> = &'a [(&'a str, Kind, bool)];
+
+/// The height of [`dialog_actions`] in `width` points, and whether each button takes its own row.
+#[inline(never)]
+pub fn actions_height(ui: &Ui, width: f32, actions: Actions) -> (f32, bool) {
+    let gap = ui.spacing().item_spacing;
+    let row: f32 = actions.iter().map(|a| button_size(ui, a.0, None).x + gap.x).sum();
+    if row - gap.x <= width {
+        return (size::CONTROL_HEIGHT, false);
+    }
+    (actions.iter().map(|a| button_size(ui, a.0, Some(width)).y + gap.y).sum::<f32>() - gap.y, true)
+}
+
+/// Draw a dialog's buttons from the right, or `stacked` one under the other. Returns the one clicked.
+#[inline(never)]
+pub fn dialog_actions(ui: &mut Ui, stacked: bool, actions: Actions) -> Option<usize> {
+    let layout = if stacked { Layout::top_down(Align::Min) } else { Layout::right_to_left(Align::Center) };
+    let mut clicked = None;
+    // A row would otherwise take all the height left in the dialog.
+    let height = if stacked { ui.available_height() } else { size::CONTROL_HEIGHT };
+    let size = vec2(ui.available_width(), height);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        let wide = stacked.then_some(size.x);
+        for (i, &(text, kind, enabled)) in actions.iter().enumerate() {
+            if text_button(ui, text, kind, enabled, wide, size::CONTROL_HEIGHT).clicked() {
+                clicked = Some(i);
+            }
+        }
+    });
+    clicked
+}
+
+fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: Option<f32>, least: f32) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let (g, size) = button_layout(ui, text, wide, least);
+    let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, text));
     let down = resp.is_pointer_button_down_on();
     let hovered = resp.hovered() && enabled;
@@ -108,16 +162,129 @@ fn text_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool, wide: bool, l
     resp
 }
 
-/// The keyboard focus ring of the custom controls.
-fn focus_ring(ui: &Ui, resp: &Response, t: &Tokens) {
+/// Draw the same inset stroke for a focused widget, with the caller's geometry and ink.
+#[inline(never)]
+pub fn focus_outline(ui: &Ui, resp: &Response, rect: Rect, radius: u8, ink: Color32) {
     if resp.has_focus() {
-        ui.painter().rect_stroke(
-            resp.rect.expand(2.0),
-            CornerRadius::same(size::RADIUS_MD + 2),
-            Stroke::new(2.0, t.accent),
-            StrokeKind::Inside,
-        );
+        ui.painter().rect_stroke(rect, CornerRadius::same(radius), Stroke::new(2.0, ink), StrokeKind::Inside);
     }
+}
+
+fn focus_ring(ui: &Ui, resp: &Response, t: &Tokens) {
+    focus_outline(ui, resp, resp.rect.expand(2.0), size::RADIUS_MD + 2, t.accent);
+}
+
+/// Render a popup whose actions are handled in its contents.
+#[inline(never)]
+pub fn show_menu(popup: egui::Popup<'_>, contents: &mut dyn FnMut(&mut Ui)) -> bool {
+    popup.show(contents).is_some()
+}
+
+/// Render scroll contents without instantiating the scroll container for each callback.
+/// A control that takes the focus out of view scrolls into view, see [`reveal_focus`].
+#[inline(never)]
+pub fn scroll_body(ui: &mut Ui, scroll: egui::ScrollArea, contents: &mut dyn FnMut(&mut Ui)) {
+    scroll.animated(false).show(ui, |ui| {
+        contents(ui);
+        reveal_focus(ui);
+    });
+}
+
+/// [`scroll_body`] for the rows of the menu that `trigger` opened. The arrows, Home, End and
+/// the page keys walk the rows, and the row they reach is whole before it shows as focused.
+#[inline(never)]
+pub fn scroll_menu(ui: &mut Ui, trigger: Id, scroll: egui::ScrollArea, contents: &mut dyn FnMut(&mut Ui)) {
+    scroll_body(ui, scroll, &mut |ui| {
+        menu_keys(ui, trigger);
+        contents(ui);
+    });
+}
+
+fn menu_keys(ui: &Ui, trigger: Id) {
+    use egui::{Key, Modifiers};
+    // The rows as the last pass drew them.
+    let rows: Vec<(Id, Rect)> = ui.ctx().viewport(|v| {
+        let rows = v.prev_pass.widgets.get_layer(ui.layer_id()).filter(|w| w.enabled && w.sense.is_focusable());
+        rows.map(|w| (w.id, w.rect)).collect()
+    });
+    let Some(focused) = ui.memory(|m| m.focused()) else { return };
+    let current = rows.iter().position(|r| r.0 == focused);
+    if rows.is_empty() || current.is_none() && focused != trigger {
+        return;
+    }
+    let keys = [Key::ArrowDown, Key::ArrowUp, Key::Home, Key::End, Key::PageDown, Key::PageUp];
+    let Some(key) = ui.input_mut(|i| keys.into_iter().find(|&key| i.consume_key(Modifiers::NONE, key))) else { return };
+    let last = rows.len() - 1;
+    let page = ui.clip_rect().height();
+    let next = match (key, current) {
+        (Key::End, _) | (Key::ArrowUp, None | Some(0)) => last,
+        (Key::ArrowUp, Some(i)) => i - 1,
+        (Key::ArrowDown, Some(i)) if i < last => i + 1,
+        (Key::PageDown, Some(i)) => rows.iter().rposition(|r| r.1.bottom() <= rows[i].1.top() + page).unwrap_or(0).max((i + 1).min(last)),
+        (Key::PageUp, Some(i)) => rows.iter().position(|r| r.1.top() >= rows[i].1.bottom() - page).unwrap_or(0).min(i.saturating_sub(1)),
+        _ => 0,
+    };
+    ui.memory_mut(|m| {
+        m.move_focus(egui::FocusDirection::None);
+        m.request_focus(rows[next].0);
+    });
+}
+
+fn window_change_id() -> Id {
+    Id::NULL.with("window-changed")
+}
+
+/// Call once at the start of each frame. egui places dialogs, menus and lists with the sizes
+/// of the frame before, so after the window changes size or scale a few more frames are drawn.
+pub fn follow_window(ctx: &egui::Context) {
+    let id = window_change_id();
+    // A change of scale changes the size in points too.
+    let (window, now) = (ctx.content_rect(), ctx.cumulative_frame_nr());
+    if ctx.data(|d| d.get_temp::<Rect>(id)).is_some_and(|old| old != window) {
+        ctx.data_mut(|d| d.insert_temp(id, now + 3));
+    }
+    ctx.data_mut(|d| d.insert_temp(id, window));
+    if now < ctx.data(|d| d.get_temp::<u64>(id)).unwrap_or(0) {
+        ctx.request_repaint();
+    }
+}
+
+/// Call it last in a scroll area: the control that has just taken the focus, or holds it while
+/// the window changes, scrolls into view, and egui draws the frame again so that it never
+/// shows as focused while hidden.
+#[inline(never)]
+pub fn reveal_focus(ui: &Ui) {
+    // A tap on a control at the edge must not move it from under the finger.
+    if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+        return;
+    }
+    let resized = ui.ctx().cumulative_frame_nr() < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
+    if let Some(r) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).filter(|r| {
+        (r.gained_focus() || resized)
+            && r.layer_id == ui.layer_id()
+            && ui.min_rect().contains(r.rect.center())
+            && r.interact_rect.height() + 0.5 < r.rect.height()
+    }) {
+        reveal(ui, r.rect);
+        ui.ctx().request_discard("Reveal the focused control");
+    }
+}
+
+/// Call it first in a drop-down list with names up to `width` wide: they wrap in a narrower window.
+#[inline(never)]
+pub fn fit_list(ui: &mut Ui, width: f32) {
+    let room = ui.ctx().content_rect().width() - 32.0;
+    if room < width {
+        ui.set_max_width(room);
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+    }
+}
+
+/// Scroll to `rect` at once.
+#[inline(never)]
+pub fn reveal(ui: &Ui, rect: Rect) {
+    ui.scroll_to_rect_animation(rect, Some(Align::Center), egui::style::ScrollAnimation::none());
+    ui.ctx().request_repaint();
 }
 
 /// An uppercase section caption with a hairline (SolidCraft's form sections).
@@ -352,11 +519,8 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
 /// A segmented choice; returns true when the selection changed.
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, options: &[(T, String)]) -> bool {
     let t = theme::tokens(ui.ctx());
-    let widths: Vec<f32> = options
-        .iter()
-        .map(|(_, l)| ui.painter().layout_no_wrap(l.clone(), theme::font_medium(size::FONT_LABEL), t.text).size().x + 22.0)
-        .collect();
-    let total: f32 = widths.iter().sum::<f32>() + 4.0;
+    let widths: Vec<f32> = options.iter().map(|(_, l)| segment_width(ui, l)).collect();
+    let total = segmented_width(ui, options);
     let (rect, _) = ui.allocate_exact_size(vec2(total, size::CONTROL_HEIGHT), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.control_border), StrokeKind::Inside);
     let mut x = rect.left() + 2.0;
@@ -381,6 +545,15 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
         x += w;
     }
     changed
+}
+
+/// The width [`segmented`] takes.
+pub fn segmented_width<T>(ui: &Ui, options: &[(T, String)]) -> f32 {
+    options.iter().map(|(_, l)| segment_width(ui, l)).sum::<f32>() + 4.0
+}
+
+fn segment_width(ui: &Ui, label: &str) -> f32 {
+    ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_LABEL), Color32::PLACEHOLDER).size().x + 22.0
 }
 
 /// A settings row: label on the left, control on the right (SolidCraft's prefs rows).

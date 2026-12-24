@@ -3,6 +3,7 @@
 //! bikegeocalc link, About) and toasts.
 
 use bikecraft_ui_kit::app_bar::{self, DocTab, TabAction};
+use bikecraft_ui_kit::focus::Responsive;
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::toast::{self, Lead};
 use bikecraft_ui_kit::{icons, widgets};
@@ -13,14 +14,25 @@ use crate::commands::{self, Hit, WORKSPACES};
 use crate::i18n::Lang;
 use crate::io::Action;
 
-fn bar_icon(ui: &Ui, rect: Rect, icon: &str, tip: &str, enabled: bool, t: &bikecraft_ui_kit::Tokens) -> bool {
-    if !enabled {
-        let response = ui.interact(rect, ui.unique_id().with(("disabled", icon)), egui::Sense::hover());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, tip));
-        icons::paint(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.app_bar_dim.gamma_multiply(0.5));
-        return false;
+fn action_id(command: &str) -> Id {
+    Id::NULL.with(("app-action", command))
+}
+
+/// Desktop Settings and phone More actions share an id, so closing Settings
+/// returns there even when the window changed size meanwhile.
+fn settings_invoker() -> Id {
+    Id::NULL.with("app-settings-invoker")
+}
+
+#[inline(never)]
+fn bar_icon(ui: &Ui, id: Id, rect: Rect, icon: &str, tip: &str, enabled: bool, t: &bikecraft_ui_kit::Tokens) -> egui::Response {
+    if enabled {
+        return widgets::icon_button_id(ui, id, rect, icon, tip, t.app_bar_text, t.bar_highlight(22));
     }
-    widgets::icon_button_at(ui, rect, icon, tip, t.app_bar_text, t.bar_highlight(22)).clicked()
+    let response = ui.interact(rect, id, Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, tip));
+    icons::paint(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.app_bar_dim.gamma_multiply(0.5));
+    response
 }
 
 /// A command's label with its shortcut, for tooltips.
@@ -39,6 +51,21 @@ pub const COMPACT_BAR: f32 = 700.0;
 /// while Open, Save as template, Language and Settings live in a labelled overflow menu
 /// so the active project tab keeps >= 80 pt even with multiple projects open.
 pub const PHONE_BAR: f32 = 480.0;
+const PHONE_QUICK: &[&str] = &["save", "undo", "redo"];
+const BAR_GAP: f32 = 2.0;
+const PHONE_PAD: f32 = 4.0;
+const PHONE_BRAND: f32 = 18.0;
+const PHONE_DIVIDER: f32 = 6.0;
+const COMPACT_BUTTON: f32 = 26.0;
+
+fn phone_slots(width: f32, projects: usize, was_picker_only: bool) -> (bool, bool) {
+    let cell = COMPACT_BUTTON + BAR_GAP;
+    let fixed = 3.0 * cell + 2.0 * PHONE_PAD + PHONE_DIVIDER + BAR_GAP;
+    let full = fixed + PHONE_BRAND + PHONE_QUICK.len() as f32 * cell + app_bar::minimum_strip_width(projects, false);
+    let picker_only = width < full + if was_picker_only { 4.0 } else { 0.0 };
+    let brand = !picker_only || width >= fixed + PHONE_BRAND + app_bar::minimum_strip_width(projects, true);
+    (picker_only, brand)
+}
 
 pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let t = app.tokens;
@@ -49,9 +76,15 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let cy = rect.center().y;
     let compact = rect.width() < COMPACT_BAR;
     let phone = rect.width() < PHONE_BAR;
+    let picker_id = Id::NULL.with("toolbar-picker-only");
+    let was_picker_only = ui.data(|d| d.get_temp::<bool>(picker_id)).unwrap_or(false);
+    let (picker_only, brand) = if phone { phone_slots(rect.width(), app.docs.len(), was_picker_only) } else { (false, true) };
+    ui.data_mut(|d| d.insert_temp(picker_id, picker_only));
+    let mut focus = Responsive::new(ui, Id::NULL.with("toolbar-focus"));
+    let anchor = if phone { settings_invoker() } else { action_id("open") };
     let mut x = rect.left()
         + if phone {
-            4.0
+            PHONE_PAD
         } else if compact {
             6.0
         } else {
@@ -60,68 +93,71 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     // Brand: a generic bike glyph from the open icon set and the word mark (dropped on
     // narrow windows to leave the room to the tabs).
     let brand_icon = if phone { 16.0 } else { 18.0 };
-    icons::paint(ui, Rect::from_center_size(pos2(x + brand_icon / 2.0, cy), vec2(brand_icon, brand_icon)), "bike", t.accent);
-    x += if phone { 18.0 } else { 24.0 };
+    if brand {
+        icons::paint(ui, Rect::from_center_size(pos2(x + brand_icon / 2.0, cy), vec2(brand_icon, brand_icon)), "bike", t.accent);
+        x += if phone { PHONE_BRAND } else { 24.0 };
+    }
     if rect.width() >= 1200.0 {
         let g = ui.painter().layout_no_wrap("BikeCraft".into(), theme::font_semibold(size::FONT_SUBTITLE), t.app_bar_text);
         let gw = g.size().x;
         ui.painter().galley(pos2(x, cy - g.size().y / 2.0), g, t.app_bar_text);
         x += gw + 10.0;
     }
-    let b = if compact { 26.0 } else { 30.0 };
-    let gap = 2.0;
+    let b = if compact { COMPACT_BUTTON } else { 30.0 };
+    let gap = BAR_GAP;
     let cell = |x: f32| Rect::from_min_size(pos2(x, cy - b / 2.0), vec2(b, b));
-    let quick: &[&str] = if phone { &["save", "undo", "redo"] } else { &["open", "save", "undo", "redo"] };
-    for &id in quick {
+    let quick: &[&str] = if phone { PHONE_QUICK } else { &["open", "save", "undo", "redo"] };
+    for &id in quick.iter().filter(|_| !picker_only) {
         let c = commands::find(id).expect("app command");
         let enabled = app.enabled(c.when);
-        if bar_icon(ui, cell(x), c.icon, &tip(app, ui, id), enabled, &t) {
+        let response = bar_icon(ui, action_id(id), cell(x), c.icon, &tip(app, ui, id), enabled, &t);
+        focus.control(&response);
+        if response.clicked() {
             app.run_command(id, &ui.ctx().clone());
         }
         x += b + gap;
     }
     if !phone && app.screen == Screen::Work && app.has_doc() {
-        let menu =
-            widgets::icon_button_at(ui, cell(x), "chevron-down", lang.t("template_project_menu"), t.app_bar_text, t.bar_highlight(22));
-        project_menu(app, &menu);
+        let menu = widgets::icon_button_id(
+            ui,
+            action_id("templates"),
+            cell(x),
+            "chevron-down",
+            lang.t("template_project_menu"),
+            t.app_bar_text,
+            t.bar_highlight(22),
+        );
+        project_menu(app, &menu, &mut focus);
         x += b + gap;
     }
     let div_pad = if phone { 2.0 } else { 4.0 };
     ui.painter().vline(x + div_pad, cy - 9.0..=cy + 9.0, Stroke::new(1.0, t.app_bar_line));
-    let tabs_left = x + if phone { 6.0 } else { 10.0 };
+    let tabs_left = x + if phone { PHONE_DIVIDER } else { 10.0 };
 
     // Right side, right to left: phone overflow menu (or Settings/Theme/Language) and Search.
-    let mut r = rect.right() - if phone { 4.0 } else { 6.0 };
+    let mut r = rect.right() - if phone { PHONE_PAD } else { 6.0 };
     if phone {
-        phone_overflow_menu(app, ui, cell(r - b));
+        let displaced: &[&str] = if picker_only { &["save", "undo", "redo", "close_tab"] } else { &[] };
+        phone_overflow_menu(app, ui, cell(r - b), displaced, &mut focus);
         r -= b + gap;
-        let dark = t.dark;
-        if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
+        if theme_button(ui, cell(r - b), lang, &t) {
             app.send(Action::ToggleTheme);
         }
         r -= b + gap;
     } else {
-        let settings = widgets::icon_button_id(
-            ui,
-            Id::NULL.with("app-settings-invoker"),
-            cell(r - b),
-            "settings",
-            &tip(app, ui, "settings"),
-            t.app_bar_text,
-            t.bar_highlight(22),
-        );
-        if settings.clicked() {
-            settings.request_focus();
-            app.dialog_opener(settings.id);
+        let response = bar_icon(ui, settings_invoker(), cell(r - b), "settings", &tip(app, ui, "settings"), true, &t);
+        focus.control_as(&response, action_id("settings"));
+        if response.clicked() {
+            response.request_focus();
+            app.dialog_opener(response.id);
             app.send(Action::Settings);
         }
         r -= b + gap;
-        let dark = t.dark;
-        if bar_icon(ui, cell(r - b), if dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, &t) {
+        if theme_button(ui, cell(r - b), lang, &t) {
             app.send(Action::ToggleTheme);
         }
         r -= b + gap;
-        r = language_button(app, ui, r, cy, compact) - if compact { 4.0 } else { 8.0 };
+        r = language_button(app, ui, r, cy, compact, &mut focus) - if compact { 4.0 } else { 8.0 };
     }
     if compact {
         // The search icon opens the field over the tabs; it folds back once it
@@ -139,9 +175,10 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
                 ui.data_mut(|d| d.remove::<bool>(asked_id));
             }
             app.probe.doc_tabs.clear();
+            focus.finish(ui, Some(anchor), rect, phone, was_picker_only != picker_only);
             return;
         }
-        if bar_icon(ui, cell(r - b), "search", lang.t("search"), true, &t) {
+        if bar_icon(ui, action_id("search"), cell(r - b), "search", lang.t("search"), true, &t).clicked() {
             ui.data_mut(|d| d.insert_temp(asked_id, true));
         }
         r -= b + if phone { 4.0 } else { 6.0 };
@@ -158,6 +195,7 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     let strip = app_bar::Strip {
         tabs: &tabs,
         selected: (app.screen == Screen::Work && app.has_doc()).then_some(app.active),
+        picker_only,
         labels: app_bar::Labels {
             home: lang.t("home"),
             new: lang.t("new_tab"),
@@ -168,6 +206,10 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     };
     let area = Rect::from_min_max(pos2(tabs_left, rect.top()), pos2(r, rect.bottom()));
     let (actions, drawn) = app_bar::show(ui, &strip, area);
+    if let Some(close) = &drawn.active_close {
+        focus.control_as(close, action_id("close_tab"));
+    }
+    focus.finish(ui, Some(anchor), rect, phone, was_picker_only != picker_only);
     app.probe.doc_tabs = drawn.tabs;
     for a in actions {
         match a {
@@ -179,13 +221,18 @@ pub fn app_bar(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
     }
 }
 
+fn theme_button(ui: &Ui, rect: Rect, lang: Lang, tokens: &bikecraft_ui_kit::Tokens) -> bool {
+    bar_icon(ui, action_id("theme"), rect, if tokens.dark { "sun" } else { "moon" }, lang.t("theme_toggle"), true, tokens).clicked()
+}
+
+#[inline(never)]
 fn menu_row(ui: &mut Ui, t: &bikecraft_ui_kit::Tokens, icon: &str, label: &str, selected: bool, hint: &str) -> egui::Response {
     let font = if selected { theme::font_semibold(size::FONT_BODY) } else { theme::font_medium(size::FONT_BODY) };
     let row_w = ui.available_width().max(180.0);
     let galley = ui.painter().layout(label.to_owned(), font, t.text, (row_w - if hint.is_empty() { 38.0 } else { 128.0 }).max(80.0));
     let row_h = (galley.size().y + 12.0).max(32.0);
     let (r, resp) = ui.allocate_exact_size(vec2(row_w, row_h), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, label));
     if selected || resp.hovered() || resp.has_focus() {
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_MD), if selected { t.accent_soft } else { t.hover });
     }
@@ -205,13 +252,16 @@ fn menu_row(ui: &mut Ui, t: &bikecraft_ui_kit::Tokens, icon: &str, label: &str, 
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
+fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response, focus: &mut Responsive) {
+    focus.control(menu);
     let ctx = &menu.ctx;
     let lang = app.lang();
     let t = app.tokens;
     let key = menu.id.with("imports");
     let mut imports = ctx.data(|d| d.get_temp::<bool>(key)).unwrap_or_default();
-    let popup = egui::Popup::menu(menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    let popup = egui::Popup::menu(menu).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let popup_id = popup.get_id();
+    let open = widgets::show_menu(popup, &mut |ui| {
         ui.set_width(344.0_f32.min(ctx.content_rect().width() - 32.0));
         let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         if escape && !imports {
@@ -219,7 +269,7 @@ fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
             menu.request_focus();
         }
         ui.set_max_height((ctx.content_rect().bottom() - menu.rect.bottom() - 32.0).max(64.0));
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        widgets::scroll_menu(ui, menu.id, egui::ScrollArea::vertical(), &mut |ui| {
             let entries = [
                 ("save_as", "save_as"),
                 ("import", "import"),
@@ -238,6 +288,7 @@ fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
                     hint.push_str(if imports { "  ▴" } else { "  ▾" });
                 }
                 let row = menu_row(ui, &t, c.icon, lang.t(label), false, &hint);
+                focus.item(&row, action_id(id));
                 if id == "import" {
                     if escape && imports {
                         imports = false;
@@ -254,9 +305,10 @@ fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
                                 ("import_bcad", Some(Action::ImportBcad)),
                                 ("import_csv", Some(Action::ImportCsv)),
                             ] {
-                                if menu_row(ui, &t, if action.is_none() { "keyboard" } else { "file-input" }, lang.t(label), false, "")
-                                    .clicked()
-                                {
+                                let row =
+                                    menu_row(ui, &t, if action.is_none() { "keyboard" } else { "file-input" }, lang.t(label), false, "");
+                                focus.item(&row, menu.id);
+                                if row.clicked() {
                                     app.dialog_opener(menu.id);
                                     if let Some(action) = action {
                                         app.run(action, ctx);
@@ -276,55 +328,84 @@ fn project_menu(app: &mut BikeCraftApp, menu: &egui::Response) {
             }
         });
     });
-    ctx.data_mut(|d| d.insert_temp(key, popup.is_some() && imports));
-    ctx.accesskit_node_builder(menu.id, |n| n.set_expanded(popup.is_some()));
+    if open {
+        focus.popup(popup_id);
+    }
+    ctx.data_mut(|d| d.insert_temp(key, open && imports));
+    ctx.accesskit_node_builder(menu.id, |n| n.set_expanded(open));
 }
 
 /// Phone top-bar overflow menu: Open, Save as template, Language (6 languages) and Settings.
-fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
+fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, quick: &[&'static str], focus: &mut Responsive) {
     let t = app.tokens;
     let lang = app.lang();
     let trigger = widgets::icon_button_id(
         ui,
-        Id::NULL.with("app-settings-invoker"),
+        settings_invoker(),
         rect,
         "chevron-down",
         lang.t("phone_bar.menu"),
         t.app_bar_text,
         t.bar_highlight(22),
     );
+    focus.control_as(&trigger, action_id("phone-more"));
     let trigger_id = trigger.id;
     let screen = ui.ctx().content_rect();
     let max_w = (screen.width() - 24.0).clamp(200.0, 260.0);
     let max_h = (screen.height() - rect.bottom() - 24.0).clamp(180.0, 420.0);
     let menu_row = |ui: &mut Ui, icon: &str, label: &str, selected: bool| menu_row(ui, &t, icon, label, selected, "");
     let mut chosen: Option<Action> = None;
+    let mut quick_command = None;
     let mut open_templates = false;
-    let popup = egui::Popup::menu(&trigger).show(|ui| {
+    let open = widgets::show_menu(egui::Popup::menu(&trigger), &mut |ui| {
         ui.set_min_width(200.0_f32.min(max_w));
         ui.set_max_width(max_w);
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             ui.close();
             ui.memory_mut(|m| m.request_focus(trigger_id));
         }
-        egui::ScrollArea::vertical().id_salt("phone-bar-overflow").max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
-            if menu_row(ui, "folder-open", lang.t("open"), false).clicked() {
+        let scroll = egui::ScrollArea::vertical().id_salt("phone-bar-overflow").max_height(max_h).auto_shrink([false, true]);
+        widgets::scroll_menu(ui, trigger_id, scroll, &mut |ui| {
+            let row = menu_row(ui, "folder-open", lang.t("open"), false);
+            focus.item(&row, action_id("open"));
+            if row.clicked() {
                 chosen = Some(Action::Open);
                 ui.close();
             }
-            if app.screen == Screen::Work && app.has_doc() && menu_row(ui, "layout-template", lang.t("template_save_menu"), false).clicked()
-            {
-                open_templates = true;
-                ui.close();
+            for &id in quick {
+                let c = commands::find(id).expect("app command");
+                if ui
+                    .add_enabled_ui(app.enabled(c.when), |ui| {
+                        let row = menu_row(ui, c.icon, c.label(lang), false);
+                        focus.item(&row, action_id(id));
+                        row.clicked()
+                    })
+                    .inner
+                {
+                    quick_command = Some(id);
+                    ui.close();
+                }
             }
-            if menu_row(ui, "settings", lang.t("settings"), false).clicked() {
+            if app.screen == Screen::Work && app.has_doc() {
+                let row = menu_row(ui, "layout-template", lang.t("template_save_menu"), false);
+                focus.item(&row, action_id("templates"));
+                if row.clicked() {
+                    open_templates = true;
+                    ui.close();
+                }
+            }
+            let row = menu_row(ui, "settings", lang.t("settings"), false);
+            focus.item(&row, action_id("settings"));
+            if row.clicked() {
                 chosen = Some(Action::Settings);
                 ui.close();
             }
             ui.separator();
             ui.label(RichText::new(lang.t("language_menu")).size(size::FONT_SMALL).color(t.text_dim));
             for l in Lang::ALL {
-                if menu_row(ui, if l == lang { "check" } else { "languages" }, l.native_name(), l == lang).clicked() {
+                let row = menu_row(ui, if l == lang { "check" } else { "languages" }, l.native_name(), l == lang);
+                focus.item(&row, Id::NULL.with("app-lang"));
+                if row.clicked() {
                     chosen = Some(Action::SetLang(l));
                     ui.close();
                     ui.memory_mut(|m| m.request_focus(trigger_id));
@@ -332,10 +413,19 @@ fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
             }
         });
     });
-    ui.ctx().accesskit_node_builder(trigger.id, |n| n.set_expanded(popup.is_some()));
+    if open {
+        if trigger.clicked() {
+            trigger.request_focus();
+            focus.control_as(&trigger, action_id("phone-more"));
+        }
+        focus.popup(egui::Popup::default_response_id(&trigger));
+    }
+    ui.ctx().accesskit_node_builder(trigger.id, |n| n.set_expanded(open));
     if open_templates {
         app.dialog_opener(trigger_id);
         app.open_templates();
+    } else if let Some(id) = quick_command {
+        app.run_command(id, ui.ctx());
     } else if let Some(action) = chosen {
         if matches!(action, Action::Settings) {
             trigger.request_focus();
@@ -347,12 +437,13 @@ fn phone_overflow_menu(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect) {
 
 /// The interface language as a short code with a menu of the six languages; returns
 /// the left edge it used.
-fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32, compact: bool) -> f32 {
+fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32, compact: bool, focus: &mut Responsive) -> f32 {
     let t = app.tokens;
     let lang = app.lang();
     let w = if compact { 38.0 } else { 46.0 };
     let rect = Rect::from_min_max(pos2(right - w, cy - 12.0), pos2(right, cy + 12.0));
     let resp = ui.interact(rect, Id::NULL.with("app-lang"), Sense::click());
+    focus.control(&resp);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, lang.t("language_menu")));
     ui.painter().rect(
         rect,
@@ -370,11 +461,12 @@ fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32, com
     );
     icons::paint(ui, Rect::from_center_size(pos2(rect.right() - 10.0, cy), vec2(10.0, 10.0)), "chevron-down", t.app_bar_dim);
     let resp = resp.on_hover_text(lang.t("language_menu"));
-    let popup = egui::Popup::menu(&resp).show(|ui| {
+    let open = widgets::show_menu(egui::Popup::menu(&resp), &mut |ui| {
         ui.ctx().accesskit_node_builder(ui.unique_id(), |n| n.set_role(egui::Role::ListBox));
         ui.set_min_width(160.0);
         for l in Lang::ALL {
             let option = ui.selectable_label(l == lang, l.native_name());
+            focus.item(&option, resp.id);
             crate::a11y::option(&option, l == lang);
             if option.clicked() {
                 app.send(Action::SetLang(l));
@@ -383,9 +475,12 @@ fn language_button(app: &mut BikeCraftApp, ui: &mut Ui, right: f32, cy: f32, com
             }
         }
     });
+    if open {
+        focus.popup(egui::Popup::default_response_id(&resp));
+    }
     ui.ctx().accesskit_node_builder(resp.id, |n| {
         n.set_value(lang.native_name());
-        n.set_expanded(popup.is_some());
+        n.set_expanded(open);
     });
     rect.left()
 }
@@ -614,6 +709,37 @@ pub(crate) fn modal_title(ui: &mut Ui, text: &str) {
     crate::a11y::heading(ui, &title, text);
 }
 
+/// A dialog up to `width` wide that fits any window: its text wraps and scrolls, and its
+/// buttons stay in view, one under the other when they do not fit side by side.
+/// Returns the button clicked and the dialog's place.
+#[inline(never)]
+pub(crate) fn show_dialog(
+    ctx: &egui::Context,
+    name: &str,
+    width: f32,
+    actions: widgets::Actions,
+    body: &mut dyn FnMut(&mut Ui),
+) -> (Option<usize>, Rect) {
+    // The frame of the dialog and a margin around it.
+    let room = ctx.content_rect().size() - vec2(36.0, 36.0);
+    let mut clicked = None;
+    let modal = egui::Modal::new(Id::NULL.with(name)).show(ctx, |ui| {
+        let width = width.min(room.x);
+        ui.set_width(width);
+        ui.set_max_height(room.y);
+        crate::settings::show_scroll_thumb(ui.style_mut());
+        let (height, stacked) = widgets::actions_height(ui, width, actions);
+        let scroll = egui::ScrollArea::vertical()
+            .max_height(room.y - height - 12.0 - 2.0 * ui.spacing().item_spacing.y)
+            .min_scrolled_height(0.0)
+            .auto_shrink([false, true]);
+        widgets::scroll_body(ui, scroll, body);
+        ui.add_space(12.0);
+        clicked = widgets::dialog_actions(ui, stacked, actions);
+    });
+    (clicked, modal.response.rect)
+}
+
 /// Pending-changes question, unsaved changes on close or quit, bikegeocalc link, About.
 pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     let lang = app.lang();
@@ -621,27 +747,18 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     // While a change waits for the library's lock, the panel says so and the
     // destination waits with it: no question yet.
     if app.pending_cmd.is_some() && !app.pending_repair && !crate::forms::componenti::deferred::parked(app) {
-        let mut answer = None;
-        egui::Modal::new(Id::NULL.with("pending")).show(&ctx, |ui| {
-            ui.set_width(360.0);
+        let actions = [
+            (lang.t("apply"), widgets::Kind::Primary, true),
+            (lang.t("discard"), widgets::Kind::Secondary, true),
+            (lang.t("panel.stay"), widgets::Kind::Quiet, true),
+        ];
+        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions, &mut |ui| {
             modal_title(ui, lang.t("pending_title"));
             ui.add_space(6.0);
             ui.label(lang.t("pending_body"));
-            ui.add_space(12.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::button(ui, lang.t("apply"), widgets::Kind::Primary, true).clicked() {
-                    answer = Some(Some(true));
-                }
-                if widgets::button(ui, lang.t("discard"), widgets::Kind::Secondary, true).clicked() {
-                    answer = Some(Some(false));
-                }
-                if widgets::button(ui, lang.t("panel.stay"), widgets::Kind::Quiet, true).clicked() {
-                    answer = Some(None);
-                }
-            });
         });
-        if let Some(answer) = answer {
-            app.answer_pending(answer);
+        if let Some(i) = clicked {
+            app.answer_pending([Some(true), Some(false), None][i]);
         }
     }
     match app.prompt {
@@ -651,33 +768,24 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 return;
             };
             let name = app.docs[i].name(lang);
-            let mut done = false;
-            egui::Modal::new(Id::NULL.with("close-doc")).show(&ctx, |ui| {
-                ui.set_width(400.0);
+            let save_label =
+                if app.docs[i].path.is_some() && cfg!(not(target_family = "wasm")) { lang.t("save") } else { lang.t("save_ellipsis") };
+            let actions = [
+                (save_label, widgets::Kind::Primary, true),
+                (lang.t("dont_save"), widgets::Kind::Secondary, true),
+                (lang.t("cancel"), widgets::Kind::Quiet, true),
+            ];
+            let (clicked, _) = show_dialog(&ctx, "close-doc", 400.0, &actions, &mut |ui| {
                 modal_title(ui, &lang.f("close_title", &[("name", &name)]));
                 ui.add_space(6.0);
                 ui.label(lang.t("close_body"));
-                ui.add_space(12.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let save_label = if app.docs[i].path.is_some() && cfg!(not(target_family = "wasm")) {
-                        lang.t("save")
-                    } else {
-                        lang.t("save_ellipsis")
-                    };
-                    if widgets::button(ui, save_label, widgets::Kind::Primary, true).clicked() {
-                        app.save_and_close(i, &ctx);
-                        done = true;
-                    }
-                    if widgets::button(ui, lang.t("dont_save"), widgets::Kind::Secondary, true).clicked() {
-                        app.close_doc(i);
-                        done = true;
-                    }
-                    if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                        done = true;
-                    }
-                });
             });
-            if done {
+            if let Some(clicked) = clicked {
+                if clicked == 0 {
+                    app.save_and_close(i, &ctx);
+                } else if clicked == 1 {
+                    app.close_doc(i);
+                }
                 app.prompt = None;
             }
         }
@@ -688,9 +796,8 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 app.quit_now(&ctx);
                 return;
             }
-            let mut done = false;
-            egui::Modal::new(Id::NULL.with("quit")).show(&ctx, |ui| {
-                ui.set_width(400.0);
+            let actions = [(lang.t("cancel"), widgets::Kind::Primary, true), (lang.t("quit_anyway"), widgets::Kind::Secondary, true)];
+            let (clicked, _) = show_dialog(&ctx, "quit", 400.0, &actions, &mut |ui| {
                 modal_title(ui, lang.t("quit_title"));
                 ui.add_space(6.0);
                 if dirty.len() == 1 {
@@ -701,64 +808,43 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                         ui.label(RichText::new(format!("• {n}")).color(app.tokens.text_dim));
                     }
                 }
-                ui.add_space(12.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::button(ui, lang.t("cancel"), widgets::Kind::Primary, true).clicked() {
-                        done = true;
-                    }
-                    if widgets::button(ui, lang.t("quit_anyway"), widgets::Kind::Secondary, true).clicked() {
-                        app.quit_now(&ctx);
-                    }
-                });
             });
-            if done {
-                app.prompt = None;
+            match clicked {
+                Some(0) => app.prompt = None,
+                Some(_) => app.quit_now(&ctx),
+                None => {}
             }
         }
         None => {}
     }
     if let Some(mut link) = app.link_dialog.take() {
-        let mut keep = true;
-        egui::Modal::new(Id::NULL.with("bgc-link")).show(&ctx, |ui| {
-            ui.set_width(440.0);
+        let actions =
+            [(lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()), (lang.t("cancel"), widgets::Kind::Quiet, true)];
+        let (clicked, _) = show_dialog(&ctx, "bgc-link", 440.0, &actions, &mut |ui| {
             modal_title(ui, lang.t("paste_link"));
             ui.add_space(8.0);
             ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"))
                 .accessible_name(lang.t("paste_link"));
-            ui.add_space(12.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::button(ui, lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()).clicked() {
-                    let source = link.trim().to_string();
-                    app.review_bikegeocalc(bikecraft_host::bikegeocalc::Source::Link, source.clone(), &source);
-                    keep = false;
-                }
-                if widgets::button(ui, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
-                    keep = false;
-                }
-            });
         });
-        if keep {
-            app.link_dialog = Some(link);
+        match clicked {
+            Some(0) => {
+                let source = link.trim().to_string();
+                app.review_bikegeocalc(bikecraft_host::bikegeocalc::Source::Link, source.clone(), &source);
+            }
+            Some(_) => {}
+            None => app.link_dialog = Some(link),
         }
     }
     crate::forms::diagram::import_review(app, ui);
     if app.about_open {
-        let mut close = false;
-        egui::Modal::new(Id::NULL.with("about")).show(&ctx, |ui| {
-            ui.set_width(420.0);
+        let (clicked, _) = show_dialog(&ctx, "about", 420.0, &[(lang.t("ok"), widgets::Kind::Primary, true)], &mut |ui| {
             let title = ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
             crate::a11y::heading(ui, &title, "BikeCraft");
             ui.label(env!("CARGO_PKG_VERSION"));
             ui.add_space(8.0);
             ui.label(RichText::new(lang.t("about_credits")).size(size::FONT_BODY));
-            ui.add_space(12.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::button(ui, lang.t("ok"), widgets::Kind::Primary, true).clicked() {
-                    close = true;
-                }
-            });
         });
-        if close {
+        if clicked.is_some() {
             app.about_open = false;
         }
     }
@@ -993,6 +1079,130 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
         app.toasts.remove(i);
         if action {
             app.run(Action::Undo, ui.ctx());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn studio(ctx: &egui::Context, projects: usize) -> BikeCraftApp {
+        let mut app = BikeCraftApp::new(ctx, crate::settings::Settings::default(), false);
+        app.store = Box::new(crate::store::Memory::default());
+        let project: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/albarda-m.json")).unwrap();
+        for _ in 0..projects {
+            assert!(app.load(project.clone(), None, "open", true));
+        }
+        app
+    }
+
+    fn draw(ctx: &egui::Context, app: &mut BikeCraftApp, width: f32, scale: f32) -> egui::FullOutput {
+        let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 36.0));
+        let mut input = egui::RawInput { screen_rect: Some(rect), ..Default::default() };
+        input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap().native_pixels_per_point = Some(scale);
+        ctx.run_ui(input, |ui| app_bar(app, ui, rect))
+    }
+
+    #[test]
+    fn toolbar_width_sweep() {
+        let mut cases = 0;
+        for count in [1, 2, 3, 8] {
+            let ctx = egui::Context::default();
+            let mut app = studio(&ctx, count);
+            for lang in Lang::ALL {
+                app.settings.lang = lang;
+                for long in [false, true] {
+                    for (i, doc) in app.docs.iter_mut().enumerate() {
+                        doc.drawing.name = if long {
+                            format!("Projekt {} – Überlanger Name für Studio und Werkstatt", i + 1)
+                        } else {
+                            (i + 1).to_string()
+                        };
+                    }
+                    for dirty in [false, true] {
+                        for doc in &mut app.docs {
+                            if dirty {
+                                doc.history.set_saved(String::new());
+                            } else {
+                                doc.history.mark_saved();
+                            }
+                        }
+                        for scale in [1.0, 1.25, 1.3, 1.5] {
+                            for width in (200..=700).chain((200..700).rev()) {
+                                draw(&ctx, &mut app, width as f32, scale).drop_without_applying_deltas();
+                                let targets = ctx.interactive_rects_last_pass();
+                                let bounds = Rect::from_min_size(egui::Pos2::ZERO, vec2(width as f32, 36.0));
+                                assert!(targets.len() >= 6, "{width} pt, {scale}, {count}, {lang:?}: {targets:?}");
+                                for (i, target) in targets.iter().enumerate() {
+                                    assert!(
+                                        target.width() >= 23.8 && target.height() >= 23.8 && bounds.contains_rect(*target),
+                                        "{width} pt, {scale}, {count}, {lang:?}: {target:?}"
+                                    );
+                                    assert_eq!(
+                                        targets.iter().filter(|r| r.contains(target.center())).count(),
+                                        1,
+                                        "{width} pt, {scale}, {target:?}"
+                                    );
+                                    for other in &targets[..i] {
+                                        assert!(
+                                            !target.intersect(*other).is_positive(),
+                                            "{width} pt, {scale}, {count}, {lang:?}: {target:?} overlaps {other:?}"
+                                        );
+                                    }
+                                }
+                                cases += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(cases, 384_384);
+        println!("{cases} toolbar frames");
+    }
+
+    #[test]
+    fn toolbar_unsaved_sweep() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut app = studio(&ctx, 3);
+        for (i, doc) in app.docs.iter_mut().enumerate() {
+            doc.drawing.name = format!("Project {}", i + 1);
+        }
+        for lang in Lang::ALL {
+            app.settings.lang = lang;
+            for dirty in [None, Some(0), Some(2)] {
+                for (i, doc) in app.docs.iter_mut().enumerate() {
+                    if dirty == Some(i) {
+                        doc.history.set_saved(String::new());
+                    } else {
+                        doc.history.mark_saved();
+                    }
+                }
+                for width in [213.0, 390.0, 1650.0] {
+                    let out = draw(&ctx, &mut app, width, 1.5);
+                    let tree = out.platform_output.accesskit_update.as_ref().unwrap();
+                    let labels: Vec<_> = tree.nodes.iter().filter_map(|(_, node)| node.label()).collect();
+                    let marked_picker =
+                        labels.iter().any(|label| label.starts_with(lang.t("open_projects")) && label.contains(lang.t("unsaved")));
+                    assert_eq!(marked_picker, width < 1000.0 && dirty.is_some());
+                    if width < 1000.0 {
+                        let pixel_mark = out.shapes.iter().find_map(|s| match &s.shape {
+                            egui::Shape::Circle(circle) if circle.radius == 2.0 => Some(circle),
+                            _ => None,
+                        });
+                        assert_eq!(pixel_mark.is_some(), dirty.is_some(), "{lang:?}, {dirty:?}, {width}");
+                        if let Some(circle) = pixel_mark {
+                            assert_eq!(circle.fill != egui::Color32::TRANSPARENT, dirty == Some(2));
+                        }
+                    }
+                    if let Some(i) = dirty.filter(|_| width > 1000.0) {
+                        assert!(labels.contains(&format!("Project {} · {}", i + 1, lang.t("unsaved")).as_str()));
+                    }
+                    out.drop_without_applying_deltas();
+                }
+            }
         }
     }
 }

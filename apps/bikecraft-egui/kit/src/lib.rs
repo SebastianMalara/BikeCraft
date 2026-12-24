@@ -4,6 +4,7 @@
 //! from SolidCraft (MIT OR Apache-2.0) and the open icon set (Lucide, ISC).
 
 pub mod app_bar;
+pub mod focus;
 pub mod history_bar;
 pub mod icons;
 pub mod panels;

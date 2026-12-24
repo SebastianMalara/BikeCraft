@@ -2133,6 +2133,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         if f.key == "slide.pair" {
                             ui.set_width((ui.ctx().content_rect().width() - 40.).clamp(128., 560.));
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                        } else if options.len() > LONG_CHOICE {
+                            widgets::fit_list(ui, 480.0);
                         }
                         // A long list (catalogue models) gets a filter box on top.
                         let mut filter = String::new();
@@ -2166,6 +2168,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             };
                             crate::a11y::option(&option, chosen == *v);
                         }
+                        widgets::reveal_focus(ui);
                     });
                     input_id = result.response.id;
                     input_rect = Some(result.response.rect);

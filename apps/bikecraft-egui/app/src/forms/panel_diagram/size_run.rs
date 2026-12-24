@@ -48,6 +48,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                         r["source"] = json!(id);
                     }
                 }
+                bikecraft_ui_kit::widgets::reveal_focus(ui);
             })
             .response
             .labelled_by(label.id);

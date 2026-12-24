@@ -524,112 +524,103 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut save = false;
     let mut archive = false;
     let mut browse = false;
-    let mut close = false;
-    let viewport = ctx.content_rect();
-    let width = (viewport.width() - 40.0).clamp(160.0, 560.0);
-    let modal = egui::Modal::new(Id::NULL.with("project-templates")).show(&ctx, |ui| {
-        ui.set_width(width);
+    let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-templates", 560.0, &actions, &mut |ui| {
+        let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("template.title"));
-        egui::ScrollArea::vertical().max_height((viewport.height() - 120.0).max(80.0)).auto_shrink([false, true]).show(ui, |ui| {
-            ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
-            ui.add_space(8.0);
-            ui.label(RichText::new(lang.t("template_start_heading")).font(theme::font_semibold(size::FONT_BODY)));
-            ui.label(RichText::new(lang.t("template_start_help")).size(size::FONT_SMALL).color(t.text_dim));
+        ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
+        ui.add_space(8.0);
+        ui.label(RichText::new(lang.t("template_start_heading")).font(theme::font_semibold(size::FONT_BODY)));
+        ui.label(RichText::new(lang.t("template_start_help")).size(size::FONT_SMALL).color(t.text_dim));
+        ui.horizontal_wrapped(|ui| {
+            if widgets::fitted_button(ui, lang.t("template_browse_archive"), widgets::Kind::Primary, true).clicked() {
+                browse = true;
+            }
+            if widgets::fitted_button(ui, lang.t("template_start"), widgets::Kind::Secondary, true).clicked() {
+                start = true;
+            }
+        });
+        if has_doc {
+            ui.add_space(10.0);
+            ui.separator();
+            ui.label(RichText::new(lang.f("template_apply_heading", &[("name", &doc_name)])).font(theme::font_semibold(size::FONT_BODY)));
             ui.horizontal_wrapped(|ui| {
-                if widgets::button(ui, lang.t("template_browse_archive"), widgets::Kind::Primary, true).clicked() {
-                    browse = true;
+                if widgets::fitted_button(ui, lang.t("template.open"), widgets::Kind::Secondary, true).clicked() {
+                    pick = true;
                 }
-                if widgets::button(ui, lang.t("template_start"), widgets::Kind::Secondary, true).clicked() {
-                    start = true;
+                if let Some((name, _)) = &w.candidate {
+                    ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
                 }
             });
-            if has_doc {
-                ui.add_space(10.0);
-                ui.separator();
-                ui.label(
-                    RichText::new(lang.f("template_apply_heading", &[("name", &doc_name)])).font(theme::font_semibold(size::FONT_BODY)),
-                );
-                ui.horizontal_wrapped(|ui| {
-                    if widgets::button(ui, lang.t("template.open"), widgets::Kind::Secondary, true).clicked() {
-                        pick = true;
-                    }
-                    if let Some((name, _)) = &w.candidate {
-                        ui.label(RichText::new(name).size(size::FONT_SMALL).color(t.text_dim));
-                    }
-                });
-                if let Some(e) = &w.error {
-                    ui.label(RichText::new(e).color(t.error));
-                }
-                if let Some((_, template)) = &w.candidate {
-                    let kind = template["kind"].as_str().unwrap_or("");
-                    let description = if kind == "project" {
-                        lang.t("template_opens_new")
-                    } else if kind == "rider" && template["data"].is_null() {
-                        lang.t("template.removeRider")
-                    } else {
-                        lang.t(&format!("template.description.{kind}"))
-                    };
-                    let summary = format!("{}. {description}", template_kind_label(lang, kind));
-                    ui.label(RichText::new(summary).size(size::FONT_SMALL).color(t.text));
-                }
-                if widgets::button(ui, lang.t("template.apply"), widgets::Kind::Secondary, w.candidate.is_some()).clicked() {
-                    apply = true;
-                }
-                ui.add_space(10.0);
-                ui.separator();
-                ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
-                let label = ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
-                let mut selected = false;
-                let combo = egui::ComboBox::from_id_salt("template-kind")
-                    .width((width - 20.0).min(260.0))
-                    .selected_text(template_kind_label(lang, w.kind))
-                    .show_ui(ui, |ui| {
-                        for kind in templates::KINDS {
-                            let enabled = assembly || !templates::needs_assembly(kind);
-                            ui.add_enabled_ui(enabled, |ui| {
-                                let option = ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind));
-                                crate::a11y::option(&option, w.kind == *kind);
-                                if option.clicked() {
-                                    w.kind = *kind;
-                                    selected = true;
-                                    ui.close();
-                                }
-                            });
-                        }
-                    });
-                if selected {
-                    combo.response.request_focus();
-                }
-                crate::a11y::choice(combo, label.id);
-                let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
-                ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));
-                ui.horizontal_wrapped(|ui| {
-                    if w.kind == "project" && widgets::button(ui, lang.t("template_save_archive"), widgets::Kind::Primary, true).clicked() {
-                        archive = true;
-                    }
-                    if widgets::button(ui, lang.t("template.download"), widgets::Kind::Secondary, true).clicked() {
-                        save = true;
-                    }
-                });
-                if let Some(e) = &w.save_error {
-                    ui.label(RichText::new(e).color(t.error));
-                }
-            } else if let Some(e) = &w.error {
+            if let Some(e) = &w.error {
                 ui.label(RichText::new(e).color(t.error));
             }
-            if !w.status.is_empty() {
-                ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
+            if let Some((_, template)) = &w.candidate {
+                let kind = template["kind"].as_str().unwrap_or("");
+                let description = if kind == "project" {
+                    lang.t("template_opens_new")
+                } else if kind == "rider" && template["data"].is_null() {
+                    lang.t("template.removeRider")
+                } else {
+                    lang.t(&format!("template.description.{kind}"))
+                };
+                let summary = format!("{}. {description}", template_kind_label(lang, kind));
+                ui.label(RichText::new(summary).size(size::FONT_SMALL).color(t.text));
             }
-        });
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
-                close = true;
+            if widgets::fitted_button(ui, lang.t("template.apply"), widgets::Kind::Secondary, w.candidate.is_some()).clicked() {
+                apply = true;
             }
-        });
+            ui.add_space(10.0);
+            ui.separator();
+            ui.label(RichText::new(lang.t("template.create")).font(theme::font_semibold(size::FONT_BODY)));
+            let label = ui.label(RichText::new(lang.t("template.kind")).size(size::FONT_SMALL));
+            let mut selected = false;
+            let combo = egui::ComboBox::from_id_salt("template-kind")
+                .width((width - 20.0).min(260.0))
+                .selected_text(template_kind_label(lang, w.kind))
+                .show_ui(ui, |ui| {
+                    for kind in templates::KINDS {
+                        let enabled = assembly || !templates::needs_assembly(kind);
+                        ui.add_enabled_ui(enabled, |ui| {
+                            let option = ui.selectable_label(w.kind == *kind, template_kind_label(lang, kind));
+                            crate::a11y::option(&option, w.kind == *kind);
+                            if option.clicked() {
+                                w.kind = *kind;
+                                selected = true;
+                                ui.close();
+                            }
+                        });
+                    }
+                    widgets::reveal_focus(ui);
+                });
+            if selected {
+                combo.response.request_focus();
+            }
+            crate::a11y::choice(combo, label.id);
+            let key = if w.kind == "project" { "template_opens_new".to_owned() } else { format!("template.description.{}", w.kind) };
+            ui.label(RichText::new(lang.t(&key)).size(size::FONT_SMALL).color(t.text_dim));
+            ui.horizontal_wrapped(|ui| {
+                if w.kind == "project"
+                    && widgets::fitted_button(ui, lang.t("template_save_archive"), widgets::Kind::Primary, true).clicked()
+                {
+                    archive = true;
+                }
+                if widgets::fitted_button(ui, lang.t("template.download"), widgets::Kind::Secondary, true).clicked() {
+                    save = true;
+                }
+            });
+            if let Some(e) = &w.save_error {
+                ui.label(RichText::new(e).color(t.error));
+            }
+        } else if let Some(e) = &w.error {
+            ui.label(RichText::new(e).color(t.error));
+        }
+        if !w.status.is_empty() {
+            ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
+        }
     });
-    app.probe.overlays.push(modal.response.rect);
-    if close {
+    app.probe.overlays.push(place);
+    if clicked.is_some() {
         return;
     }
     if archive {
@@ -678,10 +669,9 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut export = false;
     let mut pick = false;
     let mut import = false;
-    let mut close = false;
-    let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 560.0);
-    let modal = egui::Modal::new(Id::NULL.with("encrypted-share")).show(&ctx, |ui| {
-        ui.set_width(width);
+    let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "encrypted-share", 560.0, &actions, &mut |ui| {
+        let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("share.entry"));
         ui.label(RichText::new(lang.t("share.help")).size(size::FONT_SMALL).color(t.text_dim));
         ui.add_space(8.0);
@@ -694,21 +684,21 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.label(RichText::new(lang.t("share_no_project")).size(size::FONT_SMALL).color(t.text_dim));
         }
         ui.label(RichText::new(lang.t("share.exportHelp")).size(size::FONT_SMALL).color(t.text_dim));
-        if widgets::button(ui, lang.t("share.export"), widgets::Kind::Primary, can_export).clicked() {
+        if widgets::fitted_button(ui, lang.t("share.export"), widgets::Kind::Primary, can_export).clicked() {
             export = true;
         }
         if !w.key_out.is_empty() {
             let label = ui.label(RichText::new(lang.t("share.exportKey")).size(size::FONT_SMALL));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let mut shown = w.key_out.as_str();
                 ui.add(
                     egui::TextEdit::singleline(&mut shown)
                         .id(Id::NULL.with("share-key-out"))
                         .font(egui::TextStyle::Monospace)
-                        .desired_width((width - 120.0).max(160.0)),
+                        .desired_width((width - 120.0).max(160.0).min(width)),
                 )
                 .labelled_by(label.id);
-                if widgets::button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, !copying).clicked() {
+                if widgets::fitted_button(ui, lang.t("share_copy_key"), widgets::Kind::Secondary, !copying).clicked() {
                     #[cfg(target_family = "wasm")]
                     {
                         w.copy_pending = copy_share_key(&ctx, &w.key_out);
@@ -726,8 +716,8 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.add_space(10.0);
             ui.separator();
             ui.label(RichText::new(lang.t("share.importHeading")).font(theme::font_semibold(size::FONT_BODY)));
-            ui.horizontal(|ui| {
-                if widgets::button(ui, lang.t("share_choose_file"), widgets::Kind::Secondary, true).clicked() {
+            ui.horizontal_wrapped(|ui| {
+                if widgets::fitted_button(ui, lang.t("share_choose_file"), widgets::Kind::Secondary, true).clicked() {
                     pick = true;
                 }
                 let name = w.file.as_ref().map_or_else(|| lang.t("share_no_file").to_string(), |(n, _)| n.clone());
@@ -747,7 +737,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             if ready && key.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 import = true;
             }
-            if widgets::button(ui, lang.t("share.import"), widgets::Kind::Primary, ready).clicked() {
+            if widgets::fitted_button(ui, lang.t("share.import"), widgets::Kind::Primary, ready).clicked() {
                 import = true;
             }
         }
@@ -757,16 +747,10 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         if !w.status.is_empty() {
             ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
         }
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
-                close = true;
-            }
-        });
     });
-    app.probe.overlays.push(modal.response.rect);
+    app.probe.overlays.push(place);
     app.share = Some(w);
-    if close {
+    if clicked.is_some() {
         app.close_share();
     } else if export {
         let _ = app.share_export();
@@ -812,7 +796,6 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let doc_name = if has_doc { app.doc_name() } else { String::new() };
     let mut save = false;
     let mut search = false;
-    let mut close = false;
     let mut open: Option<String> = None;
     let mut start: Option<String> = None;
     let mut download: Option<String> = None;
@@ -821,9 +804,9 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let saving = w.pending.is_some();
     #[cfg(not(target_family = "wasm"))]
     let saving = false;
-    let width = (ctx.content_rect().width() - 48.0).clamp(320.0, 640.0);
-    let modal = egui::Modal::new(Id::NULL.with("project-archive")).show(&ctx, |ui| {
-        ui.set_width(width);
+    let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-archive", 640.0, &actions, &mut |ui| {
+        let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("inspector.archive"));
         let retention = if crate::commands::WEB { "archive_retention" } else { "archive_retention_native" };
         ui.label(RichText::new(lang.t(retention)).size(size::FONT_SMALL).color(t.text_dim));
@@ -843,7 +826,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             let enter = note.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.label(RichText::new(lang.t("archive.noteHelp")).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(4.0);
-            let clicked = widgets::button(ui, lang.t("archive.save"), widgets::Kind::Primary, !saving).clicked();
+            let clicked = widgets::fitted_button(ui, lang.t("archive.save"), widgets::Kind::Primary, !saving).clicked();
             save = !saving && (enter || clicked);
         } else {
             ui.label(RichText::new(lang.t("archive_no_project")).size(size::FONT_SMALL).color(t.text_dim));
@@ -851,20 +834,20 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         ui.add_space(10.0);
         ui.separator();
         ui.label(RichText::new(lang.t("archive.list")).font(theme::font_semibold(size::FONT_BODY)));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let field = ui
                 .add(
                     egui::TextEdit::singleline(&mut w.query)
                         .id(Id::NULL.with("archive-query"))
                         .char_limit(archive::QUERY_MAX)
-                        .desired_width((width - 120.0).max(120.0))
+                        .desired_width((width - 120.0).max(120.0).min(width))
                         .hint_text(lang.t("archive.searchLabel")),
                 )
                 .accessible_name(lang.t("archive.searchLabel"));
             if field.changed() || (field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 search = true;
             }
-            if widgets::button(ui, lang.t("archive.search"), widgets::Kind::Secondary, true).clicked() {
+            if widgets::fitted_button(ui, lang.t("archive.search"), widgets::Kind::Secondary, true).clicked() {
                 search = true;
             }
         });
@@ -875,7 +858,10 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
             ui.label(RichText::new(&w.status).size(size::FONT_SMALL).color(t.text_dim));
         }
         ui.add_space(4.0);
-        egui::ScrollArea::vertical().id_salt("archive-rows").max_height(340.0).auto_shrink([false, true]).show(ui, |ui| {
+        // The list scrolls on its own where the window has room for that, or else with the dialog.
+        let own = ctx.content_rect().height() >= 640.0;
+        let scroll = egui::ScrollArea::vertical().vscroll(own).id_salt("archive-rows").max_height(340.0).auto_shrink([false, true]);
+        scroll.show(ui, |ui| {
             for row in &w.rows {
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -891,16 +877,16 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                     );
                     ui.label(RichText::new(change_summary(lang, row.changes.as_ref())).size(size::FONT_SMALL));
                     ui.horizontal_wrapped(|ui| {
-                        if widgets::button(ui, lang.t("archive.open"), widgets::Kind::Secondary, true).clicked() {
+                        if widgets::fitted_button(ui, lang.t("archive.open"), widgets::Kind::Secondary, true).clicked() {
                             open = Some(row.revision.clone());
                         }
-                        if widgets::button(ui, lang.t("template_use_archive"), widgets::Kind::Secondary, true).clicked() {
+                        if widgets::fitted_button(ui, lang.t("template_use_archive"), widgets::Kind::Secondary, true).clicked() {
                             start = Some(row.revision.clone());
                         }
-                        if widgets::button(ui, lang.t("archive.download"), widgets::Kind::Quiet, true).clicked() {
+                        if widgets::fitted_button(ui, lang.t("archive.download"), widgets::Kind::Quiet, true).clicked() {
                             download = Some(row.revision.clone());
                         }
-                        if widgets::button(ui, lang.t("archive.share"), widgets::Kind::Quiet, true).clicked() {
+                        if widgets::fitted_button(ui, lang.t("archive.share"), widgets::Kind::Quiet, true).clicked() {
                             share_row = Some(row.revision.clone());
                         }
                     });
@@ -908,15 +894,9 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
                 ui.separator();
             }
         });
-        ui.add_space(8.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::button(ui, lang.t("close"), widgets::Kind::Quiet, true).clicked() {
-                close = true;
-            }
-        });
     });
-    app.probe.overlays.push(modal.response.rect);
-    if close {
+    app.probe.overlays.push(place);
+    if clicked.is_some() {
         return;
     }
     app.archive = Some(w);

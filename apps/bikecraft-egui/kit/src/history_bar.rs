@@ -63,7 +63,7 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
         out.push(Action::ToggleOpen);
     }
     right = toggle.left() - 8.0;
-    let warn_color = if bar.warnings > 0 { t.warning } else { t.text_dim };
+    let warn_color = if bar.warnings > 0 { t.warning } else { t.text };
     let warn_text = format!("{} {}", bar.warnings, bar.warnings_label);
     let g = ui.painter().layout_no_wrap(warn_text.clone(), theme::font_medium(size::FONT_CAPTION), warn_color);
     let wr = Rect::from_min_max(pos2(right - g.size().x - 22.0, cy - 12.0), pos2(right, cy + 12.0));
@@ -80,13 +80,13 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
     let mut measures_left = right;
     for (label, value) in bar.measures.iter().rev() {
         let gv = ui.painter().layout_no_wrap(value.clone(), theme::font_semibold(size::FONT_LABEL), t.text);
-        let gl = ui.painter().layout_no_wrap(label.clone(), theme::font(size::FONT_CAPTION), t.text_dim);
+        let gl = ui.painter().layout_no_wrap(label.clone(), theme::font_medium(size::FONT_CAPTION), t.text);
         let w = gl.size().x + 5.0 + gv.size().x;
         if right - w < rect.left() + rect.width() * 0.4 {
             break; // the history keeps at least 40 % of the bar
         }
         p.galley(pos2(right - gv.size().x, cy - gv.size().y / 2.0), gv, t.text);
-        p.galley(pos2(right - w, cy - gl.size().y / 2.0), gl, t.text_dim);
+        p.galley(pos2(right - w, cy - gl.size().y / 2.0), gl, t.text);
         right -= w + 14.0;
         measures_left = right;
     }
@@ -149,7 +149,7 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
         } else {
             t.panel
         };
-        let ink = if undone { t.text_dim.gamma_multiply(0.8) } else { t.text };
+        let ink = if undone && !resp.hovered() { t.text_dim } else { t.text };
         p.rect(
             r,
             CornerRadius::same(size::RADIUS_MD),
@@ -161,7 +161,7 @@ pub fn show(ui: &mut Ui, bar: &Bar, rect: Rect) -> Vec<Action> {
             ui,
             Rect::from_center_size(pos2(r.left() + 12.0, r.center().y), vec2(13.0, 13.0)),
             chip.icon,
-            if undone { ink } else { t.icon },
+            if undone { t.text_dim.gamma_multiply(0.8) } else { t.icon },
         );
         // A long name ends in an ellipsis; its full text is on hover.
         let mut job = egui::text::LayoutJob::simple_singleline(chip.label.clone(), theme::font_medium(size::FONT_CAPTION), ink);

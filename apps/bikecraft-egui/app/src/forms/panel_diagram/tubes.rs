@@ -908,8 +908,12 @@ pub(in crate::forms) fn show_miter_zoom_body(app: &BikeCraftApp, ui: &mut Ui, sv
     });
 
     let narrow = screen.width() < 560.0;
-    let modal_w = if narrow { (screen.width() - 32.0).max(300.0) } else { (screen.width() - 64.0).clamp(560.0, 900.0) };
-    let body_h = if narrow { (screen.height() - 200.0).clamp(220.0, 560.0) } else { (screen.height() - 160.0).clamp(320.0, 720.0) };
+    let modal_w = if narrow { screen.width() - 32.0 } else { (screen.width() - 64.0).min(900.0) };
+    let mut actions = vec![(lang.t("common.close"), widgets::Kind::Primary, true)];
+    actions.extend(download_label.as_ref().map(|(label, enabled)| (label.as_str(), widgets::Kind::Secondary, *enabled)));
+    let (actions_h, stacked) = widgets::actions_height(ui, modal_w, &actions);
+    let room = screen.height() - actions_h + size::CONTROL_HEIGHT;
+    let body_h = if narrow { (room - 200.0).clamp(80.0, 560.0) } else { (room - 160.0).clamp(80.0, 720.0) };
     let mut trigger_download = false;
 
     let (vb_w, vb_h) = parse_viewbox(svg).unwrap_or((220.0, 115.0));
@@ -929,13 +933,13 @@ pub(in crate::forms) fn show_miter_zoom_body(app: &BikeCraftApp, ui: &mut Ui, sv
 
     // Header bar (pinned outside scroll).
     ui.horizontal(|ui| {
-        ui.add(egui::Label::new(egui::RichText::new(&title).size(size::FONT_SUBTITLE).strong().color(t.text)).truncate());
+        ui.add(egui::Label::new(egui::RichText::new(&title).size(size::FONT_SUBTITLE).strong().color(t.text)).wrap());
     });
     ui.separator();
 
     // Toolbar row (Adatta / 150% + subtitle text alternative).
     let mut fit_btn_id = None;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let fit_r = widgets::button(
             ui,
@@ -981,23 +985,21 @@ pub(in crate::forms) fn show_miter_zoom_body(app: &BikeCraftApp, ui: &mut Ui, sv
     let out = scroll.show(ui, |ui| {
         ui.set_width(render_w);
         let alt = if result_alt.is_empty() { title.clone() } else { [&title, " — ", &result_alt].concat() };
-        form_svg(ui, app.engine.svg_options(), &alt, svg, render_h, false);
+        // The drawing is wider than a narrow window. Its caption wraps to what shows.
+        ui.label(ui.painter().layout(alt.clone(), theme::font(size::FONT_SMALL), t.text_dim, modal_w - 16.0));
+        let drawing = ui.next_auto_id();
+        form_svg(ui, app.engine.svg_options(), "", svg, render_h, false);
+        ctx.accesskit_node_builder(drawing, |n| n.set_label(alt));
     });
     ctx.data_mut(|d| d.insert_temp(scroll_key, out.state.clamped_offset()));
 
     // Footer bar (pinned outside scroll — ALWAYS visible at 390×844!).
     ui.separator();
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        if widgets::button(ui, lang.t("common.close"), widgets::Kind::Primary, true).clicked() {
-            close_now = true;
-        }
-        if let Some((dl_label, dl_enabled)) = &download_label {
-            if widgets::button(ui, dl_label, widgets::Kind::Secondary, *dl_enabled).clicked() {
-                trigger_download = true;
-            }
-        }
-    });
+    match widgets::dialog_actions(ui, stacked, &actions) {
+        Some(0) => close_now = true,
+        Some(_) => trigger_download = true,
+        None => {}
+    }
 
     if close_now {
         ctx.data_mut(|d| {

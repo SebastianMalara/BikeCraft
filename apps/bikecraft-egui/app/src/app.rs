@@ -334,7 +334,8 @@ impl ViewXf {
     pub fn fit(content: [f32; 4], target: Rect, work: Rect) -> Self {
         let [x, y, w, h] = content;
         let fitted = bikecraft_ui_kit::panels::fit_drawing(target, w, h);
-        let scale = fitted.width() / w.max(1e-3);
+        // No room left to fit into must not turn the centre into a non-number.
+        let scale = (fitted.width() / w.max(1e-3)).max(1e-3);
         let off = (work.center() - fitted.center()) / scale;
         Self { center: [x + w / 2.0 + off.x, y + h / 2.0 + off.y], scale }
     }
@@ -3640,6 +3641,7 @@ impl BikeCraftApp {
     /// Draw one frame into `ui` (the whole window).
     pub fn ui(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        bikecraft_ui_kit::widgets::follow_window(&ctx);
         // The window's close button or ⌘Q: ask first when projects have unsaved changes.
         if ctx.input(|i| i.viewport().close_requested()) && !self.quit_confirmed && self.has_unsaved_work() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -3770,9 +3772,11 @@ impl DialogFocus {
                     });
                 }
             } else {
+                // The folded search field of a narrow bar unfolds when it takes the focus.
+                let search = egui::Id::NULL.with("command-search");
                 while self.stack.last().map(|s| s.0) != modal {
                     if let Some((_, Some(id))) =
-                        self.stack.pop().filter(|(_, opener)| opener.is_some_and(|id| ctx.read_response(id).is_some()))
+                        self.stack.pop().filter(|(_, opener)| opener.is_some_and(|id| id == search || ctx.read_response(id).is_some()))
                     {
                         ctx.memory_mut(|m| m.request_focus(id));
                     }

@@ -245,7 +245,13 @@ fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (
     if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(size::RADIUS_SM), t.hover);
     }
-    ui.painter().text(pos2(r.left() + 6.0, r.center().y), Align2::LEFT_CENTER, if open { "▾" } else { "▸" }, theme::font(10.0), t.text_dim);
+    ui.painter().text(
+        pos2(r.left() + 6.0, r.center().y),
+        Align2::LEFT_CENTER,
+        if open { "▾" } else { "▸" },
+        theme::font(10.0),
+        if resp.hovered() { t.text } else { t.text_dim },
+    );
     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 24.0, r.center().y), vec2(14.0, 14.0)), icon, t.icon);
     ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, label, theme::font_semibold(size::FONT_LABEL), t.text);
     (r, resp)
@@ -261,8 +267,9 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
     }
     let mut x = r.left() + 26.0;
     if let Some(l) = letter {
-        let w = ui.painter().layout_no_wrap(l.to_owned(), theme::font_semibold(size::FONT_SMALL), t.accent).size().x;
-        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, l, theme::font_semibold(size::FONT_SMALL), t.accent);
+        let ink = if selected || resp.hovered() { t.text } else { t.accent };
+        let w = ui.painter().layout_no_wrap(l.to_owned(), theme::font_semibold(size::FONT_SMALL), ink).size().x;
+        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, l, theme::font_semibold(size::FONT_SMALL), ink);
         x += w.max(8.0) + 6.0;
     }
     let value_w = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_BODY), t.text).size().x;
@@ -270,7 +277,8 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
     // A label shortened to its room ends with "…" and shows in full on hover.
     let shown = widgets::elide(ui, label, theme::font(size::FONT_BODY), clip.width().max(0.0));
     ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, &shown, theme::font(size::FONT_BODY), t.text);
-    ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_BODY), t.text_dim);
+    let value_ink = if selected || resp.hovered() { t.text } else { t.text_dim };
+    ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_BODY), value_ink);
     if shown != label {
         return resp.on_hover_text(label);
     }
