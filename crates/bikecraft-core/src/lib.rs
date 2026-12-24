@@ -2464,6 +2464,13 @@ mod member_materials_tests {
                 );
             }
         }
+        // A legacy special frame goes through its own branch: same rule.
+        call_err(
+            "project.geometry",
+            json!({"document": legacy_long_john(&res),
+                   "member_materials": {"chain_bridge": "carbon"}}),
+            &res,
+        );
         // The edit that adds the tube may give its material.
         let added = call(
             "project.geometry",
