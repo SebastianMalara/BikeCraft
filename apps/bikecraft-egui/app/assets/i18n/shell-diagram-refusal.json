@@ -302,5 +302,21 @@
     "es": "{field}: este valor no se puede alcanzar con el modo y las cotas bloqueadas actuales.",
     "fr": "{field} : cette valeur est inaccessible avec le mode actuel et les cotes verrouillées.",
     "pt": "{field}: este valor não pode ser atingido com o modo e as cotas bloqueadas atuais."
+  },
+  "diagram.refusal.grid": {
+    "it": "Troppe posizioni da calcolare: aumenta un passo o riduci l’intervallo di sterzo.",
+    "en": "Too many positions to compute: increase a step or narrow the steering range.",
+    "de": "Zu viele Positionen zu berechnen: Schrittweite erhöhen oder Lenkbereich verkleinern.",
+    "es": "Demasiadas posiciones que calcular: aumenta un paso o reduce el intervalo de giro.",
+    "fr": "Trop de positions à calculer : augmentez un pas ou réduisez la plage de braquage.",
+    "pt": "Demasiadas posições para calcular: aumente um passo ou reduza o intervalo de direção."
+  },
+  "diagram.refusal.part.lever_length": {
+    "it": "Lunghezza della leva",
+    "en": "Lever length",
+    "de": "Hebellänge",
+    "es": "Longitud de la maneta",
+    "fr": "Longueur du levier",
+    "pt": "Comprimento da manete"
   }
 }

@@ -46,6 +46,8 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
             };
             (Some(first.to_owned()), message)
         }
+        // Too many positions to compute: no one value is wrong, the step is what helps.
+        "grid" => (Some(first.to_owned()), lang.t("diagram.refusal.grid").to_owned()),
         // A material named for a tube the frame has not got: no form field holds it.
         "no_tube" => {
             let key = [format!("shop.memberLabels.{first}"), format!("diagram.refusal.part.{first}")].into_iter().find(|k| lang.has(k))?;

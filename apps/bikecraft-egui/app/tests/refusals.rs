@@ -219,6 +219,60 @@ fn a_limit_of_a_fitted_part_is_said_on_its_field() {
     }
 }
 
+/// Checks between two fields, and limits behind a choice or a tick box, which no
+/// single bad value reaches.
+#[test]
+fn a_check_the_buttons_reach_by_another_road_is_worded() {
+    type Road = (&'static str, &'static [(&'static str, &'static str)], &'static str);
+    let roads: [Road; 3] = [
+        ("fork_travel", &[("domain", "domain"), ("from_deg", "50"), ("to_deg", "30")], "run"),
+        ("fork_travel", &[("domain", "domain"), ("from_deg", "-110"), ("to_deg", "110"), ("max_step_deg", "5")], "run"),
+        (
+            "steering",
+            &[
+                ("analysis", "mounted"),
+                ("left:lever", "true"),
+                ("left:start0", "0"),
+                ("left:start1", "0"),
+                ("left:start2", "0"),
+                ("left:end0", "0"),
+                ("left:end1", "100"),
+                ("left:end2", "0"),
+                ("left:radius", "9999999"),
+            ],
+            "pose",
+        ),
+    ];
+    for lang in LANGS {
+        for (cmd, typed, button) in roads {
+            let mut app = app(lang, PROJECTS[3]);
+            // The travel studies need a suspension fork.
+            let changes = serde_json::json!({"suspension": {"travel_mm": 120.0, "compression_mm": 23.5}});
+            let request = serde_json::json!({"document": app.doc().document.clone(), "changes": changes});
+            let suspended = app.engine.operation("assembly.front_end", request).unwrap();
+            assert!(app.load(suspended, None, "opened", true));
+            app.open_command(cmd);
+            app.reset_draft();
+            let at = format!("{lang:?} {cmd} {typed:?}");
+            for &(key, value) in typed {
+                app.form();
+                let panel = app.panel_mut().unwrap();
+                let i = panel.draft_keys.iter().position(|k| k == key);
+                let i = i.unwrap_or_else(|| panic!("{at}: no {key} in {:?}", panel.draft_keys));
+                panel.draft[i] = value.into();
+                if ["domain", "analysis"].contains(&key) {
+                    panel.sel.insert(key.into(), value.into());
+                    app.reset_draft();
+                }
+            }
+            app.form_action(button);
+            let error = app.panel().unwrap().error.clone().unwrap_or_default();
+            assert_worded(&app, &error, &at);
+            assert!(!error.contains('_') && (lang == Lang::En || !error.contains(" must ")), "{at}: {error:?}");
+        }
+    }
+}
+
 /// Outcomes per language: refused, saved, accepted without saving.
 const TALLY: (usize, usize, usize) = (1489, 54, 181);
 

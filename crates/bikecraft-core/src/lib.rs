@@ -1466,7 +1466,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "validation_error",
                     "/payload",
                     "from_deg must be less than to_deg",
-                ));
+                )
+                .limit("below", "from_deg", to));
             }
             fork_travel::steering_domain(
                 &solve_steering_document(object_member(p, "document")?, resources)?,
