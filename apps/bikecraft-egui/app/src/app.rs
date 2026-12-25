@@ -522,7 +522,7 @@ pub struct BikeCraftApp {
     pub drag: Option<Drag>,
     pub pending_cmd: Option<&'static str>,
     /// Set while a list opened from the rail stands in for the panel ([`Self::rail_list_open`]).
-    pub(crate) rail_list: Option<egui::Id>,
+    pub(crate) rail_list: Option<(u64, usize)>,
     /// Where the focus goes when that list closes: the icon that opened it, or the field that had it.
     rail_from: Option<egui::Id>,
     pub(crate) focus_back: Option<egui::Id>,
@@ -2728,8 +2728,8 @@ impl BikeCraftApp {
         self.settings.layout.set(WORKSPACES[self.workspace].id, self.class, prefs);
     }
 
-    fn rail_list_key(&self) -> egui::Id {
-        egui::Id::NULL.with(("rail-list", self.doc().id, self.workspace))
+    fn rail_list_key(&self) -> (u64, usize) {
+        (self.doc().id, self.workspace)
     }
 
     /// A list opened from the rail stands in for the panel.
@@ -2753,7 +2753,7 @@ impl BikeCraftApp {
 
     pub(crate) fn close_rail_list(&mut self) {
         self.rail_list = None;
-        self.focus_back = Some(self.rail_from.take().unwrap_or_else(|| crate::tree::rail_id("expand")));
+        self.focus_back = Some(self.rail_from.take().unwrap_or(crate::tree::rail_id("expand")));
         self.ctx.request_repaint();
     }
 

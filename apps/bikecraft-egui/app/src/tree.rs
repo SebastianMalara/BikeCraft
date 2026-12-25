@@ -76,8 +76,8 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
     });
 }
 
-/// The rail's icons: `>>`, then in Progetto one for each of its groups.
-pub(crate) fn rail_items(app: &BikeCraftApp) -> Vec<(&'static str, &'static str)> {
+/// The rail's icons and whether each shows: `>>`, then in Progetto one for each of its groups.
+pub(crate) fn rail_items(app: &BikeCraftApp) -> [(&'static str, &'static str, bool); 5] {
     let progetto = WORKSPACES[app.workspace].id == "progetto";
     [
         ("chevrons-right", "expand", true),
@@ -86,9 +86,6 @@ pub(crate) fn rail_items(app: &BikeCraftApp) -> Vec<(&'static str, &'static str)
         ("cog", "components", progetto && !crate::forms::componenti::tree(app).is_empty()),
         ("pencil-ruler", "dimensions", progetto),
     ]
-    .into_iter()
-    .filter_map(|(icon, key, shown)| shown.then_some((icon, key)))
-    .collect()
 }
 
 pub(crate) fn rail_id(key: &str) -> Id {
@@ -99,7 +96,7 @@ pub(crate) fn rail_id(key: &str) -> Id {
 fn rail(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, forced: bool, right: bool) {
     let t = app.tokens;
     let lang = app.lang();
-    for (i, (icon, key)) in rail_items(app).into_iter().enumerate() {
+    for (i, (icon, key, _)) in rail_items(app).into_iter().filter(|i| i.2).enumerate() {
         let slot = Rect::from_min_size(rect.min + panels::rail_slot(i, rect.height()), egui::Vec2::splat(panels::RAIL_BUTTON));
         let tip = if i == 0 { format!("{} (⌘B)", lang.t(key)) } else { lang.t(key).to_string() };
         let icon = if i == 0 && right { "chevrons-left" } else { icon };

@@ -151,7 +151,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_short: short,
         params_beside: content.beside,
         rail_list: list,
-        rail_icons: crate::tree::rail_items(app).len(),
+        rail_icons: crate::tree::rail_items(app).iter().filter(|i| i.2).count(),
     });
     // The list ends when the window has room for both, or with its project or workspace.
     if !(list && layout.forced_rail) {
