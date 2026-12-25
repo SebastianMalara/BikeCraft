@@ -911,6 +911,10 @@ fn module_loading(app: &BikeCraftApp) -> bool {
 fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
     // Asking for the module's state starts its download: only while a number waits.
     let Some(waiting) = ctx.data(|d| d.get_temp::<Waiting>(waiting_id())) else { return };
+    // Whoever went on in the opened panel stays where they are.
+    if waiting.panel.is_some() && ctx.input(|i| i.events.iter().any(acts)) {
+        return drop_waiting(ctx);
+    }
     if app.pending_cmd.is_some() || waiting.panel.is_some() && module_loading(app) {
         return;
     }
@@ -923,7 +927,7 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
             // What just arrived pushes the number that was asked for: bring it back.
             bikecraft_ui_kit::widgets::content_moves(ctx);
             // Rows that just arrived are not in the draft yet, and would read as typed values.
-            app.refresh_draft();
+            app.refresh_late();
         }
         None => {}
     }
@@ -941,6 +945,12 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
             wait_for(app, ctx, Some(opened), waiting.cmd, waiting.selectors, waiting.key);
         }
     }
+}
+
+/// A press, a key, typed text or a scroll.
+fn acts(event: &egui::Event) -> bool {
+    use egui::Event::*;
+    matches!(event, Key { pressed: true, .. } | PointerButton { pressed: true, .. } | Text(_) | Paste(_) | Ime(_) | MouseWheel { .. })
 }
 
 fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
@@ -2044,6 +2054,256 @@ mod late_module_tests {
                 assert_eq!(after, before, "{what}: the number reached another panel");
             }
         }
+        set(Status::Ready);
+    }
+
+    /// The second module changes nothing the user did meanwhile: typed text, applied and
+    /// refused or still being typed, the error and its field, the focus, the caret.
+    #[test]
+    fn the_late_module_changes_nothing_the_user_did() {
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        let steps = |h: &mut H| {
+            for _ in 0..8 {
+                h.step();
+            }
+        };
+        let set = |status| {
+            deferred::MODULE.set(status);
+            deferred::TEXTS.set(status);
+        };
+        let open = |size| {
+            set(Status::Ready);
+            let mut h = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                |ui, app: &mut State| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            app(&mut h).open_sample();
+            for _ in 0..4 {
+                h.step();
+            }
+            h
+        };
+        let key = |h: &H, key, modifiers| {
+            for pressed in [true, false] {
+                h.event(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
+            }
+        };
+        let state = |h: &mut H| {
+            let focused = h.ctx.memory(|m| m.focused());
+            let caret = focused.and_then(|id| egui::TextEdit::load_state(&h.ctx, id)).and_then(|s| s.cursor.char_range());
+            let p = app(h).panel().expect("panel");
+            let at = p.focus.and_then(|i| p.draft_keys.get(i).cloned());
+            let keys = p.draft_keys.iter().cloned().chain((p.draft_keys.len()..p.draft.len()).map(|i| i.to_string()));
+            let typed: Vec<(String, String)> = keys.zip(p.draft.iter().cloned()).collect();
+            (p.cmd, typed, p.error.clone(), at, focused, caret.map(|c| (c.primary.index, c.secondary.index)))
+        };
+        let sample = open(vec2(1440.0, 900.0));
+        let drawing = &sample.state().as_ref().unwrap().doc().drawing;
+        let components: Vec<Node> = (drawing.nodes.iter().chain(&drawing.component_nodes))
+            .filter(|n| matches!(node_tap(n), Some(Tap::Component(..))))
+            .cloned()
+            .collect();
+        let (mut tried, mut refused, mut failed) = (std::collections::BTreeSet::new(), 0, Vec::new());
+        // Every component number on the drawing, then panels opened from the menu.
+        let menu = [
+            "headset",
+            "wheels",
+            "chainrings",
+            "chain",
+            "cranks",
+            "derailleurs",
+            "stem",
+            "seatpost",
+            "saddle",
+            "handlebar",
+            "brakes",
+            "chainline",
+            "gear_table",
+            "primary",
+        ];
+        let readings = sd::LABELS.iter().map(|l| Err((l.0, true)));
+        let ways: Vec<Result<&Node, (&'static str, bool)>> =
+            components.iter().map(Ok).chain(menu.map(|cmd| Err((cmd, false)))).chain(readings).collect();
+        for size in [vec2(390.0, 844.0), vec2(844.0, 390.0), vec2(1440.0, 900.0)] {
+            for way in &ways {
+                let name = way.map_or_else(|(id, label)| format!("{id} label {label}"), |node| node.id.clone());
+                for apply in [false, true] {
+                    let mut h = open(size);
+                    set(Status::Loading);
+                    let ctx = h.ctx.clone();
+                    match way {
+                        Ok(node) => open_tap(app(&mut h), &ctx, node_tap(node).unwrap()),
+                        Err((id, true)) => open_tap(app(&mut h), &ctx, Tap::Reading(id)),
+                        Err((cmd, false)) => {
+                            // The sample has no drivetrain.
+                            let geared = include_str!("../../../../examples/gravel-drivetrain.json");
+                            assert!(app(&mut h).load(serde_json::from_str(geared).unwrap(), None, "opened", true));
+                            steps(&mut h);
+                            app(&mut h).open_command(cmd);
+                        }
+                    }
+                    steps(&mut h);
+                    if app(&mut h).panel().is_none() {
+                        println!("no panel: {size} {name}");
+                        continue;
+                    }
+                    let typed_into = |h: &H, id| h.ctx.memory(|m| m.has_focus(id)) && h.ctx.read_response(id).is_some();
+                    // A tap leaves the focus on its field; a menu leaves it on any control.
+                    if way.err().is_some_and(|w| !w.1) || !h.ctx.memory(|m| m.focused()).is_some_and(|id| typed_into(&h, id)) {
+                        // Else the first number the panel already has.
+                        let p = app(&mut h).panel().expect("panel");
+                        let keys = p.draft_keys.clone();
+                        let form = app(&mut h).form();
+                        let number = |k: &String| {
+                            form.as_ref().and_then(|f| f.field(k)).is_some_and(|f| matches!(f.kind, crate::forms::Kind::Number { .. }))
+                        };
+                        let numbers = keys.iter().filter(|k| number(k));
+                        let ids: Vec<Id> = numbers.map(|k| Id::NULL.with(("form-field", k.as_str()))).collect();
+                        let Some(id) = ids.into_iter().find(|id| h.ctx.read_response(*id).is_some()) else {
+                            println!("no number: {size} {name}");
+                            continue;
+                        };
+                        h.ctx.memory_mut(|m| m.request_focus(id));
+                        steps(&mut h);
+                        if !typed_into(&h, id) {
+                            println!("no focus: {size} {name}");
+                            continue;
+                        }
+                    }
+                    key(&h, egui::Key::A, egui::Modifiers::COMMAND);
+                    h.event(egui::Event::Text("9999".into()));
+                    steps(&mut h);
+                    if apply {
+                        key(&h, egui::Key::Enter, Default::default());
+                        steps(&mut h);
+                    }
+                    if app(&mut h).panel().is_none() {
+                        println!("closed: {size} {name}");
+                        continue;
+                    }
+                    let before = state(&mut h);
+                    if before.1.iter().any(|row| row.1 == "9999") {
+                        println!("typed {}", before.0);
+                    }
+                    refused += usize::from(before.2.is_some());
+                    tried.insert(before.0);
+                    set(Status::Ready);
+                    // On the web the module's texts arrive with it.
+                    app(&mut h).applied_i18n = u64::MAX;
+                    steps(&mut h);
+                    let after = state(&mut h);
+                    // Rows and a caret that only the module brought are not the user's.
+                    let mut kept = after.clone();
+                    kept.1.retain(|row| before.1.iter().any(|b| b.0 == row.0));
+                    if before.5.is_none() {
+                        kept.5 = None;
+                    }
+                    if kept != before {
+                        failed.push(format!("{size} {name} apply {apply}:\n  {before:?}\n  {after:?}"));
+                    }
+                }
+            }
+        }
+        set(Status::Ready);
+        println!("{tried:?} refused {refused}");
+        assert!(tried.len() > 1 && refused > 0, "{tried:?}, {refused} refused");
+        assert!(failed.is_empty(), "{}:\n{}", failed.len(), failed.join("\n"));
+    }
+
+    /// Nor an open list, the panel's scroll or the field's own undo.
+    #[test]
+    fn the_late_module_keeps_list_scroll_and_undo() {
+        use egui_kittest::kittest::Queryable;
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        let steps = |h: &mut H| {
+            for _ in 0..8 {
+                h.step();
+            }
+        };
+        let set = |status| {
+            deferred::MODULE.set(status);
+            deferred::TEXTS.set(status);
+        };
+        let key = |h: &H, key, modifiers| {
+            for pressed in [true, false] {
+                h.event(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
+            }
+        };
+        let open = || {
+            set(Status::Ready);
+            let mut h = egui_kittest::Harness::builder().with_size(vec2(844.0, 390.0)).build_ui_state(
+                |ui, app: &mut State| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            app(&mut h).open_sample();
+            steps(&mut h);
+            set(Status::Loading);
+            let ctx = h.ctx.clone();
+            let drawing = &app(&mut h).doc().drawing;
+            let mut nodes = drawing.nodes.iter().chain(&drawing.component_nodes);
+            let tap = node_tap(nodes.find(|n| n.id == "component/fork/fork_length").expect("fork handle")).unwrap();
+            open_tap(app(&mut h), &ctx, tap);
+            steps(&mut h);
+            h
+        };
+        let arrive = |h: &mut H| {
+            set(Status::Ready);
+            app(h).applied_i18n = u64::MAX;
+            steps(h);
+        };
+        let field = Id::NULL.with(("form-field", "fork_length"));
+        let text = |h: &mut H| app(h).panel().map(|p| p.draft.clone()).unwrap();
+
+        // The field's undo still takes the typing back.
+        let mut h = open();
+        let before = text(&mut h);
+        key(&h, egui::Key::A, egui::Modifiers::COMMAND);
+        h.event(egui::Event::Text("9999".into()));
+        steps(&mut h);
+        arrive(&mut h);
+        key(&h, egui::Key::Z, egui::Modifiers::COMMAND);
+        steps(&mut h);
+        assert_eq!(text(&mut h), before, "undo");
+
+        // A panel scrolled away from the tapped field stays there.
+        let mut h = open();
+        let at = |h: &mut H| h.ctx.read_response(field).map(|r| r.rect.top()).expect("field");
+        let start = at(&mut h);
+        h.event(egui::Event::PointerMoved(h.ctx.read_response(field).unwrap().rect.center()));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -80.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Default::default(),
+        });
+        steps(&mut h);
+        let scrolled = at(&mut h);
+        assert_ne!(scrolled, start, "the panel did not scroll");
+        arrive(&mut h);
+        assert_eq!(at(&mut h), scrolled, "scroll");
+
+        // An open list stays open.
+        let mut h = open();
+        h.get_by_role(egui::accesskit::Role::ComboBox).click();
+        steps(&mut h);
+        assert!(egui::Popup::is_any_open(&h.ctx), "the list did not open");
+        arrive(&mut h);
+        assert!(egui::Popup::is_any_open(&h.ctx), "list");
         set(Status::Ready);
     }
 }

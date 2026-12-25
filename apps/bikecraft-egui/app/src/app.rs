@@ -593,7 +593,7 @@ pub struct BikeCraftApp {
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
     /// The fetched-table revision already drawn.
-    applied_i18n: u64,
+    pub(crate) applied_i18n: u64,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
     pub frames: u64,
     /// Frames left in which the text of the S that focused the command search is
@@ -825,15 +825,12 @@ impl BikeCraftApp {
             self.applied_i18n = revision;
             i18n::ensure_loaded(self.settings.lang, ctx);
             self.relabel();
+            // It was in the other language.
+            self.set_panel_error(None);
         } else if self.applied_i18n != revision {
-            // A fetched table arrived: draw again. The panel's error stays, unless it only asked to wait (maybe in a fallback language).
+            // A fetched table arrived: draw again.
             self.applied_i18n = revision;
-            let error = self.panel_mut().and_then(|p| p.error.take());
             self.relabel();
-            let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
-            if !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
-                self.set_panel_error(error);
-            }
         }
     }
 
@@ -848,8 +845,8 @@ impl BikeCraftApp {
         for i in 0..self.docs.len() {
             self.redraw_doc(i);
         }
-        // Texts that arrive late (a fetched language, My parts) keep what is typed.
-        self.refresh_draft();
+        // Texts that arrive late (a fetched language, My parts) change nothing the user did.
+        self.refresh_late();
     }
 
     /// Starter projects (id, name, description) in the interface language: Studio's
@@ -1333,6 +1330,36 @@ impl BikeCraftApp {
                 })
                 .unwrap_or_default(),
             None => Default::default(),
+        }
+    }
+
+    /// [`Self::refresh_draft`] for what arrived on its own (the second module, a fetched
+    /// table): typed text, the caret, the text's undo and a refusal stay as they were.
+    pub(crate) fn refresh_late(&mut self) {
+        let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
+        let asks_to_wait = |e: &String| waits.iter().any(|key| Lang::ALL.iter().any(|lang| e == lang.t(key)));
+        let states: Vec<_> = (self.panel_fields(self.form()).1.into_iter())
+            .filter_map(|(id, _)| egui::TextEdit::load_state(&self.ctx, id).map(|state| (id, state.undoer(), state)))
+            .collect();
+        let Some(p) = self.panel_mut() else { return self.refresh_draft() };
+        let error = p.error.take().filter(|e| !asks_to_wait(e));
+        // The label's and the main dimensions' panels have no keys: their fields stand still.
+        let plain = p.draft_keys.is_empty().then(|| (p.draft_base.clone(), p.draft.clone()));
+        self.refresh_draft();
+        for (id, undoer, mut state) in states {
+            // The copies share one history, which the rebuild has just cleared.
+            state.set_undoer(undoer);
+            egui::TextEdit::store_state(&self.ctx, id, state);
+        }
+        if let Some(p) = self.panel_mut() {
+            if let Some((base, typed)) = plain {
+                for ((draft, base), typed) in p.draft.iter_mut().zip(base).zip(typed) {
+                    if base.trim() != typed.trim() {
+                        *draft = typed;
+                    }
+                }
+            }
+            p.error = error;
         }
     }
 
