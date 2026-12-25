@@ -258,7 +258,9 @@ pub(crate) fn focus_on_open(app: &BikeCraftApp, ui: &Ui, target: &egui::Response
     let opening = target.id.with("opened");
     if let Some(panel) = app.panel().filter(|p| ui.data(|d| d.get_temp::<u64>(opening)) != Some(p.opened)) {
         ui.data_mut(|d| d.insert_temp(opening, panel.opened));
-        if panel.focus.is_none() {
+        // A card that turns into a sheet leaves an open list's row alone.
+        let listed = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).map(|r| r.layer_id.id);
+        if panel.focus.is_none() && !listed.is_some_and(|id| egui::Popup::is_id_open(ui.ctx(), id)) {
             focus_after_pointer(ui, target);
         }
     }

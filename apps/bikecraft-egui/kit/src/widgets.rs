@@ -365,6 +365,10 @@ struct List {
     entered: bool,
     /// A pointer picked a row, and the focus goes back once egui is done with the release.
     leaving: bool,
+    /// The last frame it was open or closing in: an older one is of a control that went away.
+    seen: u64,
+    /// The row to give the focus back to after the list was measured again.
+    back: Option<Id>,
     filter: String,
 }
 
@@ -441,6 +445,7 @@ pub fn drop_down(
                 } else if into_rows || !list.entered {
                     let chosen =
                         ui.data_mut(|d| d.remove_temp::<Option<Id>>(Id::NULL.with("list-chosen"))).flatten().filter(|_| !into_rows);
+                    let chosen = list.back.take().or(chosen);
                     let row = ui.ctx().viewport(|v| {
                         let mut rows = v.this_pass.widgets.get_layer(ui.layer_id());
                         let first = |w: &&egui::WidgetRect| w.enabled && w.id != edit && w.sense.is_focusable() && w.sense.senses_click();
@@ -458,15 +463,23 @@ pub fn drop_down(
             let shown = ui.min_rect().expand(2.0);
             let [x0, y0, x1, y1] = [shown.left(), shown.top(), shown.right(), shown.bottom()].map(f64::from);
             ui.ctx().accesskit_node_builder(popup, |n| n.set_bounds(egui::accesskit::Rect { x0, y0, x1, y1 }));
+            list.seen = frame;
             ui.data_mut(|d| d.insert_temp(popup, list));
         });
     let popup = out.response.id.with("popup");
     let open = egui::Popup::is_id_open(ui.ctx(), popup);
+    follow_control(ui, &out.response, popup, open);
     // In the frame the window changes (a phone turns), measure the list again: egui keeps its width.
     let changed = ui.ctx().cumulative_frame_nr() + 3 == ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
     if let Some(mut state) = egui::AreaState::load(ui.ctx(), popup).filter(|_| open && changed) {
         state.size = None;
         ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
+        // The measuring pass draws the rows disabled, and a disabled row drops the focus.
+        let row = ui.memory(|m| m.focused()).filter(|&id| ui.ctx().read_response(id).is_some_and(|r| r.layer_id.id == popup));
+        if let (Some(row), Some(mut list)) = (row, ui.data(|d| d.get_temp::<List>(popup))) {
+            (list.back, list.entered) = (Some(row), false);
+            ui.data_mut(|d| d.insert_temp(popup, list));
+        }
     }
     // The list has closed: the focus goes back to its control, unless a click elsewhere took it.
     if !open {
@@ -477,11 +490,13 @@ pub fn drop_down(
                 (released || i.pointer.any_down(), released && i.pointer.interact_pos().is_some_and(|at| place.contains(at)))
             });
             list.leaving |= inside;
-            if busy && list.leaving {
+            let current = frame <= list.seen + 2;
+            list.seen = frame;
+            if current && busy && list.leaving {
                 ui.data_mut(|d| d.insert_temp(popup, list));
                 ui.ctx().request_repaint();
             } else {
-                if !busy {
+                if current && !busy {
                     out.response.request_focus();
                 }
                 ui.data_mut(|d| d.remove_temp::<List>(popup));
@@ -489,6 +504,27 @@ pub fn drop_down(
         }
     }
     out
+}
+
+/// A new layout can give a control another id, and egui then drops its list: put the focus on
+/// the control, found again as the same one in the order of drawing.
+fn follow_control(ui: &Ui, control: &Response, popup: Id, open: bool) {
+    let (key, frame, pass) = (Id::NULL.with("list-owner"), ui.ctx().cumulative_frame_nr(), ui.ctx().cumulative_pass_nr());
+    let nth = ui.data_mut(|d| {
+        let seen = d.get_temp_mut_or_default::<(u64, usize)>(key.with("drawn"));
+        *seen = if seen.0 == pass { (pass, seen.1 + 1) } else { (pass, 0) };
+        seen.1
+    });
+    let owner = ui.data(|d| d.get_temp::<(usize, Id)>(key));
+    if open {
+        ui.data_mut(|d| d.insert_temp(key, (nth, popup)));
+    } else if let Some((_, old)) = owner.filter(|&(n, old)| n == nth && !egui::Popup::is_any_open(ui.ctx())) {
+        ui.data_mut(|d| d.remove::<(usize, Id)>(key));
+        if old != popup && frame < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0) {
+            control.request_focus();
+            ui.ctx().request_repaint();
+        }
+    }
 }
 
 /// Say that a row of a [`drop_down`] is an option, and which one is chosen. Picking it with

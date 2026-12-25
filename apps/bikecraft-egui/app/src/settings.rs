@@ -682,7 +682,7 @@ fn show_page(body_ui: &mut Ui, s: &mut Settings, page: Page, info: &Info, out: &
                 let width = 160.0_f32.min(ui.available_width());
                 let selected = Lang::ALL.iter().position(|&l| l == s.lang);
                 let (response, choice) = settings_combo(ui, "set-lang", s.lang.native_name(), width, &labels, selected, &mut focus);
-                focus.finish(ui, Some(response.id), ui.clip_rect(), false, false);
+                focus.finish(ui, Some(response.id), ui.clip_rect(), false, true);
                 if let Some(choice) = choice {
                     s.lang = Lang::ALL[choice];
                 }

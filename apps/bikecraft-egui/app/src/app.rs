@@ -3788,7 +3788,8 @@ impl DialogFocus {
         if self.stack.last().map(|s| s.0) != modal {
             if let Some(layer) = modal.filter(|layer| !self.stack.iter().any(|s| s.0 == *layer)) {
                 self.stack.push((layer, self.opener.take()));
-                if focus.and_then(|id| ctx.read_response(id)).is_none_or(|r| r.layer_id != layer) {
+                // The row of an open list stays: the dialog is the panel it was opened from.
+                if focus.and_then(|id| ctx.read_response(id)).is_none_or(|r| r.layer_id != layer && !egui::Popup::is_id_open(ctx, r.layer_id.id)) {
                     ctx.memory_mut(|m| {
                         if let Some(id) = focus {
                             m.surrender_focus(id);

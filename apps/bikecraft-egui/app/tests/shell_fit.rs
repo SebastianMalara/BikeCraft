@@ -1911,6 +1911,86 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
     out
 }
 
+/// A phone that loses height and width, one turned on its side and a computer made small: an open
+/// list keeps its row, whole, or closes and leaves the focus on its control.
+fn lists_keep_their_row(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let ctx = hs.ctx.clone();
+    let scale = app(hs).settings.ui_scale;
+    let from = ctx.content_rect().size() * scale;
+    // Settings is a dialog of its own, the panel may be one.
+    let place = |hs: &Harness<'static, State>| hs.ctx.memory(|m| m.top_modal_layer()).or_else(|| panel_place(hs).map(|p| p.0));
+    let drawn = |hs: &Harness<'static, State>| -> Vec<Shown> {
+        let shown = place(hs).map(|layer| widgets(&hs.ctx, layer)).unwrap_or_default();
+        shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable).collect()
+    };
+    // A new layout can give the controls other ids: find each one again by its place in the panel.
+    for n in 0..drawn(hs).len() {
+        for to in [vec2(320.0, 568.0), vec2(844.0, 390.0)] {
+            let Some(list) = drawn(hs).into_iter().nth(n) else { continue };
+            give_focus(hs, list.id);
+            press(hs, Key::Enter, Modifiers::NONE);
+            settle(hs);
+            let popup = LayerId::new(egui::Order::Foreground, list.id.with("popup"));
+            if !egui::Popup::is_id_open(&ctx, popup.id) {
+                out.push(format!("list {n} does not open"));
+                break;
+            }
+            press(hs, Key::End, Modifiers::NONE);
+            settle(hs);
+            let row = ctx.memory(|m| m.focused());
+            turn(hs, to, scale);
+            let mut bad = |what: String| out.push(format!("list {n} to {}x{}: {what}", to.x, to.y));
+            let focused = ctx.memory(|m| m.focused());
+            if egui::Popup::is_id_open(&ctx, popup.id) {
+                if focused != row {
+                    bad(format!("is open and the focus left its row for {focused:?}"));
+                } else if let Err(e) = row_is_whole(hs, "after the resize") {
+                    bad(e);
+                } else if focused.and_then(|id| ctx.read_response(id)).is_none_or(|r| ctx.layer_id_at(r.rect.center()) != Some(popup)) {
+                    bad("the row is under another layer".into());
+                }
+            } else {
+                let now = place(hs).map(|layer| widgets(&ctx, layer)).unwrap_or_default();
+                let there = now.iter().any(|w| w.id == list.id);
+                if focused.is_none() || there && focused != Some(list.id) {
+                    let names: Vec<_> = now.iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| (w.id == list.id, w.visible.height())).collect();
+                    bad(format!("closed with the focus on {focused:?}; lists {names:?}, panel {}", app(hs).panel().is_some()));
+                }
+            }
+            press(hs, Key::Tab, Modifiers::NONE);
+            settle(hs);
+            if ctx.memory(|m| m.focused()).is_none() {
+                bad("Tab reaches nothing".into());
+            }
+            egui::Popup::close_all(&ctx);
+            // Back without asking for an idle app: two panels keep repainting on the way back.
+            hs.set_size(from / scale);
+            hs.run_steps(8);
+        }
+    }
+    out
+}
+
+const RESIZED: [(Vec2, f32); 3] = [(vec2(390.0, 844.0), 1.5), (vec2(390.0, 844.0), 1.0), (vec2(1440.0, 900.0), 1.0)];
+shards!(an_open_list_keeps_its_row_after_a_resize, RESIZED, lists_keep_their_row);
+
+#[test]
+fn a_settings_list_keeps_its_row_after_a_resize() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::De);
+    let mut failed = Vec::new();
+    for (size, scale) in RESIZED {
+        window(&mut hs, size, scale);
+        app(&mut hs).settings_open = true;
+        settle(&mut hs);
+        failed.extend(lists_keep_their_row(&mut hs, "settings").into_iter().map(|e| format!("{}x{} {scale}: {e}", size.x, size.y)));
+        app(&mut hs).settings_open = false;
+        settle(&mut hs);
+    }
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
 /// A phone upright and on its side, the smallest one, and a computer.
 const LIST_SIZES: [(Vec2, f32); 7] = [
     (vec2(667.0, 375.0), 1.0),
