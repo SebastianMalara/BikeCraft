@@ -420,8 +420,14 @@ pub fn drop_down(
                 }
                 // It takes the width that the names give the list.
                 let width = if measuring { 0.0 } else { f32::INFINITY };
-                let field = egui::TextEdit::singleline(&mut list.filter).id(edit).hint_text(hint).desired_width(width);
-                into_rows = ui.add(field).accessible_name(hint).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                // Tab stays with the box, which hands it to the rows as Enter does; Shift+Tab has nowhere to go.
+                let on = ui.memory(|m| m.has_focus(edit))
+                    && ui.input_mut(|i| {
+                        i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
+                        i.consume_key(egui::Modifiers::NONE, Key::Tab)
+                    });
+                let field = egui::TextEdit::singleline(&mut list.filter).id(edit).hint_text(hint).desired_width(width).lock_focus(true);
+                into_rows = ui.add(field).accessible_name(hint).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) || on;
                 ui.add_space(2.0);
             }
             let area = egui::ScrollArea::vertical().max_height(height - if filter.is_some() { 32.0 } else { 0.0 });

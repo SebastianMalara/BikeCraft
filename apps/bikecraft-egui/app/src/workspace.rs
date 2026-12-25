@@ -119,7 +119,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
 
     // The canvas fills the whole work area, between the ribbon and the status bar
     // (§3.7 rule 0). The bottom tables, when open, lie over it like the panels.
-    let full_work_h = area.height() - ribbon_rect.height() - history_bar::HEIGHT;
+    // The toolbar's height counts even when a panel takes it: that room is the panel's, not the tables'.
+    let full_work_h = area.height() - ribbon::height() - history_bar::HEIGHT;
     let open_h = if app.settings.bottom_open { (full_work_h * history_bar::MAX_OPEN_SHARE - history_bar::HEIGHT).max(0.0) } else { 0.0 };
     let bar = Rect::from_min_max(pos2(area.left(), area.bottom() - history_bar::HEIGHT - open_h), area.max);
     let work = Rect::from_min_max(pos2(area.left(), ribbon_rect.bottom()), pos2(area.right(), area.bottom() - history_bar::HEIGHT));

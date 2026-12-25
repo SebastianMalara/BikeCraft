@@ -1422,13 +1422,30 @@ fn give_focus(hs: &mut Harness<'static, State>, id: Id) {
     settle(hs);
 }
 
+/// A panel that takes the toolbar's height leaves the open bottom tables no more room than before.
+#[test]
+fn a_panel_over_the_toolbar_shows_no_sliver_of_the_bottom_tables() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::En);
+    // Only the tables spell out the wheelbase; the bar has a shorter word.
+    let tables = |hs: &Harness<'static, State>| widgets(&hs.ctx, LayerId::background()).iter().any(|w| w.label == Lang::En.t("wheelbase"));
+    app(&mut hs).settings.bottom_open = true;
+    window(&mut hs, vec2(667.0, 700.0), 1.3);
+    assert!(tables(&hs), "a tall window has room for the tables");
+    window(&mut hs, vec2(667.0, 340.0), 1.3);
+    assert!(!tables(&hs), "a low window has none");
+    app(&mut hs).open_command("primary");
+    settle(&mut hs);
+    assert!(!tables(&hs), "the panel must not uncover the tables");
+}
+
 /// A drawing the user has scrolled stays there while the letter of the field in use is in view.
 #[test]
 fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
     let mut hs = harness();
     full_project(&mut hs, Lang::It);
     window(&mut hs, vec2(667.0, 340.0), 1.3);
-    let (mut scrolled, mut kept) = (0, Vec::new());
+    let (mut scrolled, mut kept, mut below, mut low, mut moved_for_nothing) = (0, Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for cmd in every_panel() {
         app(&mut hs).open_command(cmd);
         settle(&mut hs);
@@ -1456,9 +1473,26 @@ fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
                 scrolled += 1;
                 let field = widgets(&hs.ctx, layer).into_iter().find(|w| w.role == Some(Role::TextInput) && w.rect.left() > before.right());
                 if let Some(field) = field {
+                    // The drawing may move for a letter of this row that is cut, or when little of it shows.
+                    let shown = widgets(&hs.ctx, layer);
                     give_focus(&mut hs, field.id);
+                    let y = hs.ctx.read_response(field.id).map_or(f32::NAN, |r| r.rect.center().y);
+                    let marks = texts(&hs, place).into_iter().filter(|(_, at, _)| at.left() > before.right() && (at.center().y - y).abs() < 14.0);
+                    let marks: Vec<String> = marks.map(|(t, _, _)| format!("{t} \u{2014} ")).collect();
+                    let cut = shown.iter().any(|w| {
+                        w.role == Some(Role::Button)
+                            && marks.iter().any(|m| w.label.starts_with(m))
+                            && w.visible.height() + 0.5 < w.rect.height()
+                    });
+                    let little = shown.iter().any(|w| w.role == Some(Role::Image) && w.rect == moved && w.visible.height() < 72.0);
                     if top(&hs).is_some_and(|now| (now.top() - moved.top()).abs() < 1.0) {
                         kept.push(cmd);
+                    } else if cut {
+                        below.push(cmd);
+                    } else if little {
+                        low.push(cmd);
+                    } else {
+                        moved_for_nothing.push(cmd);
                     }
                 }
             }
@@ -1470,6 +1504,12 @@ fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
     for cmd in ["stem", "saddle", "seatpost", "derailleurs", "tolerances", "inspection"] {
         assert!(kept.contains(&cmd), "{cmd} moved its drawing: {kept:?} of {scrolled} stayed");
     }
+    assert!(moved_for_nothing.is_empty(), "moved with the letter and the drawing in view: {moved_for_nothing:?}");
+    // These cannot stay: the first field's letter is under the view, or under 72 pt of the drawing show.
+    for cmd in ["rear", "profile", "sleeves", "posture"] {
+        assert!(below.contains(&cmd), "{cmd}: below {below:?}, low {low:?}");
+    }
+    assert!(low.contains(&"mass"), "mass: below {below:?}, low {low:?}");
 }
 
 /// The other way: scrolled out of view, the letter of the field in use comes back with its drawing.
@@ -1522,7 +1562,9 @@ fn a_hidden_letter_scrolls_into_view_with_its_field() {
         }
     }
     println!("{tried:?}");
-    assert!(tried.len() >= 3, "too few panels hide their first letter: {tried:?}");
+    let hide = ["stem 1.3", "handlebar 1.3", "saddle 1.3", "seatpost 1.3", "chainrings 1.3", "tolerances 1.3", "fork_travel 1.3"];
+    let hide: Vec<&str> = hide.into_iter().chain(["seatpost 1.5", "chainrings 1.5", "fork_travel 1.5"]).collect();
+    assert_eq!(tried, hide, "panels whose first letter the drawing can hide");
     assert!(failed.is_empty(), "{} of {tried:?}:\n{}", failed.len(), failed.join("\n"));
 }
 
@@ -1778,6 +1820,11 @@ shards!(the_field_in_use_stays_above_the_keyboard, [(vec2(390.0, 844.0), 1.0), (
 /// Every drop-down list: inside the window and with whole names, from the chosen option to the
 /// last one; Enter and Space accept, the chosen option too; Escape and accepting close the list
 /// only and give the focus back to its control.
+fn selected(ctx: &egui::Context, popup: LayerId) -> Vec<Id> {
+    let rows = widgets(ctx, popup).into_iter().filter(|r| r.focusable && r.role != Some(Role::TextInput));
+    rows.filter(|r| ctx.viewport(|v| v.prev_pass.widgets.info(r.id).is_some_and(|i| i.selected == Some(true)))).map(|r| r.id).collect()
+}
+
 fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
     let mut out = Vec::new();
     let Some((layer, _)) = panel_place(hs) else { return vec!["no panel in view".into()] };
@@ -1806,11 +1853,7 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
             }
             // The chosen option is under the focus, or the first one that can be chosen.
             let options: Vec<&Shown> = rows.iter().filter(row).filter(|r| r.focusable).collect();
-            let chosen: Vec<Id> = options
-                .iter()
-                .filter(|r| ctx.viewport(|v| v.prev_pass.widgets.info(r.id).is_some_and(|i| i.selected == Some(true))))
-                .map(|r| r.id)
-                .collect();
+            let chosen = selected(&ctx, popup);
             // As wide as its longest text asks for, or as its control.
             let font = egui::TextStyle::Button.resolve(&ctx.global_style());
             let name = |r: &Shown| ctx.fonts_mut(|f| f.layout_no_wrap(r.label.clone(), font.clone(), egui::Color32::BLACK).size().x);
@@ -1863,6 +1906,27 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
             if escaped.iter().any(|(id, at)| named.contains(id) && now.iter().any(|w| w.0 == *id && (w.1.min - at.min).length() > 0.6)) {
                 bad("Tab leaves the panel other than Escape does".into());
             }
+            // Tab and Shift+Tab close the list, stay on its control and pick nothing.
+            for back in [Modifiers::NONE, Modifiers::SHIFT] {
+                give_focus(hs, list.id);
+                press(hs, accept, Modifiers::NONE);
+                settle(hs);
+                press(hs, Key::ArrowDown, Modifiers::NONE);
+                press(hs, Key::Tab, back);
+                settle(hs);
+                if egui::Popup::is_id_open(&ctx, popup.id) || ctx.memory(|m| m.focused()) != Some(list.id) {
+                    bad(format!("Tab, shift {}, leaves the focus on {:?}", back.shift, ctx.memory(|m| m.focused())));
+                }
+                give_focus(hs, list.id);
+                press(hs, accept, Modifiers::NONE);
+                settle(hs);
+                let now = selected(&ctx, popup);
+                if now != chosen {
+                    bad(format!("Tab, shift {}, changes the choice", back.shift));
+                }
+                press(hs, Key::Escape, Modifiers::NONE);
+                settle(hs);
+            }
             give_focus(hs, list.id);
             press(hs, accept, Modifiers::NONE);
             settle(hs);
@@ -1909,6 +1973,47 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Tab in a long list's filter box goes to the first row the filter leaves, as Enter does.
+#[test]
+fn tab_from_the_filter_box_goes_to_the_first_row_it_leaves() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    window(&mut hs, vec2(1440.0, 900.0), 1.0);
+    let mut tried = 0;
+    for cmd in every_panel() {
+        app(&mut hs).open_command(cmd);
+        settle(&mut hs);
+        let ctx = hs.ctx.clone();
+        let shown = panel_place(&hs).map(|(layer, _)| widgets(&ctx, layer)).unwrap_or_default();
+        for list in shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable && w.visible.height() > 20.0) {
+            give_focus(&mut hs, list.id);
+            press(&hs, Key::Enter, Modifiers::NONE);
+            settle(&mut hs);
+            let popup = LayerId::new(egui::Order::Foreground, list.id.with("popup"));
+            let rows = |ctx: &egui::Context| widgets(ctx, popup);
+            if let Some(filter) = rows(&ctx).into_iter().find(|r| r.role == Some(Role::TextInput)) {
+                tried += 1;
+                hs.event(Event::Text("a".into()));
+                settle(&mut hs);
+                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: typing goes to the filter");
+                let first = rows(&ctx).into_iter().find(|r| r.focusable && r.role.is_some_and(|x| x != Role::TextInput && x != Role::ScrollBar));
+                press(&hs, Key::Tab, Modifiers::SHIFT);
+                settle(&mut hs);
+                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab leaves the filter");
+                press(&hs, Key::Tab, Modifiers::NONE);
+                settle(&mut hs);
+                assert!(egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Tab in the filter closes the list");
+                assert_eq!(ctx.memory(|m| m.focused()), first.map(|r| r.id), "{cmd}: Tab does not reach the first row");
+            }
+            egui::Popup::close_all(&ctx);
+            settle(&mut hs);
+        }
+        app(&mut hs).close_panel();
+        settle(&mut hs);
+    }
+    assert!(tried > 0, "no list has a filter box");
 }
 
 /// A phone that loses height and width, one turned on its side and a computer made small: an open
