@@ -289,7 +289,9 @@ fn bom_form(c: &Ctx) -> Form {
         let state = crate::forms::member_mass_door::status(c.lang);
         if state != crate::forms::componenti::deferred::Status::Ready {
             let msg = crate::forms::member_mass_door::waiting_text(c.lang, state);
-            form.notes.push(msg);
+            if c.app.panel().and_then(|p| p.error.as_deref()) != Some(msg.as_str()) {
+                form.notes.push(msg);
+            }
             if state == crate::forms::componenti::deferred::Status::Failed {
                 form.push(button(c, "parts.retry", "parts.retry", true));
             }

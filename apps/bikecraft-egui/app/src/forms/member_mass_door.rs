@@ -66,7 +66,20 @@ fn cached(app: &BikeCraftApp) -> Result<Rc<Value>, String> {
 
 fn waiting(c: &Ctx, form: &mut Form) {
     let state = status(c.lang);
-    deferred::waiting_form(form, state, waiting_text(c.lang, Status::Loading), waiting_text(c.lang, Status::Failed), c.t("parts.retry"));
+    waiting_state(c.lang, state, form, c.t("parts.retry"));
+}
+
+fn waiting_state(lang: Lang, state: Status, form: &mut Form, retry: String) {
+    let msg = waiting_text(lang, state);
+    if state == Status::Failed {
+        if form.fields.iter().any(|f| f.key == "parts.retry") {
+            form.notes.push(msg);
+        } else {
+            deferred::waiting_form(form, state, waiting_text(lang, Status::Loading), msg, retry);
+        }
+    } else if form.deferred.is_none() {
+        form.deferred = Some((false, msg));
+    }
 }
 
 /// Populate the workshop cut-list detail mass row and conflict warning once ready.
@@ -75,24 +88,27 @@ pub(crate) fn workshop_mass(ctx: &Ctx, role: &str, form: &mut Form) {
     match report(ctx.app) {
         Some(Ok(rep)) => lazy_member_mass::fill_workshop_mass(ctx, role, &rep, form),
         Some(Err(err)) => form.notes.push(err),
-        None => waiting(ctx, form),
+        None => {
+            let state = status(ctx.lang);
+            if state == Status::Loading && form.deferred.is_none() {
+                form.notes.push(waiting_text(ctx.lang, state));
+            }
+            waiting(ctx, form);
+        }
     }
 }
 
 /// Populate the section inspector mass row and conflict warning once ready.
 #[inline(never)]
-pub(crate) fn inspector_mass(
-    c: &Ctx,
-    role: &str,
-    missing: &str,
-    estimate: &mut String,
-    conflict_note: &mut Option<String>,
-    form: &mut Form,
-) {
+pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflict_note: &mut Option<String>, form: &mut Form) {
     match report(c.app) {
-        Some(Ok(rep)) => lazy_member_mass::fill_inspector_mass(c, role, missing, &rep, estimate, conflict_note),
+        Some(Ok(rep)) => lazy_member_mass::fill_inspector_mass(c, role, &rep, estimate, conflict_note),
         Some(Err(err)) => *estimate = err,
-        None => waiting(c, form),
+        None => {
+            let state = status(c.lang);
+            *estimate = waiting_text(c.lang, state);
+            waiting(c, form);
+        }
     }
 }
 
@@ -106,6 +122,19 @@ pub(crate) fn find_row<'a>(lang: Lang, report: &'a Value, document: &Value, id: 
 #[inline(never)]
 pub(crate) fn conflict_summary(lang: Lang, conflict: &Value) -> Option<String> {
     gate(status(lang), || lazy_member_mass::conflict_summary(lang, conflict)).flatten()
+}
+
+/// Localize a joining diagnostic for display in the joint sheet and its PDF.
+#[inline(never)]
+pub(crate) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value) -> String {
+    gate(status(lang), || lazy_member_mass::joint_diagnostic(lang, joint, diag))
+        .unwrap_or_else(|| diag["message"].as_str().unwrap_or_default().to_owned())
+}
+
+/// Reason a joint's automatic filler was suppressed (screen and PDF).
+#[inline(never)]
+pub(crate) fn filler_reason(lang: Lang, joint: &Value) -> Option<String> {
+    gate(status(lang), || lazy_member_mass::filler_reason(lang, joint)).flatten()
 }
 
 #[cfg(test)]
@@ -156,6 +185,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn waiting_state_shows_error_once_on_503_and_clean_loading_without_prefix() {
+        let mut f_load = Form::default();
+        waiting_state(Lang::It, Status::Loading, &mut f_load, "Riprova".into());
+        assert_eq!(f_load.deferred, Some((false, waiting_text(Lang::It, Status::Loading))));
+        assert!(f_load.notes.is_empty(), "loading state must not duplicate note: {:?}", f_load.notes);
+
+        let mut f_fail = Form::default();
+        waiting_state(Lang::It, Status::Failed, &mut f_fail, "Riprova".into());
+        assert_eq!(f_fail.deferred, Some((true, waiting_text(Lang::It, Status::Failed))));
+        assert!(f_fail.field("parts.retry").is_some(), "503 must offer Retry");
+
+        // When the diagram already placed `parts.retry`, the tube weights error
+        // sentence is still shown in notes without duplicating the Retry button.
+        let mut f_shared = Form::default();
+        f_shared.push(super::super::Field::new("parts.retry", "Riprova", super::super::Kind::Button, ""));
+        waiting_state(Lang::It, Status::Failed, &mut f_shared, "Riprova".into());
+        assert_eq!(f_shared.fields.iter().filter(|f| f.key == "parts.retry").count(), 1);
+        assert!(f_shared.notes.contains(&waiting_text(Lang::It, Status::Failed)));
     }
 
     #[test]

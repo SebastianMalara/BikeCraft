@@ -265,3 +265,145 @@ fn localized_outputs_avoid_internal_tokens_and_english_and_csv_needs_uses_tokens
         );
     }
 }
+
+#[test]
+fn joint_diagnostics_and_suppressed_fillers_are_localized_across_all_six_languages() {
+    let mut a = app();
+    let mut doc = bridge_doc();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon", "chain_left": "steel"});
+    assert!(a.load(doc, None, "opened", true));
+
+    // Also test a dissimilar-metals TIG frame (aluminium head tube vs steel top/down tubes)
+    // and a filler_mismatch TIG frame (steel default with er4043 override).
+    let mut dis_doc = bridge_doc();
+    dis_doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
+    dis_doc["geometry"]["member_materials"] = json!({"head_tube": "aluminium"});
+
+    let mut mm_doc = bridge_doc();
+    mm_doc["geometry"]["joining"] = json!({
+        "default": {"method": "tig"},
+        "joints": {"top_head": {"filler_alloy": "er4043"}}
+    });
+
+    let mut lug_doc = bridge_doc();
+    lug_doc["geometry"]["top_tube"]["code"] = json!("MTO317T101");
+    lug_doc["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
+
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let mut dis_doc = bridge_doc();
+    dis_doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
+    dis_doc["geometry"]["member_materials"] = json!({"head_tube": "aluminium"});
+
+    let mut mm_doc = bridge_doc();
+    mm_doc["geometry"]["joining"] = json!({
+        "default": {"method": "tig"},
+        "joints": {"top_head": {"filler_alloy": "er4043"}}
+    });
+
+    let mut lug_doc = bridge_doc();
+    lug_doc["geometry"]["top_tube"]["code"] = json!("MTO317T101");
+    lug_doc["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
+
+    let core_rep = a.engine.query("frame.workshop", json!({"document": &a.doc().document, "setup": setup})).unwrap();
+    // Core contract stays untouched (original English code + message).
+    let core_diags: Vec<&str> = core_rep["joints"]["joints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|j| j["diagnostics"].as_array().into_iter().flatten())
+        .filter_map(|d| d["message"].as_str())
+        .collect();
+    assert!(core_diags.iter().any(|m| m.contains("top_head: tig cannot join carbon tubes")), "{core_diags:?}");
+
+    let cases =
+        [("carbon+unknown", a.doc().document.clone()), ("dissimilar", dis_doc), ("filler_mismatch", mm_doc), ("lugged_titanium", lug_doc)];
+
+    let raw_ids = [
+        "top_head:",
+        "down_head:",
+        "chain_left_bb:",
+        "chain_bridge_left:",
+        "bb_shell",
+        "chain_bridge",
+        "head_tube",
+        "lugged_brazed",
+        "fillet_brazed",
+    ];
+    let english_phrases =
+        ["cannot join", "cannot fuse", "does not match", "has no known material", "compatibility is not checked", "to each other"];
+
+    for lang in Lang::ALL {
+        for (case, doc) in &cases {
+            let mut app_lang = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+            assert!(app_lang.load(doc.clone(), None, "opened", true), "{lang:?} {case}");
+            app_lang.open_command("cut_list");
+            app_lang.form_select("view", "joints".into());
+            let form = app_lang.form().unwrap();
+            for text in &form.notes {
+                for id in raw_ids {
+                    assert!(!text.contains(id), "{lang:?} {case} leaked raw id {id:?}: {text:?}");
+                }
+                if lang != Lang::En {
+                    for en in english_phrases {
+                        assert!(!text.contains(en), "{lang:?} {case} leaked English {en:?}: {text:?}");
+                    }
+                }
+            }
+            // Suppressed fillers on carbon+unknown and dissimilar must show a reason, never bare "—".
+            if matches!(*case, "carbon+unknown" | "dissimilar") {
+                let Some(bikecraft_egui::forms::Kind::Table { rows, .. }) = form.field("joints.rows").map(|f| &f.kind) else {
+                    panic!("{lang:?} {case} missing joints.rows table");
+                };
+                for row in rows {
+                    let filler = &row[5];
+                    assert_ne!(filler, "—", "{lang:?} {case} joint {:?} has bare dash filler: {row:?}", row[0]);
+                }
+            }
+            // Also verify the joint sheet PDF table carries no raw IDs / English and no bare dash filler.
+            if *case == "carbon+unknown" && matches!(lang, Lang::It | Lang::De) {
+                let Some(bikecraft_egui::export_job::Export::Encode { job: Job::Table { table }, .. }) =
+                    officina::export(&mut app_lang, "pdf").unwrap()
+                else {
+                    panic!("expected joint sheet PDF");
+                };
+                for (_, text) in &table.notes {
+                    for id in raw_ids {
+                        assert!(!text.contains(id), "{lang:?} PDF leaked raw id {id:?}: {text:?}");
+                    }
+                    for en in english_phrases {
+                        assert!(!text.contains(en), "{lang:?} PDF leaked English {en:?}: {text:?}");
+                    }
+                }
+                for row in &table.rows {
+                    assert_ne!(row[5], "—", "{lang:?} PDF joint {:?} has bare dash filler: {row:?}", row[0]);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_rear_triangle_prefix_and_singular_mass_label() {
+    let cases = [
+        (Lang::It, "Massa", "Non disponibile · ", "dati del grezzo assenti"),
+        (Lang::En, "Mass", "Not available · ", "blank data missing"),
+        (Lang::De, "Masse", "Nicht verfügbar · ", "keine Rohdaten"),
+        (Lang::Es, "Masa", "No disponible · ", "faltan datos"),
+        (Lang::Fr, "Masse", "Indisponible · ", "données du brut absentes"),
+        (Lang::Pt, "Massa", "Indisponível · ", "dados em branco"),
+    ];
+    let road: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+    for (lang, expected_label, expected_prefix, forbidden_prefix) in cases {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+        let mut doc = road.clone();
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        assert!(a.load(doc, None, "opened", true));
+        a.open_tube("chainstay_left");
+        let f = a.form().unwrap();
+        let field = f.field("mass").unwrap();
+        assert_eq!(field.label, expected_label, "{lang:?}: expected singular tube mass label");
+        assert!(field.value.starts_with(expected_prefix), "{lang:?}: expected prefix {expected_prefix:?}, got {:?}", field.value);
+        assert!(!field.value.contains(forbidden_prefix), "{lang:?}: forbidden raw-blank prefix {forbidden_prefix:?} in {:?}", field.value);
+    }
+}

@@ -73,21 +73,14 @@ pub(super) fn fill_workshop_mass(ctx: &Ctx, role: &str, rep: &Value, form: &mut 
         }
         None => reason_label(lang, mrow["unavailable_reason"].as_str().unwrap_or_default()).to_owned(),
     };
-    form.info("member.mass", &ctx.t("strip.loads"), val);
+    form.info("member.mass", lang.t("diagram.mass.label"), val);
     if let Some(note) = conflict_summary(lang, &mrow["conflict"]) {
         form.notes.push(format!("⚠ {note}"));
     }
 }
 
 #[inline(never)]
-pub(super) fn fill_inspector_mass(
-    c: &Ctx,
-    role: &str,
-    missing: &str,
-    rep: &Value,
-    estimate: &mut String,
-    conflict_note: &mut Option<String>,
-) {
+pub(super) fn fill_inspector_mass(c: &Ctx, role: &str, rep: &Value, estimate: &mut String, conflict_note: &mut Option<String>) {
     let Some(row) = find_row(rep, &c.app.doc().document, role) else {
         return;
     };
@@ -97,7 +90,86 @@ pub(super) fn fill_inspector_mass(
             estimate.push_str(&format!(" · {}", material_label(c.lang, m)));
         }
     } else if let Some(reason) = row["unavailable_reason"].as_str() {
-        *estimate = format!("{missing} · {}", reason_label(c.lang, reason));
+        *estimate = format!("{} · {}", c.lang.t("diagram.mass.unavailable"), reason_label(c.lang, reason));
     }
     *conflict_note = conflict_summary(c.lang, &row["conflict"]);
+}
+
+/// Localize any joining diagnostic shown in the joint sheet and its PDF,
+/// keeping the core's `code` and `message` untouched for contract parity.
+#[inline(never)]
+pub(super) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value) -> String {
+    let joint_id = joint["id"].as_str().unwrap_or_default();
+    let jname = crate::forms::officina::joint_name(lang, joint_id);
+    let msg = diag["message"].as_str().unwrap_or_default();
+    let mats: Vec<&str> = joint["materials"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    match diag["code"].as_str() {
+        Some("incompatible_material") => {
+            let method_id = joint["method"].as_str().unwrap_or_default();
+            let method_name = lang.find(&format!("joints.method.{method_id}")).unwrap_or(method_id);
+            let bad = mats
+                .iter()
+                .copied()
+                .find(|m| msg.contains(&format!("{m} tubes")))
+                .or_else(|| {
+                    mats.iter().copied().find(|m| match method_id {
+                        "fillet_brazed" | "lugged_brazed" => *m != "steel",
+                        "tig" | "sleeved" => *m == "carbon",
+                        _ => false,
+                    })
+                })
+                .or_else(|| mats.first().copied())
+                .unwrap_or_default();
+            let mat_name = material_label(lang, bad);
+            lang.f("diagram.mass.diag.incompatible_material", &[("joint", &jname), ("method", method_name), ("material", &mat_name)])
+        }
+        Some("dissimilar_metals") => {
+            let joined: Vec<String> = mats.iter().copied().filter(|m| *m != "carbon").map(|m| material_label(lang, m)).collect();
+            lang.f("diagram.mass.diag.dissimilar_metals", &[("joint", &jname), ("materials", &joined.join(", "))])
+        }
+        Some("filler_mismatch") => {
+            let filler = joint["parameters"]["filler_alloy"]["value"].as_str().unwrap_or("—");
+            let base = mats.first().copied().unwrap_or_default();
+            let mat_name = material_label(lang, base);
+            lang.f("diagram.mass.diag.filler_mismatch", &[("joint", &jname), ("filler", filler), ("material", &mat_name)])
+        }
+        Some("unknown_material") => {
+            let member = joint["members"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .find(|m| msg.contains(&format!("the {m} has no known material")))
+                .or_else(|| joint["members"].as_array().and_then(|a| a.first()).and_then(Value::as_str))
+                .unwrap_or_default();
+            let mname = crate::forms::officina::member_label(lang, member);
+            lang.f("diagram.mass.diag.unknown_material", &[("joint", &jname), ("member", &mname)])
+        }
+        _ => msg.to_owned(),
+    }
+}
+
+/// Explain why a joint's automatic filler was suppressed in the joint sheet
+/// (screen and PDF) instead of printing a bare dash.
+#[inline(never)]
+pub(super) fn filler_reason(lang: Lang, joint: &Value) -> Option<String> {
+    if !joint["parameters"]["filler_alloy"]["value"].is_null() {
+        return None;
+    }
+    if !matches!(joint["method"].as_str(), Some("tig" | "fillet_brazed" | "lugged_brazed")) {
+        return None;
+    }
+    let has_code = |code: &str| joint["diagnostics"].as_array().is_some_and(|ds| ds.iter().any(|d| d["code"] == code));
+    let key = if has_code("incompatible_material") {
+        "diagram.mass.filler.incompatible"
+    } else if has_code("dissimilar_metals") {
+        "diagram.mass.filler.dissimilar"
+    } else if has_code("unknown_material") {
+        "diagram.mass.filler.unknown"
+    } else if joint["materials"].as_array().is_some_and(|ms| ms.iter().any(|m| m == "carbon")) {
+        "diagram.mass.filler.carbon"
+    } else {
+        "diagram.mass.filler.choose"
+    };
+    Some(lang.t(key).to_owned())
 }

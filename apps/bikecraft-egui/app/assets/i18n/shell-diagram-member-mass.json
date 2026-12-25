@@ -142,5 +142,93 @@
     "es": "Columna de dirección",
     "fr": "Colonne de direction",
     "pt": "Coluna de direção"
+  },
+  "diagram.mass.label": {
+    "it": "Massa",
+    "en": "Mass",
+    "de": "Masse",
+    "es": "Masa",
+    "fr": "Masse",
+    "pt": "Massa"
+  },
+  "diagram.mass.unavailable": {
+    "it": "Non disponibile",
+    "en": "Not available",
+    "de": "Nicht verfügbar",
+    "es": "No disponible",
+    "fr": "Indisponible",
+    "pt": "Indisponível"
+  },
+  "diagram.mass.diag.incompatible_material": {
+    "it": "{joint}: non puoi unire {material} con {method}",
+    "en": "{joint}: {method} cannot join {material}",
+    "de": "{joint}: {material} lässt sich nicht mit {method} fügen",
+    "es": "{joint}: no puedes unir {material} con {method}",
+    "fr": "{joint} : impossible d’assembler {material} par {method}",
+    "pt": "{joint}: não dá para unir {material} com {method}"
+  },
+  "diagram.mass.diag.dissimilar_metals": {
+    "it": "{joint}: al TIG non puoi saldare insieme {materials}",
+    "en": "{joint}: TIG cannot join {materials} together",
+    "de": "{joint}: Mit WIG kannst du {materials} nicht miteinander verschweißen",
+    "es": "{joint}: con TIG no puedes soldar juntos {materials}",
+    "fr": "{joint} : au TIG, tu ne peux pas souder ensemble {materials}",
+    "pt": "{joint}: em TIG não dá para soldar juntos {materials}"
+  },
+  "diagram.mass.diag.filler_mismatch": {
+    "it": "{joint}: il materiale d’apporto {filler} non va bene per {material}",
+    "en": "{joint}: filler {filler} does not match {material}",
+    "de": "{joint}: der Zusatzwerkstoff {filler} passt nicht zu {material}",
+    "es": "{joint}: el aporte {filler} no vale para {material}",
+    "fr": "{joint} : le métal d’apport {filler} ne convient pas pour {material}",
+    "pt": "{joint}: o metal de adição {filler} não serve para {material}"
+  },
+  "diagram.mass.diag.unknown_material": {
+    "it": "{joint}: non hai indicato il materiale di {member}, compatibilità non verificata",
+    "en": "{joint}: {member} has no known material, compatibility not checked",
+    "de": "{joint}: für {member} ist kein Werkstoff bekannt, Verträglichkeit nicht geprüft",
+    "es": "{joint}: no hay material conocido para {member}, compatibilidad sin comprobar",
+    "fr": "{joint} : matériau inconnu pour {member}, compatibilité non vérifiée",
+    "pt": "{joint}: material desconhecido para {member}, compatibilidade não verificada"
+  },
+  "diagram.mass.filler.incompatible": {
+    "it": "Non adatto: materiale incompatibile",
+    "en": "Not suitable: incompatible material",
+    "de": "Ungeeignet: Werkstoff nicht geeignet",
+    "es": "No apto: material incompatible",
+    "fr": "Incompatible : matériau non adapté",
+    "pt": "Incompatível: material não adequado"
+  },
+  "diagram.mass.filler.dissimilar": {
+    "it": "Da scegliere: metalli diversi",
+    "en": "Choose: dissimilar metals",
+    "de": "Wählen: verschiedene Metalle",
+    "es": "Elegir: metales distintos",
+    "fr": "À choisir : métaux différents",
+    "pt": "Escolher: metais diferentes"
+  },
+  "diagram.mass.filler.unknown": {
+    "it": "Da scegliere: materiale sconosciuto",
+    "en": "Choose: unknown material",
+    "de": "Wählen: Werkstoff unbekannt",
+    "es": "Elegir: material desconocido",
+    "fr": "À choisir : matériau inconnu",
+    "pt": "Escolher: material desconhecido"
+  },
+  "diagram.mass.filler.carbon": {
+    "it": "Non adatto: carbonio",
+    "en": "Not suitable: carbon",
+    "de": "Ungeeignet: Carbon",
+    "es": "No apto: carbono",
+    "fr": "Incompatible : carbone",
+    "pt": "Incompatível: carbono"
+  },
+  "diagram.mass.filler.choose": {
+    "it": "Da scegliere",
+    "en": "To choose",
+    "de": "Noch zu wählen",
+    "es": "Por elegir",
+    "fr": "À choisir",
+    "pt": "Por escolher"
   }
 }

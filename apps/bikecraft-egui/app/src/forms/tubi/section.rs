@@ -235,9 +235,10 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     }
     let mut conflict_note = None;
     if in_mass_report && custom.is_null() {
-        crate::forms::member_mass_door::inspector_mass(c, mass_role, &missing(), &mut estimate, &mut conflict_note, &mut f);
+        crate::forms::member_mass_door::inspector_mass(c, mass_role, &mut estimate, &mut conflict_note, &mut f);
     }
-    f.info("mass", &c.t("strip.loads"), estimate);
+    let mass_label = c.lang.find("diagram.mass.label").unwrap_or_else(|| c.lang.t("strip.loads"));
+    f.info("mass", mass_label, estimate);
     if let Some(note) = conflict_note {
         f.notes.push(format!("⚠ {note}"));
     }

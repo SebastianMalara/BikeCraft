@@ -764,7 +764,13 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
             for keys in [["gap_mm", "adhesive_gap_mm"], ["fillet_radius_mm"; 2], ["socket_depth_mm", "overlap_mm"]] {
                 row.push(length(lang, keys.iter().map(|k| &p[*k]["value"]).find(|v| !v.is_null()).unwrap_or(&Value::Null)));
             }
-            row.push(p["filler_alloy"]["value"].as_str().unwrap_or("—").into());
+            row.push(
+                p["filler_alloy"]["value"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| crate::forms::member_mass_door::filler_reason(lang, j))
+                    .unwrap_or_else(|| "—".into()),
+            );
             row
         })
         .collect();
@@ -855,7 +861,7 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
     (columns, rows, notes)
 }
 
-fn joint_name(lang: Lang, id: &str) -> String {
+pub(super) fn joint_name(lang: Lang, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
         Some((tube, end)) => format!("{tube} · {}", lang.t(&format!("cables.guide.{end}"))),
         None => lang.t(&format!("miter.joint.{id}")).to_string(),
@@ -867,7 +873,7 @@ fn joint_name(lang: Lang, id: &str) -> String {
 fn joint_findings(lang: Lang, report: &Value) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
-        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
+        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, crate::forms::member_mass_door::joint_diagnostic(lang, j, d))));
         for conflict in array(&j["material_conflicts"]) {
             if let Some(note) = crate::forms::member_mass_door::conflict_summary(lang, conflict) {
                 let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
