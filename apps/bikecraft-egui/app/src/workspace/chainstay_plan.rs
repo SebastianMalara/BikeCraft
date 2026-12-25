@@ -513,8 +513,8 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner_y = rect.bottom() + 4.0;
     }
 
-    let mut placed = texts.placed;
-    let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, placed: &mut placed };
+    let mut placed = texts.placed.clone();
+    let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, texts: &texts.placed, placed: &mut placed };
     for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
         let index = usize::from(gap.ring);
         let Some((text, warn)) = clearance_rows.get(index) else { continue };
@@ -800,21 +800,23 @@ fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, sid
 
 /// Where a badge may sit on a narrow canvas: inside it, clear of the panels and the status
 /// strip, of the texts and of the badges already placed. Wide canvases keep the exact anchor
-/// (`active` is false).
+/// (`active` is false) unless a text is there.
 struct BadgeLayout<'a> {
     free: Rect,
     active: bool,
     obstacles: &'a [Rect],
+    texts: &'a [Rect],
     placed: &'a mut Vec<Rect>,
 }
 
 impl BadgeLayout<'_> {
-    /// The clear place nearest to `rect`, recorded; none when the canvas is full.
-    fn settle(&mut self, rect: Rect) -> Option<Rect> {
+    /// The clear place that also satisfies `fits` and is nearest to `rect`, recorded; none
+    /// when the canvas is full.
+    fn settle(&mut self, rect: Rect, fits: impl Fn(Rect) -> bool) -> Option<Rect> {
         let size = rect.size();
         let (min, max) = (self.free.min, (self.free.max - size).max(self.free.min));
         let at = |at: Pos2| Rect::from_min_size(at, size);
-        let clear = |p: &Pos2| !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(at(*p)));
+        let clear = |p: &Pos2| !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(at(*p))) && fits(at(*p));
         let want = rect.min.clamp(min, max);
         let steps = |from: f32, to: f32| (0..=((to - from) / 6.0) as usize).map(move |i| from + 6.0 * i as f32);
         let spot = Some(want).filter(clear).or_else(|| {
@@ -832,10 +834,20 @@ fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, col
     if !free.contains(at) {
         return;
     }
+    // The circle stays on the gap, and it and the line keep off every text, or all goes.
+    let texts = layout.texts;
+    if texts.iter().any(|t| t.expand(5.0).contains(at)) {
+        return;
+    }
+    let off_texts = |rect: Rect| {
+        let line = rect.center() - at;
+        let steps = (line.length() / 2.0).ceil().max(1.0) as usize;
+        !(0..=steps).map(|i| at + line * (i as f32 / steps as f32)).any(|p| texts.iter().any(|t| t.expand(1.0).contains(p)))
+    };
     let mut end = pos2((at.x + 18.0).min(free.right() - 12.0), (at.y - 18.0).max(free.top() + 12.0));
     let mut rect = Rect::from_center_size(end, vec2(24.0, 24.0));
-    if layout.active {
-        let Some(at) = layout.settle(rect) else { return };
+    if layout.active || !off_texts(rect) || texts.iter().any(|t| t.intersects(rect)) {
+        let Some(at) = layout.settle(rect, off_texts) else { return };
         rect = at;
         end = rect.center();
     }
@@ -861,7 +873,7 @@ fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color3
     let max = (free.max - size).max(free.min);
     let mut rect = Rect::from_min_size(pos2(x, at.y - size.y / 2.0).clamp(free.min, max), size);
     if layout.active {
-        let Some(at) = layout.settle(rect) else { return };
+        let Some(at) = layout.settle(rect, |_| true) else { return };
         rect = at;
     }
     painter.rect_filled(rect, 5.0, bg);
@@ -918,6 +930,8 @@ impl<'a> Texts<'a> {
         let taken: Vec<Rect> = self.covered.iter().map(|r| r.expand(3.0)).chain(self.placed.iter().copied()).collect();
         let side = inset(self.free.width(), 12.0);
         let (near, far) = (self.free.left() + side, self.free.right() - side);
+        // The same margin on both sides.
+        let area = Rect::from_x_y_ranges(near..=far, self.free.y_range());
         // Where a text may start, the nearest to the wanted place first.
         let mut ys: Vec<f32> = taken.iter().map(|r| if up { r.top() - 1.0 } else { r.bottom() + 1.0 }).collect();
         ys.retain(|at| if up { *at < y } else { *at > y });
@@ -932,7 +946,7 @@ impl<'a> Texts<'a> {
                 // How far it may reach: the other edge, or short of what is beside it.
                 let mut ends: Vec<f32> = taken.iter().map(|r| if right { r.right() + 1.0 } else { r.left() - 1.0 }).collect();
                 ends.retain(|at| if right { *at < x && *at > near } else { *at > x && *at < far });
-                ends.push(if right { self.free.left() + 4.0 } else { far + 14.0 });
+                ends.push(if right { near } else { far });
                 ends.sort_by(|a, b| if right { a.total_cmp(b) } else { b.total_cmp(a) });
                 for end in ends {
                     let room = (end - x).abs() - 14.0;
@@ -944,7 +958,7 @@ impl<'a> Texts<'a> {
                         let size = galley.size() + vec2(14.0, vpad);
                         let min = pos2(if right { x - size.x } else { x }, if up { y - size.y } else { y });
                         let rect = Rect::from_min_size(min, size);
-                        if self.free.contains_rect(rect) && !taken.iter().any(|r| r.intersects(rect)) && whole_words(&galley) {
+                        if area.expand(0.5).contains_rect(rect) && !taken.iter().any(|r| r.intersects(rect)) && whole_words(&galley) {
                             if !self.dry {
                                 self.painter.rect_filled(rect, 5.0, self.bg);
                                 self.painter.galley(rect.min + vec2(7.0, vpad / 2.0), galley, ink);
