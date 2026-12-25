@@ -413,7 +413,10 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         .filter_map(|(file, key, lang, text)| {
             // tubeBom.note quotes the codes the CSV itself writes.
             let id = key != "tubeBom.note" && shows_an_id(&text);
-            let why = wrong(&lang, &text).or_else(|| id.then_some("an id"));
+            let why = wrong(&lang, &text)
+                .or_else(|| id.then_some("an id"))
+                // A backtick is a table note copied in as text.
+                .or_else(|| (!text.starts_with("<svg") && text.contains('`')).then_some("a note"));
             why.map(|why| format!("{file} {key} [{lang}] {why}: {text}"))
         })
         .collect();
