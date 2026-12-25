@@ -2223,6 +2223,11 @@ mod late_module_tests {
             let typed: Vec<(String, String)> = keys.zip(p.draft.iter().cloned()).collect();
             (p.cmd, typed, p.error.clone(), at, focused, caret.map(|c| (c.primary.index, c.secondary.index)))
         };
+        // The outlined field, by key: rows move.
+        let outline = |h: &mut H| {
+            let p = app(h).panel().expect("panel");
+            p.error_field.map(|i| p.draft_keys.get(i).cloned().unwrap_or_else(|| i.to_string()))
+        };
         let sample = open(vec2(1440.0, 900.0));
         let drawing = &sample.state().as_ref().unwrap().doc().drawing;
         let components: Vec<Node> = (drawing.nodes.iter().chain(&drawing.component_nodes))
@@ -2308,6 +2313,7 @@ mod late_module_tests {
                         continue;
                     }
                     let before = state(&mut h);
+                    let outlined = outline(&mut h);
                     if before.1.iter().any(|row| row.1 == "9999") {
                         println!("typed {}", before.0);
                     }
@@ -2324,8 +2330,19 @@ mod late_module_tests {
                     if before.5.is_none() {
                         kept.5 = None;
                     }
-                    if kept != before {
-                        failed.push(format!("{size} {name} apply {apply}:\n  {before:?}\n  {after:?}"));
+                    let still_outlined = outline(&mut h);
+                    // A general sentence may give way to the rule's own: the one the same
+                    // Apply gives now that the module is here, for the same field.
+                    if after.2 != before.2 && before.2.as_deref() == Some(app(&mut h).lang().t("refusal.fallback")) {
+                        app(&mut h).apply_panel();
+                        steps(&mut h);
+                        let own = app(&mut h).panel().and_then(|p| p.error.clone());
+                        if own.is_some() && own == after.2 && outline(&mut h) == outlined {
+                            kept.2 = before.2.clone();
+                        }
+                    }
+                    if kept != before || still_outlined != outlined {
+                        failed.push(format!("{size} {name} apply {apply}:\n  {outlined:?} {before:?}\n  {still_outlined:?} {after:?}"));
                     }
                 }
             }
