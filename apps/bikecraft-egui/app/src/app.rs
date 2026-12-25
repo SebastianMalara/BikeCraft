@@ -55,6 +55,19 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// A field's label as Studio's import review names it.
+pub fn import_label(lang: Lang, field: &str) -> String {
+    // The panels' own words for the seat, cockpit and library fields.
+    let prefixes = ["geometry.field.", "import.field.", "bikegeocalc.", "seat.", "front.", "library.field."];
+    for prefix in prefixes {
+        let key = format!("{prefix}{field}");
+        if lang.has(&key) {
+            return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
+        }
+    }
+    field.to_string()
+}
+
 /// Where an import under review came from.
 pub enum ImportSource {
     /// A `.bcad` project file: its text and the preset that fills what it lacks.
@@ -3463,13 +3476,7 @@ impl BikeCraftApp {
 
     /// A field's label as Studio's import review names it.
     fn import_field(&self, field: &str) -> String {
-        let lang = self.lang();
-        for key in [format!("geometry.field.{field}"), format!("import.field.{field}"), format!("bikegeocalc.{field}")] {
-            if lang.has(&key) {
-                return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
-            }
-        }
-        field.to_string()
+        import_label(self.lang(), field)
     }
 
     fn quantity(&self, value: &Value, unit: &str) -> String {

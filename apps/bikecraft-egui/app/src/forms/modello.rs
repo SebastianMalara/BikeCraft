@@ -8,10 +8,10 @@
 //! with the coordinates, deltas and distance it writes. Everything here is view
 //! state in `Doc::model`: no panel changes the document or adds an undo step.
 
-use super::{no_action, Behaviour, Ctx, Draft, Eye, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{Behaviour, Ctx, Draft, Eye, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit, no_action};
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
-use crate::model3d::{self, distance, Model, Pick, State, VIEWS};
+use crate::model3d::{self, Model, Pick, State, VIEWS, distance};
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "orbit", frame_lock: false, build: build_view, apply: no_apply, instant: view_instant, action: view_action },
@@ -32,6 +32,8 @@ pub fn body_label(lang: Lang, id: &str) -> String {
         "rear_chain_left" => lang.t("shop.memberLabels.chainstay_left").to_owned(),
         "rear_seat_drive" => lang.t("shop.memberLabels.seatstay_drive").to_owned(),
         "rear_seat_left" => lang.t("shop.memberLabels.seatstay_left").to_owned(),
+        "rear_chain_bridge" => lang.t("shop.memberLabels.chain_bridge").to_owned(),
+        "rear_seat_bridge" => lang.t("shop.memberLabels.seat_bridge").to_owned(),
         "rear_dropout_drive" => lang.t("rear.part.dropout_drive").to_owned(),
         "rear_dropout_left" => lang.t("rear.part.dropout_left").to_owned(),
         _ => {

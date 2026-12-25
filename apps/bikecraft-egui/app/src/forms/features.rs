@@ -490,7 +490,7 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
     f.push(c.choice("axial", "features.reference", options(c, "features.ref.", REFERENCES), reference).behaviour(Behaviour::Instant));
     match reference {
         "joint" => {
-            let names = JOINTS.iter().map(|k| ((*k).into(), (*k).into())).collect();
+            let names = JOINTS.iter().map(|k| ((*k).into(), joint_label(c.lang, k))).collect();
             f.push(c.choice("joint", "features.joint", names, p["joint"].as_str().unwrap_or(first_joint(item.tube()))));
         }
         "percent" => f.push(number(c, "percent", "features.percent", Unit::Plain, Some(n("percent").unwrap_or(50.0)))),
@@ -789,7 +789,7 @@ fn apply(d: &Draft) -> Outcome {
 }
 
 /// The core's named frame points a joint reference can use (`geometry.points`).
-const JOINTS: &[&str] = &[
+pub const JOINTS: &[&str] = &[
     "bb",
     "down_head_joint",
     "top_head_joint",
@@ -802,6 +802,15 @@ const JOINTS: &[&str] = &[
     "rear_axle",
     "front_axle",
 ];
+
+/// The joint's name; the saved value stays the id.
+pub fn joint_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let key = match id {
+        "seat_stay_joint" => "shop.pointLabels.seat_stay_joint".to_owned(),
+        _ => format!("annotation.datum.{id}"),
+    };
+    lang.t(&key).to_owned()
+}
 
 /// A joint on the host tube to start from.
 fn first_joint(tube: &str) -> &'static str {
