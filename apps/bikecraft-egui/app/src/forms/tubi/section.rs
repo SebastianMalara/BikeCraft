@@ -206,7 +206,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         },
         |pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]),
     );
-    let mass_role = bikecraft_core::member_mass::member_role_id(id);
+    let mass_role = bikecraft_core::member_mass::member_role_id_for_document(&c.app.doc().document, id);
     let in_mass_report = bikecraft_core::member_mass::REPORT_ORDER.contains(&mass_role);
     let mass = custom["estimated_mass_g"]
         .as_f64()

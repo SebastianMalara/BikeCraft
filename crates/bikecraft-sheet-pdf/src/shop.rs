@@ -152,6 +152,14 @@ fn member_label(id: &str, language: usize) -> &str {
             "Pontet de haubans",
             "Ponte das escoras superiores",
         ],
+        "steering_column" => [
+            "Piantone sterzo",
+            "Steering column",
+            "Lenksäule",
+            "Columna de dirección",
+            "Colonne de direction",
+            "Coluna de direção",
+        ],
         "dropout" => [
             "Forcellino",
             "Dropout",
@@ -225,10 +233,13 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         }
     };
     if let Some(id) = role.strip_prefix("extra_tube_") {
-        let extra = frame["extra_tubes"]
-            .as_array()?
-            .iter()
-            .find(|t| t["id"] == id && t["material"].is_string())?;
+        let extra = frame["extra_tubes"].as_array()?.iter().find(|t| {
+            t["id"] == id
+                && (t["material"].is_string()
+                    || (id == "steering-column"
+                        && bikecraft_core::member_mass::is_long_john_spec(spec)
+                        && spec.member_materials.contains_key("steering_column")))
+        })?;
         return Some(["start", "end"].map(|end| {
             let host = extra[format!("{end}_host")].as_str().unwrap_or("—");
             profile(&format!("extra:{id}:{end}"), host.to_owned())
@@ -1124,7 +1135,8 @@ pub(crate) fn drawings(
     let spec = frame_spec(&input).map_err(|error| error.message)?;
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
     let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
-    let lang = language_index(language).min(1);
+    let full_lang = language_index(language);
+    let lang = full_lang.min(1);
     let page_mm = [page_mm[0].max(page_mm[1]), page_mm[0].min(page_mm[1])];
     if let Some(rows) = rows.as_array_mut() {
         rows.sort_by_key(|row| {
@@ -1137,27 +1149,27 @@ pub(crate) fn drawings(
         if only.is_some_and(|selected| selected != id) {
             continue;
         }
-        let role = match id {
-            "chainstay_left" => "chain_left",
-            "chainstay_drive" => "chain_drive",
-            "seatstay_left" => "seat_left",
-            "seatstay_drive" => "seat_drive",
-            _ => id,
-        };
-        let Some(ends) = ends(role, &frame, &spec) else {
+        let role = bikecraft_core::member_mass::member_role_id_for(&spec, id);
+        let Some(ends) = ends(id, &frame, &spec).or_else(|| ends(role, &frame, &spec)) else {
             continue;
         };
         let Some(StockSize {
             ends: [first, last],
             wall: [thin, thick],
-        }) = section_spec(role, &frame, &spec)
+        }) = section_spec(id, &frame, &spec).or_else(|| section_spec(role, &frame, &spec))
         else {
             continue;
         };
         let stock = row["stock"]["code"]
             .as_str()
             .map(bikecraft_core::parts::label);
-        let material = joining::effective_member_material(&spec, role, resources).map_or_else(
+        let chosen = spec.member_materials.contains_key(role);
+        let material = if chosen {
+            joining::effective_member_material(&spec, role, resources)
+        } else {
+            joining::material(&spec, role, resources)
+        }
+        .map_or_else(
             || {
                 [
                     "Materiale non specificato",
@@ -1195,12 +1207,12 @@ pub(crate) fn drawings(
         }
         let info = bikecraft_core::member_mass::member_material_info(&spec, role, resources);
         if info.conflict {
-            let chosen = info
-                .chosen
-                .map_or("—", bikecraft_core::member_mass::material_name);
-            let stock_alloy = info
-                .stock_alloy
-                .map_or("—", bikecraft_core::member_mass::material_name);
+            let chosen = info.chosen.map_or("—", |m| {
+                member_label(bikecraft_core::member_mass::material_name(m), full_lang)
+            });
+            let stock_alloy = info.stock_alloy.map_or("—", |m| {
+                member_label(bikecraft_core::member_mass::material_name(m), full_lang)
+            });
             let sku = info.stock_code.as_deref().unwrap_or("—");
             write!(specification, " · ⚠ {chosen} / {stock_alloy} ({sku})").unwrap();
         }
@@ -1455,12 +1467,12 @@ mod tests {
         .unwrap()
         .remove(0);
         assert!(
-            page.svg.contains("carbon"),
+            page.svg.contains("Carbon"),
             "missing chosen alloy: {}",
             page.svg
         );
         assert!(
-            page.svg.contains("steel"),
+            page.svg.contains("Steel"),
             "missing stock alloy: {}",
             page.svg
         );
@@ -1468,6 +1480,24 @@ mod tests {
             page.svg.contains("ZON114V10425"),
             "missing SKU: {}",
             page.svg
+        );
+        // Italian tube sheet localizes both conflict alloys too.
+        let it_page = sheets(
+            &document,
+            &resources,
+            "it",
+            [297., 210.],
+            Some("chainstay_left"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(
+            it_page.svg.contains("Carbonio")
+                && it_page.svg.contains("Acciaio")
+                && it_page.svg.contains("ZON114V10425"),
+            "missing localized IT conflict alloys/SKU: {}",
+            it_page.svg
         );
     }
 }

@@ -130,9 +130,10 @@ shell_files!(
     "shell-diagram-fit.json",
     "shell-diagram-parts.json",
     "shell-diagram-size-run.json",
-"shell-diagram-color-sc2.json",
+    "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
+    "shell-diagram-member-mass.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

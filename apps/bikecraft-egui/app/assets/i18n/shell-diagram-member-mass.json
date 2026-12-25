@@ -1,0 +1,146 @@
+{
+  "diagram.mass.basis.modelled_stock": {
+    "it": "Tubo grezzo modellato",
+    "en": "Modelled raw tube",
+    "de": "Modelliertes Rohrohr",
+    "es": "Tubo bruto modelado",
+    "fr": "Tube brut modélisé",
+    "pt": "Tubo bruto modelado"
+  },
+  "diagram.mass.basis.modelled_with_cuts": {
+    "it": "Modellato con tagli",
+    "en": "Modelled with cuts",
+    "de": "Mit Schnitten modelliert",
+    "es": "Modelado con cortes",
+    "fr": "Modélisé avec découpes",
+    "pt": "Modelado com cortes"
+  },
+  "diagram.mass.reason.unknown_material_density": {
+    "it": "Materiale sconosciuto: densità non disponibile",
+    "en": "Unknown material: density unavailable",
+    "de": "Werkstoff unbekannt: Dichte nicht verfügbar",
+    "es": "Material desconocido: densidad no disponible",
+    "fr": "Matériau inconnu : densité indisponible",
+    "pt": "Material desconhecido: densidade indisponível"
+  },
+  "diagram.mass.reason.invalid_head_tube_dimensions": {
+    "it": "Quote del tubo di sterzo non valide",
+    "en": "Invalid head tube dimensions",
+    "de": "Ungültige Steuerrohrmaße",
+    "es": "Medidas del tubo de dirección no válidas",
+    "fr": "Cotes de la douille de direction non valides",
+    "pt": "Medidas do tubo de direção inválidas"
+  },
+  "diagram.mass.reason.loft_volume_absent": {
+    "it": "Volume del profilo non disponibile",
+    "en": "Profiled section volume unavailable",
+    "de": "Volumen des Profilrohrs nicht verfügbar",
+    "es": "Volumen del perfil no disponible",
+    "fr": "Volume de la section profilée indisponible",
+    "pt": "Volume da secção perfilada indisponível"
+  },
+  "diagram.mass.reason.unresolved_stay_dimensions": {
+    "it": "Lunghezza o sezione del fodero non calcolata",
+    "en": "Stay length or section unavailable",
+    "de": "Länge oder Querschnitt der Strebe nicht verfügbar",
+    "es": "Longitud o sección no disponible",
+    "fr": "Longueur ou section du tube arrière indisponible",
+    "pt": "Comprimento ou secção da escora indisponível"
+  },
+  "diagram.mass.reason.no_rear_triangle_stays": {
+    "it": "Nessun carro posteriore: geometria dei foderi assente",
+    "en": "No rear triangle block: stay geometry unavailable",
+    "de": "Kein Hinterbau definiert: Strebengeometrie nicht verfügbar",
+    "es": "Sin triángulo trasero: geometría de vainas y tirantes no disponible",
+    "fr": "Pas de triangle arrière : géométrie des bases et haubans indisponible",
+    "pt": "Sem triângulo traseiro: geometria das escoras indisponível"
+  },
+  "diagram.mass.reason.invalid_bridge_inner_axes": {
+    "it": "Spessore parete del ponticello non valido",
+    "en": "Invalid bridge wall thickness",
+    "de": "Ungültige Wandstärke des Stegs",
+    "es": "Espesor de pared del puente no válido",
+    "fr": "Épaisseur de paroi du pontet non valide",
+    "pt": "Espessura de parede da ponte inválida"
+  },
+  "diagram.mass.reason.unresolved_bridge_dimensions": {
+    "it": "Lunghezza o sezione del ponticello non calcolata",
+    "en": "Bridge length or section unavailable",
+    "de": "Länge oder Querschnitt des Stegs nicht verfügbar",
+    "es": "Longitud o sección del puente no disponible",
+    "fr": "Longueur ou section du pontet indisponible",
+    "pt": "Comprimento ou secção da ponte indisponível"
+  },
+  "diagram.mass.reason.legacy_long_john_cad_proxy_section": {
+    "it": "Sezione CAD indicativa del vecchio Long John: peso non calcolabile",
+    "en": "Legacy Long John CAD proxy section: weight unavailable",
+    "de": "CAD-Ersatzquerschnitt des alten Long John: Gewicht nicht verfügbar",
+    "es": "Sección CAD orientativa del Long John antiguo: peso no disponible",
+    "fr": "Section CAO indicative de l’ancien Long John : poids indisponible",
+    "pt": "Secção CAD indicativa do Long John antigo: peso indisponível"
+  },
+  "diagram.mass.reason.unresolved_steering_column_dimensions": {
+    "it": "Lunghezza o sezione del piantone sterzo non calcolata",
+    "en": "Steering column length or section unavailable",
+    "de": "Länge oder Querschnitt der Lenksäule nicht verfügbar",
+    "es": "Longitud o sección de la columna de dirección no disponible",
+    "fr": "Longueur ou section de la colonne de direction indisponible",
+    "pt": "Comprimento ou secção da coluna de direção indisponível"
+  },
+  "diagram.mass.reason.geometry_unavailable": {
+    "it": "Geometria non disponibile",
+    "en": "Geometry unavailable",
+    "de": "Geometrie nicht verfügbar",
+    "es": "Geometría no disponible",
+    "fr": "Géométrie indisponible",
+    "pt": "Geometria indisponível"
+  },
+  "diagram.mass.conflict": {
+    "it": "Scelta {chosen} contro catalogo {stock} (codice {sku})",
+    "en": "Choice {chosen} vs stock {stock} (SKU {sku})",
+    "de": "Gewählt: {chosen}, Lagerrohr: {stock} (Art.-Nr. {sku})",
+    "es": "Elegido {chosen} frente a tubo {stock} (ref. {sku})",
+    "fr": "Choix {chosen} contre tube {stock} (réf. {sku})",
+    "pt": "Escolha {chosen} contra tubo {stock} (ref. {sku})"
+  },
+  "diagram.mass.material.steel": {
+    "it": "Acciaio",
+    "en": "Steel",
+    "de": "Stahl",
+    "es": "Acero",
+    "fr": "Acier",
+    "pt": "Aço"
+  },
+  "diagram.mass.material.aluminium": {
+    "it": "Alluminio",
+    "en": "Aluminium",
+    "de": "Aluminium",
+    "es": "Aluminio",
+    "fr": "Aluminium",
+    "pt": "Alumínio"
+  },
+  "diagram.mass.material.titanium": {
+    "it": "Titanio",
+    "en": "Titanium",
+    "de": "Titan",
+    "es": "Titanio",
+    "fr": "Titane",
+    "pt": "Titânio"
+  },
+  "diagram.mass.material.carbon": {
+    "it": "Carbonio",
+    "en": "Carbon",
+    "de": "Carbon",
+    "es": "Carbono",
+    "fr": "Carbone",
+    "pt": "Carbono"
+  },
+  "diagram.mass.member.steering_column": {
+    "it": "Piantone sterzo",
+    "en": "Steering column",
+    "de": "Lenksäule",
+    "es": "Columna de dirección",
+    "fr": "Colonne de direction",
+    "pt": "Coluna de direção"
+  }
+}

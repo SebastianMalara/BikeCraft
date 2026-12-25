@@ -285,6 +285,16 @@ fn bom_form(c: &Ctx) -> Form {
             .hint(c.t("tubeBom.allowanceHint")),
     );
     form.push(button(c, "download_tubes", "tubeBom.download", true));
+    if crate::forms::member_mass_door::has_member_materials(&c.app.doc().document) {
+        let state = crate::forms::member_mass_door::status(c.lang);
+        if state != crate::forms::componenti::deferred::Status::Ready {
+            let msg = crate::forms::member_mass_door::waiting_text(c.lang, state);
+            form.notes.push(msg);
+            if state == crate::forms::componenti::deferred::Status::Failed {
+                form.push(button(c, "parts.retry", "parts.retry", true));
+            }
+        }
+    }
     form.notes.push(c.t("tubeBom.note"));
     form
 }
@@ -382,8 +392,13 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let walls = walls(d);
         let (wall_end, wall_middle, kind) = butting(&walls);
         let od = d["diameters"][0].as_f64();
-        let mass_row = crate::forms::member_mass_door::find_row(&workshop["member_masses"], id);
-        let material = mass_row.and_then(|row| row["material"].as_str()).map(str::to_owned).unwrap_or_else(|| material(document, d));
+        let mass_row = if crate::forms::member_mass_door::has_member_materials(document) {
+            crate::forms::member_mass_door::find_row(lang, &workshop["member_masses"], document, id)
+        } else {
+            None
+        };
+        let chosen_row = mass_row.filter(|row| row["material_source"] == "chosen");
+        let material = chosen_row.and_then(|row| row["material"].as_str()).map(str::to_owned).unwrap_or_else(|| material(document, d));
         let mut needs = Vec::new();
         if material.is_empty() {
             needs.push("material");
@@ -395,14 +410,14 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         if stock_length.is_none() && !matches!(id, "head_tube" | "bb_shell") {
             needs.push("stock");
         }
-        let conflict = mass_row.and_then(|row| crate::forms::member_mass_door::conflict_summary(&row["conflict"]));
+        let conflict = chosen_row.and_then(|row| crate::forms::member_mass_door::conflict_summary(lang, &row["conflict"]));
         if conflict.is_some() {
             needs.push("material_conflict");
         }
         let stock_code =
-            mass_row.and_then(|row| row["stock_code"].as_str()).or_else(|| stock["code"].as_str()).unwrap_or_default().to_owned();
+            chosen_row.and_then(|row| row["stock_code"].as_str()).or_else(|| stock["code"].as_str()).unwrap_or_default().to_owned();
         let stock_source =
-            mass_row.and_then(|row| row["stock_source"].as_str()).or_else(|| stock["source"].as_str()).unwrap_or_default().to_owned();
+            chosen_row.and_then(|row| row["stock_source"].as_str()).or_else(|| stock["source"].as_str()).unwrap_or_default().to_owned();
         let line = TubeLine {
             members: vec![id.to_owned()],
             label: crate::workspace::part_label(lang, id),
@@ -472,12 +487,12 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             number(Some(cut)),
             number(l.stock_length),
             fits,
-            Value::String(l.basis),
             Value::String(match &l.conflict {
-                Some(note) if l.needs.is_empty() => note.clone(),
-                Some(note) => format!("{}; {note}", l.needs.join(";")),
-                None => l.needs.join(";"),
+                Some(note) if l.basis.is_empty() => note.clone(),
+                Some(note) => format!("{} · {note}", l.basis),
+                None => l.basis,
             }),
+            Value::String(l.needs.join(";")),
         ];
         push_csv_row(&mut out, &row);
     }
@@ -531,17 +546,13 @@ fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
         .engine
         .query("frame.workshop", json!({"document": &doc.document, "setup": setup, "fillers": true}))
         .map_err(|_| lang.t("shop.failure").to_owned())?;
-    if workshop.get("member_masses").is_none() {
+    if crate::forms::member_mass_door::has_member_materials(&doc.document) && workshop.get("member_masses").is_none() {
         match crate::forms::member_mass_door::report(app) {
             Some(Ok(rep)) => workshop["member_masses"] = (*rep).clone(),
             Some(Err(err)) => return Err(err),
             None => {
-                let key = if crate::forms::member_mass_door::status() == crate::forms::componenti::deferred::Status::Failed {
-                    "parts.failed"
-                } else {
-                    "parts.loading"
-                };
-                return Err(lang.t(key).to_owned());
+                let state = crate::forms::member_mass_door::status(lang);
+                return Err(crate::forms::member_mass_door::waiting_text(lang, state));
             }
         }
     }
@@ -1015,6 +1026,10 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
 }
 
 fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        crate::forms::member_mass_door::retry();
+        return Ok(None);
+    }
     if key == SWITCH_TO_SIDE {
         sheet::select_view(app, sheet::View::Side);
         let mut target = None;

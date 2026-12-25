@@ -114,15 +114,49 @@ pub fn stock_alloy(resources: &Resources, code: &str) -> Option<&'static str> {
     straight_tube_alloy(tube)
 }
 
-/// Map a workshop cut-list member ID to its canonical role key.
-pub fn member_role_id(workshop_id: &str) -> &str {
+/// Whether `spec` is a material Long John family project (§10 text 2).
+/// A `wheel_deck` extra named `steering-column` is outside this feature.
+pub fn is_long_john_spec(spec: &FrameSpec) -> bool {
+    spec.front_cargo
+        .as_ref()
+        .is_some_and(|c| c.family == "long_john")
+}
+
+/// Whether `document` (frame, assembly, or legacy `special_frame`) is a Long
+/// John family project (§10 text 2).
+pub fn is_long_john_document(document: &Value) -> bool {
+    let geometry = if document.get("assembly_version").is_some() {
+        &document["frame"]["geometry"]
+    } else {
+        &document["geometry"]
+    };
+    geometry["front_cargo"]["family"] == "long_john"
+        || document["special_frame"]["family"] == "long_john"
+}
+
+fn map_role(workshop_id: &str, long_john: bool) -> &str {
     match workshop_id {
         "chainstay_left" => "chain_left",
         "chainstay_drive" => "chain_drive",
         "seatstay_left" => "seat_left",
         "seatstay_drive" => "seat_drive",
+        "extra_tube_steering-column" if long_john => "steering_column",
         other => other,
     }
+}
+
+/// Map a workshop cut-list member ID to its canonical role key for `spec`.
+/// Maps `extra_tube_steering-column` to `steering_column` only on Long John
+/// family projects (`wheel_deck` extras of the same name stay outside).
+pub fn member_role_id_for<'a>(spec: &FrameSpec, workshop_id: &'a str) -> &'a str {
+    map_role(workshop_id, is_long_john_spec(spec))
+}
+
+/// Map a workshop cut-list member ID to its canonical role key for `document`.
+/// Maps `extra_tube_steering-column` to `steering_column` only on Long John
+/// family projects (`wheel_deck` extras of the same name stay outside).
+pub fn member_role_id_for_document<'a>(document: &Value, workshop_id: &'a str) -> &'a str {
+    map_role(workshop_id, is_long_john_document(document))
 }
 
 /// Resolved material provenance for one member.
@@ -147,6 +181,18 @@ pub struct MemberMaterialInfo {
 pub fn member_material_info(
     spec: &FrameSpec,
     member: &str,
+    resources: &Resources,
+) -> MemberMaterialInfo {
+    member_material_info_with_stay(spec, member, None, resources)
+}
+
+/// Single provenance resolver shared by `member_material_info` and `stay_row`.
+/// Uses `spec` first; if the spec lacks a stay `catalog_tube`, falls back to
+/// the resolved JSON stay's `catalog_tube` (for synthetic or resolved frames).
+fn member_material_info_with_stay(
+    spec: &FrameSpec,
+    member: &str,
+    resolved_stay_catalog: Option<&Value>,
     resources: &Resources,
 ) -> MemberMaterialInfo {
     let chosen = spec.member_materials.get(member).copied();
@@ -180,6 +226,14 @@ pub fn member_material_info(
                     Some(cat.source.clone()),
                     false,
                 )
+            } else if let Some(cat) = resolved_stay_catalog.filter(|v| v.is_object()) {
+                let code = cat["code"].as_str().map(str::to_owned);
+                let source = cat["source"].as_str().map(str::to_owned);
+                let alloy = source
+                    .as_deref()
+                    .and_then(bent_stay_source_alloy)
+                    .and_then(parse_material);
+                (alloy, code, source, false)
             } else {
                 (None, None, None, false)
             }
@@ -313,30 +367,7 @@ fn head_tube_row(spec: &FrameSpec, resources: &Resources) -> Value {
 }
 
 fn stay_row(spec: &FrameSpec, member: &str, stay: &Value, resources: &Resources) -> Value {
-    let mut info = member_material_info(spec, member, resources);
-    // For synthetic or resolved frames whose `catalog_tube` differs or is only
-    // present in the solved JSON, fill provenance from the resolved stay too.
-    if info.stock_code.is_none() && stay["catalog_tube"].is_object() {
-        let cat = &stay["catalog_tube"];
-        let code = cat["code"].as_str().map(str::to_owned);
-        let source = cat["source"].as_str().map(str::to_owned);
-        let stock_alloy = source
-            .as_deref()
-            .and_then(bent_stay_source_alloy)
-            .and_then(parse_material);
-        info.stock_code = code;
-        info.stock_source = source;
-        info.stock_alloy = stock_alloy;
-        if let Some(m) = info.chosen {
-            info.effective = Some(m);
-            info.source = "chosen";
-            info.conflict = stock_alloy.is_some() && stock_alloy != Some(m);
-        } else if let Some(m) = stock_alloy {
-            info.effective = Some(m);
-            info.source = "inferred_stock";
-            info.conflict = false;
-        }
-    }
+    let info = member_material_info_with_stay(spec, member, Some(&stay["catalog_tube"]), resources);
     let (volume, volume_source, reason) = if stay["section_profile"].is_object() {
         match positive_finite(stay["section_profile"]["loft"]["volume_mm3"].as_f64()) {
             Some(v) => (Some(v), Some("loft"), None),
@@ -423,18 +454,30 @@ fn steering_column_row(
             Some("bakfiets_front_head"),
         ));
     }
-    let is_material_lj = spec
-        .front_cargo
-        .as_ref()
-        .is_some_and(|c| c.family == "long_john");
-    if !is_material_lj {
+    if !is_long_john_spec(spec) {
         return None;
     }
-    let tube = frame["extra_tubes"]
-        .as_array()?
-        .iter()
-        .find(|t| t["id"] == "steering-column")?;
+    let has_spec_column = spec
+        .topology
+        .as_ref()
+        .is_some_and(|t| t.extra_tubes.iter().any(|e| e.id == "steering-column"));
     let info = member_material_info(spec, "steering_column", resources);
+    let Some(tube) = frame["extra_tubes"]
+        .as_array()
+        .and_then(|a| a.iter().find(|t| t["id"] == "steering-column"))
+    else {
+        return has_spec_column.then(|| {
+            finish_row(
+                "steering_column",
+                &info,
+                None,
+                None,
+                &["mitres"],
+                Some("unresolved_steering_column_dimensions"),
+                None,
+            )
+        });
+    };
     let l = positive_finite(tube["length_mm"].as_f64());
     let d = positive_finite(tube["diameter_mm"].as_f64());
     let w = positive_finite(tube["wall_mm"].as_f64());
@@ -469,14 +512,47 @@ pub fn report(
             "head_tube" => Some(head_tube_row(spec, resources)),
             "seat_left" | "seat_drive" | "chain_left" | "chain_drive" => {
                 let stay = &frame["rear_triangle"]["stays"][key];
-                stay.is_object()
-                    .then(|| stay_row(spec, key, stay, resources))
+                if stay.is_object() {
+                    Some(stay_row(spec, key, stay, resources))
+                } else if spec.rear_triangle.is_none() {
+                    // A frame without a `rear_triangle` block still has its
+                    // four stays and accepts material choices for them.
+                    let info = member_material_info(spec, key, resources);
+                    Some(finish_row(
+                        key,
+                        &info,
+                        None,
+                        None,
+                        &["mitres", "dropout_flanges"],
+                        Some("no_rear_triangle_stays"),
+                        None,
+                    ))
+                } else {
+                    None
+                }
             }
             "chain_bridge" | "seat_bridge" => {
                 let bridge = &frame["rear_triangle"]["bridges"][key];
-                bridge
-                    .is_object()
-                    .then(|| bridge_row(spec, key, bridge, resources))
+                if bridge.is_object() {
+                    Some(bridge_row(spec, key, bridge, resources))
+                } else if spec
+                    .rear_triangle
+                    .as_ref()
+                    .is_some_and(|r| r.bridges.contains_key(key))
+                {
+                    let info = member_material_info(spec, key, resources);
+                    Some(finish_row(
+                        key,
+                        &info,
+                        None,
+                        None,
+                        &["mitres", "brake_hole", "nut_recess"],
+                        Some("unresolved_bridge_dimensions"),
+                        None,
+                    ))
+                } else {
+                    None
+                }
             }
             "steering_column" => steering_column_row(spec, frame, special_frame, resources),
             _ => None,
@@ -1100,34 +1176,51 @@ mod tests {
             .iter()
             .all(|m| m["member"] != "steering_column"));
 
-        // Real generated Long John document end-to-end.
+        // Real generated material Long John document end-to-end (no `if let Ok`).
+        let road: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
         let applied = crate::dispatch(
             "project.special_frame.apply",
-            &json!({"family": "long_john", "variant": "low_step"}),
+            &json!({"document": road, "family": "long_john", "variant": "diamond"}),
             &r,
+        )
+        .unwrap();
+        let mut doc = applied["document"].clone();
+        assert!(
+            doc["special_frame"].is_null(),
+            "generated long_john should be a material frame"
         );
-        let applied = applied.or_else(|_| {
-            crate::dispatch(
-                "project.special_frame.apply",
-                &json!({"family": "long_john"}),
-                &r,
-            )
-        });
-        if let Ok(applied) = applied {
-            let mut doc = applied["document"].clone();
-            doc["geometry"]["member_materials"] = json!({"steering_column": "carbon"});
-            let live = report_for_document(&doc, &r).unwrap();
-            let live_sc = row(&live, "steering_column");
-            assert_eq!(live_sc["member"], "steering_column");
-            if doc["special_frame"].is_object() {
-                assert_eq!(live_sc["basis"], "unavailable");
-                assert!(live_sc["mass_g"].is_null());
-                assert!(live_sc["unavailable_reason"].is_string());
-            } else {
-                assert_eq!(live_sc["basis"], "modelled_stock");
-                assert!(live_sc["mass_g"].as_f64().unwrap() > 0.0);
-            }
-        }
+        doc["geometry"]["member_materials"] = json!({"steering_column": "carbon"});
+        let live = report_for_document(&doc, &r).unwrap();
+        let live_sc = row(&live, "steering_column");
+        assert_eq!(live_sc["member"], "steering_column");
+        assert_eq!(live_sc["basis"], "modelled_stock");
+        assert!(live_sc["mass_g"].as_f64().unwrap() > 0.0);
+
+        // Real legacy special_frame Long John end-to-end.
+        let gravel = crate::projects::new("gravel", None, &r).unwrap();
+        let legacy_applied = crate::dispatch(
+            "project.special_frame.apply",
+            &json!({
+                "document": gravel,
+                "family": "long_john",
+                "variant": "diamond",
+                "configuration": {"front_offset_x_mm": 500.0}
+            }),
+            &r,
+        )
+        .unwrap();
+        let mut legacy_doc = legacy_applied["document"].clone();
+        assert!(legacy_doc["special_frame"].is_object());
+        legacy_doc["geometry"]["member_materials"] = json!({"steering_column": "carbon"});
+        let legacy_live = report_for_document(&legacy_doc, &r).unwrap();
+        let legacy_sc = row(&legacy_live, "steering_column");
+        assert_eq!(legacy_sc["target"], "bakfiets_front_head");
+        assert_eq!(legacy_sc["basis"], "unavailable");
+        assert!(legacy_sc["mass_g"].is_null());
+        assert!(legacy_sc["unavailable_reason"].is_string());
     }
 
     // --- 6. Mass properties snapshot stays current after material edit ---
@@ -1197,5 +1290,231 @@ mod tests {
             assert_eq!(status(before_mp), "current", "{id} before");
             assert_eq!(status(after_mp), "current", "{id} after material edit");
         }
+    }
+
+    // --- 7. Review round 1 reproduction tests ---
+
+    #[test]
+    fn stays_without_rear_triangle_block_appear_as_unavailable_and_match_accepted_keys() {
+        let r = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        let rep = report_for_document(&doc, &r).unwrap();
+        let cl = row(&rep, "chain_left");
+        assert_eq!(cl["basis"], "unavailable");
+        assert!(cl["mass_g"].is_null());
+        assert_eq!(cl["unavailable_reason"], "no_rear_triangle_stays");
+        // head_tube (unknown material) + 4 stays (no rear_triangle) = 5 missing.
+        assert_eq!(rep["missing_count"], 5, "head_tube + 4 stays: {rep}");
+        assert!(rep["subtotal_mass_g"].is_null());
+
+        // With head_tube chosen as steel, subtotal is head_tube alone and missing_count is 4.
+        doc["geometry"]["member_materials"] = json!({"head_tube": "steel", "chain_left": "carbon"});
+        let rep_ht = report_for_document(&doc, &r).unwrap();
+        assert_eq!(
+            rep_ht["missing_count"], 4,
+            "all four stays lack geometry: {rep_ht}"
+        );
+        assert!(rep_ht["subtotal_mass_g"].as_f64().unwrap() > 0.0);
+
+        // General rule over all presets and both special families:
+        // accepted keys == report row member IDs.
+        let presets = crate::projects::presets(&r).unwrap();
+        let mut docs: Vec<(String, Value)> = presets
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                let id = p["id"].as_str().unwrap();
+                (id.to_owned(), crate::projects::new(id, None, &r).unwrap())
+            })
+            .collect();
+        for family in ["long_john", "wheel_deck"] {
+            let applied = crate::dispatch(
+                "project.special_frame.apply",
+                &json!({"document": doc, "family": family, "variant": "diamond"}),
+                &r,
+            )
+            .unwrap();
+            docs.push((format!("special:{family}"), applied["document"].clone()));
+        }
+        // Also verify real legacy Long John special_frame.
+        let gravel = crate::projects::new("gravel", None, &r).unwrap();
+        let legacy_applied = crate::dispatch(
+            "project.special_frame.apply",
+            &json!({
+                "document": gravel,
+                "family": "long_john",
+                "variant": "diamond",
+                "configuration": {"front_offset_x_mm": 500.0}
+            }),
+            &r,
+        )
+        .unwrap();
+        docs.push((
+            "legacy:long_john".into(),
+            legacy_applied["document"].clone(),
+        ));
+        for (name, d) in docs {
+            let accepted: std::collections::BTreeSet<String> = models::MEMBER_MATERIAL_KEYS
+                .iter()
+                .copied()
+                .filter(|k| models::has_member(&d, k))
+                .map(str::to_owned)
+                .collect();
+            let rep = report_for_document(&d, &r).unwrap();
+            let reported: std::collections::BTreeSet<String> = rep["members"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["member"].as_str().unwrap().to_owned())
+                .collect();
+            assert_eq!(
+                accepted, reported,
+                "{name}: accepted keys must equal report rows"
+            );
+        }
+    }
+
+    #[test]
+    fn suppressing_auto_filler_keeps_bead_outlines_and_reports_missing_filler_row() {
+        let r = resources();
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let mut doc = documents::load_document(&raw).unwrap();
+        doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 2.0}});
+        doc["geometry"]["member_materials"] = json!({"head_tube": "carbon", "chain_left": "steel"});
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let rows = crate::joining::resolve(&spec, &r);
+        let outlines = crate::fillet::outlines(&spec, &r, &rows);
+        // Modeled bead (top_head) keeps its geometry profiles even with suppressed filler.
+        let th_outline = outlines
+            .iter()
+            .find(|f| f["joint"] == "top_head")
+            .expect("modeled bead outline must remain even when automatic filler is suppressed");
+        assert!(
+            th_outline["profiles"]
+                .as_array()
+                .is_some_and(|p| !p.is_empty()),
+            "modeled bead profiles must remain: {th_outline}"
+        );
+        assert!(
+            outlines.iter().any(|f| f["joint"] == "chain_left_bb"),
+            "chain_left_bb bead must remain in outlines even when automatic filler is suppressed"
+        );
+        let fillers = crate::fillet::fillers(&spec, &r);
+        for jid in ["top_head", "chain_left_bb"] {
+            let f = fillers["joints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["joint"] == jid)
+                .expect("suppressed bead must keep a filler row saying weight is unavailable");
+            assert!(
+                f["filler"].is_null(),
+                "suppressed bead {jid} has no filler mass: {f}"
+            );
+            assert!(
+                f["filler_unavailable_reason"].is_string(),
+                "suppressed bead {jid} must carry a reason: {f}"
+            );
+        }
+        assert!(
+            fillers["missing_count"].as_u64().unwrap_or(0) >= 2,
+            "filler report must count unavailable bead weights: {fillers}"
+        );
+    }
+
+    #[test]
+    fn empty_map_tig_carbon_tube_keeps_filler_mismatch_diagnostic() {
+        let r = resources();
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        let mut doc = documents::load_document(&raw).unwrap();
+        doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+        doc["geometry"]["tube_overrides"] = json!({
+            "top_tube": {
+                "source": "custom carbon",
+                "material": "carbon",
+                "stock_length_mm": 600.0,
+                "stations": [
+                    {"s_mm": 0.0, "kind": "round", "width_mm": 28.6, "height_mm": 28.6, "wall_mm": 1.0},
+                    {"s_mm": 600.0, "kind": "round", "width_mm": 28.6, "height_mm": 28.6, "wall_mm": 1.0}
+                ]
+            }
+        });
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let rows = crate::joining::resolve(&spec, &r);
+        let th = rows.iter().find(|x| x.id == "top_head").unwrap();
+        let codes: Vec<&str> = th
+            .diagnostics
+            .iter()
+            .map(|d| d["code"].as_str().unwrap())
+            .collect();
+        assert!(
+            codes.contains(&"incompatible_material"),
+            "missing incompatible_material: {codes:?}"
+        );
+        assert!(
+            codes.contains(&"filler_mismatch"),
+            "empty map must keep 62d6dc7f filler_mismatch on TIG with carbon tube: {codes:?}"
+        );
+    }
+
+    #[test]
+    fn steering_column_choice_reaches_joints_and_suppresses_steel_filler() {
+        let r = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ))
+        .unwrap();
+        let applied = crate::dispatch(
+            "project.special_frame.apply",
+            &json!({"document": doc, "family": "long_john", "variant": "diamond"}),
+            &r,
+        )
+        .unwrap();
+        doc = applied["document"].clone();
+        doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+        doc["geometry"]["member_materials"] = json!({"steering_column": "carbon"});
+        let extras = doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap();
+        let col = extras
+            .iter_mut()
+            .find(|t| t["id"] == "steering-column")
+            .expect("material long_john must have steering-column extra tube");
+        col["material"] = json!("steel");
+
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let rows = crate::joining::resolve(&spec, &r);
+        let j = rows
+            .iter()
+            .find(|x| x.id == "extra:steering-column:start")
+            .expect("extra:steering-column:start joint");
+        assert!(
+            j.materials.contains(&"carbon"),
+            "steering_column carbon choice must reach joint: {:?}",
+            j.materials
+        );
+        assert!(
+            j.diagnostics
+                .iter()
+                .any(|d| d["code"] == "incompatible_material"),
+            "steering_column carbon on TIG must emit incompatible_material: {:?}",
+            j.diagnostics
+        );
+        assert!(
+            !j.parameters.contains_key("filler_alloy"),
+            "steering_column carbon choice must suppress steel filler: {:?}",
+            j.parameters
+        );
     }
 }

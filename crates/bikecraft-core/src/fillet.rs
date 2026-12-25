@@ -329,9 +329,11 @@ fn fillets(
         .filter(|row| matches!(row.method, Some(Method::Tig | Method::FilletBrazed)))
         .filter_map(|row| {
             let r = row.number("fillet_radius_mm").filter(|r| *r > 0.)?;
-            let alloy = row.parameters.get("filler_alloy")?["value"]
-                .as_str()?
-                .to_owned();
+            let alloy = row
+                .parameters
+                .get("filler_alloy")
+                .and_then(|p| p["value"].as_str())
+                .map(str::to_owned);
             // The miter study names the down tube's BB joint `down_bb`.
             let joint = if row.id == "down_bb_seat" {
                 "down_bb"
@@ -348,13 +350,23 @@ fn fillets(
                 false,
             );
             let Some(mut fillet) = study.ok().and_then(|s| modelled(&s, r, volume)) else {
-                return Some(json!({"joint":row.id, "radius_mm":r, "status":"unsupported"}));
+                let mut row_val = json!({"joint":row.id, "radius_mm":r, "status":"unsupported"});
+                if volume && alloy.is_none() {
+                    row_val["filler"] = Value::Null;
+                    row_val["filler_unavailable_reason"] = json!("filler_alloy_suppressed");
+                }
+                return Some(row_val);
             };
             fillet["joint"] = json!(row.id);
             fillet["status"] = json!("modeled");
             if !volume {
                 return Some(fillet);
             }
+            let Some(alloy) = alloy else {
+                fillet["filler"] = Value::Null;
+                fillet["filler_unavailable_reason"] = json!("filler_alloy_suppressed");
+                return Some(fillet);
+            };
             let (_, density, basis) = DENSITIES.iter().find(|d| d.0 == alloy)?;
             let volume = fillet["volume_mm3"].as_f64()?;
             fillet["filler"] = json!({"alloy":alloy, "density_g_cm3":density, "density_basis":basis,
@@ -380,7 +392,15 @@ pub fn fillers(spec: &FrameSpec, resources: &Resources) -> Value {
         .iter()
         .filter_map(|j| j["filler"]["mass_g"].as_f64())
         .sum();
-    json!({"joints": joints, "mass_g": mass, "volume_tolerance": VOLUME_TOLERANCE})
+    let missing = joints
+        .iter()
+        .filter(|j| j.get("filler_unavailable_reason").is_some())
+        .count();
+    let mut out = json!({"joints": joints, "mass_g": mass, "volume_tolerance": VOLUME_TOLERANCE});
+    if missing > 0 {
+        out["missing_count"] = json!(missing);
+    }
+    out
 }
 
 #[cfg(test)]

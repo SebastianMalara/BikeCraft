@@ -141,9 +141,22 @@ fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
 }
 
 pub(crate) fn member_label(lang: Lang, id: &str) -> String {
-    let full = label_or(lang, &format!("shop.memberLabels.{id}"), "");
+    let lookup = match id {
+        "chain_left" => "chainstay_left",
+        "chain_drive" => "chainstay_drive",
+        "seat_left" => "seatstay_left",
+        "seat_drive" => "seatstay_drive",
+        other => other,
+    };
+    let full = label_or(lang, &format!("shop.memberLabels.{lookup}"), "");
     if !full.is_empty() {
         return full;
+    }
+    if matches!(id, "steering_column" | "extra_tube_steering-column") {
+        let label = label_or(lang, "diagram.mass.member.steering_column", "");
+        if !label.is_empty() {
+            return label;
+        }
     }
     if let Some(slug) = id.strip_prefix("extra_tube_") {
         let label = label_or(lang, &format!("shop.memberLabels.{slug}"), "");
@@ -518,7 +531,7 @@ fn workshop(ctx: &Ctx) -> Form {
             for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
                 form.info(&format!("member.{i}"), &label, value);
             }
-            let role = bikecraft_core::member_mass::member_role_id(id);
+            let role = bikecraft_core::member_mass::member_role_id_for_document(&ctx.app.doc().document, id);
             if bikecraft_core::member_mass::REPORT_ORDER.contains(&role) {
                 crate::forms::member_mass_door::workshop_mass(ctx, role, &mut form);
             }
@@ -856,8 +869,8 @@ fn joint_findings(lang: Lang, report: &Value) -> Notes {
     for j in array(&report["joints"]["joints"]) {
         out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
         for conflict in array(&j["material_conflicts"]) {
-            if let Some(note) = crate::forms::member_mass_door::conflict_summary(conflict) {
-                let member = conflict["member"].as_str().unwrap_or_default();
+            if let Some(note) = crate::forms::member_mass_door::conflict_summary(lang, conflict) {
+                let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
                 out.push((true, format!("{member}: {note}")));
             }
         }

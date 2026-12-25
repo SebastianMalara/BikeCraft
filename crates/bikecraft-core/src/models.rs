@@ -157,7 +157,7 @@ pub const MEMBER_MATERIAL_KEYS: &[&str] = &[
 /// stays; a block has the stays and bridges it names. `steering_column` exists
 /// on a Long John only, material or legacy (a `wheel_deck` extra named
 /// `steering-column` is outside this feature).
-fn has_member(document: &Value, key: &str) -> bool {
+pub(crate) fn has_member(document: &Value, key: &str) -> bool {
     let geometry = &document["geometry"];
     let rear = &geometry["rear_triangle"];
     match key {

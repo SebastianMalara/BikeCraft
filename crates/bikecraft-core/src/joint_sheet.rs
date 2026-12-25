@@ -88,10 +88,11 @@ pub fn report_with_members(
                     .members
                     .iter()
                     .filter_map(|m| {
-                        let info = crate::member_mass::member_material_info(spec, m, resources);
+                        let role = crate::member_mass::member_role_id_for(spec, m);
+                        let info = crate::member_mass::member_material_info(spec, role, resources);
                         info.conflict.then(|| {
                             json!({
-                                "member": m,
+                                "member": role,
                                 "chosen": info.chosen.map(crate::member_mass::material_name),
                                 "stock_alloy": info.stock_alloy.map(crate::member_mass::material_name),
                                 "stock_code": info.stock_code,

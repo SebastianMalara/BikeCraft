@@ -1342,7 +1342,7 @@ pub(crate) fn analyze(
     let readings: Vec<_> = members
         .iter()
         .flat_map(|m| {
-            let role = crate::member_mass::member_role_id(&m.id);
+            let role = crate::member_mass::member_role_id_for(spec, &m.id);
             m.cuts
                 .iter()
                 .map(move |c| (c.joint.as_str(), Some(role), c.angle_deg, c.wall_mm))

@@ -479,9 +479,10 @@ fn param(value: Value, source: Source) -> Value {
 /// Whether any participant of a joint has an explicit entry in `member_materials`.
 pub(crate) fn is_affected(spec: &FrameSpec, members: &[String]) -> bool {
     !spec.member_materials.is_empty()
-        && members
-            .iter()
-            .any(|m| spec.member_materials.contains_key(m.as_str()))
+        && members.iter().any(|m| {
+            let role = crate::member_mass::member_role_id_for(spec, m);
+            spec.member_materials.contains_key(role)
+        })
 }
 
 /// Effective material of a member for affected joints, joint-sheet member
@@ -492,7 +493,8 @@ pub fn effective_member_material(
     member: &str,
     resources: &Resources,
 ) -> Option<&'static str> {
-    if let Some(chosen) = spec.member_materials.get(member) {
+    let role = crate::member_mass::member_role_id_for(spec, member);
+    if let Some(chosen) = spec.member_materials.get(role) {
         return Some(crate::member_mass::material_name(*chosen));
     }
     member_material(spec, member, resources, true)
@@ -606,10 +608,12 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                         .unwrap_or(("square".into(), Source::Method));
                     row.parameters.insert("socket_cut", param(value, from));
                 }
-                row.diagnostics = incompatibilities(method, &row);
-                // Insert the automatic filler only after incompatibilities are
-                // computed so affected joints reuse those checks directly.
+                if affected {
+                    row.diagnostics = incompatibilities(method, &row);
+                }
                 if uses_filler(method) && !row.parameters.contains_key("filler_alloy") {
+                    // Unaffected joints preserve the 62d6dc7f behavior: always
+                    // insert the automatic filler before checking diagnostics.
                     let suppress_auto = affected
                         && (has_unknown
                             || row.materials.contains(&"carbon")
@@ -630,6 +634,9 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                         row.parameters
                             .insert("filler_alloy", param(fallback.into(), Source::Method));
                     }
+                }
+                if !affected {
+                    row.diagnostics = incompatibilities(method, &row);
                 }
                 for (member, mat) in row.members.iter().zip(participant_mats) {
                     // Affected joints report every unknown participant;
@@ -1178,13 +1185,20 @@ mod tests {
             cs_bb.parameters
         );
         let filler_rep = crate::fillet::fillers(&spec_unknown, &r);
+        let cs_filler = filler_rep["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["joint"] == "chain_left_bb")
+            .expect("suppressed bead keeps an unavailable filler row");
+        assert!(cs_filler["filler"].is_null(), "{cs_filler}");
         assert!(
-            filler_rep["joints"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|j| j["joint"] != "chain_left_bb"),
-            "filler export must omit suppressed joint: {filler_rep}"
+            cs_filler["filler_unavailable_reason"].is_string(),
+            "{cs_filler}"
+        );
+        assert!(
+            filler_rep["missing_count"].as_u64().unwrap_or(0) >= 1,
+            "{filler_rep}"
         );
 
         // 2. Carbon head tube with TIG -> incompatible_material, NO auto filler.
@@ -1204,11 +1218,16 @@ mod tests {
             "automatic filler must be suppressed when carbon is present"
         );
         let carbon_fillers = crate::fillet::fillers(&spec_carbon, &r);
-        assert!(carbon_fillers["joints"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|j| j["joint"] != "top_head" && j["joint"] != "down_head"));
+        for jid in ["top_head", "down_head"] {
+            let row = carbon_fillers["joints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|j| j["joint"] == jid)
+                .expect("suppressed carbon bead keeps an unavailable filler row");
+            assert!(row["filler"].is_null(), "{row}");
+            assert!(row["filler_unavailable_reason"].is_string(), "{row}");
+        }
 
         // 3. Dissimilar metals (steel top tube + aluminium head tube) with TIG -> NO auto filler.
         let dissimilar = road_with_rear(|g| {
@@ -1227,11 +1246,17 @@ mod tests {
             "automatic filler must be suppressed for dissimilar metals"
         );
         let dis_fillers = crate::fillet::fillers(&spec_dis, &r);
-        assert!(dis_fillers["joints"]
+        let th_filler = dis_fillers["joints"]
             .as_array()
             .unwrap()
             .iter()
-            .all(|j| j["joint"] != "top_head"));
+            .find(|j| j["joint"] == "top_head")
+            .expect("suppressed dissimilar bead keeps an unavailable filler row");
+        assert!(th_filler["filler"].is_null(), "{th_filler}");
+        assert!(
+            th_filler["filler_unavailable_reason"].is_string(),
+            "{th_filler}"
+        );
 
         // 4. Homogeneous metals (steel top tube + steel head tube) -> keeps er70s_2 filler.
         let homo = road_with_rear(|g| {
