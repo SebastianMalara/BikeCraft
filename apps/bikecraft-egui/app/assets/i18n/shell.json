@@ -3150,5 +3150,21 @@
     "es": "{field}: escribe un número.",
     "fr": "{field} : saisissez un nombre.",
     "pt": "{field}: introduza um número."
+  },
+  "geometry.range.closed": {
+    "it": "{field}: usa un valore tra {min} e {max}.",
+    "en": "{field}: use a value from {min} to {max}.",
+    "de": "{field}: Verwende einen Wert von {min} bis {max}.",
+    "es": "{field}: usa un valor entre {min} y {max}.",
+    "fr": "{field} : utilisez une valeur comprise entre {min} et {max}.",
+    "pt": "{field}: use um valor entre {min} e {max}."
+  },
+  "geometry.range.open": {
+    "it": "{field}: usa un valore maggiore di {min} e minore di {max}.",
+    "en": "{field}: use a value above {min} and below {max}.",
+    "de": "{field}: Verwende einen Wert über {min} und unter {max}.",
+    "es": "{field}: usa un valor mayor que {min} y menor que {max}.",
+    "fr": "{field} : utilisez une valeur supérieure à {min} et inférieure à {max}.",
+    "pt": "{field}: use um valor superior a {min} e inferior a {max}."
   }
 }

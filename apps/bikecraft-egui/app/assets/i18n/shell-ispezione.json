@@ -152,12 +152,12 @@
     "pt": "Introduza {field} numa só linha com até 120 caracteres."
   },
   "inspection.impossibleAngle": {
-    "it": "{field}: usa un valore tra 0° e 180°.",
-    "en": "{field}: use a value between 0° and 180°.",
-    "de": "{field}: Verwende einen Wert zwischen 0° und 180°.",
-    "es": "{field}: usa un valor entre 0° y 180°.",
-    "fr": "{field} : utilise une valeur entre 0° et 180°.",
-    "pt": "{field}: usa un valor entre 0° e 180°."
+    "it": "{field}: usa un valore maggiore di 0° e minore di 180°.",
+    "en": "{field}: use a value above 0° and below 180°.",
+    "de": "{field}: Verwende einen Wert über 0° und unter 180°.",
+    "es": "{field}: usa un valor mayor que 0° y menor que 180°.",
+    "fr": "{field} : utilisez une valeur supérieure à 0° et inférieure à 180°.",
+    "pt": "{field}: use um valor superior a 0° e inferior a 180°."
   },
   "inspection.impossibleLength": {
     "it": "{field}: inserisci una lunghezza positiva.",

@@ -301,6 +301,12 @@ pub fn unit_text(units: Units, unit: Unit) -> &'static str {
     }
 }
 
+/// A limit as a refusal writes it: a space before mm or in, none before ° or %.
+pub(crate) fn with_unit(units: Units, unit: Unit, number: String) -> String {
+    let space = if unit == Unit::Mm { " " } else { "" };
+    format!("{number}{space}{}", unit_text(units, unit))
+}
+
 /// Parse typed text back to model units; `None` when it is not a number.
 #[cfg_attr(target_family = "wasm", inline(never))]
 pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
@@ -684,11 +690,15 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                         let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
-                            let u = unit_text(units, *unit);
                             let read = |v| {
-                                if f.key == "slider_position_mm" { lang.number(units.show(v), 6) } else { format(lang, units, *unit, v) }
+                                let n = if f.key == "slider_position_mm" {
+                                    lang.number(units.show(v), 6)
+                                } else {
+                                    format(lang, units, *unit, v)
+                                };
+                                with_unit(units, *unit, n)
                             };
-                            let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
+                            let (a, b) = (read(*lo), read(*hi));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
                             return Err((Some(i), lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)])));
                         }

@@ -5,7 +5,7 @@
 use bikecraft_core::Refusal;
 
 use crate::app::BikeCraftApp;
-use crate::forms::{Unit, format, unit_text};
+use crate::forms::{Unit, format, with_unit};
 
 #[inline(never)]
 pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<String>, String)> {
@@ -18,12 +18,14 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
         number.map_or_else(String::new, |number| {
             let unit = if datum.ends_with("_deg") || datum.ends_with("_angle") {
                 Unit::Deg
-            } else if datum == "extra_pairs" || datum.starts_with("teeth") {
+            } else if datum.ends_with("_pct") {
+                Unit::Percent
+            } else if datum == "extra_pairs" || datum.starts_with("teeth") || datum.ends_with("_teeth") || datum.ends_with("_count") {
                 Unit::Plain
             } else {
                 Unit::Mm
             };
-            format!("{}{}", format(lang, app.settings.units, unit, number), unit_text(app.settings.units, unit))
+            with_unit(app.settings.units, unit, format(lang, app.settings.units, unit, number))
         })
     };
     Some(match refusal.rule {
