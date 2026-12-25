@@ -450,21 +450,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     if let (Some(reason), Some(form)) = (&reason, &mut form) {
         form.notes.retain(|note| note != reason);
     }
-    let footer_status = footer_status.or_else(|| {
-        let reason = reason.as_deref()?;
-        let beside = beside_footer(app, ui, rect, (foot, foot_inner), labels, reason);
-        (!beside && above_footer(app, body, reason)).then_some((reason, t.text_dim))
-    });
-    if let Some((message, ink)) = footer_status {
-        let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
-        let height = text.size().y.min(body.height() * 0.4);
-        let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
-        ui.painter().rect_filled(status, 0.0, t.panel);
-        ui.painter().with_clip_rect(status).galley(status.min, text, ink);
-        let response = ui.interact(status, refusal_id(), Sense::hover());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
-        response.on_hover_text(message);
-        body.max.y = status.top() - 6.0;
+    let unsaid =
+        reason.as_deref().filter(|reason| footer_status.is_none() && !beside_footer(app, ui, rect, (foot, foot_inner), labels, reason));
+    let (spare, unsaid) = split_reason(lang, unsaid);
+    if let Some((message, ink)) = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))) {
+        status_strip(ui, &t, &mut body, message, ink);
     }
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(
@@ -510,6 +500,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         leave_room(&child, opened, body);
     }
     let pinned_height = child.cursor().top() - diagram_top;
+    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 124.0);
+    body.max.y -= taken;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
@@ -517,6 +509,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let out = egui::ScrollArea::vertical()
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
+        .max_height(fields)
         .min_scrolled_height(0.0)
         .show(&mut child, |ui| {
             if is_primary {
@@ -726,11 +719,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 let blocked = crate::forms::componenti::cockpit_blocked(app);
                 disabled_apply_reason(app, Some(form), blocked, false, false, false)
             });
-        let status_text = status_text.or_else(|| {
-            let reason = reason.as_deref()?;
-            let beside = beside_footer(app, ui, rect, (foot, foot_inner), &[&apply_label, lang.t("cancel")], reason);
-            (!beside && above_footer(app, body, reason)).then_some((reason, t.text_dim))
-        });
+        let labels = [apply_label.as_str(), lang.t("cancel")];
+        let unsaid = reason.as_deref().filter(|reason| !beside_footer(app, ui, rect, (foot, foot_inner), &labels, reason));
+        let (spare, unsaid) = split_reason(lang, unsaid);
+        let status_text = status_text.or(unsaid.map(|reason| (reason, t.text_dim)));
         if let Some((error, ink)) = status_text {
             let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
             let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
@@ -792,7 +784,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             }
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0);
+            let (fields, taken) = spare_reason(child, &t, body, spare, 90.0);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
             let out = scroll.show(child, |ui| {
                 let drawing = if scroll_diagram {
@@ -808,7 +801,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             if let Some(index) = out.inner {
                 focus_next_frame(app, child, index);
             }
-            (pinned_height + out.content_size.y, had_focus)
+            (pinned_height + out.content_size.y + taken, had_focus)
         };
         let (content_height, had_focus) = if parts {
             use crate::forms::componenti::parts_tabs;
@@ -1064,11 +1057,34 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
     }
 }
 
-/// Whether a reason with no room beside the buttons may take a line of the body.
-/// In a body this low (a zoomed phone) the line would push the first control out
-/// of view: the plain «edit a value» is then left to the button's description.
-fn above_footer(app: &BikeCraftApp, body: Rect, reason: &str) -> bool {
-    body.height() >= 180.0 || reason != app.lang().t("refusal.editToApply")
+/// A line of text at the foot of the body, which gives up its height.
+fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Color32) {
+    let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
+    let height = text.size().y.min(body.height() * 0.4);
+    let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
+    ui.painter().rect_filled(status, 0.0, t.panel);
+    ui.painter().with_clip_rect(status).galley(status.min, text, ink);
+    let response = ui.interact(status, refusal_id(), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
+    response.on_hover_text(message);
+    body.max.y = status.top() - 6.0;
+}
+
+/// Splits off the plain «edit a value»: it takes a line of the panel only where
+/// the fields can spare it, which is known once the drawing is in place.
+fn split_reason(lang: crate::i18n::Lang, reason: Option<&str>) -> (Option<&str>, Option<&str>) {
+    if reason == Some(lang.t("refusal.editToApply")) { (reason, None) } else { (None, reason) }
+}
+
+/// Puts that line above the footer when the fields below the drawing had `least`
+/// points without it; otherwise it is left to the button's description. Returns the height the fields
+/// may take and the height the line took from the body.
+fn spare_reason(ui: &mut Ui, t: &Tokens, body: Rect, reason: Option<&str>, least: f32) -> (f32, f32) {
+    let top = ui.cursor().top();
+    let Some(reason) = reason.filter(|_| body.bottom() - top >= least) else { return (f32::INFINITY, 0.0) };
+    let mut left = body;
+    status_strip(ui, t, &mut left, reason, t.text_dim);
+    (left.bottom() - top, body.bottom() - left.bottom())
 }
 
 /// Paints why a footer action is disabled in the room its buttons leave: beside
