@@ -1827,12 +1827,13 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
                 bad(e);
             }
             let count = options.len();
-            // No key in an open list moves the panel, or the drawing, behind it.
+            // No key in an open list moves the panel, or the drawing, behind it. Closing the list may
+            // put the panel back as it was, so Tab is compared with Escape.
             let behind =
                 |hs: &Harness<'static, State>| -> Vec<(Id, Rect)> { widgets(&hs.ctx, layer).into_iter().map(|w| (w.id, w.rect)).collect() };
             let still = behind(hs);
-            use Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End, Home, PageDown, PageUp, Tab};
-            for key in [PageDown, PageDown, PageUp, PageUp, Home, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, End, PageUp, Tab] {
+            use Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End, Home, PageDown, PageUp};
+            for key in [PageDown, PageDown, PageUp, PageUp, Home, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, End, PageUp] {
                 press(hs, key, Modifiers::NONE);
                 settle(hs);
                 let now = behind(hs);
@@ -1845,8 +1846,22 @@ fn lists_work(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
                     break;
                 }
             }
+            press(hs, Key::Escape, Modifiers::NONE);
+            settle(hs);
+            let escaped = behind(hs);
+            give_focus(hs, list.id);
+            press(hs, accept, Modifiers::NONE);
+            settle(hs);
+            press(hs, Key::Tab, Modifiers::NONE);
+            settle(hs);
             if egui::Popup::is_id_open(&ctx, popup.id) {
                 bad("Tab leaves the list open".into());
+            }
+            // A control with no role may take over another one's id as the list goes.
+            let now = behind(hs);
+            let named: HashSet<Id> = widgets(&ctx, layer).iter().filter(|w| w.role.is_some()).map(|w| w.id).collect();
+            if escaped.iter().any(|(id, at)| named.contains(id) && now.iter().any(|w| w.0 == *id && (w.1.min - at.min).length() > 0.6)) {
+                bad("Tab leaves the panel other than Escape does".into());
             }
             give_focus(hs, list.id);
             press(hs, accept, Modifiers::NONE);
