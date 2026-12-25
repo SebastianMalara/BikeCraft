@@ -397,7 +397,16 @@ pub fn drop_down(
 ) -> egui::InnerResponse<Option<()>> {
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
-    let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
+    // A list with a filter box stays open on a click inside: on a low window it leaves room for a
+    // finger outside, to close it.
+    let spare = if filter.is_some() { 104.0 } else { 32.0 };
+    let height = (ui.ctx().content_rect().height() - spare).min(300.0);
+    // A click in a list with a filter box does not close it: the box takes it. A picked row
+    // closes the list itself ([`list_row`]).
+    let combo = match filter {
+        Some(_) => combo.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        None => combo,
+    };
     let out = combo
         .height(f32::INFINITY)
         .popup_style(egui::style::StyleModifier::new(|style| {
@@ -429,12 +438,13 @@ pub fn drop_down(
                 }
                 // It takes the width that the names give the list.
                 let width = if measuring { 0.0 } else { f32::INFINITY };
-                // Tab stays with the box, which hands it to the rows as Enter does; Shift+Tab has nowhere to go.
-                let on = ui.memory(|m| m.has_focus(edit))
-                    && ui.input_mut(|i| {
-                        i.consume_key(egui::Modifiers::SHIFT, Key::Tab);
-                        i.consume_key(egui::Modifiers::NONE, Key::Tab)
-                    });
+                // Tab stays with the box, which hands it to the rows as Enter does; Shift+Tab leaves
+                // the list for its control.
+                let typing = ui.memory(|m| m.has_focus(edit));
+                if typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, Key::Tab)) {
+                    ui.close();
+                }
+                let on = typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab));
                 let field = egui::TextEdit::singleline(&mut list.filter).id(edit).hint_text(hint).desired_width(width).lock_focus(true);
                 into_rows = ui.add(field).accessible_name(hint).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) || on;
                 ui.add_space(2.0);
@@ -446,7 +456,24 @@ pub fn drop_down(
                 ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
             }
             if !typing && ui.input(|i| i.key_pressed(Key::Tab)) {
-                ui.close();
+                // From the first row, Shift+Tab goes back to the box.
+                let first = || {
+                    ui.ctx().viewport(|v| {
+                        let mut rows = v.prev_pass.widgets.get_layer(ui.layer_id());
+                        let row = rows.find(|w| w.enabled && w.id != edit && w.sense.is_focusable() && w.sense.senses_click());
+                        row.map(|w| w.id)
+                    })
+                };
+                let focused = ui.memory(|m| m.focused());
+                if filter.is_some()
+                    && focused.is_some()
+                    && focused == first()
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, Key::Tab))
+                {
+                    ui.memory_mut(|m| m.request_focus(edit));
+                } else {
+                    ui.close();
+                }
             }
             scroll_body(ui, area, &mut |ui| {
                 // Home and End move the cursor while the filter is being typed.
@@ -531,7 +558,11 @@ fn focus_and_layer(ui: &Ui) -> Option<(Id, Id)> {
 }
 
 /// A new layout can give a control another id, and egui then drops its list: put the focus on
-/// the control, found again as the same one in the order of drawing.
+/// the control, found again as the same one in the order of drawing. Its id cannot serve, being
+/// what changed. This assumes a panel draws the same lists in the same order at every size; a
+/// window that does not calls [`leave_focus_to_window`]. One known exception: a phone has no
+/// accessory view picker, and if that was open the list in its place takes the focus. Guarded by the app's
+/// `a_panel_turned_while_open_goes_idle`.
 fn follow_control(ui: &Ui, control: &Response, popup: Id, open: bool) {
     let (key, frame, pass) = (Id::NULL.with("list-owner"), ui.ctx().cumulative_frame_nr(), ui.ctx().cumulative_pass_nr());
     let nth = ui.data_mut(|d| {

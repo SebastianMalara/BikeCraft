@@ -260,6 +260,19 @@ fn body_scroll_style(ui: &mut Ui) {
     };
 }
 
+/// A drawing is as tall as its width allows. In a body that holds one, a width that changed
+/// with the scroll bar could bring the bar and take it away for ever: the width to draw in,
+/// with the bar's place kept, shown or not.
+pub(crate) fn drawing_width(body: &Ui) -> f32 {
+    body.available_width() - body.spacing().scroll.allocated_width()
+}
+
+fn holds_drawing(form: &crate::forms::Form) -> bool {
+    form.diagram.is_some()
+        || form.schematic
+        || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)) || inline_drawing(&f.kind))
+}
+
 fn content_height(app: &BikeCraftApp) -> f32 {
     match app.panel() {
         Some(p) if p.cmd == "primary" => {
@@ -506,6 +519,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
     let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
+    let width = (is_primary || form.as_ref().is_some_and(holds_drawing)).then(|| drawing_width(&child));
     let out = egui::ScrollArea::vertical()
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
@@ -514,6 +528,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         // A scroll still on its way adds to the next one and can pass the field with the focus.
         .animated(false)
         .show(&mut child, |ui| {
+            if let Some(width) = width {
+                ui.set_max_width(width);
+            }
             if is_primary {
                 primary_form(app, ui, sheet, body.height());
             } else if let Some(form) = &form {
@@ -785,9 +802,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
             let (fields, taken) = spare_reason(child, &t, body, spare, 90.0);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields).animated(false);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
+            let width = holds_drawing(form).then(|| drawing_width(child));
             let out = scroll.show(child, |ui| {
+                if let Some(width) = width {
+                    ui.set_max_width(width);
+                }
                 let drawing = if scroll_diagram {
                     intro(app, ui);
                     pinned_drawing(app, ui, form, opened, body.height(), sheet)
@@ -1577,10 +1598,7 @@ pub(crate) fn short_screen(ctx: &egui::Context) -> bool {
 #[inline(never)]
 pub(crate) fn crowded_check(app: &BikeCraftApp, ctx: &egui::Context) -> bool {
     let window = ctx.content_rect();
-    window.width() <= 460.0
-        && window.height() < 760.0
-        && app.panel().is_some_and(|p| is_check_cmd(p.cmd))
-        && drawing_expanded(app)
+    window.width() <= 460.0 && window.height() < 760.0 && app.panel().is_some_and(|p| is_check_cmd(p.cmd)) && drawing_expanded(app)
 }
 
 /// Keep the diagram in view while its fields scroll. Reserve space for the first rows;
@@ -2522,7 +2540,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         show_combo(ui, label.id);
                         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
                     } else {
-                        form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, show_combo);
+                        // A tube's code is one word: where the box would break it, the box goes under the label.
+                        let code = matches!(f.key.as_str(), "top_tube" | "down_tube")
+                            .then(|| options.iter().find(|(v, _)| *v == *text).and_then(|(_, l)| l.split_whitespace().next()))
+                            .flatten();
+                        let code_w = code.map_or(0.0, |code| {
+                            ui.painter().layout_no_wrap(code.to_owned(), egui::TextStyle::Button.resolve(ui.style()), t.text).size().x
+                        });
+                        form_row(ui, id, label_w, CONTROL_MIN.max(code_w + 48.0), letter.as_deref(), &f.label, show_combo);
                     }
                     if chosen != *text {
                         match f.behaviour {

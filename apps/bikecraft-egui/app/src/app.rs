@@ -1733,6 +1733,7 @@ impl BikeCraftApp {
             }
             None => {
                 self.clear_pending();
+                crate::workspace::drop_waiting(&self.ctx);
                 return;
             }
         }
@@ -2849,6 +2850,13 @@ impl BikeCraftApp {
         }
     }
 
+    /// The list ends without being closed: its opener is not wanted back any more.
+    pub(crate) fn drop_rail_list(&mut self) {
+        if self.rail_list.take().is_some() {
+            self.rail_from = None;
+        }
+    }
+
     pub(crate) fn close_rail_list(&mut self) {
         self.rail_list = None;
         self.focus_back = Some(self.rail_from.take().unwrap_or(crate::tree::rail_id("expand")));
@@ -2858,7 +2866,7 @@ impl BikeCraftApp {
     fn set_params_collapsed(&mut self, collapsed: bool) {
         // A panel that was asked for takes its place back from the list.
         if !collapsed {
-            self.rail_list = None;
+            self.drop_rail_list();
         }
         let mut p = self.prefs();
         if p.params_collapsed != collapsed {
@@ -3676,7 +3684,11 @@ impl BikeCraftApp {
                     continue;
                 }
                 if ctx.input_mut(|i| i.consume_shortcut(&s.egui()))
-                    && (!modal || matches!(c.id, "fit_view" | "zoom_in" | "zoom_out") || (c.id == "settings" && self.settings_open))
+                    && (!modal
+                        || matches!(c.id, "zoom_in" | "zoom_out")
+                        // Fit view also goes to the project: not from another screen behind a dialog.
+                        || (c.id == "fit_view" && self.screen == Screen::Work)
+                        || (c.id == "settings" && self.settings_open))
                 {
                     self.run_command(c.id, ctx);
                 }

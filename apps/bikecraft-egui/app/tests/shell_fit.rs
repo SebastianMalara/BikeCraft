@@ -73,6 +73,7 @@ fn projects(hs: &mut Harness<'static, State>, count: usize) {
     settle(hs);
 }
 
+#[derive(Clone)]
 struct Shown {
     id: Id,
     label: String,
@@ -2001,9 +2002,21 @@ fn tab_from_the_filter_box_goes_to_the_first_row_it_leaves() {
                 assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: typing goes to the filter");
                 let first =
                     rows(&ctx).into_iter().find(|r| r.focusable && r.role.is_some_and(|x| x != Role::TextInput && x != Role::ScrollBar));
+                press(&hs, Key::Tab, Modifiers::NONE);
+                settle(&mut hs);
+                assert_eq!(ctx.memory(|m| m.focused()), first.as_ref().map(|r| r.id), "{cmd}: Tab does not reach the first row");
                 press(&hs, Key::Tab, Modifiers::SHIFT);
                 settle(&mut hs);
-                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab leaves the filter");
+                assert!(egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Shift+Tab from the first row closes the list");
+                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab does not go back to the box");
+                press(&hs, Key::Tab, Modifiers::SHIFT);
+                settle(&mut hs);
+                assert!(!egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Shift+Tab does not leave the list");
+                assert_eq!(ctx.memory(|m| m.focused()), Some(list.id), "{cmd}: the control is not focused");
+                press(&hs, Key::Enter, Modifiers::NONE);
+                settle(&mut hs);
+                hs.event(Event::Text("a".into()));
+                settle(&mut hs);
                 press(&hs, Key::Tab, Modifiers::NONE);
                 settle(&mut hs);
                 assert!(egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Tab in the filter closes the list");
@@ -2072,7 +2085,7 @@ fn lists_keep_their_row(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<Str
                 bad("Tab reaches nothing".into());
             }
             egui::Popup::close_all(&ctx);
-            // Back without asking for an idle app: two panels keep repainting on the way back.
+            // Back without the idle check: `a_panel_turned_while_open_goes_idle` holds that.
             hs.set_size(from / scale);
             hs.run_steps(8);
         }
@@ -2521,4 +2534,336 @@ fn a_list_closed_by_a_resize_leaves_the_focus_on_the_search_field() {
     window(&mut hs, vec2(320.0, 568.0), 1.5);
     assert!(!egui::Popup::is_any_open(&ctx));
     assert_eq!(ctx.memory(|m| m.focused()), Some(search));
+}
+
+/// Left alone, an open panel stops asking for frames: nothing in it moves by itself. A caret
+/// blink or an animation asks for a later frame or comes to an end, so neither needs an
+/// exception here.
+fn goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    for _ in 0..30 {
+        hs.step();
+        if hs.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay != std::time::Duration::ZERO {
+            return Vec::new();
+        }
+    }
+    vec!["never goes idle".into()]
+}
+
+const LEFT_ALONE: [(Vec2, f32); 8] = [
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1440.0, 900.0), 1.5),
+    (vec2(1024.0, 600.0), 1.0),
+    (vec2(1024.0, 600.0), 1.5),
+    (vec2(844.0, 390.0), 1.0),
+    (vec2(844.0, 390.0), 1.5),
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(390.0, 844.0), 1.5),
+];
+shards!(an_open_panel_left_alone_goes_idle, LEFT_ALONE, goes_idle);
+
+/// The same for a panel that stays open while the window goes through the other sizes and back.
+/// Its lists keep their order of drawing on the way: `follow_control` finds a list again by it.
+fn turned_goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let scale = app(hs).settings.ui_scale;
+    let from = hs.ctx.content_rect().size() * scale;
+    // A list's name is the salt of its id: the rest of the id is where the layout put it. The
+    // accessory panels' view picker is not drawn on a phone, and no list stands for it there.
+    let lists = |hs: &Harness<'static, State>| -> Vec<String> {
+        let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+        let salt = |id: Id| format!("{id:?}").rsplit(".with(IdSalt::new(").next().unwrap_or_default().to_owned();
+        let all = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| salt(w.id));
+        all.filter(|name| !name.contains("accessory-view")).collect()
+    };
+    let before = lists(hs);
+    for size in [vec2(1440.0, 900.0), vec2(1024.0, 600.0), vec2(844.0, 390.0), vec2(390.0, 844.0), from] {
+        hs.set_size(size / scale);
+        if !goes_idle(hs, _cmd).is_empty() {
+            out.push(format!("never goes idle at {}x{}", size.x, size.y));
+        }
+        let now = lists(hs);
+        if now != before {
+            out.push(format!("at {}x{} the lists {before:?} are drawn as {now:?}", size.x, size.y));
+        }
+    }
+    out
+}
+
+const TURNED: [(Vec2, f32); 3] = [(vec2(390.0, 844.0), 1.0), (vec2(390.0, 844.0), 1.5), (vec2(1440.0, 900.0), 1.0)];
+shards!(a_panel_turned_while_open_goes_idle, TURNED, turned_goes_idle);
+
+fn point_at(hs: &mut Harness<'static, State>, at: egui::Pos2, finger: bool) {
+    let touch = |phase| Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(1), phase, pos: at, force: None };
+    let button = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    if finger {
+        hs.event(touch(egui::TouchPhase::Start));
+    }
+    hs.event(Event::PointerMoved(at));
+    hs.event(button(true));
+    hs.step();
+    // The harness gives each event a frame: the finger lifts after the pointer, or it reads as a mouse.
+    hs.event(button(false));
+    if finger {
+        hs.event(touch(egui::TouchPhase::End));
+        hs.event(Event::PointerGone);
+    }
+    settle(hs);
+}
+
+/// A click or a tap on a list's filter box keeps the list open and types into the box; one
+/// outside closes it, and so does picking a row.
+#[test]
+fn the_filter_box_takes_a_click_and_a_tap() {
+    use bikecraft_core::drive_config::{Line, Rear};
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    // Tall, so that every list of a long panel is on screen.
+    window(&mut hs, vec2(1440.0, 2400.0), 1.0);
+    let (mut seen, mut failed) = (HashSet::new(), Vec::new());
+    let mut cases: Vec<(&str, usize)> = every_panel().into_iter().map(|c| (c, 0)).collect();
+    cases.extend([(bikecraft_egui::app::DRIVE_CONFIG, 1), (bikecraft_egui::app::DRIVE_CONFIG, 2)]);
+    for (cmd, setup) in cases {
+        app(&mut hs).open_command(cmd);
+        settle(&mut hs);
+        if setup > 0 {
+            let drive = app(&mut hs).panel_mut().and_then(|p| p.drive.as_deref_mut()).expect("configurator");
+            if setup == 1 {
+                drive.set_rear(Rear::Hub);
+            } else {
+                drive.set_line(Line::Belt);
+            }
+            settle(&mut hs);
+        }
+        let ctx = hs.ctx.clone();
+        let count = |hs: &Harness<'static, State>| -> Vec<Shown> {
+            let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+            shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable && w.visible.height() > 20.0).collect()
+        };
+        for n in 0..count(&hs).len() {
+            for finger in [false, true] {
+                // Read again for each pointer: a picked row can move the lists, or take one away.
+                let Some(list) = count(&hs).into_iter().nth(n) else { break };
+                let popup = LayerId::new(egui::Order::Foreground, list.id.with("popup"));
+                let open = |ctx: &egui::Context| egui::Popup::is_id_open(ctx, popup.id);
+                let filter = |ctx: &egui::Context| widgets(ctx, popup).into_iter().find(|r| r.role == Some(Role::TextInput));
+                point_at(&mut hs, list.rect.center(), finger);
+                if !open(&ctx) {
+                    failed.push(format!("{cmd}/{setup} list {n} finger {finger}: does not open"));
+                    continue;
+                }
+                let Some(field) = filter(&ctx) else {
+                    egui::Popup::close_all(&ctx);
+                    settle(&mut hs);
+                    break;
+                };
+                seen.insert((cmd, setup, n));
+                let mut bad = |what: &str| failed.push(format!("{cmd}/{setup} list {n} finger {finger}: {what}"));
+                // Away from the box first, so that the click has to bring the focus.
+                press(&hs, Key::ArrowDown, Modifiers::NONE);
+                settle(&mut hs);
+                point_at(&mut hs, field.rect.center(), finger);
+                if !open(&ctx) {
+                    bad("the filter box closes the list");
+                    continue;
+                }
+                if ctx.memory(|m| m.focused()) != Some(field.id) {
+                    bad("the filter box does not take the focus");
+                }
+                let rows = |ctx: &egui::Context| widgets(ctx, popup).into_iter().filter(|r| r.focusable).count();
+                let all = rows(&ctx);
+                hs.event(Event::Text("zzzz".into()));
+                settle(&mut hs);
+                if !open(&ctx) || rows(&ctx) >= all {
+                    bad("the box does not take typing");
+                }
+                for _ in 0..4 {
+                    press(&hs, Key::Backspace, Modifiers::NONE);
+                    hs.step();
+                }
+                settle(&mut hs);
+                // Outside: the far corner of the panel from the list.
+                let (_, place) = panel_place(&hs).expect("panel");
+                let area = ctx.memory(|m| m.area_rect(popup.id)).expect("list");
+                let corners =
+                    [place.right_bottom() - vec2(3.0, 3.0), place.left_bottom() + vec2(3.0, -3.0), place.left_top() + vec2(3.0, 3.0)];
+                let outside = corners.into_iter().find(|p| !area.expand(8.0).contains(*p)).expect("a corner beside the list");
+                point_at(&mut hs, outside, finger);
+                if open(&ctx) {
+                    bad("a click outside leaves the list open");
+                }
+                // The control itself still opens its list and closes it.
+                point_at(&mut hs, list.rect.center(), finger);
+                point_at(&mut hs, list.rect.center(), finger);
+                if open(&ctx) {
+                    bad("a second click on the control leaves the list open");
+                }
+                point_at(&mut hs, list.rect.center(), finger);
+                let row = widgets(&ctx, popup)
+                    .into_iter()
+                    .find(|r| r.focusable && r.role != Some(Role::TextInput) && r.role != Some(Role::ScrollBar));
+                match row {
+                    Some(row) => {
+                        point_at(&mut hs, row.visible.center(), finger);
+                        if open(&ctx) {
+                            bad("picking a row leaves the list open");
+                        }
+                    }
+                    None => bad("no row to pick"),
+                }
+                egui::Popup::close_all(&ctx);
+                settle(&mut hs);
+            }
+        }
+        app(&mut hs).close_panel();
+        settle(&mut hs);
+    }
+    println!("filtered lists: {seen:?}");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+    assert!(seen.len() >= 5, "only {} filtered lists", seen.len());
+}
+
+/// On a low window an open filtered list leaves room for a finger above or below it, to tap
+/// outside and close it, and its rows still scroll.
+#[test]
+fn a_filtered_list_on_a_low_window_leaves_room_to_tap_outside() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (mut tried, mut failed) = (0, Vec::new());
+    for (size, scale) in [(vec2(844.0, 390.0), 1.5), (vec2(844.0, 390.0), 1.0), (vec2(667.0, 340.0), 1.0)] {
+        window(&mut hs, size, scale);
+        for cmd in every_panel() {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            let ctx = hs.ctx.clone();
+            let shown = panel_place(&hs).map(|(layer, _)| widgets(&ctx, layer)).unwrap_or_default();
+            for list in shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable) {
+                give_focus(&mut hs, list.id);
+                press(&hs, Key::Enter, Modifiers::NONE);
+                settle(&mut hs);
+                let popup = list.id.with("popup");
+                let layer = LayerId::new(egui::Order::Foreground, popup);
+                let filtered = widgets(&ctx, layer).iter().any(|r| r.role == Some(Role::TextInput));
+                if let Some(rect) = ctx.memory(|m| m.area_rect(popup)).filter(|_| filtered) {
+                    tried += 1;
+                    let screen = ctx.content_rect();
+                    let free = (rect.top() - screen.top()).max(screen.bottom() - rect.bottom());
+                    if free < 44.0 {
+                        failed.push(format!("{}x{} {scale} {cmd}: {free} free beside {rect:?} of {screen:?}", size.x, size.y));
+                    }
+                }
+                egui::Popup::close_all(&ctx);
+                settle(&mut hs);
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(tried >= 6, "only {tried} filtered lists opened");
+    assert!(failed.is_empty(), "{} of {tried}:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// In a check, the focus can move by key while the mouse still rests on another field: the letter
+/// that scrolls into view is the focused field's, not the hovered one's.
+#[test]
+fn a_check_scrolls_to_the_focused_letter_not_the_hovered_one() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (mut tried, mut failed) = (0, Vec::new());
+    for (size, scale) in [(vec2(667.0, 340.0), 1.3), (vec2(844.0, 390.0), 1.5)] {
+        window(&mut hs, size, scale);
+        // The panels whose drawing is `checks.rs`.
+        for cmd in every_panel().into_iter().filter(|c| matches!(*c, "tolerances" | "fork_travel" | "steering" | "lean" | "uci" | "mass")) {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            let beside = app(&mut hs).probe.layout.is_some_and(|l| l.params_columns);
+            if let Some((layer, place)) = panel_place(&hs).filter(|_| beside) {
+                let ctx = hs.ctx.clone();
+                let shown = |ctx: &egui::Context| widgets(ctx, layer);
+                let letter = |ctx: &egui::Context, c: &str| {
+                    shown(ctx).into_iter().find(|w| w.label.starts_with(&format!("{c} \u{2014} ")) && w.role == Some(Role::Button))
+                };
+                // The fields by the letter their row is marked with.
+                let marks = texts(&hs, place);
+                let fields: Vec<(String, Shown)> = shown(&ctx)
+                    .into_iter()
+                    .filter(|w| w.role == Some(Role::TextInput) && w.visible.height() > 20.0)
+                    .filter_map(|w| {
+                        let near = |m: &&(String, Rect, Rect)| {
+                            m.0.len() == 1 && m.1.right() <= w.rect.right() && (m.1.center().y - w.rect.center().y).abs() < 14.0
+                        };
+                        marks.iter().find(near).map(|m| (m.0.clone(), w.clone()))
+                    })
+                    .collect();
+                // Partly scrolled too: the drawing stays in sight while the focused letter is not.
+                for (name, field) in &fields {
+                    for ((other_name, other), by) in fields.iter().flat_map(|f| (0..24).map(move |step| (f, step as f32 * -5.0))) {
+                        if name == other_name {
+                            continue;
+                        }
+                        ctx.memory_mut(|m| m.surrender_focus(field.id));
+                        scroll_panel(&mut hs, place, &COLUMNS[..1], 600.0);
+                        if by < 0.0 {
+                            scroll_panel(&mut hs, place, &COLUMNS[..1], by);
+                        }
+                        if letter(&ctx, name).is_some_and(|w| w.visible.height() >= w.rect.height() - 0.5) {
+                            continue;
+                        }
+                        hs.event(Event::PointerMoved(other.rect.center()));
+                        settle(&mut hs);
+                        // The focus moves as a key moves it, in a frame in which the mouse moves too.
+                        ctx.memory_mut(|m| m.request_focus(field.id));
+                        hs.event(Event::PointerMoved(other.rect.center() + vec2(1.0, 0.0)));
+                        hs.step();
+                        settle(&mut hs);
+                        if letter(&ctx, name).is_none() {
+                            continue;
+                        }
+                        tried += 1;
+                        if letter(&ctx, name).is_none_or(|w| w.visible.height() < w.rect.height() - 0.5) {
+                            failed.push(format!("{cmd} {scale}: {name} with the mouse on {other_name}, scrolled {by}"));
+                        }
+                        hs.event(Event::PointerMoved(pos2(1.0, 1.0)));
+                        settle(&mut hs);
+                    }
+                }
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(tried > 0, "no hidden letter to try");
+    assert!(failed.is_empty(), "{} of {tried}:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// A tube's code stays whole in its closed list, also on a phone.
+#[test]
+fn a_tube_code_is_not_broken_in_the_middle() {
+    let mut hs = harness();
+    app(&mut hs).open_sample();
+    settle(&mut hs);
+    let (mut codes, mut failed) = (0, Vec::new());
+    for lang in [Lang::It, Lang::En, Lang::De] {
+        app(&mut hs).settings.lang = lang;
+        for (size, scale) in [(vec2(390.0, 844.0), 1.0), (vec2(320.0, 568.0), 1.0), (vec2(390.0, 844.0), 1.5), (vec2(1440.0, 900.0), 1.0)] {
+            window(&mut hs, size, scale);
+            app(&mut hs).open_command("tube_catalog");
+            settle(&mut hs);
+            for clipped in &hs.output().shapes {
+                let egui::Shape::Text(t) = &clipped.shape else { continue };
+                let full = t.galley.text();
+                let Some(code) = full.split_whitespace().find(|w| w.len() >= 8 && w.chars().any(|c| c.is_ascii_digit())) else {
+                    continue;
+                };
+                codes += 1;
+                let whole = t.galley.rows.iter().any(|r| r.row.glyphs.iter().map(|g| g.chr).collect::<String>().contains(code));
+                if !whole {
+                    failed.push(format!("{lang:?} {}x{} {scale}: {code} is broken", size.x, size.y));
+                }
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(codes > 0, "no code painted");
+    assert!(failed.is_empty(), "{} of {codes}:\n{}", failed.len(), failed.join("\n"));
 }
