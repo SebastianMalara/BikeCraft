@@ -378,8 +378,8 @@ impl Configuration {
                 ("pitch_a_deg", m.pitch_a_deg, -45., 45.),
                 ("pitch_b_deg", m.pitch_b_deg, -45., 45.),
             ] {
-                if !(min..=max).contains(&value)
-                    && !(field.starts_with("phase") && value < 360. && value > 0.)
+                if !((min..=max).contains(&value)
+                    || field.starts_with("phase") && value < 360. && value > 0.)
                 {
                     return Err(error.range(field, min, max, true));
                 }
