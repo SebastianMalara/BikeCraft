@@ -272,11 +272,6 @@ pub fn reveal_focus(ui: &Ui) {
     }
 }
 
-/// Where a window whose lists stop under its title says where that ends.
-pub fn title_bottom_id(ui: &Ui) -> Id {
-    ui.layer_id().id.with("title-bottom")
-}
-
 fn drawing_column_id() -> Id {
     Id::NULL.with("drawing-column")
 }
@@ -389,13 +384,7 @@ pub fn drop_down(
 ) -> egui::InnerResponse<Option<()>> {
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
-    let window = ui.ctx().content_rect();
-    let mut height = (window.height() - 32.0).min(300.0);
-    // Under a window's title, a list takes the larger of the room below its control and above it.
-    if let Some(title) = ui.data(|d| d.get_temp::<f32>(title_bottom_id(ui))) {
-        let top = ui.cursor().top();
-        height = height.min((window.bottom() - top - 44.0).max(top - title - 14.0));
-    }
+    let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
     let out = combo
         .height(f32::INFINITY)
         .popup_style(egui::style::StyleModifier::new(|style| {

@@ -1098,26 +1098,6 @@ fn a_scrolled_list_leaves_no_ring_of_a_row_out_of_view() {
     assert!(slivers.is_empty(), "{}", slivers.join("\n"));
 }
 
-/// The language list of Settings, opened upward on the smallest phone, leaves the window's title.
-#[test]
-fn the_language_list_stops_under_the_settings_title() {
-    let mut hs = harness();
-    app(&mut hs).settings.lang = Lang::De;
-    window(&mut hs, vec2(320.0, 568.0), 1.5);
-    app(&mut hs).settings_open = true;
-    settle(&mut hs);
-    let modal = hs.ctx.memory(|m| m.top_modal_layer()).expect("settings");
-    let shown = widgets(&hs.ctx, modal);
-    let close = shown.iter().find(|w| w.role == Some(Role::Button) && w.rect.top() < 40.0).expect("the close button").rect;
-    let language = shown.into_iter().rfind(|w| w.role == Some(Role::ComboBox)).unwrap();
-    give_focus(&mut hs, language.id);
-    press(&hs, Key::Enter, Modifiers::NONE);
-    settle(&mut hs);
-    let (layer, ..) = focused_row(&hs, None).expect("a row of the list has the focus");
-    let list = hs.ctx.memory(|m| m.area_rect(layer.id)).unwrap();
-    assert!(list.top() >= close.bottom() && list.bottom() <= hs.ctx.content_rect().bottom(), "{list:?} covers the title over {close:?}");
-}
-
 /// Every row of choices in Settings reads, and is walked by Tab, in the order given here.
 #[test]
 fn settings_choices_keep_their_reading_and_tab_order() {

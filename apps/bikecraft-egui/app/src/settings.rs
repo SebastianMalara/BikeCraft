@@ -477,8 +477,6 @@ pub fn window(
             t.text,
         );
         p.hline(rect.x_range(), head.bottom(), Stroke::new(1.0, t.border));
-        let id = widgets::title_bottom_id(ui);
-        ui.data_mut(|d| d.insert_temp(id, head.bottom()));
         let grab = Rect::from_min_max(head.min, pos2(head.right() - 44.0, head.bottom()));
         let title = ui.interact(grab, ui.unique_id().with("title"), Sense::hover());
         crate::a11y::heading(ui, &title, lang.t("settings"));
