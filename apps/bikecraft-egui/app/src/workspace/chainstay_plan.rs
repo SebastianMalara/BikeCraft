@@ -365,15 +365,15 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
 
     let Some(plan) = projection(app, ui, chain, side == "drive") else {
-        let painter = ui.painter().with_clip_rect(free);
-        let title = banner(&painter, free, free.top() + 8.0, title, ink, app.tokens.drawing.bg);
+        let mut texts = Texts::new(ui.painter().with_clip_rect(free), free, covered, app.tokens.drawing.bg);
+        let top = free.top() + inset(free.height(), 8.0);
+        let mut y = texts.banner(top, title, ink).map_or(top, |r| r.bottom() + 5.0);
         let scene = &app.doc().drawing.scene;
         let unavailable = if scene["effective_geometry"]["chainstay_layout"] == "legacy_yoke" { "plan.yoke" } else { "plan.na" };
-        let mut y = title.bottom() + 5.0;
         for text in plan::clearances(lang, app.settings.units, scene, &role) {
-            y = banner(&painter, free, y, &text, ink, app.tokens.drawing.bg).bottom() + 4.0;
+            y = texts.banner(y, &text, ink).map_or(y, |r| r.bottom() + 4.0);
         }
-        warning_banner(app, &painter, free, y, lang.t(unavailable));
+        texts.banner(y, &format!("⚠ {}", lang.t(unavailable)), app.tokens.warning);
         return;
     };
     let projection = &plan.projection;
@@ -399,14 +399,13 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     if narrow {
         fit_area.max.y = fit_area.max.y.min(safe_bottom - 4.0);
     }
-    let mut banners_bottom = free.top();
     if narrow {
         // Narrow canvas: the wrapped clearance/warning banners stack tall and would reach
         // into the fitted projection, letting the H/I and bend badges overdraw the text.
         // Measure the stack and fit the projection below it (every stay family), but keep
         // a minimum height so a tall stack (expanded sheet) cannot push it under the strip.
         let reserve = banner_stack_height(app, ui, free, title, side, family, projection);
-        banners_bottom = free.top() + reserve;
+        let banners_bottom = free.top() + reserve;
         let want = fit_area.min.y.max(banners_bottom + 6.0);
         let cap = (fit_area.max.y - 76.0).max(fit_area.min.y);
         fit_area.min.y = want.min(cap);
@@ -440,39 +439,38 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let bg = app.tokens.drawing.bg;
     let warning = app.tokens.warning;
     let unit = app.settings.units;
-    let top_side = edge_label(&painter, free, side_label("left"), ink, bg, false, covered);
-    edge_label(&painter, free, side_label("drive"), ink, bg, true, covered);
-    let mut header = free;
-    header.max.x = top_side.left() - 6.0;
-    let heading = banner(&painter, header, free.top() + 8.0, title, ink, bg);
-    let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
-    crate::a11y::heading(ui, &label, title);
-    let mut banner_y = heading.bottom() + 5.0;
+    let mut texts = Texts::new(painter.clone(), free, covered, bg);
+    let top = free.top() + inset(free.height(), 8.0);
+    // The title, then the sides' names; where they do not all fit, the names are worth more.
+    let names = |texts: &mut Texts, titled: bool| {
+        let heading = titled.then(|| texts.banner(top, title, ink)).flatten();
+        (heading, texts.side(side_label("left"), ink, false), texts.side(side_label("drive"), ink, true))
+    };
+    let mut fits = |titled| {
+        texts.dry = true;
+        let (_, left, drive) = names(&mut texts, titled);
+        texts.dry = false;
+        texts.placed.clear();
+        left.is_some() && drive.is_some()
+    };
+    let titled = fits(true) || !fits(false);
+    let (heading, top_side, _) = names(&mut texts, titled);
+    if let Some(heading) = heading {
+        let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
+        crate::a11y::heading(ui, &label, title);
+    }
+    let mut banner_y = heading.map_or(top, |r| r.bottom() + 5.0);
     let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
     let text = format!("{} · {}", side_label(side), lang.t(mode));
-    banner_y = banner(&painter, free, banner_y.max(top_side.bottom()), &text, ink, bg).bottom() + 4.0;
+    banner_y = banner_y.max(top_side.map_or(banner_y, |r| r.bottom()));
+    banner_y = texts.banner(banner_y, &text, ink).map_or(banner_y, |r| r.bottom() + 4.0);
     let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, side == "drive", chain).collect();
     for (index, (text, warn)) in clearance_rows.iter().enumerate() {
-        let rect = banner(&painter, free, banner_y, text, if *warn { warning } else { ink }, bg);
+        let Some(rect) = texts.banner(banner_y, text, if *warn { warning } else { ink }) else { continue };
         let response = ui.interact(rect, ui.unique_id().with(("stay-clearance", index)), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
         banner_y = rect.bottom() + 2.0;
     }
-    let mut placed: Vec<Rect> = Vec::new();
-    let mut layout = BadgeLayout {
-        free,
-        active: narrow,
-        floor_y: if narrow { banners_bottom + 2.0 } else { free.top() },
-        obstacles: covered,
-        placed: &mut placed,
-    };
-    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
-        let index = usize::from(gap.ring);
-        let Some((text, warn)) = clearance_rows.get(index) else { continue };
-        let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
-        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
-    }
-
     let scene = &app.doc().drawing.scene;
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
     let bends = config["bends"].as_array().cloned().unwrap_or_default();
@@ -489,12 +487,12 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     } else {
         None
     };
-    if let Some(notice) = notice {
-        warning_banner(app, &painter, free, banner_y, &notice);
-        return;
+    let fixed = notice.is_some();
+    if let Some(notice) = &notice {
+        texts.banner(banner_y, &format!("⚠ {notice}"), warning);
     }
     let mut notices = Vec::new();
-    for (index, bend) in bends.iter().enumerate() {
+    for (index, bend) in bends.iter().enumerate().filter(|_| !fixed) {
         let y = bend["offset_y_mm"].as_f64().unwrap_or(0.0);
         let z = plan::vertical_offset(bend["offset_z_mm"].as_f64().unwrap_or(0.0));
         let warning = if y == 0.0 || projection.bend_vertices.get(index).is_none_or(Option::is_none) {
@@ -509,13 +507,22 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         }
     }
     for (index, text) in notices.into_iter().enumerate() {
-        let rect = warning_banner(app, &painter, free, banner_y, &text);
+        let Some(rect) = texts.banner(banner_y, &format!("⚠ {text}"), warning) else { continue };
         let response = ui.interact(rect, ui.unique_id().with(("stay-warning", index)), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
         banner_y = rect.bottom() + 4.0;
     }
 
-    if touch_navigation {
+    let mut placed = texts.placed;
+    let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, placed: &mut placed };
+    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
+        let index = usize::from(gap.ring);
+        let Some((text, warn)) = clearance_rows.get(index) else { continue };
+        let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
+        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
+    }
+
+    if fixed || touch_navigation {
         return;
     }
     let drag_active = app.drag.is_some();
@@ -791,40 +798,31 @@ fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, sid
     h
 }
 
-/// Where a badge may sit on a narrow canvas: below the banner stack, inside the
-/// canvas, and clear of the panels/status strip and of the badges already placed.
-/// Wide canvases keep the exact anchor (`active` is false).
+/// Where a badge may sit on a narrow canvas: inside it, clear of the panels and the status
+/// strip, of the texts and of the badges already placed. Wide canvases keep the exact anchor
+/// (`active` is false).
 struct BadgeLayout<'a> {
     free: Rect,
     active: bool,
-    floor_y: f32,
     obstacles: &'a [Rect],
     placed: &'a mut Vec<Rect>,
 }
 
 impl BadgeLayout<'_> {
-    /// Nudge a badge below the banner stack, inside the canvas, and clear of the
-    /// obstacles and the badges already placed; record the settled rect.
-    fn settle(&mut self, mut rect: Rect) -> Rect {
+    /// The clear place nearest to `rect`, recorded; none when the canvas is full.
+    fn settle(&mut self, rect: Rect) -> Option<Rect> {
         let size = rect.size();
-        if rect.min.y < self.floor_y {
-            rect.min.y = self.floor_y;
-        }
-        for _ in 0..16 {
-            let hit = self.obstacles.iter().chain(self.placed.iter()).find(|r| r.intersects(rect)).copied();
-            let Some(hit) = hit else { break };
-            let down = Rect::from_min_size(pos2(rect.min.x, hit.bottom() + 4.0), size);
-            let up = Rect::from_min_size(pos2(rect.min.x, hit.min.y - size.y - 4.0), size);
-            let down_ok = down.max.y <= self.free.bottom() && !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(down));
-            rect = if down_ok { down } else { up };
-            if rect.min.y < self.floor_y {
-                rect.min.y = self.floor_y;
-            }
-        }
-        let max = (self.free.max - size).max(self.free.min);
-        let rect = Rect::from_min_size(rect.min.clamp(self.free.min, max), size);
-        self.placed.push(rect);
-        rect
+        let (min, max) = (self.free.min, (self.free.max - size).max(self.free.min));
+        let at = |at: Pos2| Rect::from_min_size(at, size);
+        let clear = |p: &Pos2| !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(at(*p)));
+        let want = rect.min.clamp(min, max);
+        let steps = |from: f32, to: f32| (0..=((to - from) / 6.0) as usize).map(move |i| from + 6.0 * i as f32);
+        let spot = Some(want).filter(clear).or_else(|| {
+            let all = steps(min.y, max.y).flat_map(|y| steps(min.x, max.x).map(move |x| pos2(x, y)));
+            all.filter(clear).min_by(|a, b| a.distance_sq(want).total_cmp(&b.distance_sq(want)))
+        })?;
+        self.placed.push(at(spot));
+        Some(at(spot))
     }
 }
 
@@ -837,7 +835,8 @@ fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, col
     let mut end = pos2((at.x + 18.0).min(free.right() - 12.0), (at.y - 18.0).max(free.top() + 12.0));
     let mut rect = Rect::from_center_size(end, vec2(24.0, 24.0));
     if layout.active {
-        rect = layout.settle(rect);
+        let Some(at) = layout.settle(rect) else { return };
+        rect = at;
         end = rect.center();
     }
     painter.line_segment([at, end], Stroke::new(1.0, ink.gamma_multiply(0.65)));
@@ -862,43 +861,11 @@ fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color3
     let max = (free.max - size).max(free.min);
     let mut rect = Rect::from_min_size(pos2(x, at.y - size.y / 2.0).clamp(free.min, max), size);
     if layout.active {
-        rect = layout.settle(rect);
+        let Some(at) = layout.settle(rect) else { return };
+        rect = at;
     }
     painter.rect_filled(rect, 5.0, bg);
     painter.galley(rect.min + vec2(5.0, 2.0), galley, ink);
-}
-
-/// A side's name against the top or the bottom edge; `covered`: the cards it must stay above.
-fn edge_label(painter: &Painter, free: Rect, text: &str, ink: Color32, bg: Color32, bottom: bool, covered: &[Rect]) -> Rect {
-    // A name breaks only between words: a narrow strip gets a wider box, then smaller type.
-    let max = (free.width() - 38.0).max(1.0);
-    let longest = |size| {
-        let width = |w: &str| painter.layout_no_wrap(w.to_owned(), theme::font_semibold(size), ink).size().x;
-        text.split_whitespace().map(width).fold(0.0, f32::max)
-    };
-    let size = if longest(12.0) > max { 11.0 } else { 12.0 };
-    let wrap = (free.width() * 0.4 - 20.0).max(longest(size)).min(max);
-    let galley = painter.layout(text.to_owned(), theme::font_semibold(size), ink, wrap);
-    let size = galley.size() + vec2(14.0, 8.0);
-    let y = if bottom { free.bottom() - size.y - 8.0 } else { free.top() + 8.0 };
-    let mut rect = Rect::from_min_size(pos2(free.right() - size.x - 12.0, y), size);
-    // The Fit button's card, and a sheet, lie over the lower part of the canvas: beside it
-    // where there is room, so that a low strip keeps the two names apart, else above.
-    for card in covered.iter().filter(|r| r.center().y > free.center().y) {
-        if card.intersects(rect.expand(4.0)) {
-            let beside = card.left() - 4.0 - rect.width();
-            let by =
-                if beside >= free.left() + 4.0 { vec2(beside - rect.left(), 0.0) } else { vec2(0.0, card.top() - 4.0 - rect.bottom()) };
-            rect = rect.translate(by);
-        }
-    }
-    painter.rect_filled(rect, 5.0, bg);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, ink);
-    rect
-}
-
-fn warning_banner(app: &BikeCraftApp, painter: &Painter, free: Rect, y: f32, text: &str) -> Rect {
-    banner(painter, free, y, &format!("⚠ {text}"), app.tokens.warning, app.tokens.drawing.bg)
 }
 
 /// Banner text metrics: compact on a narrow canvas so the wrapped stack stays
@@ -913,11 +880,96 @@ fn banner_wrap(free: Rect) -> f32 {
     (free.width() - if free.width() < 480.0 { 24.0 } else { 36.0 }).max(1.0)
 }
 
-fn banner(painter: &Painter, free: Rect, y: f32, text: &str, ink: Color32, bg: Color32) -> Rect {
-    let vpad = banner_vpad(free);
-    let galley = painter.layout(text.to_owned(), theme::font_semibold(banner_font(free)), ink, banner_wrap(free));
-    let rect = Rect::from_min_size(pos2(free.left() + 12.0, y), galley.size() + vec2(14.0, vpad));
-    painter.rect_filled(rect, 5.0, bg);
-    painter.galley(rect.min + vec2(7.0, vpad / 2.0), galley, ink);
-    rect
+/// The plan's texts: each in the first place that is inside the canvas, clear of the cards
+/// over it and of the texts before it, and that breaks no word. With no such place it is left
+/// out whole, so the texts to keep come first.
+struct Texts<'a> {
+    painter: Painter,
+    free: Rect,
+    covered: &'a [Rect],
+    placed: Vec<Rect>,
+    bg: Color32,
+    /// Find the places without painting.
+    dry: bool,
+}
+
+impl<'a> Texts<'a> {
+    fn new(painter: Painter, free: Rect, covered: &'a [Rect], bg: Color32) -> Self {
+        Self { painter, free, covered, placed: Vec::new(), bg, dry: false }
+    }
+
+    /// A line of the stack on the left, from `y` down.
+    fn banner(&mut self, y: f32, text: &str, ink: Color32) -> Option<Rect> {
+        let free = self.free;
+        self.place(text, ink, banner_font(free), banner_wrap(free), banner_vpad(free), y, false, false)
+    }
+
+    /// A side's name on the right, against the top or the bottom edge.
+    fn side(&mut self, text: &str, ink: Color32, bottom: bool) -> Option<Rect> {
+        let free = self.free;
+        let edge = inset(free.height(), 8.0);
+        let y = if bottom { free.bottom() - edge } else { free.top() + edge };
+        self.place(text, ink, 12.0, (free.width() * 0.4 - 20.0).max(1.0), 8.0, y, bottom, true)
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn place(&mut self, text: &str, ink: Color32, font: f32, wrap: f32, vpad: f32, y: f32, up: bool, right: bool) -> Option<Rect> {
+        // Cards keep a margin; a text keeps its own.
+        let taken: Vec<Rect> = self.covered.iter().map(|r| r.expand(3.0)).chain(self.placed.iter().copied()).collect();
+        let side = inset(self.free.width(), 12.0);
+        let (near, far) = (self.free.left() + side, self.free.right() - side);
+        // Where a text may start, the nearest to the wanted place first.
+        let mut ys: Vec<f32> = taken.iter().map(|r| if up { r.top() - 1.0 } else { r.bottom() + 1.0 }).collect();
+        ys.retain(|at| if up { *at < y } else { *at > y });
+        ys.push(y);
+        ys.sort_by(|a, b| if up { b.total_cmp(a) } else { a.total_cmp(b) });
+        let mut xs: Vec<f32> = taken.iter().map(|r| if right { r.left() - 1.0 } else { r.right() + 1.0 }).collect();
+        xs.retain(|at| *at > near && *at < far);
+        xs.push(if right { far } else { near });
+        xs.sort_by(|a, b| if right { b.total_cmp(a) } else { a.total_cmp(b) });
+        for &y in &ys {
+            for &x in &xs {
+                // How far it may reach: the other edge, or short of what is beside it.
+                let mut ends: Vec<f32> = taken.iter().map(|r| if right { r.right() + 1.0 } else { r.left() - 1.0 }).collect();
+                ends.retain(|at| if right { *at < x && *at > near } else { *at > x && *at < far });
+                ends.push(if right { self.free.left() + 4.0 } else { far + 14.0 });
+                ends.sort_by(|a, b| if right { a.total_cmp(b) } else { b.total_cmp(a) });
+                for end in ends {
+                    let room = (end - x).abs() - 14.0;
+                    if room < 24.0 {
+                        continue;
+                    }
+                    for (size, wrap) in [(font, wrap.min(room)), (font, room), (11.0, room)] {
+                        let galley = self.painter.layout(text.to_owned(), theme::font_semibold(size), ink, wrap);
+                        let size = galley.size() + vec2(14.0, vpad);
+                        let min = pos2(if right { x - size.x } else { x }, if up { y - size.y } else { y });
+                        let rect = Rect::from_min_size(min, size);
+                        if self.free.contains_rect(rect) && !taken.iter().any(|r| r.intersects(rect)) && whole_words(&galley) {
+                            if !self.dry {
+                                self.painter.rect_filled(rect, 5.0, self.bg);
+                                self.painter.galley(rect.min + vec2(7.0, vpad / 2.0), galley, ink);
+                            }
+                            self.placed.push(rect);
+                            return Some(rect);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+/// A text's distance from the canvas's edge: next to none across a strip.
+fn inset(length: f32, wide: f32) -> f32 {
+    if length < 110.0 { 2.0 } else { wide }
+}
+
+/// No row ends inside a word; a hyphen is a place to break.
+fn whole_words(galley: &egui::Galley) -> bool {
+    let inside = |c: char| c != ' ' && c != '-';
+    galley.rows.windows(2).all(|pair| {
+        let (end, start) = (pair[0].glyphs.last(), pair[1].glyphs.first());
+        pair[0].ends_with_newline || end.zip(start).is_none_or(|(a, b)| !inside(a.chr) || b.chr == ' ')
+    })
 }
