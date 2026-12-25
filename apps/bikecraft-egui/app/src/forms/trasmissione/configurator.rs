@@ -1157,10 +1157,14 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
-        let body = Rect::from_min_max(
+        let mut body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
         );
+        // The refusal has its own line, never over the buttons.
+        if let Some(error) = &config.error {
+            crate::form_ui::status_strip(ui, &t, &mut body, error, t.error);
+        }
         if body.width() < 640.0 {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
@@ -1195,6 +1199,17 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
+        // Mark the refused input, as the other panels do.
+        let rejected = config.error.as_ref().and(config.rejected_input());
+        if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
+            ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
+                field.rect,
+                CornerRadius::same(size::RADIUS_SM),
+                Stroke::new(1.0, t.error),
+                egui::StrokeKind::Outside,
+            );
+            crate::form_ui::mark_refused(ui, field.id);
+        }
         let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > panels::FOOTER_HEIGHT);
         config.pending_text = config.rejected_input().is_some();
         let edited = config.has_edits();
@@ -1206,11 +1221,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             outcome = Outcome::Cancel;
         }
         crate::form_ui::pending_stay(app, &mut footer, recovery);
-        if let Some(error) = &config.error {
-            footer.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.label(RichText::new(error).size(size::FONT_SMALL).color(t.error));
-            });
-        }
     });
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == CMD && p.drive.is_none()) {
         p.drive = Some(config);

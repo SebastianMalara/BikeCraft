@@ -127,6 +127,35 @@ mod tests {
         rect
     }
 
+    /// Configura: the refused input is marked, the reason is announced and has a
+    /// line of its own, clear of Cancel and Apply.
+    #[test]
+    fn a_refused_crank_length_in_configure_is_marked_said_and_clear_of_the_buttons() {
+        for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {
+            let context = format!("{size} {lang:?}");
+            let mut h = harness(size, lang);
+            open(&mut h, "drive_wizard");
+            let crank = Id::NULL.with(0usize);
+            h.ctx.memory_mut(|m| m.request_focus(crank));
+            h.run_steps(3);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("999".into()));
+            h.run_steps(2);
+            h.key_press(egui::Key::Tab);
+            h.run_steps(2);
+            assert!(!app(&mut h).apply_drive(), "{context}");
+            h.run_steps(8);
+            let error = app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.clone().expect("refused");
+            let reason = label(&h, &error);
+            for button in [lang.t("apply"), lang.t("cancel")] {
+                let button = h.get_by_role_and_label(Role::Button, button).rect();
+                assert!(!reason.intersects(button), "{context}: {reason:?} over {button:?}");
+            }
+            assert_eq!(h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(error.as_str())).count(), 1, "{context}");
+            assert_eq!(h.query_all_by(|n| n.data().invalid().is_some()).count(), 1, "{context}: marked");
+        }
+    }
+
     #[test]
     fn a_refusal_is_read_whole_beside_its_field_on_a_phone() {
         for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {
