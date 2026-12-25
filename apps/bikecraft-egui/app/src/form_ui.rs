@@ -500,7 +500,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         leave_room(&child, opened, body);
     }
     let pinned_height = child.cursor().top() - diagram_top;
-    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 124.0);
+    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 90.0);
     body.max.y -= taken;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
@@ -3799,8 +3799,10 @@ mod tests {
                 .map(|n| n.rect())
                 .collect()
         }
-        let cases: [(&str, &str, Status, bool, &str); 8] = [
+        let cases: [(&str, &str, Status, bool, &str); 9] = [
             ("edit", "stem", Status::Ready, false, "refusal.editToApply"),
+            // A panel whose drawing and letters leave the fields little room.
+            ("edit under letters", "wheels", Status::Ready, false, "refusal.editToApply"),
             ("window", "profile", Status::Ready, false, "refusal.editToApply"),
             ("loading", "wheels", Status::Loading, false, "diagram.loading"),
             ("failed", "wheels", Status::Failed, false, "diagram.failed"),
