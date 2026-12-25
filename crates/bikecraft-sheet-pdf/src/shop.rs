@@ -1919,7 +1919,7 @@ mod tests {
     #[test]
     fn shop_sheet_reasons_stay_in_their_box() {
         let row = json!({});
-        for lang in 0..CODES.len() {
+        for (lang, code) in CODES.iter().enumerate() {
             for page in [[297., 210.], [279.4, 215.9]] {
                 let empty = || End {
                     joint: String::new(),
@@ -1935,7 +1935,7 @@ mod tests {
                     ends: [empty(), empty()],
                 }
                 .page(lang, page, "2026-12-25");
-                boxed(&sheet, CODES[lang]);
+                boxed(&sheet, code);
             }
         }
     }
