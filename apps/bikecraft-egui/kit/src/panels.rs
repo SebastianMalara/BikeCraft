@@ -504,6 +504,13 @@ pub fn layout(req: &Request) -> Layout {
         );
         card_rect(work, at, size, if collapsed { HEADER_HEIGHT } else { params_min_height.min(dock.height()) })
     });
+    // The drawing keeps clear of one column of icons only. The further columns of a low window's
+    // rail lie over it: fitting it beside them would push its far readings off the screen.
+    let spare = if tree_mode == TreeMode::Rail { (tree_take - side(Some(RAIL_WIDTH))).max(0.0) } else { 0.0 };
+    match tree_edge {
+        Edge::Left => free.min.x -= spare,
+        Edge::Right => free.max.x += spare,
+    }
     Layout {
         work,
         tree_mode,

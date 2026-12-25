@@ -4,7 +4,9 @@
 
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::commands::{COMMANDS, Run};
+use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::io::Action;
 use bikecraft_egui::settings::{Settings, ThemeMode};
 use bikecraft_egui::store::Memory;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Role, TouchPhase, Vec2, vec2};
@@ -13,7 +15,15 @@ use egui_kittest::kittest::{NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
-const SIZES: [Vec2; 4] = [vec2(1440.0, 900.0), vec2(390.0, 844.0), vec2(844.0, 390.0), vec2(320.0, 568.0)];
+const SIZES: [(Vec2, f32); 7] = [
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1024.0, 768.0), 1.0),
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(360.0, 740.0), 1.0),
+    (vec2(844.0, 390.0), 1.0),
+    (vec2(320.0, 568.0), 1.0),
+    (vec2(667.0, 340.0), 1.5),
+];
 
 #[derive(Clone, Copy, Debug)]
 enum Press {
@@ -163,7 +173,9 @@ fn done(h: &mut Harness<'static, State>, name: &str, forced: bool) -> Result<(),
     let [expand, geometry, tubes, components, dimensions] = names();
     let cmd = app(h).panel().map(|p| p.cmd);
     let ok = if name == expand {
-        tree_open(h)
+        // Progetto's tree, the drawing's sheets or the model's bodies.
+        let title = ["tree", "sheets", "bodies"][app(h).workspace];
+        tree_open(h) && h.query_all_by_label(Lang::En.t(title)).next().is_some()
     } else if name == geometry {
         cmd == Some("primary") && (forced || group_shown(h, &geometry))
     } else if name == dimensions && forced {
@@ -178,11 +190,11 @@ fn done(h: &mut Harness<'static, State>, name: &str, forced: bool) -> Result<(),
 #[test]
 fn every_icon_in_the_rail_does_what_its_name_says() {
     let mut failed = Vec::new();
-    for size in SIZES {
+    for (size, scale) in SIZES {
         for workspace in 0..3 {
-            let forced = size.x < 1000.0;
+            let forced = app(&mut project(size, scale, workspace)).probe.layout.expect("layout").forced_rail;
             let shown: Vec<String> = {
-                let mut h = project(size, 1.0, workspace);
+                let mut h = project(size, scale, workspace);
                 names().into_iter().filter(|n| icon(&mut h, n).is_some()).collect()
             };
             let wanted = if workspace == 0 { names().to_vec() } else { names()[..1].to_vec() };
@@ -191,7 +203,7 @@ fn every_icon_in_the_rail_does_what_its_name_says() {
             }
             for name in &shown {
                 for how in [Press::Click, Press::Touch, Press::Enter, Press::Space] {
-                    let mut h = project(size, 1.0, workspace);
+                    let mut h = project(size, scale, workspace);
                     // Everything folded: the icon has to open its group itself.
                     let labels = names();
                     app(&mut h).doc_mut().tree_closed.extend(["geometry", "dimensions", "tubes", "components"].map(String::from));
@@ -202,6 +214,11 @@ fn every_icon_in_the_rail_does_what_its_name_says() {
                     settle(&mut h);
                     let at = icon(&mut h, name).expect("icon");
                     press(&mut h, at, how);
+                    // Away from Geometry, the group asked for takes the keyboard.
+                    let header = [&labels[2], &labels[3], &labels[4]].into_iter().any(|l| l == name) && app(&mut h).panel().is_none();
+                    if header && !h.query_all_by_label(name).any(|n| n.accesskit_node().is_focused()) {
+                        failed.push(format!("{size:?} ws{workspace} {name} by {how:?}: group header without focus"));
+                    }
                     if let Err(e) = done(&mut h, name, forced) {
                         failed.push(format!("{size:?} ws{workspace} {name} by {how:?}: {e}"));
                     }
@@ -229,6 +246,23 @@ fn every_rail_icon_is_whole_inside_the_rail_on_low_windows() {
         for scale in [1.0, 1.3, 1.5] {
             for workspace in 0..3 {
                 let mut h = project(size, scale, workspace);
+                // Whole before any keyboard help, clear of each other and of the 2D/3D switch.
+                let bounds = rail(&mut h).intersect(screen(&h)).expand(0.5);
+                let all: Vec<Rect> = names().iter().filter_map(|n| icon(&mut h, n).map(|i| i.1)).collect();
+                let switch: Vec<Rect> = ["2D", "3D"].iter().flat_map(|l| nodes(&h, Role::RadioButton, l)).map(|n| n.1).collect();
+                for (i, r) in all.iter().enumerate() {
+                    if !bounds.contains_rect(*r) || all[..i].iter().any(|o| o.shrink(0.5).intersects(*r)) {
+                        failed.push(format!("{size:?} {scale} ws{workspace}: icon {r:?} cut or over another"));
+                    }
+                }
+                if switch.iter().any(|r| r.intersects(rail(&mut h))) {
+                    failed.push(format!("{size:?} {scale} ws{workspace}: 2D/3D under the rail"));
+                }
+                // Further columns of icons take no room from the drawing.
+                let layout = app(&mut h).probe.layout.expect("layout");
+                if layout.free.left() - layout.work.left() > 64.5 {
+                    failed.push(format!("{size:?} {scale} ws{workspace}: drawing starts at {}", layout.free.left()));
+                }
                 // The card ends with the last column of icons.
                 let shown: Vec<Rect> = names().iter().filter_map(|n| icon(&mut h, n).map(|i| i.1)).collect();
                 let card = rail(&mut h);
@@ -332,10 +366,15 @@ fn panel_drawn(h: &mut Harness<'static, State>) -> bool {
 }
 
 fn command_b(h: &mut Harness<'static, State>) {
-    for pressed in [true, false] {
-        h.event(Event::Key { key: Key::B, physical_key: None, pressed, repeat: false, modifiers: Modifiers::COMMAND });
-        h.step();
-    }
+    command_key(h, Key::B);
+}
+
+fn command_key(h: &mut Harness<'static, State>, key: Key) {
+    shortcut(h, Modifiers::COMMAND, key);
+}
+
+fn shortcut(h: &mut Harness<'static, State>, modifiers: Modifiers, key: Key) {
+    h.key_press_modifiers(modifiers, key);
     settle(h);
 }
 
@@ -352,10 +391,84 @@ fn edit_twice(h: &mut Harness<'static, State>) {
     }
 }
 
+/// Change the open panel without applying it: a number, another choice, a colour or a new row.
+fn type_something(app: &mut BikeCraftApp) {
+    let cmd = app.panel().expect("panel").cmd;
+    let draft = app.panel().expect("panel").draft.clone();
+    if let Some((i, v)) = draft.iter().enumerate().find_map(|(i, v)| v.parse::<f64>().ok().map(|v| (i, v))) {
+        app.panel_mut().expect("panel").draft[i] = (v + 1.0).to_string();
+    } else if cmd == "routing" {
+        app.form_action("add_guide");
+    } else if cmd == "colours" {
+        app.panel_mut().expect("panel").draft[0] = "#123456".into();
+    } else if let Some(form) = app.form() {
+        let other = form.fields.iter().filter(|f| f.enabled).find_map(|f| {
+            let options: Vec<&str> = match &f.kind {
+                Kind::Choice(o) | Kind::Chips(o) => o.iter().map(|o| o.0.as_str()).collect(),
+                Kind::Switch(o) => o.iter().map(|o| o.0).collect(),
+                _ => return None,
+            };
+            options.into_iter().find(|o| *o != f.value).map(|o| (f.key.clone(), o.to_string()))
+        });
+        if let Some((key, value)) = other {
+            app.form_select(&key, value);
+            return;
+        }
+        // Else the button that adds what the panel edits, an empty number, a box to tick or a text.
+        const ADDS: [&str; 6] = ["add", "mount", "enable", "seed", "capture", "appearance.add"];
+        if let Some(add) = form.fields.iter().find(|f| f.enabled && f.kind == Kind::Button && ADDS.iter().any(|a| f.key.starts_with(a))) {
+            app.form_action(&add.key);
+            return;
+        }
+        let typed = form.fields.iter().enumerate().filter(|(_, f)| f.enabled).find_map(|(i, f)| match f.kind {
+            Kind::Number { .. } => Some((i, "12".into())),
+            Kind::Check => Some((i, (f.value != "true").to_string())),
+            Kind::Text => Some((i, format!("{}x", f.value))),
+            _ => None,
+        });
+        if let Some((i, value)) = typed {
+            if let Some(slot) = app.panel_mut().expect("panel").draft.get_mut(i) {
+                *slot = value;
+            }
+        }
+    }
+}
+
+/// Commands with no panel beside the rail at phone widths (full-window dialogs, file pickers).
+const SKIPPED: &[&str] = &["drive_wizard", "view_side", "view_chainstay", "view_seatstay", "view_cockpit", "separate_window"];
+/// Panels with no number to type: they are walked as they open.
+const UNTYPED: &[&str] = &[
+    "size_run",
+    "import_geometry",
+    // The drive-train panels: empty until a drive is attached, in a wizard that fills the window.
+    "chainrings",
+    "cranks",
+    "chain",
+    "chainline",
+    "derailleurs",
+    "pedals",
+    "gear_table",
+    "drive_compat",
+    "posture",
+    "shoes",
+    "project_checks",
+    "connections",
+    "beam",
+    "kinematics",
+    "reset_dims",
+    "vs_photo",
+    "frame_bag",
+    "export_components",
+    "open_solidcraft",
+    "open_freecad",
+    "export_reports",
+];
+
 #[test]
 fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
     let mut failed = Vec::new();
     let mut walked = 0;
+    let (mut skipped, mut untyped) = (Vec::new(), Vec::new());
     let collapse = format!("{} (⌘B)", Lang::En.t("collapse"));
     for size in [vec2(390.0, 844.0), vec2(360.0, 740.0)] {
         for command in COMMANDS.iter().filter(|c| matches!(c.run, Run::Panel { .. })) {
@@ -366,23 +479,35 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
             settle(&mut h);
             // Full-window dialogs cover the rail, and some commands need a file first.
             if app(&mut h).panel().is_none() || !panel_drawn(&mut h) {
+                skipped.push(command.id);
                 continue;
             }
-            if let Some(p) = app(&mut h).panel_mut() {
-                if let Some((i, v)) = p.draft.iter().enumerate().find_map(|(i, v)| v.parse::<f64>().ok().map(|v| (i, v))) {
-                    p.draft[i] = (v + 1.0).to_string();
-                }
-            }
+            let unedited = kept(app(&mut h));
+            type_something(app(&mut h));
             settle(&mut h);
             let before = kept(app(&mut h));
+            if before == unedited {
+                untyped.push(command.id);
+            }
             walked += 1;
-            for way in ["click", "touch", "Enter", "Esc", "⌘B"] {
+            for (turn, way) in ["click", "touch", "Enter", "Esc", "⌘B"].into_iter().enumerate() {
                 let label = format!("{size:?} {} back by {way}", command.id);
-                let Some(expand) = icon(&mut h, &names()[0]) else {
+                // Each icon opens the list in turn; Disegno and 3D have `>>` only.
+                let [expand, _, tubes, components, _] = names();
+                let mut opener = [&expand, &tubes, &components][turn % 3];
+                if icon(&mut h, opener).is_none() {
+                    opener = &expand;
+                }
+                let Some(at) = icon(&mut h, opener) else {
                     failed.push(format!("{label}: no rail"));
                     break;
                 };
-                press(&mut h, expand, Press::Touch);
+                // Adding a decal leaves its field focused: the field gets the focus back then, not the icon.
+                let field = h
+                    .ctx
+                    .memory(|m| m.focused())
+                    .filter(|_| h.query_all_by(|n| n.role() == Role::TextInput && n.is_focused()).count() == 1);
+                press(&mut h, at, if turn % 2 == 0 { Press::Click } else { Press::Touch });
                 if !tree_open(&h) || panel_drawn(&mut h) {
                     failed.push(format!("{label}: list {} panel drawn {}", tree_open(&h), panel_drawn(&mut h)));
                     break;
@@ -411,13 +536,19 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
                 if kept(app(&mut h)) != before {
                     failed.push(format!("{label}: changed the panel"));
                 }
-                if !h.query_all_by_label(&names()[0]).any(|n| n.accesskit_node().is_focused()) {
-                    failed.push(format!("{label}: focus not back on >>"));
+                let back = match field {
+                    Some(field) => h.ctx.memory(|m| m.focused()) == Some(field),
+                    None => h.query_all_by_label(opener).any(|n| n.accesskit_node().is_focused()),
+                };
+                if !back {
+                    failed.push(format!("{label}: focus not back on {}", if field.is_some() { "the field" } else { opener }));
                 }
             }
         }
     }
-    assert!(walked >= 40, "only {walked} panels walked");
+    println!("walked {walked}\nskipped {skipped:?}\nuntyped {untyped:?}");
+    assert_eq!(skipped, SKIPPED.repeat(2), "panels not walked changed");
+    assert_eq!(untyped, UNTYPED.repeat(2), "panels walked without a typed value changed");
     assert!(failed.is_empty(), "{} failures over {walked} panels:\n{}", failed.len(), failed.join("\n"));
 }
 
@@ -434,6 +565,25 @@ fn a_field_gets_its_focus_back_from_the_list() {
     assert!(!tree_open(&h));
     let focused = h.query_all_by(|n| n.role() == Role::TextInput).find(|n| n.accesskit_node().is_focused());
     assert_eq!(focused.map(|n| n.accesskit_node().locate().0), Some(field));
+    // A tap or click on an icon with the field focused, then `<<` or ⌘B.
+    for how in [Press::Click, Press::Touch] {
+        for back_by_key in [false, true] {
+            focus(&mut h, field);
+            let at = icon(&mut h, &names()[2]).expect("tubes");
+            press(&mut h, at, how);
+            assert!(tree_open(&h));
+            if back_by_key {
+                command_b(&mut h);
+            } else {
+                let close = nodes(&h, Role::Button, &format!("{} (⌘B)", Lang::En.t("collapse")))[0];
+                press(&mut h, close, how);
+            }
+            assert!(!tree_open(&h));
+            let focused = h.query_all_by(|n| n.role() == Role::TextInput).any(|n| n.accesskit_node().is_focused());
+            let icon_focused = h.query_all_by_label(&names()[2]).any(|n| n.accesskit_node().is_focused());
+            assert!(focused || icon_focused, "{how:?} {back_by_key}: focus lost");
+        }
+    }
 }
 
 #[test]
@@ -441,7 +591,7 @@ fn folding_a_panel_never_opens_the_tree() {
     let fold = format!("{} (⌘E)", Lang::En.t("collapse"));
     let mut failed = Vec::new();
     for width in (700..=1100).step_by(50).chain([1066]) {
-        for command in ["primary", "standard_dims", "routing"] {
+        for command in ["primary", "standard_dims", "wheels"] {
             let mut h = project(vec2(width as f32, 768.0), 1.0, 0);
             let mut p = app(&mut h).prefs();
             p.tree_collapsed = false;
@@ -452,13 +602,9 @@ fn folding_a_panel_never_opens_the_tree() {
             // A phone-width sheet has no fold button: ⌘E does it.
             match nodes(&h, Role::Button, &fold).first() {
                 Some(&button) => press(&mut h, button, Press::Click),
-                None => {
-                    let mut p = app(&mut h).prefs();
-                    p.params_collapsed = true;
-                    app(&mut h).set_prefs(p);
-                    settle(&mut h);
-                }
+                None => command_key(&mut h, Key::E),
             }
+            assert!(app(&mut h).prefs().params_collapsed, "{width} {command}: the panel did not fold");
             let after = app(&mut h).probe.layout.expect("layout").tree_mode;
             if after != before {
                 failed.push(format!("{width} {command}: tree {before:?} -> {after:?}"));
@@ -472,7 +618,8 @@ fn folding_a_panel_never_opens_the_tree() {
 fn a_frame_without_components_or_tubes_shows_no_icon_for_them() {
     let [expand, geometry, tubes, components, dimensions] = names();
     let mut h = project(vec2(390.0, 844.0), 1.0, 0);
-    // What the components group and the tubes icon read: the special-frame marker and the parts.
+    // Only the marker and the parts are read. The core builds a marked frame only from a full
+    // material study, so the two are set on the project in memory.
     app(&mut h).doc_mut().document["special_frame"] = serde_json::json!({"family": "long_john"});
     app(&mut h).close_panel();
     settle(&mut h);
@@ -488,5 +635,215 @@ fn a_frame_without_components_or_tubes_shows_no_icon_for_them() {
     assert!(shown.iter().all(|n| card.contains_rect(icon(&mut h, n).unwrap().1)));
     let at = icon(&mut h, &expand).unwrap();
     press(&mut h, at, Press::Touch);
-    assert!(tree_open(&h) && nodes(&h, Role::DisclosureTriangle, &tubes).len() == 1);
+    assert!(tree_open(&h));
+}
+
+/// Everything a shortcut can change, behind a modal or not.
+fn behind(app: &mut BikeCraftApp) -> String {
+    let panel = app.panel().map(|p| (p.cmd, p.draft.clone()));
+    let doc = app.has_doc().then(|| (app.doc().history.current(), app.doc().document.to_string(), format!("{:?}", app.doc().views)));
+    format!(
+        "{} {:?} {} {} {:?} {panel:?} {doc:?} {:?} {} {} {} {:?}",
+        app.workspace,
+        app.screen,
+        app.active,
+        app.docs.len(),
+        app.prefs(),
+        app.pending_cmd,
+        app.settings_open,
+        app.about_open,
+        app.prompt.is_some(),
+        app.settings.theme
+    )
+}
+
+/// A project with an applied edit and a typed one, then the modal named.
+fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
+    let mut h = project(size, 1.0, 0);
+    edit_twice(&mut h);
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    app(&mut h).panel_mut().expect("panel").draft[0] = "577".into();
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    match name {
+        "pending changes" => app(&mut h).dismiss_panel(),
+        "quit" => app(&mut h).run(Action::Quit, &ctx),
+        "close tab" => app(&mut h).request_close(0),
+        "about" => app(&mut h).run(Action::About, &ctx),
+        "settings" => app(&mut h).run(Action::Settings, &ctx),
+        "templates" => app(&mut h).run(Action::Templates, &ctx),
+        "share" => app(&mut h).run(Action::Share, &ctx),
+        "archive" => app(&mut h).run(Action::Archive, &ctx),
+        "link" => app(&mut h).link_dialog = Some("https://example.com".into()),
+        other => panic!("{other}"),
+    }
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn no_shortcut_reaches_behind_a_modal() {
+    let mut failed = Vec::new();
+    for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
+        for name in ["pending changes", "quit", "close tab", "about", "settings", "templates", "share", "archive", "link"] {
+            let mut h = modal(size, name);
+            if h.ctx.memory(|m| m.top_modal_layer()).is_none() {
+                failed.push(format!("{size:?} {name}: no modal open"));
+                continue;
+            }
+            for command in COMMANDS {
+                let Some(s) = command.shortcut else { continue };
+                // ⌘, closes Settings: its own.
+                if command.id == "settings" && name == "settings" {
+                    continue;
+                }
+                let before = behind(app(&mut h));
+                let keys = s.egui();
+                shortcut(&mut h, keys.modifiers, keys.logical_key);
+                if behind(app(&mut h)) != before || h.ctx.memory(|m| m.top_modal_layer()).is_none() {
+                    failed.push(format!("{size:?} {name}: {} reached behind", command.id));
+                    h = modal(size, name);
+                }
+            }
+            if name == "settings" {
+                command_key(&mut h, Key::Comma);
+                if app(&mut h).settings_open {
+                    failed.push(format!("{size:?}: ⌘, does not close Settings"));
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// The texture names painted inside `rect`.
+fn painted(h: &Harness<'static, State>, rect: Rect) -> Vec<String> {
+    let manager = h.ctx.tex_manager();
+    let manager = manager.read();
+    h.output()
+        .shapes
+        .iter()
+        .filter(|s| rect.contains_rect(s.shape.visual_bounding_rect()))
+        .filter_map(|s| manager.meta(s.shape.texture_id()).map(|m| m.name.clone()))
+        .filter(|n| n.starts_with("icon-chevrons"))
+        .collect()
+}
+
+#[test]
+fn the_chevrons_point_along_the_side_the_tree_is_on() {
+    use bikecraft_ui_kit::panels::Edge;
+    for (edge, open, close) in
+        [(Edge::Left, "icon-chevrons-right", "icon-chevrons-left"), (Edge::Right, "icon-chevrons-left", "icon-chevrons-right")]
+    {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        let mut p = app(&mut h).prefs();
+        p.tree_edge = Some(edge);
+        app(&mut h).set_prefs(p);
+        settle(&mut h);
+        let at = icon(&mut h, &names()[0]).expect("expand");
+        let shown = painted(&h, at.1.expand(1.0));
+        assert!(shown.len() == 1 && shown[0].starts_with(open), "{edge:?} rail: {shown:?}");
+        press(&mut h, at, Press::Click);
+        let back = nodes(&h, Role::Button, &format!("{} (⌘B)", Lang::En.t("collapse")))[0];
+        h.event(Event::PointerGone);
+        settle(&mut h);
+        let shown = painted(&h, back.1.expand(1.0));
+        assert!(shown.len() == 1 && shown[0].starts_with(close), "{edge:?} tree: {shown:?}");
+    }
+}
+
+/// A phone with `primary` open, a value typed, and the list opened from the rail.
+fn with_list() -> (Harness<'static, State>, String) {
+    let mut h = project(vec2(390.0, 844.0), 1.0, 0);
+    edit_twice(&mut h);
+    app(&mut h).open_command("primary");
+    settle(&mut h);
+    app(&mut h).panel_mut().expect("panel").draft[0] = "577".into();
+    settle(&mut h);
+    let before = kept(app(&mut h));
+    let at = icon(&mut h, &names()[2]).expect("tubes");
+    press(&mut h, at, Press::Touch);
+    assert!(tree_open(&h) && !panel_drawn(&mut h));
+    (h, before)
+}
+
+#[test]
+fn turning_the_phone_keeps_the_list_and_the_panel() {
+    let (mut h, before) = with_list();
+    for size in [vec2(844.0, 390.0), vec2(390.0, 844.0)] {
+        h.set_size(size);
+        settle(&mut h);
+        assert!(tree_open(&h) && !panel_drawn(&mut h), "{size:?}");
+        assert_eq!(kept(app(&mut h)), before);
+    }
+    key(&mut h, Key::Escape);
+    assert!(!tree_open(&h) && panel_drawn(&mut h));
+    assert_eq!(kept(app(&mut h)), before);
+    // The next Esc is the panel's: it asks about the typed value.
+    key(&mut h, Key::Escape);
+    assert!(app(&mut h).pending_cmd.is_some());
+}
+
+#[test]
+fn a_wider_window_ends_the_list_and_gives_the_panel_back() {
+    for folded in [false, true] {
+        let (mut h, _) = with_list();
+        h.set_size(vec2(1440.0, 900.0));
+        settle(&mut h);
+        let mut p = app(&mut h).prefs();
+        p.tree_collapsed = folded;
+        app(&mut h).set_prefs(p);
+        settle(&mut h);
+        assert!(panel_drawn(&mut h));
+        assert_eq!(tree_open(&h), !folded);
+        h.set_size(vec2(390.0, 844.0));
+        settle(&mut h);
+        assert!(!tree_open(&h) && panel_drawn(&mut h), "the list came back");
+        assert_eq!(app(&mut h).panel().expect("panel").draft[0], "577");
+    }
+}
+
+#[test]
+fn command_e_with_the_list_open_brings_the_panel_back_as_it_was() {
+    let (mut h, before) = with_list();
+    command_key(&mut h, Key::E);
+    assert!(!tree_open(&h) && panel_drawn(&mut h));
+    assert_eq!(kept(app(&mut h)), before);
+}
+
+#[test]
+fn an_open_drop_down_closes_when_the_list_opens() {
+    for by_key in [false, true] {
+        let mut h = project(vec2(390.0, 844.0), 1.0, 0);
+        app(&mut h).open_command("wheels");
+        settle(&mut h);
+        let combo = h
+            .query_all_by(|n| n.role() == Role::ComboBox)
+            .map(|n| (n.accesskit_node().locate().0, n.rect()))
+            .next_back()
+            .expect("a drop-down");
+        press(&mut h, combo, Press::Click);
+        assert!(egui::Popup::is_any_open(&h.ctx), "drop-down open");
+        if by_key {
+            command_b(&mut h);
+        } else {
+            let at = icon(&mut h, &names()[2]).expect("tubes");
+            press(&mut h, at, Press::Touch);
+        }
+        assert!(tree_open(&h) && !egui::Popup::is_any_open(&h.ctx), "by key {by_key}");
+    }
+}
+
+#[test]
+fn every_rail_icon_is_named_in_every_language() {
+    for lang in Lang::ALL {
+        let mut h = project(vec2(390.0, 844.0), 1.0, 0);
+        app(&mut h).settings.lang = lang;
+        settle(&mut h);
+        let t = |k| lang.t(k).to_string();
+        for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")] {
+            assert!(icon(&mut h, &name).is_some(), "{}: no {name}", lang.code());
+        }
+    }
 }

@@ -3565,6 +3565,8 @@ impl BikeCraftApp {
         });
         let shifted = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| s.shift));
         let plain = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| !s.shift));
+        // A modal swallows every shortcut that is not its own: nothing behind it may change.
+        let modal = ctx.memory(|m| m.top_modal_layer().is_some());
         if !colour_popup_open {
             for c in shifted.chain(plain) {
                 let Some(s) = c.shortcut else { continue };
@@ -3574,12 +3576,12 @@ impl BikeCraftApp {
                 if matches!(c.id, "undo" | "redo") {
                     continue;
                 }
-                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) && (!modal || (c.id == "settings" && self.settings_open)) {
                     self.run_command(c.id, ctx);
                 }
             }
             // ⌘+ also arrives as Plus on some layouts.
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) && !modal {
                 self.run(Action::ZoomIn, ctx);
             }
         }

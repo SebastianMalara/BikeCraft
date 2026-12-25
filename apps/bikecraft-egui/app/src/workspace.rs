@@ -42,10 +42,14 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     }
     // On a phone on its side an open panel takes the toolbar's height too, and so does a check
     // with its drawing open on a small phone: a whole result must show under the drawing.
-    let short = params_open
-        && !list
-        && !(prefs.params_collapsed && !content.wide)
-        && (crate::form_ui::short_screen(ui.ctx()) || crate::form_ui::crowded_check(app, ui.ctx()));
+    // A list in the panel's place needs that height too.
+    let short = if list {
+        crate::form_ui::short_screen(ui.ctx())
+    } else {
+        params_open
+            && !(prefs.params_collapsed && !content.wide)
+            && (crate::form_ui::short_screen(ui.ctx()) || crate::form_ui::crowded_check(app, ui.ctx()))
+    };
 
     // Ribbon (two levels), from the command table.
     let ribbon_rect = Rect::from_min_size(area.min, vec2(area.width(), if short { 0.0 } else { ribbon::height() }));
@@ -1169,8 +1173,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
         // The rail wins the tap: a handle under it is no target and no keyboard stop.
         let rail = app.probe.layout.filter(|l| l.tree_mode == panels::TreeMode::Rail).and_then(|l| l.tree);
-        let available =
-            work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.intersects(hit));
+        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.intersects(hit));
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
         // A finger's tap on a handle that opens nothing still has to be reported,
         // so that it can go to a neighbour.
