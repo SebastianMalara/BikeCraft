@@ -1,5 +1,6 @@
 //! Workshop tube drawings. Compiled into the native encoder and the lazy web worker.
 use std::fmt::Write;
+use std::sync::OnceLock;
 
 use bikecraft_core::{
     assembly,
@@ -548,20 +549,45 @@ impl CopyText {
     }
 }
 
-/// Width in millimetres with the advances of the face the PDF embeds.
+/// The face the PDF embeds, parsed once. A browser that has not fetched it yet
+/// gets `None` now and the face later.
+fn face() -> Option<&'static ttf_parser::Face<'static>> {
+    static FACE: OnceLock<ttf_parser::Face<'static>> = OnceLock::new();
+    if FACE.get().is_none() {
+        let (sans, _) = crate::fonts().ok()?;
+        let _ = FACE.set(ttf_parser::Face::parse(sans, 0).ok()?);
+    }
+    FACE.get()
+}
+
+/// Advance in ems. `drawings` refuses to lay a sheet out without the face, so
+/// the estimate only stands in for a glyph the face lacks.
+fn advance(c: char) -> f64 {
+    face()
+        .and_then(|face| {
+            let advance = face.glyph_hor_advance(face.glyph_index(c)?)?;
+            Some(f64::from(advance) / f64::from(face.units_per_em()))
+        })
+        .unwrap_or(0.65)
+}
+
+/// Width in millimetres.
 fn measure(value: &str, size: f64) -> f64 {
-    let face = crate::fonts()
-        .ok()
-        .and_then(|(sans, _)| ttf_parser::Face::parse(sans, 0).ok());
-    let em = |c: char| {
-        face.as_ref()
-            .and_then(|face| {
-                let advance = face.glyph_hor_advance(face.glyph_index(c)?)?;
-                Some(f64::from(advance) / f64::from(face.units_per_em()))
-            })
-            .unwrap_or(0.65)
-    };
-    value.chars().map(em).sum::<f64>() * size
+    value.chars().map(advance).sum::<f64>() * size
+}
+
+/// A letter with the accents that sit on it (they have no advance of their own).
+fn clusters(mut rest: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        let end = rest
+            .char_indices()
+            .skip(1)
+            .find(|(_, c)| advance(*c) > 0.)
+            .map_or(rest.len(), |(i, _)| i);
+        let (head, tail) = rest.split_at(end);
+        rest = tail;
+        (!head.is_empty()).then_some(head)
+    })
 }
 
 fn text(svg: &mut String, x: f64, y: f64, size: f64, value: &str) {
@@ -597,12 +623,12 @@ fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
             line.truncate(kept);
             lines.push(String::new());
         }
-        for c in word.chars() {
+        for cluster in clusters(word) {
             let line = lines.last_mut().expect("never empty");
-            line.push(c);
-            if measure(line, size) > width && line.chars().count() > 1 {
-                line.pop();
-                lines.push(c.to_string());
+            line.push_str(cluster);
+            if measure(line, size) > width && line.len() > cluster.len() {
+                line.truncate(line.len() - cluster.len());
+                lines.push(cluster.to_owned());
             }
         }
     }
@@ -610,17 +636,34 @@ fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
     lines
 }
 
-/// The project name in two lines at most, "…" where it is cut. `tail` follows
-/// it and is always whole.
+/// The project name in two lines at most, "…" wherever it is cut. `tail`
+/// follows it and is always whole.
 fn name_lines(name: &str, tail: &str, width: f64, size: f64) -> Vec<String> {
-    // 400 characters never fit two lines. The cap keeps a huge imported name
-    // from being measured again for every character dropped.
-    let mut shown: String = name.chars().take(400).collect();
-    let mut lines = fit(&format!("{shown}{tail}"), width, size);
-    while lines.len() > 2 && shown.pop().is_some() {
-        lines = fit(&format!("{}…{tail}", shown.trim_end()), width, size);
+    let name = name.trim();
+    if name.is_empty() {
+        return fit(tail.trim_start_matches([' ', '·']), width, size);
     }
-    lines
+    // No two lines of any sheet hold 1000 letters: the cap bounds a huge
+    // imported name, and reaching it counts as cut.
+    let kept: Vec<&str> = clusters(name).take(1000).collect();
+    let lines = |n: usize| {
+        let head = kept[..n].concat();
+        let mark = if head.len() < name.len() { "…" } else { "" };
+        fit(&format!("{}{mark}{tail}", head.trim_end()), width, size)
+    };
+    let (mut fits, mut over) = (0, kept.len() + 1);
+    if lines(kept.len()).len() <= 2 {
+        fits = kept.len();
+    }
+    while over - fits > 1 && fits < kept.len() {
+        let middle = (fits + over) / 2;
+        if lines(middle).len() <= 2 {
+            fits = middle;
+        } else {
+            over = middle;
+        }
+    }
+    lines(fits)
 }
 
 fn stack(svg: &mut String, x: f64, y: f64, size: f64, lines: &[String]) -> f64 {
@@ -698,9 +741,9 @@ impl TubeSheet<'_> {
                 " · Dopo aver montato il piantone",
                 " · Cut after the seat tube is fitted",
                 " · Erst nach dem Einbau des Sitzrohrs",
-                " · Tras el tubo del sillín",
-                " · Après le tube de selle",
-                " · Depois do tubo do selim",
+                " · Con el tubo del sillín ya montado",
+                " · Tube de selle monté",
+                " · Tubo do selim montado",
             ]),
             Some("seat_left_seat" | "seat_drive_seat") => t([
                 " · Per ultima, dopo i foderi bassi",
@@ -1078,20 +1121,16 @@ impl TubeSheet<'_> {
                 "Só a forma · SEM ESCALA",
             ]),
         );
-        text(
-            svg,
-            x + width - 64.,
-            131.,
-            3.2,
-            t([
-                "Vista dentro questa estremità",
-                "Seen looking into this end",
-                "Blick in dieses Rohrende",
-                "Visto mirando dentro de este extremo",
-                "Vu en regardant dans ce bout",
-                "Visto olhando para dentro desta ponta",
-            ]),
-        );
+        let seen = t([
+            "Vista dentro questa estremità",
+            "Seen looking into this end",
+            "Blick in dieses Rohrende",
+            "Visto mirando dentro de este extremo",
+            "Vu en regardant dans cette extrémité",
+            "Visto olhando para dentro desta extremidade",
+        ]);
+        let left = x + width - measure(seen, 3.2).max(64.);
+        text(svg, left, 131., 3.2, seen);
     }
 
     fn butts(&self, svg: &mut String, copy: CopyText, x: f64, width: f64) {
@@ -1128,24 +1167,23 @@ impl TubeSheet<'_> {
         }
         if !warnings.is_empty() {
             write!(svg,r##"<rect x="{x}" y="28" width="{width}" height="10" stroke="#18282b" stroke-width=".6" fill="none"/>"##).unwrap();
-            text(
-                svg,
-                x + 2.,
-                34.,
-                3.6,
-                &format!(
-                    "{} · {}",
-                    t([
-                        "RINFORZO CORTO",
-                        "BUTT SHORT",
-                        "VERSTÄRK. ZU KURZ",
-                        "REFUERZO CORTO",
-                        "RENFORT TROP COURT",
-                        "REFORÇO CURTO",
-                    ]),
-                    warnings.join(" · ")
-                ),
-            );
+            let label = t([
+                "RINFORZO CORTO",
+                "BUTT SHORT",
+                "VERSTÄRK. ZU KURZ",
+                "REFUERZO CORTO",
+                "RENFORT TROP COURT",
+                "REFORÇO CURTO",
+            ]);
+            let ends = warnings.join(" · ");
+            let whole = format!("{label} · {ends}");
+            // A safety warning takes a second line before it takes small print.
+            if measure(&whole, 3.6) <= width - 4. {
+                text(svg, x + 2., 34., 3.6, &whole);
+            } else {
+                text(svg, x + 2., 32., 3.6, label);
+                text(svg, x + 2., 36.5, 3.6, &ends);
+            }
         } else if a.is_some() && b.is_some() {
             let trim = if (l1 - l2).abs() < 0.05 {
                 t([
@@ -1290,7 +1328,7 @@ impl TubeSheet<'_> {
                 "2   SCRIBE one straight TOP line along the whole tube, both ends",
                 "2   REISS eine gerade OBEN-Linie über das ganze Rohr an, bis zu beiden Enden",
                 "2   TRAZA una línea ARRIBA recta en todo el tubo, hasta los dos extremos",
-                "2   TRACEZ une ligne HAUT droite sur tout le tube, jusqu’aux deux bouts",
+                "2   TRACEZ une ligne HAUT droite sur tout le tube, jusqu’aux deux extrémités",
                 "2   TRACE uma linha CIMA reta em todo o tubo, até às duas extremidades",
             ]),
         );
@@ -1395,8 +1433,8 @@ impl TubeSheet<'_> {
                 "The wraps already include the phase. Use the same TOP line at both ends. Use phase only to set a fixture or notcher.",
                 "Die Schablonen enthalten die Phase schon. Nutze an beiden Enden dieselbe OBEN-Linie. Die Phase dient nur zum Einstellen der Vorrichtung.",
                 "Las plantillas ya incluyen la fase. Usa la misma línea ARRIBA en ambos extremos. La fase solo sirve para ajustar el útil o la entalladora.",
-                "Les gabarits incluent déjà la phase. Prenez la même ligne HAUT aux deux bouts. La phase sert seulement à régler le montage ou la grugeuse.",
-                "Os moldes já incluem a fase. Use a mesma linha CIMA nas duas pontas. A fase serve só para regular o dispositivo ou a entalhadora.",
+                "Les gabarits incluent déjà la phase. Prenez la même ligne HAUT aux deux extrémités. La phase sert seulement à régler le montage ou la grugeuse.",
+                "Os moldes já incluem a fase. Use a mesma linha CIMA nas duas extremidades. A fase serve só para regular o dispositivo ou a entalhadora.",
             ]),
             t([
                 "Sagome e schema NON IN SCALA. Taglia dalla dima 1:1 o da queste quote. Verifica l’accoppiamento sul tubo.",
@@ -1407,12 +1445,12 @@ impl TubeSheet<'_> {
                 "Formas e esquema SEM ESCALA. Corte pelo molde 1:1 ou por estas cotas. Verifique o ajuste no tubo.",
             ]),
             t([
-                "Lima fino alla linea più vicina al corpo del tubo, punto per punto (continua = parete esterna, tratteggiata = parete interna).",
-                "File to whichever line is closer to the tube body at each point (solid = outside wall, dashed = inside wall).",
-                "Bis zur Linie feilen, die näher am Rohrkörper liegt, Punkt für Punkt (durchgezogen = Außenwand, gestrichelt = Innenwand).",
-                "Lima hasta la línea más cercana al cuerpo del tubo, punto por punto (continua = pared exterior, discontinua = pared interior).",
-                "Limez jusqu’à la ligne la plus proche du corps du tube, point par point (continu = paroi extérieure, tirets = intérieure).",
-                "Lime até à linha mais próxima do corpo do tubo, ponto a ponto (contínua = parede exterior, tracejada = parede interior).",
+                "Lima fino alla linea più vicina al corpo del tubo, punto per punto (sulla dima 1:1: continua = parete esterna, tratteggiata = parete interna).",
+                "File to whichever line is closer to the tube body at each point (on the 1:1 wrap: solid = outside wall, dashed = inside wall).",
+                "Bis zur Linie feilen, die näher am Rohrkörper liegt, Punkt für Punkt (auf der 1:1-Schablone: durchgezogen = Außenwand, gestrichelt = Innenwand).",
+                "Lima hasta la línea más cercana al cuerpo del tubo, punto por punto (en la plantilla 1:1: continua = pared exterior, discontinua = pared interior).",
+                "Limez jusqu’à la ligne la plus proche du corps du tube, point par point (sur le gabarit 1:1 : continu = paroi extérieure, tirets = intérieure).",
+                "Lime até à linha mais próxima do corpo do tubo, ponto a ponto (no molde 1:1: contínua = parede exterior, tracejada = parede interior).",
             ]),
         ]
         .iter()
@@ -1506,6 +1544,11 @@ pub(crate) fn drawings(
     only: Option<&str>,
     stamp: &str,
 ) -> Result<Vec<Sheet>, String> {
+    // Every line is placed by the widths of this face: no face, no sheet.
+    if face().is_none() {
+        crate::fonts()?;
+        return Err("I font del disegno non si leggono.".into());
+    }
     let input = if document["assembly_version"].is_null() {
         documents::load_document(document).map(|d| d["geometry"].clone())
     } else {
@@ -1805,7 +1848,14 @@ mod tests {
             "../../../tests/fixtures/core_contract/v1/road.json"
         ));
         document["geometry"]["joining"] = json!({"default":{"method":"sleeved","gap_mm":1.0}});
-        for (language, words) in [("en", "gap 1 mm"), ("de", "Spalt 1 mm")] {
+        for (language, words) in [
+            ("it", "gioco 1 mm"),
+            ("en", "gap 1 mm"),
+            ("de", "Spalt 1 mm"),
+            ("es", "holgura 1 mm"),
+            ("fr", "jeu 1 mm"),
+            ("pt", "folga 1 mm"),
+        ] {
             let page = one(&document, &resources, language, "top_tube");
             assert!(page.contains(words), "{language}: {words}");
         }
@@ -1862,6 +1912,172 @@ mod tests {
         }
     }
 
+    const PAGES: [[f32; 2]; 3] = [[297., 210.], [279.4, 215.9], [420., 297.]];
+
+    /// A sheet built from hand-written reports: the worst cases no fixture holds.
+    fn synthetic(lang: usize, page: [f32; 2], member: &str, reports: [Value; 2]) -> Sheet {
+        let row = json!({"phase_deg":90.,"diagnostics":[
+            {"code":"butt_short","joint":"top_head","shortfall_mm":125.5},
+            {"code":"butt_short","joint":"top_seat","shortfall_mm":125.5}]});
+        let ends = reports.map(|report| End {
+            joint: match report["joint"].as_str().unwrap() {
+                "down_bb_seat" => "bb_seat",
+                "top_seat" => "seat_tube",
+                _ => "head_tube",
+            }
+            .to_owned(),
+            profile: vec![[0., -14.], [9., 0.], [0., 14.], [9., 0.], [0., -14.]],
+            view: EndView {
+                centre_deg: Some(90.),
+                first_deg: None,
+                asymmetric: true,
+                left_on_right: index_of(&report) == 0,
+            },
+            report,
+        });
+        TubeSheet {
+            project: "Albarda",
+            member,
+            specification: String::new(),
+            row: &row,
+            ends,
+        }
+        .page(lang, page, "rev ad83bd2b · 2026-12-25")
+    }
+
+    fn index_of(report: &Value) -> u8 {
+        bench::order(report["joint"].as_str().unwrap()).1 - 1
+    }
+
+    /// Offsets on both axes, a sleeved 1 mm gap, thinned ends 125.5 mm short.
+    /// Only a head tube joint has two edge diameters, as in the core.
+    fn report(joint: &str, cutters: usize) -> Value {
+        let cutter = json!({"angle_deg":44.5,"offset_left_mm":12.5,"offset_top_mm":-12.5,
+            "outside_diameters_mm":[40.]});
+        let mut report = json!({"joint":joint,"wrap_mm":119.4,
+            "cut_profile":{"kind":"coped","method":"sleeved","gap_mm":1.0,
+                "cutters":vec![cutter; cutters]},
+            "source":{"wall_stations_from_joint_mm":[[0.,0.9],[125.5,0.9],[140.,0.6]]}});
+        if joint.ends_with("_head") {
+            report["head_setup"] = json!({"outer_top":{"target_diameter_mm":50.2},
+                "outer_bottom":{"target_diameter_mm":51.7}});
+        }
+        report
+    }
+
+    #[test]
+    fn a_full_end_block_stays_above_the_end_drawing() {
+        for (lang, code) in CODES.iter().enumerate() {
+            for page in PAGES {
+                let reports = [report("down_head", 1), report("down_bb_seat", 2)];
+                let sheet = synthetic(lang, page, "down_tube", reports);
+                boxed(&sheet, &format!("{code} {}", page[0]));
+            }
+        }
+    }
+
+    #[test]
+    fn two_short_butts_stay_in_the_warning_box() {
+        for (lang, code) in CODES.iter().enumerate() {
+            for page in PAGES {
+                let reports = [report("top_head", 1), report("top_seat", 1)];
+                let sheet = synthetic(lang, page, "top_tube", reports);
+                let mid = f64::from(page[0]) / 2.;
+                let warning: Vec<_> = texts(&sheet.svg)
+                    .into_iter()
+                    .filter(|(x, y, ..)| *x > mid && (28. ..38.).contains(y))
+                    .collect();
+                let all: String = warning.iter().map(|t| t.3.as_str()).collect();
+                assert_eq!(all.matches("125").count(), 2, "{code}: {all}");
+                // The box starts at mid + 35 and is mid − 47 wide.
+                for (x, _, size, value) in warning {
+                    let right = x + measure(&value, size);
+                    assert!(right <= 2. * mid - 14., "{code} {}: {value}", page[0]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_cut_name_always_says_so_and_keeps_its_accents() {
+        let tail = " · rev ad83bd2b · 2026-12-25";
+        for name in [
+            "i".repeat(500),
+            ".".repeat(2000),
+            "e\u{301}".repeat(600),
+            "Word ".repeat(400),
+        ] {
+            for width in [40., 93.5, 139.4, 280.] {
+                let lines = name_lines(&name, tail, width, 3.2);
+                let all = lines.concat();
+                assert!(lines.len() <= 2 && all.ends_with("2026-12-25"), "{width}");
+                let whole = all.replace(' ', "").starts_with(&name.replace(' ', ""));
+                assert!(whole || all.contains('…'), "{width}: cut with no mark");
+                for line in &lines {
+                    assert!(!line.starts_with('\u{301}'), "{width}: loose accent");
+                    assert!(!line.ends_with('e') || !name.starts_with('e'), "{width}");
+                }
+            }
+        }
+        for name in ["", "   "] {
+            let lines = name_lines(name, tail, 139.4, 3.2);
+            assert_eq!(lines, ["rev ad83bd2b · 2026-12-25"]);
+            assert!(name_lines(name, "", 139.4, 3.2).is_empty());
+        }
+    }
+
+    #[test]
+    fn tube_ends_and_timing_have_one_wording() {
+        let (resources, mut document) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/dropout_miters.json"
+        ));
+        document["geometry"]["seat_od"] = json!(38.);
+        for (language, timing, note) in [
+            ("it", "Dopo aver montato il piantone", "sulla dima 1:1"),
+            ("en", "Cut after the seat tube is fitted", "on the 1:1 wrap"),
+            (
+                "de",
+                "Erst nach dem Einbau des Sitzrohrs",
+                "auf der 1:1-Schablone",
+            ),
+            (
+                "es",
+                "Con el tubo del sillín ya montado",
+                "en la plantilla 1:1",
+            ),
+            (
+                "fr",
+                "Tube de selle monté",
+                "sur le gabarit 1:1",
+            ),
+            ("pt", "Tubo do selim montado", "no molde 1:1"),
+        ] {
+            let down = one(&document, &resources, language, "down_tube");
+            let all = texts(&down)
+                .into_iter()
+                .map(|t| t.3)
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(all.contains(timing), "{language}: {all}");
+            // Note 3, the last line that tells solid from dashed.
+            let dashed = texts(&down).into_iter().find(|t| t.1 == 183.).unwrap().3;
+            assert!(dashed.contains(note), "{language}: {dashed}");
+            for word in [" bout", "desta ponta", "duas pontas"] {
+                assert!(!all.contains(word), "{language}: {word}");
+            }
+        }
+    }
+
+    #[cfg(not(feature = "embedded-fonts"))]
+    #[test]
+    fn no_sheet_is_laid_out_without_the_font() {
+        let (resources, document) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ));
+        let page = [297., 210.];
+        assert!(sheets(&document, &resources, "it", page, None, "2026-12-25").is_err());
+    }
+
     #[test]
     fn shop_sheet_text_stays_in_its_box() {
         let (resources, mut dropout) = fixture(include_str!(
@@ -1894,7 +2110,14 @@ mod tests {
         let mut tapered = road.clone();
         tapered["geometry"]["head_od"] = json!(56.);
         tapered["geometry"]["head_upper_od"] = json!(50.);
+        let mut equal = butted.clone();
+        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][4]["s_mm"] = json!(575.);
+        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][3]["s_mm"] = json!(560.);
+        let mut sleeved = road.clone();
+        sleeved["geometry"]["joining"] = json!({"default":{"method":"sleeved","gap_mm":1.0}});
         for (name, document) in [
+            ("equal", &equal),
+            ("sleeved", &sleeved),
             ("dropout", &dropout),
             ("road", &road),
             ("bridge", &bridge),
@@ -1903,7 +2126,7 @@ mod tests {
             ("tapered", &tapered),
         ] {
             for language in CODES {
-                for page in [[297., 210.], [279.4, 215.9]] {
+                for page in PAGES {
                     let sheets =
                         sheets(document, &resources, language, page, None, "2026-12-25").unwrap();
                     assert!(!sheets.is_empty(), "{name}");
@@ -1954,15 +2177,25 @@ mod tests {
             "W".repeat(200),
             "Word ".repeat(40),
             "W".repeat(100_000),
+            "i".repeat(900),
+            "e\u{301}".repeat(600),
+            String::new(),
             "Albarda".to_owned(),
         ] {
             document["geometry"]["name"] = json!(name);
-            for page in [[297., 210.], [279.4, 215.9]] {
+            for (language, page) in CODES.iter().flat_map(|l| PAGES.map(|p| (*l, p))) {
                 let member = format!("extra_tube_{id}");
                 for only in ["top_tube", member.as_str()] {
-                    let sheet = sheets(&document, &resources, "it", page, Some(only), "2026-12-25")
-                        .unwrap()
-                        .remove(0);
+                    let sheet = sheets(
+                        &document,
+                        &resources,
+                        language,
+                        page,
+                        Some(only),
+                        "2026-12-25",
+                    )
+                    .unwrap()
+                    .remove(0);
                     boxed(&sheet, only);
                     let [_, h] = page.map(f64::from);
                     let texts = texts(&sheet.svg);
@@ -1978,9 +2211,22 @@ mod tests {
                     assert!(footer.last().unwrap().3.ends_with("2026-12-25"));
                     if name == "Albarda" {
                         assert_eq!(header[0].3, name);
+                    } else if name.is_empty() {
+                        assert!(footer[0].3.starts_with("rev "), "{footer:?}");
                     } else {
-                        assert!(header.last().unwrap().3.ends_with('…'), "{header:?}");
-                        assert!(footer.iter().any(|t| t.3.contains('…')), "{footer:?}");
+                        // A3 holds some of these names whole; a cut one says so.
+                        let squash = |lines: &[&(f64, f64, f64, String)]| {
+                            let all: String = lines.iter().map(|t| t.3.as_str()).collect();
+                            all.replace(' ', "")
+                        };
+                        let whole = name.replace(' ', "");
+                        for (lines, label) in [(&header, "header"), (&footer, "footer")] {
+                            let shown = squash(lines);
+                            assert!(
+                                shown.starts_with(&whole) || shown.contains('…'),
+                                "{label}: cut with no mark: {shown}"
+                            );
+                        }
                     }
                 }
             }

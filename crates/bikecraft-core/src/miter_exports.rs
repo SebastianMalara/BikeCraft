@@ -624,8 +624,8 @@ impl<'a> Template<'a> {
                 "Datum line at the tube end · holes with centre crosses · print at 100%",
                 "Bezugslinie am Rohrende · Bohrungen mit Mittelkreuz · bei 100 % drucken",
                 "Referencia en el extremo · agujeros con cruz central · imprimir al 100 %",
-                "Référence en bout de tube · trous avec croix de centre · imprimer à 100 %",
-                "Referência na ponta · furos com cruz central · imprimir a 100 %",
+                "Référence à l’extrémité du tube · trous avec croix de centre · imprimer à 100 %",
+                "Referência na extremidade · furos com cruz central · imprimir a 100 %",
             )
         } else {
             self.language.choose(
@@ -841,8 +841,8 @@ impl<'a> Template<'a> {
                     "Bend starts {} mm from this end",
                     "Biegung ab {} mm vom Ende",
                     "Curva a {} mm del extremo",
-                    "Courbe à {} mm de ce bout",
-                    "Curva a {} mm desta ponta",
+                    "Courbe à {} mm de cette extrémité",
+                    "Curva a {} mm desta extremidade",
                 )
                 .replace("{}", &l.number(at, 1));
             self.header += &format!(" · {text}");
