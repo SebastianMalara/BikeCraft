@@ -182,6 +182,17 @@ fn expected(drivers: &[String]) -> Option<(&'static str, Id)> {
 /// reports the post's exposed length, the stem handle the spacers under it.
 const NO_FIELD: [(&str, &str); 2] = [("saddle", "exposed_length_mm"), ("stem", "spacer_stack_mm")];
 
+/// The tube of a handle that no panel has a field for: a finger's tap opens the tube's panel,
+/// only where nothing with a number is in reach.
+fn tube_of(id: &str) -> Option<&str> {
+    match id.split(':').collect::<Vec<_>>()[..] {
+        ["top_head_joint" | "top_seat_joint"] => Some("top_tube"),
+        ["down_head_joint"] => Some("down_tube"),
+        ["bend", tube @ "seat_tube", _] => Some(tube),
+        _ => None,
+    }
+}
+
 /// A panel and, when it has one, the field of the number.
 type Want = (&'static str, Option<Id>);
 
@@ -225,7 +236,14 @@ fn check_panel(h: &mut Harness<'static, State>, want: Want, what: &str) {
 fn check_opened(h: &mut Harness<'static, State>, id: &str, what: &str) {
     match wanted(h, id) {
         Some(want) => check_panel(h, want, &format!("{what} {id}")),
-        None => assert_eq!(app(h).panel().map(|p| p.cmd), None, "{what} {id}: has no field anywhere, yet a panel opened"),
+        None => match tube_of(id) {
+            Some(tube) => {
+                assert_eq!(app(h).panel().map(|p| p.cmd), Some("dimension"), "{what} {id}");
+                assert_eq!(app(h).doc().selected.as_deref(), Some(tube), "{what} {id}");
+                assert!(!h.ctx.text_edit_focused(), "{what} {id}: a field took the focus");
+            }
+            None => assert_eq!(app(h).panel().map(|p| p.cmd), None, "{what} {id}: has no field anywhere, yet a panel opened"),
+        },
     }
 }
 
@@ -326,18 +344,13 @@ fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
                 }
                 // An open panel may cover the handle: the user pans it into the free strip.
                 let at = reveal(&mut h, &id);
-                let near = openers(&mut h, at);
                 if turn == "first" {
                     // The first tap is on a drawing fitted beside the rail.
                     assert_eq!(app(&mut h).probe.layout.expect("layout").tree_mode, TreeMode::Rail, "{size:?} {id}");
                 }
                 touch_tap(&mut h, at);
                 let what = format!("{size:?} {turn} {id}");
-                // A neighbour in reach may answer for a crowded handle; nothing else may.
-                if app(&mut h).panel().map(|p| p.cmd) != Some(want.0) || h.ctx.memory(|m| m.focused()) != want.1 {
-                    check_one_of(&mut h, &near, &what);
-                    continue;
-                }
+                // Every handle here answers for itself: none is expected to give way to a neighbour.
                 check_panel(&mut h, want, &what);
                 let layout = app(&mut h).probe.layout.expect("layout");
                 if !layout.params_columns {
@@ -930,4 +943,106 @@ fn touch_tap_on_a_plan_bend_opens_its_number() {
     let at = app(&mut h).probe.handles[0].center();
     touch_tap(&mut h, at);
     assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "the second tap lost the bend's number");
+}
+
+/// Type into the first field of the main dimensions: the next panel must ask first.
+fn typed_primary(h: &mut Harness<'static, State>, value: &str) {
+    close(h);
+    app(h).open_command("primary");
+    settle(h);
+    app(h).panel_mut().expect("primary").draft[0] = value.to_owned();
+    settle(h);
+}
+
+/// The question keeps the old panel; Discard and Apply open the new one on the tapped number.
+#[test]
+fn a_number_tapped_over_typed_values_opens_on_its_field_after_the_answer() {
+    let mut h = with_project(vec2(1440.0, 900.0));
+    let mut kinds = std::collections::BTreeSet::new();
+    for name in ["albarda-m", "advanced-tubing", "longtail-wizard-project"] {
+        load_example(&mut h, name);
+        mark_touch(&mut h);
+        app(&mut h).doc_mut().views[0] = None;
+        close(&mut h);
+        // One handle for each panel that is not the typed one, and one label.
+        let mut targets: Vec<(String, Option<&'static str>)> = Vec::new();
+        for (id, _) in handles(&h) {
+            if let Some((cmd, Some(_))) = wanted(&mut h, &id) {
+                if cmd != "primary" && !targets.iter().any(|t| t.1 == Some(cmd)) {
+                    targets.push((id, Some(cmd)));
+                }
+            }
+        }
+        targets.push(("head_length".into(), None));
+        for (id, _) in targets {
+            for answer in [Some(false), Some(true), None] {
+                let what = format!("{name} {id} {answer:?}");
+                load_example(&mut h, name);
+                mark_touch(&mut h);
+                typed_primary(&mut h, "401");
+                let label = app(&mut h).probe.readings.iter().find(|(i, _)| *i == id).map(|(_, r)| r.center());
+                if label.is_none() && !handles(&h).iter().any(|(i, _)| *i == id) {
+                    continue;
+                }
+                let at = label.unwrap_or_else(|| reveal(&mut h, &id));
+                let near = openers(&mut h, at);
+                let before = app(&mut h).panel().map(|p| (p.cmd, p.opened, p.draft.clone(), p.focus));
+                touch_tap(&mut h, at);
+                // A handle beside a label may answer for one the panel already holds.
+                if app(&mut h).pending_cmd.is_none() {
+                    continue;
+                }
+                assert_eq!(app(&mut h).panel().map(|p| (p.cmd, p.opened, p.draft.clone(), p.focus)), before, "{what}: asked");
+                app(&mut h).answer_pending(answer);
+                settle(&mut h);
+                settle(&mut h);
+                assert!(app(&mut h).pending_cmd.is_none(), "{what}: still asking");
+                if answer.is_none() {
+                    assert_eq!(app(&mut h).panel().map(|p| (p.cmd, p.opened, p.draft.clone(), p.focus)), before, "{what}");
+                } else {
+                    check_one_of(&mut h, &near, &what);
+                    kinds.insert(app(&mut h).panel().map(|p| p.cmd));
+                }
+            }
+        }
+    }
+    assert!(kinds.len() >= 4, "only {kinds:?} were opened through the question");
+}
+
+/// The junctions and the seat tube's bend have no field: alone, a tap opens their tube.
+#[test]
+fn a_handle_without_a_field_opens_its_tube() {
+    let mut h = with_project(vec2(1440.0, 900.0));
+    let mut seen = std::collections::BTreeSet::new();
+    for name in ["albarda-m", "advanced-tubing", "mixte-curved-host-study", "longtail-wizard-project"] {
+        load_example(&mut h, name);
+        mark_touch(&mut h);
+        app(&mut h).doc_mut().views[0] = None;
+        close(&mut h);
+        // Zoomed in, so that no neighbour is in reach.
+        for id in handles(&h).into_iter().map(|(id, _)| id).filter(|id| tube_of(id).is_some()) {
+            let at = handles(&h).into_iter().find(|(i, _)| *i == id).expect("handle").1;
+            let view = app(&mut h).doc_mut().views[0].expect("view");
+            app(&mut h).doc_mut().views[0].as_mut().expect("view").pan(pos2(600.0, 450.0) - at);
+            let canvas = app(&mut h).probe.canvas.expect("canvas");
+            app(&mut h).doc_mut().views[0].as_mut().expect("view").zoom_at(canvas, pos2(600.0, 450.0), 6.0);
+            settle(&mut h);
+            let at = handles(&h).into_iter().find(|(i, _)| *i == id).expect("handle").1;
+            if !openers(&mut h, at).is_empty() {
+                app(&mut h).doc_mut().views[0] = Some(view);
+                settle(&mut h);
+                continue;
+            }
+            let what = format!("{name} {id}");
+            touch_tap(&mut h, at);
+            assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("dimension"), "{what}");
+            assert_eq!(app(&mut h).doc().selected.as_deref(), tube_of(&id), "{what}");
+            assert!(!h.ctx.text_edit_focused(), "{what}: a field took the focus");
+            seen.insert(tube_of(&id).map(str::to_owned));
+            close(&mut h);
+            app(&mut h).doc_mut().views[0] = Some(view);
+            settle(&mut h);
+        }
+    }
+    assert_eq!(seen.len(), 3, "{seen:?}");
 }

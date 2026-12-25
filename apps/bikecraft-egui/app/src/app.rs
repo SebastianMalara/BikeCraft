@@ -1677,6 +1677,7 @@ impl BikeCraftApp {
             }
             None => {
                 self.clear_pending();
+                crate::workspace::drop_waiting(&self.ctx);
                 return;
             }
         }

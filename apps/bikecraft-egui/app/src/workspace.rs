@@ -575,6 +575,8 @@ enum Tap {
     Reading(&'static str),
     /// A panel, the selectors that show the value and its field.
     Field(&'static str, Vec<(String, String)>, String),
+    /// No panel has a field for it: the panel of the tube it belongs to, for a finger.
+    Tube(String),
 }
 
 /// What a tap on a node opens: its component, or the first of its dimensions that
@@ -583,7 +585,7 @@ fn node_tap(node: &Node) -> Option<Tap> {
     if let Some(id) = &node.component {
         return Some(Tap::Component(id.clone(), node.id.rsplit('/').next().unwrap_or_default().to_owned()));
     }
-    node.drivers.iter().find_map(|driver| {
+    let field = node.drivers.iter().find_map(|driver| {
         let key = driver.strip_prefix("v/").unwrap_or(driver);
         if let Some(label) = sd::LABELS.iter().find(|l| l.0 == key) {
             return Some(Tap::Reading(label.0));
@@ -606,24 +608,53 @@ fn node_tap(node: &Node) -> Option<Tap> {
             _ => return None,
         };
         Some(Tap::Field(cmd, selectors, field))
+    });
+    field.or_else(|| {
+        let tube = match node.id.split(':').collect::<Vec<_>>()[..] {
+            ["top_head_joint" | "top_seat_joint"] => "top_tube",
+            ["down_head_joint"] => "down_tube",
+            ["bend", tube, _] => tube,
+            _ => return None,
+        };
+        Some(Tap::Tube(tube.to_owned()))
     })
 }
 
 fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
-    match tap {
-        Tap::Component(id, key) => open_component(app, ctx, &id, &key),
-        Tap::Reading(id) => app.open_reading(id),
+    // The command a number goes to when the pending-changes question comes first.
+    let (cmd, key) = match tap {
+        // It keeps its own place in the queue.
+        Tap::Component(id, key) => {
+            open_component(app, ctx, &id, &key);
+            (None, String::new())
+        }
+        // No field to focus.
+        Tap::Tube(member) => return app.open_tube(&member),
+        Tap::Reading(id) => {
+            app.open_reading(id);
+            (app.pending_cmd, String::new())
+        }
         Tap::Field(cmd, selectors, field) => {
             app.open_panel_selection(cmd, selectors);
-            if app.panel().is_some_and(|p| p.cmd == cmd) {
+            if app.pending_cmd.is_none() && app.panel().is_some_and(|p| p.cmd == cmd) {
                 focus_field(app, &field);
             }
+            (Some(cmd), field)
         }
+    };
+    if app.pending_cmd.is_some() {
+        // The open panel stays as it is: the number waits for the answer.
+        if let Some(cmd) = cmd {
+            wait_for(app, ctx, None, cmd, Vec::new(), key);
+        }
+        return;
     }
     keep_focus(app, ctx);
     // The second module's rows and drawing still come: wait for them, as a component's number does.
-    if module_loading(app) && ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_none()) {
-        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, String::new(), String::new())));
+    if module_loading(app) && ctx.data(|d| d.get_temp::<Waiting>(waiting_id()).is_none()) {
+        if let Some((opened, cmd)) = app.panel().map(|p| (p.opened, p.cmd)) {
+            wait_for(app, ctx, Some(opened), cmd, Vec::new(), String::new());
+        }
     }
 }
 
@@ -843,8 +874,31 @@ fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> Str
     format!("{name} · {field} · {value}")
 }
 
-fn pending_component() -> Id {
+/// A tapped number that cannot be shown yet.
+#[derive(Clone)]
+struct Waiting {
+    doc: u64,
+    /// The panel it was opened in (its opening number); `None` while the
+    /// pending-changes question still stands before the panel.
+    panel: Option<u64>,
+    cmd: &'static str,
+    selectors: Selectors,
+    /// Empty when the panel already knows its field.
+    key: String,
+}
+
+fn waiting_id() -> Id {
     Id::NULL.with("drawing-pending-component")
+}
+
+fn wait_for(app: &BikeCraftApp, ctx: &egui::Context, panel: Option<u64>, cmd: &'static str, selectors: Selectors, key: String) {
+    let waiting = Waiting { doc: app.doc().id, panel, cmd, selectors, key };
+    ctx.data_mut(|d| d.insert_temp(waiting_id(), waiting));
+}
+
+/// The pending-changes question was cancelled: what was asked for is not wanted any more.
+pub(crate) fn drop_waiting(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<Waiting>(waiting_id()));
 }
 
 /// The web draws some rows of a panel only once the second module is here.
@@ -854,23 +908,35 @@ fn module_loading(app: &BikeCraftApp) -> bool {
 
 fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
     // Asking for the module's state starts its download: only while a number waits.
-    let waiting = ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_some());
-    if app.pending_cmd.is_some() || waiting && module_loading(app) {
+    let Some(waiting) = ctx.data(|d| d.get_temp::<Waiting>(waiting_id())) else { return };
+    if app.pending_cmd.is_some() || waiting.panel.is_some() && module_loading(app) {
         return;
     }
-    let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String, String)>(pending_component()));
-    if let Some((doc, id, key)) = pending {
-        // What just arrived pushes the number that was asked for: bring it back.
-        bikecraft_ui_kit::widgets::content_moves(ctx);
-        // Rows that just arrived are not in the draft yet, and would read as typed values.
-        app.refresh_draft();
-        if app.doc().id == doc && !app.panel_pending() {
-            if let Some((cmd, selectors)) = component_panel(&id) {
-                if app.panel().is_some_and(|p| p.cmd == cmd) {
-                    set_component_selectors(app, selectors);
-                    focus_field(app, &key);
-                }
-            }
+    drop_waiting(ctx);
+    // Another project or another panel is left as it is.
+    let Some(opened) = app.panel().filter(|p| app.doc().id == waiting.doc && p.cmd == waiting.cmd).map(|p| p.opened) else { return };
+    match waiting.panel {
+        Some(panel) if panel != opened => return,
+        Some(_) => {
+            // What just arrived pushes the number that was asked for: bring it back.
+            bikecraft_ui_kit::widgets::content_moves(ctx);
+            // Rows that just arrived are not in the draft yet, and would read as typed values.
+            app.refresh_draft();
+        }
+        None => {}
+    }
+    if app.panel_pending() {
+        return;
+    }
+    set_component_selectors(app, waiting.selectors.clone());
+    if !waiting.key.is_empty() {
+        focus_field(app, &waiting.key);
+    }
+    // The question has just been answered: the new panel takes the focus, and its rows may still come.
+    if waiting.panel.is_none() {
+        keep_focus(app, ctx);
+        if module_loading(app) {
+            wait_for(app, ctx, Some(opened), waiting.cmd, waiting.selectors, waiting.key);
         }
     }
 }
@@ -891,17 +957,17 @@ fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &s
     if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);
-        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned(), key.to_owned())));
+        wait_for(app, ctx, None, cmd, selectors, key.to_owned());
     } else {
         app.open_command(cmd);
         if !same {
-            set_component_selectors(app, selectors);
+            set_component_selectors(app, selectors.clone());
         }
-        if app.panel().is_some_and(|p| p.cmd == cmd) {
+        if let Some(opened) = app.panel().filter(|p| p.cmd == cmd).map(|p| p.opened) {
             focus_field(app, key);
             // Its row may not be in the panel yet: ask again once the module is here.
             if module_loading(app) {
-                ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, id.to_owned(), key.to_owned())));
+                wait_for(app, ctx, Some(opened), cmd, selectors, key.to_owned());
             }
         }
     }
@@ -1090,9 +1156,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             .map(|(r, _)| r)
     };
     // Handles and labels come before the lines under them.
-    let taken = |p: egui::Pos2| {
-        placed.iter().any(|r| r.rect.contains(p)) || (finger && handles.iter().any(|h| (h.at - p).length() <= REACH))
-    };
+    let taken =
+        |p: egui::Pos2| placed.iter().any(|r| r.rect.contains(p)) || (finger && handles.iter().any(|h| (h.at - p).length() <= REACH));
     let grip_hover = hover.filter(|p| !taken(*p)).and_then(near_grip).map(|r| r.p.id);
     let space = ui.input(|i| i.key_down(egui::Key::Space));
     if canvas_resp.drag_started_by(egui::PointerButton::Primary) && !space && !multi && app.drag.is_none() {
@@ -1170,6 +1235,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let component = node.component.as_deref();
         let movable = !locked && !node.drivers.is_empty();
         let tap = node_tap(node);
+        // A tube's panel is a fallback for a finger: a mouse only drags such a handle.
+        let opens = tap.as_ref().is_some_and(|t| finger || !matches!(t, Tap::Tube(_)));
         let mut hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
         // The rail wins the tap: a handle centred under it is no target and no keyboard stop, and
         // one beside it gives up the part of its hit box that lies over the rail.
@@ -1189,7 +1256,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
         // A finger's tap on a handle that opens nothing still has to be reported,
         // so that it can go to a neighbour.
-        let sense = match (finger || tap.is_some(), movable) {
+        let sense = match (finger || opens, movable) {
             (true, true) => Sense::click_and_drag(),
             (true, false) => Sense::click(),
             (false, true) => Sense::drag(),
@@ -1217,13 +1284,13 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         } else {
             let names = driver_names(lang, node);
             let mut hint = lang.t(if movable { "node_hint" } else { "drawing.sideLocked" }).to_string();
-            if tap.is_some() {
+            if opens {
                 hint = format!("{hint}\n{}", lang.t(if finger { "node_tap_hint" } else { "node_click_hint" }));
             }
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
         // A finger's tap is aimed below; a mouse, a key or a screen reader means this widget.
-        if let Some(tap) = tap.filter(|_| own_click(&resp)) {
+        if let Some(tap) = tap.filter(|t| !matches!(t, Tap::Tube(_)) && own_click(&resp)) {
             open_tap(app, ui.ctx(), tap);
         }
         resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
@@ -1256,7 +1323,8 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             .iter()
             .enumerate()
             .filter(|(_, h)| on_canvas(h.at))
-            .map(|(i, h)| (i, h.at, h.radius, tap && node_tap(&h.node).is_none()))
+            // A handle with no field of its own gives way to one that has a number.
+            .map(|(i, h)| (i, h.at, h.radius, tap && matches!(node_tap(&h.node), None | Some(Tap::Tube(_)))))
             .collect();
         let labels: Vec<Rect> = placed.iter().map(|r| r.rect).collect();
         aim(p, &nodes, &labels)
@@ -1822,9 +1890,11 @@ mod late_module_tests {
             h
         };
         let key = |node: &Node| match node_tap(node)? {
-            Tap::Component(id, key) => component_panel(&id).map(|_| key).filter(|k| !matches!(&**k, "exposed_length_mm" | "spacer_stack_mm")),
+            Tap::Component(id, key) => {
+                component_panel(&id).map(|_| key).filter(|k| !matches!(&**k, "exposed_length_mm" | "spacer_stack_mm"))
+            }
             Tap::Field(_, _, field) => Some(field),
-            Tap::Reading(_) => None,
+            Tap::Reading(_) | Tap::Tube(_) => None,
         };
         for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0), vec2(378.7, 213.3)] {
             let sample = open(size);
@@ -1895,6 +1965,85 @@ mod late_module_tests {
         }
         deferred::MODULE.set(Status::Ready);
         deferred::TEXTS.set(Status::Ready);
+    }
+
+    /// A number still waiting for the module belongs to the project and the panel it was
+    /// tapped in: after a Cancel, a project switch or a panel change it touches nothing.
+    #[test]
+    fn a_waiting_number_leaves_another_panel_alone() {
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        let steps = |h: &mut H| {
+            for _ in 0..8 {
+                h.step();
+            }
+        };
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        let click = |h: &mut H, id: &str| {
+            let label = app(h).probe.readings.iter().find(|(i, _)| *i == id).map(|(_, r)| r.center());
+            let handles = h.ctx.data(|d| d.get_temp::<Vec<(String, egui::Pos2)>>(Id::NULL.with("canvas-handle-ids"))).unwrap();
+            let pos = label.or_else(|| handles.iter().find(|(i, _)| i == id).map(|(_, p)| *p)).unwrap_or_else(|| panic!("no {id}"));
+            h.event(egui::Event::PointerMoved(pos));
+            for pressed in [true, false] {
+                h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+                h.step();
+            }
+        };
+        let set = |status| {
+            deferred::MODULE.set(status);
+            deferred::TEXTS.set(status);
+        };
+        // A component's number waits under its own name; a label's waits for the rows.
+        for target in ["component/headset/lower_headset_stack", "head_length"] {
+            for case in ["cancel", "project", "panel"] {
+                let what = format!("{target} {case}");
+                set(Status::Ready);
+                let mut h = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).build_ui_state(
+                    |ui, app: &mut State| {
+                        app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                    },
+                    None,
+                );
+                h.step();
+                app(&mut h).open_sample();
+                steps(&mut h);
+                set(Status::Loading);
+                if case == "cancel" {
+                    // Typed values: the tap asks first.
+                    app(&mut h).open_command("primary");
+                    steps(&mut h);
+                    app(&mut h).panel_mut().unwrap().draft[0] = "401".into();
+                    steps(&mut h);
+                    click(&mut h, target);
+                    steps(&mut h);
+                    assert!(app(&mut h).pending_cmd.is_some(), "{what}: no question asked");
+                    app(&mut h).answer_pending(None);
+                } else {
+                    click(&mut h, target);
+                    steps(&mut h);
+                    assert!(app(&mut h).panel().is_some(), "{what}: the tap opened nothing");
+                    if case == "project" {
+                        let before = app(&mut h).doc().id;
+                        app(&mut h).open_sample();
+                        steps(&mut h);
+                        assert_ne!(app(&mut h).doc().id, before, "{what}");
+                    }
+                    app(&mut h).close_panel();
+                    app(&mut h).open_command("primary");
+                }
+                steps(&mut h);
+                app(&mut h).panel_mut().unwrap().error = Some("kept".into());
+                steps(&mut h);
+                let before = app(&mut h).panel().map(|p| (p.cmd, p.opened, p.draft.clone(), p.focus, p.error.clone()));
+                set(Status::Ready);
+                steps(&mut h);
+                let after = app(&mut h).panel().map(|p| (p.cmd, p.opened, p.draft.clone(), p.focus, p.error.clone()));
+                assert_eq!(after, before, "{what}: the number reached another panel");
+            }
+        }
+        set(Status::Ready);
     }
 }
 
