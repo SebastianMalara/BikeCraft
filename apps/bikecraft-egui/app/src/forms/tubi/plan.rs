@@ -107,6 +107,26 @@ pub(crate) fn clearance_labels(
     })
 }
 
+/// The values of `rings` (0 is H, 1 is I) alone on one line, in the full lines' numbers, and
+/// whether one of them warns: what stands in for the lines that have no room.
+pub(crate) fn clearance_short(lang: Lang, units: Units, projection: &Plan, drive: bool, rings: &[usize]) -> (String, bool) {
+    let precision = if units == Units::Inches { 3 } else { 1 };
+    let number = |mm| lang.number(units.show(mm), precision);
+    let mut warn = false;
+    let values: Vec<String> = rings
+        .iter()
+        .map(|&index| {
+            let ring = index == 1;
+            let badge = if ring { "I" } else { "H" };
+            let Some(gap) = projection.gaps.iter().find(|g| g.drive == drive && g.ring == ring) else { return format!("{badge} —") };
+            warn |= gap.lower < if ring { 2.0 } else { 4.0 };
+            let (low, high) = (number(gap.lower), number(gap.upper));
+            if low == high { format!("{badge} {low}") } else { format!("{badge} {low}…{high}") }
+        })
+        .collect();
+    (format!("{} {}", values.join(" · "), units.suffix()), warn)
+}
+
 pub(crate) fn clearances(lang: Lang, units: Units, scene: &Value, role: &str) -> Vec<String> {
     let chain = role.starts_with("chain_");
     let have_ring = scene["drivetrain"]["primitives"]

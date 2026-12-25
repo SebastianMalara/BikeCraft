@@ -1121,7 +1121,7 @@ pub enum Outcome {
 
 /// Draw the window: header, two columns, footer with Cancel and the one Apply.
 #[inline(never)]
-pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_close: bool) {
+pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cancel: bool) {
     let ctx = ui.ctx().clone();
     let id = Id::unique(("form-window", app.doc().id, Some(CMD)));
     let area = egui::Modal::default_area(id).fade_in(false);
@@ -1144,9 +1144,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         crate::form_ui::header_beside(ui, &t, rect, row, icon, title);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close_button = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
-        if focus_close {
-            close_button.request_focus();
-        }
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
@@ -1195,7 +1192,12 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if widgets::button(&mut footer, label, widgets::Kind::Primary, edited || config.fits()).clicked() {
             outcome = Outcome::Apply;
         }
-        if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+        let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true);
+        // It took the place of the waiting window, whose focused button was down here.
+        if focus_cancel {
+            cancel.request_focus();
+        }
+        if cancel.clicked() {
             outcome = Outcome::Cancel;
         }
         crate::form_ui::pending_stay(app, &mut footer, recovery);

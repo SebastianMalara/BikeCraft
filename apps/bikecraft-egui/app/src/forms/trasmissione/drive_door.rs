@@ -127,6 +127,26 @@ mod tests {
         rect
     }
 
+    /// The waiting window's bottom button had the focus: the wizard that takes its place
+    /// keeps it on its bottom button, not on the Close at the top.
+    #[test]
+    fn the_wizard_keeps_its_bottom_button_focused_when_the_module_arrives() {
+        use egui_kittest::kittest::NodeT as _;
+        for size in [Vec2::new(390.0, 844.0), Vec2::new(1440.0, 900.0)] {
+            deferred::MODULE.set(Status::Loading);
+            let mut h = harness(size, Lang::En);
+            app(&mut h).open_sample();
+            h.run_steps(4);
+            open(&mut h, crate::app::DRIVE_CONFIG);
+            let (close, cancel) = (app(&mut h).lang().t("common.close"), app(&mut h).lang().t("cancel"));
+            h.query_all_by_label(close).max_by(|a, b| a.rect().top().total_cmp(&b.rect().top())).expect("close").focus();
+            h.run_steps(4);
+            deferred::MODULE.set(Status::Ready);
+            h.run_steps(8);
+            assert!(h.query_all_by_label(cancel).any(|n| n.accesskit_node().is_focused()), "{size:?}: Cancel is not focused");
+        }
+    }
+
     #[test]
     fn a_refusal_is_read_whole_beside_its_field_on_a_phone() {
         for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {

@@ -3,7 +3,7 @@
 //! rail on low windows, and leaves the panel being edited alone.
 
 use bikecraft_egui::app::{BikeCraftApp, ImportReview, ImportSource, Screen};
-use bikecraft_egui::commands::{COMMANDS, Run};
+use bikecraft_egui::commands::{COMMANDS, Env, Run};
 use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
@@ -441,33 +441,22 @@ fn type_something(app: &mut BikeCraftApp) {
 }
 
 /// Commands with no panel beside the rail at phone widths (full-window dialogs, file pickers).
-const SKIPPED: &[&str] = &["drive_wizard", "view_side", "view_chainstay", "view_seatstay", "view_cockpit", "separate_window"];
+const SKIPPED: &[&str] = &["drive_wizard", "separate_window", "view_chainstay", "view_cockpit", "view_seatstay", "view_side"];
 /// Panels with no number to type: they are walked as they open.
 const UNTYPED: &[&str] = &[
-    "size_run",
-    "import_geometry",
-    // The drive-train panels: empty until a drive is attached, in a wizard that fills the window.
-    "chainrings",
-    "cranks",
-    "chain",
-    "chainline",
-    "derailleurs",
-    "pedals",
-    "gear_table",
-    "drive_compat",
-    "posture",
-    "shoes",
-    "project_checks",
-    "connections",
     "beam",
-    "kinematics",
-    "reset_dims",
-    "vs_photo",
-    "frame_bag",
-    "export_components",
-    "open_solidcraft",
-    "open_freecad",
+    "connections",
+    "drive_compat",
     "export_reports",
+    "frame_bag",
+    "import_geometry",
+    "kinematics",
+    "open_freecad",
+    "open_solidcraft",
+    "project_checks",
+    "reset_dims",
+    "size_run",
+    "vs_photo",
 ];
 
 #[test]
@@ -476,13 +465,25 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
     let mut walked = 0;
     let (mut skipped, mut untyped) = (Vec::new(), Vec::new());
     let collapse = format!("{} (⌘B)", Lang::En.t("collapse"));
-    for size in [vec2(390.0, 844.0), vec2(360.0, 740.0)] {
-        for command in COMMANDS.iter().filter(|c| matches!(c.run, Run::Panel { .. })) {
+    let gravel: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).expect("example");
+    let phones = [vec2(390.0, 844.0), vec2(360.0, 740.0)];
+    // The project's own workspace takes every panel; Disegno and 3D take theirs.
+    for (workspace, size) in (0..3).flat_map(|w| phones.map(|s| (w, s))) {
+        let env = [None, Some(Env::Disegno), Some(Env::Model)][workspace];
+        for command in COMMANDS.iter().filter(|c| matches!(c.run, Run::Panel { .. }) && env.is_none_or(|e| c.env == e)) {
             let mut h = project(size, 1.0, 0);
+            assert!(app(&mut h).load(gravel.clone(), None, "test", false));
+            settle(&mut h);
             edit_twice(&mut h);
+            app(&mut h).set_workspace(workspace);
+            let mut p = app(&mut h).prefs();
+            p.tree_collapsed = true;
+            app(&mut h).set_prefs(p);
+            settle(&mut h);
             let ctx = h.ctx.clone();
             app(&mut h).run_command(command.id, &ctx);
             settle(&mut h);
+            let label = |way: &str| format!("ws{workspace} {size:?} {} back by {way}", command.id);
             // Full-window dialogs cover the rail, and some commands need a file first.
             if app(&mut h).panel().is_none() || !panel_drawn(&mut h) {
                 skipped.push(command.id);
@@ -494,10 +495,12 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
             let before = kept(app(&mut h));
             if before == unedited {
                 untyped.push(command.id);
+                let fields = app(&mut h).form().map(|f| f.fields.iter().map(|f| (f.key.clone(), f.enabled)).collect::<Vec<_>>());
+                println!("FIELDS {} {fields:?}", command.id);
             }
             walked += 1;
             for (turn, way) in ["click", "touch", "Enter", "Esc", "⌘B"].into_iter().enumerate() {
-                let label = format!("{size:?} {} back by {way}", command.id);
+                let label = label(way);
                 // Each icon opens the list in turn; Disegno and 3D have `>>` only.
                 let [expand, _, tubes, components, _] = names();
                 let mut opener = [&expand, &tubes, &components][turn % 3];
@@ -552,9 +555,13 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
             }
         }
     }
+    skipped.sort_unstable();
+    skipped.dedup();
+    untyped.sort_unstable();
+    untyped.dedup();
     println!("walked {walked}\nskipped {skipped:?}\nuntyped {untyped:?}");
-    assert_eq!(skipped, SKIPPED.repeat(2), "panels not walked changed");
-    assert_eq!(untyped, UNTYPED.repeat(2), "panels walked without a typed value changed");
+    assert_eq!(skipped, SKIPPED, "panels not walked changed");
+    assert_eq!(untyped, UNTYPED, "panels walked without a typed value changed");
     assert!(failed.is_empty(), "{} failures over {walked} panels:\n{}", failed.len(), failed.join("\n"));
 }
 
@@ -1171,8 +1178,9 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     .collect();
                 let sides = [lang.t("plan.driveR"), lang.t("plan.leftL")];
                 let title = lang.t("plan.overhead");
-                // The plan's texts are those painted with the title or a side's name.
-                let Some(clip) = texts.iter().find(|t| t.1.text() == title || sides.contains(&t.1.text())).map(|t| t.0) else {
+                // The plan's texts are those painted with the title, a side's name or a clearance.
+                let plan = |s: &str| s == title || sides.contains(&s) || s.trim_start_matches("⚠ ").starts_with("H ");
+                let Some(clip) = texts.iter().find(|t| plan(t.1.text())).map(|t| t.0) else {
                     if !NOWHERE.contains(&(size.x, scale, list, panel)) {
                         failed.push(format!("{what}: no text at all, free {:?}", layout.free));
                     }
@@ -1202,7 +1210,28 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     .flat_map(|[a, b]| (0..=40).map(move |i| *a + (*b - *a) * (i as f32 / 40.0)))
                     .collect();
                 let texts: Vec<_> = texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() > 3).collect();
+                // Both clearances are on screen: each on its full line, or their values on one short
+                // line that reads as the full ones to a screen reader.
+                let shown: Vec<&str> = texts.iter().map(|t| t.1.text().trim_start_matches("⚠ ")).collect();
+                let short: Vec<&&str> =
+                    shown.iter().filter(|s| (s.starts_with("H ") || s.starts_with("I ")) && !s[2..].starts_with('·')).collect();
+                let mut cleared = true;
+                for ring in ["H", "I"] {
+                    let full = shown.iter().any(|s| s.starts_with(&format!("{ring} · ")));
+                    let brief = short.iter().any(|s| s.starts_with(&format!("{ring} ")) || s.contains(&format!("· {ring} ")));
+                    if !full && !brief {
+                        cleared = false;
+                        // The 44-point strip beside the list has no room even for the short line.
+                        if (size.x, scale, list, panel) != (390.0, 1.5, true, false) {
+                            failed.push(format!("{what}: no {ring} clearance, free {:?}", layout.free));
+                        }
+                    }
+                    if brief && h.query_all_by_label_contains(&format!("{ring} · ")).next().is_none() {
+                        failed.push(format!("{what}: the short line does not read {ring} in full"));
+                    }
+                }
                 for name in [title, sides[0], sides[1]] {
+                    // The clearances are worth more than a name or the title.
                     // Too little room for every one: the title goes first, the panel names it.
                     let spared = match (size.x, scale, list, panel) {
                         (320.0, 1.5, false, false) | (390.0, 1.5, false, true) | (844.0, 1.5, false, false) => name == title,
@@ -1212,7 +1241,7 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                         (320.0, 1.0, true, false) => lang == Lang::De && name == sides[1],
                         _ => false,
                     };
-                    if !spared && !texts.iter().any(|t| t.1.text() == name) {
+                    if !spared && !cleared && !texts.iter().any(|t| t.1.text() == name) {
                         failed.push(format!("{what}: {name} left out, free {:?}", layout.free));
                     }
                 }
@@ -1343,6 +1372,38 @@ fn a_dropped_list_forgets_the_field_it_was_opened_from() {
         // Back where the whole tree fits, then fold it.
         h.set_size(vec2(1440.0, 900.0));
         app(&mut h).set_workspace(0);
+        settle(&mut h);
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        let collapse = format!("{} (⌘B)", Lang::En.t("collapse"));
+        let at = nodes(&h, Role::Button, &collapse)[0];
+        press(&mut h, at, Press::Click);
+        assert_ne!(h.ctx.memory(|m| m.focused()), Some(field), "{case}: the old field took the focus");
+    }
+}
+
+/// Where the whole tree fits, unfolding it remembers the field too: a project or workspace
+/// change forgets it.
+#[test]
+fn an_unfolded_tree_forgets_its_field_with_the_project_or_workspace() {
+    for case in ["workspace", "document"] {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        let field = egui::Id::NULL.with(("primary-field", "stack"));
+        h.ctx.memory_mut(|m| m.request_focus(field));
+        settle(&mut h);
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{case}: no field to remember");
+        let at = icon(&mut h, &names()[0]).expect("expand");
+        press(&mut h, at, Press::Touch);
+        assert!(tree_open(&h), "{case}: no tree");
+        if case == "workspace" {
+            app(&mut h).set_workspace(1);
+            settle(&mut h);
+            app(&mut h).set_workspace(0);
+        } else {
+            app(&mut h).new_from_starter("road");
+        }
         settle(&mut h);
         app(&mut h).open_command("primary");
         settle(&mut h);

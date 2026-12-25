@@ -1081,3 +1081,45 @@ fn a_tap_means_the_nearest_centre() {
     touch_tap(&mut h, p);
     assert_eq!(app(&mut h).doc().selected.as_deref(), Some("top_tube"));
 }
+
+/// For a finger, a handle with no number of its own is a smaller dot than one that opens a
+/// field. A mouse sees what it saw.
+#[test]
+fn a_finger_sees_a_smaller_dot_where_no_number_stands() {
+    let dot = |h: &Harness<'static, State>, at: Pos2| {
+        h.output().shapes.iter().fold(0.0_f32, |r, s| match &s.shape {
+            egui::Shape::Circle(c) if c.center.distance(at) < 0.1 => r.max(c.radius),
+            _ => r,
+        })
+    };
+    let mut tubes = 0;
+    for name in [None, Some("advanced-tubing"), Some("mixte-curved-host-study")] {
+        let drawn = |finger: bool| {
+            let mut h = with_project(vec2(1440.0, 900.0));
+            if let Some(name) = name {
+                load_example(&mut h, name);
+            }
+            if finger {
+                mark_touch(&mut h);
+            }
+            h
+        };
+        let (mouse, mut finger) = (drawn(false), drawn(true));
+        for (id, at) in handles(&finger) {
+            let want = wanted(&mut finger, &id);
+            let fieldless = match want {
+                Some((_, field)) => field.is_none(),
+                None => tube_of(&id).is_some(),
+            };
+            let (before, after) = (dot(&mouse, at), dot(&finger, at));
+            assert!(before > 0.0, "{name:?} {id}: no dot");
+            if fieldless {
+                tubes += usize::from(want.is_none());
+                assert!(after < before * 0.8, "{name:?} {id}: {after} under a finger, {before} under a mouse");
+            } else {
+                assert_eq!(after, before, "{name:?} {id}");
+            }
+        }
+    }
+    assert!(tubes > 0, "no tube handle was seen");
+}
