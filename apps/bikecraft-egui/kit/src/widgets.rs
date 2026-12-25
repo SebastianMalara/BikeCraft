@@ -502,7 +502,9 @@ pub fn drop_down(
                 ui.data_mut(|d| d.insert_temp(popup, list));
                 ui.ctx().request_repaint();
             } else {
-                if current && !busy {
+                // Nor if the focus is already on something else outside the list, such as a search field.
+                let elsewhere = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| r.layer_id.id != popup);
+                if current && !busy && !elsewhere {
                     out.response.request_focus();
                 }
                 ui.data_mut(|d| d.remove_temp::<List>(popup));

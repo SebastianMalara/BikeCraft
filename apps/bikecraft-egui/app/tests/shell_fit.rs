@@ -2500,3 +2500,25 @@ fn settings_never_hands_the_focus_to_its_other_list() {
         settle(&mut hs);
     }
 }
+
+/// A list closed by a new layout takes the focus back only from itself: the search field keeps it.
+#[test]
+fn a_list_closed_by_a_resize_leaves_the_focus_on_the_search_field() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::De);
+    window(&mut hs, vec2(390.0, 844.0), 1.5);
+    app(&mut hs).settings_open = true;
+    settle(&mut hs);
+    let ctx = hs.ctx.clone();
+    let layer = ctx.memory(|m| m.top_modal_layer()).expect("settings");
+    let of = |role| widgets(&ctx, layer).into_iter().filter(|w| w.role == Some(role)).map(|w| w.id).collect::<Vec<_>>();
+    let (language, search) = (*of(Role::ComboBox).last().unwrap(), of(Role::TextInput)[0]);
+    give_focus(&mut hs, language);
+    press(&hs, Key::Enter, Modifiers::NONE);
+    settle(&mut hs);
+    give_focus(&mut hs, search);
+    assert!(egui::Popup::is_any_open(&ctx));
+    window(&mut hs, vec2(320.0, 568.0), 1.5);
+    assert!(!egui::Popup::is_any_open(&ctx));
+    assert_eq!(ctx.memory(|m| m.focused()), Some(search));
+}
