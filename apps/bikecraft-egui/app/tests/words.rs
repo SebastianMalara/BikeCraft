@@ -1,6 +1,6 @@
 //! What people read is a word in their language, never an id.
 
-use bikecraft_egui::app::{BikeCraftApp, family_label, import_label};
+use bikecraft_egui::app::{BikeCraftApp, family_label, import_label, opened_notice};
 use bikecraft_egui::engine::{Engine, catalog_records};
 use bikecraft_egui::forms::features::{JOINTS, joint_label};
 use bikecraft_egui::forms::modello::body_label;
@@ -8,7 +8,7 @@ use bikecraft_egui::forms::trasmissione::configurator::mount_label;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_egui::tree::short_value;
-use bikecraft_egui::workspace::part_label;
+use bikecraft_egui::workspace::{component_field_label, driver_label, extra_tube_name, part_label};
 
 /// An id shown as it is, or with its underscores turned into spaces.
 fn is_raw(label: &str, id: &str) -> bool {
@@ -69,6 +69,13 @@ fn body_ids() -> Vec<String> {
         "envelope_attacco-1_bottle",
         "feature_attacco-2_boss_3",
         "feature_attacco-1_adapter",
+        "feature_attacco-1_left_adapter",
+        "envelope_attacco-1_rail",
+        "envelope_attacco-1_cage_2",
+        "feature_guide-1_base",
+        "feature_guide-1_1_clip",
+        "feature_guide-1_2_sleeve",
+        "feature_guide-1_1_stop",
         "fillet_top_head",
         "fillet_down_bb_seat",
         "extra_longherone-left",
@@ -115,6 +122,7 @@ fn the_size_run_names_its_families_in_the_readers_language() {
     let engine = Engine::new().unwrap();
     let presets = bikecraft_core::projects::presets(engine.resources()).unwrap();
     let mut families = 0;
+    // The presets are the list the size-run window builds (`engine.starters`).
     for preset in presets.as_array().unwrap().iter().filter(|p| p["size"] == "M") {
         let Some(family) = preset["archetype"].as_str() else { continue };
         let library = preset["label"].as_str().unwrap().trim_end_matches(" M");
@@ -421,4 +429,195 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         })
         .collect();
     assert!(found.is_empty(), "{}:\n{}", found.len(), found.join("\n"));
+}
+
+// ---- Drawing handles (fix round 1) ----
+
+/// Every dimension a geometry node of `direct_edit.rs` and `tube_bend.rs` can be driven by.
+fn geometry_drivers() -> Vec<String> {
+    let mut out: Vec<String> = "reach stack effective_top_tube top_tube_angle front_center head_length v/head_length \
+        handlebar_x handlebar_z bb_to_hands bb_to_hands_angle bb_to_handlebar saddle_to_handlebar \
+        chainstay rear_horizontal v/chainstay v/rear_horizontal v/bb_drop v/bb_height head_angle seat_angle seat_length \
+        lower_headset_stack fork_length fork_offset seat_stay_drop top_joint_inset down_joint_inset seat_joint_inset \
+        rear_old bb_width seat_bend_height seat_bend_offset \
+        topology/step_through/head_offset_mm topology/step_through/seat_offset_mm \
+        topology/joints/0/host/fraction topology/joints/0/position_mm/0 topology/joints/0/position_mm/1 topology/joints/0/position_mm/2 \
+        longtail/deck_front_from_axle_mm longtail/deck_length_mm longtail/deck_top_from_axle_mm longtail/deck_width_mm \
+        rear_triangle/dropouts/slider_position_mm rear_triangle/dropouts/left_reference_y_mm rear_triangle/dropouts/drive_reference_y_mm \
+        tube_overrides/down_tube/bends/0/fraction tube_overrides/down_tube/bends/0/offset_mm"
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    for stay in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+        let base = format!("rear_triangle/stays/{stay}");
+        out.push(format!("{base}/start_host/fraction"));
+        for field in ["start_offset_mm", "end_offset_mm"] {
+            out.extend((0..3).map(|axis| format!("{base}/{field}/{axis}")));
+        }
+        out.extend(["fraction", "offset_y_mm", "offset_z_mm"].map(|f| format!("{base}/bends/0/{f}")));
+    }
+    for bridge in ["chain_bridge", "seat_bridge"] {
+        let fields = ["drive_offset_mm", "from_dropout_mm", "axle_to_center_xz_mm", "axle_to_hole_face_xz_mm", "rise_mm"];
+        out.extend(fields.map(|f| format!("rear_triangle/bridges/{bridge}/{f}")));
+    }
+    out
+}
+
+/// Every component and field `editable_parts.rs` gives a handle.
+const COMPONENT_FIELDS: [(&str, &str); 33] = [
+    ("fork", "fork_length fork_offset"),
+    ("headset", "lower_headset_stack upper_headset_stack_mm spacer_stack_mm"),
+    ("stem", "stem_length_mm stem_angle_deg spacer_stack_mm"),
+    ("handlebar", "drop_width_mm drop_reach_mm drop_depth_mm handlebar_width_mm handlebar_rise_mm handlebar_sweep_deg"),
+    ("saddle", "saddle_fore_aft_mm exposed_length_mm saddle_tilt_deg"),
+    ("post", "exposed_length_mm post_setback_mm"),
+    ("wheel.front", "rim_bsd_mm tire_height_mm tire_width_mm front_bsd front_tire_height"),
+    ("wheel.rear", "rim_bsd_mm tire_height_mm tire_width_mm rear_bsd rear_tire_height"),
+    ("brake:front", "mount_radius_mm pad_drop_mm rotor_diameter_mm caliper_angle_deg rotor_thickness_mm"),
+    ("brake:rear", "mount_radius_mm pad_drop_mm rotor_diameter_mm caliper_angle_deg rotor_thickness_mm"),
+    ("fender:front", "fixed_inner_radius_mm gap_mm inner_width_mm sweep_deg"),
+    ("fender:rear", "fixed_inner_radius_mm gap_mm inner_width_mm sweep_deg"),
+    ("crankset", "crank_length_mm q_factor_mm crank_phase_deg"),
+    ("pedals", "pedal_length_mm pedal_width_mm"),
+    ("front-derailleur", "mount_height_mm pitch_gap_mm cage_length_mm"),
+    ("rear-derailleur", "pitch_gap_mm cage_length_mm"),
+    ("chain", "chain_pitch_mm"),
+    ("rack", "deck_height_mm deck_offset_mm deck_length_mm"),
+    ("pump", "distance_mm extended_length_mm compression_mm"),
+    ("frame_bag", "offset_x_mm offset_z_mm width_mm"),
+    ("rack_load", "length_mm height_mm width_mm"),
+    ("pannier_left", "length_mm height_mm width_mm"),
+    ("pannier_right", "length_mm height_mm width_mm"),
+    ("accessory:a", "distance_mm spacing_mm bottle_height_mm"),
+    ("guide:a", "distance_mm length_mm stand_off_mm"),
+    ("route:a", "diameter_mm bend_radius_mm"),
+    ("rider", "torso_deg torso_mm hip_z_mm"),
+    ("shoe_left", "length_mm width_mm fore_aft_mm"),
+    ("shoe_right", "length_mm width_mm fore_aft_mm"),
+    ("chainring:0", "teeth chainline_mm thickness_mm"),
+    ("chainring:1", "teeth"),
+    ("cassette:0", "teeth chainline_mm thickness_mm"),
+    ("cassette:1", "teeth"),
+];
+
+#[test]
+fn no_drawing_handle_is_named_by_its_id() {
+    let mut raw = Vec::new();
+    for lang in Lang::ALL {
+        for driver in geometry_drivers() {
+            match driver_label(lang, "joint:a", &driver) {
+                Some(label) if !label.contains('_') && !label.contains('/') && !label.contains('{') => {}
+                other => raw.push(format!("{} {driver}: {other:?}", lang.code())),
+            }
+        }
+        for (id, keys) in COMPONENT_FIELDS {
+            for key in keys.split(' ') {
+                match component_field_label(lang, id, key) {
+                    Some(label) if !label.contains('_') => {}
+                    other => raw.push(format!("{} {id} {key}: {other:?}", lang.code())),
+                }
+            }
+        }
+    }
+    assert!(raw.is_empty(), "{}:\n{}", raw.len(), raw.join("\n"));
+}
+
+#[test]
+fn the_mixte_stays_have_their_name_on_the_drawing() {
+    for lang in Lang::ALL {
+        for id in ["longherone-left", "longherone-drive"] {
+            assert_eq!(extra_tube_name(lang, id), lang.t(&format!("shop.memberLabels.{id}")), "{}", lang.code());
+        }
+        assert_eq!(extra_tube_name(lang, "aggiuntivo-2"), lang.f("extraTube.name", &[("n", "2")]));
+        assert_eq!(extra_tube_name(lang, "my_tube"), "my_tube", "a typed name stays as typed");
+    }
+}
+
+/// Every word drawn in the headset drawing stays on the sheet and clear of the others.
+/// The drawing scales as one piece, so this holds at any panel width.
+#[test]
+fn the_headset_drawing_has_room_for_its_words() {
+    fn boxes(group: &usvg::Group, out: &mut Vec<(String, usvg::Rect)>) {
+        for node in group.children() {
+            match node {
+                usvg::Node::Group(g) => boxes(g, out),
+                usvg::Node::Text(t) => out.push((t.chunks().iter().map(|c| c.text()).collect(), t.abs_bounding_box())),
+                _ => {}
+            }
+        }
+    }
+    let mut options = usvg::Options::default();
+    options.fontdb_mut().load_font_data(include_bytes!("../assets/fonts/DejaVuSans-subset.ttf").to_vec());
+    let mut wrong = Vec::new();
+    for lang in Lang::ALL {
+        let tree = usvg::Tree::from_str(lang.t("diagram.headset.svg"), &options).unwrap();
+        let mut words = Vec::new();
+        boxes(tree.root(), &mut words);
+        assert!(words.len() >= 10, "{}: {} words", lang.code(), words.len());
+        for (i, (word, a)) in words.iter().enumerate() {
+            if a.left() < 0.0 || a.right() > 400.0 {
+                wrong.push(format!("{} {word}: {} to {}", lang.code(), a.left(), a.right()));
+            }
+            for (other, b) in &words[i + 1..] {
+                if a.left() < b.right() && b.left() < a.right() && a.top() < b.bottom() && b.top() < a.bottom() {
+                    wrong.push(format!("{}: {word} over {other}", lang.code()));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn the_open_notice_spaces_its_colon_the_french_way() {
+    assert_eq!(opened_notice(Lang::Fr, "a.json"), "Ouvert : a.json");
+    assert_eq!(opened_notice(Lang::En, "a.json"), "Opened: a.json");
+}
+
+/// The 3D list of real projects: a drive yoke, a kickstand plate, fillets and
+/// fittings, one with a name the user typed.
+#[test]
+fn the_3d_list_of_fitted_projects_is_all_words() {
+    let engine = Engine::new().unwrap();
+    let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+    let mut yoke = read(include_str!("../../../../examples/albarda-custom-assembly.json"));
+    yoke["frame"]["geometry"]["chainstay_layout"] = "legacy_yoke".into();
+    let mut plate = read(include_str!("../../../../examples/mixte-mounted-assembly-study.json"));
+    plate["frame"]["geometry"]["rear_triangle"]["kickstand_plate"] = read(bikecraft_core::kickstand_plate::DEFAULT_JSON);
+    let mut fitted = gravel(Lang::En);
+    fitted.open_command("bottles");
+    fitted.form_action("add");
+    let mut fitted = fitted.doc().document.clone();
+    let mut typed = fitted["accessories"][0].clone();
+    typed["id"] = "porta-attrezzi".into();
+    typed["tube"] = "seat_tube".into();
+    typed["clock_deg"] = serde_json::json!(-90);
+    fitted["accessories"].as_array_mut().unwrap().push(typed);
+    fitted["frame"]["geometry"]["joining"] =serde_json::json!({"default": {"method": "fillet_brazed"}});
+
+    let mut ids = Vec::new();
+    for (name, document) in [("yoke", &yoke), ("plate", &plate), ("fitted", &fitted)] {
+        // The mesh the 3D view lists.
+        let mesh = bikecraft_core::cad::preview_mesh(document, bikecraft_core::cad::Space::Ground, engine.resources())
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        ids.extend(mesh.bodies.into_iter().map(|b| b.id));
+    }
+    for part in ["Drive_yoke_", "rear_kickstand_plate", "fillet_", "envelope_attacco-1", "feature_attacco-1", "porta-attrezzi"] {
+        assert!(ids.iter().any(|id| id.contains(part)), "no {part} body in {ids:?}");
+    }
+    let mut raw = Vec::new();
+    for id in &ids {
+        for lang in Lang::ALL {
+            let label = body_label(lang, id);
+            let typed = id.contains("porta-attrezzi");
+            if typed != label.contains("porta-attrezzi")
+                || label.contains('_')
+                || label.contains("ENVELOPE")
+                || (lang != Lang::It && !typed && label.to_lowercase().contains("attacco"))
+            {
+                raw.push(format!("{} {id}: {label}", lang.code()));
+            }
+        }
+    }
+    assert!(raw.is_empty(), "{raw:#?}");
 }

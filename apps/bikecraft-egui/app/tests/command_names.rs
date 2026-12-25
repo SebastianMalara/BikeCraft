@@ -42,3 +42,42 @@ fn every_short_caption_fits_its_button() {
     });
     assert!(cut.is_empty(), "{cut:?}");
 }
+
+/// The five names before the rename, in `Lang::ALL` order.
+const OLD_NAMES: [(&str, [&str; 6]); 5] = [
+    ("topology", ["Topologie", "Topologies", "Topologien", "Topologías", "Topologies", "Topologias"]),
+    ("special", ["Telai speciali", "Special frames", "Spezialrahmen", "Cuadros especiales", "Cadres spéciaux", "Quadros especiais"]),
+    ("miters", ["Intestature", "Miters", "Ausklinkungen", "Entallados", "Grugeages", "Entalhes"]),
+    (
+        "miter_templates",
+        ["Dime intestature", "Miter templates", "Ausklinkschablonen", "Plantillas de entallado", "Gabarits de grugeage", "Moldes de entalhe"],
+    ),
+    (
+        "export_miter_pack",
+        [
+            "Dime intestature (PDF 1:1)",
+            "Miter templates (PDF 1:1)",
+            "Ausklinkschablonen (PDF 1:1)",
+            "Plantillas de entallado (PDF 1:1)",
+            "Gabarits de grugeage (PDF 1:1)",
+            "Moldes de entalhe (PDF 1:1)",
+        ],
+    ),
+];
+
+#[test]
+fn a_renamed_command_is_still_found_by_its_old_name() {
+    let english = Lang::ALL.iter().position(|l| *l == Lang::En).unwrap();
+    let mut lost = Vec::new();
+    for (i, lang) in Lang::ALL.into_iter().enumerate() {
+        for (id, old) in OLD_NAMES {
+            for query in [old[i], old[english]] {
+                let found = commands::search(query, lang, 20).iter().any(|h| matches!(h, commands::Hit::Command(c) if c.id == id));
+                if !found {
+                    lost.push(format!("{} {id}: {query}", lang.code()));
+                }
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{}:\n{}", lost.len(), lost.join("\n"));
+}

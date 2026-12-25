@@ -428,6 +428,9 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
         }
         let entries = m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number());
+        // The drawings' short bottom bracket word; their table may still be on its way on the web.
+        let short = "diagram.cable_route.bb_short";
+        let bb = if c.lang.has(short) { c.lang.t(short) } else { "BB" };
         for (letter, run) in ('U'..).zip(entries) {
             let id = run["fittings"][0].as_str().unwrap_or_default();
             f.push(
@@ -435,7 +438,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     format!("r.{id}"),
                     c.t("pair.entry"),
                     Kind::Info,
-                    format!("{id} · {}° → BB", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+                    format!("{id} · {}° → {bb}", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
                 )
                 .letter(letter),
             );

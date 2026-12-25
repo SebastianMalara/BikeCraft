@@ -554,20 +554,60 @@ fn driver_names(lang: crate::i18n::Lang, node: &Node) -> String {
     }
     node.drivers
         .iter()
-        .map(|d| {
-            let key = d.strip_prefix("v/").unwrap_or(d);
-            // Geometry fields, then a topology's own ("longtail/deck_length_mm").
-            let own = key.replacen('/', ".field.", 1);
-            match [format!("geometry.field.{key}"), own].iter().find(|m| lang.has(m)) {
-                Some(message) => {
-                    let text = lang.t(message);
-                    text.split(" (").next().unwrap_or(text).to_string()
-                }
-                None => key.replace('_', " "),
-            }
-        })
+        .map(|d| driver_label(lang, &node.id, d).unwrap_or_else(|| d.replace('_', " ")))
         .collect::<Vec<_>>()
         .join(" / ")
+}
+
+pub use crate::forms::telaio::extra_tube_label as extra_tube_name;
+
+/// One dimension behind a drawing node, in words. `None` when no label exists.
+pub fn driver_label(lang: crate::i18n::Lang, node: &str, driver: &str) -> Option<String> {
+    let short = |m: &str| lang.has(m).then(|| lang.t(m).split(" (").next().unwrap_or_default().to_string());
+    let axis = |n: &str| ["X", "Y", "Z"].get(n.parse::<usize>().ok()?).copied();
+    let of = |part: String, what: String| Some(format!("{part} · {what}"));
+    let joint = || extra_tube_name(lang, node.strip_prefix("joint:").unwrap_or(node));
+    let path: Vec<&str> = driver.strip_prefix("v/").unwrap_or(driver).split('/').collect();
+    match path[..] {
+        [field] => short(&format!("geometry.field.{field}")),
+        ["longtail", field] => short(&format!("longtail.field.{field}")),
+        ["topology", "step_through", "head_offset_mm"] => short("stepThrough.head"),
+        ["topology", "step_through", "seat_offset_mm"] => short("stepThrough.seat"),
+        ["topology", "joints", _, "host", "fraction"] => of(joint(), short("tube.sectionPosition")?),
+        ["topology", "joints", _, "position_mm", n] => of(joint(), axis(n)?.to_string()),
+        ["rear_triangle", "dropouts", field] => short(match field {
+            "slider_position_mm" => "rear.slider.position",
+            "left_reference_y_mm" => "rear.field.leftY",
+            "drive_reference_y_mm" => "rear.field.driveY",
+            _ => return None,
+        }),
+        ["rear_triangle", "stays", stay, ref rest @ ..] => {
+            let what = match rest {
+                ["start_host", "fraction"] => short("tube.sectionPosition")?,
+                ["start_offset_mm", n] => format!("{} {}", short("rear.stay.front")?, axis(n)?),
+                ["end_offset_mm", n] => format!("{} {}", short("rear.stay.rear")?, axis(n)?),
+                ["bends", _, "fraction"] => short("rear.field.bendPosition")?,
+                ["bends", _, "offset_y_mm"] => short("rear.field.bendY")?,
+                ["bends", _, "offset_z_mm"] => short("rear.field.bendZ")?,
+                _ => return None,
+            };
+            of(short(&format!("rear.part.{stay}"))?, what)
+        }
+        ["rear_triangle", "bridges", bridge, field] => {
+            let what = match field {
+                "drive_offset_mm" => "rear.field.driveCorrection",
+                "from_dropout_mm" => "rear.field.along",
+                "axle_to_center_xz_mm" => "rear.field.axleCenter",
+                "axle_to_hole_face_xz_mm" => "rear.field.axleFace",
+                "rise_mm" => "rear.field.rise",
+                _ => return None,
+            };
+            of(short(&format!("rear.part.{bridge}"))?, short(what)?)
+        }
+        ["tube_overrides", tube, "bends", _, "fraction"] => of(part_label(lang, tube), short("rear.field.bendPosition")?),
+        ["tube_overrides", tube, "bends", _, "offset_mm"] => of(part_label(lang, tube), short("tube.offset")?),
+        _ => None,
+    }
 }
 
 type Selectors = Vec<(&'static str, String)>;
@@ -810,12 +850,13 @@ fn component_name(lang: crate::i18n::Lang, id: &str) -> String {
     }
 }
 
-fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> String {
-    let lang = app.lang();
+/// A component's field as its own panel names it. `None` when no label exists.
+pub fn component_field_label(lang: crate::i18n::Lang, id: &str, key: &str) -> Option<String> {
     use crate::forms::{componenti, trasmissione};
 
     let part = id.split(':').next().unwrap_or(id);
     let prefix = match part {
+        "headset" if key.ends_with("_mm") => "front",
         "fork" | "headset" => "geometry.field",
         "stem" | "handlebar" => "front",
         "saddle" | "post" => "seat",
@@ -862,10 +903,15 @@ fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> Str
         .into_iter()
         .chain([label.as_str(), library.as_str()])
         .find(|label| lang.has(label));
+    message.map(|label| crate::forms::clean(lang.t(label)))
+}
+
+fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> String {
+    let lang = app.lang();
     let rows = &app.doc().drawing.scene["editable_parts"][id]["primary"];
     let value = rows.as_array().and_then(|rows| rows.iter().find(|row| row["key"] == key)).and_then(|row| row["value"].as_f64());
     let Some(value) = value else { return name.to_owned() };
-    let field = message.map_or_else(|| key.replace('_', " "), |label| crate::forms::clean(lang.t(label)));
+    let field = component_field_label(lang, id, key).unwrap_or_else(|| key.replace('_', " "));
     let value = if key == "teeth" {
         lang.number(value, 0)
     } else if key.ends_with("_deg") {

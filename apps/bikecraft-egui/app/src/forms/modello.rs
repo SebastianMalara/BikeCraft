@@ -78,16 +78,33 @@ fn generated_label(lang: Lang, id: &str) -> Option<String> {
     Some(crate::workspace::part_label(lang, &format!("extra_tube_{tube}")))
 }
 
-/// `<mount>_bottle`, `<mount>_boss_<n>`, `<mount>_adapter` or a mount's own id.
-/// Mount ids are saved and may be typed: only the generated `attacco-<n>` is
-/// translated.
+/// `<mount>_<part>`: a mount's bottle, adapter, rail, bosses and cage rings, a
+/// cable guide's base and per-channel parts, or an id alone. Ids are saved and
+/// may be typed: only the generated `attacco-<n>` is translated.
 fn fitting_name(lang: Lang, id: &str) -> String {
-    let mount = |id: &str| match id.strip_prefix("attacco-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
-        Some(n) => lang.f("m3d.body.mount", &[("n", n)]),
-        None => id.to_owned(),
+    let mount = |id: &str| {
+        // A shifter pair's two sides.
+        let side = [("_left", "pair.left"), ("_right", "pair.right")].into_iter().find_map(|(s, key)| Some((id.strip_suffix(s)?, key)));
+        let (id, side) = side.map_or((id, None), |(id, key)| (id, Some(key)));
+        let name = match id.strip_prefix("attacco-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+            Some(n) => lang.f("m3d.body.mount", &[("n", n)]),
+            None => id.to_owned(),
+        };
+        side.map_or_else(|| name.clone(), |key| format!("{name} · {}", lang.t(key)))
     };
     let of = |owner: &str, part: &str| format!("{} · {part}", mount(owner));
-    if let Some(owner) = id.strip_suffix("_bottle") {
+    let guide_part = [("_clip", "features.type.clip"), ("_sleeve", "m3d.body.sleeve"), ("_stop", "features.type.stop")]
+        .into_iter()
+        .find_map(|(s, key)| Some((id.strip_suffix(s)?.rsplit_once('_')?, key)));
+    if let Some(((owner, channel), key)) = guide_part {
+        of(owner, &format!("{} {channel}", lang.t(key)))
+    } else if let Some(owner) = id.strip_suffix("_base") {
+        of(owner, lang.t("run.base"))
+    } else if let Some(owner) = id.strip_suffix("_rail") {
+        of(owner, lang.t("m3d.body.rail"))
+    } else if let Some((owner, n)) = id.rsplit_once("_cage_") {
+        of(owner, &format!("{} {n}", lang.t("attachment.cage")))
+    } else if let Some(owner) = id.strip_suffix("_bottle") {
         of(owner, lang.t("m3d.body.bottle"))
     } else if let Some(owner) = id.strip_suffix("_adapter") {
         of(owner, lang.t("m3d.body.adapter"))

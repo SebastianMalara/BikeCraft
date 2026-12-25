@@ -216,7 +216,13 @@ fn topology(c: &Ctx) -> Form {
 
 pub(super) const STANDARD_HOSTS: &[&str] = &["seat_tube", "down_tube", "head_tube", "top_tube", "bb_shell", "rear_axle"];
 
-pub(crate) fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
+/// An added tube's name: the mixte's own have one, the numbered ones are
+/// translated, a typed one stays as typed.
+pub fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let member = format!("shop.memberLabels.{id}");
+    if lang.has(&member) {
+        return lang.t(&member).to_owned();
+    }
     id.strip_prefix("aggiuntivo-")
         .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
         .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))

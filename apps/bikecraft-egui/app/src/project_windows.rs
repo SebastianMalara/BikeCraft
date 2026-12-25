@@ -354,7 +354,7 @@ impl BikeCraftApp {
                     return false;
                 }
                 self.share = None;
-                self.toast(format!("{}: {label}", lang.t("opened")), false);
+                self.toast(crate::app::opened_notice(lang, &label), false);
                 true
             }
             Err(e) => {

@@ -337,5 +337,7 @@
   "m3d.body.mount": {"it": "Attacco {n}", "en": "Mount {n}", "de": "Befestigung {n}", "es": "Anclaje {n}", "fr": "Fixation {n}", "pt": "Fixação {n}"},
   "m3d.body.bottle": {"it": "borraccia", "en": "bottle", "de": "Trinkflasche", "es": "bidón", "fr": "bidon", "pt": "bidão"},
   "m3d.body.boss": {"it": "boss {n}", "en": "boss {n}", "de": "Gewindeöse {n}", "es": "casquillo {n}", "fr": "insert {n}", "pt": "inserto {n}"},
-  "m3d.body.adapter": {"it": "adattatore", "en": "adapter", "de": "Adapter", "es": "adaptador", "fr": "adaptateur", "pt": "adaptador"}
+  "m3d.body.adapter": {"it": "adattatore", "en": "adapter", "de": "Adapter", "es": "adaptador", "fr": "adaptateur", "pt": "adaptador"},
+  "m3d.body.rail": {"it": "piastrina", "en": "rail", "de": "Schiene", "es": "raíl", "fr": "rail", "pt": "calha"},
+  "m3d.body.sleeve": {"it": "manicotto", "en": "sleeve", "de": "Hülse", "es": "manguito", "fr": "manchon", "pt": "manga"}
 }

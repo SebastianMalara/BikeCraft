@@ -3230,5 +3230,45 @@
     "es": "Color no válido: escribe #RRGGBB.",
     "fr": "Couleur non valide : saisissez #RRGGBB.",
     "pt": "Cor inválida: escreva #RRGGBB."
+  },
+  "cmdOld.topology": {
+    "it": "Topologie",
+    "en": "Topologies",
+    "de": "Topologien",
+    "es": "Topologías",
+    "fr": "Topologies",
+    "pt": "Topologias"
+  },
+  "cmdOld.special": {
+    "it": "Telai speciali",
+    "en": "frames",
+    "de": "Spezialrahmen",
+    "es": "Cuadros especiales",
+    "fr": "Cadres spéciaux",
+    "pt": "Quadros especiais"
+  },
+  "cmdOld.miters": {
+    "it": "Intestature",
+    "en": "Miters",
+    "de": "Ausklinkungen",
+    "es": "Entallados",
+    "fr": "Grugeages",
+    "pt": "Entalhes"
+  },
+  "cmdOld.miter_templates": {
+    "it": "Dime intestature",
+    "en": "Miter templates",
+    "de": "Ausklinkschablonen",
+    "es": "Plantillas entallado",
+    "fr": "Gabarits de grugeage",
+    "pt": "Moldes entalhe"
+  },
+  "cmdOld.export_miter_pack": {
+    "it": "intestature",
+    "en": "Miter",
+    "de": "Ausklinkschablonen",
+    "es": "de entallado",
+    "fr": "de grugeage",
+    "pt": "de entalhe"
   }
 }

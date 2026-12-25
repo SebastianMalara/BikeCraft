@@ -55,6 +55,12 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// "Opened: name", with the space French puts before a colon.
+pub fn opened_notice(lang: Lang, name: &str) -> String {
+    let space = if lang == Lang::Fr { " " } else { "" };
+    format!("{}{space}: {name}", lang.t("opened"))
+}
+
 /// A field's label as Studio's import review names it.
 pub fn import_label(lang: Lang, field: &str) -> String {
     // The panels' own words for the seat, cockpit and library fields.
@@ -3366,7 +3372,7 @@ impl BikeCraftApp {
         self.load(document, path.clone(), "opened", true);
         if self.docs.len() > before {
             let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
-            self.toast(format!("{}: {shown}", lang.t("opened")), false);
+            self.toast(opened_notice(lang, &shown), false);
             if let Some(p) = &path {
                 let name = self.doc_name();
                 self.settings.add_recent(&name, &p.display().to_string(), unix_now());
