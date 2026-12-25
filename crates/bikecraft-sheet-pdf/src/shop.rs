@@ -47,11 +47,10 @@ impl End {
     }
 }
 
+const CODES: [&str; 6] = ["it", "en", "de", "es", "fr", "pt"];
+
 fn language_index(language: &str) -> usize {
-    ["it", "en", "de", "es", "fr", "pt"]
-        .iter()
-        .position(|code| *code == language)
-        .unwrap_or(1)
+    CODES.iter().position(|code| *code == language).unwrap_or(1)
 }
 
 fn member_label(id: &str, language: usize) -> &str {
@@ -81,12 +80,12 @@ fn member_label(id: &str, language: usize) -> &str {
             "Tubo do selim",
         ],
         "head_tube" => [
-            "Tubo di sterzo",
+            "Tubo sterzo",
             "Head tube",
             "Steuerrohr",
             "Tubo de dirección",
             "Douille de direction",
-            "Tubo de direção",
+            "Tubo da direção",
         ],
         "bb" | "bb_shell" => [
             "Movimento centrale",
@@ -97,12 +96,12 @@ fn member_label(id: &str, language: usize) -> &str {
             "Movimento pedaleiro",
         ],
         "bb_seat" => [
-            "Movimento e piantone",
+            "Movimento centrale e piantone",
             "Bottom bracket and seat tube",
             "Tretlager und Sitzrohr",
             "Pedalier y tubo del sillín",
-            "Boîtier et tube de selle",
-            "Movimento e tubo do selim",
+            "Boîtier de pédalier et tube de selle",
+            "Movimento pedaleiro e tubo do selim",
         ],
         "chain_left" => [
             "Fodero basso sinistro",
@@ -137,20 +136,36 @@ fn member_label(id: &str, language: usize) -> &str {
             "Escora superior direita",
         ],
         "chain_bridge" => [
-            "Ponticello basso",
+            "Ponticello foderi bassi",
             "Chainstay bridge",
-            "Kettenstrebensteg",
+            "Kettenstrebenbrücke",
             "Puente de vainas",
             "Pontet de bases",
             "Ponte das escoras inferiores",
         ],
         "seat_bridge" => [
-            "Ponticello alto",
+            "Ponticello foderi alti",
             "Seatstay bridge",
-            "Sitzstrebensteg",
+            "Sitzstrebenbrücke",
             "Puente de tirantes",
             "Pontet de haubans",
             "Ponte das escoras superiores",
+        ],
+        "longherone-destro" | "extra_tube_longherone-destro" => [
+            "Longherone destro",
+            "Right mixte stay",
+            "Rechte Mixte-Strebe",
+            "Larguero derecho",
+            "Hauban mixte droit",
+            "Longarina direita",
+        ],
+        "longherone-sinistro" | "extra_tube_longherone-sinistro" => [
+            "Longherone sinistro",
+            "Left mixte stay",
+            "Linke Mixte-Strebe",
+            "Larguero izquierdo",
+            "Hauban mixte gauche",
+            "Longarina esquerda",
         ],
         "dropout" => [
             "Forcellino",
@@ -358,10 +373,10 @@ fn section_spec(
 
 fn decimal(n: f64, lang: usize) -> String {
     let v = format!("{n:.1}");
-    if lang == 0 {
-        v.replace('.', ",")
-    } else {
+    if lang == 1 {
         v
+    } else {
+        v.replace('.', ",")
     }
 }
 
@@ -369,15 +384,12 @@ fn half(n: f64) -> f64 {
     (n * 2.).round() / 2.
 }
 
+/// The sheet's words in the order of [`CODES`].
 #[derive(Clone, Copy)]
 struct CopyText(usize);
 impl CopyText {
-    fn t<'a>(self, it: &'a str, en: &'a str) -> &'a str {
-        if self.0 == 0 {
-            it
-        } else {
-            en
-        }
+    fn t(self, words: [&str; 6]) -> &str {
+        words[self.0]
     }
     fn mm(self, n: f64) -> String {
         format!("{} mm", decimal(n, self.0))
@@ -386,36 +398,82 @@ impl CopyText {
         let v = decimal(half(n.abs()), self.0);
         format!("{}°", v.trim_end_matches('0').trim_end_matches([',', '.']))
     }
+    /// The quarter-line words of the 1:1 wrap: the sheet and the paper on the
+    /// tube name the same line.
+    fn top(self) -> &'static str {
+        ["ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "CIMA"][self.0]
+    }
+    fn bottom(self) -> &'static str {
+        ["BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "BAIXO"][self.0]
+    }
+    fn left(self) -> &'static str {
+        [
+            "SINISTRA",
+            "LEFT",
+            "LINKS",
+            "IZQUIERDA",
+            "GAUCHE",
+            "ESQUERDA",
+        ][self.0]
+    }
     fn side(self, value: f64) -> &'static str {
         if value > 0. {
-            self.t("SINISTRA", "LEFT")
+            self.left()
         } else {
-            self.t("DESTRA", "RIGHT")
+            ["DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA"][self.0]
         }
     }
+    fn toward(self) -> &'static str {
+        ["verso", "toward", "nach", "hacia", "vers", "para"][self.0]
+    }
     fn phase(self, n: f64, wrap: f64, relative: bool) -> String {
-        let t = |a, b| self.t(a, b);
         let angle = self.angle(n);
         if n.abs() < 0.25 {
             return if relative {
-                t("In fase (0°)", "In phase (0°)")
+                self.t([
+                    "In fase (0°)",
+                    "In phase (0°)",
+                    "In Phase (0°)",
+                    "En fase (0°)",
+                    "En phase (0°)",
+                    "Em fase (0°)",
+                ])
             } else {
-                t(
+                self.t([
                     "Taglio centrato sulla linea ALTO",
                     "Cut centred on the TOP line",
-                )
+                    "Schnitt mittig auf der OBEN-Linie",
+                    "Corte centrado en la línea ARRIBA",
+                    "Coupe centrée sur la ligne HAUT",
+                    "Corte centrado na linha CIMA",
+                ])
             }
             .into();
         }
         let reference = if relative {
-            t("dalla 1", "of End 1")
+            self.t(["dalla 1", "of End 1", "ggü. 1", "del 1", "de la 1", "da 1"])
         } else {
-            t("da ALTO", "of TOP")
+            self.t([
+                "da ALTO",
+                "of TOP",
+                "von OBEN",
+                "desde ARRIBA",
+                "depuis HAUT",
+                "de CIMA",
+            ])
         };
         let direction = if half(n.abs()) == 90. {
-            t("(indifferente)", "(either side)").into()
+            self.t([
+                "(indifferente)",
+                "(either side)",
+                "(egal welche Seite)",
+                "(cualquier lado)",
+                "(sens indifférent)",
+                "(qualquer lado)",
+            ])
+            .into()
         } else {
-            format!("{} {}", t("verso", "toward"), self.side(n))
+            format!("{} {}", self.toward(), self.side(n))
         };
         format!(
             "{angle} {direction} {reference} · {}",
@@ -423,34 +481,90 @@ impl CopyText {
         )
     }
     fn joining(self, end: &End) -> String {
-        let t = |a, b| self.t(a, b);
         let cut = &end.report["cut_profile"];
-        let method = match cut["method"].as_str() {
-            Some("tig") => "TIG",
-            Some("fillet_brazed") => t("Saldobrasatura", "Fillet brazed"),
-            Some("lugged_brazed") => t("Congiunzione brasata", "Brazed lug"),
-            Some("bonded") => t("Incollaggio", "Bonded"),
-            Some("sleeved") => t("Manicotto", "Sleeved"),
-            _ => t("Metodo non specificato", "Method unspecified"),
-        };
+        let method = self.t(match cut["method"].as_str() {
+            Some("tig") => ["TIG", "TIG", "WIG", "TIG", "TIG", "TIG"],
+            Some("fillet_brazed") => [
+                "Saldobrasatura",
+                "Fillet brazed",
+                "Hartlöten mit Kehlnaht",
+                "Soldadura fuerte en filete",
+                "Brasage à congé",
+                "Brasagem em filete",
+            ],
+            Some("lugged_brazed") => [
+                "Congiunzione brasata",
+                "Brazed lug",
+                "Gelötete Muffe",
+                "Racor soldado",
+                "Raccord brasé",
+                "Luva brasada",
+            ],
+            Some("bonded") => [
+                "Incollaggio",
+                "Bonded",
+                "Geklebt",
+                "Pegado",
+                "Collé",
+                "Colado",
+            ],
+            Some("sleeved") => [
+                "Manicotto",
+                "Sleeved",
+                "Hülse",
+                "Manguito",
+                "Manchon",
+                "Manga",
+            ],
+            _ => [
+                "Metodo non specificato",
+                "Method unspecified",
+                "Verfahren nicht angegeben",
+                "Método sin especificar",
+                "Méthode non précisée",
+                "Método não indicado",
+            ],
+        });
         let gap = cut["gap_mm"].as_f64().unwrap_or_default();
         let value = if gap == 0. {
-            t("stretto (gioco 0 mm)", "tight fit (gap 0 mm)").to_string()
+            self.t([
+                "stretto (gioco 0 mm)",
+                "tight fit (gap 0 mm)",
+                "satt anliegend (Spalt 0 mm)",
+                "ajustado (holgura 0 mm)",
+                "ajusté (jeu 0 mm)",
+                "justo (folga 0 mm)",
+            ])
+            .to_string()
         } else {
             let n = format!("{gap:.3}");
-            let n = n.trim_end_matches('0');
-            format!(
-                "{} {} mm",
-                t("gioco", "gap"),
-                if self.0 == 0 {
-                    n.replace('.', ",")
-                } else {
-                    n.to_string()
-                }
-            )
+            let n = n.trim_end_matches('0').trim_end_matches('.');
+            let n = if self.0 == 1 {
+                n.to_string()
+            } else {
+                n.replace('.', ",")
+            };
+            let word = self.t(["gioco", "gap", "Spalt", "holgura", "jeu", "folga"]);
+            format!("{word} {n} mm")
         };
         format!("{method} · {value}")
     }
+}
+
+/// Width in millimetres with the advances of the face the PDF embeds.
+fn measure(value: &str, size: f64) -> f64 {
+    let face = crate::fonts()
+        .ok()
+        .and_then(|(sans, _)| ttf_parser::Face::parse(sans, 0).ok());
+    let em = |c: char| {
+        face.as_ref()
+            .and_then(|face| {
+                let advance = face.glyph_hor_advance(face.glyph_index(c)?)?;
+                Some(f64::from(advance) / f64::from(face.units_per_em()))
+            })
+            .unwrap_or(0.65)
+    };
+    value.chars().map(em).sum::<f64>() * size
 }
 
 fn text(svg: &mut String, x: f64, y: f64, size: f64, value: &str) {
@@ -478,7 +592,7 @@ fn lines(svg: &mut String, x: f64, y: f64, width: f64, size: f64, value: &str) -
     next
 }
 
-pub(crate) fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, it: bool) {
+fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, copy: CopyText) {
     for (points, ghost) in view.lines(x, y) {
         crate::miter_pack::path(
             svg,
@@ -488,17 +602,17 @@ pub(crate) fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, it: boo
             if ghost { "1.5 1" } else { "" },
         );
     }
-    text(svg, x - 4.5, y - 11.5, 3.2, if it { "ALTO" } else { "TOP" });
+    text(svg, x - 4.5, y - 11.5, 3.2, copy.top());
     text(
         svg,
         if view.left_on_right {
             x + 11.5
         } else {
-            x - if it { 28. } else { 20. }
+            x - 11.5 - measure(copy.left(), 3.2)
         },
         y + 1.,
         3.2,
-        if it { "SINISTRA" } else { "LEFT" },
+        copy.left(),
     );
 }
 
@@ -513,29 +627,45 @@ struct TubeSheet<'a> {
 impl TubeSheet<'_> {
     fn end_block(&self, svg: &mut String, copy: CopyText, index: usize, x: f64, width: f64) {
         let end = &self.ends[index];
-        let t = |a, b| copy.t(a, b);
+        let t = |words| copy.t(words);
         let heading = if index == 0 {
-            t(
+            t([
                 "3   ESTREMITÀ 1 · TAGLIA PER PRIMA",
                 "3   END 1 · CUT FIRST",
-            )
+                "3   ENDE 1 · ZUERST SCHNEIDEN",
+                "3   EXTREMO 1 · CORTAR PRIMERO",
+                "3   EXTRÉMITÉ 1 · COUPER EN PREMIER",
+                "3   EXTREMIDADE 1 · CORTAR PRIMEIRO",
+            ])
         } else {
-            t(
-                "5   ESTREMITÀ 2 · SECONDO TAGLIO IN FASE CON LA 1",
+            t([
+                "5   ESTREMITÀ 2 · TAGLIA DOPO, IN FASE CON LA 1",
                 "5   END 2 · CUT SECOND, PHASE TO END 1",
-            )
+                "5   ENDE 2 · DANACH, PHASE ZU ENDE 1",
+                "5   EXTREMO 2 · DESPUÉS, EN FASE CON EL 1",
+                "5   EXTRÉMITÉ 2 · APRÈS, CALÉE SUR LA 1",
+                "5   EXTREMIDADE 2 · DEPOIS, EM FASE COM A 1",
+            ])
         };
         text(svg, x, 48., 4.4, heading);
         let joint = member_label(&end.joint, copy.0);
         let timing = match end.report["joint"].as_str() {
-            Some("down_bb_seat") => t(
+            Some("down_bb_seat") => t([
                 " · Dopo aver montato il piantone",
                 " · Cut after the seat tube is fitted",
-            ),
-            Some("seat_left_seat" | "seat_drive_seat") => t(
+                " · Erst nach dem Einbau des Sitzrohrs",
+                " · Tras el tubo del sillín",
+                " · Après le tube de selle",
+                " · Depois do tubo do selim",
+            ]),
+            Some("seat_left_seat" | "seat_drive_seat") => t([
                 " · Per ultima, dopo i foderi bassi",
                 " · Fit last, after the chainstays",
-            ),
+                " · Zuletzt, nach den Kettenstreben",
+                " · Al final, después de las vainas",
+                " · En dernier, après les bases",
+                " · Por último, depois das escoras inferiores",
+            ]),
             _ => "",
         };
         let mut y = lines(svg, x, 54., width, 3.6, &format!("{joint}{timing}")) + 1.;
@@ -547,26 +677,56 @@ impl TubeSheet<'_> {
         }
         if end.profile.is_empty() && !square {
             let reason = if end.joint == "dropout" && end.report.is_null() {
-                t(
+                t([
                     "Non calcolata · verifica la sede del forcellino",
                     "Not computed · check the dropout hood",
-                )
+                    "Nicht berechnet · Sitz am Ausfallende prüfen",
+                    "Sin calcular · comprueba el alojamiento de la puntera",
+                    "Non calculé · vérifiez le logement de la patte",
+                    "Não calculado · verifique o alojamento da ponteira",
+                ])
             } else {
-                t(
+                t([
                     "Non calcolata · profilo incompleto",
                     "Not computed · incomplete profile",
-                )
+                    "Nicht berechnet · Profil unvollständig",
+                    "Sin calcular · perfil incompleto",
+                    "Non calculé · profil incomplet",
+                    "Não calculado · perfil incompleto",
+                ])
             };
             lines(svg, x, y, width, 3.6, reason);
             return;
         }
         if square || cut["kind"] == "partial" {
-            let mut s = t("Taglio dritto", "Square cut").to_owned();
+            let mut s = t([
+                "Taglio dritto",
+                "Square cut",
+                "Gerader Schnitt",
+                "Corte recto",
+                "Coupe droite",
+                "Corte reto",
+            ])
+            .to_owned();
             if let Some(depth) = cut["depth_mm"].as_f64() {
                 let kind = if cut["depth_kind"] == "overlap" {
-                    t("sovrapposizione", "overlap")
+                    t([
+                        "sovrapposizione",
+                        "overlap",
+                        "Überlappung",
+                        "solape",
+                        "recouvrement",
+                        "sobreposição",
+                    ])
                 } else {
-                    t("innesto", "socket")
+                    t([
+                        "innesto",
+                        "socket",
+                        "Muffentiefe",
+                        "encaje",
+                        "emboîtement",
+                        "encaixe",
+                    ])
                 };
                 write!(s, " · {kind} {}", copy.mm(depth)).unwrap();
             }
@@ -584,10 +744,14 @@ impl TubeSheet<'_> {
                     x,
                     y,
                     3.2,
-                    t(
+                    t([
                         "Giunto curvo · usa il profilo 3D",
                         "Curved joint · use the 3D profile",
-                    ),
+                        "Gebogener Anschluss · 3D-Profil verwenden",
+                        "Unión curva · usa el perfil 3D",
+                        "Jonction courbe · utilisez le profil 3D",
+                        "Junção curva · use o perfil 3D",
+                    ]),
                 );
                 y += 5.;
             }
@@ -614,7 +778,7 @@ impl TubeSheet<'_> {
                     c["offset_top_mm"].as_f64().unwrap(),
                 ];
                 let offset = if offset[0].hypot(offset[1]) < 0.05 {
-                    t("nessuno", "none").to_string()
+                    t(["nessuno", "none", "keiner", "ninguno", "aucun", "nenhum"]).to_string()
                 } else {
                     let mut parts = Vec::new();
                     for (n, dir) in [
@@ -622,42 +786,44 @@ impl TubeSheet<'_> {
                         (
                             offset[1],
                             if offset[1] > 0. {
-                                t("ALTO", "TOP")
+                                copy.top()
                             } else {
-                                t("BASSO", "BOTTOM")
+                                copy.bottom()
                             },
                         ),
                     ] {
                         if n.abs() >= 0.05 {
-                            parts.push(format!(
-                                "{} {} {dir}",
-                                copy.mm(n.abs()),
-                                t("verso", "toward")
-                            ));
+                            parts.push(format!("{} {} {dir}", copy.mm(n.abs()), copy.toward()));
                         }
                     }
                     parts.join(" · ")
                 };
+                // What is left to 90°, printed as a sum: no preposition to misread.
+                let rest = format!("90° − {} = {}", copy.angle(angle), copy.angle(90. - angle));
                 if cutters.len() > 1 {
                     let name = if i == 0 {
-                        t("1  Movimento", "1  BB shell")
+                        t([
+                            "1  Movimento",
+                            "1  BB shell",
+                            "1  Tretlager",
+                            "1  Pedalier",
+                            "1  Pédalier",
+                            "1  Pedaleiro",
+                        ])
                     } else {
-                        t("2  Piantone", "2  Seat tube")
+                        t([
+                            "2  Piantone",
+                            "2  Seat tube",
+                            "2  Sitzrohr",
+                            "2  Tubo sillín",
+                            "2  Tube selle",
+                            "2  Tubo selim",
+                        ])
                     };
                     text(svg, x, y, 3.3, name);
                     text(svg, x + 30., y, 5., &format!("Ø {}", copy.mm(saw)));
-                    text(svg, x + 61., y, 5., &copy.angle(angle));
-                    text(
-                        svg,
-                        x + 80.,
-                        y,
-                        3.2,
-                        &format!(
-                            "= {} {}",
-                            copy.angle(90. - angle),
-                            t("dalla squadra", "from square")
-                        ),
-                    );
+                    text(svg, x + 61., y, 5., &format!("∠ {}", copy.angle(angle)));
+                    text(svg, x + 82., y, 3.2, &rest);
                     y += 4.5;
                 } else {
                     text(
@@ -665,29 +831,41 @@ impl TubeSheet<'_> {
                         x,
                         y,
                         3.4,
-                        t("Angolo fra i tubi", "Angle between tubes"),
+                        t([
+                            "Angolo fra i tubi",
+                            "Angle between tubes",
+                            "Winkel der Rohre",
+                            "Ángulo entre tubos",
+                            "Angle entre tubes",
+                            "Ângulo entre tubos",
+                        ]),
                     );
                     text(svg, x + 40., y, 5., &copy.angle(angle));
-                    text(
-                        svg,
-                        x + 60.,
-                        y,
-                        3.4,
-                        &format!(
-                            "= {} {}",
-                            copy.angle(90. - angle),
-                            t("dalla squadra", "from square")
-                        ),
-                    );
+                    text(svg, x + 60., y, 3.4, &rest);
                     y += 6.;
-                    text(svg, x, y, 3.4, t("Sega a tazza", "Hole saw"));
+                    let saw_word = t([
+                        "Sega a tazza",
+                        "Hole saw",
+                        "Lochsäge",
+                        "Sierra de corona",
+                        "Scie cloche",
+                        "Serra craniana",
+                    ]);
+                    text(svg, x, y, 3.4, saw_word);
                     text(svg, x + 40., y, 5., &format!("Ø {}", copy.mm(saw)));
                     text(
                         svg,
                         x + 72.,
                         y,
                         3.2,
-                        t("o più piccola, poi lima", "or smaller, then file"),
+                        t([
+                            "o più piccola, poi lima",
+                            "or smaller, then file",
+                            "oder kleiner, dann feilen",
+                            "o menor, y limar",
+                            "ou moins, puis limer",
+                            "ou menor, e limar",
+                        ]),
                     );
                     y += 5.;
                 }
@@ -699,9 +877,9 @@ impl TubeSheet<'_> {
                         3.2,
                         &format!(
                             "{} Ø {} · {} Ø {}",
-                            t("ALTO", "TOP"),
+                            copy.top(),
                             copy.mm(a),
-                            t("BASSO", "BOTTOM"),
+                            copy.bottom(),
                             copy.mm(b)
                         ),
                     );
@@ -713,7 +891,17 @@ impl TubeSheet<'_> {
                     y,
                     width,
                     3.2,
-                    &format!("{}  {offset}", t("Disassamento", "Offset")),
+                    &format!(
+                        "{}  {offset}",
+                        t([
+                            "Disassamento",
+                            "Offset",
+                            "Versatz",
+                            "Descentrado",
+                            "Décalage",
+                            "Desvio",
+                        ])
+                    ),
                 ) + 1.;
             }
             if cutters.len() > 1 {
@@ -722,10 +910,14 @@ impl TubeSheet<'_> {
                     x,
                     y,
                     3.2,
-                    t(
+                    t([
                         "Seghe a tazza in ordine · uguali o più piccole, poi lima",
                         "Hole saws in order · these sizes or smaller, then file",
-                    ),
+                        "Lochsägen der Reihe nach · so groß oder kleiner, dann feilen",
+                        "Coronas en orden · iguales o menores, y limar",
+                        "Scies cloches dans l’ordre · égales ou moins, puis limer",
+                        "Serras cranianas por ordem · iguais ou menores, e limar",
+                    ]),
                 );
                 y += 4.;
             }
@@ -738,7 +930,15 @@ impl TubeSheet<'_> {
         if let Some(a) = view.centre_deg {
             let s = copy.phase(a, wrap, false);
             let centre = if a.abs() >= 0.25 {
-                format!("{} {s}", t("Taglio centrato", "Cut centred"))
+                let word = t([
+                    "Taglio centrato",
+                    "Cut centred",
+                    "Schnittmitte",
+                    "Corte centrado",
+                    "Coupe centrée",
+                    "Corte centrado",
+                ]);
+                format!("{word} {s}")
             } else {
                 s
             };
@@ -753,7 +953,11 @@ impl TubeSheet<'_> {
                     y,
                     width,
                     5.,
-                    &format!("{}  {}", t("FASE", "PHASE"), copy.phase(delta, wrap, true)),
+                    &format!(
+                        "{}  {}",
+                        t(["FASE", "PHASE", "PHASE", "FASE", "PHASE", "FASE"]),
+                        copy.phase(delta, wrap, true)
+                    ),
                 );
             } else {
                 text(
@@ -762,15 +966,23 @@ impl TubeSheet<'_> {
                     y,
                     3.2,
                     if square || self.ends[0].report["cut_profile"]["kind"] == "square" {
-                        t(
+                        t([
                             "Fase non necessaria · meno di due sgolature",
                             "Phase not needed · fewer than two copes",
-                        )
+                            "Keine Phase nötig · weniger als zwei Ausklinkungen",
+                            "Fase no necesaria · menos de dos entallados",
+                            "Phase inutile · moins de deux grugeages",
+                            "Fase desnecessária · menos de dois entalhes",
+                        ])
                     } else {
-                        t(
+                        t([
                             "Fase non calcolata · manca un profilo",
                             "Phase not computed · missing profile",
-                        )
+                            "Phase nicht berechnet · ein Profil fehlt",
+                            "Fase sin calcular · falta un perfil",
+                            "Phase non calculée · il manque un profil",
+                            "Fase não calculada · falta um perfil",
+                        ])
                     },
                 );
                 y += 4.5;
@@ -783,10 +995,14 @@ impl TubeSheet<'_> {
                 y,
                 width,
                 3.2,
-                t(
+                t([
                     "Taglio asimmetrico · allinea la dima ad ALTO. Fase indicativa.",
                     "Asymmetric cut · align wrap to TOP. Phase is a guide only.",
-                ),
+                    "Asymmetrisch · Schablone an OBEN ausrichten. Phase nur Richtwert.",
+                    "Corte asimétrico · alinea la plantilla con ARRIBA. Fase orientativa.",
+                    "Coupe asymétrique · alignez le gabarit sur HAUT. Phase indicative.",
+                    "Corte assimétrico · alinhe o molde com a linha CIMA. Fase indicativa.",
+                ]),
             );
         }
         let cy = 117.;
@@ -805,24 +1021,35 @@ impl TubeSheet<'_> {
             }
         }
 
-        end_view(svg, &view, x + width - 32., cy, copy.0 == 0);
+        end_view(svg, &view, x + width - 32., cy, copy);
 
         text(
             svg,
             x,
             131.,
             3.2,
-            t("Solo forma · NON IN SCALA", "Shape only · NOT TO SCALE"),
+            t([
+                "Solo forma · NON IN SCALA",
+                "Shape only · NOT TO SCALE",
+                "Nur Form · OHNE MASSSTAB",
+                "Solo forma · SIN ESCALA",
+                "Forme seule · HORS ÉCHELLE",
+                "Só a forma · SEM ESCALA",
+            ]),
         );
         text(
             svg,
             x + width - 64.,
             131.,
             3.2,
-            t(
+            t([
                 "Vista dentro questa estremità",
                 "Seen looking into this end",
-            ),
+                "Blick in dieses Rohrende",
+                "Visto mirando dentro de este extremo",
+                "Vu en regardant dans ce bout",
+                "Visto olhando para dentro desta ponta",
+            ]),
         );
     }
 
@@ -830,14 +1057,20 @@ impl TubeSheet<'_> {
         let [a, b] = self.ends.each_ref().map(|end| bench::butt(&end.report));
         let Some([w1, l1]) = a else { return };
         let [w2, l2] = b.unwrap_or_default();
-        let mut info = format!(
-            "{} · 1  {} × {}",
-            copy.t("Rinforzi", "Butts"),
-            copy.mm(w1),
-            copy.mm(l1)
-        );
+        let t = |words| copy.t(words);
+        // "wall × length mm": the unit once per pair, so six languages fit.
+        let pair = |w, l| format!("{} × {}", decimal(w, copy.0), copy.mm(l));
+        let word = t([
+            "Rinforzi",
+            "Butts",
+            "Verstärk.",
+            "Refuerzos",
+            "Renforts",
+            "Reforços",
+        ]);
+        let mut info = format!("{word} · 1  {}", pair(w1, l1));
         if b.is_some() {
-            write!(info, " · 2  {} × {}", copy.mm(w2), copy.mm(l2)).unwrap();
+            write!(info, " · 2  {}", pair(w2, l2)).unwrap();
         }
         text(svg, x, 26., 3.2, &info);
         let mut warnings = Vec::new();
@@ -861,24 +1094,38 @@ impl TubeSheet<'_> {
                 3.6,
                 &format!(
                     "{} · {}",
-                    copy.t("RINFORZO CORTO", "BUTT SHORT"),
+                    t([
+                        "RINFORZO CORTO",
+                        "BUTT SHORT",
+                        "VERSTÄRK. ZU KURZ",
+                        "REFUERZO CORTO",
+                        "RENFORT TROP COURT",
+                        "REFORÇO CURTO",
+                    ]),
                     warnings.join(" · ")
                 ),
             );
         } else if a.is_some() && b.is_some() {
             let trim = if (l1 - l2).abs() < 0.05 {
-                copy.t(
+                t([
                     "Accorcia da entrambe le estremità",
                     "Trim equally from both ends",
-                )
+                    "An beiden Enden gleich viel kürzen",
+                    "Recorta igual en ambos extremos",
+                    "Recoupez autant aux deux extrémités",
+                    "Corte o mesmo nas duas extremidades",
+                ])
                 .to_owned()
             } else {
-                format!(
-                    "{} {} · {}",
-                    copy.t("Accorcia dall’estremità", "Trim from End"),
-                    if l1 > l2 { 1 } else { 2 },
-                    copy.t("rinforzo lungo", "long butt")
-                )
+                t([
+                    "Accorcia dall’estremità {n} · rinforzo lungo",
+                    "Trim from End {n} · long butt",
+                    "Von Ende {n} kürzen · lange Verstärkung",
+                    "Recorta desde el extremo {n} · refuerzo largo",
+                    "Recoupez côté extrémité {n} · renfort long",
+                    "Corte pela extremidade {n} · reforço longo",
+                ])
+                .replace("{n}", if l1 > l2 { "1" } else { "2" })
             };
             text(svg, x, 33., 3.6, &trim);
         }
@@ -886,7 +1133,7 @@ impl TubeSheet<'_> {
 
     fn page(self, lang: usize, page_mm: [f32; 2], stamp: &str) -> Sheet {
         let copy = CopyText(lang);
-        let t = |a, b| copy.t(a, b);
+        let t = |words| copy.t(words);
         let [w, h] = page_mm.map(f64::from);
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="white"/><g fill="#18282b" font-family="DejaVu Sans">"##
@@ -897,7 +1144,14 @@ impl TubeSheet<'_> {
         write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
         let mut name = member_label(self.member, lang).to_uppercase();
         if self.member.ends_with("_drive") {
-            name.push_str(t(" (lato trasmissione)", " (drive side)"));
+            name.push_str(t([
+                " (lato trasmissione)",
+                " (drive side)",
+                " (Antrieb)",
+                " (transmisión)",
+                " (transmission)",
+                " (transmissão)",
+            ]));
         }
         lines(&mut svg, x, 14., mid + 30., 7.1, &name);
         lines(&mut svg, mid + 43., 11., mid - 55., 3.2, self.project);
@@ -910,22 +1164,37 @@ impl TubeSheet<'_> {
             .zip(self.row["center_to_center_mm"].as_f64())
             .is_some_and(|(a, b)| a - b > 0.001)
         {
-            t(
+            t([
                 "Non calcolata · tubo curvo, verifica in maschera",
                 "Not computed · bent tube, check in jig",
-            )
+                "Nicht berechnet · gebogenes Rohr, in der Lehre prüfen",
+                "Sin calcular · tubo curvado, comprueba en el útil",
+                "Non calculé · tube cintré, vérifiez au montage",
+                "Não calculado · tubo curvo, verifique no gabarito",
+            ])
         } else {
-            t(
+            t([
                 "Non calcolata · profilo incompleto nella lista di taglio",
                 "Not computed · incomplete profile in cut list",
-            )
+                "Nicht berechnet · Profil in der Zuschnittliste unvollständig",
+                "Sin calcular · perfil incompleto en la lista de corte",
+                "Non calculé · profil incomplet dans la liste de coupe",
+                "Não calculado · perfil incompleto na lista de corte",
+            ])
         };
         text(
             &mut svg,
             x,
             30.,
             4.,
-            t("1   TAGLIO GREZZO", "1   ROUGH CUT"),
+            t([
+                "1   TAGLIO GREZZO",
+                "1   ROUGH CUT",
+                "1   ROHZUSCHNITT",
+                "1   CORTE BRUTO",
+                "1   DÉBIT BRUT",
+                "1   CORTE BRUTO",
+            ]),
         );
         if let (Some(rough), Some(cut), Some(allowance)) = (
             lengths["rough_cut_mm"].as_f64(),
@@ -945,9 +1214,23 @@ impl TubeSheet<'_> {
                 3.6,
                 &format!(
                     "{} {} + {extra} {}",
-                    t("Da punta a punta", "Tip to tip"),
+                    t([
+                        "Punta-punta",
+                        "Tip to tip",
+                        "Spitzenmaß",
+                        "Punta a punta",
+                        "Pointe à pointe",
+                        "Ponta a ponta",
+                    ]),
                     copy.mm(cut),
-                    t("da limare", "to file")
+                    t([
+                        "da limare",
+                        "to file",
+                        "Feilmaß",
+                        "a limar",
+                        "à limer",
+                        "a limar"
+                    ])
                 ),
             );
         } else {
@@ -958,10 +1241,14 @@ impl TubeSheet<'_> {
             x,
             37.,
             3.6,
-            t(
+            t([
                 "2   TRACCIA una linea ALTO dritta lungo tutto il tubo, fino alle due estremità",
                 "2   SCRIBE one straight TOP line along the whole tube, both ends",
-            ),
+                "2   REISS eine gerade OBEN-Linie über das ganze Rohr an, bis zu beiden Enden",
+                "2   TRAZA una línea ARRIBA recta en todo el tubo, hasta los dos extremos",
+                "2   TRACEZ une ligne HAUT droite sur tout le tube, jusqu’aux deux bouts",
+                "2   TRACE uma linha CIMA reta em todo o tubo, até às duas extremidades",
+            ]),
         );
         for i in 0..2 {
             self.end_block(&mut svg, copy, i, x + i as f64 * (mid - 11.), width);
@@ -971,17 +1258,43 @@ impl TubeSheet<'_> {
             x,
             139.,
             3.6,
-            t(
+            t([
                 "4   SEGNA L’ESTREMITÀ 2 · misura dall’estremità 1, sull’esterno del tubo",
                 "4   MARK END 2 · measure from End 1, on the outside of the tube",
-            ),
+                "4   ENDE 2 ANZEICHNEN · ab Ende 1 außen am Rohr messen",
+                "4   MARCA EL EXTREMO 2 · mide desde el extremo 1, por fuera del tubo",
+                "4   TRACEZ L’EXTRÉMITÉ 2 · mesurez depuis l’extrémité 1, à l’extérieur du tube",
+                "4   MARQUE A EXTREMIDADE 2 · meça desde a extremidade 1, por fora do tubo",
+            ]),
         );
         let left = mid - 60.;
         let right = mid + 60.;
         write!(svg,r##"<path d="M{left} 148 H{right} q-6 2 0 5 H{left} q6 -2 0 -5 Z M{left} 143 v16 M{right} 143 v16" stroke="#18282b" stroke-width=".35" fill="none"/>"##).unwrap();
         for (i, y, label) in [
-            (0, 145., t("Lungo la linea ALTO", "Along TOP line")),
-            (1, 157., t("Lungo la linea BASSO", "Along BOTTOM line")),
+            (
+                0,
+                145.,
+                t([
+                    "Lungo la linea ALTO",
+                    "Along TOP line",
+                    "Auf der OBEN-Linie",
+                    "En la línea ARRIBA",
+                    "Sur la ligne HAUT",
+                    "Na linha CIMA",
+                ]),
+            ),
+            (
+                1,
+                157.,
+                t([
+                    "Lungo la linea BASSO",
+                    "Along BOTTOM line",
+                    "Auf der UNTEN-Linie",
+                    "En la línea ABAJO",
+                    "Sur la ligne BAS",
+                    "Na linha BAIXO",
+                ]),
+            ),
         ] {
             write!(svg,r##"<path d="M{left} {y} h26 m68 0 h26 m-3 -1 l3 1 -3 1 M{left} {y} l3 -1 m-3 1 l3 1" stroke="#18282b" fill="none" stroke-width=".3"/>"##).unwrap();
             if let Some(n) = self.row["outer_edges_mm"][i].as_f64() {
@@ -993,10 +1306,14 @@ impl TubeSheet<'_> {
                     mid - 32.,
                     y + 1.2,
                     3.2,
-                    t(
+                    t([
                         "Quota assente · verifica in maschera",
                         "No edge span · check in jig",
-                    ),
+                        "Kein Kantenmaß · in der Lehre prüfen",
+                        "Sin cota · comprueba en el útil",
+                        "Pas de cote · vérifiez au montage",
+                        "Sem cota · verifique no gabarito",
+                    ]),
                 );
             }
         }
@@ -1013,21 +1330,55 @@ impl TubeSheet<'_> {
             3.8,
             &format!(
                 "{}  {cc}  {}",
-                t(
+                t([
                     "6   CONTROLLO IN MASCHERA · Centro-centro",
-                    "6   CHECK IN THE JIG · Centre to centre"
-                ),
-                t(
+                    "6   CHECK IN THE JIG · Centre to centre",
+                    "6   IN DER LEHRE PRÜFEN · Mitte–Mitte",
+                    "6   COMPRUEBA EN EL ÚTIL · Entre centros",
+                    "6   CONTRÔLE AU MONTAGE · Entre centres",
+                    "6   VERIFIQUE NO GABARITO · Centro a centro",
+                ]),
+                t([
                     "(dal disegno, non si misura sul tubo)",
-                    "(frame drawing, not on the tube)"
-                )
+                    "(frame drawing, not on the tube)",
+                    "(aus der Zeichnung, nicht am Rohr messen)",
+                    "(del plano, no se mide en el tubo)",
+                    "(du plan, ne se mesure pas sur le tube)",
+                    "(do desenho, não se mede no tubo)",
+                ])
             ),
         );
-        for (i,value) in [
-            t("Le dime includono già la fase. Usa la stessa linea ALTO per entrambe. Il valore di fase serve solo per regolare l’attrezzo.","The wraps already include the phase. Use the same TOP line at both ends. Use phase only to set a fixture or notcher."),
-            t("Sagome e schema NON IN SCALA. Taglia dalla dima 1:1 o da queste quote. Verifica l’accoppiamento sul tubo.","Shapes and diagram NOT TO SCALE. Cut from the 1:1 wrap or these numbers. Check fit on the tube."),
-            t("Lima fino alla linea più vicina al corpo del tubo, punto per punto (continua = parete esterna, tratteggiata = parete interna).","File to whichever line is closer to the tube body at each point (solid = outside wall, dashed = inside wall).")
-        ].iter().enumerate(){text(&mut svg,x,173.+5.*i as f64,3.2,value);}
+        for (i, value) in [
+            t([
+                "Le dime includono già la fase. Usa la stessa linea ALTO per entrambe. Il valore di fase serve solo per regolare l’attrezzo.",
+                "The wraps already include the phase. Use the same TOP line at both ends. Use phase only to set a fixture or notcher.",
+                "Die Schablonen enthalten die Phase schon. Nutze an beiden Enden dieselbe OBEN-Linie. Die Phase dient nur zum Einstellen der Vorrichtung.",
+                "Las plantillas ya incluyen la fase. Usa la misma línea ARRIBA en ambos extremos. La fase solo sirve para ajustar el útil o la entalladora.",
+                "Les gabarits incluent déjà la phase. Prenez la même ligne HAUT aux deux bouts. La phase sert seulement à régler le montage ou la grugeuse.",
+                "Os moldes já incluem a fase. Use a mesma linha CIMA nas duas pontas. A fase serve só para regular o dispositivo ou a entalhadora.",
+            ]),
+            t([
+                "Sagome e schema NON IN SCALA. Taglia dalla dima 1:1 o da queste quote. Verifica l’accoppiamento sul tubo.",
+                "Shapes and diagram NOT TO SCALE. Cut from the 1:1 wrap or these numbers. Check fit on the tube.",
+                "Formen und Schema NICHT MASSSTÄBLICH. Nach der 1:1-Schablone oder diesen Maßen schneiden. Passung am Rohr prüfen.",
+                "Formas y esquema SIN ESCALA. Corta con la plantilla 1:1 o con estas cotas. Comprueba el ajuste en el tubo.",
+                "Formes et schéma HORS ÉCHELLE. Coupez d’après le gabarit 1:1 ou ces cotes. Vérifiez l’ajustement sur le tube.",
+                "Formas e esquema SEM ESCALA. Corte pelo molde 1:1 ou por estas cotas. Verifique o ajuste no tubo.",
+            ]),
+            t([
+                "Lima fino alla linea più vicina al corpo del tubo, punto per punto (continua = parete esterna, tratteggiata = parete interna).",
+                "File to whichever line is closer to the tube body at each point (solid = outside wall, dashed = inside wall).",
+                "Bis zur Linie feilen, die näher am Rohrkörper liegt, Punkt für Punkt (durchgezogen = Außenwand, gestrichelt = Innenwand).",
+                "Lima hasta la línea más cercana al cuerpo del tubo, punto por punto (continua = pared exterior, discontinua = pared interior).",
+                "Limez jusqu’à la ligne la plus proche du corps du tube, point par point (continu = paroi extérieure, tirets = intérieure).",
+                "Lime até à linha mais próxima do corpo do tubo, ponto a ponto (contínua = parede exterior, tracejada = parede interior).",
+            ]),
+        ]
+        .iter()
+        .enumerate()
+        {
+            text(&mut svg, x, 173. + 5. * i as f64, 3.2, value);
+        }
         let ruler = h - 14.;
         write!(svg,r##"<path id="shop-100mm" d="M12 {ruler} h100 m-100 -2 v4 m100 -4 v4 M12 {ruler} v-100 h2 h-4" fill="none" stroke="#18282b" stroke-width=".4"/><rect x="8" y="{}" width="{}" height="18" fill="none" stroke="#667477" stroke-width=".3"/>"##,h-25.,w-16.).unwrap();
         text(
@@ -1035,20 +1386,28 @@ impl TubeSheet<'_> {
             17.,
             h - 19.,
             3.2,
-            t(
+            t([
                 "100 mm × 100 mm · misura entrambi gli assi prima di tagliare",
                 "100 mm × 100 mm · measure both axes before cutting",
-            ),
+                "100 × 100 mm · vor dem Schneiden beide Achsen messen",
+                "100 × 100 mm · mide los dos ejes antes de cortar",
+                "100 × 100 mm · mesurez les deux axes avant de couper",
+                "100 × 100 mm · meça os dois eixos antes de cortar",
+            ]),
         );
         text(
             &mut svg,
             125.,
             h - 19.,
             3.2,
-            t(
+            t([
                 "Stampa al 100% / Dimensioni effettive · Non adattare",
                 "Print at 100% / Actual size · Turn off Fit to page",
-            ),
+                "100 % drucken / Originalgröße · Nicht anpassen",
+                "Imprimir al 100 % / Tamaño real · Sin ajustar",
+                "Imprimer à 100 % / Taille réelle · Sans ajuster",
+                "Imprimir a 100 % / Tamanho real · Sem ajustar",
+            ]),
         );
         lines(
             &mut svg,
@@ -1090,11 +1449,7 @@ pub fn sheets(
 }
 
 pub(crate) fn number(sheet: &mut Sheet, language: &str, page: usize, total: usize) {
-    let label = if language == "it" {
-        format!("Pagina {page} di {total}")
-    } else {
-        format!("Page {page} of {total}")
-    };
+    let label = crate::miter_pack::page_label(CODES[language_index(language)], page, total);
     let mut footer = String::new();
     let w = f64::from(sheet.page_mm[0]) - 51.;
     text(
@@ -1124,7 +1479,7 @@ pub(crate) fn drawings(
     let spec = frame_spec(&input).map_err(|error| error.message)?;
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
     let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
-    let lang = language_index(language).min(1);
+    let lang = language_index(language);
     let page_mm = [page_mm[0].max(page_mm[1]), page_mm[0].min(page_mm[1])];
     if let Some(rows) = rows.as_array_mut() {
         rows.sort_by_key(|row| {
@@ -1341,6 +1696,87 @@ mod tests {
         };
         assert!(Job::run_json(&job.to_json()).unwrap().starts_with(b"%PDF-"));
     }
+    fn fixture(raw: &str) -> (Resources, Value) {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        (
+            Resources::from_catalog(&catalog).unwrap(),
+            serde_json::from_str(raw).unwrap(),
+        )
+    }
+
+    fn one(doc: &Value, resources: &Resources, language: &str, member: &str) -> String {
+        sheets(doc, resources, language, [297., 210.], Some(member), "")
+            .unwrap()
+            .remove(0)
+            .svg
+    }
+
+    #[test]
+    fn shop_sheets_speak_the_project_language() {
+        let (resources, mut document) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/dropout_miters.json"
+        ));
+        document["geometry"]["seat_od"] = json!(38.);
+        let en = one(&document, &resources, "en", "top_tube");
+        let cut = en.split("Tip to tip ").nth(1).unwrap();
+        let cut = cut.split(' ').next().unwrap().replace('.', ",");
+        for (language, rough, scribe, title, footer) in [
+            (
+                "de",
+                "ROHZUSCHNITT",
+                "OBEN-Linie",
+                "OBERROHR",
+                "Seite 1 von 1",
+            ),
+            (
+                "es",
+                "CORTE BRUTO",
+                "línea ARRIBA",
+                "TUBO SUPERIOR",
+                "Página 1 de 1",
+            ),
+            (
+                "fr",
+                "DÉBIT BRUT",
+                "ligne HAUT",
+                "TUBE SUPÉRIEUR",
+                "Page 1 sur 1",
+            ),
+            (
+                "pt",
+                "CORTE BRUTO",
+                "linha CIMA",
+                "TUBO SUPERIOR",
+                "Página 1 de 1",
+            ),
+        ] {
+            let page = one(&document, &resources, language, "top_tube");
+            for word in [rough, scribe, title, footer, &format!("{cut} mm")] {
+                assert!(page.contains(word), "{language}: {word}");
+            }
+            for word in ["ROUGH CUT", "TAGLIO", "from square", "dalla squadra"] {
+                assert!(!page.contains(word), "{language}: {word}");
+            }
+            let down = one(&document, &resources, language, "down_tube");
+            assert!(down.contains("90° − "), "{language}");
+        }
+    }
+
+    #[test]
+    fn gap_prints_without_a_trailing_point() {
+        let (resources, mut document) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ));
+        document["geometry"]["joining"] = json!({"default":{"method":"sleeved","gap_mm":1.0}});
+        for (language, words) in [("en", "gap 1 mm"), ("de", "Spalt 1 mm")] {
+            let page = one(&document, &resources, language, "top_tube");
+            assert!(page.contains(words), "{language}: {words}");
+        }
+        document["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.125}});
+        assert!(one(&document, &resources, "de", "top_tube").contains("WIG · Spalt 0,125 mm"));
+    }
+
     #[test]
     fn direction_uses_rider_sides_and_half_degree_steps() {
         let text = CopyText(1);
@@ -1384,7 +1820,7 @@ mod tests {
         };
         doc["geometry"]["joining"] = json!({"default":{"method":"tig"}});
         let tig = sheet(&doc);
-        assert!(tig.contains("Butts · 1  0.9 mm ×"));
+        assert!(tig.contains("Butts · 1  0.9 × "));
         assert!(tig.contains("Trim from End"));
         doc["geometry"]["joining"] =
             json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});

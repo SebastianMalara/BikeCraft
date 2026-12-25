@@ -206,8 +206,8 @@ fn words(language: &str) -> Words {
             status: "Estado",
             skipped: "Junções ignoradas",
             range: "{from}–{to}",
-            top: "TOPO",
-            bottom: "FUNDO",
+            top: "CIMA",
+            bottom: "BAIXO",
             no_pages: "—",
             shop: "Folhas de oficina dos tubos: páginas {range}",
             front: "FRENTE",
@@ -491,6 +491,15 @@ fn shop_sheets(pack: &Pack, paper: [f64; 2]) -> Vec<Sheet> {
 #[cfg(not(feature = "shop-sheets"))]
 fn shop_sheets(_: &Pack, _: [f64; 2]) -> Vec<Sheet> {
     Vec::new()
+}
+
+/// "Page n of N" in the pack's words, also the shop sheets' footer.
+#[cfg(feature = "shop-sheets")]
+pub(crate) fn page_label(language: &str, page: usize, total: usize) -> String {
+    words(language)
+        .page
+        .replace("{page}", &page.to_string())
+        .replace("{total}", &total.to_string())
 }
 
 // ----- contents -------------------------------------------------------------------------------

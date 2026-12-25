@@ -862,13 +862,13 @@ impl<'a> Template<'a> {
             "Druck außen. OBEN auf einer Linie ausrichten, nicht am Laschenrand.",
             "Impresión fuera. Alinea ARRIBA en una sola línea, no en la pestaña.",
             "Face imprimée dehors. Aligner les traits HAUT sur un axe, pas le rabat.",
-            "Impressão fora. Alinhe TOPO numa só linha, não na aba.",
+            "Impressão fora. Alinhe as marcas CIMA numa só linha, não na aba.",
         )
     }
 
     fn quarters(&self) -> [&'static str; 5] {
         let l = self.language;
-        let top = l.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO");
+        let top = l.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "CIMA");
         [
             top,
             l.choose(
@@ -879,7 +879,7 @@ impl<'a> Template<'a> {
                 "GAUCHE",
                 "ESQUERDA",
             ),
-            l.choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
+            l.choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "BAIXO"),
             l.choose("DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA"),
             top,
         ]
@@ -1041,7 +1041,7 @@ impl<'a> Template<'a> {
                     "OBEN = VORN · UNTEN = HINTEN",
                     "ARRIBA = DELANTERO · ABAJO = TRASERO",
                     "HAUT = AVANT · BAS = ARRIÈRE",
-                    "TOPO = FRENTE · FUNDO = TRÁS",
+                    "CIMA = FRENTE · BAIXO = TRÁS",
                 )
                 .into(),
             );
@@ -1057,7 +1057,7 @@ impl<'a> Template<'a> {
                     "Asymmetrischer Schnitt · an OBEN ausrichten.",
                     "Corte asimétrico · alinea en ARRIBA.",
                     "Coupe asymétrique · aligner sur HAUT.",
-                    "Corte assimétrico · alinhar no TOPO.",
+                    "Corte assimétrico · alinhar em CIMA.",
                 )
                 .into(),
             );

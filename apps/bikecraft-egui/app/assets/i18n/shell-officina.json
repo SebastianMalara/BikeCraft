@@ -125,7 +125,7 @@
     "de": "OBEN 0° an der Markierung am Rohr ausrichten, Druck nach außen.",
     "es": "Alinea ARRIBA 0° con la marca del tubo, con la impresión hacia fuera.",
     "fr": "Aligner HAUT 0° sur le repère du tube, face imprimée vers l’extérieur.",
-    "pt": "Alinhe TOPO 0° com a marca no tubo, com a impressão para fora."
+    "pt": "Alinhe a linha CIMA 0° com a marca no tubo, com a impressão para fora."
   },
   "miter.drill.single": {
     "it": "{wrap} · {hole} · riferimento all’estremità del tubo",

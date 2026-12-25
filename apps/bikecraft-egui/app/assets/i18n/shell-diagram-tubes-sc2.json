@@ -74,7 +74,7 @@
   "de": "UNTEN",
   "es": "ABAJO",
   "fr": "BAS",
-  "pt": "FUNDO"
+  "pt": "BAIXO"
  },
  "diagram.miter_joint.q_right": {
   "it": "DX",
@@ -90,7 +90,7 @@
   "de": "OBEN = VORN · UNTEN = HINTEN",
   "es": "ARRIBA = DELANTERO · ABAJO = TRASERO",
   "fr": "HAUT = AVANT · BAS = ARRIÈRE",
-  "pt": "TOPO = FRENTE · FUNDO = TRÁS"
+  "pt": "CIMA = FRENTE · BAIXO = TRÁS"
  },
  "diagram.miter_joint.wrap_idle": {
   "it": "Sviluppo 0° → 360°",

@@ -229,7 +229,7 @@
     "de": "Ein Etikett pro geschnittenem Rohrende, im Maßstab 1:1, mit Rohr, Verbindung, Seite und Schnittlänge. Den Pfeil ▲ 0° auf die Linie OBEN der Gehrungsschablone (ihre Naht) ausrichten.",
     "es": "Una etiqueta por cada extremo cortado, a escala 1:1, con tubo, unión, lado y longitud de corte. Alinear la flecha ▲ 0° con la línea ARRIBA de la plantilla de inglete (su costura).",
     "fr": "Une étiquette par extrémité coupée, à l’échelle 1:1, avec tube, jonction, côté et longueur de coupe. Aligner la flèche ▲ 0° sur la ligne HAUT du gabarit d’onglet (sa couture).",
-    "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha TOPO do gabarito de corte (a sua costura)."
+    "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha CIMA do molde de corte (a sua costura)."
   },
   "shop.labelSeam": {
     "it": "ALTO",
@@ -237,7 +237,7 @@
     "de": "OBEN",
     "es": "ARRIBA",
     "fr": "HAUT",
-    "pt": "TOPO"
+    "pt": "CIMA"
   },
   "file.tubeLabels": {
     "it": "etichette-tubi",
