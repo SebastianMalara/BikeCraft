@@ -383,3 +383,58 @@ fn the_refused_field_comes_into_view_when_another_was_edited_last() {
 }
 
 const TWO_EDITS: [usize; 4] = [35, 35, 35, 35];
+
+/// On a phone the plain «edit a value» gives up its line where the fields need
+/// the room. Nobody sees a tooltip there: a tap on the grey button says it.
+#[test]
+fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
+    for (size, expected) in [(egui::vec2(390.0, 844.0), HIDDEN_390), (egui::vec2(360.0, 740.0), HIDDEN_360)] {
+        let mut hidden = BTreeSet::new();
+        for project in PROJECTS {
+            let settings = Settings { lang: Lang::It, ..Settings::default() };
+            let mut h: Harness<'_, State> =
+                Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+                    move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+                    None,
+                );
+            h.step();
+            assert!(h.state_mut().as_mut().unwrap().load(serde_json::from_str(project).unwrap(), None, "opened", true));
+            let reason = Lang::It.t("refusal.editToApply");
+            let mut commands = forms::commands();
+            commands.sort_unstable();
+            for cmd in commands {
+                let app = h.state_mut().as_mut().unwrap();
+                app.close_panel();
+                app.open_command(cmd);
+                app.toasts.clear();
+                h.run_steps(8);
+                if h.query_all_by_label(reason).any(|n| n.accesskit_node().role() == egui::Role::Label) {
+                    continue;
+                }
+                let grey: Vec<_> = h
+                    .query_all_by(|n| n.role() == egui::Role::Button && n.is_disabled() && n.description().as_deref() == Some(reason))
+                    .map(|n| n.rect())
+                    .collect();
+                let Some(button) = grey.first() else { continue };
+                let pos = button.center();
+                for pressed in [true, false] {
+                    h.event(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+                h.run_steps(4);
+                let said = h.state().as_ref().unwrap().toasts.iter().any(|t| t.text == reason);
+                assert!(said, "{size} {cmd}: a tap on the grey button says nothing");
+                hidden.insert(cmd);
+            }
+        }
+        assert_eq!(hidden.into_iter().collect::<Vec<_>>(), expected, "{size}");
+    }
+}
+
+const HIDDEN_390: &[&str] = &["handlebar", "joints", "lock", "material", "rear", "sleeves", "topology", "tube_catalog", "wheels"];
+const HIDDEN_360: &[&str] =
+    &["handlebar", "joints", "lock", "material", "rear", "saddle", "seatpost", "sleeves", "topology", "tube_catalog", "wheels"];
