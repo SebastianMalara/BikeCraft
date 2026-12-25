@@ -440,8 +440,8 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let bg = app.tokens.drawing.bg;
     let warning = app.tokens.warning;
     let unit = app.settings.units;
-    let top_side = edge_label(&painter, free, side_label("left"), ink, bg, false);
-    edge_label(&painter, free, side_label("drive"), ink, bg, true);
+    let top_side = edge_label(&painter, free, side_label("left"), ink, bg, false, covered);
+    edge_label(&painter, free, side_label("drive"), ink, bg, true, covered);
     let mut header = free;
     header.max.x = top_side.left() - 6.0;
     let heading = banner(&painter, header, free.top() + 8.0, title, ink, bg);
@@ -868,11 +868,22 @@ fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color3
     painter.galley(rect.min + vec2(5.0, 2.0), galley, ink);
 }
 
-fn edge_label(painter: &Painter, free: Rect, text: &str, ink: Color32, bg: Color32, bottom: bool) -> Rect {
+/// A side's name against the top or the bottom edge; `covered`: the cards it must stay above.
+fn edge_label(painter: &Painter, free: Rect, text: &str, ink: Color32, bg: Color32, bottom: bool, covered: &[Rect]) -> Rect {
     let galley = painter.layout(text.to_owned(), theme::font_semibold(12.0), ink, (free.width() * 0.4 - 20.0).max(1.0));
     let size = galley.size() + vec2(14.0, 8.0);
     let y = if bottom { free.bottom() - size.y - 8.0 } else { free.top() + 8.0 };
-    let rect = Rect::from_min_size(pos2(free.right() - size.x - 12.0, y), size);
+    let mut rect = Rect::from_min_size(pos2(free.right() - size.x - 12.0, y), size);
+    // The Fit button's card, and a sheet, lie over the lower part of the canvas: beside it
+    // where there is room, so that a low strip keeps the two names apart, else above.
+    for card in covered.iter().filter(|r| r.center().y > free.center().y) {
+        if card.intersects(rect.expand(4.0)) {
+            let beside = card.left() - 4.0 - rect.width();
+            let by =
+                if beside >= free.left() + 4.0 { vec2(beside - rect.left(), 0.0) } else { vec2(0.0, card.top() - 4.0 - rect.bottom()) };
+            rect = rect.translate(by);
+        }
+    }
     painter.rect_filled(rect, 5.0, bg);
     painter.galley(rect.min + vec2(7.0, 4.0), galley, ink);
     rect

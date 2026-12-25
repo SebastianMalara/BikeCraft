@@ -208,6 +208,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // What lies over the canvas: the wheel and drags there belong to it, not to the view.
     let mut covered = layout.panels();
     covered.push(bar);
+    // In plan view the bar is the Fit button alone.
+    let view_bar = if plan { Rect::from_center_size(view_bar.center(), vec2(48.0, view_bar.height())) } else { view_bar };
     if bar_shown {
         covered.push(view_bar);
     }
@@ -1673,7 +1675,6 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
 }
 
 fn view_bar_ui(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, plan: bool) {
-    let rect = if plan { Rect::from_center_size(rect.center(), vec2(48.0, rect.height())) } else { rect };
     let t = app.tokens;
     widgets::paint_card(ui, rect, &t);
     let mut child = ui

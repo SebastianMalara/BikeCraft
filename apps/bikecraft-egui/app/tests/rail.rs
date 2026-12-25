@@ -1066,3 +1066,57 @@ fn a_drop_down_keeps_its_row_when_a_resize_shows_or_hides_the_rail() {
         }
     }
 }
+
+/// The chainstay plan's side captions keep clear of the Fit button, also in the narrow strip
+/// that the list opened from the rail leaves.
+#[test]
+fn the_plan_captions_keep_clear_of_the_fit_button() {
+    let doc: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");
+    let mut failed = Vec::new();
+    let mut opened = 0;
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        for size in [vec2(390.0, 844.0), vec2(360.0, 740.0), vec2(320.0, 568.0), vec2(1440.0, 900.0)] {
+            for list in [false, true] {
+                let mut h = project(size, 1.0, 0);
+                app(&mut h).settings.lang = lang;
+                assert!(app(&mut h).load(doc.clone(), None, "test", false));
+                settle(&mut h);
+                app(&mut h).open_command("chainstays");
+                settle(&mut h);
+                app(&mut h).form_select("diagram_view", "plan".into());
+                settle(&mut h);
+                if list {
+                    let layout = app(&mut h).probe.layout.expect("layout");
+                    // Only a rail has a list, and only a phone's takes the panel's place.
+                    if size.x > 400.0 || layout.tree_mode != bikecraft_ui_kit::panels::TreeMode::Rail {
+                        continue;
+                    }
+                    let at = icon(&mut h, lang.t("tubes")).expect("tubes");
+                    press(&mut h, at, Press::Touch);
+                    assert!(!nodes(&h, Role::Button, &format!("{} (⌘B)", lang.t("collapse"))).is_empty(), "{lang:?} {size:?}: no list");
+                }
+                let what = format!("{lang:?} {size:?} list {list}");
+                let fit = h.query_by_label_contains(lang.t("fit_view")).map(|n| n.rect());
+                // The button sits in a card 48 wide.
+                let Some(fit) = fit.map(|r| Rect::from_center_size(r.center(), vec2(48.0, 34.0))) else { continue };
+                opened += usize::from(list);
+                let captions: Vec<Rect> = h
+                    .output()
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if [lang.t("plan.driveR"), lang.t("plan.leftL")].contains(&t.galley.text()) => {
+                            Some(t.galley.rect.translate(t.pos.to_vec2()))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                assert!(!captions.is_empty(), "{what}: no caption painted");
+                failed.extend(captions.iter().filter(|c| c.intersects(fit)).map(|c| format!("{what}: {c:?} over Fit {fit:?}")));
+            }
+        }
+    }
+    assert!(opened >= 6, "the list's strip was seen only {opened} times: {failed:?}");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
