@@ -1010,6 +1010,12 @@ fn teeth_label(lang: Lang, count: &str) -> String {
     lang.f("drive.gearTeeth", &[("count", count)])
 }
 
+/// How a sprocket mounts, in words; a value the tables do not know stays as words.
+pub fn mount_label(lang: Lang, mount: &str) -> String {
+    let key = format!("driveParts.mount.{mount}");
+    if lang.has(&key) { lang.t(&key).to_owned() } else { mount.replace('_', " ") }
+}
+
 pub(super) fn key_data(lang: Lang, r: &Value) -> String {
     let d = &r["drivetrain"];
     let mut parts = Vec::new();
@@ -1083,7 +1089,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
         Some("belt_sprocket") => {
             // The teeth are in the name already.
             if let Some(mount) = r["interfaces"]["mount"].as_str() {
-                parts.push(mount.replace('_', " "));
+                parts.push(mount_label(lang, mount));
             }
         }
         _ => {}

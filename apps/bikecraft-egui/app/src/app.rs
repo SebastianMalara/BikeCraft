@@ -68,6 +68,12 @@ pub fn import_label(lang: Lang, field: &str) -> String {
     field.to_string()
 }
 
+/// A metal frame family's name without a size; the library's own when it has none.
+pub fn family_label(lang: Lang, family: &str, library: &str) -> String {
+    let key = format!("metalStarter.{family}");
+    if lang.has(&key) { lang.f(&key, &[("size", "")]).trim().to_owned() } else { library.to_owned() }
+}
+
 /// Where an import under review came from.
 pub enum ImportSource {
     /// A `.bcad` project file: its text and the preset that fills what it lacks.

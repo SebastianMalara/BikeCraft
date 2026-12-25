@@ -1,9 +1,10 @@
 //! What people read is a word in their language, never an id.
 
-use bikecraft_egui::app::import_label;
-use bikecraft_egui::engine::Engine;
+use bikecraft_egui::app::{family_label, import_label};
+use bikecraft_egui::engine::{Engine, catalog_records};
 use bikecraft_egui::forms::features::{JOINTS, joint_label};
 use bikecraft_egui::forms::modello::body_label;
+use bikecraft_egui::forms::trasmissione::configurator::mount_label;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::tree::short_value;
 
@@ -105,6 +106,41 @@ fn no_3d_body_is_named_by_its_id() {
         }
     }
     assert!(raw.is_empty(), "{}:\n{}", raw.len(), raw.join("\n"));
+}
+
+#[test]
+fn the_size_run_names_its_families_in_the_readers_language() {
+    let engine = Engine::new().unwrap();
+    let presets = bikecraft_core::projects::presets(engine.resources()).unwrap();
+    let mut families = 0;
+    for preset in presets.as_array().unwrap().iter().filter(|p| p["size"] == "M") {
+        let Some(family) = preset["archetype"].as_str() else { continue };
+        let library = preset["label"].as_str().unwrap().trim_end_matches(" M");
+        let german = family_label(Lang::De, family, library);
+        assert!(german != library && !german.ends_with(' ') && !german.contains('{'), "{family}: {german}");
+        families += 1;
+    }
+    assert_eq!(families, 6);
+}
+
+#[test]
+fn no_belt_mount_is_named_by_its_id() {
+    // The engine reads the catalogue.
+    let _engine = Engine::new().unwrap();
+    let mounts: std::collections::BTreeSet<&str> = catalog_records()
+        .components
+        .iter()
+        .filter(|r| r["kind"] == "belt_sprocket")
+        .filter_map(|r| r["interfaces"]["mount"].as_str())
+        .collect();
+    assert!(!mounts.is_empty());
+    for lang in Lang::ALL {
+        for mount in &mounts {
+            let label = mount_label(lang, mount);
+            // "enviolo" is the maker's own spelling.
+            assert!((!is_raw(&label, mount) || *mount == "enviolo") && !label.contains('_'), "{} {mount}: {label}", lang.code());
+        }
+    }
 }
 
 #[test]

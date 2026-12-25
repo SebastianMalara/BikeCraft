@@ -582,5 +582,117 @@
     "es": "Desarrollo por vuelta × cadencia, en una hora.",
     "fr": "Développement par tour × cadence, sur une heure.",
     "pt": "Desenvolvimento por volta × cadência, numa hora."
+  },
+  "driveParts.mount.4_bolt_104_bcd": {
+    "it": "4 bulloni, BCD 104",
+    "en": "4-bolt, 104 BCD",
+    "de": "4-Loch, LK 104",
+    "es": "4 tornillos, BCD 104",
+    "fr": "4 branches, BCD 104",
+    "pt": "4 parafusos, BCD 104"
+  },
+  "driveParts.mount.5_bolt_130_bcd": {
+    "it": "5 bulloni, BCD 130",
+    "en": "5-bolt, 130 BCD",
+    "de": "5-Loch, LK 130",
+    "es": "5 tornillos, BCD 130",
+    "fr": "5 branches, BCD 130",
+    "pt": "5 parafusos, BCD 130"
+  },
+  "driveParts.mount.9_spline": {
+    "it": "Millerighe 9 cave",
+    "en": "9-spline",
+    "de": "9-fach-Verzahnung",
+    "es": "Estriado 9",
+    "fr": "Cannelures 9",
+    "pt": "Estriado 9"
+  },
+  "driveParts.mount.9_spline_iso_6_bolt_hybrid": {
+    "it": "9 cave / ISO 6 fori",
+    "en": "9-spline / ISO 6-bolt",
+    "de": "9-fach / ISO 6-Loch",
+    "es": "Estriado 9 / ISO 6 tornillos",
+    "fr": "Cannelures 9 / ISO 6 trous",
+    "pt": "Estriado 9 / ISO 6 furos"
+  },
+  "driveParts.mount.english_thread_on_freewheel": {
+    "it": "Filetto inglese per ruota libera",
+    "en": "English freewheel thread",
+    "de": "BSA-Freilaufgewinde",
+    "es": "Rosca inglesa de piñón libre",
+    "fr": "Filetage anglais de roue libre",
+    "pt": "Rosca inglesa de roda livre"
+  },
+  "driveParts.mount.enviolo": {
+    "it": "enviolo",
+    "en": "enviolo",
+    "de": "enviolo",
+    "es": "enviolo",
+    "fr": "enviolo",
+    "pt": "enviolo"
+  },
+  "driveParts.mount.enviolo_my24": {
+    "it": "enviolo MY24",
+    "en": "enviolo MY24",
+    "de": "enviolo MY24",
+    "es": "enviolo MY24",
+    "fr": "enviolo MY24",
+    "pt": "enviolo MY24"
+  },
+  "driveParts.mount.gates_s550": {
+    "it": "Gates S550",
+    "en": "Gates S550",
+    "de": "Gates S550",
+    "es": "Gates S550",
+    "fr": "Gates S550",
+    "pt": "Gates S550"
+  },
+  "driveParts.mount.iso_threaded": {
+    "it": "Filetto ISO",
+    "en": "ISO threaded",
+    "de": "ISO-Gewinde",
+    "es": "Rosca ISO",
+    "fr": "Filetage ISO",
+    "pt": "Rosca ISO"
+  },
+  "driveParts.mount.jis_square_taper": {
+    "it": "Perno quadro JIS",
+    "en": "JIS square taper",
+    "de": "JIS-Vierkant",
+    "es": "Cuadradillo JIS",
+    "fr": "Carré JIS",
+    "pt": "Eixo quadrado JIS"
+  },
+  "driveParts.mount.pinion": {
+    "it": "Pinion",
+    "en": "Pinion",
+    "de": "Pinion",
+    "es": "Pinion",
+    "fr": "Pinion",
+    "pt": "Pinion"
+  },
+  "driveParts.mount.rohloff_splined": {
+    "it": "Millerighe Rohloff",
+    "en": "Rohloff splined",
+    "de": "Rohloff-Verzahnung",
+    "es": "Estriado Rohloff",
+    "fr": "Cannelures Rohloff",
+    "pt": "Estriado Rohloff"
+  },
+  "driveParts.mount.shimano_surefit_3_lobe": {
+    "it": "Shimano SureFit, 3 lobi",
+    "en": "Shimano SureFit 3-lobe",
+    "de": "Shimano SureFit, 3 Nocken",
+    "es": "Shimano SureFit, 3 lóbulos",
+    "fr": "Shimano SureFit 3 lobes",
+    "pt": "Shimano SureFit, 3 lóbulos"
+  },
+  "driveParts.mount.shimano_surefit_3_or_6_lobe": {
+    "it": "Shimano SureFit, 3 o 6 lobi",
+    "en": "Shimano SureFit 3 or 6-lobe",
+    "de": "Shimano SureFit, 3 oder 6 Nocken",
+    "es": "Shimano SureFit, 3 o 6 lóbulos",
+    "fr": "Shimano SureFit 3 ou 6 lobes",
+    "pt": "Shimano SureFit, 3 ou 6 lóbulos"
   }
 }
