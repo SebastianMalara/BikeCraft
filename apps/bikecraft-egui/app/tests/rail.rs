@@ -1147,6 +1147,18 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     })
                     .collect();
                 assert!(!captions.is_empty(), "{what}: no caption painted");
+                // A side's name breaks only between words.
+                for shape in &h.output().shapes {
+                    let egui::Shape::Text(t) = &shape.shape else { continue };
+                    let text = t.galley.text();
+                    if ![lang.t("plan.driveR"), lang.t("plan.leftL")].contains(&text) {
+                        continue;
+                    }
+                    let rows: Vec<String> = t.galley.rows.iter().map(|r| r.row.glyphs.iter().map(|g| g.chr).collect()).collect();
+                    let words = text.split_inclusive([' ', '-']).map(str::trim);
+                    let broken = words.filter(|word| !rows.iter().any(|row| row.contains(word)));
+                    failed.extend(broken.map(|word| format!("{what}: {word} is broken in {rows:?}")));
+                }
                 failed.extend(captions.iter().filter(|c| c.intersects(fit)).map(|c| format!("{what}: {c:?} over Fit {fit:?}")));
             }
         }
