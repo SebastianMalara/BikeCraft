@@ -1379,7 +1379,7 @@ impl TubeSheet<'_> {
                 "6   VERIFIQUE NO GABARITO · Centro a centro",
             ])
         );
-        text(&mut svg, x, 165.2, 3.8, &check);
+        text(&mut svg, x, 164.8, 3.8, &check);
         let note = t([
             "(dal disegno, non si misura sul tubo)",
             "(frame drawing, not on the tube)",
@@ -1388,7 +1388,7 @@ impl TubeSheet<'_> {
             "(du plan, ne se mesure pas sur le tube)",
             "(do desenho, não se mede no tubo)",
         ]);
-        text(&mut svg, x, 169.8, 3.2, note);
+        text(&mut svg, x, 169., 3.2, note);
         for (i, value) in [
             t([
                 "Le dime includono già la fase. Usa la stessa linea ALTO per entrambe. Il valore di fase serve solo per regolare l’attrezzo.",
