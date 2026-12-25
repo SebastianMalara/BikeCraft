@@ -10,10 +10,7 @@ use bikecraft_core::{
 };
 use serde_json::Value;
 
-use crate::{
-    miter_pack::{esc, wrap},
-    Sheet,
-};
+use crate::{miter_pack::esc, Sheet};
 
 struct End {
     joint: String,
@@ -583,13 +580,57 @@ fn text(svg: &mut String, x: f64, y: f64, size: f64, value: &str) {
     .unwrap();
 }
 
-fn lines(svg: &mut String, x: f64, y: f64, width: f64, size: f64, value: &str) -> f64 {
+/// Greedy wrap by the real advances; a word wider than the column is split.
+fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in value.split(' ') {
+        let line = lines.last_mut().expect("never empty");
+        let kept = line.len();
+        if kept > 0 {
+            line.push(' ');
+        }
+        line.push_str(word);
+        if measure(line, size) <= width {
+            continue;
+        }
+        if kept > 0 {
+            line.truncate(kept);
+            lines.push(String::new());
+        }
+        for c in word.chars() {
+            let line = lines.last_mut().expect("never empty");
+            line.push(c);
+            if measure(line, size) > width && line.chars().count() > 1 {
+                line.pop();
+                lines.push(c.to_string());
+            }
+        }
+    }
+    lines
+}
+
+/// The project name in two lines at most, "…" where it is cut. `tail` follows
+/// it and is always whole.
+fn name_lines(name: &str, tail: &str, width: f64, size: f64) -> Vec<String> {
+    let mut shown = name.to_owned();
+    let mut lines = fit(&format!("{name}{tail}"), width, size);
+    while lines.len() > 2 && shown.pop().is_some() {
+        lines = fit(&format!("{}…{tail}", shown.trim_end()), width, size);
+    }
+    lines
+}
+
+fn stack(svg: &mut String, x: f64, y: f64, size: f64, lines: &[String]) -> f64 {
     let mut next = y;
-    for line in wrap(value, width, size) {
-        text(svg, x, next, size, &line);
+    for line in lines {
+        text(svg, x, next, size, line);
         next += size * 1.3;
     }
     next
+}
+
+fn lines(svg: &mut String, x: f64, y: f64, width: f64, size: f64, value: &str) -> f64 {
+    stack(svg, x, y, size, &fit(value, width, size))
 }
 
 fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, copy: CopyText) {
@@ -947,18 +988,15 @@ impl TubeSheet<'_> {
         }
         if index == 1 {
             if let Some(delta) = self.row["phase_deg"].as_f64() {
-                y = lines(
-                    svg,
-                    x,
-                    y,
-                    width,
-                    5.,
-                    &format!(
-                        "{}  {}",
-                        t(["FASE", "PHASE", "PHASE", "FASE", "PHASE", "FASE"]),
-                        copy.phase(delta, wrap, true)
-                    ),
+                let phase = format!(
+                    "{}  {}",
+                    t(["FASE", "PHASE", "PHASE", "FASE", "PHASE", "FASE"]),
+                    copy.phase(delta, wrap, true)
                 );
+                // One line where it can: a second one pushes into the diagram.
+                // Never under the 4 mm of a number read at the bench.
+                let size = (5. * width / measure(&phase, 5.)).clamp(4., 5.);
+                y = lines(svg, x, y, width, size, &phase);
             } else {
                 text(
                     svg,
@@ -1153,8 +1191,11 @@ impl TubeSheet<'_> {
                 " (transmissão)",
             ]));
         }
-        lines(&mut svg, x, 14., mid + 30., 7.1, &name);
-        lines(&mut svg, mid + 43., 11., mid - 55., 3.2, self.project);
+        // The project name starts at mid + 43: only a long tube id reaches it.
+        let size = (7.1 * (mid + 24.) / measure(&name, 7.1)).min(7.1);
+        text(&mut svg, x, 14., size, &name);
+        let name = name_lines(self.project, "", mid - 55., 3.2);
+        stack(&mut svg, mid + 43., 11., 3.2, &name);
         text(&mut svg, mid + 43., 21., 3.2, stamp);
         lines(&mut svg, x, 21., mid + 30., 3.6, &self.specification);
         self.butts(&mut svg, copy, mid + 35., mid - 47.);
@@ -1323,31 +1364,28 @@ impl TubeSheet<'_> {
             .as_f64()
             .map(|n| copy.mm(n))
             .unwrap_or_else(|| missing.into());
-        text(
-            &mut svg,
-            x,
-            167.,
-            3.8,
-            &format!(
-                "{}  {cc}  {}",
-                t([
-                    "6   CONTROLLO IN MASCHERA · Centro-centro",
-                    "6   CHECK IN THE JIG · Centre to centre",
-                    "6   IN DER LEHRE PRÜFEN · Mitte–Mitte",
-                    "6   COMPRUEBA EN EL ÚTIL · Entre centros",
-                    "6   CONTRÔLE AU MONTAGE · Entre centres",
-                    "6   VERIFIQUE NO GABARITO · Centro a centro",
-                ]),
-                t([
-                    "(dal disegno, non si misura sul tubo)",
-                    "(frame drawing, not on the tube)",
-                    "(aus der Zeichnung, nicht am Rohr messen)",
-                    "(del plano, no se mide en el tubo)",
-                    "(du plan, ne se mesure pas sur le tube)",
-                    "(do desenho, não se mede no tubo)",
-                ])
-            ),
+        // Two lines: with a reason in place of the length, one is too long.
+        let check = format!(
+            "{}  {cc}",
+            t([
+                "6   CONTROLLO IN MASCHERA · Centro-centro",
+                "6   CHECK IN THE JIG · Centre to centre",
+                "6   IN DER LEHRE PRÜFEN · Mitte–Mitte",
+                "6   COMPRUEBA EN EL ÚTIL · Entre centros",
+                "6   CONTRÔLE AU MONTAGE · Entre centres",
+                "6   VERIFIQUE NO GABARITO · Centro a centro",
+            ])
         );
+        text(&mut svg, x, 165.2, 3.8, &check);
+        let note = t([
+            "(dal disegno, non si misura sul tubo)",
+            "(frame drawing, not on the tube)",
+            "(aus der Zeichnung, nicht am Rohr messen)",
+            "(del plano, no se mide en el tubo)",
+            "(du plan, ne se mesure pas sur le tube)",
+            "(do desenho, não se mede no tubo)",
+        ]);
+        text(&mut svg, x, 169.8, 3.2, note);
         for (i, value) in [
             t([
                 "Le dime includono già la fase. Usa la stessa linea ALTO per entrambe. Il valore di fase serve solo per regolare l’attrezzo.",
@@ -1409,14 +1447,9 @@ impl TubeSheet<'_> {
                 "Imprimir a 100 % / Tamanho real · Sem ajustar",
             ]),
         );
-        lines(
-            &mut svg,
-            125.,
-            h - 14.,
-            w - 140.,
-            3.2,
-            &format!("{} · {stamp}", self.project),
-        );
+        let tail = format!(" · {stamp}");
+        let footer = name_lines(self.project, &tail, w - 140., 3.2);
+        stack(&mut svg, 125., h - 14., 3.2, &footer);
         svg.push_str("<!--page-->");
         svg.push_str("</g></svg>");
         Sheet { svg, page_mm }
@@ -1775,6 +1808,174 @@ mod tests {
         }
         document["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.125}});
         assert!(one(&document, &resources, "de", "top_tube").contains("WIG · Spalt 0,125 mm"));
+    }
+
+    /// (x, baseline, size, text) of every printed line.
+    fn texts(svg: &str) -> Vec<(f64, f64, f64, String)> {
+        roxmltree::Document::parse(svg)
+            .unwrap()
+            .descendants()
+            .filter(|node| node.has_tag_name("text"))
+            .map(|node| {
+                let number = |name| node.attribute(name).unwrap().parse::<f64>().unwrap();
+                let text = node.text().unwrap_or_default().to_owned();
+                (number("x"), number("y"), number("font-size"), text)
+            })
+            .collect()
+    }
+
+    /// Every line ends inside its column and no two lines cross.
+    fn boxed(sheet: &Sheet, case: &str) {
+        let [w, _] = sheet.page_mm.map(f64::from);
+        let mid = w / 2.;
+        let texts = texts(&sheet.svg);
+        for (i, (x, y, size, value)) in texts.iter().enumerate() {
+            let right = x + measure(value, *size);
+            let column = (40. ..134.).contains(y);
+            let limit = if column && *x < mid {
+                mid - 1.
+            } else if *y < 22. && *x < mid {
+                mid + 41.
+            } else if column || *y < 40. {
+                w - 12.
+            } else {
+                w - 8.
+            };
+            assert!(
+                *x >= 6. && right <= limit,
+                "{case}: {right:.1} > {limit:.1}: {value}"
+            );
+            // Below y 103 the column belongs to the end diagram.
+            assert!(
+                !(103. ..129.).contains(y) || *y == 105.5 || *y == 118.,
+                "{case}: into the diagram at {y}: {value}"
+            );
+            for (x2, y2, size2, other) in &texts[i + 1..] {
+                let across = *x < x2 + measure(other, *size2) && *x2 < right;
+                let down = y - 0.72 * size < y2 + 0.2 * size2 && y2 - 0.72 * size2 < y + 0.2 * size;
+                assert!(!(across && down), "{case}: {value:?} over {other:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn shop_sheet_text_stays_in_its_box() {
+        let (resources, mut dropout) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/dropout_miters.json"
+        ));
+        dropout["geometry"]["seat_od"] = json!(38.);
+        let (_, road) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ));
+        let (_, bridge) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ));
+        let stations: Vec<Value> = [
+            [0., 0.9],
+            [45., 0.9],
+            [60., 0.6],
+            [470., 0.6],
+            [485., 0.9],
+            [620., 0.9],
+        ]
+        .iter()
+        .map(|[s, w]| json!({"s_mm":s,"kind":"round","width_mm":28.6,"height_mm":28.6,"wall_mm":w}))
+        .collect();
+        let mut butted = road.clone();
+        butted["geometry"]["tube_overrides"] = json!({"top_tube":{"source":"butted witness","stock_length_mm":620,"stations":stations}});
+        butted["geometry"]["joining"] = json!({"default":{"method":"tig"}});
+        let mut lugged = butted.clone();
+        lugged["geometry"]["joining"] =
+            json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});
+        let mut tapered = road.clone();
+        tapered["geometry"]["head_od"] = json!(56.);
+        tapered["geometry"]["head_upper_od"] = json!(50.);
+        for (name, document) in [
+            ("dropout", &dropout),
+            ("road", &road),
+            ("bridge", &bridge),
+            ("butted", &butted),
+            ("lugged", &lugged),
+            ("tapered", &tapered),
+        ] {
+            for language in CODES {
+                for page in [[297., 210.], [279.4, 215.9]] {
+                    let sheets =
+                        sheets(document, &resources, language, page, None, "2026-12-25").unwrap();
+                    assert!(!sheets.is_empty(), "{name}");
+                    for (i, sheet) in sheets.iter().enumerate() {
+                        boxed(sheet, &format!("{name} {language} {} p{}", page[0], i + 1));
+                    }
+                }
+            }
+        }
+    }
+
+    /// A row the cut list could not complete prints its reason in blocks 1 and 6.
+    #[test]
+    fn shop_sheet_reasons_stay_in_their_box() {
+        let row = json!({});
+        for lang in 0..CODES.len() {
+            for page in [[297., 210.], [279.4, 215.9]] {
+                let empty = || End {
+                    joint: String::new(),
+                    profile: Vec::new(),
+                    report: Value::Null,
+                    view: EndView::default(),
+                };
+                let sheet = TubeSheet {
+                    project: "Albarda",
+                    member: "top_tube",
+                    specification: String::new(),
+                    row: &row,
+                    ends: [empty(), empty()],
+                }
+                .page(lang, page, "");
+                boxed(&sheet, CODES[lang]);
+            }
+        }
+    }
+
+    #[test]
+    fn shop_sheet_long_names() {
+        let (resources, mut document) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/gravel.json"
+        ));
+        let id = "w".repeat(24);
+        document["geometry"]["topology"] = json!({"extra_tubes":[{"id":id,
+            "start":{"tube":"head_tube","fraction":0.45},
+            "end":{"tube":"seat_tube","fraction":0.5},
+            "diameter_mm":16.0,"wall_mm":0.8,"material":"steel"}]});
+        for name in ["W".repeat(200), "Word ".repeat(40), "Albarda".to_owned()] {
+            document["geometry"]["name"] = json!(name);
+            for page in [[297., 210.], [279.4, 215.9]] {
+                let member = format!("extra_tube_{id}");
+                for only in ["top_tube", member.as_str()] {
+                    let sheet = sheets(&document, &resources, "it", page, Some(only), "2026-12-25")
+                        .unwrap()
+                        .remove(0);
+                    boxed(&sheet, only);
+                    let [_, h] = page.map(f64::from);
+                    let texts = texts(&sheet.svg);
+                    let header: Vec<_> = texts
+                        .iter()
+                        .filter(|(x, y, ..)| *x > f64::from(page[0]) / 2. && *y < 20.)
+                        .collect();
+                    let footer: Vec<_> = texts
+                        .iter()
+                        .filter(|(x, y, ..)| *x == 125. && *y > h - 15.)
+                        .collect();
+                    assert!(footer.len() <= 2 && header.len() <= 2, "{name}");
+                    assert!(footer.last().unwrap().3.ends_with("2026-12-25"));
+                    if name == "Albarda" {
+                        assert_eq!(header[0].3, name);
+                    } else {
+                        assert!(header.last().unwrap().3.ends_with('…'), "{header:?}");
+                        assert!(footer.iter().any(|t| t.3.contains('…')), "{footer:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
