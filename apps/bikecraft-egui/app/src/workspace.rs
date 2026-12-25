@@ -2048,6 +2048,59 @@ mod late_module_tests {
         }
         set(Status::Ready);
     }
+
+    /// A value refused while a tapped number still waits for the module: what arrives keeps
+    /// the typed text, adds no refusal of another field and moves no focus.
+    #[test]
+    fn what_a_waiting_number_brings_keeps_what_was_typed() {
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        fn steps(h: &mut H) {
+            for _ in 0..8 {
+                h.step();
+            }
+        }
+        // The module adds rows above the field: find it by its key every time.
+        fn typed(h: &mut H) -> (u64, String, Option<String>) {
+            let p = app(h).panel().expect("panel");
+            let i = p.draft_keys.iter().position(|k| k == "lower_headset_stack").expect("field");
+            let focused = p.focus.and_then(|f| p.draft_keys.get(f).cloned());
+            (p.opened, p.draft[i].clone(), focused)
+        }
+        for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0)] {
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+            let mut h: H = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                |ui, app: &mut State| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            app(&mut h).open_sample();
+            steps(&mut h);
+            deferred::MODULE.set(Status::Loading);
+            deferred::TEXTS.set(Status::Loading);
+            let ctx = h.ctx.clone();
+            open_component(app(&mut h), &ctx, "headset", "lower_headset_stack");
+            steps(&mut h);
+            assert!(ctx.data(|d| d.get_temp::<Waiting>(waiting_id())).is_some(), "{size:?}: no number waits");
+            let panel = app(&mut h).panel_mut().expect("panel");
+            let i = panel.draft_keys.iter().position(|k| k == "lower_headset_stack").expect("field");
+            panel.draft[i] = "abc".into();
+            assert!(!app(&mut h).apply_panel(), "{size:?}: accepted");
+            steps(&mut h);
+            let before = typed(&mut h);
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+            steps(&mut h);
+            assert!(ctx.data(|d| d.get_temp::<Waiting>(waiting_id())).is_none(), "{size:?}: still waiting");
+            assert_eq!(typed(&mut h), before, "{size:?}");
+        }
+    }
 }
 
 #[cfg(test)]
