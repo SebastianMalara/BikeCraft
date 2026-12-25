@@ -398,6 +398,12 @@ pub fn drop_down(
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
     let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
+    // A click in a list with a filter box does not close it: the box takes it. A picked row
+    // closes the list itself ([`list_row`]).
+    let combo = match filter {
+        Some(_) => combo.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        None => combo,
+    };
     let out = combo
         .height(f32::INFINITY)
         .popup_style(egui::style::StyleModifier::new(|style| {

@@ -2568,3 +2568,133 @@ const LEFT_ALONE: [(Vec2, f32); 8] = [
     (vec2(390.0, 844.0), 1.5),
 ];
 shards!(an_open_panel_left_alone_goes_idle, LEFT_ALONE, goes_idle);
+
+fn point_at(hs: &mut Harness<'static, State>, at: egui::Pos2, finger: bool) {
+    let touch = |phase| Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(1), phase, pos: at, force: None };
+    let button = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    if finger {
+        hs.event(touch(egui::TouchPhase::Start));
+    }
+    hs.event(Event::PointerMoved(at));
+    hs.event(button(true));
+    hs.step();
+    // The harness gives each event a frame: the finger lifts after the pointer, or it reads as a mouse.
+    hs.event(button(false));
+    if finger {
+        hs.event(touch(egui::TouchPhase::End));
+        hs.event(Event::PointerGone);
+    }
+    settle(hs);
+}
+
+/// A click or a tap on a list's filter box keeps the list open and types into the box; one
+/// outside closes it, and so does picking a row.
+#[test]
+fn the_filter_box_takes_a_click_and_a_tap() {
+    use bikecraft_core::drive_config::{Line, Rear};
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    // Tall, so that every list of a long panel is on screen.
+    window(&mut hs, vec2(1440.0, 2400.0), 1.0);
+    let (mut seen, mut failed) = (HashSet::new(), Vec::new());
+    let mut cases: Vec<(&str, usize)> = every_panel().into_iter().map(|c| (c, 0)).collect();
+    cases.extend([(bikecraft_egui::app::DRIVE_CONFIG, 1), (bikecraft_egui::app::DRIVE_CONFIG, 2)]);
+    for (cmd, setup) in cases {
+        app(&mut hs).open_command(cmd);
+        settle(&mut hs);
+        if setup > 0 {
+            let drive = app(&mut hs).panel_mut().and_then(|p| p.drive.as_deref_mut()).expect("configurator");
+            if setup == 1 {
+                drive.set_rear(Rear::Hub);
+            } else {
+                drive.set_line(Line::Belt);
+            }
+            settle(&mut hs);
+        }
+        let ctx = hs.ctx.clone();
+        let count = |hs: &Harness<'static, State>| -> Vec<Shown> {
+            let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+            shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable && w.visible.height() > 20.0).collect()
+        };
+        for n in 0..count(&hs).len() {
+            for finger in [false, true] {
+                // Read again for each pointer: a picked row can move the lists, or take one away.
+                let Some(list) = count(&hs).into_iter().nth(n) else { break };
+                let popup = LayerId::new(egui::Order::Foreground, list.id.with("popup"));
+                let open = |ctx: &egui::Context| egui::Popup::is_id_open(ctx, popup.id);
+                let filter = |ctx: &egui::Context| widgets(ctx, popup).into_iter().find(|r| r.role == Some(Role::TextInput));
+                point_at(&mut hs, list.rect.center(), finger);
+                if !open(&ctx) {
+                    failed.push(format!("{cmd}/{setup} list {n} finger {finger}: does not open"));
+                    continue;
+                }
+                let Some(field) = filter(&ctx) else {
+                    egui::Popup::close_all(&ctx);
+                    settle(&mut hs);
+                    break;
+                };
+                seen.insert((cmd, setup, n));
+                let mut bad = |what: &str| failed.push(format!("{cmd}/{setup} list {n} finger {finger}: {what}"));
+                // Away from the box first, so that the click has to bring the focus.
+                press(&hs, Key::ArrowDown, Modifiers::NONE);
+                settle(&mut hs);
+                point_at(&mut hs, field.rect.center(), finger);
+                if !open(&ctx) {
+                    bad("the filter box closes the list");
+                    continue;
+                }
+                if ctx.memory(|m| m.focused()) != Some(field.id) {
+                    bad("the filter box does not take the focus");
+                }
+                let rows = |ctx: &egui::Context| widgets(ctx, popup).into_iter().filter(|r| r.focusable).count();
+                let all = rows(&ctx);
+                hs.event(Event::Text("zzzz".into()));
+                settle(&mut hs);
+                if !open(&ctx) || rows(&ctx) >= all {
+                    bad("the box does not take typing");
+                }
+                for _ in 0..4 {
+                    press(&hs, Key::Backspace, Modifiers::NONE);
+                    hs.step();
+                }
+                settle(&mut hs);
+                // Outside: the far corner of the panel from the list.
+                let (_, place) = panel_place(&hs).expect("panel");
+                let area = ctx.memory(|m| m.area_rect(popup.id)).expect("list");
+                let corners =
+                    [place.right_bottom() - vec2(3.0, 3.0), place.left_bottom() + vec2(3.0, -3.0), place.left_top() + vec2(3.0, 3.0)];
+                let outside = corners.into_iter().find(|p| !area.expand(8.0).contains(*p)).expect("a corner beside the list");
+                point_at(&mut hs, outside, finger);
+                if open(&ctx) {
+                    bad("a click outside leaves the list open");
+                }
+                // The control itself still opens its list and closes it.
+                point_at(&mut hs, list.rect.center(), finger);
+                point_at(&mut hs, list.rect.center(), finger);
+                if open(&ctx) {
+                    bad("a second click on the control leaves the list open");
+                }
+                point_at(&mut hs, list.rect.center(), finger);
+                let row = widgets(&ctx, popup)
+                    .into_iter()
+                    .find(|r| r.focusable && r.role != Some(Role::TextInput) && r.role != Some(Role::ScrollBar));
+                match row {
+                    Some(row) => {
+                        point_at(&mut hs, row.visible.center(), finger);
+                        if open(&ctx) {
+                            bad("picking a row leaves the list open");
+                        }
+                    }
+                    None => bad("no row to pick"),
+                }
+                egui::Popup::close_all(&ctx);
+                settle(&mut hs);
+            }
+        }
+        app(&mut hs).close_panel();
+        settle(&mut hs);
+    }
+    println!("filtered lists: {seen:?}");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+    assert!(seen.len() >= 5, "only {} filtered lists", seen.len());
+}
