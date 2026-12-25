@@ -811,12 +811,14 @@ impl<'a> Template<'a> {
             sides.reverse();
         }
         self.sides = sides;
+        // The shape follows "Incontro", "Raccord" (masculine) or "Unión",
+        // "União" (feminine).
         let kind = match shape {
             "oval" => l.choose("ovale", "oval", "oval", "oval", "ovale", "oval"),
             "tapered" => l.choose(
-                "conico", "tapered", "konisch", "cónico", "conique", "cónico",
+                "conico", "tapered", "konisch", "cónica", "conique", "cónica",
             ),
-            _ => l.choose("tondo", "round", "rund", "redondo", "rond", "redondo"),
+            _ => l.choose("tondo", "round", "rund", "redonda", "rond", "redonda"),
         };
         if !self.drill {
             self.header = format!(
@@ -2336,6 +2338,46 @@ impl Tiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_host_shape_agrees_with_the_word_for_the_joint() {
+        for (language, headers) in [
+            (
+                Language::It,
+                ["Incontro tondo", "Incontro ovale", "Incontro conico"],
+            ),
+            (Language::En, ["Host round", "Host oval", "Host tapered"]),
+            (
+                Language::De,
+                ["Anschluss rund", "Anschluss oval", "Anschluss konisch"],
+            ),
+            (
+                Language::Es,
+                ["Unión redonda", "Unión oval", "Unión cónica"],
+            ),
+            (
+                Language::Fr,
+                ["Raccord rond", "Raccord ovale", "Raccord conique"],
+            ),
+            (
+                Language::Pt,
+                ["União redonda", "União oval", "União cónica"],
+            ),
+        ] {
+            for (shape, header) in ["round", "oval", "tapered"].into_iter().zip(headers) {
+                let template = Template::new(
+                    "Top tube",
+                    false,
+                    [0., 15., 30., 45., 60.],
+                    [vec![[0., 0.], [60., 0.]], Vec::new()],
+                    None,
+                )
+                .localized(language, "top_head")
+                .with_guides([0., -1., 0.], shape, None, false);
+                assert_eq!(template.header, header);
+            }
+        }
+    }
 
     #[test]
     fn portuguese_joints_name_the_head_tube_as_the_app_does() {

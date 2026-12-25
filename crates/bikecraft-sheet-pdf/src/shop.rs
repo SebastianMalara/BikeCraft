@@ -1148,9 +1148,9 @@ impl TubeSheet<'_> {
             "Renforts",
             "Reforços",
         ]);
-        let mut info = format!("{word} · 1  {}", pair(w1, l1));
+        let mut info = format!("{word} · 1: {}", pair(w1, l1));
         if b.is_some() {
-            write!(info, " · 2  {}", pair(w2, l2)).unwrap();
+            write!(info, " · 2: {}", pair(w2, l2)).unwrap();
         }
         text(svg, x, 26., 3.2, &info);
         let mut warnings = Vec::new();
@@ -1162,10 +1162,13 @@ impl TubeSheet<'_> {
         {
             if let Some(short) = d["shortfall_mm"].as_f64() {
                 let end = bench::order(d["joint"].as_str().unwrap_or_default()).1;
-                warnings.push(format!("{end}  {}", copy.mm(short)));
+                warnings.push((end, format!("{end}: {}", copy.mm(short))));
             }
         }
         if !warnings.is_empty() {
+            // The cut list may report end 2 first; a reader expects 1, then 2.
+            warnings.sort_by_key(|(end, _)| *end);
+            let warnings: Vec<String> = warnings.into_iter().map(|(_, text)| text).collect();
             write!(svg,r##"<rect x="{x}" y="28" width="{width}" height="10" stroke="#18282b" stroke-width=".6" fill="none"/>"##).unwrap();
             let label = t([
                 "RINFORZO CORTO",
@@ -1917,8 +1920,8 @@ mod tests {
     /// A sheet built from hand-written reports: the worst cases no fixture holds.
     fn synthetic(lang: usize, page: [f32; 2], member: &str, reports: [Value; 2]) -> Sheet {
         let row = json!({"phase_deg":90.,"diagnostics":[
-            {"code":"butt_short","joint":"top_head","shortfall_mm":125.5},
-            {"code":"butt_short","joint":"top_seat","shortfall_mm":125.5}]});
+            {"code":"butt_short","joint":"top_seat","shortfall_mm":117.4},
+            {"code":"butt_short","joint":"top_head","shortfall_mm":125.5}]});
         let ends = reports.map(|report| End {
             joint: match report["joint"].as_str().unwrap() {
                 "down_bb_seat" => "bb_seat",
@@ -1988,7 +1991,19 @@ mod tests {
                     .filter(|(x, y, ..)| *x > mid && (28. ..38.).contains(y))
                     .collect();
                 let all: String = warning.iter().map(|t| t.3.as_str()).collect();
-                assert_eq!(all.matches("125").count(), 2, "{code}: {all}");
+                // A colon keeps "1: 17" from reading as 117; end 1 comes first.
+                let number = |n: &str| {
+                    if lang == 1 {
+                        n.to_owned()
+                    } else {
+                        n.replace('.', ",")
+                    }
+                };
+                let ends = format!("1: {} mm · 2: {} mm", number("125.5"), number("117.4"));
+                assert!(all.ends_with(&ends), "{code}: {all}");
+                let pair = number("0.9 × 140.0");
+                let info = format!("· 1: {pair} mm · 2: {pair} mm");
+                assert!(sheet.svg.contains(&info), "{code}: {info}");
                 // The box starts at mid + 35 and is mid − 47 wide.
                 for (x, _, size, value) in warning {
                     let right = x + measure(&value, size);
@@ -2278,12 +2293,12 @@ mod tests {
         };
         doc["geometry"]["joining"] = json!({"default":{"method":"tig"}});
         let tig = sheet(&doc);
-        assert!(tig.contains("Butts · 1  0.9 × "));
+        assert!(tig.contains("Butts · 1: 0.9 × "));
         assert!(tig.contains("Trim from End"));
         doc["geometry"]["joining"] =
             json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});
         let lug = sheet(&doc);
-        assert!(lug.contains("BUTT SHORT · 1") || lug.contains("BUTT SHORT · 2"));
+        assert!(lug.contains("BUTT SHORT · 1: ") || lug.contains("BUTT SHORT · 2: "));
         assert!(lug.contains("Square cut · socket 60.0 mm"));
         assert!(!lug.contains("Hole saw") && !lug.contains("Trim from End"));
     }
