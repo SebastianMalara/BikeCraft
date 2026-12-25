@@ -4,6 +4,10 @@ use egui::{pos2, vec2, CursorIcon, Key, Modifiers, Rect, Sense, Stroke, Ui, Vec2
 
 use crate::app::BikeCraftApp;
 
+/// A narrower closed card leaves the move button out, so that its title has room; its
+/// header can still be dragged.
+pub(crate) const MOVE_BUTTON_WIDTH: f32 = 200.0;
+
 pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str, wide: bool) {
     let Some(layout) = app.probe.layout else { return };
     let Some(dock) = layout.default_params else { return };
@@ -14,13 +18,18 @@ pub(crate) fn controls(app: &mut BikeCraftApp, ui: &Ui, rect: Rect, title: &str,
     let t = app.tokens;
     let reserve = if wide { 66.0 } else { 98.0 };
     let button = Rect::from_min_size(pos2(rect.right() - reserve, rect.top() + 6.0), vec2(28.0, 28.0));
-    let grip = widgets::icon_button_at(ui, button, "move-horizontal", lang.t("move_panel"), t.icon, t.hover);
+    let without = layout.params_mode == ParamsMode::Collapsed && rect.width() < MOVE_BUTTON_WIDTH;
+    let grip = if without {
+        ui.interact(Rect::NOTHING, ui.scope_id().with("card-no-grip"), Sense::hover())
+    } else {
+        widgets::icon_button_at(ui, button, "move-horizontal", lang.t("move_panel"), t.icon, t.hover)
+    };
     if wide {
         focus_on_open(app, ui, &grip);
     } else {
         restore_focus(ui, &grip);
     }
-    let header = Rect::from_min_max(rect.min, pos2(button.left(), rect.top() + panels::HEADER_HEIGHT));
+    let header = Rect::from_min_max(rect.min, pos2(if without { rect.right() - 66.0 } else { button.left() }, rect.top() + panels::HEADER_HEIGHT));
     let drag = ui.interact(header, ui.scope_id().with("card-drag"), Sense::DRAG).on_hover_text(title);
     let collapsed = layout.params_mode == ParamsMode::Collapsed;
     let min_height = if collapsed { panels::HEADER_HEIGHT } else { layout.params_min_height };

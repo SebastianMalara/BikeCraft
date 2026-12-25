@@ -2199,7 +2199,7 @@ fn close_labels_are_distinct_in_all_six_languages() {
 /// opening and closing it changes neither the project nor its history.
 #[test]
 fn tools_close_and_only_editors_apply() {
-    use bikecraft_egui::forms::{confirmation, Behaviour, Confirmation, Kind};
+    use bikecraft_egui::forms::{Behaviour, Confirmation, Kind, confirmation};
     let (mut failed, mut cases) = (Vec::new(), 0);
     let frame = ("frame only", include_str!("../../../../examples/albarda-custom-m.json"));
     let complete = ("complete", include_str!("../../../../examples/gravel-drivetrain.json"));
@@ -2701,4 +2701,70 @@ fn floating_window_resize_handles_work_without_stealing_footer_clicks() {
     h.event(Event::PointerButton { pos: pt, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
     settle(&mut h);
     assert!(app(&mut h).panel().is_none(), "footer Chiudi click was not stolen by resize edge");
+}
+
+/// A closed card's title ends before its arrow, cut with an ellipsis where it must be, and
+/// screen readers still get the whole name.
+#[test]
+fn a_closed_cards_title_ends_before_its_arrow() {
+    let mut commands = bikecraft_egui::forms::commands();
+    commands.extend([bikecraft_egui::app::KINEMATICS, bikecraft_egui::app::DRIVE_CONFIG, "primary", "size_run"]);
+    commands.sort_unstable();
+    commands.dedup();
+    let mut failed = Vec::new();
+    let mut seen = 0;
+    for lang in Lang::ALL {
+        for scale in [1.0, 1.5] {
+            for size in [Vec2::new(390.0, 844.0), Vec2::new(320.0, 568.0)] {
+                let mut h = harness_in(size, lang, false);
+                app(&mut h).new_from_starter("road");
+                app(&mut h).settings.ui_scale = scale;
+                settle(&mut h);
+                h.set_size(size / scale);
+                settle(&mut h);
+                for cmd in &commands {
+                    app(&mut h).open_command(cmd);
+                    settle(&mut h);
+                    let mut prefs = app(&mut h).prefs();
+                    prefs.params_collapsed = true;
+                    app(&mut h).set_prefs(prefs);
+                    settle(&mut h);
+                    let card = app(&mut h).probe.layout.and_then(|l| l.params);
+                    // A wide panel does not close into its header.
+                    if let Some(card) = card.filter(|c| c.height() <= panels::HEADER_HEIGHT + 1.0) {
+                        let what = format!("{lang:?} {}x{} {scale} {cmd}", size.x, size.y);
+                        let label = format!("{} (⌘E)", lang.t("expand"));
+                        let arrow = h.query_all_by_label(&label).map(|n| n.rect()).find(|r| card.contains(r.center()));
+                        let titles: Vec<_> = h
+                            .output()
+                            .shapes
+                            .iter()
+                            .filter_map(|s| match &s.shape {
+                                egui::Shape::Text(t) => {
+                                    Some((t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2()), s.clip_rect))
+                                }
+                                _ => None,
+                            })
+                            .filter(|(_, at, _)| card.contains(at.center()))
+                            .collect();
+                        for (title, at, clip) in &titles {
+                            seen += 1;
+                            if let Some(arrow) = arrow {
+                                if at.right() > arrow.left() + 0.1 || clip.right() < at.right() - 1.0 {
+                                    failed.push(format!("{what}: “{title}” {:?} runs to the arrow at {}", at.x_range(), arrow.left()));
+                                }
+                            }
+                            if h.query_all_by_role_and_label(egui::accesskit::Role::Heading, title).next().is_none() {
+                                failed.push(format!("{what}: “{title}” has no heading with the whole name"));
+                            }
+                        }
+                    }
+                    app(&mut h).close_panel();
+                    settle(&mut h);
+                }
+            }
+        }
+    }
+    assert!(seen > 500, "only {seen} titles seen");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
 }

@@ -1178,14 +1178,36 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     }
                     continue;
                 };
-                // Badges (H, I, B1) are marks on the drawing; a narrow canvas moves them off the texts.
+                // Badges (H, I, B1) are marks on the drawing, off the texts.
                 let badges: Vec<Rect> =
                     texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() <= 3).map(|t| t.2.expand(4.0)).collect();
+                // So are a gap marker's circle (radius 4) and the line from it to its box.
+                let circles: Vec<Pos2> = h
+                    .output()
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Circle(c) if s.clip_rect == clip && c.radius == 4.0 => Some(c.center),
+                        _ => None,
+                    })
+                    .collect();
+                let marks: Vec<Pos2> = h
+                    .output()
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::LineSegment { points, .. } if s.clip_rect == clip && circles.contains(&points[0]) => Some(points),
+                        _ => None,
+                    })
+                    .flat_map(|[a, b]| (0..=40).map(move |i| *a + (*b - *a) * (i as f32 / 40.0)))
+                    .collect();
                 let texts: Vec<_> = texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() > 3).collect();
                 for name in [title, sides[0], sides[1]] {
                     // Too little room for every one: the title goes first, the panel names it.
                     let spared = match (size.x, scale, list, panel) {
                         (320.0, 1.5, false, false) | (390.0, 1.5, false, true) | (844.0, 1.5, false, false) => name == title,
+                        // 44 across: one side's name or none.
+                        (390.0, 1.5, true, false) => true,
                         // 104 across: narrower than this word at 11.
                         (320.0, 1.0, true, false) => lang == Lang::De && name == sides[1],
                         _ => false,
@@ -1209,8 +1231,19 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                             failed.push(format!("{what}: {text:?} {rect:?} under {card} {area:?}"));
                         }
                     }
-                    if clip.width() < 480.0 {
-                        failed.extend(badges.iter().filter(|b| b.intersects(*rect)).map(|b| format!("{what}: badge {b:?} over {text:?}")));
+                    failed.extend(badges.iter().filter(|b| b.intersects(*rect)).map(|b| format!("{what}: badge {b:?} over {text:?}")));
+                    // The box of a text is 7 wider each side; a circle reaches 5.
+                    let held = rect.expand2(vec2(7.0, 3.0));
+                    if circles.iter().any(|c| held.expand(4.0).contains(*c)) {
+                        failed.push(format!("{what}: a marker's circle over {text:?}"));
+                    }
+                    if marks.iter().any(|p| held.contains(*p)) {
+                        failed.push(format!("{what}: a marker's line over {text:?}"));
+                    }
+                    // The margin on the right is the one on the left: 12, or 2 across a strip.
+                    let margin = if clip.width() < 110.0 { 8.5 } else { 18.5 };
+                    if rect.right() > clip.right() - margin {
+                        failed.push(format!("{what}: {text:?} {rect:?} flush with the right of {clip:?}"));
                     }
                     for other in &texts[i + 1..] {
                         if other.2.shrink(0.5).intersects(*rect) {

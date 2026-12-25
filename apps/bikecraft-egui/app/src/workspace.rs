@@ -201,10 +201,15 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     if let (Some(index), Some(panel)) = (asked, app.panel_mut()) {
         panel.focus = Some(index);
     }
-    // For `panel_header`: the right edge of a narrow window's parameter sheet,
-    // not a number when there is none.
-    let sheet = layout.params.filter(|_| layout.forced_sheet).map_or(f32::NAN, |r| r.right());
-    ui.data_mut(|d| d.insert_temp(Id::NULL.with("sheet-header"), sheet));
+    // For `panel_header`: the right edge of a parameter card whose header has fewer
+    // buttons than usual, and the room they take. A sheet has its close button; a closed
+    // card without the move button also has its arrow.
+    let header = layout.params.and_then(|r| match layout.params_mode {
+        panels::ParamsMode::Sheet => Some((r.right(), 40.0_f32)),
+        panels::ParamsMode::Collapsed if layout.forced_sheet || r.width() < card::MOVE_BUTTON_WIDTH => Some((r.right(), 66.0_f32)),
+        _ => None,
+    });
+    ui.data_mut(|d| d.insert_temp(Id::NULL.with("header-room"), header.unwrap_or((f32::NAN, 0.0))));
     // What lies over the canvas: the wheel and drags there belong to it, not to the view.
     let mut covered = layout.panels();
     covered.push(bar);
@@ -1724,9 +1729,9 @@ pub(crate) fn panel_header(ui: &Ui, t: &Tokens, rect: Rect, icon: &str, title: &
     icons::paint(ui, Rect::from_center_size(pos2(head.left() + 20.0, head.center().y), vec2(16.0, 16.0)), icon, t.accent);
     // A phone sheet has only its close button; buttons beside the title (a short
     // screen) end left of the sheet's edge and keep the usual room.
-    let sheet = ui.data(|d| d.get_temp::<f32>(Id::NULL.with("sheet-header"))).is_some_and(|x| (x - rect.right()).abs() < 1.0);
-    let reserved = if sheet {
-        40.0
+    let fewer = ui.data(|d| d.get_temp::<(f32, f32)>(Id::NULL.with("header-room"))).filter(|(x, _)| (x - rect.right()).abs() < 1.0);
+    let reserved = if let Some((_, room)) = fewer {
+        room
     } else if ui.layer_id().order == egui::Order::Middle {
         100.0
     } else {
