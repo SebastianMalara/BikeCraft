@@ -140,6 +140,22 @@ fn a_failed_download_offers_retry_and_the_refusal_is_worded_after_it() {
 
 const NO_RETRY: &[&str] = &[];
 
+/// The general sentence shows at once, yet is spoken only if its rule's own has
+/// not come within a few seconds: a screen reader gets one alert, not two.
+#[test]
+fn the_general_sentence_is_not_spoken_while_the_precise_one_is_on_its_way() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);
+    let general = Lang::It.t("refusal.fallback");
+    let alerts = |h: &Harness<'static, State>| h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(general)).count();
+    TEXTS.set(Status::Loading);
+    assert!(refuse(&mut h, "fork", "9999999") && waits(&mut h));
+    assert_eq!(h.query_all_by_label(general).count(), 1, "on screen at once, and only there");
+    assert_eq!(alerts(&h), 0, "not spoken yet");
+    h.run_steps(16);
+    assert_eq!(alerts(&h), 1, "spoken when nothing better came");
+    TEXTS.set(Status::Ready);
+}
+
 /// The materials' refusal goes the same way: its rule's data, then every language.
 #[test]
 fn a_material_for_an_absent_tube_is_refused_in_every_language() {
