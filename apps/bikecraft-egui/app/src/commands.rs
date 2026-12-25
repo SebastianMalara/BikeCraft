@@ -410,6 +410,11 @@ impl Command {
     /// ribbon button's maximum width; tooltips and search keep [`Self::label`].
     pub fn ribbon_label(&self, lang: Lang) -> &'static str {
         let full = self.label(lang);
+        // A command whose name says what it does keeps a short caption.
+        let short = format!("cmdShort.{}", self.id);
+        if lang.has(&short) {
+            return lang.t(&short);
+        }
         let key = match self.id {
             "export_miter_pack" => "diagram.exp.miter",
             "export_csv" => "diagram.exp.csv",

@@ -1516,7 +1516,7 @@
   "front.stemHelp": "El ángulo parte de la perpendicular al tubo de la horquilla. Los valores positivos apuntan hacia arriba.",
   "front.stem_angle_deg": "Ángulo (°)",
   "front.stem_bar_clamp_diameter_mm": "Diámetro de la abrazadera del manillar (mm)",
-  "front.stem_clamp_height_mm": "Altura de la abrazadera del tubo de la horquilla (mm)",
+  "front.stem_clamp_height_mm": "Altura de la abrazadera en el tubo de la horquilla (mm)",
   "front.stem_length_mm": "Longitud entre centros (mm)",
   "front.stem_steerer_clamp_diameter_mm": "Diámetro de la abrazadera del tubo de la horquilla (mm)",
   "front.suspension": "Con suspensión",

@@ -382,5 +382,21 @@
     "es": "Una fila por tubo a comprar: diámetro exterior, espesor y conificado, material, longitud desarrollada más sobrante y la barra de catálogo, como en Taller → Lista de corte. La columna needs indica lo que aún falta al proyecto: material (registro de masa del cuadro), tube_size, stock (tubo de catálogo o longitud de barra).",
     "fr": "Une ligne par tube à acheter : diamètre extérieur, épaisseur et conicité, matériau, longueur développée plus surlongueur et la barre du catalogue, comme dans Atelier → Liste de coupe. La colonne needs indique ce qui manque encore au projet : material (fiche de masse du cadre), tube_size, stock (tube du catalogue ou longueur de barre).",
     "pt": "Uma linha por tubo a comprar: diâmetro exterior, espessura e conificação, material, comprimento desenvolvido mais sobremedida e a barra de catálogo, como em Oficina → Lista de corte. A coluna needs indica o que ainda falta ao projeto: material (registo de massa do quadro), tube_size, stock (tubo de catálogo ou comprimento de barra)."
+  },
+  "import.field.handlebar_clamp_diameter_mm": {
+    "it": "Diametro morsetto manubrio",
+    "en": "Handlebar clamp diameter",
+    "de": "Lenker-Klemmdurchmesser",
+    "es": "Diámetro de la abrazadera del manillar",
+    "fr": "Diamètre de serrage du cintre",
+    "pt": "Diâmetro da abraçadeira do guiador"
+  },
+  "import.field.stem_clamp_height_mm": {
+    "it": "Altezza morsetto sul cannotto forcella",
+    "en": "Steerer clamp height",
+    "de": "Klemmhöhe am Gabelschaft",
+    "es": "Altura de la abrazadera en el tubo de la horquilla",
+    "fr": "Hauteur de serrage sur le pivot",
+    "pt": "Altura da abraçadeira na espiga"
   }
 }

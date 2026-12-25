@@ -600,20 +600,20 @@
     "pt": "Medir"
   },
   "cmd.miter_templates": {
-    "it": "Dime intestature",
-    "en": "Miter templates",
-    "de": "Ausklinkschablonen",
-    "es": "Plantillas de entallado",
-    "fr": "Gabarits de grugeage",
-    "pt": "Moldes de entalhe"
+    "it": "Dima stampabile di un giunto",
+    "en": "Printable template for one joint",
+    "de": "Druckschablone für eine Verbindung",
+    "es": "Plantilla imprimible de una unión",
+    "fr": "Gabarit imprimable d’une jonction",
+    "pt": "Molde imprimível de uma junção"
   },
   "cmd.miters": {
-    "it": "Intestature",
-    "en": "Miters",
-    "de": "Ausklinkungen",
-    "es": "Entallados",
-    "fr": "Grugeages",
-    "pt": "Entalhes"
+    "it": "Calcola l’intestatura di un tubo",
+    "en": "Calculate one tube miter",
+    "de": "Eine Rohrausklinkung berechnen",
+    "es": "Calcular el entallado de un tubo",
+    "fr": "Calculer le grugeage d’un tube",
+    "pt": "Calcular o entalhe de um tubo"
   },
   "cmd.multi_sheet": {
     "it": "Più progetti",
@@ -872,12 +872,12 @@
     "pt": "Fontes das cotas"
   },
   "cmd.special": {
-    "it": "Telai speciali",
-    "en": "Special frames",
-    "de": "Spezialrahmen",
-    "es": "Cuadros especiales",
-    "fr": "Cadres spéciaux",
-    "pt": "Quadros especiais"
+    "it": "Converti in un telaio speciale",
+    "en": "Convert to a special frame",
+    "de": "In Spezialrahmen umbauen",
+    "es": "Convertir en cuadro especial",
+    "fr": "Convertir en cadre spécial",
+    "pt": "Converter em quadro especial"
   },
   "cmd.standard_dims": {
     "it": "Quote standard",
@@ -928,12 +928,12 @@
     "pt": "Tolerâncias de apoio"
   },
   "cmd.topology": {
-    "it": "Topologie",
-    "en": "Topologies",
-    "de": "Topologien",
-    "es": "Topologías",
-    "fr": "Topologies",
-    "pt": "Topologias"
+    "it": "Modifica la topologia del telaio",
+    "en": "Edit frame topology",
+    "de": "Rahmentopologie bearbeiten",
+    "es": "Editar la topología del cuadro",
+    "fr": "Modifier la topologie du cadre",
+    "pt": "Editar a topologia do quadro"
   },
   "cmd.tube_catalog": {
     "it": "Catalogo tubi",
@@ -3008,12 +3008,12 @@
     "pt": "Triângulo traseiro longo para estudar o espaço para a bagagem."
   },
   "cmd.export_miter_pack": {
-    "it": "Dime intestature (PDF 1:1)",
-    "en": "Miter templates (PDF 1:1)",
-    "de": "Ausklinkschablonen (PDF 1:1)",
-    "es": "Plantillas de entallado (PDF 1:1)",
-    "fr": "Gabarits de grugeage (PDF 1:1)",
-    "pt": "Moldes de entalhe (PDF 1:1)"
+    "it": "Scarica tutte le dime (PDF 1:1)",
+    "en": "Download all templates (PDF 1:1)",
+    "de": "Alle Schablonen herunterladen (PDF 1:1)",
+    "es": "Descargar todas las plantillas (PDF 1:1)",
+    "fr": "Télécharger tous les gabarits (PDF 1:1)",
+    "pt": "Transferir todos os moldes (PDF 1:1)"
   },
   "phone_bar.menu": {
     "it": "Altre azioni",
@@ -3166,5 +3166,45 @@
     "es": "{field}: usa un valor mayor que {min} y menor que {max}.",
     "fr": "{field} : utilisez une valeur supérieure à {min} et inférieure à {max}.",
     "pt": "{field}: use um valor superior a {min} e inferior a {max}."
+  },
+  "cmdShort.topology": {
+    "it": "Topologie",
+    "en": "Topologies",
+    "de": "Topologien",
+    "es": "Topologías",
+    "fr": "Topologies",
+    "pt": "Topologias"
+  },
+  "cmdShort.special": {
+    "it": "Telai speciali",
+    "en": "Special frames",
+    "de": "Sonderbau",
+    "es": "Cuadros especiales",
+    "fr": "Cadres spéciaux",
+    "pt": "Quadros especiais"
+  },
+  "cmdShort.miters": {
+    "it": "Intestature",
+    "en": "Miters",
+    "de": "Ausklinken",
+    "es": "Entallados",
+    "fr": "Grugeages",
+    "pt": "Entalhes"
+  },
+  "cmdShort.miter_templates": {
+    "it": "Una dima",
+    "en": "One template",
+    "de": "Schablone",
+    "es": "Una plantilla",
+    "fr": "Un gabarit",
+    "pt": "Um molde"
+  },
+  "cmdShort.material": {
+    "it": "Per tubo",
+    "en": "By tube",
+    "de": "Je Rohr",
+    "es": "Por tubo",
+    "fr": "Par tube",
+    "pt": "Por tubo"
   }
 }
