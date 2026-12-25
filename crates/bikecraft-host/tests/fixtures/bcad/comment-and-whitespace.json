@@ -307,6 +307,7 @@
   "ignored_count": 1,
   "warnings": [
    "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione."
   ]
  }

@@ -15,6 +15,9 @@ use crate::{json::sha256_hex, run, HostError};
 pub const MAX_BYTES: usize = 500_000;
 const FRONT_STYLE: &str = "Top tube front center measure style";
 const JAVA_DTD_URL: &str = "http://java.sun.com/dtd/properties.dtd";
+const HEAD_TUBE: &str = "Head tube length textfield";
+const SAG_WARNING: &str = "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.";
+const FORK_WARNING: &str = "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.";
 
 /// Studio's message key for each import error and warning text.
 pub const MESSAGE_KEYS: &[(&str, &str)] = &[
@@ -46,6 +49,8 @@ pub const MESSAGE_KEYS: &[(&str, &str)] = &[
     ("La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.", "import.warning.bb"),
     ("Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.", "import.warning.outside"),
     ("Alcune quote vengono ricalcolate dalle modalità importate usando il preset.", "import.warning.derived"),
+    (SAG_WARNING, "import.warning.sag"),
+    (FORK_WARNING, "import.warning.fork"),
 ];
 
 /// Studio's message key for a host text, if it has one.
@@ -344,6 +349,8 @@ pub fn import(
         /// Subtract this bead-seat diameter and halve (outer diameter -> tyre height).
         bsd: Option<f64>,
         label: Option<String>,
+        /// A value worked out from the file, listed in place of the property's own.
+        computed: Option<f64>,
     }
     let mut take = |t: Take,
                     changes: &mut Map<String, Value>,
@@ -352,7 +359,10 @@ pub fn import(
         if !has(t.key) {
             return Ok(());
         }
-        let source_value = numeric(&properties, t.key)?;
+        let source_value = match t.computed {
+            Some(value) => value,
+            None => numeric(&properties, t.key)?,
+        };
         mapped.push(json!({"key": t.key, "field": t.label.as_deref().unwrap_or(t.field), "value": source_value, "unit": t.unit}));
         let value = t.bsd.map_or(source_value, |bsd| (source_value - bsd) / 2.0);
         match t.dest {
@@ -389,6 +399,7 @@ pub fn import(
         selector: selector.map(String::from),
         bsd: None,
         label: None,
+        computed: None,
     };
 
     take(
@@ -453,6 +464,7 @@ pub fn import(
                     selector: None,
                     bsd: Some(bsd),
                     label: Some(format!("{side}_outer_diameter")),
+                    computed: None,
                 },
                 &mut changes,
                 &mut values,
@@ -474,7 +486,59 @@ pub fn import(
         warnings.push("Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.");
     }
 
+    // The parts that set the front axle. What the file does not give, or gives
+    // outside the solver's limits, stays the preset's.
+    let optional = |key: &str| has(key).then(|| numeric(&properties, key).ok()).flatten();
+    let preset_value = |key: &str| geometry.get(key).and_then(Value::as_f64).unwrap_or(f64::NAN);
     let mode_value = properties.get(FRONT_STYLE).copied().unwrap_or("");
+    let front_centre = mode_value == "1" && has("FCD textfield") && has(HEAD_TUBE);
+    // Front centre mode already reads the head tube, and refuses one that is no number.
+    let head = if front_centre {
+        Some(numeric(&properties, HEAD_TUBE)?)
+    } else {
+        optional(HEAD_TUBE)
+    }
+    .filter(|v| {
+        *v > 30.0 && *v < 400.0 && *v > preset_value("top_joint_inset") + preset_value("down_joint_inset")
+    });
+    if head.is_some() && !front_centre {
+        take(simple(HEAD_TUBE, "head_length", "mm", Dest::Changes, None), &mut changes, &mut values)?;
+    }
+    let lower = optional("Lower stack height").filter(|v| (0.0..50.0).contains(v));
+    if lower.is_some() {
+        take(simple("Lower stack height", "lower_headset_stack", "mm", Dest::Changes, None), &mut changes, &mut values)?;
+    }
+    // BikeCAD keeps one pair per fork type: L along the steerer, R the rake.
+    let mut fork: Option<(f64, f64)> = None;
+    let fork_type = properties.get("Fork type").copied().unwrap_or("");
+    let measure = format!("ForkLengthMeasurement{fork_type}");
+    if matches!(fork_type, "0" | "1" | "2") && properties.get(measure.as_str()) == Some(&"1") {
+        let (along_key, rake_key) = (format!("FORK{fork_type}L"), format!("FORK{fork_type}R"));
+        if let (Some(along), Some(rake)) = (optional(&along_key), optional(&rake_key)) {
+            let length = (along * along + rake * rake).sqrt();
+            if along > 0.0 && length > 200.0 && length < 700.0 && (0.0..100.0).contains(&rake) && rake < length {
+                fork = Some((along, rake));
+                let selector = format!("Fork type={fork_type}");
+                for (key, field, computed) in [(&along_key, "fork_length", Some(length)), (&rake_key, "fork_offset", None)] {
+                    take(
+                        Take {
+                            key,
+                            field,
+                            unit: "mm",
+                            dest: Dest::Changes,
+                            selector: Some(selector.clone()),
+                            bsd: None,
+                            label: None,
+                            computed,
+                        },
+                        &mut changes,
+                        &mut values,
+                    )?;
+                }
+            }
+        }
+    }
+
     let front: Option<(&str, [FrontField; 2])> = match mode_value {
         "0" => Some((
             "effective_top_tube_angle",
@@ -502,6 +566,10 @@ pub fn import(
             mode = m;
             let selector = format!("{FRONT_STYLE}={mode_value}");
             for (key, field, unit) in fields {
+                if key == HEAD_TUBE && head.is_none() {
+                    values.insert(field.into(), geometry.get(field).cloned().unwrap_or(Value::Null));
+                    continue;
+                }
                 take(
                     simple(key, field, unit, Dest::Values, Some(&selector)),
                     &mut changes,
@@ -535,6 +603,41 @@ pub fn import(
     if mapped.is_empty() {
         return Err(fail("Il file BCAD non contiene quote telaio riconosciute."));
     }
+    // Front centre mode names no stack: with the file's own parts, equal wheels and a
+    // known drop, the stack that keeps the bike level follows from them.
+    let parts_read = head.is_some() && lower.is_some() && fork.is_some();
+    let mut stack_computed = false;
+    if let (true, Some(head), Some(lower), Some((along, rake))) =
+        (mode == "front_center_head_length", head, lower, fork)
+    {
+        let number = |map: &Map<String, Value>, key: &str| map.get(key).and_then(Value::as_f64);
+        let radius = |side: &str| {
+            let tire = format!("{side}_tire_height");
+            preset_value(&format!("{side}_bsd")) / 2.0
+                + number(&changes, &tire).unwrap_or_else(|| preset_value(&tire))
+        };
+        let drop = number(&values, "bb_drop")
+            .or_else(|| number(&values, "bb_height").map(|height| radius("rear") - height));
+        if let Some(drop) = drop.filter(|_| (radius("front") - radius("rear")).abs() < 1e-6) {
+            let angle = number(&changes, "head_angle")
+                .unwrap_or_else(|| preset_value("head_angle"))
+                .to_radians();
+            let stack = drop + (head + lower + along) * angle.sin() - rake * angle.cos();
+            if stack > 200.0 && stack < 1000.0 {
+                changes.insert("stack".into(), json!(stack));
+                stack_computed = true;
+            }
+        }
+    }
+    if fork.is_some() && fork_type == "1" {
+        warnings.push(SAG_WARNING);
+    }
+    if !parts_read
+        || mode == "effective_top_tube_angle"
+        || (mode == "front_center_head_length" && !stack_computed)
+    {
+        warnings.push(FORK_WARNING);
+    }
     let mut document = run(
         "project.geometry",
         json!({"document": base, "changes": changes, "mode": mode, "values": values}),
@@ -565,6 +668,9 @@ pub fn import(
         "front_center_head_length" => vec!["reach"],
         _ => vec![],
     };
+    if stack_computed {
+        derived.push("stack");
+    }
     if values.contains_key("bb_height") {
         derived.push("bb_drop");
     }

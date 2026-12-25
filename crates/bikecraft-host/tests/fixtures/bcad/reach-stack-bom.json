@@ -16,7 +16,7 @@
     "reach": 392.3,
     "stack": 565.6,
     "head_angle": 73.0,
-    "head_length": 141.7,
+    "head_length": 145.0,
     "seat_angle": 73.5,
     "seat_length": 500.0,
     "chainstay": 405.0,
@@ -84,9 +84,9 @@
      "note": ""
     },
     "head_length": {
-     "basis": "assumed",
-     "reference": null,
-     "note": "Illustrative starting value; not a measured dimension."
+     "basis": "imported",
+     "reference": "bcad-sha256:ac203f284ac42428808b68837c9957d89ba09c020cc89a7c6527ad5c2f470ee5;property=Head tube length textfield",
+     "note": ""
     },
     "seat_angle": {
      "basis": "assumed",
@@ -286,6 +286,12 @@
     "unit": "mm"
    },
    {
+    "key": "Head tube length textfield",
+    "field": "head_length",
+    "value": 145.0,
+    "unit": "mm"
+   },
+   {
     "key": "FCD textfield",
     "field": "reach",
     "value": 392.3,
@@ -316,7 +322,6 @@
    "front_bsd",
    "front_tire_height",
    "head_id",
-   "head_length",
    "head_od",
    "head_upper_od",
    "lower_headset_stack",
@@ -335,11 +340,12 @@
    "top_tube",
    "tube_overrides"
   ],
-  "ignored_count": 9,
+  "ignored_count": 8,
   "warnings": [
    "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.",
    "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.",
    "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione."
   ]
  }
