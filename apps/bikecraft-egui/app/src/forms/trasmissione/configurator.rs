@@ -1203,7 +1203,7 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         let rejected = config.error.as_ref().and(config.rejected_input());
         if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
             ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
-                field.rect,
+                field.rect.expand(3.0),
                 CornerRadius::same(size::RADIUS_SM),
                 Stroke::new(1.0, t.error),
                 egui::StrokeKind::Outside,
