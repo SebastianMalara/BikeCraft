@@ -90,7 +90,7 @@
   "joints.fillet_radius_mm": {
     "it": "Raggio del cordone",
     "en": "Fillet radius",
-    "de": "Kehlnahtradius",
+    "de": "Nahtradius",
     "es": "Radio del filete",
     "fr": "Rayon du congé",
     "pt": "Raio do filete"

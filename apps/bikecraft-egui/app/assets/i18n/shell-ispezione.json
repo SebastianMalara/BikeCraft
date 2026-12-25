@@ -91,7 +91,7 @@
     "it": "Riferimento del telaio come disegnato, origine nel movimento centrale; angolo sella sulla corda MC–sommità piantone; allineamento posteriore dal piano mediano a ciascun forcellino. Scarto = misurato − progetto.",
     "en": "Frame datum as drawn, origin at the BB; seat angle on the BB–seat-top chord; rear alignment from the centre plane to each dropout face. Deviation = measured − design.",
     "de": "Rahmenbezug wie gezeichnet, Ursprung im Tretlager; Sitzwinkel auf der Sehne Tretlager–Sitzrohroberkante; Hinterbau-Ausrichtung von der Mittelebene zu jedem Ausfallende. Abweichung = gemessen − Konstruktion.",
-    "es": "Referencia del cuadro como está dibujado, origen en el pedalier; ángulo de sillín sobre la cuerda pedalier–extremo del tubo de sillín; alineación trasera desde el plano medio a cada puntera. Desviación = medido − diseño.",
+    "es": "Referencia del cuadro como está dibujado, origen en el pedalier; ángulo de sillín sobre la cuerda pedalier–extremo del tubo del sillín; alineación trasera desde el plano medio a cada puntera. Desviación = medido − diseño.",
     "fr": "Référence du cadre telle que dessinée, origine au boîtier de pédalier ; angle de selle sur la corde boîtier–haut du tube de selle ; alignement arrière du plan médian à chaque patte. Écart = mesuré − conception.",
     "pt": "Referência do quadro como desenhado, origem no movimento pedaleiro; ângulo do selim na corda movimento–topo do tubo do selim; alinhamento traseiro do plano médio a cada ponteira. Desvio = medido − projeto."
   },
@@ -164,8 +164,8 @@
     "en": "{field}: enter a positive length.",
     "de": "{field}: Gib eine positive Länge ein.",
     "es": "{field}: introduce una longitud positiva.",
-    "fr": "{field} : saisis une longueur positive.",
-    "pt": "{field}: insere um comprimento positivo."
+    "fr": "{field} : saisissez une longueur positive.",
+    "pt": "{field}: insira um comprimento positivo."
   },
   "inspection.reading.head_angle": {
     "it": "Angolo sterzo",

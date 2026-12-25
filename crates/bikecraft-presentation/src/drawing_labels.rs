@@ -622,7 +622,7 @@ pub(crate) const LABELS: &[(&str, [&str; 6])] = &[
     (
         "shop.memberLabels.head_tube",
         [
-            "Sterzo",
+            "Tubo sterzo",
             "Head tube",
             "Steuerrohr",
             "Tubo de dirección",

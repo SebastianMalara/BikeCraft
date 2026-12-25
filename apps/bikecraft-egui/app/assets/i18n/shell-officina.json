@@ -60,8 +60,8 @@
     "en": "Add a frame bag in Components › Bags and loads to export its template.",
     "de": "Füge unter Komponenten › Taschen und Ladung eine Rahmentasche hinzu, um ihre Schablone zu exportieren.",
     "es": "Añade una bolsa de cuadro en Componentes › Bolsas y cargas para exportar su plantilla.",
-    "fr": "Ajoute une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
-    "pt": "Adiciona uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
+    "fr": "Ajoutez une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
+    "pt": "Adicione uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
   },
   "officina.bagTiles": {
     "it": "{count} fogli A4 ({columns} × {rows})",
@@ -202,7 +202,7 @@
   "officina.loadFailed": {
     "it": "Impossibile caricare l'officina. Controlla la connessione e riprova.",
     "en": "The workshop could not be loaded. Check the connection and try again.",
-    "de": "Die Werkstatt konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "de": "Die Werkstatt konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
     "es": "No se pudo cargar el taller. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger l'atelier. Vérifiez la connexion et réessayez.",
     "pt": "Não foi possível carregar a oficina. Verifique a ligação e tente novamente."

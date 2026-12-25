@@ -125,7 +125,7 @@
   "de": "Wo der Akku entlang der Halterung beginnt: 0 % am Tretlagerende, 100 % am Steuerkopfende.",
   "es": "Dónde empieza la batería a lo largo del soporte: 0 % en el lado del pedalier, 100 % en el lado de la dirección.",
   "fr": "Où la batterie commence le long du support : 0 % côté boîtier de pédalier, 100 % côté direction.",
-  "pt": "Onde a bateria começa ao longo do suporte: 0 % no lado do movimento central, 100 % no lado da direção."
+  "pt": "Onde a bateria começa ao longo do suporte: 0 % no lado do movimento pedaleiro, 100 % no lado da direção."
  },
  "diagram.motor.battery_gap_mm": {
   "it": "Distanza tra la superficie del supporto e la batteria.",

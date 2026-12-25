@@ -272,7 +272,7 @@
     "pt": "Pratos e carretos"
   },
   "cmd.chainstays": {
-    "it": "Foderi orizzontali",
+    "it": "Foderi bassi",
     "en": "Chainstays",
     "de": "Kettenstreben",
     "es": "Vainas",
@@ -800,7 +800,7 @@
     "pt": "Espigão de selim"
   },
   "cmd.seatstays": {
-    "it": "Foderi verticali",
+    "it": "Foderi alti",
     "en": "Seatstays",
     "de": "Sitzstreben",
     "es": "Tirantes",
@@ -1184,7 +1184,7 @@
     "pt": "Desnível do movimento pedaleiro"
   },
   "field.chainstay": {
-    "it": "Foderi orizzontali",
+    "it": "Foderi bassi",
     "en": "Chainstay",
     "de": "Kettenstreben",
     "es": "Vainas",
@@ -2386,10 +2386,10 @@
   "stays_tubular": {
     "it": "Con lo yoke schematico i foderi non hanno una sezione propria: scegli «Due foderi tubolari» in Carro e movimento per modificarli.",
     "en": "With the schematic yoke the stays have no section of their own: choose “Two tubular stays” in Rear triangle and bottom bracket to edit them.",
-    "de": "Mit dem schematischen Joch haben die Streben keinen eigenen Querschnitt: Wähle „Zwei Rohrstreben“ unter Hinterbau und Tretlager, um sie zu bearbeiten.",
+    "de": "Mit dem schematischen Yoke haben die Streben keinen eigenen Querschnitt: Wähle „Zwei Rohrstreben“ unter Hinterbau und Tretlager, um sie zu bearbeiten.",
     "es": "Con el yugo esquemático las vainas no tienen sección propia: elige «Dos vainas tubulares» en Triángulo trasero y pedalier para editarlas.",
-    "fr": "Avec la chape schématique, les bases n’ont pas de section propre : choisissez « Deux bases tubulaires » dans Triangle arrière et boîtier pour les modifier.",
-    "pt": "Com o garfo esquemático as escoras não têm secção própria: escolha «Duas escoras tubulares» em Triângulo traseiro e movimento pedaleiro para as editar."
+    "fr": "Avec le yoke schématique, les bases n’ont pas de section propre : choisissez « Deux bases tubulaires » dans Triangle arrière et boîtier pour les modifier.",
+    "pt": "Com o yoke esquemático as escoras não têm secção própria: escolha «Duas escoras tubulares» em Triângulo traseiro e movimento pedaleiro para as editar."
   },
   "stub_body": {
     "it": "Questo comando è uno scheletro: la sua interfaccia arriva nella fase indicata.",
@@ -2770,7 +2770,7 @@
   "wizard_sub": {
     "it": "Le tue misure e l'uso propongono il telaio",
     "en": "Your measurements and use propose the frame",
-    "de": "Ihre Maße und der Einsatz schlagen den Rahmen vor",
+    "de": "Deine Maße und der Einsatz schlagen den Rahmen vor",
     "es": "Tus medidas y el uso proponen el cuadro",
     "fr": "Vos mesures et l'usage proposent le cadre",
     "pt": "As suas medidas e o uso propõem o quadro"

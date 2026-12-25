@@ -280,12 +280,12 @@
     "pt": "Deslocamento na face"
   },
   "features.type.boss": {
-    "it": "Boccola filettata",
+    "it": "Boss",
     "en": "Boss",
-    "de": "Gewindebuchse",
+    "de": "Gewindeöse",
     "es": "Casquillo roscado",
-    "fr": "Douille filetée",
-    "pt": "Bucha roscada"
+    "fr": "Insert",
+    "pt": "Inserto roscado"
   },
   "features.type.rivnut": {
     "it": "Inserto a rivetto",
@@ -475,7 +475,7 @@
     "it": "Boss borraccia M5 · piantone · 64 mm",
     "en": "Bottle bosses M5 · seat tube · 64 mm",
     "de": "Flaschenhalter-Gewinde M5 · Sitzrohr · 64 mm",
-    "es": "Roscas de portabidón M5 · tubo de sillín · 64 mm",
+    "es": "Roscas de portabidón M5 · tubo del sillín · 64 mm",
     "fr": "Inserts porte-bidon M5 · tube de selle · 64 mm",
     "pt": "Roscas de porta-caramanhola M5 · tubo do selim · 64 mm"
   },
@@ -517,7 +517,7 @@
     "de": "Kabelführungs-Gewinde unter dem Tretlager",
     "es": "Rosca de guía de cables bajo el pedalier",
     "fr": "Insert de guide-câble sous le boîtier",
-    "pt": "Rosca de guia de cabos sob o movimento central"
+    "pt": "Rosca de guia de cabos sob o movimento pedaleiro"
   },
   "features.preset.port-entry-down-tube": {
     "it": "Ingresso cavo · obliquo sinistro",
@@ -547,7 +547,7 @@
     "it": "Passaggio batteria · piantone",
     "en": "Battery port · seat tube",
     "de": "Akkudurchführung · Sitzrohr",
-    "es": "Paso de batería · tubo de sillín",
+    "es": "Paso de batería · tubo del sillín",
     "fr": "Passage de batterie · tube de selle",
     "pt": "Passagem de bateria · tubo do selim"
   },
@@ -709,7 +709,7 @@
     "de": "Tretlagergehäuse",
     "es": "Caja de pedalier",
     "fr": "Boîtier de pédalier",
-    "pt": "Caixa do movimento central"
+    "pt": "Caixa do movimento pedaleiro"
   },
   "features.bb.standard": {
     "it": "Standard della scatola",
@@ -1029,7 +1029,7 @@
     "de": "Vom Tretlager zum Steuerrohr gesehen",
     "es": "Vista desde el pedalier hacia la dirección",
     "fr": "Vue du pédalier vers la direction",
-    "pt": "Vista do movimento central para a direção"
+    "pt": "Vista do movimento pedaleiro para a direção"
   },
   "pair.edge": {
     "it": "Dal bordo",
@@ -1117,7 +1117,7 @@
     "de": "Offener Zug bis zur Tretlagerführung",
     "es": "Cable desnudo hasta la guía del pedalier",
     "fr": "Câble nu jusqu’au guide du pédalier",
-    "pt": "Cabo exposto até à guia do movimento central"
+    "pt": "Cabo exposto até à guia do movimento pedaleiro"
   },
   "pair.stops": {
     "it": "Guaina con fermaguaina",
@@ -1141,7 +1141,7 @@
     "de": "Durchgehende Hülle zum Tretlager",
     "es": "Funda continua hasta el pedalier",
     "fr": "Gaine continue jusqu’au pédalier",
-    "pt": "Bicha contínua até ao movimento central"
+    "pt": "Bicha contínua até ao movimento pedaleiro"
   },
   "pair.auto": {
     "it": "Collegato · 45 mm sotto",
@@ -1172,7 +1172,7 @@
     "en": "Bar-mounted shifters",
     "de": "Lenkerschalthebel",
     "es": "Mandos en el manillar",
-    "fr": "Manettes au guidon",
+    "fr": "Manettes au cintre",
     "pt": "Comandos no guiador"
   },
   "pair.tip": {
@@ -1180,7 +1180,7 @@
     "en": "For bar shifting, select cable-stop adapters on bosses.",
     "de": "Bei Lenkerschaltung Zuganschläge auf Sockeln wählen.",
     "es": "Con mandos en el manillar, elige topes sobre los pivotes.",
-    "fr": "Pour les manettes au guidon, choisir les butées sur les tasseaux.",
+    "fr": "Pour les manettes au cintre, choisir les butées sur les tasseaux.",
     "pt": "Para comandos no guiador, escolha batentes nos pinos."
   },
   "pair.check": {
@@ -1253,7 +1253,7 @@
     "de": "Unvollständig. Gabel fehlt.",
     "es": "Falta la horquilla.",
     "fr": "Vérification incomplète. Fourche absente.",
-    "pt": "Falta o garfo."
+    "pt": "Falta a forqueta."
   },
   "pair.uncertain": {
     "it": "Luce incerta tra i campioni. Verifica sul telaio.",

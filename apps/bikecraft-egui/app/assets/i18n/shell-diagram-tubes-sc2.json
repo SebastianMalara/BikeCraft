@@ -25,16 +25,16 @@
   "en": "Lower head-tube outside diameter (used for the study when the override checkbox is enabled).",
   "de": "Unterer Außendurchmesser des Steuerrohrs (gilt für die Studie bei aktivierter Überschreibung).",
   "es": "Diámetro exterior inferior del tubo de dirección (se usa al activar la anulación de estudio).",
-  "fr": "Diamètre extérieur inférieur du tube de direction (utilisé si la surcharge d’étude est activée).",
-  "pt": "Diâmetro exterior inferior do tubo de direção (usado no estudo quando a substituição está ativa)."
+  "fr": "Diamètre extérieur inférieur de la douille de direction (utilisé si la surcharge d’étude est activée).",
+  "pt": "Diâmetro exterior inferior do tubo da direção (usado no estudo quando a substituição está ativa)."
  },
  "diagram.miter_joint.head_upper": {
   "it": "Diametro esterno superiore del tubo sterzo (usato nello studio se l’opzione di sovrascrittura è attiva).",
   "en": "Upper head-tube outside diameter (used for the study when the override checkbox is enabled).",
   "de": "Oberer Außendurchmesser des Steuerrohrs (gilt für die Studie bei aktivierter Überschreibung).",
   "es": "Diámetro exterior superior del tubo de dirección (se usa al activar la anulación de estudio).",
-  "fr": "Diamètre extérieur supérieur du tube de direction (utilisé si la surcharge d’étude est activée).",
-  "pt": "Diâmetro exterior superior do tubo de direção (usado no estudo quando a substituição está ativa)."
+  "fr": "Diamètre extérieur supérieur de la douille de direction (utilisé si la surcharge d’étude est activée).",
+  "pt": "Diâmetro exterior superior do tubo da direção (usado no estudo quando a substituição está ativa)."
  },
  "diagram.miter_joint.head_inactive": {
   "it": "Attiva la sovrascrittura diametri sterzo per modificare questo valore.",

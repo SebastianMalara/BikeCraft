@@ -52,12 +52,12 @@
     "pt": "Transm. −Y"
   },
   "diagram.beam.beam_head": {
-    "it": "Canotto sterzo modellato come corpo CAD dello studio trave.",
+    "it": "Tubo sterzo modellato come corpo CAD dello studio trave.",
     "en": "Head tube modeled as a CAD body in the beam study.",
     "de": "Steuerrohr als CAD-Körper der Trägerstudie modelliert.",
     "es": "Tubo de dirección modelado como cuerpo CAD del estudio de viga.",
     "fr": "Douille de direction modélisée comme corps CAO de l’étude poutre.",
-    "pt": "Tubo de direção modelado como corpo CAD do estudo de viga."
+    "pt": "Tubo da direção modelado como corpo CAD do estudo de viga."
   },
   "diagram.beam.beam_bb": {
     "it": "Scatola movimento modellata e origine B (0, 0, 0): +X in avanti, +Z in alto, +Y verso la sinistra del ciclista (vista da dietro).",
@@ -87,7 +87,7 @@
     "it": "Posizione della sella fissata in modo indipendente (punto di appoggio solo geometrico: non è un piantone né un solido CAD).",
     "en": "Independent saddle position reference (geometric position only: no seat tube or CAD solid is modeled).",
     "de": "Unabhängige Sattelposition (nur geometrische Referenz: kein Sitzrohr und kein CAD-Körper modelliert).",
-    "es": "Posición independiente del sillín (solo punto geométrico: no modela tubo de sillín ni sólido CAD).",
+    "es": "Posición independiente del sillín (solo punto geométrico: no modela tubo del sillín ni sólido CAD).",
     "fr": "Position indépendante de la selle (repère géométrique uniquement : ni tube de selle ni solide CAO).",
     "pt": "Posição independente do selim (apenas referência geométrica: não modela tubo de selim nem sólido CAD)."
   },

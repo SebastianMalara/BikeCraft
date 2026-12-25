@@ -8,6 +8,7 @@ use bikecraft_egui::forms::trasmissione::configurator::mount_label;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_egui::tree::short_value;
+use bikecraft_egui::workspace::part_label;
 
 /// An id shown as it is, or with its underscores turned into spaces.
 fn is_raw(label: &str, id: &str) -> bool {
@@ -193,4 +194,228 @@ fn a_project_file_the_app_cannot_read_is_refused_in_words() {
         let said = app.host_error(&error);
         assert!(said.contains("wheelbaze") && !said.contains("expected one of"), "{}: {said}", lang.code());
     }
+}
+
+// ---- Terms and form of address (L5) ----
+
+/// Files L6 rewrites; L6 removes this list.
+const HELD_FOR_L6: [&str; 5] =
+    ["shell-telaio.json", "shell-studi.json", "shell-diagrams-tubes.json", "shell-diagram-import.json", "shell-diagram-stays-sc2.json"];
+
+/// Lowercase whole words; accented letters stay inside their word.
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+}
+
+fn holds(text: &[String], phrase: &str) -> bool {
+    let phrase = words(phrase);
+    text.windows(phrase.len()).any(|w| w == phrase.as_slice())
+}
+
+/// Where a command starts: the text, a sentence, after ": " or after "ou".
+fn clauses(text: &str) -> Vec<Vec<String>> {
+    let mut out: Vec<Vec<String>> = text.split(['.', '!', '?', ':', ';', '\n']).map(words).collect();
+    let after_or: Vec<Vec<String>> =
+        out.iter().flat_map(|c| c.iter().enumerate().filter(|(_, w)| *w == "ou").map(|(i, _)| c[i + 1..].to_vec())).collect();
+    out.extend(after_or);
+    out
+}
+
+/// The phrase that must not be there, if one is.
+fn wrong(lang: &str, text: &str) -> Option<&'static str> {
+    let all = words(text);
+    let banned: &[&str] = match lang {
+        "es" => &[
+            "de la pipa",
+            "en la pipa",
+            "tubo de sillín",
+            "tubo de dirección de la horquilla",
+            "asiento de la taza",
+            "asiento de la corona",
+            "horquilla de vainas",
+            "yugo de la horquilla",
+        ],
+        "pt" => &[
+            "tubo de direção",
+            "tubo da forqueta",
+            "tubo do forqueta",
+            "assento da pista",
+            "assento inferior da pista",
+            "do forqueta",
+            "movimento central",
+            "junção dos tirantes",
+        ],
+        "fr" => &[
+            "tube de direction",
+            "portée de cône",
+            "portée de cuvette",
+            "portée de la bague de fourche",
+            "boîte de pédalier",
+            "tu",
+            "ta",
+            "tes",
+        ],
+        "it" => &["canotto sterzo", "foderi verticali", "foderi orizzontali", "foderi proxy"],
+        "de" => &["sitz des gabelkonus"],
+        _ => &[],
+    };
+    if let Some(phrase) = banned.iter().find(|p| holds(&all, p)) {
+        return Some(phrase);
+    }
+    let article = |w: Option<&String>| w.is_some_and(|w| ["o", "a", "os", "as", "um", "uma"].contains(&w.as_str()));
+    match lang {
+        "pt" => {
+            // Informal imperatives, always before an object.
+            for verb in ["podes", "verifica", "escolhe", "introduz", "adiciona"] {
+                let informal = verb == "podes" && all.iter().any(|w| w == verb);
+                if informal || clauses(text).iter().any(|c| c.first().is_some_and(|w| w == verb) && article(c.get(1))) {
+                    return Some("informal address");
+                }
+            }
+            let start = ["copia", "confere", "mede", "insere", "corrige", "confirma", "ativa", "tira", "aumenta"];
+            clauses(text)
+                .iter()
+                .any(|c| c.first().is_some_and(|w| start.contains(&w.as_str())) && article(c.get(1)))
+                .then_some("informal address")
+        }
+        "fr" => clauses(text)
+            .iter()
+            .any(|c| c.first().is_some_and(|w| ["choisis", "saisis", "ajoute", "sélectionne", "vérifie", "prends"].contains(&w.as_str())))
+            .then_some("informal address"),
+        "de" => {
+            // "Prüfen Sie": a verb in -en or -ern, then the capitalised address.
+            let cased: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+            let verb = cased.windows(2).any(|w| w[1] == "Sie" && (w[0].ends_with("en") || w[0].ends_with("ern")));
+            // "Ihre" capitalised inside a sentence is the address.
+            let owned = text.split(['.', '!', '?', ':', '\n']).any(|c| {
+                let words = c.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).skip(1);
+                words.into_iter().any(|w| ["Ihnen", "Ihr", "Ihre", "Ihrem", "Ihren", "Ihrer", "Ihres"].contains(&w))
+            });
+            (verb || owned).then_some("formal address")
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn the_phrase_rules_catch_what_they_must_and_no_more() {
+    for (lang, catch, pass) in [
+        ("es", "extremo superior de la pipa", "centro de la pipeta"),
+        ("es", "Sin tubo de sillín", "Sin tubo del sillín"),
+        ("es", "el tubo de dirección de la horquilla", "el tubo de dirección del cuadro"),
+        ("es", "Eje a asiento de la taza", "Eje a asiento de la pista"),
+        ("es", "la horquilla de vainas", "las vainas de la horquilla"),
+        ("pt", "paralelo ao tubo de direção", "paralelo ao tubo da direção"),
+        ("pt", "abraçadeira do tubo da forqueta", "abraçadeira da espiga da forqueta"),
+        ("pt", "do assento da pista à face", "do assento do talão à face"),
+        ("pt", "Braço do forqueta", "Braço da forqueta"),
+        ("pt", "entre o tubo e o movimento central", "entre o tubo e o movimento pedaleiro"),
+        ("pt", "Junção dos tirantes ao tubo", "Comprimento do tirante"),
+        ("pt", "Verifica os dados.", "O relatório verifica apenas ligações"),
+        ("pt", "Verifica os dados.", "Verifique os dados."),
+        ("pt", "Mede o tubo.", "Meça o tubo."),
+        ("pt", "Atenção: confirma a cota.", "O relatório confirma os dados"),
+        ("fr", "Sommet du tube de direction", "Sommet de la douille de direction"),
+        ("fr", "mesure de la portée de cône", "portée du cône de fourche"),
+        ("fr", "jusqu’à la boîte de pédalier", "jusqu’au boîtier de pédalier"),
+        ("fr", "Choisis la source.", "Choisissez la source."),
+        ("fr", "Attention : vérifie la cote.", "Le rapport vérifie les liaisons"),
+        ("fr", "Glissez ou saisis une valeur.", "Glissez ou saisissez une valeur."),
+        ("it", "Canotto sterzo modellato", "Cannotto forcella"),
+        ("it", "Foderi verticali", "Foderi alti"),
+        ("es", "Tubo de sillín", "Tubo del sillín"),
+        ("pt", "Zona desconhecida: tira-o de um desenho.", "Retire-o de um desenho."),
+        ("pt", "A plataforma é curta: aumenta-a.", "A plataforma é curta: aumente-a."),
+        ("fr", "Longueur inconnue : prends-la d'un plan.", "Longueur inconnue : prenez-la d'un plan."),
+        ("de", "Lade Ihre Datei.", "Zwei Streben; ihre Enden sind gleich."),
+        ("de", "Sitz des Gabelkonus", "Außendurchmesser des Gabelkonus"),
+        ("de", "Prüfen Sie die Werte.", "Prüfe die Werte."),
+        ("de", "Ändern Sie den Wert.", "Eine Eigenschaft des Rohrs: Sie ergibt eine Masse."),
+    ] {
+        assert!(wrong(lang, catch).is_some(), "{lang} must catch: {catch}");
+        assert_eq!(wrong(lang, pass), None, "{lang} must pass: {pass}");
+    }
+}
+
+/// `some_id` outside a `{placeholder}`.
+fn shows_an_id(text: &str) -> bool {
+    // A drawing names its own parts.
+    if text.starts_with("<svg") {
+        return false;
+    }
+    let mut depth = 0;
+    let outside: String = text
+        .chars()
+        .filter(|&c| {
+            depth += i32::from(c == '{') - i32::from(c == '}');
+            depth == 0
+        })
+        .collect();
+    outside.as_bytes().windows(3).any(|w| w[0].is_ascii_lowercase() && w[1] == b'_' && w[2].is_ascii_lowercase())
+}
+
+#[test]
+fn every_drawn_part_of_every_starter_has_a_name() {
+    let engine = Engine::new().unwrap();
+    let presets = bikecraft_core::projects::presets(engine.resources()).unwrap();
+    let mut raw = std::collections::BTreeSet::new();
+    let mut seen = 0;
+    for preset in presets.as_array().unwrap() {
+        let document = engine.new_project(preset["id"].as_str().unwrap(), "en").unwrap();
+        let mut app = gravel(Lang::En);
+        assert!(app.load(document, None, "example", true));
+        for part in &app.doc().drawing.parts {
+            seen += 1;
+            for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+                let label = part_label(lang, &part.id);
+                if is_raw(&label, &part.id) || label.contains('_') {
+                    raw.insert(format!("{} {}: {label}", lang.code(), part.id));
+                }
+            }
+        }
+    }
+    assert!(seen > 0 && raw.is_empty(), "{raw:#?}");
+}
+
+/// Every text of the locale files outside L6's, as (file, key, language, text).
+fn texts() -> Vec<(String, String, String, String)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !file.ends_with(".json") || HELD_FOR_L6.contains(&file.as_str()) {
+            continue;
+        }
+        let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for (key, value) in table.as_object().unwrap() {
+            if let Some(lang) = file.strip_prefix("studio.") {
+                if let Some(text) = value.as_str() {
+                    out.push((file.clone(), key.clone(), lang.trim_end_matches(".json").into(), text.into()));
+                }
+            } else {
+                for (lang, text) in value.as_object().into_iter().flatten() {
+                    if let Some(text) = text.as_str() {
+                        out.push((file.clone(), key.clone(), lang.clone(), text.into()));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn the_tables_use_one_name_per_part_and_one_form_of_address() {
+    let found: Vec<String> = texts()
+        .into_iter()
+        .filter(|(_, _, lang, _)| lang != "*")
+        .filter_map(|(file, key, lang, text)| {
+            // tubeBom.note quotes the codes the CSV itself writes.
+            let id = key != "tubeBom.note" && shows_an_id(&text);
+            let why = wrong(&lang, &text).or_else(|| id.then_some("an id"));
+            why.map(|why| format!("{file} {key} [{lang}] {why}: {text}"))
+        })
+        .collect();
+    assert!(found.is_empty(), "{}:\n{}", found.len(), found.join("\n"));
 }

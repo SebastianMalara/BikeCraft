@@ -37,7 +37,7 @@
     "de": "Abstand zwischen den Zahnradflächen beidseits der Mittelebene.",
     "fr": "Mesurez entre les deux faces de part et d’autre du plan médian.",
     "es": "Mide entre ambas caras a los lados del plano medio.",
-    "pt": "Mede entre as duas faces em torno do plano médio."
+    "pt": "Meça entre as duas faces em torno do plano médio."
   },
   "diagram.chainrings.outer_diameter_mm": {
     "en": "If known, enter the maximum diameter over the teeth or clearance envelope.",
@@ -45,7 +45,7 @@
     "de": "Falls bekannt, maximalen Durchmesser über Zähne oder Hüllkontur angeben.",
     "fr": "Si connu, indiquez le diamètre maximal sur les dents ou l’enveloppe.",
     "es": "Si se conoce, indica el diámetro máximo sobre los dientes o la envolvente.",
-    "pt": "Se conhecido, indica o diâmetro máximo sobre os dentes ou o contorno."
+    "pt": "Se conhecido, indique o diâmetro máximo sobre os dentes ou o contorno."
   },
   "diagram.chainrings.bolts/count": {
     "en": "Count the evenly spaced heads. With head modelling off, these are study values.",
@@ -69,7 +69,7 @@
     "de": "Miss den Durchmesser eines Schraubenkopfs. Ohne Modellierung sind es Studienwerte.",
     "fr": "Mesurez le diamètre d’une seule tête. Sans modélisation, ce sont des valeurs d’étude.",
     "es": "Mide el diámetro de una cabeza. Sin modelado son valores de estudio.",
-    "pt": "Mede o diâmetro de uma cabeça. Sem modelação são valores de estudo."
+    "pt": "Meça o diâmetro de uma cabeça. Sem modelação são valores de estudo."
   },
   "diagram.chainrings.bolts/inward_projection_mm": {
     "en": "Measure from the inboard ring face toward the frame. With head modelling off, these are study values.",
@@ -77,7 +77,7 @@
     "de": "Von der inneren Blattfläche zum Rahmen messen. Ohne Modellierung sind es Studienwerte.",
     "fr": "Mesurez de la face intérieure du plateau vers le cadre. Sans modélisation, ce sont des valeurs d’étude.",
     "es": "Mide desde la cara interior del plato hacia el cuadro. Sin modelado son valores de estudio.",
-    "pt": "Mede da face interior do prato para o quadro. Sem modelação são valores de estudo."
+    "pt": "Meça da face interior do prato para o quadro. Sem modelação são valores de estudo."
   },
   "diagram.chainrings.bolts/phase_offset_deg": {
     "en": "From the right crank to bolt 0, positive in the direction that raises a forward crank. With head modelling off, these are study values.",
@@ -231,7 +231,7 @@
     "de": "Zwischen gleichen Punkten benachbarter Zähne messen.",
     "fr": "Mesurez entre des points homologues de deux dents voisines.",
     "es": "Mide entre puntos equivalentes de dientes consecutivos.",
-    "pt": "Mede entre pontos correspondentes de dentes consecutivos."
+    "pt": "Meça entre pontos correspondentes de dentes consecutivos."
   },
   "diagram.chain.belt_teeth": {
     "en": "Each available tooth count times the pitch gives the full loop length.",
@@ -307,7 +307,7 @@
     "de": "Änderungen vor dem Wechsel des Umwerfers oder Schaltwerks anwenden oder abbrechen.",
     "fr": "Appliquez ou annulez les modifications avant de changer de dérailleur.",
     "es": "Aplica o cancela los cambios antes de cambiar de desviador.",
-    "pt": "Aplica ou cancela as alterações antes de mudar de desviador."
+    "pt": "Aplique ou cancele as alterações antes de mudar de desviador."
   },
   "diagram.derailleurs.state_absent_row": {
     "en": "Absent: Apply removes study geometry; choose a mount or study mode to apply. Catalogue settings stay independent.",
@@ -315,7 +315,7 @@
     "de": "Nicht vorhanden: Anwenden entfernt die Studiengeometrie; Halterung oder Studie wählen. Katalogdaten bleiben unabhängig.",
     "fr": "Absent : Appliquer retire la géométrie d’étude ; choisissez une fixation ou le mode étude. Le catalogue reste indépendant.",
     "es": "Ausente: Aplicar elimina la geometría de estudio; elige un anclaje o estudio para aplicar. El catálogo sigue aparte.",
-    "pt": "Ausente: Aplicar remove a geometria de estudo; escolhe uma fixação ou estudo para aplicar. O catálogo mantém-se independente."
+    "pt": "Ausente: Aplicar remove a geometria de estudo; escolha uma fixação ou estudo para aplicar. O catálogo mantém-se independente."
   },
   "diagram.derailleurs.state_absent_idle": {
     "en": "Illustrative study diagram: set to Absent (Apply removes study geometry; catalogue controls stay active).",
@@ -363,7 +363,7 @@
     "de": "Beispielhaft bei einfachem Kettenblatt: zweites Kettenblatt hinzufügen, damit der Käfig berechnet wird (Werte bleiben).",
     "fr": "Illustratif en monoplateau : ajoutez un second plateau pour résoudre la chape (valeurs enregistrées conservées).",
     "es": "Ilustrativo con monoplato: añade un segundo plato para resolver la jaula (se conservan los valores).",
-    "pt": "Ilustrativo com prato único: adiciona um segundo prato para resolver a caixa (valores preservados)."
+    "pt": "Ilustrativo com prato único: adicione um segundo prato para resolver a caixa (valores preservados)."
   },
   "diagram.derailleurs.state_single_ring_idle": {
     "en": "Mount study active; single chainring prevents the front cage from resolving (cage guides are illustrative).",
@@ -466,7 +466,7 @@
     "it": "Diametro fascetta da catalogo: diametro esterno del piantone tondo richiesto dal modello scelto, distinto dalla misura del collarino di studio.",
     "de": "Katalog-Schellendurchmesser: passender Außendurchmesser eines runden Sitzrohrs für das gewählte Modell, getrennt vom Studien-Schellenmaß.",
     "fr": "Diamètre de collier catalogue : diamètre extérieur du tube de selle rond requis par le modèle choisi, distinct de la mesure du collier d’étude.",
-    "es": "Diámetro de abrazadera de catálogo: diámetro exterior de tubo de sillín redondo del modelo elegido, distinto de la medida de la abrazadera de estudio.",
+    "es": "Diámetro de abrazadera de catálogo: diámetro exterior de tubo del sillín redondo del modelo elegido, distinto de la medida de la abrazadera de estudio.",
     "pt": "Diâmetro da abraçadeira de catálogo: diâmetro exterior do tubo do selim redondo do modelo escolhido, distinto da medição da abraçadeira de estudo."
   },
   "diagram.derailleur_front.svg": {

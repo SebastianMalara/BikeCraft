@@ -83,7 +83,7 @@
     "it": "Lunghezza piantone",
     "en": "Seat tube length",
     "de": "Sitzrohrlänge",
-    "es": "Longitud del tubo de sillín",
+    "es": "Longitud del tubo del sillín",
     "fr": "Longueur du tube de selle",
     "pt": "Comprimento do tubo do selim"
   },
@@ -177,9 +177,9 @@
     "it": "− Differenza di lunghezza lungo l’asse del piantone, dal movimento centrale alla sua sommità.",
     "en": "− Length difference along the seat-tube axis, from the bottom bracket to its top.",
     "de": "− Längenunterschied entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
-    "es": "− Diferencia de longitud por el eje del tubo de sillín desde el pedalier hasta su extremo superior.",
+    "es": "− Diferencia de longitud por el eje del tubo del sillín desde el pedalier hasta su extremo superior.",
     "fr": "− Écart de longueur le long de l’axe du tube de selle, du pédalier à son sommet.",
-    "pt": "− Diferença de comprimento pelo eixo do tubo do selim, do movimento central ao topo."
+    "pt": "− Diferença de comprimento pelo eixo do tubo do selim, do movimento pedaleiro ao topo."
   },
   "diagram.size_run.up_stack": {
     "it": "+ Differenza verticale fra le sommità dello sterzo.",
@@ -201,9 +201,9 @@
     "it": "+ Differenza di lunghezza lungo l’asse del piantone, dal movimento centrale alla sua sommità.",
     "en": "+ Length difference along the seat-tube axis, from the bottom bracket to its top.",
     "de": "+ Längenunterschied entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
-    "es": "+ Diferencia de longitud por el eje del tubo de sillín desde el pedalier hasta su extremo superior.",
+    "es": "+ Diferencia de longitud por el eje del tubo del sillín desde el pedalier hasta su extremo superior.",
     "fr": "+ Écart de longueur le long de l’axe du tube de selle, du pédalier à son sommet.",
-    "pt": "+ Diferença de comprimento pelo eixo do tubo do selim, do movimento central ao topo."
+    "pt": "+ Diferença de comprimento pelo eixo do tubo do selim, do movimento pedaleiro ao topo."
   },
   "diagram.size_run_angles.svg": {
     "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 220\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M108 152L155 72L315 60L342 113L214 170Z M214 170L155 72 M342 113L365 152\" stroke-width=\"2.5\"/><circle cx=\"214\" cy=\"170\" r=\"4\" fill=\"#657568\"/><path data-d=\"head_angle_limit\" d=\"M320.2 70.2A48 48 0 0 0 311.8 75.7\"/><path data-d=\"seat_angle_limit\" d=\"M184.1 120.3A58 58 0 0 1 196.9 114.6\"/><path data-d=\"head_angle_limit\" d=\"M342 113L296 56\" stroke-dasharray=\"4 3\"/><path data-d=\"seat_angle_limit\" d=\"M214 170L182 66\" stroke-dasharray=\"4 3\"/></svg>"
@@ -223,7 +223,7 @@
     "it": "Scarto massimo tra l’asse del piantone della base e l’asse limite tratteggiato.",
     "en": "Maximum change between the base seat-tube axis and the dashed limit axis.",
     "de": "Maximale Abweichung zwischen der Basis-Sitzrohrachse und der gestrichelten Grenzachse.",
-    "es": "Variación máxima entre el eje base del tubo de sillín y el eje límite discontinuo.",
+    "es": "Variación máxima entre el eje base del tubo del sillín y el eje límite discontinuo.",
     "fr": "Écart maximal entre l’axe du tube de selle de base et l’axe limite en pointillé.",
     "pt": "Variação máxima entre o eixo do tubo do selim da base e o eixo limite tracejado."
   },
@@ -323,7 +323,7 @@
     "de": "Vertikaler Abstand vom Tretlager bis zur Steuerrohroberkante.",
     "es": "Del pedalier al extremo superior de la dirección, en vertical.",
     "fr": "Du pédalier au sommet de la douille, à la verticale.",
-    "pt": "Do movimento central ao topo da direção, na vertical."
+    "pt": "Do movimento pedaleiro ao topo da direção, na vertical."
   },
   "diagram.size_run_overrides.reach": {
     "it": "Dal movimento alla sommità dello sterzo, in orizzontale.",
@@ -331,15 +331,15 @@
     "de": "Horizontaler Abstand vom Tretlager bis zur Steuerrohroberkante.",
     "es": "Del pedalier al extremo superior de la dirección, en horizontal.",
     "fr": "Du pédalier au sommet de la douille, à l’horizontale.",
-    "pt": "Do movimento central ao topo da direção, na horizontal."
+    "pt": "Do movimento pedaleiro ao topo da direção, na horizontal."
   },
   "diagram.size_run_overrides.seat_length": {
     "it": "Dal movimento alla sommità del piantone, lungo il suo asse.",
     "en": "Along the seat-tube axis from the bottom bracket to its top.",
     "de": "Entlang der Sitzrohrachse vom Tretlager bis zum Rohrende.",
-    "es": "Del pedalier al extremo del tubo de sillín por su eje.",
+    "es": "Del pedalier al extremo del tubo del sillín por su eje.",
     "fr": "Du pédalier au sommet du tube de selle, le long de son axe.",
-    "pt": "Do movimento central ao topo do tubo do selim, ao longo do eixo."
+    "pt": "Do movimento pedaleiro ao topo do tubo do selim, ao longo do eixo."
   },
   "diagram.size_run_overrides.head_angle": {
     "it": "Scarto massimo dell’angolo tra asse dello sterzo e orizzontale rispetto alla base.",
@@ -353,7 +353,7 @@
     "it": "Scarto massimo dell’angolo tra asse del piantone e orizzontale rispetto alla base.",
     "en": "Maximum change from the base seat angle, measured from horizontal to the seat-tube axis.",
     "de": "Maximale Änderung des Sitzwinkels zur Basis, zwischen Horizontale und Sitzrohrachse.",
-    "es": "Variación máxima del ángulo del tubo de sillín respecto a la base, entre la horizontal y su eje.",
+    "es": "Variación máxima del ángulo del tubo del sillín respecto a la base, entre la horizontal y su eje.",
     "fr": "Écart maximal de l’angle du tube de selle par rapport à la base, entre l’horizontale et son axe.",
     "pt": "Variação máxima do ângulo do tubo do selim em relação à base, entre a horizontal e o seu eixo."
   },

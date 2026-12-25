@@ -603,9 +603,9 @@
     "it": "La cinematica è già collegata. Usa «Stacca dal progetto» per scollegarla.",
     "en": "The kinematics is already attached. Use «Detach from project» to detach it.",
     "de": "Die Kinematik ist bereits verbunden. Verwende «Vom Projekt lösen» zum Lösen.",
-    "es": "La cinemática ya está conectada. Usa «Desconectar del proyecto» para desconectarla.",
-    "fr": "La cinématique est déjà liée. Utilisez « Détacher du projet » pour la détacher.",
-    "pt": "A cinemática já está ligada. Usa « Desta do projeto » para a destacar."
+    "es": "La cinemática ya está conectada. Usa «Quitar del proyecto» para desconectarla.",
+    "fr": "La cinématique est déjà liée. Utilisez « Retirer du projet » pour la détacher.",
+    "pt": "A cinemática já está ligada. Use «Retirar do projeto» para a destacar."
   },
   "kinematics.detach_hint": {
     "it": "Rimuove lo studio salvato dal progetto (un passo annullabile). La bozza resta aperta.",

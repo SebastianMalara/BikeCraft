@@ -99,7 +99,7 @@
     "it": "cannotto della forcella",
     "en": "fork steerer",
     "de": "Gabelschaft",
-    "es": "tubo de dirección de la horquilla",
+    "es": "tubo de la horquilla",
     "fr": "pivot de fourche",
     "pt": "espiga da forqueta"
   },
@@ -163,7 +163,7 @@
     "it": "serie sterzo superiore",
     "en": "upper headset",
     "de": "oberer Steuersatz",
-    "es": "dirección superior",
+    "es": "juego de dirección superior",
     "fr": "jeu de direction supérieur",
     "pt": "caixa de direção superior"
   },
@@ -171,7 +171,7 @@
     "it": "serie sterzo inferiore",
     "en": "lower headset",
     "de": "unterer Steuersatz",
-    "es": "dirección inferior",
+    "es": "juego de dirección inferior",
     "fr": "jeu de direction inférieur",
     "pt": "caixa de direção inferior"
   },
@@ -180,8 +180,8 @@
     "en": "fork crown race seat",
     "de": "Konussitz der Gabel",
     "es": "asiento de pista de la horquilla",
-    "fr": "portée de la bague de fourche",
-    "pt": "assento da pista na forqueta"
+    "fr": "portée du cône de fourche",
+    "pt": "sede da pista na forqueta"
   },
   "diagram.refusal.part.rotor": {
     "it": "attacco del disco",

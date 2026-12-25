@@ -107,9 +107,9 @@
     "de": "Oberes Steuerrohrende",
     "en": "Top of head tube",
     "es": "Parte superior de la dirección",
-    "fr": "Sommet du tube de direction",
+    "fr": "Sommet de la douille de direction",
     "it": "Sommità dello sterzo",
-    "pt": "Topo do tubo de direção"
+    "pt": "Topo do tubo da direção"
   },
   "componenti.invalidIdentity": {
     "it": "Compila {field} con un massimo di 200 caratteri.",
@@ -452,8 +452,8 @@
     "it": "Applica imposta il diametro della sede del tallone per questa ruota. Scegli Personalizzata per inserire un altro diametro.",
     "de": "Übernehmen setzt den Reifenwulstsitzdurchmesser für dieses Laufrad. Unter Benutzerdefiniert kannst du einen anderen Durchmesser eingeben.",
     "es": "Aplicar fija el diámetro del asiento del talón de esta rueda. Elige Personalizado para introducir otro diámetro.",
-    "fr": "Appliquer règle le diamètre du siège de tringle de cette roue. Choisis Personnalisée pour saisir un autre diamètre.",
-    "pt": "Aplicar define o diâmetro do assento do talão desta roda. Escolhe Personalizado para introduzir outro diâmetro."
+    "fr": "Appliquer règle le diamètre du siège de tringle de cette roue. Choisissez Personnalisée pour saisir un autre diamètre.",
+    "pt": "Aplicar define o diâmetro do assento do talão desta roda. Escolha Personalizado para introduzir outro diâmetro."
   },
   "wheelGuide.bsd": {
     "en": "Bead seat diameter (BSD) is the diameter where the tyre sits on the rim, such as 622 in 42-622.",
@@ -528,7 +528,7 @@
     "pt": "A carregar as minhas peças…"
   },
   "parts.failed": {
-    "de": "Meine Teile konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "de": "Meine Teile konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
     "en": "My parts could not be loaded. Check the connection and try again.",
     "es": "No se pudieron cargar Mis piezas. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger Mes pièces. Vérifiez la connexion et réessayez.",
@@ -544,7 +544,7 @@
     "pt": "Tentar novamente"
   },
   "parts.waitLock": {
-    "de": "Ein anderes Fenster oder ein anderer Tab ändert gerade Meine Teile. Ihre Änderung wird ausgeführt, sobald dies abgeschlossen ist; bis dahin lässt sich hier nichts bearbeiten.",
+    "de": "Ein anderes Fenster oder ein anderer Tab ändert gerade Meine Teile. Deine Änderung wird ausgeführt, sobald dies abgeschlossen ist; bis dahin lässt sich hier nichts bearbeiten.",
     "en": "Another window or tab is changing My parts. Your change runs as soon as it is done; until then nothing here can be edited.",
     "es": "Otra ventana o pestaña está modificando Mis piezas. Tu cambio se aplicará en cuanto termine; hasta entonces aquí no se puede editar nada.",
     "fr": "Une autre fenêtre ou un autre onglet modifie Mes pièces. Votre modification s'appliquera dès que ce sera terminé ; d'ici là, rien ne peut être modifié ici.",
@@ -595,7 +595,7 @@
     "de": "Gespeicherte Formen sind gezeichnete Bauteilformen für Projekte. Gemessene Rohre und Gabeln findest du unter Teile → Meine Teile.",
     "en": "Saved shapes are drawn component shapes for projects. Tubes and forks you measured are in Parts → My parts.",
     "es": "Las formas guardadas son siluetas de componentes para los proyectos. Los tubos y horquillas que mediste están en Piezas → Mis piezas.",
-    "fr": "Les formes enregistrées sont des silhouettes de composants pour les projets. Les tubes et fourches que tu as mesurés sont dans Pièces → Mes pièces.",
+    "fr": "Les formes enregistrées sont des silhouettes de composants pour les projets. Les tubes et fourches que vous avez mesurés sont dans Pièces → Mes pièces.",
     "it": "Le forme salvate sono sagome di componenti per i progetti. I tubi e le forcelle che hai misurato sono in Parti → Le mie parti.",
     "pt": "As formas guardadas são silhuetas de componentes para os projetos. Os tubos e forquetas que mediste estão em Peças → As minhas peças."
   }

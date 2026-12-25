@@ -876,7 +876,7 @@
     "it": "Angolo sulla corda centro MC–sommità piantone rispetto all’orizzontale; Scarto = Misurato − Progetto.",
     "en": "Angle of the BB-to-seat-top chord to frame horizontal; Deviation = Measured − Design.",
     "de": "Winkel der Sehne Tretlager–Sitzrohroberkante zur Waagerechten; Abweichung = Gemessen − Konstruktion.",
-    "es": "Ángulo de la cuerda pedalier–extremo del tubo de sillín; Desviación = Medido − Diseño.",
+    "es": "Ángulo de la cuerda pedalier–extremo del tubo del sillín; Desviación = Medido − Diseño.",
     "fr": "Angle de la corde boîtier–sommet du tube de selle ; Écart = Mesuré − Conception.",
     "pt": "Ângulo da corda pedaleiro–topo do tubo do selim; Desvio = Medido − Projeto."
   },
@@ -884,7 +884,7 @@
     "it": "Distanza orizzontale X dal centro del MC alla sommità del tubo sterzo; Scarto = Misurato − Progetto.",
     "en": "Horizontal X distance from BB centre to head-tube top; Deviation = Measured − Design.",
     "de": "Waagerechter X-Abstand vom Tretlager zur Steuerrohroberkante; Abweichung = Gemessen − Konstruktion.",
-    "es": "Distancia horizontal X del pedalier al extremo superior de la pipa; Desviación = Medido − Diseño.",
+    "es": "Distancia horizontal X del pedalier al extremo superior del tubo de dirección; Desviación = Medido − Diseño.",
     "fr": "Distance horizontale X du boîtier au sommet de la douille ; Écart = Mesuré − Conception.",
     "pt": "Distância horizontal X do pedaleiro ao topo da testa; Desvio = Medido − Projeto."
   },
@@ -892,7 +892,7 @@
     "it": "Distanza verticale Z dal centro del MC alla sommità del tubo sterzo; Scarto = Misurato − Progetto.",
     "en": "Vertical Z distance from BB centre to head-tube top; Deviation = Measured − Design.",
     "de": "Vertikaler Z-Abstand vom Tretlager zur Steuerrohroberkante; Abweichung = Gemessen − Konstruktion.",
-    "es": "Distancia vertical Z del pedalier al extremo superior de la pipa; Desviación = Medido − Diseño.",
+    "es": "Distancia vertical Z del pedalier al extremo superior del tubo de dirección; Desviación = Medido − Diseño.",
     "fr": "Distance verticale Z du boîtier au sommet de la douille ; Écart = Mesuré − Conception.",
     "pt": "Distância vertical Z do pedaleiro ao topo da testa; Desvio = Medido − Projeto."
   },

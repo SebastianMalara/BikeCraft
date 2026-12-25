@@ -5,8 +5,8 @@
 //!   including the command, tab and group labels of the command table (`cmd.*`, `tab.*`,
 //!   `group.*`), plus one `shell-<group>.json` per U3 package ([`SHELL_FILES`]), same shape,
 //!   so packages add keys without touching each other's files (a key lives in one file only);
-//! - `assets/i18n/studio.<lang>.json`: Studio's message tables (`messages*.js`), ported by
-//!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`.
+//! - `assets/i18n/studio.<lang>.json`: tables first ported from Studio (`messages*.js`), with
+//!   Studio's keys and `{placeholders}`, now edited by hand.
 //!
 //! The native app embeds every table in all six languages. The web build keeps the
 //! startup module small: it embeds only the Italian tables. `build.rs` writes one file per other language with its merged

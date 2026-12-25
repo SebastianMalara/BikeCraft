@@ -21,7 +21,7 @@
     "de": "Anwenden setzt unteren Stack A und oberen Stack B; Spacer C bleiben unabhängig. Geprüft werden nur bekannte Gabelschnittstellen; auch die Steuerrohrbohrungen prüfen.",
     "es": "Aplicar define la pila inferior A y la superior B; los espaciadores C son independientes. Solo se comprueban las interfaces conocidas de la horquilla; verifica también los asientos del cuadro.",
     "fr": "Appliquer définit le stack inférieur A et supérieur B ; les entretoises C restent indépendantes. Seules les interfaces connues de la fourche sont vérifiées ; contrôlez aussi les alésages du cadre.",
-    "pt": "Aplicar define o stack inferior A e o superior B; os espaçadores C ficam independentes. Só as interfaces conhecidas do garfo são verificadas; confira também os assentos do quadro."
+    "pt": "Aplicar define o stack inferior A e o superior B; os espaçadores C ficam independentes. Só as interfaces conhecidas da forqueta são verificadas; confira também os assentos do quadro."
   },
   "diagram.cockpit.shisValues": {
     "it": "Preset selezionato",
@@ -37,7 +37,7 @@
     "de": "Gabel öffnen",
     "es": "Abrir horquilla",
     "fr": "Ouvrir la fourche",
-    "pt": "Abrir garfo"
+    "pt": "Abrir forqueta"
   },
   "diagram.cockpit.upsweep": {
     "it": "Upsweep",
@@ -153,7 +153,7 @@
     "it": "Serie sterzo superiore (SHIS)",
     "en": "Upper headset (SHIS)",
     "de": "Oberes Steuersatzlager (SHIS)",
-    "es": "Dirección superior (SHIS)",
+    "es": "Juego de dirección superior (SHIS)",
     "fr": "Jeu de direction supérieur (SHIS)",
     "pt": "Caixa de direção superior (SHIS)"
   },
@@ -161,7 +161,7 @@
     "it": "Serie sterzo inferiore (SHIS)",
     "en": "Lower headset (SHIS)",
     "de": "Unteres Steuersatzlager (SHIS)",
-    "es": "Dirección inferior (SHIS)",
+    "es": "Juego de dirección inferior (SHIS)",
     "fr": "Jeu de direction inférieur (SHIS)",
     "pt": "Caixa de direção inferior (SHIS)"
   },
@@ -178,8 +178,8 @@
     "en": "Standard not declared: pick a code for each end, even just one.",
     "de": "Standard nicht deklariert: wähle einen Code pro Ende, auch nur für eines.",
     "es": "Estándar no declarado: elige un código para cada extremo, aunque sea solo uno.",
-    "fr": "Norme non déclarée : choisis un code pour chaque extrémité, même une seule.",
-    "pt": "Norma não declarada: escolhe um código para cada extremidade, mesmo só uma."
+    "fr": "Norme non déclarée : choisissez un code pour chaque extrémité, même une seule.",
+    "pt": "Norma não declarada: escolha um código para cada extremidade, mesmo só uma."
   },
   "diagram.cockpit.measureOnFork": {
     "it": "Stack superiore B e distanziali C si misurano sulla forcella montata.",
@@ -194,30 +194,30 @@
     "en": "A and B come from the catalogue product. C stays your value.",
     "de": "A und B stammen vom Katalogprodukt. C bleibt dein Wert.",
     "es": "A y B vienen del producto de catálogo. C sigue siendo tu valor.",
-    "fr": "A et B viennent du produit du catalogue. C reste ta valeur.",
-    "pt": "A e B vêm do produto do catálogo. C continua a ser o teu valor."
+    "fr": "A et B viennent du produit du catalogue. C reste votre valeur.",
+    "pt": "A e B vêm do produto do catálogo. C continua a ser o seu valor."
   },
   "diagram.cockpit.ownValues": {
     "it": "Dichiarazione tua: A, B e C sono i tuoi valori.",
     "en": "Your own declaration: A, B and C are your values.",
     "de": "Eigene Deklaration: A, B und C sind deine Werte.",
     "es": "Declaración tuya: A, B y C son tus valores.",
-    "fr": "Ta déclaration : A, B et C sont tes valeurs.",
-    "pt": "Declaração tua: A, B e C são os teus valores."
+    "fr": "Votre déclaration : A, B et C sont vos valeurs.",
+    "pt": "Sua declaração: A, B e C são os seus valores."
   },
   "diagram.cockpit.checkBores": {
     "it": "Verifica le sedi del telaio.",
     "en": "Check the frame bores.",
     "de": "Prüfe die Steuerrohrbohrungen.",
     "es": "Verifica los asientos del cuadro.",
-    "fr": "Vérifie les alésages du cadre.",
-    "pt": "Verifica os assentos do quadro."
+    "fr": "Vérifiez les alésages du cadre.",
+    "pt": "Verifique os assentos do quadro."
   },
   "diagram.cockpit.steererMatch": {
     "it": "Diametro del cannotto: corrisponde.",
     "en": "Steerer diameter: matches.",
     "de": "Gabelschaftdurchmesser: passt.",
-    "es": "Diámetro del tubo de horquilla: coincide.",
+    "es": "Diámetro del tubo de la horquilla: coincide.",
     "fr": "Diamètre du pivot : correspond.",
     "pt": "Diâmetro da espiga: corresponde."
   },
@@ -226,22 +226,22 @@
     "en": "Lower crown-race seat: matches.",
     "de": "Unterer Gabelkonussitz: passt.",
     "es": "Asiento inferior de la pista: coincide.",
-    "fr": "Portée du cône : correspond.",
-    "pt": "Assento inferior da pista: corresponde."
+    "fr": "Portée du cône de fourche : correspond.",
+    "pt": "Sede inferior da pista: corresponde."
   },
   "diagram.cockpit.shisLegend": {
     "it": "Sigla SHIS: IS = sede lavorata nel tubo sterzo, senza calotta;\nZS = calotta dentro il tubo;\nEC = calotta fuori del tubo.\nPrimo numero = diametro nominale del tubo sterzo; dopo la barra, cannotto (superiore) o sede della ralla (inferiore).\nEsempi: ZS44/28.6, EC49/40.",
     "en": "SHIS code: IS = bearing seat machined in the head tube, no cup;\nZS = cup inside the tube;\nEC = cup outside the tube.\nFirst number = nominal head-tube bore; after the slash, steerer (upper) or crown-race seat (lower).\nExamples: ZS44/28.6, EC49/40.",
     "de": "SHIS-Code: IS = im Steuerrohr bearbeiteter Lagersitz, ohne Schale;\nZS = Schale im Rohr;\nEC = Schale außerhalb des Rohrs.\nErste Zahl = Nennbohrung des Steuerrohrs; nach dem Schrägstrich Gabelschaft (oben) oder Gabelkonussitz (unten).\nBeispiele: ZS44/28.6, EC49/40.",
-    "es": "Código SHIS: IS = asiento mecanizado en la pipa, sin cazoleta;\nZS = cazoleta dentro del tubo;\nEC = cazoleta fuera del tubo.\nPrimer número = diámetro nominal de la pipa; tras la barra, tubo de horquilla (superior) o asiento de la pista (de horquilla) (inferior).\nEjemplos: ZS44/28.6, EC49/40.",
-    "fr": "Code SHIS : IS = siège usiné dans la douille, sans cuvette ;\nZS = cuvette dans le tube ;\nEC = cuvette hors du tube.\nPremier chiffre = alésage nominal de la douille ; après la barre, pivot (de fourche) (supérieur) ou portée du cône (de fourche) (inférieur).\nExemples : ZS44/28.6, EC49/40.",
-    "pt": "Código SHIS: IS = assento usinado no tubo da direção, sem cazoleta;\nZS = cazoleta dentro do tubo da direção;\nEC = cazoleta fora do tubo da direção.\nPrimeiro número = diâmetro nominal do tubo da direção; após a barra, espiga da forquilha (superior) ou assento da pista (da forquilha) (inferior).\nExemplos: ZS44/28.6, EC49/40."
+    "es": "Código SHIS: IS = asiento mecanizado en el tubo de dirección, sin cazoleta;\nZS = cazoleta dentro del tubo;\nEC = cazoleta fuera del tubo.\nPrimer número = diámetro nominal del tubo de dirección; tras la barra, tubo de la horquilla (superior) o asiento de la pista (de horquilla) (inferior).\nEjemplos: ZS44/28.6, EC49/40.",
+    "fr": "Code SHIS : IS = siège usiné dans la douille, sans cuvette ;\nZS = cuvette dans le tube ;\nEC = cuvette hors du tube.\nPremier chiffre = alésage nominal de la douille ; après la barre, pivot (supérieur) ou portée du cône de fourche (inférieur).\nExemples : ZS44/28.6, EC49/40.",
+    "pt": "Código SHIS: IS = assento usinado no tubo da direção, sem copo;\nZS = copo dentro do tubo da direção;\nEC = copo fora do tubo da direção.\nPrimeiro número = diâmetro nominal do tubo da direção; após a barra, espiga da forqueta (superior) ou sede da pista (da forqueta) (inferior).\nExemplos: ZS44/28.6, EC49/40."
   },
   "diagram.cockpit.steererMatchModel": {
     "it": "Diametro del cannotto: corrisponde nel modello.",
     "en": "Steerer diameter: matches the model value.",
     "de": "Gabelschaftdurchmesser: entspricht dem Modellwert.",
-    "es": "Diámetro del tubo de horquilla: coincide con el valor del modelo.",
+    "es": "Diámetro del tubo de la horquilla: coincide con el valor del modelo.",
     "fr": "Diamètre du pivot : correspond à la valeur du modèle.",
     "pt": "Diâmetro da espiga: corresponde ao valor do modelo."
   },
@@ -249,7 +249,7 @@
     "it": "Diametro del cannotto ({actual} mm) non corrisponde allo standard dichiarato ({declared} mm).",
     "en": "Steerer diameter ({actual} mm) does not match the declared standard ({declared} mm).",
     "de": "Gabelschaftdurchmesser ({actual} mm) passt nicht zum deklarierten Standard ({declared} mm).",
-    "es": "El diámetro del tubo de horquilla ({actual} mm) no coincide con el estándar declarado ({declared} mm).",
+    "es": "El diámetro del tubo de la horquilla ({actual} mm) no coincide con el estándar declarado ({declared} mm).",
     "fr": "Le diamètre du pivot ({actual} mm) ne correspond pas à la norme déclarée ({declared} mm).",
     "pt": "O diâmetro da espiga ({actual} mm) não corresponde à norma declarada ({declared} mm)."
   },
@@ -258,30 +258,30 @@
     "en": "Crown-race seat ({actual} mm) does not match the declared standard ({declared} mm).",
     "de": "Gabelkonussitz ({actual} mm) passt nicht zum deklarierten Standard ({declared} mm).",
     "es": "El asiento de la pista ({actual} mm) no coincide con el estándar declarado ({declared} mm).",
-    "fr": "La portée du cône ({actual} mm) ne correspond pas à la norme déclarée ({declared} mm).",
-    "pt": "O assento da pista ({actual} mm) não corresponde à norma declarada ({declared} mm)."
+    "fr": "La portée du cône de fourche ({actual} mm) ne correspond pas à la norme déclarée ({declared} mm).",
+    "pt": "A sede da pista ({actual} mm) não corresponde à norma declarada ({declared} mm)."
   },
   "diagram.cockpit.steererUnverified": {
     "it": "Diametro del cannotto nel modello: {actual} mm (dichiarati {declared} mm). Valore non da catalogo: verifica.",
     "en": "Steerer diameter in the model: {actual} mm (declared {declared} mm). Not a catalogue value: verify.",
     "de": "Gabelschaftdurchmesser im Modell: {actual} mm (deklariert {declared} mm). Kein Katalogwert: prüfen.",
-    "es": "Diámetro del tubo de horquilla en el modelo: {actual} mm (declarados {declared} mm). Valor no de catálogo: verifica.",
-    "fr": "Diamètre du pivot dans le modèle : {actual} mm (déclarés {declared} mm). Valeur hors catalogue : vérifie.",
-    "pt": "Diâmetro da espiga no modelo: {actual} mm (declarados {declared} mm). Valor fora do catálogo: verifica."
+    "es": "Diámetro del tubo de la horquilla en el modelo: {actual} mm (declarados {declared} mm). Valor no de catálogo: verifica.",
+    "fr": "Diamètre du pivot dans le modèle : {actual} mm (déclarés {declared} mm). Valeur hors catalogue : vérifiez.",
+    "pt": "Diâmetro da espiga no modelo: {actual} mm (declarados {declared} mm). Valor fora do catálogo: verifique."
   },
   "diagram.cockpit.crownRaceUnverified": {
     "it": "Sede della ralla nel modello: {actual} mm (dichiarati {declared} mm). Valore non da catalogo: verifica.",
     "en": "Crown-race seat in the model: {actual} mm (declared {declared} mm). Not a catalogue value: verify.",
     "de": "Gabelkonussitz im Modell: {actual} mm (deklariert {declared} mm). Kein Katalogwert: prüfen.",
     "es": "Asiento de la pista en el modelo: {actual} mm (declarados {declared} mm). Valor no de catálogo: verifica.",
-    "fr": "Portée du cône dans le modèle : {actual} mm (déclarés {declared} mm). Valeur hors catalogue : vérifie.",
-    "pt": "Assento da pista no modelo: {actual} mm (declarados {declared} mm). Valor fora do catálogo: verifica."
+    "fr": "Portée du cône de fourche dans le modèle : {actual} mm (déclarés {declared} mm). Valeur hors catalogue : vérifiez.",
+    "pt": "Sede da pista no modelo: {actual} mm (declarados {declared} mm). Valor fora do catálogo: verifique."
   },
   "diagram.cockpit.noSteererDatum": {
     "it": "Controllo non disponibile: misura del cannotto mancante.",
     "en": "Check not available: steerer measurement missing.",
     "de": "Prüfung nicht verfügbar: Gabelschaftmessung fehlt.",
-    "es": "Comprobación no disponible: falta la medida del tubo de horquilla.",
+    "es": "Comprobación no disponible: falta la medida del tubo de la horquilla.",
     "fr": "Contrôle non disponible : mesure du pivot manquante.",
     "pt": "Verificação indisponível: falta a medida da espiga."
   },
@@ -290,8 +290,8 @@
     "en": "Check not available: lower crown-race seat measurement missing.",
     "de": "Prüfung nicht verfügbar: Messung des unteren Gabelkonussitzes fehlt.",
     "es": "Comprobación no disponible: falta la medida del asiento inferior de la pista.",
-    "fr": "Contrôle non disponible : mesure de la portée du cône manquante.",
-    "pt": "Verificação indisponível: falta a medida do assento inferior da pista."
+    "fr": "Contrôle non disponible : mesure de la portée du cône de fourche manquante.",
+    "pt": "Verificação indisponível: falta a medida da sede inferior da pista."
   },
   "diagram.cockpit.modeSwitchManual": {
     "it": "Vale l'ultima modifica: azzerata la scelta del catalogo.",
