@@ -465,7 +465,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     let unsaid =
         reason.as_deref().filter(|reason| footer_status.is_none() && !beside_footer(app, ui, rect, (foot, foot_inner), labels, reason));
-    let (spare, unsaid) = split_reason(lang, unsaid);
+    let (spare, unsaid) = split_reason(ui, lang, unsaid);
     if let Some((message, ink)) = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))) {
         status_strip(ui, &t, &mut body, message, ink);
     }
@@ -510,7 +510,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let mut drawing =
         form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
     if !crowded && (sheet || short_of_height(app, rect)) {
-        leave_room(&child, opened, body);
+        // A picture field of Joints is taller than the usual least room.
+        let picture = if cmd_id == "joints" { 48.0 } else { 0.0 };
+        leave_room(&child, opened, body.with_max_y(body.max.y - picture));
     }
     let pinned_height = child.cursor().top() - diagram_top;
     let (fields, taken) = spare_reason(&mut child, &t, body, spare, 98.0);
@@ -738,7 +740,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             });
         let labels = [apply_label.as_str(), lang.t("cancel")];
         let unsaid = reason.as_deref().filter(|reason| !beside_footer(app, ui, rect, (foot, foot_inner), &labels, reason));
-        let (spare, unsaid) = split_reason(lang, unsaid);
+        let (spare, unsaid) = split_reason(ui, lang, unsaid);
         let status_text = status_text.or(unsaid.map(|reason| (reason, t.text_dim)));
         if let Some((error, ink)) = status_text {
             let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
@@ -1098,21 +1100,24 @@ pub(crate) fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &s
 fn why_disabled(app: &mut BikeCraftApp, ui: &Ui, button: &egui::Response, reason: &str) {
     let hit = ui.interact(button.rect, button.id.with("why"), Sense::CLICK);
     if hit.clicked() {
-        app.toast(reason, false);
+        app.notify(reason, crate::app::ToastKind::Info);
     }
     hit.on_hover_text(reason);
     ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(reason));
 }
 
 /// Splits off the plain «edit a value»: it takes a line of the panel only where
-/// the fields can spare it, which is known once the drawing is in place.
-fn split_reason(lang: crate::i18n::Lang, reason: Option<&str>) -> (Option<&str>, Option<&str>) {
-    if reason == Some(lang.t("refusal.editToApply")) { (reason, None) } else { (None, reason) }
+/// the fields can spare it, which is known once the drawing is in place. A phone,
+/// where nothing hovers, shows it like any other reason; with enlarged text the
+/// fields need that room themselves.
+fn split_reason<'a>(ui: &Ui, lang: crate::i18n::Lang, reason: Option<&'a str>) -> (Option<&'a str>, Option<&'a str>) {
+    let phone = ui.ctx().content_rect().width() < crate::chrome::PHONE_BAR && ui.ctx().zoom_factor() <= 1.0;
+    if !phone && reason == Some(lang.t("refusal.editToApply")) { (reason, None) } else { (None, reason) }
 }
 
 /// Puts that line above the footer when the fields below the drawing had `least`
-/// points without it; otherwise it is left to the button's description. Returns the height the fields
-/// may take and the height the line took from the body.
+/// points without it; otherwise it is left to the button's description. Returns the
+/// height the fields may take and the height the line took from the body.
 fn spare_reason(ui: &mut Ui, t: &Tokens, body: Rect, reason: Option<&str>, least: f32) -> (f32, f32) {
     let top = ui.cursor().top();
     // Wrapped on a very narrow card it takes two lines, and needs that much more room.
@@ -1193,7 +1198,8 @@ fn dimension_field(app: &BikeCraftApp, ui: &mut Ui, id: Id, mut row: widgets::Ro
     if refused {
         mark_refused(ui, id);
     }
-    if invalid {
+    // A refused field is described by the reason shown; an empty one is not «not a number».
+    if invalid && !refused && !text.trim().is_empty() {
         ui.ctx().accesskit_node_builder(id, |n| {
             n.set_description(app.lang().f("field_invalid", &[("field", label), ("text", text.trim())]));
         });
@@ -2406,9 +2412,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     }
                 }
                 Kind::Number { unit, .. } => {
-                    let invalid = f.error.is_some()
-                        || panel_error_field == Some(i) && panel_error.is_some()
-                        || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                    let refused = f.error.is_some() || panel_error_field == Some(i) && panel_error.is_some();
+                    let unreadable = !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                    let invalid = refused || unreadable;
                     let row = widgets::Row {
                         letter: letter.as_deref(),
                         label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
@@ -2433,7 +2439,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     } else if slider {
                         out.response.clone().accessible_name(&f.label);
                     }
-                    if invalid && f.error.is_none() {
+                    if unreadable && !refused {
                         ui.ctx().accesskit_node_builder(out.response.id, |n| {
                             n.set_description(lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]));
                         });

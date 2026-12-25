@@ -2,7 +2,7 @@
 //! refused field, the typed text kept, the project untouched and, on a phone,
 //! the field in view. The sweeps visit every numeric field of every panel.
 
-use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::app::{BikeCraftApp, ToastKind};
 use bikecraft_egui::forms::{self, Behaviour, Kind};
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
@@ -550,12 +550,60 @@ fn the_refused_field_comes_into_view_when_another_was_edited_last() {
 
 const TWO_EDITS: [usize; 4] = [35, 35, 35, 35];
 
-/// On a phone the plain «edit a value» gives up its line where the fields need
-/// the room. Nobody sees a tooltip there: a tap on the grey button says it.
+/// A field's description is its refusal as shown, which it points to already;
+/// «is not a number» is only for a typed text that is not one.
 #[test]
-fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
-    for (size, expected) in [(egui::vec2(390.0, 844.0), HIDDEN_390), (egui::vec2(360.0, 740.0), HIDDEN_360)] {
-        let mut hidden = BTreeSet::new();
+fn only_text_that_is_not_a_number_is_described_as_not_a_number() {
+    for lang in LANGS {
+        for (cmd, key) in [("stem", "length_mm"), ("primary", "")] {
+            let settings = Settings { lang, ..Settings::default() };
+            let mut h: Harness<'_, State> = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_max_steps(12).build_ui_state(
+                move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+                None,
+            );
+            h.step();
+            assert!(h.state_mut().as_mut().unwrap().load(serde_json::from_str(PROJECTS[3]).unwrap(), None, "opened", true));
+            for (typed, apply) in [("9999999", false), ("abc", false), ("", false), ("abc", true), ("9999999", true)] {
+                let app = h.state_mut().as_mut().unwrap();
+                app.close_panel();
+                app.open_command(cmd);
+                app.reset_draft();
+                h.run_steps(3);
+                let app = h.state_mut().as_mut().unwrap();
+                let index = app.panel().unwrap().draft_keys.iter().position(|k| k == key).unwrap_or(0);
+                app.panel_mut().unwrap().draft[index] = typed.into();
+                h.run_steps(2);
+                if apply {
+                    assert!(!h.state_mut().as_mut().unwrap().apply_panel(), "{cmd} {typed}: accepted");
+                    h.run_steps(8);
+                }
+                let at = format!("{lang:?} {cmd} {typed:?} apply={apply}");
+                let described: Vec<_> = h
+                    .query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some())
+                    .map(|n| (n.accesskit_node().description(), n.accesskit_node().data().described_by().len()))
+                    .collect();
+                if !apply && typed != "abc" {
+                    assert!(described.iter().all(|(text, _)| text.is_none()), "{at}: {described:?}");
+                    continue;
+                }
+                assert_eq!(described.len(), 1, "{at}: {described:?}");
+                let (text, by) = &described[0];
+                if apply {
+                    assert!(text.is_none() && *by >= 1, "{at}: {described:?}");
+                } else {
+                    assert!(text.as_deref().is_some_and(|text| text.contains("abc")), "{at}: {described:?}");
+                }
+            }
+        }
+    }
+}
+
+/// Every panel with a grey button says why on the screen, a phone's too. A new
+/// panel is visited with the rest. A tap says it again, not as a success.
+#[test]
+fn every_grey_button_says_why_on_a_phone() {
+    for size in [egui::vec2(390.0, 844.0), egui::vec2(320.0, 568.0)] {
+        let (mut silent, mut grey_panels) = (BTreeSet::new(), BTreeSet::new());
         for project in PROJECTS {
             let settings = Settings { lang: Lang::It, ..Settings::default() };
             let mut h: Harness<'_, State> =
@@ -565,7 +613,6 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
                 );
             h.step();
             assert!(h.state_mut().as_mut().unwrap().load(serde_json::from_str(project).unwrap(), None, "opened", true));
-            let reason = Lang::It.t("refusal.editToApply");
             let mut commands = forms::commands();
             commands.sort_unstable();
             for cmd in commands {
@@ -574,14 +621,21 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
                 app.open_command(cmd);
                 app.toasts.clear();
                 h.run_steps(8);
-                if h.query_all_by_label(reason).any(|n| n.accesskit_node().role() == egui::Role::Label) {
-                    continue;
-                }
                 let grey: Vec<_> = h
-                    .query_all_by(|n| n.role() == egui::Role::Button && n.is_disabled() && n.description().as_deref() == Some(reason))
-                    .map(|n| n.rect())
+                    .query_all_by(|n| n.role() == egui::Role::Button && n.is_disabled() && n.description().is_some())
+                    .map(|n| (n.rect(), n.accesskit_node().description().unwrap()))
                     .collect();
-                let Some(button) = grey.first() else { continue };
+                let Some((button, reason)) = grey.first() else { continue };
+                grey_panels.insert(cmd);
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+                let shown = h.query_all_by_label(reason).any(|n| {
+                    n.accesskit_node().role() == egui::Role::Label
+                        && n.accesskit_node().bounding_box().is_some()
+                        && screen.contains_rect(n.rect())
+                });
+                if !shown {
+                    silent.insert(cmd);
+                }
                 let pos = button.center();
                 for pressed in [true, false] {
                     h.event(egui::Event::PointerButton {
@@ -592,14 +646,12 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
                     });
                 }
                 h.run_steps(4);
-                let said = h.state().as_ref().unwrap().toasts.iter().any(|t| t.text == reason);
-                assert!(said, "{size} {cmd}: a tap on the grey button says nothing");
-                hidden.insert(cmd);
+                let toasts = &h.state().as_ref().unwrap().toasts;
+                let said = toasts.iter().find(|t| t.text == *reason);
+                assert!(said.is_some_and(|t| t.kind != ToastKind::Success), "{size} {cmd}: {:?}", said.map(|t| t.kind));
             }
         }
-        assert_eq!(hidden.into_iter().collect::<Vec<_>>(), expected, "{size}");
+        assert!(grey_panels.len() > 25, "{size}: {grey_panels:?}");
+        assert!(silent.is_empty(), "{size}: a grey button with no reason on screen: {silent:?}");
     }
 }
-
-const HIDDEN_390: &[&str] = &["joints", "material", "sleeves", "topology", "tube_catalog"];
-const HIDDEN_360: &[&str] = HIDDEN_390;

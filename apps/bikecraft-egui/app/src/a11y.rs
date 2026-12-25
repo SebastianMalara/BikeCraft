@@ -47,6 +47,8 @@ pub(crate) struct Announcements {
     previous_error: String,
     previous_status: String,
     milestone: Option<usize>,
+    /// Since when a general refusal has been waiting for its rule's own sentence.
+    held: Option<f64>,
     deferred: Vec<(Id, bool)>,
     deferred_seen: Vec<Id>,
     pub toast: bool,
@@ -106,7 +108,19 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     } else {
         (panel.and_then(|p| p.error.as_ref().or_else(|| p.drive.as_ref()?.error.as_ref())), panel.and_then(|p| p.sel.get("pack_status")))
     };
-    let error = error.map_or("", String::as_str);
+    let mut error = error.map_or("", String::as_str);
+    // While the module loads, the general sentence is shown but not yet spoken: its
+    // rule's own is on the way, and two alerts in a row help nobody.
+    if panel.is_some_and(|p| p.late.is_some()) && error == lang.t("refusal.fallback") {
+        let now = ctx.input(|i| i.time);
+        let left = 3.0 - (now - *live.held.get_or_insert(now));
+        if left > 0.0 {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+            error = "";
+        }
+    } else {
+        live.held = None;
+    }
     let status = status.map_or("", String::as_str);
     if error != live.previous_error {
         error.clone_into(&mut live.previous_error);

@@ -205,7 +205,13 @@ fn dimensions_focus_values_and_feedback() {
             settle(&mut h);
             let input = h.get_by_role_and_label(Role::TextInput, reach).accesskit_node();
             assert_eq!(input.data().invalid(), Some(Invalid::True));
-            assert_eq!(input.description().unwrap(), lang.f("field_invalid", &[("field", reach), ("text", text)]));
+            // Once Apply has refused, the reason on screen describes the field.
+            if text == "abc" {
+                assert_eq!(input.description().unwrap(), lang.f("field_invalid", &[("field", reach), ("text", text)]));
+            } else {
+                assert_eq!(input.description(), None);
+                assert!(!input.data().described_by().is_empty());
+            }
             assert!(!app(&mut h).apply_panel());
         }
         app(&mut h).panel_mut().unwrap().draft[0] = "411,5".into();
