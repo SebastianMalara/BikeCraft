@@ -299,7 +299,7 @@ fn apply_decals(d: &Draft) -> Outcome {
         if let Some(i) = d.form.fields.iter().position(|f| f.key == text_key && d.get(&f.key).is_some()) {
             let text = &d.draft[i];
             if text.trim().is_empty() || text.chars().count() > 40 || text.chars().any(char::is_control) {
-                return Err(d.field_error(&text_key, "Text decals require one line of up to 40 characters".into()));
+                return Err(d.field_error(&text_key, d.app.lang().t("refusal.decalText").into()));
             }
             next["art"]["text"] = json!(text);
         }

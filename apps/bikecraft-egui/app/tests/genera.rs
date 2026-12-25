@@ -250,7 +250,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
     for (cmd, field, invalid, error) in [
         ("colours", "base", "#f60", "Invalid color, part or number of decals"),
         ("decals", "decal-1:station_pct", "101", "Invalid decal identifier, tube, placement or color"),
-        ("decals", "decal-1:text", "", "Text decals require one line of up to 40 characters"),
+        ("decals", "decal-1:text", "", ""),
     ] {
         app.close_panel();
         app.open_command(cmd);
@@ -260,8 +260,12 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
         set(&mut app, field, invalid);
         assert!(!app.apply_panel());
         // The core's placement rule gives no detail to translate: the neutral sentence, never its English.
-        // The text rule's sentence is the form's own and is not translated yet.
-        let error = if field == "decal-1:station_pct" { app.lang().t("refusal.fallback") } else { error };
+        // The text rule is the form's own, in the panel's language.
+        let error = match field {
+            "decal-1:station_pct" => app.lang().t("refusal.fallback"),
+            "decal-1:text" => app.lang().t("refusal.decalText"),
+            _ => error,
+        };
         assert_eq!(app.panel().unwrap().error.as_deref(), Some(error));
         assert_eq!(bytes(&app), before);
         assert_eq!(app.doc().history.steps().len(), 1);

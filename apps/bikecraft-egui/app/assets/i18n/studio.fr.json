@@ -3698,5 +3698,6 @@
   "miter.pack.end.none": "—",
   "file.miterPackName": "gabarits-grugeage-{project}-{paper}",
   "headset.declareWithoutFork": "Tu peux définir la norme même sans fourche. Monte-la pour contrôler le pivot et régler B et C.",
-  "rider.pitchNeedsVaria": "Active « Varier l'inclinaison du pied » pour modifier ces angles."
+  "rider.pitchNeedsVaria": "Active « Varier l'inclinaison du pied » pour modifier ces angles.",
+  "refusal.decalText": "Un texte adhésif tient sur une seule ligne de 40 caractères au maximum."
 }

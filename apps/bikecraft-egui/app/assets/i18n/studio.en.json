@@ -3698,5 +3698,6 @@
   "miter.pack.end.none": "—",
   "file.miterPackName": "miter-templates-{project}-{paper}",
   "headset.declareWithoutFork": "You can set the standard even without a fork. Mount it to check the steerer and set B and C.",
-  "rider.pitchNeedsVaria": "Turn on «Vary foot pitch» to edit these angles."
+  "rider.pitchNeedsVaria": "Turn on «Vary foot pitch» to edit these angles.",
+  "refusal.decalText": "Text decals require one line of up to 40 characters"
 }

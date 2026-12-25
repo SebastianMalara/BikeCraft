@@ -3698,5 +3698,6 @@
   "miter.pack.end.none": "—",
   "file.miterPackName": "plantillas-entallado-{project}-{paper}",
   "headset.declareWithoutFork": "Puedes definir el estándar incluso sin horquilla. Montala para comprobar el tubo de dirección y ajustar B y C.",
-  "rider.pitchNeedsVaria": "Activa «Variar la inclinación del pie» para editar estos ángulos."
+  "rider.pitchNeedsVaria": "Activa «Variar la inclinación del pie» para editar estos ángulos.",
+  "refusal.decalText": "Un texto adhesivo requiere una sola línea de 40 caracteres como máximo."
 }

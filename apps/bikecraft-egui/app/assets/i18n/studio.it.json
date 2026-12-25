@@ -3698,5 +3698,6 @@
   "miter.pack.end.none": "—",
   "file.miterPackName": "dime-intestature-{project}-{paper}",
   "headset.declareWithoutFork": "Puoi impostare lo standard anche senza forcella. Montala per controllare il cannotto e impostare B e C.",
-  "rider.pitchNeedsVaria": "Attiva «Varia l'inclinazione del piede» per modificare questi angoli."
+  "rider.pitchNeedsVaria": "Attiva «Varia l'inclinazione del piede» per modificare questi angoli.",
+  "refusal.decalText": "Un testo decal richiede una sola riga di al massimo 40 caratteri."
 }

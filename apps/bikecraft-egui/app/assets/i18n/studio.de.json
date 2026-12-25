@@ -3698,5 +3698,6 @@
   "miter.pack.end.none": "—",
   "file.miterPackName": "ausklink-schablonen-{project}-{paper}",
   "headset.declareWithoutFork": "Du kannst den Standard auch ohne Gabel einstellen. Montiere sie, um das Schaftrohr zu prüfen und B und C einzustellen.",
-  "rider.pitchNeedsVaria": "Aktiviere «Fußneigung variieren», um diese Winkel zu bearbeiten."
+  "rider.pitchNeedsVaria": "Aktiviere «Fußneigung variieren», um diese Winkel zu bearbeiten.",
+  "refusal.decalText": "Textaufkleber brauchen eine Zeile mit höchstens 40 Zeichen."
 }
