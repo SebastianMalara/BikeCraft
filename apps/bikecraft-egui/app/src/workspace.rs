@@ -35,9 +35,15 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     // Another workspace's panel (kept for its typed values) stays hidden here.
     let shown = app.panel_shown();
     let params_open = shown && !content.modal;
+    let list = app.rail_list_open();
+    // Focus goes back where it was before the list, now that it is drawn again.
+    if let Some(id) = app.focus_back.take() {
+        ui.memory_mut(|m| m.request_focus(id));
+    }
     // On a phone on its side an open panel takes the toolbar's height too, and so does a check
     // with its drawing open on a small phone: a whole result must show under the drawing.
     let short = params_open
+        && !list
         && !(prefs.params_collapsed && !content.wide)
         && (crate::form_ui::short_screen(ui.ctx()) || crate::form_ui::crowded_check(app, ui.ctx()));
 
@@ -144,7 +150,13 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_check: app.panel().is_some_and(|p| crate::form_ui::is_check_cmd(p.cmd)),
         params_short: short,
         params_beside: content.beside,
+        rail_list: list,
+        rail_icons: crate::tree::rail_items(app).len(),
     });
+    // The list ends when the window has room for both, or with its project or workspace.
+    if !(list && layout.forced_rail) {
+        app.rail_list = None;
+    }
     app.probe.canvas = Some(work);
 
     // Where Fit view puts the frame: the area the panels leave uncovered, above
@@ -1155,7 +1167,10 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let movable = !locked && !node.drivers.is_empty();
         let tap = node_tap(node);
         let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
-        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at));
+        // The rail wins the tap: a handle under it is no target and no keyboard stop.
+        let rail = app.probe.layout.filter(|l| l.tree_mode == panels::TreeMode::Rail).and_then(|l| l.tree);
+        let available =
+            work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.intersects(hit));
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
         // A finger's tap on a handle that opens nothing still has to be reported,
         // so that it can go to a neighbour.

@@ -39,8 +39,7 @@ pub const SNAP: f32 = 24.0;
 pub const EDGE_GAP: f32 = 8.0;
 /// The tree collapsed to icons.
 pub const RAIL_WIDTH: f32 = 48.0;
-/// The most icons a rail holds, and the side of each.
-const RAIL_ICONS: usize = 5;
+/// The side of a rail icon.
 pub const RAIL_BUTTON: f32 = 32.0;
 
 /// Where icon `i` goes in a rail `height` high: one column while it fits, then more columns, so
@@ -296,6 +295,10 @@ pub struct Request {
     pub params_short: bool,
     /// The panel has a drawing, pinned or among its fields.
     pub params_beside: bool,
+    /// The list was opened from the rail: with no room for both, it takes the panel's place.
+    pub rail_list: bool,
+    /// How many icons the rail shows.
+    pub rail_icons: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -374,26 +377,30 @@ pub fn layout(req: &Request) -> Layout {
     // Reserve room for a default card even while it is closed. Opening one
     // must not change the tree width, side or rail.
     let tree_limit = budget - side(Some(PARAMS.min)) - 2.0 * EDGE_GAP;
-    let sheet_alone = req.params_open && !prefs.params_collapsed && work.width() <= NARROW_WINDOW;
-    let tree_shown = req.tree && !req.params_short && !sheet_alone;
-    // No room for the whole tree, whatever the user chose.
-    let forced_rail = tree_shown && tree_limit < TREE.min;
-    // A panel folded to its header leaves the room to a tree that was asked for.
-    let tree_mode = match (tree_shown, prefs.tree_collapsed || (forced_rail && !prefs.params_collapsed)) {
+    // No room for the whole tree beside a panel. A list asked for from the rail then takes the
+    // panel's place: the panel stays open, but is not drawn.
+    let no_room = tree_limit < TREE.min;
+    let list = req.rail_list && req.tree && no_room;
+    let params_open = req.params_open && !list;
+    let params_short = req.params_short && !list;
+    let sheet_alone = params_open && !prefs.params_collapsed && work.width() <= NARROW_WINDOW;
+    let tree_shown = req.tree && !params_short && !sheet_alone;
+    let forced_rail = tree_shown && no_room;
+    let tree_mode = match (tree_shown, if no_room { !list } else { prefs.tree_collapsed }) {
         (false, _) => TreeMode::Hidden,
         (true, true) => TreeMode::Rail,
         (true, false) => TreeMode::Full,
     };
     let tree_width = match tree_mode {
         TreeMode::Hidden => None,
-        TreeMode::Rail => Some(rail_slot(RAIL_ICONS - 1, inner.height()).x + RAIL_BUTTON + 8.0),
+        TreeMode::Rail => Some(rail_slot(req.rail_icons.saturating_sub(1), inner.height()).x + RAIL_BUTTON + 8.0),
         TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit.max(TREE.min))),
     };
     let tree_take = side(tree_width);
-    let forced_sheet = req.params_open && (req.params_short || budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
+    let forced_sheet = params_open && (params_short || budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
     // On a short window with room for it, the sheet leaves the canvas free beside it, not below it.
-    let short_wide = req.params_open && req.params_short && inner.width() >= COLUMNS_MIN_WIDTH;
-    let params_mode = match (req.params_open, forced_sheet, prefs.params_collapsed && !req.params_wide) {
+    let short_wide = params_open && params_short && inner.width() >= COLUMNS_MIN_WIDTH;
+    let params_mode = match (params_open, forced_sheet, prefs.params_collapsed && !req.params_wide) {
         (false, _, _) => ParamsMode::Closed,
         (true, _, true) => ParamsMode::Collapsed,
         (true, true, _) => ParamsMode::Sheet,
@@ -427,7 +434,7 @@ pub fn layout(req: &Request) -> Layout {
     // complete labelled field even at the card's minimum width.
     let params_min_height = HEADER_HEIGHT + FOOTER_HEIGHT + if req.params_drawing { 412.0 } else { 56.0 };
     let collapsed = params_mode == ParamsMode::Collapsed;
-    let default_params = req.params_open.then(|| {
+    let default_params = params_open.then(|| {
         let max_width = (budget - tree_take - tree_inset - 2.0 * EDGE_GAP).max(PARAMS.min);
         let default_w =
             if req.params_wide && (prefs.params_width - PARAMS.default).abs() < 0.5 { WIDE_CARD_DEFAULT } else { prefs.params_width };
@@ -447,7 +454,7 @@ pub fn layout(req: &Request) -> Layout {
         };
         let height = if collapsed {
             HEADER_HEIGHT
-        } else if req.params_short {
+        } else if params_short {
             inner.height().max(0.0)
         } else {
             req.params_content.max(params_min_height).min(cap).min(inner.height())
@@ -567,6 +574,8 @@ mod tests {
             params_check: false,
             params_short: false,
             params_beside: false,
+            rail_list: false,
+            rail_icons: 5,
         }
     }
 

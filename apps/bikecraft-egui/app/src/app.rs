@@ -521,6 +521,11 @@ pub struct BikeCraftApp {
     pub raster: Raster,
     pub drag: Option<Drag>,
     pub pending_cmd: Option<&'static str>,
+    /// Set while a list opened from the rail stands in for the panel ([`Self::rail_list_open`]).
+    pub(crate) rail_list: Option<egui::Id>,
+    /// Where the focus goes when that list closes: the icon that opened it, or the field that had it.
+    rail_from: Option<egui::Id>,
+    pub(crate) focus_back: Option<egui::Id>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
     /// The tube to open when `pending_cmd` is "tube_inspector".
@@ -694,6 +699,9 @@ impl BikeCraftApp {
             raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4], false) },
             drag: None,
             pending_cmd: None,
+            rail_list: None,
+            rail_from: None,
+            focus_back: None,
             pending_reading: None,
             pending_tube: None,
             pending_action: None,
@@ -2720,7 +2728,40 @@ impl BikeCraftApp {
         self.settings.layout.set(WORKSPACES[self.workspace].id, self.class, prefs);
     }
 
+    fn rail_list_key(&self) -> egui::Id {
+        egui::Id::NULL.with(("rail-list", self.doc().id, self.workspace))
+    }
+
+    /// A list opened from the rail stands in for the panel.
+    pub(crate) fn rail_list_open(&self) -> bool {
+        self.has_doc() && self.rail_list == Some(self.rail_list_key())
+    }
+
+    /// Show the tree. With no room for both (`forced`) it is only a state of the moment, and the
+    /// saved preference stays. `opener` takes the focus back, unless a field had it.
+    pub(crate) fn open_tree(&mut self, forced: bool, opener: egui::Id) {
+        let field = self.ctx.memory(|m| m.focused()).filter(|_| self.ctx.text_edit_focused());
+        self.rail_from = Some(field.unwrap_or(opener));
+        if forced {
+            self.rail_list = Some(self.rail_list_key());
+        } else {
+            let mut p = self.prefs();
+            p.tree_collapsed = false;
+            self.set_prefs(p);
+        }
+    }
+
+    pub(crate) fn close_rail_list(&mut self) {
+        self.rail_list = None;
+        self.focus_back = Some(self.rail_from.take().unwrap_or_else(|| crate::tree::rail_id("expand")));
+        self.ctx.request_repaint();
+    }
+
     fn set_params_collapsed(&mut self, collapsed: bool) {
+        // A panel that was asked for takes its place back from the list.
+        if !collapsed {
+            self.rail_list = None;
+        }
         let mut p = self.prefs();
         if p.params_collapsed != collapsed {
             p.params_collapsed = collapsed;
@@ -2906,15 +2947,23 @@ impl BikeCraftApp {
                 self.set_workspace(i);
             }
             Action::ToggleTree => {
-                let mut p = self.prefs();
-                p.tree_collapsed = !p.tree_collapsed;
-                self.set_prefs(p);
+                if self.rail_list_open() {
+                    self.close_rail_list();
+                } else if self.probe.layout.is_some_and(|l| l.forced_rail) {
+                    self.open_tree(true, crate::tree::rail_id("expand"));
+                } else {
+                    let mut p = self.prefs();
+                    p.tree_collapsed = !p.tree_collapsed;
+                    self.set_prefs(p);
+                }
             }
             Action::ToggleParams => {
                 if self.panel().is_none() {
                     self.screen = Screen::Work;
                     self.set_workspace(0);
                     self.open_command("primary");
+                } else if self.rail_list_open() {
+                    self.close_rail_list();
                 } else {
                     let mut p = self.prefs();
                     p.params_collapsed = !p.params_collapsed;
@@ -3577,7 +3626,10 @@ impl BikeCraftApp {
             } else if self.wizard.is_some() {
                 self.wizard = None;
             } else {
-                if self.pick_request().is_some() {
+                if self.screen == Screen::Work && self.rail_list_open() {
+                    // The list first: it brings the panel back as it was.
+                    self.close_rail_list();
+                } else if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
                 } else if self.has_doc() && self.doc().model.measure.a.is_some() {
