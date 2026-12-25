@@ -598,6 +598,103 @@ fn only_text_that_is_not_a_number_is_described_as_not_a_number() {
     }
 }
 
+/// An empty box, or one holding only spaces, is asked for a number: no panel
+/// quotes nothing back.
+#[test]
+fn an_empty_box_is_never_quoted() {
+    let targets = targets();
+    let mut quoted = BTreeSet::new();
+    for lang in LANGS {
+        // «» with its sentence, whatever the language's quotes and spacing.
+        let nothing: String = lang.f("field_invalid", &[("field", ""), ("text", "0")]).replace(['0', ' '], "");
+        let nothing = nothing.trim_start_matches(':');
+        let mut app = app(lang, PROJECTS[0]);
+        let mut loaded = PROJECTS[0];
+        for target in &targets {
+            for blank in ["", "  "] {
+                if loaded != target.project {
+                    app = self::app(lang, target.project);
+                    loaded = target.project;
+                }
+                target.open(&mut app);
+                app.panel_mut().unwrap().draft[target.index] = blank.into();
+                let steps = app.doc().history.steps().len();
+                if app.apply_panel() {
+                    // A saved clearing changes the project: start the next one afresh.
+                    if app.doc().history.steps().len() != steps {
+                        loaded = "";
+                    }
+                    continue;
+                }
+                let error = app.panel().and_then(|p| p.error.clone()).unwrap_or_default();
+                if error.replace(' ', "").contains(nothing) {
+                    quoted.insert(format!("{lang:?} {} {error}", target.cmd));
+                }
+            }
+        }
+    }
+    assert!(quoted.is_empty(), "{quoted:#?}");
+}
+
+/// A refusal is about a text: once that text has left the box, so has the refusal.
+#[test]
+fn a_refusal_goes_with_the_text_it_was_about() {
+    use egui::{Event, Key, Modifiers};
+
+    let settings = Settings { lang: Lang::It, ..Settings::default() };
+    let mut h: Harness<'_, State> =
+        Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+    h.step();
+    let targets = targets();
+    let mut loaded = "";
+    let (mut stale, mut checked) = (Vec::new(), 0);
+    for target in &targets {
+        for next in ["", "xyz", "1"] {
+            if loaded != target.project {
+                let document = serde_json::from_str(target.project).unwrap();
+                assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+                loaded = target.project;
+            }
+            target.open(h.state_mut().as_mut().unwrap());
+            h.state_mut().as_mut().unwrap().reset_draft();
+            h.run_steps(3);
+            let app = h.state_mut().as_mut().unwrap();
+            let index = app.form().and_then(|f| f.fields.iter().position(|f| f.key == target.key)).unwrap_or(target.index);
+            app.panel_mut().unwrap().draft[index] = "abc".into();
+            h.run_steps(2);
+            if h.state_mut().as_mut().unwrap().apply_panel() {
+                loaded = "";
+                continue;
+            }
+            h.run_steps(8);
+            let refusal = h.state().as_ref().unwrap().panel().and_then(|p| p.error.clone()).unwrap_or_default();
+            // Typed as a person would: into the marked box, over what it holds.
+            h.query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some()).next().unwrap().focus();
+            h.run_steps(3);
+            h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+            if next.is_empty() {
+                h.key_press(Key::Backspace);
+            } else {
+                h.event(Event::Text(next.into()));
+            }
+            h.run_steps(3);
+            let app = h.state().as_ref().unwrap();
+            let Some(panel) = app.panel() else { continue };
+            if panel.error.as_ref() == Some(&refusal) || h.query_all_by_label(&refusal).next().is_some() {
+                stale.push(format!("{} {next:?}: {refusal}", target.name()));
+            } else {
+                assert_eq!(panel.draft[index], next, "{}: not typed", target.name());
+            }
+            checked += 1;
+        }
+    }
+    assert!(stale.is_empty(), "{} of {checked} stale: {:#?}", stale.len(), &stale[..stale.len().min(12)]);
+    assert!(checked > 1000, "{checked}");
+}
+
 /// Every panel with a grey button says why on the screen, a phone's too. A new
 /// panel is visited with the rest. A tap says it again, not as a success.
 #[test]

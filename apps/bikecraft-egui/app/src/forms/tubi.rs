@@ -1307,7 +1307,7 @@ fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
     let stock = read_number(d, "stock_length_mm", Some(p.draft["stock_length_mm"].as_f64().unwrap_or(1000.0)), (0.0, 5000.0))?;
     let source = d.text("source").unwrap_or_default();
     if source.is_empty() {
-        return Err(lang.f("field_invalid", &[("field", lang.t("tube.source")), ("text", "")]));
+        return Err(lang.f("componenti.invalidIdentity", &[("field", lang.t("tube.source"))]));
     }
     let mut bends = Vec::new();
     for b in &p.bends {

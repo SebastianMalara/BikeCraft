@@ -229,6 +229,17 @@ impl ParamPanel {
         static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
     }
+
+    /// What the boxes now hold becomes the draft. A refusal is about a text:
+    /// once that text has left its box, so has the refusal.
+    pub(crate) fn typed(&mut self, draft: Vec<String>) {
+        if self.error_field.is_some_and(|i| self.draft.get(i) != draft.get(i)) {
+            self.error = None;
+            self.error_field = None;
+            self.late = None;
+        }
+        self.draft = draft;
+    }
 }
 
 /// The command of the drivetrain configurator window.
