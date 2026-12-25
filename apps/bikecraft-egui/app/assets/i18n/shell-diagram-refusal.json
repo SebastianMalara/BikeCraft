@@ -31,6 +31,22 @@
     "fr": "Configurez d’abord un frein à disque sur cette roue.",
     "pt": "Configure primeiro um travão de disco nesta roda."
   },
+  "diagram.refusal.noTube": {
+    "it": "{part}: questo telaio non ha il tubo. Toglilo dai materiali.",
+    "en": "{part}: this frame has no such tube. Leave it out of the materials.",
+    "de": "{part}: Dieser Rahmen hat das Rohr nicht. Nimm es aus den Materialien heraus.",
+    "es": "{part}: este cuadro no tiene ese tubo. Quítalo de los materiales.",
+    "fr": "{part} : ce cadre n’a pas ce tube. Retirez-le des matériaux.",
+    "pt": "{part}: este quadro não tem esse tubo. Retire-o dos materiais."
+  },
+  "diagram.refusal.part.steering_column": {
+    "it": "Colonna di sterzo",
+    "en": "Steering column",
+    "de": "Lenksäule",
+    "es": "Columna de dirección",
+    "fr": "Colonne de direction",
+    "pt": "Coluna de direção"
+  },
   "diagram.refusal.part.frame_rear_old": {
     "it": "battuta del telaio",
     "en": "frame rear spacing",

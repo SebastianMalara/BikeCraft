@@ -140,6 +140,23 @@ fn a_failed_download_offers_retry_and_the_refusal_is_worded_after_it() {
 
 const NO_RETRY: &[&str] = &["chainline"];
 
+/// The materials' refusal goes the same way: its rule's data, then every language.
+#[test]
+fn a_material_for_an_absent_tube_is_refused_in_every_language() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    let document = app(&mut h).doc().document.clone();
+    let payload = serde_json::json!({"document": document, "member_materials": {"steering_column": "steel"}});
+    let message = app(&mut h).engine.operation("project.geometry", payload).expect_err("no such tube");
+    let mut seen = std::collections::BTreeSet::new();
+    for lang in Lang::ALL {
+        app(&mut h).settings.lang = lang;
+        let (field, said) = forms::localize_refusal(app(&mut h), message.clone());
+        assert!(field.is_none() && said != message && said != lang.t("refusal.fallback"), "{lang:?}: {said}");
+        seen.insert(said);
+    }
+    assert_eq!(seen.len(), Lang::ALL.len());
+}
+
 #[test]
 fn a_refusal_corrected_or_closed_before_its_wording_does_not_come_back() {
     let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);

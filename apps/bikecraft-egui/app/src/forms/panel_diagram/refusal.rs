@@ -44,6 +44,11 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
             };
             (Some(first.to_owned()), message)
         }
+        // A material named for a tube the frame has not got: no form field holds it.
+        "no_tube" => {
+            let key = [format!("shop.memberLabels.{first}"), format!("diagram.refusal.part.{first}")].into_iter().find(|k| lang.has(k))?;
+            (None, lang.f("diagram.refusal.noTube", &[("part", lang.t(&key))]))
+        }
         rule => {
             let field = refusal.words.as_ref().map_or(first, |words| words[0].as_str());
             let form = app.form();

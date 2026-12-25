@@ -176,6 +176,20 @@ fn has_member(document: &Value, key: &str) -> bool {
     }
 }
 
+/// The member id the interface names the material `key`'s tube by.
+fn tube_name(key: &str) -> &'static str {
+    match key {
+        "head_tube" => "head_tube",
+        "chain_left" => "chainstay_left",
+        "chain_drive" => "chainstay_drive",
+        "seat_left" => "seatstay_left",
+        "seat_drive" => "seatstay_drive",
+        "chain_bridge" => "chain_bridge",
+        "seat_bridge" => "seat_bridge",
+        _ => "steering_column",
+    }
+}
+
 /// An edit may only name tubes the resulting frame has.
 pub fn check_member_materials(payload: &Value, result: &Value) -> CoreResult<()> {
     let frame = result.get("frame").unwrap_or(result);
@@ -183,7 +197,8 @@ pub fn check_member_materials(payload: &Value, result: &Value) -> CoreResult<()>
     match named.and_then(|map| map.keys().find(|key| !has_member(frame, key))) {
         Some(key) => Err(CoreError::validation(format!(
             "This frame has no {key} tube: leave it out of member_materials."
-        ))),
+        ))
+        .refused("no_tube", tube_name(key), "", None, None)),
         None => Ok(()),
     }
 }
