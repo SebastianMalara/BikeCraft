@@ -601,5 +601,5 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
     }
 }
 
-const HIDDEN_390: &[&str] = &["material", "topology", "tube_catalog"];
+const HIDDEN_390: &[&str] = &["joints", "material", "sleeves", "topology", "tube_catalog"];
 const HIDDEN_360: &[&str] = HIDDEN_390;
