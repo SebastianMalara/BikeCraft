@@ -1206,12 +1206,12 @@ fn stem_diagram_letters_and_each_confirmation_are_preserved() {
     set(app(&mut h), "stem_steerer_clamp_diameter_mm", "31.8");
     assert!(!app(&mut h).apply_panel());
     let steerer_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
-    assert!(steerer_err.contains("Forcella") && steerer_err.contains("28.6"), "steerer err: {steerer_err}");
+    assert!(steerer_err.contains("cannotto della forcella") && steerer_err.contains("28,6"), "steerer err: {steerer_err}");
     set(app(&mut h), "stem_steerer_clamp_diameter_mm", "28.6");
     set(app(&mut h), "stem_bar_clamp_diameter_mm", "25.4");
     assert!(!app(&mut h).apply_panel());
     let bar_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
-    assert!(bar_err.contains("Manubrio") && bar_err.contains("31.8"), "bar err: {bar_err}");
+    assert!(bar_err.contains("diametro del manubrio") && bar_err.contains("31,8"), "bar err: {bar_err}");
     set(app(&mut h), "stem_bar_clamp_diameter_mm", "31.8");
 
     // Invalid Apply adds no step, then each changed Apply is undoable.
