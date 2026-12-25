@@ -2001,9 +2001,21 @@ fn tab_from_the_filter_box_goes_to_the_first_row_it_leaves() {
                 assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: typing goes to the filter");
                 let first =
                     rows(&ctx).into_iter().find(|r| r.focusable && r.role.is_some_and(|x| x != Role::TextInput && x != Role::ScrollBar));
+                press(&hs, Key::Tab, Modifiers::NONE);
+                settle(&mut hs);
+                assert_eq!(ctx.memory(|m| m.focused()), first.as_ref().map(|r| r.id), "{cmd}: Tab does not reach the first row");
                 press(&hs, Key::Tab, Modifiers::SHIFT);
                 settle(&mut hs);
-                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab leaves the filter");
+                assert!(egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Shift+Tab from the first row closes the list");
+                assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab does not go back to the box");
+                press(&hs, Key::Tab, Modifiers::SHIFT);
+                settle(&mut hs);
+                assert!(!egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Shift+Tab does not leave the list");
+                assert_eq!(ctx.memory(|m| m.focused()), Some(list.id), "{cmd}: the control is not focused");
+                press(&hs, Key::Enter, Modifiers::NONE);
+                settle(&mut hs);
+                hs.event(Event::Text("a".into()));
+                settle(&mut hs);
                 press(&hs, Key::Tab, Modifiers::NONE);
                 settle(&mut hs);
                 assert!(egui::Popup::is_id_open(&ctx, popup.id), "{cmd}: Tab in the filter closes the list");
@@ -2072,7 +2084,7 @@ fn lists_keep_their_row(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<Str
                 bad("Tab reaches nothing".into());
             }
             egui::Popup::close_all(&ctx);
-            // Back without asking for an idle app: two panels keep repainting on the way back.
+            // Back without the idle check: `a_panel_turned_while_open_goes_idle` holds that.
             hs.set_size(from / scale);
             hs.run_steps(8);
         }
@@ -2536,27 +2548,6 @@ fn goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
     vec!["never goes idle".into()]
 }
 
-/// The same for a panel that is open while the window goes from a phone to a computer and back.
-#[test]
-fn a_panel_turned_while_open_goes_idle() {
-    let mut hs = harness();
-    full_project(&mut hs, Lang::De);
-    for scale in [1.0, 1.5] {
-        for cmd in ["size_run", "assisted_fit"] {
-            window(&mut hs, vec2(390.0, 844.0), scale);
-            app(&mut hs).open_command(cmd);
-            settle(&mut hs);
-            assert!(app(&mut hs).panel().is_some(), "{cmd} does not open");
-            for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0)] {
-                println!("{cmd} to {size:?} at {scale}");
-                turn(&mut hs, size, scale);
-            }
-            app(&mut hs).close_panel();
-            settle(&mut hs);
-        }
-    }
-}
-
 const LEFT_ALONE: [(Vec2, f32); 8] = [
     (vec2(1440.0, 900.0), 1.0),
     (vec2(1440.0, 900.0), 1.5),
@@ -2568,6 +2559,37 @@ const LEFT_ALONE: [(Vec2, f32); 8] = [
     (vec2(390.0, 844.0), 1.5),
 ];
 shards!(an_open_panel_left_alone_goes_idle, LEFT_ALONE, goes_idle);
+
+/// The same for a panel that stays open while the window goes through the other sizes and back.
+/// Its lists keep their order of drawing on the way: `follow_control` finds a list again by it.
+fn turned_goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let scale = app(hs).settings.ui_scale;
+    let from = hs.ctx.content_rect().size() * scale;
+    // A list's name is the salt of its id: the rest of the id is where the layout put it. The
+    // accessory panels' view picker is not drawn on a phone, and no list stands for it there.
+    let lists = |hs: &Harness<'static, State>| -> Vec<String> {
+        let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
+        let salt = |id: Id| format!("{id:?}").rsplit(".with(IdSalt::new(").next().unwrap_or_default().to_owned();
+        let all = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| salt(w.id));
+        all.filter(|name| !name.contains("accessory-view")).collect()
+    };
+    let before = lists(hs);
+    for size in [vec2(1440.0, 900.0), vec2(1024.0, 600.0), vec2(844.0, 390.0), vec2(390.0, 844.0), from] {
+        hs.set_size(size / scale);
+        if !goes_idle(hs, _cmd).is_empty() {
+            out.push(format!("never goes idle at {}x{}", size.x, size.y));
+        }
+        let now = lists(hs);
+        if now != before {
+            out.push(format!("at {}x{} the lists {before:?} are drawn as {now:?}", size.x, size.y));
+        }
+    }
+    out
+}
+
+const TURNED: [(Vec2, f32); 3] = [(vec2(390.0, 844.0), 1.0), (vec2(390.0, 844.0), 1.5), (vec2(1440.0, 900.0), 1.0)];
+shards!(a_panel_turned_while_open_goes_idle, TURNED, turned_goes_idle);
 
 fn point_at(hs: &mut Harness<'static, State>, at: egui::Pos2, finger: bool) {
     let touch = |phase| Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(1), phase, pos: at, force: None };

@@ -740,7 +740,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             }
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).animated(false);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
             let width = holds_drawing(form).then(|| drawing_width(child));
             let out = scroll.show(child, |ui| {
