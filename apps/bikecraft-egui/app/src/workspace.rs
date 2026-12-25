@@ -200,6 +200,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let asked = ui.data_mut(|d| d.remove_temp::<usize>(Id::NULL.with(TAP_FOCUS)));
     if let (Some(index), Some(panel)) = (asked, app.panel_mut()) {
         panel.focus = Some(index);
+        // A tap asks again in full: this is not the form's own second look at the row.
+        crate::form_ui::forget_recheck(ui.ctx(), panel.opened);
     }
     // For `panel_header`: the right edge of a narrow window's parameter sheet,
     // not a number when there is none.

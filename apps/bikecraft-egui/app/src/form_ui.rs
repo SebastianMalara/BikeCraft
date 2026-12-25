@@ -335,10 +335,10 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let lang = app.lang();
     let Some((cmd_id, target, opened)) = app.panel().map(|p| (p.cmd, p.target, p.opened)) else { return };
     let cmd = commands::find(cmd_id);
-    let (title, icon) = match target {
-        None if cmd_id == "dimension" => (lang.t("tube.section"), "pencil-ruler"),
-        Some(id) => (lang.t(bikecraft_presentation::standard_dimensions::message(id)), "pencil-ruler"),
-        None => (cmd.map_or(cmd_id, |c| c.label(lang)), cmd.map_or("sliders-horizontal", |c| c.icon)),
+    let title = panel_title(lang, cmd_id, target);
+    let icon = match target {
+        None if cmd_id != "dimension" => cmd.map_or("sliders-horizontal", |c| c.icon),
+        _ => "pencil-ruler",
     };
     if app.panel().is_some_and(|p| p.study.is_some()) {
         kinematics_window(app, ui, title, icon);
@@ -1099,6 +1099,15 @@ fn spare_reason(ui: &mut Ui, t: &Tokens, body: Rect, reason: Option<&str>, least
     (left.bottom() - top, body.bottom() - left.bottom())
 }
 
+/// The heading of the panel of `cmd`, or of the dimension `target`.
+fn panel_title(lang: crate::i18n::Lang, cmd: &'static str, target: Option<&'static str>) -> &'static str {
+    match target {
+        Some(id) => lang.t(bikecraft_presentation::standard_dimensions::message(id)),
+        None if cmd == "dimension" => lang.t("tube.section"),
+        None => commands::find(cmd).map_or(cmd, |c| c.label(lang)),
+    }
+}
+
 /// Paints why a footer action is disabled in the room its buttons leave: beside
 /// them, or beside the title when they moved up there. False when it does not fit.
 fn beside_footer(app: &BikeCraftApp, ui: &Ui, rect: Rect, (foot, row): (Rect, Rect), labels: &[&str], reason: &str) -> bool {
@@ -1108,7 +1117,7 @@ fn beside_footer(app: &BikeCraftApp, ui: &Ui, rect: Rect, (foot, row): (Rect, Re
         Rect::from_min_max(pos2(row.left(), foot.top() + 2.0), pos2(row.right() - used, foot.bottom() - 2.0))
     } else {
         let title = app.panel().map_or(0.0, |p| {
-            let title = app.lang().t(&format!("cmd.{}", p.cmd)).to_owned();
+            let title = panel_title(app.lang(), p.cmd, p.target).to_owned();
             ui.painter().layout_no_wrap(title, theme::font_semibold(size::FONT_HEADING), t.text).size().x
         });
         let left = rect.left() + title + 48.0;
@@ -2818,7 +2827,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     // keys for one frame: the next ← would leave the field.
                     // The focused row can add a caption above the body: look once more, but
                     // only scroll then, or Escape could not take the focus away.
-                    let recheck = Id::NULL.with(("focus-recheck", opened));
+                    let recheck = recheck_id(opened);
                     let again = ui.data_mut(|d| d.remove_temp::<usize>(recheck)) == Some(i);
                     if !again && !ui.memory(|m| m.has_focus(input_id)) {
                         ui.memory_mut(|m| m.request_focus(input_id));
@@ -3255,6 +3264,15 @@ fn switch_keys(ui: &Ui, id: Id, selected: &mut &str, options: &[(&'static str, S
         }
     }
     false
+}
+
+/// The row whose focus [`form_panel`] looks at once more on the next frame.
+fn recheck_id(opened: u64) -> Id {
+    Id::NULL.with(("focus-recheck", opened))
+}
+
+pub(crate) fn forget_recheck(ctx: &egui::Context, opened: u64) {
+    ctx.data_mut(|d| d.remove_temp::<usize>(recheck_id(opened)));
 }
 
 /// A badge click is also an outside click on its field. Let egui finish
