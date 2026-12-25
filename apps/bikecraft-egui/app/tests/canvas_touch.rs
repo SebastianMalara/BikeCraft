@@ -301,13 +301,14 @@ fn touch_draws_exactly_what_the_mouse_draws() {
 
 // ----- a tap on every handle -------------------------------------------------------
 
-/// Where the drawing stands beside the fields, a tap shows its field, and leaves
-/// the drawing where focusing that field again would put it.
+/// Where the drawing stands beside the fields, a tap shows its field and, inside
+/// the panel, the letters under the drawing; focusing the field again moves nothing,
+/// and brings the letters back once the drawing has been scrolled away.
 #[test]
 fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
-    let (mut beside, mut lettered) = (0, 0);
     // The last is 844x390 with text at 150 %, where a column beside the fields scrolls.
     for size in [vec2(844.0, 390.0), vec2(667.0, 375.0), vec2(667.0, 340.0), vec2(563.0, 260.0)] {
+        let mut beside = 0;
         let mut sample = with_project(size);
         mark_touch(&mut sample);
         let ids: Vec<String> = handles(&sample).into_iter().map(|(id, _)| id).collect();
@@ -318,25 +319,18 @@ fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
             let mut h = with_project(size);
             mark_touch(&mut h);
             for turn in ["first", "second"] {
-                // Before the second tap the user has scrolled the drawing away.
-                let column = app(&mut h).probe.layout.and_then(|l| l.params.filter(|_| l.params_columns));
-                if let Some(panel) = column.filter(|_| turn == "second") {
-                    h.event(Event::PointerMoved(pos2(panel.left() + panel.width() * 0.25, panel.center().y)));
-                    h.event(Event::MouseWheel {
-                        unit: egui::MouseWheelUnit::Point,
-                        delta: vec2(0.0, -400.0),
-                        phase: TouchPhase::Move,
-                        source: egui::MouseWheelSource::Wheel,
-                        modifiers: Modifiers::NONE,
-                    });
-                    settle(&mut h);
+                // A panel as wide as the canvas leaves no handle to tap a second time.
+                if turn == "second" && app(&mut h).probe.layout.expect("layout").free.width() < 24.0 {
+                    break;
                 }
                 // An open panel may cover the handle: the user pans it into the free strip.
                 let at = reveal(&mut h, &id);
+                let near = openers(&mut h, at);
                 touch_tap(&mut h, at);
                 let what = format!("{size:?} {turn} {id}");
-                // A neighbour in reach may answer for a crowded handle.
+                // A neighbour in reach may answer for a crowded handle; nothing else may.
                 if app(&mut h).panel().map(|p| p.cmd) != Some(want.0) || h.ctx.memory(|m| m.focused()) != want.1 {
+                    check_one_of(&mut h, &near, &what);
                     continue;
                 }
                 check_panel(&mut h, want, &what);
@@ -346,31 +340,54 @@ fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
                 }
                 beside += 1;
                 let panel = layout.params.expect("panel");
-                let letter = app(&mut h)
-                    .form()
-                    .and_then(|f| f.fields.iter().find(|f| Some(Id::NULL.with(("form-field", f.key.as_str()))) == want.1)?.letter);
-                let Some(letter) = letter else { continue };
-                let badge = format!("{letter} — ");
-                let badges = |h: &Harness<'static, State>| {
-                    h.query_all(egui_kittest::kittest::By::new().predicate(|n| n.label().is_some_and(|l| l.starts_with(&badge))))
-                        .map(|n| n.rect())
-                        .collect::<Vec<Rect>>()
-                };
-                let tapped = badges(&h);
-                if tapped.is_empty() {
-                    continue;
-                }
-                lettered += 1;
                 let field = want.1.expect("field");
-                h.ctx.memory_mut(|m| m.surrender_focus(field));
-                settle(&mut h);
-                h.ctx.memory_mut(|m| m.request_focus(field));
-                settle(&mut h);
-                assert_eq!(tapped, badges(&h), "{what}: focusing the field again moves letter {letter}, panel {panel:?}");
+                // The letters in the drawing's column, left of the fields.
+                let letters = |h: &Harness<'static, State>| {
+                    let edge = h.ctx.read_response(field).expect("field").rect.left();
+                    h.query_all(egui_kittest::kittest::By::new().predicate(|n| {
+                        n.label().is_some_and(|l| ('A'..='Z').any(|c| l.starts_with(&format!("{c} \u{2014} "))))
+                    }))
+                    .map(|n| n.rect())
+                    .filter(|r| r.right() < edge)
+                    .collect::<Vec<Rect>>()
+                };
+                // Under the panel's header and above its lower edge.
+                let shown = |found: &[Rect], when: &str| {
+                    assert!(!found.is_empty(), "{what} {when}: no letter beside the fields");
+                    for r in found {
+                        assert!(
+                            r.top() >= panel.top() + 36.0 && r.bottom() <= panel.bottom(),
+                            "{what} {when}: letter at {r:?}, panel {panel:?}"
+                        );
+                    }
+                };
+                let refocus = |h: &mut Harness<'static, State>| {
+                    h.ctx.memory_mut(|m| m.surrender_focus(field));
+                    settle(h);
+                    h.ctx.memory_mut(|m| m.request_focus(field));
+                    settle(h);
+                };
+                let tapped = letters(&h);
+                shown(&tapped, "after the tap");
+                refocus(&mut h);
+                assert_eq!(tapped, letters(&h), "{what}: focusing the field again moves the letters, panel {panel:?}");
+                for scroll in [-400.0, 400.0] {
+                    h.event(Event::PointerMoved(pos2(panel.left() + panel.width() * 0.2, panel.center().y)));
+                    h.event(Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0.0, scroll),
+                        phase: TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                        modifiers: Modifiers::NONE,
+                    });
+                    settle(&mut h);
+                    refocus(&mut h);
+                    shown(&letters(&h), &format!("after a scroll of {scroll}"));
+                }
             }
         }
+        assert!(beside > 0, "{size:?}: nothing was checked");
     }
-    assert!(beside > 0 && lettered > 0, "nothing was checked: {beside} beside, {lettered} with a letter");
 }
 
 #[test]

@@ -348,9 +348,10 @@ pub fn show_letter(ui: &Ui, letter: Option<Id>, drawing: Rect) {
     let least = drawing.height().min(72.0);
     if drawing.intersect(view).height() < least || letter.is_some_and(|l| !view.contains_rect(l)) {
         let bottom = letter.map_or(drawing.top(), |l| l.bottom()).max(drawing.top() + least);
-        // A letter too far under the drawing for both stays below: the drawing does not leave.
-        let bottom = if bottom - drawing.top() <= view.height() { bottom } else { drawing.top() + view.height() };
-        let to = Rect::from_x_y_ranges(drawing.x_range(), drawing.top()..=bottom);
+        // A letter too far under the drawing for both takes the top of it out of view, never
+        // its last `least` points.
+        let top = drawing.top().max((bottom - view.height()).min(drawing.bottom() - least));
+        let to = Rect::from_x_y_ranges(drawing.x_range(), top..=bottom.min(top + view.height()));
         ui.scroll_to_rect_animation(to, None, egui::style::ScrollAnimation::none());
         ui.ctx().request_repaint();
     }
