@@ -235,7 +235,8 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
         units.suffix()
     );
     for round in 0..2 {
-        h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+        // The head tube measurement above reads the same as the tube: the tube's row is the later one.
+        h.get_all_by_label(&row).filter(|n| in_tree_area(n.rect())).last().expect("tube row").click();
         settle(&mut h);
         let a = app(&mut h);
         assert_eq!(a.doc().selected.as_deref(), Some(id.as_str()), "click {round}: highlighted");
@@ -244,7 +245,7 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     // With no panel open, a click on a selected tube's row still deselects it.
     app(&mut h).close_panel();
     app(&mut h).doc_mut().selected = Some(id.clone());
-    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+    h.get_all_by_label(&row).filter(|n| in_tree_area(n.rect())).last().expect("tube row").click();
     settle(&mut h);
     assert_eq!(app(&mut h).doc().selected, None, "no panel: the second click deselects");
 }
