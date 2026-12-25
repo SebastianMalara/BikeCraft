@@ -212,6 +212,9 @@ pub struct ParamPanel {
     pub drive: Option<Box<DriveConfig>>,
     /// Whether this configurator waited for its web module.
     pub drive_waited: bool,
+    /// A refusal that shows the general sentence until its wording loads: the
+    /// engine's message and the draft it refused.
+    pub(crate) late: Option<Box<(String, Vec<String>)>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
@@ -822,12 +825,44 @@ impl BikeCraftApp {
         } else if self.applied_i18n != revision {
             // A fetched table arrived: draw again. The panel's error stays, unless it only asked to wait (maybe in a fallback language).
             self.applied_i18n = revision;
-            let error = self.panel_mut().and_then(|p| p.error.take());
+            let late = self.panel().is_some_and(|p| p.late.is_some());
+            let error = self.panel_mut().and_then(|p| p.error.take_if(|_| !late));
             self.relabel();
             let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
-            if !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
+            if !late && !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
                 self.set_panel_error(error);
             }
+        }
+        self.word_late();
+    }
+
+    /// Words a refusal that came before its wording, once that is here. A
+    /// draft changed meanwhile, or a reason since replaced, drops it.
+    fn word_late(&mut self) {
+        let lang = self.lang();
+        let Some(p) = self.panel_mut() else { return };
+        let Some(late) = p.late.take() else { return };
+        let general = p.error.as_deref().is_some_and(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback")));
+        if !general || p.draft != late.1 {
+            return;
+        }
+        if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready {
+            let field = p.error_field;
+            self.refuse_panel(field, late.0);
+        } else {
+            p.late = Some(late);
+        }
+    }
+
+    /// Keeps the engine's `message` when its wording is still on the way.
+    fn keep_late(&mut self, message: Option<String>) {
+        use crate::forms::componenti::deferred;
+        let message = message.filter(|message| {
+            self.engine.refusal(message).is_some_and(|refusal| refusal.is_some())
+                && deferred::status_for(self.lang()) != deferred::Status::Ready
+        });
+        if let Some(p) = self.panel_mut() {
+            p.late = message.map(|message| Box::new((message, p.draft.clone())));
         }
     }
 
@@ -2067,6 +2102,7 @@ impl BikeCraftApp {
 
     fn set_panel_error(&mut self, e: Option<String>) {
         // A generic error has no field, unless the refused rule names one.
+        let message = e.clone();
         let (named, e) = self.worded(e);
         let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
         self.reveal(field);
@@ -2074,6 +2110,7 @@ impl BikeCraftApp {
             p.error = e;
             p.error_field = field;
         }
+        self.keep_late(message);
     }
 
     /// An engine refusal in the panel's language, and the form field it names.
@@ -2102,6 +2139,7 @@ impl BikeCraftApp {
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
         // The refused rule's own field wins over the caller's guess.
+        let message = error.clone();
         let (named, error) = self.worded(Some(error));
         let field = named.or(field).or_else(|| self.first_edited());
         self.reveal(field);
@@ -2110,6 +2148,7 @@ impl BikeCraftApp {
             panel.error_field = field;
             panel.error = error;
         }
+        self.keep_late(Some(message));
         self.ctx.request_repaint();
         false
     }
