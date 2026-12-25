@@ -2462,3 +2462,41 @@ fn a_panel_closed_with_its_list_open_leaves_nothing_behind() {
     // An upright phone has no ribbon button for the panel: the focus check needs one, so it is left out there.
     assert_eq!(without_opener, [(390.0, 844.0)], "sizes with no button to give the focus back to");
 }
+
+/// Settings has a page list on a phone and tabs on a computer: a resize with a list open puts the
+/// focus on that list's own control, or on the tab, never on the other list.
+#[test]
+fn settings_never_hands_the_focus_to_its_other_list() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (phone, desktop) = (vec2(320.0, 568.0), vec2(1440.0, 900.0));
+    for (list, from, to) in [(0, phone, desktop), (1, desktop, phone)] {
+        window(&mut hs, from, 1.0);
+        app(&mut hs).settings_open = true;
+        settle(&mut hs);
+        let ctx = hs.ctx.clone();
+        let lists = |ctx: &egui::Context| -> Vec<Id> {
+            let layer = ctx.memory(|m| m.top_modal_layer()).expect("settings");
+            widgets(ctx, layer).into_iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| w.id).collect()
+        };
+        // A phone has the page list and then the language list; a computer the language list alone.
+        let before = lists(&ctx);
+        give_focus(&mut hs, before[if from == phone { list } else { 0 }]);
+        press(&hs, Key::Enter, Modifiers::NONE);
+        settle(&mut hs);
+        press(&hs, Key::End, Modifiers::NONE);
+        settle(&mut hs);
+        window(&mut hs, to, 1.0);
+        let (after, focused) = (lists(&ctx), ctx.memory(|m| m.focused()));
+        assert!(!egui::Popup::is_any_open(&ctx), "list {list} stays open");
+        assert!(focused.is_some(), "list {list}: the focus is lost");
+        let language = after.last().copied();
+        if list == 0 {
+            assert_ne!(focused, language, "the page list became tabs and the language list took the focus");
+        } else {
+            assert_eq!(focused, language, "the language list lost the focus to the page list");
+        }
+        app(&mut hs).settings_open = false;
+        settle(&mut hs);
+    }
+}

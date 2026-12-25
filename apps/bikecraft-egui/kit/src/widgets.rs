@@ -533,6 +533,12 @@ fn follow_control(ui: &Ui, control: &Response, popup: Id, open: bool) {
     }
 }
 
+/// For a window that hands the focus on itself after a new layout: the list just drawn is not
+/// followed. Lists come and go there, so their order of drawing says nothing.
+pub fn leave_focus_to_window(ui: &Ui) {
+    ui.data_mut(|d| d.remove::<(usize, Id)>(Id::NULL.with("list-owner")));
+}
+
 /// Say that a row of a [`drop_down`] is an option, and which one is chosen. Picking it with
 /// the pointer, a key or a screen reader closes the list.
 pub fn list_row(row: &Response, chosen: bool) {

@@ -374,6 +374,7 @@ fn settings_combo(
             }
         }
     });
+    widgets::leave_focus_to_window(ui);
     debug_assert_eq!(menu.response.id, anchor);
     let open = egui::Popup::is_id_open(ui.ctx(), popup);
     if open {
