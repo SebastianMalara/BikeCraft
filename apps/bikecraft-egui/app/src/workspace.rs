@@ -2008,7 +2008,7 @@ mod late_module_tests {
         };
         // A component's number waits under its own name; a label's waits for the rows.
         for target in ["component/headset/lower_headset_stack", "head_length"] {
-            for case in ["cancel", "project", "panel"] {
+            for case in ["cancel", "project", "panel", "home"] {
                 let what = format!("{target} {case}");
                 set(Status::Ready);
                 let mut h = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).build_ui_state(
@@ -2031,6 +2031,22 @@ mod late_module_tests {
                     steps(&mut h);
                     assert!(app(&mut h).pending_cmd.is_some(), "{what}: no question asked");
                     app(&mut h).answer_pending(None);
+                } else if case == "home" {
+                    // Home and another project while the module is on its way: nothing
+                    // opens there, and nothing changes when it arrives.
+                    click(&mut h, target);
+                    steps(&mut h);
+                    app(&mut h).screen = crate::app::Screen::Home;
+                    steps(&mut h);
+                    app(&mut h).open_sample();
+                    steps(&mut h);
+                    let state = |h: &mut H| (app(h).panel().map(|p| p.cmd), app(h).doc().document.to_string(), app(h).pending_cmd);
+                    let before = state(&mut h);
+                    assert_eq!(before.0, None, "{what}: a panel opened in the new project");
+                    set(Status::Ready);
+                    steps(&mut h);
+                    assert!(state(&mut h) == before, "{what}: {:?} {:?}", state(&mut h).0, state(&mut h).2);
+                    continue;
                 } else {
                     click(&mut h, target);
                     steps(&mut h);

@@ -685,6 +685,12 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
         "import review" => {
             app(&mut h).import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file: "x".into(), result: Err("x".into()) })
         }
+        // A BicycleCAD file under review asks for its starting preset.
+        "starting project" => {
+            let bcad = include_str!("../../../../tests/fixtures/core_contract/v1/bcad_geometry.bcad");
+            let preset = app(&mut h).default_bcad_preset();
+            app(&mut h).review_bcad("a.bcad".into(), bcad.into(), preset);
+        }
         "wizard" => app(&mut h).wizard = Some(bikecraft_egui::wizard::Wizard::new()),
         other => panic!("{other}"),
     }
@@ -707,6 +713,7 @@ fn no_shortcut_reaches_behind_a_modal() {
             "archive",
             "link",
             "import review",
+            "starting project",
             "wizard",
         ] {
             let mut h = modal(size, name);
@@ -1172,7 +1179,7 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
 fn fit_view_behind_a_dialog_on_home_changes_nothing() {
     let mut failed = Vec::new();
     for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
-        for name in ["about", "settings", "templates", "share", "archive", "link", "import review", "wizard"] {
+        for name in ["about", "settings", "templates", "share", "archive", "link", "import review", "starting project", "wizard"] {
             let mut h = modal(size, name);
             app(&mut h).screen = Screen::Home;
             settle(&mut h);
@@ -1203,9 +1210,13 @@ fn a_dialogs_field_keeps_copy_paste_and_escape() {
         h.step();
         let copied = h.output().platform_output.commands.clone();
         assert!(copied.contains(&egui::OutputCommand::CopyText("grid".into())), "{size:?}: {copied:?}");
+        let others = |app: &mut BikeCraftApp| (behind(app), serde_json::to_string(&app.settings).expect("settings"));
+        let held = others(app(&mut h));
         h.event(Event::Paste("units".into()));
         settle(&mut h);
         assert_eq!(app(&mut h).settings_query, "units", "{size:?}");
+        // The paste went to that field alone.
+        assert_eq!(others(app(&mut h)), held, "{size:?}");
         // Esc clears the search, then closes the window.
         key(&mut h, Key::Escape);
         assert!(app(&mut h).settings_query.is_empty() && app(&mut h).settings_open, "{size:?}");
