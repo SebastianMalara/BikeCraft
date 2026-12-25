@@ -156,6 +156,42 @@ fn bad_project_files_are_refused_with_studio_messages() {
     assert!(a.toasts.iter().any(|t| t.text.contains(it.t("project.badJson"))), "{:?}", a.toasts);
 }
 
+/// The frame reference reads an imported document's own numbers, as its review did.
+/// The ground reference (list, drawing, sheet) differs when the axles are not level.
+fn assert_frame_readings_are_the_documents(a: &BikeCraftApp) {
+    let doc = a.doc();
+    for key in ["reach", "stack", "head_angle", "seat_angle", "chainstay", "bb_drop"] {
+        let shown = Engine::field_value(&doc.drawing, key, true).unwrap();
+        let stored = bikecraft_egui::engine::geometry(&doc.document)[key].as_f64().unwrap_or_else(|| panic!("{key} not stored"));
+        assert!((shown - stored).abs() < 1e-6, "{key}: drawn {shown}, imported {stored}");
+    }
+}
+
+/// An imported row can show the sample bike's numbers because the example table
+/// holds the sample's values. A second row with another Reach tells them apart.
+#[test]
+fn csv_rows_are_drawn_and_exported_from_their_own_values() {
+    use bikecraft_egui::forms::esporta;
+    use bikecraft_presentation::standard_dimensions::readings;
+    let mut h = harness();
+    app(&mut h).open_sample();
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    app(&mut h).accept_import();
+    let a = app(&mut h);
+    assert_eq!(a.docs.len(), 3);
+    // Ground: the nominal tyres differ, so the frame sits about 0.6 degrees pitched.
+    for (tab, ground, printed) in [(1, 375.33, "375,3"), (2, 395.46, "395,5")] {
+        a.switch_to(tab);
+        assert_frame_readings_are_the_documents(a);
+        let listed = readings(&a.doc().drawing.scene).into_iter().find(|r| r.id == "reach").unwrap().value;
+        assert!((listed - ground).abs() < 0.01, "list and drawing: {listed}");
+        a.open_command("export_svg");
+        let svg = String::from_utf8(esporta::encode(a, "download_svg").unwrap().bytes).unwrap();
+        assert!(svg.contains(printed), "the sheet lacks Reach {printed}");
+        a.close_panel();
+    }
+}
+
 #[test]
 fn bcad_import_reviews_then_opens_unsaved() {
     let mut h = harness();
@@ -181,6 +217,7 @@ fn bcad_import_reviews_then_opens_unsaved() {
     a.accept_import();
     assert!(a.import_review.is_none());
     assert_eq!(a.docs.len(), 1);
+    assert_frame_readings_are_the_documents(a);
     assert!(a.doc().dirty(), "imported projects open unsaved, as in Studio");
     assert_eq!(a.doc().history.steps()[0].kind, "imported");
     assert!((a.doc().drawing.geometry["head_angle"].as_f64().unwrap() - 73.0).abs() < 1e-9);
@@ -203,6 +240,7 @@ fn bcad_errors_and_bikegeocalc_links_are_reviewed() {
     assert!(imported.rows.len() >= 6);
     a.accept_import();
     assert_eq!(a.docs.len(), 1);
+    assert_frame_readings_are_the_documents(a);
     assert!(a.doc().dirty());
 }
 
@@ -414,6 +452,7 @@ fn csv_import_reviews_rows_and_units_then_opens_each_row() {
     a.accept_import();
     let reach = a.doc().document["geometry"]["reach"].as_f64().unwrap();
     assert!((reach - 382.016).abs() < 1e-9, "{reach}");
+    assert_frame_readings_are_the_documents(a);
     assert_eq!(a.doc().document["evidence"]["reach"]["note"], "Input '15.04' in in; normalized to mm.");
 }
 
