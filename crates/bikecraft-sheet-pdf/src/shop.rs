@@ -606,6 +606,7 @@ fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
             }
         }
     }
+    lines.retain(|line| !line.is_empty());
     lines
 }
 
@@ -1833,6 +1834,7 @@ mod tests {
         let texts = texts(&sheet.svg);
         for (i, (x, y, size, value)) in texts.iter().enumerate() {
             let right = x + measure(value, *size);
+            assert!(!value.is_empty(), "{case}: empty line at {x} {y}");
             let column = (40. ..134.).contains(y);
             let limit = if column && *x < mid {
                 mid - 1.
@@ -1932,7 +1934,7 @@ mod tests {
                     row: &row,
                     ends: [empty(), empty()],
                 }
-                .page(lang, page, "");
+                .page(lang, page, "2026-12-25");
                 boxed(&sheet, CODES[lang]);
             }
         }
