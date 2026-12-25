@@ -2834,3 +2834,36 @@ fn a_check_scrolls_to_the_focused_letter_not_the_hovered_one() {
     assert!(tried > 0, "no hidden letter to try");
     assert!(failed.is_empty(), "{} of {tried}:\n{}", failed.len(), failed.join("\n"));
 }
+
+/// A tube's code stays whole in its closed list, also on a phone.
+#[test]
+fn a_tube_code_is_not_broken_in_the_middle() {
+    let mut hs = harness();
+    app(&mut hs).open_sample();
+    settle(&mut hs);
+    let (mut codes, mut failed) = (0, Vec::new());
+    for lang in [Lang::It, Lang::En, Lang::De] {
+        app(&mut hs).settings.lang = lang;
+        for (size, scale) in [(vec2(390.0, 844.0), 1.0), (vec2(320.0, 568.0), 1.0), (vec2(390.0, 844.0), 1.5), (vec2(1440.0, 900.0), 1.0)] {
+            window(&mut hs, size, scale);
+            app(&mut hs).open_command("tube_catalog");
+            settle(&mut hs);
+            for clipped in &hs.output().shapes {
+                let egui::Shape::Text(t) = &clipped.shape else { continue };
+                let full = t.galley.text();
+                let Some(code) = full.split_whitespace().find(|w| w.len() >= 8 && w.chars().any(|c| c.is_ascii_digit())) else {
+                    continue;
+                };
+                codes += 1;
+                let whole = t.galley.rows.iter().any(|r| r.row.glyphs.iter().map(|g| g.chr).collect::<String>().contains(code));
+                if !whole {
+                    failed.push(format!("{lang:?} {}x{} {scale}: {code} is broken", size.x, size.y));
+                }
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(codes > 0, "no code painted");
+    assert!(failed.is_empty(), "{} of {codes}:\n{}", failed.len(), failed.join("\n"));
+}

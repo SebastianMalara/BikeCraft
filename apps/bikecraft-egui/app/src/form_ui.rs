@@ -2364,7 +2364,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         show_combo(ui, label.id);
                         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
                     } else {
-                        form_row(ui, id, label_w, CONTROL_MIN, letter.as_deref(), &f.label, show_combo);
+                        // A tube's code is one word: where the box would break it, the box goes under the label.
+                        let code = matches!(f.key.as_str(), "top_tube" | "down_tube")
+                            .then(|| options.iter().find(|(v, _)| *v == *text).and_then(|(_, l)| l.split_whitespace().next()))
+                            .flatten();
+                        let code_w = code.map_or(0.0, |code| {
+                            ui.painter().layout_no_wrap(code.to_owned(), egui::TextStyle::Button.resolve(ui.style()), t.text).size().x
+                        });
+                        form_row(ui, id, label_w, CONTROL_MIN.max(code_w + 48.0), letter.as_deref(), &f.label, show_combo);
                     }
                     if chosen != *text {
                         match f.behaviour {
