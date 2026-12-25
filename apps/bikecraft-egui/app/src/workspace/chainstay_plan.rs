@@ -399,14 +399,13 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     if narrow {
         fit_area.max.y = fit_area.max.y.min(safe_bottom - 4.0);
     }
-    let mut banners_bottom = free.top();
     if narrow {
         // Narrow canvas: the wrapped clearance/warning banners stack tall and would reach
         // into the fitted projection, letting the H/I and bend badges overdraw the text.
         // Measure the stack and fit the projection below it (every stay family), but keep
         // a minimum height so a tall stack (expanded sheet) cannot push it under the strip.
         let reserve = banner_stack_height(app, ui, free, title, side, family, projection);
-        banners_bottom = free.top() + reserve;
+        let banners_bottom = free.top() + reserve;
         let want = fit_area.min.y.max(banners_bottom + 6.0);
         let cap = (fit_area.max.y - 76.0).max(fit_area.min.y);
         fit_area.min.y = want.min(cap);
@@ -472,21 +471,6 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
         banner_y = rect.bottom() + 2.0;
     }
-    let mut placed: Vec<Rect> = Vec::new();
-    let mut layout = BadgeLayout {
-        free,
-        active: narrow,
-        floor_y: if narrow { banners_bottom + 2.0 } else { free.top() },
-        obstacles: covered,
-        placed: &mut placed,
-    };
-    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
-        let index = usize::from(gap.ring);
-        let Some((text, warn)) = clearance_rows.get(index) else { continue };
-        let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
-        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
-    }
-
     let scene = &app.doc().drawing.scene;
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
     let bends = config["bends"].as_array().cloned().unwrap_or_default();
@@ -503,12 +487,12 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     } else {
         None
     };
-    if let Some(notice) = notice {
+    let fixed = notice.is_some();
+    if let Some(notice) = &notice {
         texts.banner(banner_y, &format!("⚠ {notice}"), warning);
-        return;
     }
     let mut notices = Vec::new();
-    for (index, bend) in bends.iter().enumerate() {
+    for (index, bend) in bends.iter().enumerate().filter(|_| !fixed) {
         let y = bend["offset_y_mm"].as_f64().unwrap_or(0.0);
         let z = plan::vertical_offset(bend["offset_z_mm"].as_f64().unwrap_or(0.0));
         let warning = if y == 0.0 || projection.bend_vertices.get(index).is_none_or(Option::is_none) {
@@ -529,7 +513,16 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner_y = rect.bottom() + 4.0;
     }
 
-    if touch_navigation {
+    let mut placed = texts.placed;
+    let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, placed: &mut placed };
+    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
+        let index = usize::from(gap.ring);
+        let Some((text, warn)) = clearance_rows.get(index) else { continue };
+        let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
+        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
+    }
+
+    if fixed || touch_navigation {
         return;
     }
     let drag_active = app.drag.is_some();
@@ -805,40 +798,31 @@ fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, sid
     h
 }
 
-/// Where a badge may sit on a narrow canvas: below the banner stack, inside the
-/// canvas, and clear of the panels/status strip and of the badges already placed.
-/// Wide canvases keep the exact anchor (`active` is false).
+/// Where a badge may sit on a narrow canvas: inside it, clear of the panels and the status
+/// strip, of the texts and of the badges already placed. Wide canvases keep the exact anchor
+/// (`active` is false).
 struct BadgeLayout<'a> {
     free: Rect,
     active: bool,
-    floor_y: f32,
     obstacles: &'a [Rect],
     placed: &'a mut Vec<Rect>,
 }
 
 impl BadgeLayout<'_> {
-    /// Nudge a badge below the banner stack, inside the canvas, and clear of the
-    /// obstacles and the badges already placed; record the settled rect.
-    fn settle(&mut self, mut rect: Rect) -> Rect {
+    /// The clear place nearest to `rect`, recorded; none when the canvas is full.
+    fn settle(&mut self, rect: Rect) -> Option<Rect> {
         let size = rect.size();
-        if rect.min.y < self.floor_y {
-            rect.min.y = self.floor_y;
-        }
-        for _ in 0..16 {
-            let hit = self.obstacles.iter().chain(self.placed.iter()).find(|r| r.intersects(rect)).copied();
-            let Some(hit) = hit else { break };
-            let down = Rect::from_min_size(pos2(rect.min.x, hit.bottom() + 4.0), size);
-            let up = Rect::from_min_size(pos2(rect.min.x, hit.min.y - size.y - 4.0), size);
-            let down_ok = down.max.y <= self.free.bottom() && !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(down));
-            rect = if down_ok { down } else { up };
-            if rect.min.y < self.floor_y {
-                rect.min.y = self.floor_y;
-            }
-        }
-        let max = (self.free.max - size).max(self.free.min);
-        let rect = Rect::from_min_size(rect.min.clamp(self.free.min, max), size);
-        self.placed.push(rect);
-        rect
+        let (min, max) = (self.free.min, (self.free.max - size).max(self.free.min));
+        let at = |at: Pos2| Rect::from_min_size(at, size);
+        let clear = |p: &Pos2| !self.obstacles.iter().chain(self.placed.iter()).any(|o| o.intersects(at(*p)));
+        let want = rect.min.clamp(min, max);
+        let steps = |from: f32, to: f32| (0..=((to - from) / 6.0) as usize).map(move |i| from + 6.0 * i as f32);
+        let spot = Some(want).filter(clear).or_else(|| {
+            let all = steps(min.y, max.y).flat_map(|y| steps(min.x, max.x).map(move |x| pos2(x, y)));
+            all.filter(clear).min_by(|a, b| a.distance_sq(want).total_cmp(&b.distance_sq(want)))
+        })?;
+        self.placed.push(at(spot));
+        Some(at(spot))
     }
 }
 
@@ -851,7 +835,8 @@ fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, col
     let mut end = pos2((at.x + 18.0).min(free.right() - 12.0), (at.y - 18.0).max(free.top() + 12.0));
     let mut rect = Rect::from_center_size(end, vec2(24.0, 24.0));
     if layout.active {
-        rect = layout.settle(rect);
+        let Some(at) = layout.settle(rect) else { return };
+        rect = at;
         end = rect.center();
     }
     painter.line_segment([at, end], Stroke::new(1.0, ink.gamma_multiply(0.65)));
@@ -876,7 +861,8 @@ fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color3
     let max = (free.max - size).max(free.min);
     let mut rect = Rect::from_min_size(pos2(x, at.y - size.y / 2.0).clamp(free.min, max), size);
     if layout.active {
-        rect = layout.settle(rect);
+        let Some(at) = layout.settle(rect) else { return };
+        rect = at;
     }
     painter.rect_filled(rect, 5.0, bg);
     painter.galley(rect.min + vec2(5.0, 2.0), galley, ink);

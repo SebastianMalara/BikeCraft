@@ -1178,7 +1178,9 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     }
                     continue;
                 };
-                // Badges (H, I, B1) are marks on the drawing.
+                // Badges (H, I, B1) are marks on the drawing; a narrow canvas moves them off the texts.
+                let badges: Vec<Rect> =
+                    texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() <= 3).map(|t| t.2.expand(4.0)).collect();
                 let texts: Vec<_> = texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() > 3).collect();
                 for name in [title, sides[0], sides[1]] {
                     // Too little room for every one: the title goes first, the panel names it.
@@ -1206,6 +1208,9 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                         if let Some(area) = area.filter(|a| a.shrink(0.5).intersects(*rect)) {
                             failed.push(format!("{what}: {text:?} {rect:?} under {card} {area:?}"));
                         }
+                    }
+                    if clip.width() < 480.0 {
+                        failed.extend(badges.iter().filter(|b| b.intersects(*rect)).map(|b| format!("{what}: badge {b:?} over {text:?}")));
                     }
                     for other in &texts[i + 1..] {
                         if other.2.shrink(0.5).intersects(*rect) {
