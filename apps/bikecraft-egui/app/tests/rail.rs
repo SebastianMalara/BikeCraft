@@ -289,6 +289,12 @@ fn every_rail_icon_is_whole_inside_the_rail_on_low_windows() {
                         failed.push(format!("{size:?} {scale} ws{workspace}: handle {:?} under the rail", n.accesskit_node().label()));
                     }
                 }
+                // One beside the rail stays a target, its hit box cut back to the rail's edge.
+                let cut = h.query_all_by(|n| n.role() == Role::Slider).any(|n| (n.rect().left() - card.right() - 0.5).abs() < 0.1);
+                if (size, scale, workspace) == (vec2(667.0, 340.0), 1.5, 0) && !cut {
+                    let near: Vec<Rect> = h.query_all_by(|n| n.role() == Role::Slider).map(|n| n.rect()).collect();
+                    failed.push(format!("no handle left beside the rail {card:?}: {near:?}"));
+                }
             }
         }
     }

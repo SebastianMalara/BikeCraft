@@ -1170,10 +1170,22 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let component = node.component.as_deref();
         let movable = !locked && !node.drivers.is_empty();
         let tap = node_tap(node);
-        let hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
-        // The rail wins the tap: a handle under it is no target and no keyboard stop.
+        let mut hit = Rect::from_center_size(h.at, egui::Vec2::splat((h.radius * 2.0).max(16.0)));
+        // The rail wins the tap: a handle centred under it is no target and no keyboard stop, and
+        // one beside it gives up the part of its hit box that lies over the rail.
         let rail = app.probe.layout.filter(|l| l.tree_mode == panels::TreeMode::Rail).and_then(|l| l.tree);
-        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.intersects(hit));
+        if let Some(r) = rail.filter(|r| r.intersects(hit) && !r.contains(h.at)) {
+            if h.at.x > r.right() {
+                hit.min.x = hit.min.x.max(r.right() + 0.5);
+            } else if h.at.x < r.left() {
+                hit.max.x = hit.max.x.min(r.left() - 0.5);
+            } else if h.at.y < r.top() {
+                hit.max.y = hit.max.y.min(r.top() - 0.5);
+            } else {
+                hit.min.y = hit.min.y.max(r.bottom() + 0.5);
+            }
+        }
+        let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.contains(h.at));
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
         // A finger's tap on a handle that opens nothing still has to be reported,
         // so that it can go to a neighbour.
