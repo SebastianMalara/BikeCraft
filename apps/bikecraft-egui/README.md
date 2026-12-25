@@ -355,7 +355,7 @@ executable links OCCT locally.
 | Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes, worker | yes |
 | Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes | yes |
 | Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes | yes |
-| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes | yes |
+| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-bom.csv` | yes | yes | yes |
 | Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes | yes |
 | 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes | yes |
 | 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ only | OBJ and STEP |

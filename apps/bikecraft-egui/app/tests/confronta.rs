@@ -82,9 +82,9 @@ fn history_comparison_matches_studio_compare_and_gif() {
     let stack = studio["deltas"].as_array().unwrap().iter().find(|row| row["id"] == "stack").unwrap();
     assert!((stack["delta"].as_f64().unwrap() - 12.0).abs() < 1e-6, "{stack}");
     let (name, csv) = confronta::file(a, "download_csv").unwrap();
-    assert_eq!((name, csv.as_slice()), ("differenze-revisioni.csv", studio["csv"].as_str().unwrap().as_bytes()));
+    assert_eq!((name, csv.as_slice()), ("revision-differences.csv", studio["csv"].as_str().unwrap().as_bytes()));
     let (name, svg) = confronta::file(a, "download_svg").unwrap();
-    assert_eq!(name, "confronto-bikecraft.svg");
+    assert_eq!(name, "bikecraft-comparison.svg");
     let raw = studio["svg"].as_str().unwrap().replacen("opacity=\".55\"", "opacity=\"0.55\"", 1);
     assert_eq!(String::from_utf8(svg).unwrap(), bikecraft_egui::preview::paper_svg(a, &raw).unwrap());
     let form = a.form().unwrap();
@@ -117,7 +117,7 @@ fn history_comparison_matches_studio_compare_and_gif() {
     let studio_gif =
         sheet_pdf::job::Job::Gif { frames, options: settings, background: Some(bikecraft_ui_kit::theme::PAPER.to_array()) }.run().unwrap();
     let (name, gif) = confronta::file(a, "gif").unwrap();
-    assert_eq!(name, "morph-bikecraft.gif");
+    assert_eq!(name, "bikecraft-morph.gif");
     assert_eq!(gif, studio_gif);
 
     assert_eq!((pretty(&a.doc().document), a.doc().history.steps().len()), before);

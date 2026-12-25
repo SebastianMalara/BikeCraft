@@ -40,9 +40,9 @@ const PROJECT_BYTES: usize = 512_000;
 /// Longest side of the photo kept for the previews.
 const PREVIEW_SIDE: u32 = 1600;
 
-pub const SVG_FILE: &str = "confronto-bikecraft.svg";
-pub const CSV_FILE: &str = "differenze-revisioni.csv";
-pub const GIF_FILE: &str = "morph-bikecraft.gif";
+pub const SVG_FILE: &str = "bikecraft-comparison.svg";
+pub const CSV_FILE: &str = "revision-differences.csv";
+pub const GIF_FILE: &str = "bikecraft-morph.gif";
 
 const OPEN_JSON: &str = "confronta.json";
 const OPEN_PHOTO: &str = "confronta.photo";

@@ -979,7 +979,7 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             if report.is_null() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(FileExport::ready("bikecraft-distinta.csv", mass_csv(report, &catalog_evidence(scene, lang))))
+            Ok(FileExport::ready("bikecraft-bom.csv", mass_csv(report, &catalog_evidence(scene, lang))))
         }
         _ => Err(lang.t("core.exportFailed").into()),
     }

@@ -469,7 +469,7 @@ fn studio_construction_and_component_selection_match() {
         })
         .collect();
     let result = construction::from_payload(&json!({"documents":[app.doc().document],"fields":ordered}), app.engine.resources()).unwrap();
-    assert_eq!(file.name, result["filename"].as_str().unwrap());
+    assert_eq!(file.name, "construction-dimensions.csv");
     assert_eq!(file.bytes, result["csv"].as_str().unwrap().as_bytes());
     app.form_action("reset_columns");
     assert!(app.panel().unwrap().sel.is_empty());
@@ -702,7 +702,7 @@ fn studio_mass_csv_goldens() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/esporta");
         app.open_command("export_bom");
         let actual = esporta::encode(app, "download_bom").unwrap();
-        assert_eq!(actual.name, "bikecraft-distinta.csv");
+        assert_eq!(actual.name, "bikecraft-bom.csv");
         assert!(actual.bytes == std::fs::read(path.join(format!("{stem}.csv"))).unwrap(), "{name}: full BOM differs from Studio");
         app.open_command("export_components");
         app.form_instant("front_wheel", "true");
