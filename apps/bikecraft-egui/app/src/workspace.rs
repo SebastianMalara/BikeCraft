@@ -1267,8 +1267,9 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         let available = work.contains(h.at) && !covered.iter().any(|r| r.contains(h.at)) && !rail.is_some_and(|r| r.contains(h.at));
         let dragging = matches!(&app.drag, Some(Drag { target: DragTarget::Node(id), .. }) if *id == node.id);
         // A finger's tap on a handle that opens nothing still has to be reported,
-        // so that it can go to a neighbour.
-        let sense = match (finger || opens, movable) {
+        // so that it can go to a neighbour. A tube's handle senses clicks for a mouse
+        // too: at the first touch of a session the finger is not known yet.
+        let sense = match (finger || tap.is_some(), movable) {
             (true, true) => Sense::click_and_drag(),
             (true, false) => Sense::click(),
             (false, true) => Sense::drag(),
@@ -1335,8 +1336,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             .iter()
             .enumerate()
             .filter(|(_, h)| on_canvas(h.at))
-            // A handle with no field of its own gives way to one that has a number.
-            .map(|(i, h)| (i, h.at, h.radius, tap && matches!(node_tap(&h.node), None | Some(Tap::Tube(_)))))
+            .map(|(i, h)| (i, h.at, h.radius, tap && node_tap(&h.node).is_none()))
             .collect();
         let labels: Vec<Rect> = placed.iter().map(|r| r.rect).collect();
         aim(p, &nodes, &labels)
