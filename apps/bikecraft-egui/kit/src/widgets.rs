@@ -397,7 +397,10 @@ pub fn drop_down(
 ) -> egui::InnerResponse<Option<()>> {
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
-    let height = (ui.ctx().content_rect().height() - 32.0).min(300.0);
+    // A list with a filter box stays open on a click inside: on a low window it leaves room for a
+    // finger outside, to close it.
+    let spare = if filter.is_some() { 104.0 } else { 32.0 };
+    let height = (ui.ctx().content_rect().height() - spare).min(300.0);
     // A click in a list with a filter box does not close it: the box takes it. A picked row
     // closes the list itself ([`list_row`]).
     let combo = match filter {

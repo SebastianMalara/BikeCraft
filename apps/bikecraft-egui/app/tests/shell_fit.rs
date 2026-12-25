@@ -73,6 +73,7 @@ fn projects(hs: &mut Harness<'static, State>, count: usize) {
     settle(hs);
 }
 
+#[derive(Clone)]
 struct Shown {
     id: Id,
     label: String,
@@ -2719,4 +2720,117 @@ fn the_filter_box_takes_a_click_and_a_tap() {
     println!("filtered lists: {seen:?}");
     assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
     assert!(seen.len() >= 5, "only {} filtered lists", seen.len());
+}
+
+/// On a low window an open filtered list leaves room for a finger above or below it, to tap
+/// outside and close it, and its rows still scroll.
+#[test]
+fn a_filtered_list_on_a_low_window_leaves_room_to_tap_outside() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (mut tried, mut failed) = (0, Vec::new());
+    for (size, scale) in [(vec2(844.0, 390.0), 1.5), (vec2(844.0, 390.0), 1.0), (vec2(667.0, 340.0), 1.0)] {
+        window(&mut hs, size, scale);
+        for cmd in every_panel() {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            let ctx = hs.ctx.clone();
+            let shown = panel_place(&hs).map(|(layer, _)| widgets(&ctx, layer)).unwrap_or_default();
+            for list in shown.into_iter().filter(|w| w.role == Some(Role::ComboBox) && w.focusable) {
+                give_focus(&mut hs, list.id);
+                press(&hs, Key::Enter, Modifiers::NONE);
+                settle(&mut hs);
+                let popup = list.id.with("popup");
+                let layer = LayerId::new(egui::Order::Foreground, popup);
+                let filtered = widgets(&ctx, layer).iter().any(|r| r.role == Some(Role::TextInput));
+                if let Some(rect) = ctx.memory(|m| m.area_rect(popup)).filter(|_| filtered) {
+                    tried += 1;
+                    let screen = ctx.content_rect();
+                    let free = (rect.top() - screen.top()).max(screen.bottom() - rect.bottom());
+                    if free < 44.0 {
+                        failed.push(format!("{}x{} {scale} {cmd}: {free} free beside {rect:?} of {screen:?}", size.x, size.y));
+                    }
+                }
+                egui::Popup::close_all(&ctx);
+                settle(&mut hs);
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(tried >= 6, "only {tried} filtered lists opened");
+    assert!(failed.is_empty(), "{} of {tried}:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// In a check, the focus can move by key while the mouse still rests on another field: the letter
+/// that scrolls into view is the focused field's, not the hovered one's.
+#[test]
+fn a_check_scrolls_to_the_focused_letter_not_the_hovered_one() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    let (mut tried, mut failed) = (0, Vec::new());
+    for (size, scale) in [(vec2(667.0, 340.0), 1.3), (vec2(844.0, 390.0), 1.5)] {
+        window(&mut hs, size, scale);
+        // The panels whose drawing is `checks.rs`.
+        for cmd in every_panel().into_iter().filter(|c| matches!(*c, "tolerances" | "fork_travel" | "steering" | "lean" | "uci" | "mass")) {
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            let beside = app(&mut hs).probe.layout.is_some_and(|l| l.params_columns);
+            if let Some((layer, place)) = panel_place(&hs).filter(|_| beside) {
+                let ctx = hs.ctx.clone();
+                let shown = |ctx: &egui::Context| widgets(ctx, layer);
+                let letter = |ctx: &egui::Context, c: &str| {
+                    shown(ctx).into_iter().find(|w| w.label.starts_with(&format!("{c} \u{2014} ")) && w.role == Some(Role::Button))
+                };
+                // The fields by the letter their row is marked with.
+                let marks = texts(&hs, place);
+                let fields: Vec<(String, Shown)> = shown(&ctx)
+                    .into_iter()
+                    .filter(|w| w.role == Some(Role::TextInput) && w.visible.height() > 20.0)
+                    .filter_map(|w| {
+                        let near = |m: &&(String, Rect, Rect)| {
+                            m.0.len() == 1 && m.1.right() <= w.rect.right() && (m.1.center().y - w.rect.center().y).abs() < 14.0
+                        };
+                        marks.iter().find(near).map(|m| (m.0.clone(), w.clone()))
+                    })
+                    .collect();
+                // Partly scrolled too: the drawing stays in sight while the focused letter is not.
+                for (name, field) in &fields {
+                    for ((other_name, other), by) in fields.iter().flat_map(|f| (0..24).map(move |step| (f, step as f32 * -5.0))) {
+                        if name == other_name {
+                            continue;
+                        }
+                        ctx.memory_mut(|m| m.surrender_focus(field.id));
+                        scroll_panel(&mut hs, place, &COLUMNS[..1], 600.0);
+                        if by < 0.0 {
+                            scroll_panel(&mut hs, place, &COLUMNS[..1], by);
+                        }
+                        if letter(&ctx, name).is_some_and(|w| w.visible.height() >= w.rect.height() - 0.5) {
+                            continue;
+                        }
+                        hs.event(Event::PointerMoved(other.rect.center()));
+                        settle(&mut hs);
+                        // The focus moves as a key moves it, in a frame in which the mouse moves too.
+                        ctx.memory_mut(|m| m.request_focus(field.id));
+                        hs.event(Event::PointerMoved(other.rect.center() + vec2(1.0, 0.0)));
+                        hs.step();
+                        settle(&mut hs);
+                        if letter(&ctx, name).is_none() {
+                            continue;
+                        }
+                        tried += 1;
+                        if letter(&ctx, name).is_none_or(|w| w.visible.height() < w.rect.height() - 0.5) {
+                            failed.push(format!("{cmd} {scale}: {name} with the mouse on {other_name}, scrolled {by}"));
+                        }
+                        hs.event(Event::PointerMoved(pos2(1.0, 1.0)));
+                        settle(&mut hs);
+                    }
+                }
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+    assert!(tried > 0, "no hidden letter to try");
+    assert!(failed.is_empty(), "{} of {tried}:\n{}", failed.len(), failed.join("\n"));
 }
