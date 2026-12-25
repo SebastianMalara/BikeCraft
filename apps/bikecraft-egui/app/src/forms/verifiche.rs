@@ -733,14 +733,18 @@ fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Val
                     }
                     if inputs[&format!("{side}:lever")] == true {
                         // Name the empty field: the core would only say it read `null`.
-                        let coordinates = [("start", ["X", "Y", "Z"]), ("end", ["X", "Y", "Z"])];
-                        let needed = std::iter::once(("radius".to_owned(), "steering.leverRadius".to_owned()))
-                            .chain(coordinates.into_iter().flat_map(|(end, axes)| {
-                                axes.into_iter().enumerate().map(move |(i, axis)| (format!("{end}{i}"), format!("steering.{end}{axis}")))
-                            }));
+                        let needed = [
+                            ("radius", "steering.leverRadius"),
+                            ("start0", "steering.startX"),
+                            ("start1", "steering.startY"),
+                            ("start2", "steering.startZ"),
+                            ("end0", "steering.endX"),
+                            ("end1", "steering.endY"),
+                            ("end2", "steering.endZ"),
+                        ];
                         for (field, label) in needed {
                             if !inputs[&format!("{side}:{field}")].is_number() {
-                                let field = format!("{} · {}", ctx.t(&format!("steering.mounted.{side}")), ctx.t(&label));
+                                let field = format!("{} · {}", ctx.t(&format!("steering.mounted.{side}")), ctx.t(label));
                                 return Err(ctx.lang.f("refusal.empty", &[("field", &field)]));
                             }
                         }
