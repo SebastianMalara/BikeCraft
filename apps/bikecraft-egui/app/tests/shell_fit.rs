@@ -1526,6 +1526,66 @@ fn a_hidden_letter_scrolls_into_view_with_its_field() {
     assert!(failed.is_empty(), "{} of {tried:?}:\n{}", failed.len(), failed.join("\n"));
 }
 
+/// On a phone on its side with text at 150 % (563x260 points) the field that takes the focus ends
+/// whole in view, however it took it and wherever the panel was scrolled.
+#[test]
+fn a_field_of_the_main_dimensions_stays_in_view_with_the_focus() {
+    const KEYS: [&str; 6] = ["reach", "stack", "head_angle", "seat_angle", "chainstay", "bb_drop"];
+    let mut failed = Vec::new();
+    let check = |hs: &Harness<'static, State>, step: String, failed: &mut Vec<String>| {
+        let field = hs.ctx.memory(|m| m.focused()).and_then(|id| hs.ctx.read_response(id));
+        let place = panel_place(hs).map(|p| p.1);
+        match field.zip(place) {
+            Some((f, place)) if f.interact_rect.height() + 0.6 >= f.rect.height() && place.expand(0.6).contains_rect(f.rect) => {}
+            at => failed.push(format!("{step}: {:?}", at.map(|(f, place)| (f.rect, f.interact_rect, place)))),
+        }
+    };
+    // Tapping a reading on the drawing, on a fresh page: the panel opens on its field.
+    for key in KEYS {
+        let mut hs = harness();
+        full_project(&mut hs, Lang::It);
+        window(&mut hs, vec2(844.0, 390.0), 1.5);
+        app(&mut hs).open_reading(key);
+        settle(&mut hs);
+        check(&hs, format!("tap {key}"), &mut failed);
+        // The same reading again, with the panel open and scrolled to either end.
+        let (_, place) = panel_place(&hs).unwrap();
+        for by in [-600.0, 600.0] {
+            for again in KEYS {
+                scroll_panel(&mut hs, place, &COLUMNS[1..], by);
+                app(&mut hs).open_reading(again);
+                settle(&mut hs);
+                check(&hs, format!("tap {again} after {key}, scrolled {by}"), &mut failed);
+            }
+        }
+    }
+    let mut hs = harness();
+    full_project(&mut hs, Lang::It);
+    window(&mut hs, vec2(844.0, 390.0), 1.5);
+    app(&mut hs).open_command("primary");
+    settle(&mut hs);
+    let (layer, place) = panel_place(&hs).unwrap();
+    let fields: Vec<Id> =
+        widgets(&hs.ctx, layer).into_iter().filter(|w| w.role == Some(Role::TextInput) && w.focusable).map(|w| w.id).collect();
+    assert_eq!(fields.len(), KEYS.len());
+    for by in [-600.0, 600.0] {
+        for (i, id) in fields.iter().enumerate() {
+            scroll_panel(&mut hs, place, &COLUMNS[1..], by);
+            give_focus(&mut hs, *id);
+            check(&hs, format!("focus field {i}, scrolled {by}"), &mut failed);
+        }
+    }
+    for key in [Modifiers::NONE, Modifiers::SHIFT] {
+        give_focus(&mut hs, if key.shift { fields[fields.len() - 1] } else { fields[0] });
+        for i in 1..fields.len() {
+            press(&hs, Key::Tab, key);
+            settle(&mut hs);
+            check(&hs, format!("Tab {i}, shift {}", key.shift), &mut failed);
+        }
+    }
+    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
 /// Where the pointer turns the wheel: over the drawing's column, and over the fields.
 const COLUMNS: [f32; 2] = [0.25, 0.8];
 fn scroll_panel(hs: &mut Harness<'static, State>, place: Rect, columns: &[f32], by: f32) {

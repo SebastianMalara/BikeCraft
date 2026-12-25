@@ -468,6 +468,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
         .min_scrolled_height(0.0)
+        // A scroll still on its way adds to the next one and can pass the field with the focus.
+        .animated(false)
         .show(&mut child, |ui| {
             if is_primary {
                 primary_form(app, ui, sheet, body.height());
