@@ -420,6 +420,12 @@ pub fn layout(req: &Request) -> Layout {
         if tree_mode == TreeMode::Rail && short > 0.0 {
             rect = rect.expand2(egui::vec2(0.0, short / 2.0));
         }
+        // A low rail lies in rows: the card ends under the last one, the canvas has the rest.
+        if tree_mode == TreeMode::Rail && rect.height() < 200.0 {
+            let slot = |i| rail_slot(i, rect.height()).y;
+            let used = (0..req.rail_icons).map(slot).fold(0.0, f32::max) + RAIL_BUTTON + slot(0);
+            rect.set_height(used.min(rect.height()));
+        }
         rect
     });
 
@@ -606,6 +612,26 @@ mod tests {
         assert_eq!(l.tree.unwrap().width(), 240.0);
         assert_eq!(l.params.unwrap().width(), 280.0);
         check(&l);
+    }
+
+    #[test]
+    fn a_low_rail_card_ends_under_its_rows() {
+        for h in [40.0, 66.0, 90.0, 110.0, 160.0, 199.0] {
+            let mut r = req(563.0, h);
+            r.params_open = false;
+            let card = layout(&r).tree.unwrap();
+            let slots: Vec<_> = (0..r.rail_icons).map(|i| rail_slot(i, card.height())).collect();
+            // The icons stand where they stood in the full height.
+            // A rail lower than a button borrows the gaps around it.
+            let height = (h - 2.0 * EDGE_GAP).max((RAIL_BUTTON + 2.0).min(h));
+            let full: Vec<_> = (0..r.rail_icons).map(|i| rail_slot(i, height)).collect();
+            assert_eq!(slots, full, "{h}: the icons moved");
+            let bottom = slots.iter().map(|s| s.y).fold(0.0, f32::max) + RAIL_BUTTON;
+            assert!(card.height() - bottom <= slots[0].y + 0.5, "{h}: {} empty under the icons", card.height() - bottom);
+        }
+        let mut tall = req(563.0, 700.0);
+        tall.params_open = false;
+        assert_eq!(layout(&tall).tree.unwrap().height(), 700.0 - 2.0 * EDGE_GAP);
     }
 
     #[test]

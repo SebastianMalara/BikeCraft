@@ -2,7 +2,7 @@
 //! it shows does what its name says, by mouse, finger and keyboard, stays whole inside the
 //! rail on low windows, and leaves the panel being edited alone.
 
-use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::app::{BikeCraftApp, ImportReview, ImportSource, Screen};
 use bikecraft_egui::commands::{COMMANDS, Run};
 use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
@@ -682,6 +682,10 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
         "share" => app(&mut h).run(Action::Share, &ctx),
         "archive" => app(&mut h).run(Action::Archive, &ctx),
         "link" => app(&mut h).link_dialog = Some("https://example.com".into()),
+        "import review" => {
+            app(&mut h).import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file: "x".into(), result: Err("x".into()) })
+        }
+        "wizard" => app(&mut h).wizard = Some(bikecraft_egui::wizard::Wizard::new()),
         other => panic!("{other}"),
     }
     settle(&mut h);
@@ -692,7 +696,19 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
 fn no_shortcut_reaches_behind_a_modal() {
     let mut failed = Vec::new();
     for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
-        for name in ["pending changes", "quit", "close tab", "about", "settings", "templates", "share", "archive", "link"] {
+        for name in [
+            "pending changes",
+            "quit",
+            "close tab",
+            "about",
+            "settings",
+            "templates",
+            "share",
+            "archive",
+            "link",
+            "import review",
+            "wizard",
+        ] {
             let mut h = modal(size, name);
             if h.ctx.memory(|m| m.top_modal_layer()).is_none() {
                 failed.push(format!("{size:?} {name}: no modal open"));
@@ -944,11 +960,13 @@ fn a_tap_on_a_handle_beside_the_rail_list_brings_the_panel_back_on_its_field() {
     let same = handle_opening("primary", true);
     let other = handle_opening("primary", false);
     for size in [vec2(390.0, 844.0), vec2(360.0, 740.0)] {
-        for (id, want) in [&same, &other] {
+        for ((id, want), apply) in [(&same, false), (&other, false), (&other, true)] {
             let mut h = project(size, 1.0, 0);
             app(&mut h).open_command("primary");
             settle(&mut h);
-            app(&mut h).panel_mut().expect("panel").draft[0] = "577".into();
+            // Apply needs a value the frame takes; the others never apply it.
+            let typed = if apply { "401" } else { "577" };
+            app(&mut h).panel_mut().expect("panel").draft[0] = typed.into();
             let at = icon(&mut h, &names()[2]).expect("tubes");
             press(&mut h, at, Press::Touch);
             assert!(tree_open(&h) && !panel_drawn(&mut h));
@@ -960,16 +978,32 @@ fn a_tap_on_a_handle_beside_the_rail_list_brings_the_panel_back_on_its_field() {
             // Another panel first asks about the typed value, as with the list shut.
             if want.0 != "primary" {
                 assert!(app(&mut h).pending_cmd.is_some(), "{size:?}: {} opened over a typed value", want.0);
-                app(&mut h).answer_pending(Some(false));
+                // Cancel keeps the typed value and the panel; the same tap asks again.
+                app(&mut h).answer_pending(None);
+                settle(&mut h);
+                let kept = app(&mut h).panel().map(|p| (p.cmd, p.draft[0].clone()));
+                assert_eq!(kept, Some(("primary", typed.to_owned())), "{size:?}: after Cancel");
+                if !tree_open(&h) {
+                    let at = icon(&mut h, &names()[2]).expect("tubes");
+                    press(&mut h, at, Press::Touch);
+                }
+                let spot = handle_at(&h, id);
+                tap(&mut h, spot);
+                assert!(app(&mut h).pending_cmd.is_some(), "{size:?}: not asked again");
+                app(&mut h).answer_pending(Some(apply));
                 settle(&mut h);
             }
             assert!(!tree_open(&h) && panel_drawn(&mut h), "{size:?} {}: the list stayed", want.0);
             assert_eq!(opened(&mut h), Some(*want), "{size:?}");
+            if apply {
+                let stack = app(&mut h).doc().document.to_string().contains("401");
+                assert!(stack, "{size:?}: Apply did not write the typed value");
+            }
             let panel = app(&mut h).probe.layout.and_then(|l| l.params).expect("panel");
             let field = h.ctx.read_response(want.1).expect("the field is drawn").rect;
             assert!(panel.expand(1.0).contains_rect(field), "{size:?} {}: {field:?} outside {panel:?}", want.0);
             if want.0 == "primary" {
-                assert_eq!(app(&mut h).panel().expect("panel").draft[0], "577", "{size:?}");
+                assert_eq!(app(&mut h).panel().expect("panel").draft[0], typed, "{size:?}");
             }
         }
     }
@@ -1119,4 +1153,95 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
     }
     assert!(opened >= 6, "the list's strip was seen only {opened} times: {failed:?}");
     assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// On Home a dialog keeps the screen: Fit view does not go to the project behind it.
+#[test]
+fn fit_view_behind_a_dialog_on_home_changes_nothing() {
+    let mut failed = Vec::new();
+    for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
+        for name in ["about", "settings", "templates", "share", "archive", "link", "import review", "wizard"] {
+            let mut h = modal(size, name);
+            app(&mut h).screen = Screen::Home;
+            settle(&mut h);
+            assert!(h.ctx.memory(|m| m.top_modal_layer()).is_some(), "{size:?} {name}: no modal open");
+            command_key(&mut h, Key::Num0);
+            if app(&mut h).screen != Screen::Home || h.ctx.memory(|m| m.top_modal_layer()).is_none() {
+                failed.push(format!("{size:?} {name}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
+/// In a dialog's field copy, paste and Esc work on the text, and nothing behind moves.
+#[test]
+fn a_dialogs_field_keeps_copy_paste_and_escape() {
+    for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
+        let mut h = modal(size, "settings");
+        let before = behind(app(&mut h));
+        let search = h.query_all_by_label_contains(Lang::En.t("settings.search")).find(|n| n.accesskit_node().role() == Role::TextInput);
+        let node = search.expect("search field").accesskit_node().locate().0;
+        focus(&mut h, node);
+        h.event(Event::Text("grid".into()));
+        settle(&mut h);
+        assert_eq!(app(&mut h).settings_query, "grid", "{size:?}");
+        command_key(&mut h, Key::A);
+        h.event(Event::Copy);
+        h.step();
+        let copied = h.output().platform_output.commands.clone();
+        assert!(copied.contains(&egui::OutputCommand::CopyText("grid".into())), "{size:?}: {copied:?}");
+        h.event(Event::Paste("units".into()));
+        settle(&mut h);
+        assert_eq!(app(&mut h).settings_query, "units", "{size:?}");
+        // Esc clears the search, then closes the window.
+        key(&mut h, Key::Escape);
+        assert!(app(&mut h).settings_query.is_empty() && app(&mut h).settings_open, "{size:?}");
+        key(&mut h, Key::Escape);
+        assert!(!app(&mut h).settings_open, "{size:?}");
+        // All else is as it was: the window alone is closed.
+        app(&mut h).settings_open = true;
+        assert_eq!(behind(app(&mut h)), before, "{size:?}: something behind moved");
+    }
+}
+
+/// A list the window, project or workspace ended does not come back to focus its old field.
+#[test]
+fn a_dropped_list_forgets_the_field_it_was_opened_from() {
+    for case in ["wider", "workspace", "document"] {
+        let mut h = project(vec2(390.0, 844.0), 1.0, 0);
+        let mut p = app(&mut h).prefs();
+        p.tree_collapsed = false;
+        app(&mut h).set_prefs(p);
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        let field = egui::Id::NULL.with(("primary-field", "stack"));
+        h.ctx.memory_mut(|m| m.request_focus(field));
+        settle(&mut h);
+        let at = icon(&mut h, &names()[2]).expect("tubes");
+        press(&mut h, at, Press::Touch);
+        assert!(tree_open(&h), "{case}: no list");
+        match case {
+            "wider" => {
+                h.set_size(vec2(1440.0, 900.0));
+            }
+            "workspace" => {
+                app(&mut h).set_workspace(1);
+            }
+            _ => {
+                app(&mut h).new_from_starter("road");
+            }
+        }
+        settle(&mut h);
+        // Back where the whole tree fits, then fold it.
+        h.set_size(vec2(1440.0, 900.0));
+        app(&mut h).set_workspace(0);
+        settle(&mut h);
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        let collapse = format!("{} (⌘B)", Lang::En.t("collapse"));
+        let at = nodes(&h, Role::Button, &collapse)[0];
+        press(&mut h, at, Press::Click);
+        assert_ne!(h.ctx.memory(|m| m.focused()), Some(field), "{case}: the old field took the focus");
+    }
 }

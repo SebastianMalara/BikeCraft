@@ -159,7 +159,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     });
     // The list ends when the window has room for both, or with its project or workspace.
     if !(list && layout.forced_rail) {
-        app.rail_list = None;
+        app.drop_rail_list();
     }
     app.probe.canvas = Some(work);
 
