@@ -1,0 +1,440 @@
+//! Every panel's refusals (E1, E3): one reason in the panel's language on the
+//! refused field, the typed text kept, the project untouched and, on a phone,
+//! the field in view. The sweeps visit every numeric field of every panel.
+
+use bikecraft_egui::app::BikeCraftApp;
+use bikecraft_egui::forms::{self, Behaviour, Kind};
+use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::settings::Settings;
+use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::Harness;
+use std::collections::BTreeSet;
+
+const PROJECTS: [&str; 4] = [
+    include_str!("../../../../examples/gravel-mass.json"),
+    include_str!("../../../../examples/gravel-seating.json"),
+    include_str!("../../../../examples/albarda-custom-assembly.json"),
+    include_str!("../../../../examples/gravel-drivetrain.json"),
+];
+const LANGS: [Lang; 6] = [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
+const BAD: [&str; 4] = ["9999999", "-9999999", "", "abc"];
+/// Numeric fields of the panels, the six primary dimensions included. A new
+/// field raises this: add it knowingly.
+const FIELDS: usize = 431;
+
+/// The core sets no limit on these, so an absurd number is saved as typed.
+/// Readings of a built frame are also recorded however far out they are (E4).
+fn unruled(cmd: &str, key: &str) -> bool {
+    match cmd {
+        "fenders" => matches!(key, "angle_deg" | "diameter_mm" | "eyelet_x_mm" | "eyelet_z_mm" | "eyelet_outboard_mm"),
+        "inspection" => key.starts_with("m:"),
+        "sleeves" => key.starts_with("gusset."),
+        "wheels" => key == "rim_width_mm",
+        _ => false,
+    }
+}
+
+/// Accepted with nothing saved: the part is not fitted in this project, or the
+/// number only drives the panel's own view or download.
+fn idle(cmd: &str, key: &str) -> bool {
+    match cmd {
+        "derailleurs" => true,
+        "sleeves" => key.starts_with("seat_"),
+        _ => matches!((cmd, key), ("export_bom", "allowance") | ("export_png", "dpi") | ("gear_table", "cadence_rpm")),
+    }
+}
+
+fn app(lang: Lang, project: &str) -> BikeCraftApp {
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+    assert!(app.load(serde_json::from_str(project).unwrap(), None, "opened", true));
+    app
+}
+
+/// One numeric field: the project, panel, selector choice and field.
+#[derive(Clone)]
+struct Target {
+    project: &'static str,
+    cmd: &'static str,
+    variant: Option<(String, String)>,
+    key: String,
+    index: usize,
+}
+
+impl Target {
+    fn name(&self) -> String {
+        format!("{}.{} {:?}", self.cmd, self.key, self.variant)
+    }
+    fn open(&self, app: &mut BikeCraftApp) {
+        app.close_panel();
+        app.open_command(self.cmd);
+        if let Some((key, value)) = &self.variant {
+            app.choose_form_selector(key, value.clone());
+        }
+    }
+}
+
+/// Every numeric field, once: the first project and selector choice showing it.
+fn targets() -> Vec<Target> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for project in PROJECTS {
+        let mut app = app(Lang::It, project);
+        let mut commands = forms::commands();
+        commands.sort_unstable();
+        for cmd in commands {
+            let mut target = Target { project, cmd, variant: None, key: String::new(), index: 0 };
+            target.open(&mut app);
+            if !app.panel().is_some_and(|p| p.cmd == cmd) {
+                continue;
+            }
+            let Some(form) = app.form() else { continue };
+            let mut variants: Vec<Option<(String, String)>> = vec![None];
+            for field in form.fields.iter().filter(|f| f.behaviour == Behaviour::Selector) {
+                match &field.kind {
+                    Kind::Choice(options) | Kind::Chips(options) => {
+                        variants.extend(options.iter().map(|o| Some((field.key.clone(), o.0.clone()))));
+                    }
+                    Kind::Check => variants.push(Some((field.key.clone(), (field.value != "true").to_string()))),
+                    _ => {}
+                }
+            }
+            for variant in variants {
+                target.variant = variant;
+                target.open(&mut app);
+                let Some(form) = app.form() else { continue };
+                for (index, field) in form.fields.iter().enumerate() {
+                    if matches!(field.kind, Kind::Number { .. }) && field.enabled && seen.insert((cmd, field.key.clone())) {
+                        out.push(Target { key: field.key.clone(), index, ..target.clone() });
+                    }
+                }
+            }
+        }
+    }
+    // The primary dimensions have their own panel.
+    for index in 0..6 {
+        out.push(Target { project: PROJECTS[0], cmd: "primary", variant: None, key: format!("primary {index}"), index });
+    }
+    out
+}
+
+/// The reason is one of the panel's own sentences: not the engine's, not the
+/// neutral fallback.
+fn assert_worded(app: &BikeCraftApp, error: &str, at: &str) {
+    assert!(!error.trim().is_empty(), "{at}: no reason");
+    assert!(app.engine.refusal(error).is_none(), "{at}: engine text on screen: {error}");
+    assert_ne!(error, app.lang().t("refusal.fallback"), "{at}: the rule's detail is lost");
+    assert!(!error.contains("refusal.") && !error.contains(concat!("geometry", ".")) && !error.contains('{'), "{at}: missing text: {error}");
+}
+
+#[test]
+fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
+    let targets = targets();
+    assert_eq!(targets.len(), FIELDS);
+    let mut tally = Vec::new();
+    for lang in LANGS {
+        let mut app = app(lang, PROJECTS[0]);
+        let mut loaded = PROJECTS[0];
+        let (mut refused, mut saved, mut kept) = (0, 0, 0);
+        for target in &targets {
+            for bad in BAD {
+                if loaded != target.project {
+                    app = self::app(lang, target.project);
+                    loaded = target.project;
+                }
+                target.open(&mut app);
+                let at = format!("{lang:?} {} {bad:?}", target.name());
+                app.panel_mut().unwrap_or_else(|| panic!("{at}: no panel")).draft[target.index] = bad.into();
+                let before = bikecraft_host::project::save(&app.doc().document);
+                let steps = app.doc().history.steps().len();
+                let accepted = app.apply_panel();
+                let changed = app.doc().history.steps().len() != steps;
+                if accepted {
+                    if changed {
+                        // An emptied optional value is cleared; anything else needs a reason here.
+                        assert!(bad.is_empty() || unruled(target.cmd, &target.key), "{at}: saved");
+                        saved += 1;
+                        loaded = "";
+                    } else {
+                        assert!(bad.is_empty() || idle(target.cmd, &target.key), "{at}: silently dropped");
+                        kept += 1;
+                    }
+                    continue;
+                }
+                refused += 1;
+                assert!(!changed, "{at}: refused and yet committed");
+                assert_eq!(bikecraft_host::project::save(&app.doc().document), before, "{at}: document");
+                let panel = app.panel().unwrap_or_else(|| panic!("{at}: the panel closed"));
+                assert_eq!(panel.draft[target.index], bad, "{at}: draft");
+                assert_worded(&app, panel.error.as_deref().unwrap_or_default(), &at);
+                if target.cmd == "primary" {
+                    assert_eq!(panel.focus, Some(target.index), "{at}: field");
+                } else {
+                    assert_eq!(panel.error_field, Some(target.index), "{at}: marked field");
+                }
+            }
+        }
+        tally.push((refused, saved, kept));
+    }
+    assert_eq!(tally, [TALLY; 6]);
+}
+
+/// Outcomes per language: refused, saved, accepted without saving.
+const TALLY: (usize, usize, usize) = (1489, 54, 181);
+
+type State = Option<BikeCraftApp>;
+
+#[test]
+fn on_a_phone_the_refused_field_is_in_view_and_described_by_the_one_reason() {
+    let targets = targets();
+    let settings = Settings { lang: Lang::It, ..Settings::default() };
+    let mut h: Harness<'_, State> =
+        Harness::builder().with_size(egui::vec2(390.0, 844.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+    h.step();
+    let mut loaded = "";
+    let mut checked = 0;
+    for target in &targets {
+        if loaded != target.project {
+            let document = serde_json::from_str(target.project).unwrap();
+            assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+            loaded = target.project;
+        }
+        let at = target.name();
+        target.open(h.state_mut().as_mut().unwrap());
+        // A study window keeps what was typed when it closes: start clean.
+        h.state_mut().as_mut().unwrap().reset_draft();
+        h.run_steps(3);
+        // A drawn panel may have gained a row since the list was made: find the field again.
+        let app = h.state_mut().as_mut().unwrap();
+        let index = app.form().and_then(|f| f.fields.iter().position(|f| f.key == target.key)).unwrap_or(target.index);
+        app.panel_mut().unwrap().draft[index] = "abc".into();
+        // As on screen: a frame between typing and Apply.
+        h.run_steps(2);
+        if h.state_mut().as_mut().unwrap().apply_panel() {
+            assert!(idle(target.cmd, &target.key), "{at}: accepted");
+            continue;
+        }
+        h.run_steps(8);
+        let app = h.state().as_ref().unwrap();
+        let error = app.panel().and_then(|p| p.error.clone()).unwrap_or_default();
+        let visible = app.probe.window.or_else(|| app.probe.layout.and_then(|l| l.params)).unwrap_or_else(|| panic!("{at}: no panel"));
+        let marked: Vec<_> = h
+            .query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some())
+            .map(|n| (n.rect(), n.accesskit_node().data().described_by().len()))
+            .collect();
+        assert_eq!(marked.len(), 1, "{at}: one marked field: {marked:?}");
+        let (field, described) = marked[0];
+        assert!(visible.contains_rect(field.shrink(1.0)), "{at}: field {field:?} outside {visible:?}");
+        assert!(described >= 1, "{at}: the field is not described by the reason");
+        // One visible copy of the reason, and one announcement of it.
+        let said: Vec<_> = h
+            .query_all_by_label(&error)
+            .map(|n| (n.accesskit_node().role(), n.accesskit_node().bounding_box().is_some().then(|| n.rect())))
+            .collect();
+        let alerts = said.iter().filter(|(role, _)| matches!(role, egui::Role::Alert | egui::Role::Status)).count();
+        assert_eq!(alerts, 1, "{at}: announced once {error:?}: {said:?}");
+        let reasons: Vec<_> = said.iter().filter(|(role, _)| *role == egui::Role::Label).filter_map(|(_, rect)| *rect).collect();
+        assert_eq!(reasons.len(), 1, "{at}: one visible reason {error:?}: {said:?}");
+        assert!(visible.contains_rect(reasons[0].shrink(1.0)), "{at}: reason {:?} outside {visible:?}", reasons[0]);
+        assert!(!reasons[0].shrink(1.0).intersects(field.shrink(1.0)), "{at}: the reason covers the field");
+        checked += 1;
+    }
+    assert_eq!(checked, IN_VIEW);
+}
+
+const IN_VIEW: usize = 428;
+
+/// A newer part revision saved in another window brings fields the open panel
+/// has not drawn yet: the refusal, its field and the typed text stay.
+#[test]
+fn new_fields_reaching_an_open_panel_keep_its_refusal() {
+    let settings = Settings { lang: Lang::It, ..Settings::default() };
+    let mut h: Harness<'_, State> =
+        Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+    h.step();
+    let (mut loaded, mut seen, mut lost) = ("", BTreeSet::new(), Vec::new());
+    for target in targets() {
+        if target.cmd == "primary" || seen.contains(target.cmd) {
+            continue;
+        }
+        if loaded != target.project {
+            let document = serde_json::from_str(target.project).unwrap();
+            assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+            loaded = target.project;
+        }
+        target.open(h.state_mut().as_mut().unwrap());
+        h.state_mut().as_mut().unwrap().reset_draft();
+        h.run_steps(3);
+        let app = h.state_mut().as_mut().unwrap();
+        let Some(index) = app.form().and_then(|f| f.fields.iter().position(|f| f.key == target.key)) else { continue };
+        app.panel_mut().unwrap().draft[index] = "abc".into();
+        h.run_steps(2);
+        if h.state_mut().as_mut().unwrap().apply_panel() {
+            continue;
+        }
+        h.run_steps(3);
+        seen.insert(target.cmd);
+        let panel = h.state_mut().as_mut().unwrap().panel_mut().unwrap();
+        let error = panel.error.clone();
+        // As if the panel had been drawn before the last field existed.
+        let gone = (0..panel.draft_keys.len()).rev().find(|i| panel.draft_keys[*i] != target.key).unwrap();
+        panel.draft.remove(gone);
+        panel.draft_keys.remove(gone);
+        panel.draft_base.remove(gone);
+        if let Some(i) = panel.error_field.as_mut().filter(|i| **i > gone) {
+            *i -= 1;
+        }
+        h.run_steps(3);
+        let panel = h.state().as_ref().unwrap().panel().unwrap();
+        let at = panel.draft_keys.iter().position(|k| *k == target.key);
+        if panel.error != error || panel.error_field != at || at.map(|i| panel.draft[i].as_str()) != Some("abc") {
+            lost.push(format!("{}: {:?} -> {:?}, field {:?} at {at:?}", target.name(), error, panel.error, panel.error_field));
+        }
+    }
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
+    assert_eq!(seen.len(), REOPENED);
+}
+
+const REOPENED: usize = 45;
+
+/// A wrong value, then a good one in another field, and Apply: the refused field
+/// comes into view, not the one typed into last. Card, phone sheet and window.
+#[test]
+fn the_refused_field_comes_into_view_when_another_was_edited_last() {
+    let mut wrong = Vec::new();
+    let mut checked = Vec::new();
+    for size in [egui::vec2(1440.0, 900.0), egui::vec2(390.0, 844.0), egui::vec2(360.0, 740.0), egui::vec2(844.0, 390.0)] {
+        let settings = Settings { lang: Lang::It, ..Settings::default() };
+        let mut h: Harness<'_, State> = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+            move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+            None,
+        );
+        h.step();
+        let (mut loaded, mut seen, mut count) = ("", BTreeSet::new(), 0);
+        for target in targets() {
+            if target.cmd == "primary" || seen.contains(target.cmd) {
+                continue;
+            }
+            if loaded != target.project {
+                let document = serde_json::from_str(target.project).unwrap();
+                assert!(h.state_mut().as_mut().unwrap().load(document, None, "opened", true));
+                loaded = target.project;
+            }
+            target.open(h.state_mut().as_mut().unwrap());
+            h.state_mut().as_mut().unwrap().reset_draft();
+            h.run_steps(3);
+            // The first and the last number of the panel that holds one.
+            let app = h.state_mut().as_mut().unwrap();
+            let Some(form) = app.form() else { continue };
+            let numbers: Vec<usize> =
+                (0..form.fields.len()).filter(|i| matches!(form.fields[*i].kind, Kind::Number { .. }) && form.fields[*i].enabled).collect();
+            let filled = |i: &&usize| !app.panel().unwrap().draft[**i].is_empty();
+            let (Some(&bad), Some(&good)) = (numbers.iter().find(filled), numbers.iter().rev().find(filled)) else { continue };
+            if bad == good {
+                continue;
+            }
+            let key = form.fields[bad].key.clone();
+            let panel = app.panel_mut().unwrap();
+            panel.draft[bad] = "abc".into();
+            h.run_steps(2);
+            let panel = h.state_mut().as_mut().unwrap().panel_mut().unwrap();
+            // The same number, written another way: an edit that is surely good.
+            let text = &mut panel.draft[good];
+            let tail = if text.contains([',', '.']) { "0" } else { ",0" };
+            text.push_str(tail);
+            panel.focus = Some(good);
+            h.run_steps(3);
+            if h.state_mut().as_mut().unwrap().apply_panel() {
+                continue;
+            }
+            h.run_steps(8);
+            seen.insert(target.cmd);
+            count += 1;
+            let app = h.state().as_ref().unwrap();
+            let panel = app.panel().unwrap();
+            let at = format!("{size:?} {}.{key}", target.cmd);
+            if panel.error_field.and_then(|i| panel.draft_keys.get(i)) != Some(&key) {
+                wrong.push(format!("{at}: marked {:?}, {:?}", panel.error_field.and_then(|i| panel.draft_keys.get(i)), panel.error));
+                continue;
+            }
+            let visible = app.probe.window.or_else(|| app.probe.layout.and_then(|l| l.params)).unwrap();
+            let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some()).map(|n| n.rect()).collect();
+            let reason = h
+                .query_all_by_label(panel.error.as_deref().unwrap())
+                .filter(|n| n.accesskit_node().role() == egui::Role::Label && n.accesskit_node().bounding_box().is_some());
+            let reason: Vec<_> = reason.map(|n| n.rect()).collect();
+            let ok = marked.len() == 1
+                && reason.len() == 1
+                && visible.contains_rect(marked[0].shrink(1.0))
+                && !reason[0].shrink(1.0).intersects(marked[0].shrink(1.0));
+            if !ok {
+                wrong.push(format!("{at}: field {marked:?} reason {reason:?} in {visible:?}"));
+            }
+        }
+        checked.push(count);
+    }
+    assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+    assert_eq!(checked, TWO_EDITS);
+}
+
+const TWO_EDITS: [usize; 4] = [35, 35, 35, 35];
+
+/// On a phone the plain «edit a value» gives up its line where the fields need
+/// the room. Nobody sees a tooltip there: a tap on the grey button says it.
+#[test]
+fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
+    for (size, expected) in [(egui::vec2(390.0, 844.0), HIDDEN_390), (egui::vec2(360.0, 740.0), HIDDEN_360)] {
+        let mut hidden = BTreeSet::new();
+        for project in PROJECTS {
+            let settings = Settings { lang: Lang::It, ..Settings::default() };
+            let mut h: Harness<'_, State> =
+                Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+                    move |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui),
+                    None,
+                );
+            h.step();
+            assert!(h.state_mut().as_mut().unwrap().load(serde_json::from_str(project).unwrap(), None, "opened", true));
+            let reason = Lang::It.t("refusal.editToApply");
+            let mut commands = forms::commands();
+            commands.sort_unstable();
+            for cmd in commands {
+                let app = h.state_mut().as_mut().unwrap();
+                app.close_panel();
+                app.open_command(cmd);
+                app.toasts.clear();
+                h.run_steps(8);
+                if h.query_all_by_label(reason).any(|n| n.accesskit_node().role() == egui::Role::Label) {
+                    continue;
+                }
+                let grey: Vec<_> = h
+                    .query_all_by(|n| n.role() == egui::Role::Button && n.is_disabled() && n.description().as_deref() == Some(reason))
+                    .map(|n| n.rect())
+                    .collect();
+                let Some(button) = grey.first() else { continue };
+                let pos = button.center();
+                for pressed in [true, false] {
+                    h.event(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+                h.run_steps(4);
+                let said = h.state().as_ref().unwrap().toasts.iter().any(|t| t.text == reason);
+                assert!(said, "{size} {cmd}: a tap on the grey button says nothing");
+                hidden.insert(cmd);
+            }
+        }
+        assert_eq!(hidden.into_iter().collect::<Vec<_>>(), expected, "{size}");
+    }
+}
+
+const HIDDEN_390: &[&str] = &["handlebar", "joints", "lock", "material", "rear", "sleeves", "topology", "tube_catalog", "wheels"];
+const HIDDEN_360: &[&str] =
+    &["handlebar", "joints", "lock", "material", "rear", "saddle", "seatpost", "sleeves", "topology", "tube_catalog", "wheels"];

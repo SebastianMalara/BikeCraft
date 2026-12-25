@@ -407,81 +407,118 @@ impl FrameSpec {
             }
             tube.validate()?;
         }
+        let reach_max = if self.front_cargo.is_some() || self.tandem_variant.is_some() {
+            2400.
+        } else {
+            700.
+        };
         let ranges = [
-            (
-                self.reach,
-                100.,
-                if self.front_cargo.is_some() || self.tandem_variant.is_some() {
-                    2400.
-                } else {
-                    700.
-                },
-            ),
-            (self.stack, 200., 1000.),
-            (self.head_angle, 45., 90.),
-            (self.head_length, 30., 400.),
-            (self.seat_angle, 45., 90.),
-            (self.seat_length, 200., 800.),
-            (self.chainstay, 200., 700.),
-            (self.rear_old, 50., 250.),
-            (self.bb_width, 30., 150.),
-            (self.bb_od, 20., 80.),
-            (self.head_od, 30., 90.),
-            (self.head_id, 20., 80.),
-            (self.seat_od, 20., 50.),
-            (self.seat_wall, 0., 5.),
-            (self.seat_bend_height, 20., 300.),
-            (self.fork_length, 200., 700.),
-            (self.front_bsd, 100., 900.),
-            (self.front_tire_height, 10., 150.),
-            (self.rear_bsd, 100., 900.),
-            (self.rear_tire_height, 10., 150.),
+            ("reach", self.reach, 100., reach_max),
+            ("stack", self.stack, 200., 1000.),
+            ("head_angle", self.head_angle, 45., 90.),
+            ("head_length", self.head_length, 30., 400.),
+            ("seat_angle", self.seat_angle, 45., 90.),
+            ("seat_length", self.seat_length, 200., 800.),
+            ("chainstay", self.chainstay, 200., 700.),
+            ("rear_old", self.rear_old, 50., 250.),
+            ("bb_width", self.bb_width, 30., 150.),
+            ("bb_od", self.bb_od, 20., 80.),
+            ("head_od", self.head_od, 30., 90.),
+            ("head_id", self.head_id, 20., 80.),
+            ("seat_od", self.seat_od, 20., 50.),
+            ("seat_wall", self.seat_wall, 0., 5.),
+            ("seat_bend_height", self.seat_bend_height, 20., 300.),
+            ("fork_length", self.fork_length, 200., 700.),
+            ("front_bsd", self.front_bsd, 100., 900.),
+            ("front_tire_height", self.front_tire_height, 10., 150.),
+            ("rear_bsd", self.rear_bsd, 100., 900.),
+            ("rear_tire_height", self.rear_tire_height, 10., 150.),
         ];
         let inclusive_zero = [
-            (self.seat_joint_inset, 100.),
-            (self.top_joint_inset, 100.),
-            (self.down_joint_inset, 100.),
-            (self.fork_offset, 100.),
-            (self.lower_headset_stack, 50.),
+            ("seat_joint_inset", self.seat_joint_inset, 100.),
+            ("top_joint_inset", self.top_joint_inset, 100.),
+            ("down_joint_inset", self.down_joint_inset, 100.),
+            ("fork_offset", self.fork_offset, 100.),
+            ("lower_headset_stack", self.lower_headset_stack, 50.),
         ];
         if !self.seat_stay_drop.is_finite() || self.seat_stay_drop < 0. {
-            return Err(CoreError::validation("Seat stay drop cannot be negative"));
+            return Err(
+                CoreError::validation("Seat stay drop cannot be negative").limit(
+                    "above",
+                    "seat_stay_drop",
+                    0.,
+                ),
+            );
         }
         if self.seat_stay_drop > 0. && self.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
             return Err(CoreError::geometry("Seat stay drop requires a seat tube"));
         }
-        if ranges
-            .iter()
-            .any(|&(x, a, b)| !x.is_finite() || x <= a || x >= b)
-            || inclusive_zero
-                .iter()
-                .any(|&(x, b)| !x.is_finite() || x < 0. || x >= b)
-            || !self.seat_bend_offset.is_finite()
-            || self.seat_bend_offset.abs() >= 70.
-            || !self.bb_drop.is_finite()
-            || self.bb_drop < -100.
-            || self.bb_drop > 150.
-            || self
-                .bb_bore
-                .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
-            || self
-                .rear_tire_width
-                .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
-            || !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str())
-            || self.head_id >= self.head_od
-            || self
-                .head_upper_od
-                .is_some_and(|v| !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id)
-            || self.seat_wall * 2. >= self.seat_od
-            || self.chainstay <= self.bb_drop.abs()
-            || self.seat_bend_height >= self.seat_length * 0.7
-            || self.top_joint_inset + self.down_joint_inset >= self.head_length
-            || self.fork_offset >= self.fork_length
-            || [&self.top_tube, &self.down_tube]
-                .iter()
-                .any(|a| !a.trim_start.is_finite() || a.trim_start < 0.)
+        // Every refusal below keeps the historical message; the data names the rule.
+        let invalid = || CoreError::validation("Invalid frame specification");
+        let below = |field: &'static str, limit: f64| invalid().limit("below", field, limit);
+        let above = |field: &'static str, limit: f64| invalid().limit("above", field, limit);
+        for (field, x, min, max) in ranges {
+            if !x.is_finite() || x <= min || x >= max {
+                return Err(invalid().range(field, min, max, false));
+            }
+        }
+        for (field, x, max) in inclusive_zero {
+            if !x.is_finite() || x < 0. || x >= max {
+                return Err(invalid().range(field, 0., max, true));
+            }
+        }
+        if !self.seat_bend_offset.is_finite() || self.seat_bend_offset.abs() >= 70. {
+            return Err(invalid().range("seat_bend_offset", -70., 70., false));
+        }
+        if !self.bb_drop.is_finite() || self.bb_drop < -100. || self.bb_drop > 150. {
+            return Err(invalid().range("bb_drop", -100., 150., true));
+        }
+        if self
+            .bb_bore
+            .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
         {
-            return Err(CoreError::validation("Invalid frame specification"));
+            return Err(invalid().range("bb_bore", 0., self.bb_od, false));
+        }
+        if self
+            .rear_tire_width
+            .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
+        {
+            return Err(invalid().range("rear_tire_width", 10., 150., false));
+        }
+        if !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str()) {
+            return Err(invalid());
+        }
+        if self.head_id >= self.head_od {
+            return Err(below("head_id", self.head_od));
+        }
+        if let Some(v) = self.head_upper_od {
+            if !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id {
+                return Err(invalid().range("head_upper_od", self.head_id.max(30.), 90., false));
+            }
+        }
+        if self.seat_wall * 2. >= self.seat_od {
+            return Err(below("seat_wall", self.seat_od / 2.));
+        }
+        if self.chainstay <= self.bb_drop.abs() {
+            return Err(above("chainstay", self.bb_drop.abs()));
+        }
+        if self.seat_bend_height >= self.seat_length * 0.7 {
+            return Err(below("seat_bend_height", self.seat_length * 0.7));
+        }
+        if self.top_joint_inset + self.down_joint_inset >= self.head_length {
+            return Err(above(
+                "head_length",
+                self.top_joint_inset + self.down_joint_inset,
+            ));
+        }
+        if self.fork_offset >= self.fork_length {
+            return Err(below("fork_offset", self.fork_length));
+        }
+        if [&self.top_tube, &self.down_tube]
+            .iter()
+            .any(|a| !a.trim_start.is_finite() || a.trim_start < 0.)
+        {
+            return Err(invalid());
         }
         Ok(())
     }

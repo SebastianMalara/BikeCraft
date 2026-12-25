@@ -296,6 +296,40 @@ pub(crate) fn footer_has_pending_apply(app: &BikeCraftApp, form: Option<&crate::
     !form.is_some_and(|form| form.read_only) && !componenti::cockpit_blocked(app) && app.typed_panel_pending_in(form)
 }
 
+/// The reason a disabled Apply cannot run, in the plan's priority order: a
+/// named prerequisite or lock, a load or failed load, an already-attached
+/// state, then the generic «edit a value».
+fn disabled_apply_reason(
+    app: &BikeCraftApp,
+    form: Option<&crate::forms::Form>,
+    blocked: bool,
+    tube_locked: bool,
+    tube_loading: bool,
+    special_locked: bool,
+) -> Option<String> {
+    let lang = app.lang();
+    if blocked {
+        return crate::forms::componenti::cockpit_block_error(app);
+    }
+    // Loading and failed loading each say so in their own words.
+    if let Some((_, message)) = form.and_then(|f| f.deferred.as_ref()) {
+        return Some(message.clone());
+    }
+    if tube_locked {
+        return Some(lang.t("extraTube.locked").to_owned());
+    }
+    if tube_loading {
+        return Some(lang.t("diagram.loading").to_owned());
+    }
+    if special_locked {
+        return Some(lang.t("special.catalog.locked").to_owned());
+    }
+    if form.is_some_and(|f| f.read_only) {
+        return None;
+    }
+    Some(lang.t("refusal.editToApply").to_owned())
+}
+
 pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: ParamsMode) {
     let t = app.tokens;
     let lang = app.lang();
@@ -396,25 +430,31 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
     let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
+    // One refusal presentation for every panel: the reason shows above the footer, in view
+    // whatever the body scrolls to, and the marked field is described by it.
+    // A field's own error already stands beside that field.
+    let error = error.filter(|e| !form.iter().any(|form| form.fields.iter().any(|f| f.error.as_deref() == Some(e))));
     let footer_status = match cmd_id {
         _ if app.pending_repair && error.is_none() => Some((lang.t("pending_title"), t.text_dim)),
         "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
         "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
-        "handlebar" | "add_tube" | "saddle" | "seatpost" | "wheels" | "shoes" | "derailleurs" | "chain" => {
-            error.map(|message| (message, t.error))
-        }
-        _ => None,
+        _ => error.map(|message| (message, t.error)),
     };
-    if let Some((message, ink)) = footer_status {
-        let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
-        let height = text.size().y.min(body.height() * 0.4);
-        let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
-        ui.painter().rect_filled(status, 0.0, t.panel);
-        ui.painter().with_clip_rect(status).galley(status.min, text, ink);
-        let response = ui.interact(status, ui.scope_id().with("footer-status"), Sense::hover());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
-        response.on_hover_text(message);
-        body.max.y = status.top() - 6.0;
+    // E2: a disabled action says why, visibly, beside it. An error, the special
+    // lock and the extra tube lock already say it on screen.
+    let blocked = crate::forms::componenti::cockpit_blocked(app);
+    let disabled = if cmd_id == "add_tube" && !apply { tube_loading } else { !closes && !(apply || shis_reapply && !blocked) };
+    let reason = (disabled && footer_status.is_none() && !tube_locked && !crate::forms::componenti::deferred::parked(app))
+        .then(|| disabled_apply_reason(app, form.as_ref(), blocked, tube_locked, tube_loading, special_locked))
+        .flatten();
+    if let (Some(reason), Some(form)) = (&reason, &mut form) {
+        form.notes.retain(|note| note != reason);
+    }
+    let unsaid =
+        reason.as_deref().filter(|reason| footer_status.is_none() && !beside_footer(app, ui, rect, (foot, foot_inner), labels, reason));
+    let (spare, unsaid) = split_reason(lang, unsaid);
+    if let Some((message, ink)) = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))) {
+        status_strip(ui, &t, &mut body, message, ink);
     }
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(
@@ -460,6 +500,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         leave_room(&child, opened, body);
     }
     let pinned_height = child.cursor().top() - diagram_top;
+    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 124.0);
+    body.max.y -= taken;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
     let had_focus = app.panel().and_then(|p| p.focus);
@@ -467,6 +509,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let out = egui::ScrollArea::vertical()
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
+        .max_height(fields)
         .min_scrolled_height(0.0)
         // A scroll still on its way adds to the next one and can pass the field with the focus.
         .animated(false)
@@ -529,7 +572,6 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         stop_button(app, &mut f);
         return;
     }
-    let blocked = crate::forms::componenti::cockpit_blocked(app);
     let pending = apply || shis_reapply;
     if cmd_id == "add_tube" && !app.pending_repair && !apply {
         let (cancel, done) = (lang.t("cancel"), lang.t("done"));
@@ -541,8 +583,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         let cancel = widgets::button(&mut buttons, cancel, widgets::Kind::Quiet, true);
         let done = widgets::button(&mut buttons, done, widgets::Kind::Primary, !tube_locked && !tube_loading);
         if tube_locked {
-            done.clone().on_disabled_hover_text(lang.t("extraTube.locked"));
-            buttons.ctx().accesskit_node_builder(done.id, |node| node.set_description(lang.t("extraTube.locked")));
+            why_disabled(app, &buttons, &done, lang.t("extraTube.locked"));
         }
         if cancel.clicked() || done.clicked() && app.apply_panel() {
             crate::workspace::close_add_tube(app, buttons.ctx());
@@ -568,8 +609,15 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         }
         return;
     }
-    let apply = widgets::button(&mut f, apply_label, widgets::Kind::Secondary, apply || shis_reapply && !blocked);
-    if !colour_wait && apply.clicked() {
+    let apply_enabled = apply || shis_reapply && !blocked;
+    let apply_btn = widgets::button(&mut f, apply_label, widgets::Kind::Secondary, apply_enabled);
+    if !apply_enabled {
+        // E2: a disabled action says why, beside it and to assistive technology.
+        if let Some(reason) = disabled_apply_reason(app, form.as_ref(), blocked, tube_locked, tube_loading, special_locked) {
+            why_disabled(app, &f, &apply_btn, &reason);
+        }
+    }
+    if !colour_wait && apply_btn.clicked() {
         apply_form_panel(app, form.as_ref());
     }
     let cancel = widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true);
@@ -608,11 +656,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let apply_label = app
             .panel()
             .and_then(|p| p.sizes.as_ref())
-            .map_or_else(|| named.map_or(lang.t("apply"), |field| field.label.as_str()), |sizes| sizes.create_label.as_str());
+            .map_or_else(|| named.map_or(lang.t("apply"), |field| field.label.as_str()), |sizes| sizes.create_label.as_str())
+            .to_owned();
         let (foot, foot_inner, recovery) = if form.is_some_and(|f| f.read_only) && !apply {
             footer_rows(app, ui, rect, pads, &[lang.t("common.close")])
         } else {
-            footer_rows(app, ui, rect, pads, &[apply_label, lang.t("cancel")])
+            footer_rows(app, ui, rect, pads, &[&apply_label, lang.t("cancel")])
         };
         header_beside(ui, &t, rect, foot_inner, icon, title);
         if crate::forms::officina::pack_progress(app).is_some()
@@ -662,11 +711,23 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let columns = split_columns(app, ui, &mut body);
         let error = app.panel().and_then(|p| p.error.as_deref());
         let status_text = error.map(|text| (text, t.error)).or_else(|| app.pending_repair.then(|| (lang.t("pending_title"), t.text_dim)));
+        // E2: the same visible reason for a window's disabled Apply.
+        let reason = form
+            .filter(|f| status_text.is_none() && !f.read_only && !apply && named.is_none())
+            .filter(|_| !crate::forms::componenti::deferred::parked(app))
+            .and_then(|form| {
+                let blocked = crate::forms::componenti::cockpit_blocked(app);
+                disabled_apply_reason(app, Some(form), blocked, false, false, false)
+            });
+        let labels = [apply_label.as_str(), lang.t("cancel")];
+        let unsaid = reason.as_deref().filter(|reason| !beside_footer(app, ui, rect, (foot, foot_inner), &labels, reason));
+        let (spare, unsaid) = split_reason(lang, unsaid);
+        let status_text = status_text.or(unsaid.map(|reason| (reason, t.text_dim)));
         if let Some((error, ink)) = status_text {
             let galley = ui.painter().layout(error.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
             let status = Rect::from_min_size(body.min, vec2(body.width(), galley.size().y.min(body.height() * 0.4)));
             ui.painter().with_clip_rect(status).galley(status.min, galley, ink);
-            let response = ui.interact(status, ui.scope_id().with("window-error"), Sense::hover());
+            let response = ui.interact(status, refusal_id(), Sense::hover());
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, error));
             response.on_hover_text(error);
             body.min.y = status.bottom() + 6.0;
@@ -723,7 +784,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             }
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0);
+            let (fields, taken) = spare_reason(child, &t, body, spare, 90.0);
+            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
             let out = scroll.show(child, |ui| {
                 let drawing = if scroll_diagram {
@@ -739,7 +801,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             if let Some(index) = out.inner {
                 focus_next_frame(app, child, index);
             }
-            (pinned_height + out.content_size.y, had_focus)
+            (pinned_height + out.content_size.y + taken, had_focus)
         };
         let (content_height, had_focus) = if parts {
             use crate::forms::componenti::parts_tabs;
@@ -773,7 +835,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         } else {
             let enabled = apply || named.is_some();
             let label = named.map_or(lang.t("apply"), |field| field.label.as_str());
-            if widgets::fitted_button(&mut footer, label, widgets::Kind::Primary, enabled).clicked() {
+            let button = widgets::fitted_button(&mut footer, label, widgets::Kind::Primary, enabled);
+            if let Some(reason) = reason.as_deref().filter(|_| !enabled) {
+                why_disabled(app, &footer, &button, reason);
+            }
+            if button.clicked() {
                 apply_form_panel(app, Some(form));
             }
             if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
@@ -835,6 +901,14 @@ fn kinematics_window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let scroll = egui::ScrollArea::vertical().id_salt("kinematics-scroll").auto_shrink([false, false]);
         widgets::scroll_body(&mut child, scroll, &mut |ui| study.window.body(ui, lang, &tr, tyre));
         card::resize_handles(app, ui, rect, true);
+        let reason = study.window.idle_reason().map(|key| lang.t(key));
+        // Beside the buttons, or else on the last line of the body.
+        if let Some(reason) = reason.filter(|reason| !beside_footer(app, ui, rect, (foot, foot_inner), &labels[..count], reason)) {
+            let galley = ui.painter().layout(reason.to_owned(), theme::font(size::FONT_SMALL), t.text_dim, body.width());
+            let status = Rect::from_min_size(pos2(body.left(), body.bottom() - galley.size().y), galley.size());
+            ui.painter().rect_filled(status, 0.0, t.panel);
+            say_reason(ui, status, galley, reason);
+        }
         let mut footer = footer_row(ui, foot_inner, foot.height() > panels::FOOTER_HEIGHT);
         let action = study.window.footer(&mut footer, &tr, true);
         let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked();
@@ -984,11 +1058,104 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
     }
 }
 
+/// A line of text at the foot of the body, which gives up its height.
+pub(crate) fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Color32) {
+    let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
+    let height = text.size().y.min(body.height() * 0.4);
+    let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
+    ui.painter().rect_filled(status, 0.0, t.panel);
+    ui.painter().with_clip_rect(status).galley(status.min, text, ink);
+    let response = ui.interact(status, refusal_id(), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
+    response.on_hover_text(message);
+    body.max.y = status.top() - 6.0;
+}
+
+/// A grey button says why: on hover, to assistive technology, and in a short
+/// message on a tap, for a screen with no pointer to hover with.
+fn why_disabled(app: &mut BikeCraftApp, ui: &Ui, button: &egui::Response, reason: &str) {
+    let hit = ui.interact(button.rect, button.id.with("why"), Sense::CLICK);
+    if hit.clicked() {
+        app.toast(reason, false);
+    }
+    hit.on_hover_text(reason);
+    ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(reason));
+}
+
+/// Splits off the plain «edit a value»: it takes a line of the panel only where
+/// the fields can spare it, which is known once the drawing is in place.
+fn split_reason(lang: crate::i18n::Lang, reason: Option<&str>) -> (Option<&str>, Option<&str>) {
+    if reason == Some(lang.t("refusal.editToApply")) { (reason, None) } else { (None, reason) }
+}
+
+/// Puts that line above the footer when the fields below the drawing had `least`
+/// points without it; otherwise it is left to the button's description. Returns the height the fields
+/// may take and the height the line took from the body.
+fn spare_reason(ui: &mut Ui, t: &Tokens, body: Rect, reason: Option<&str>, least: f32) -> (f32, f32) {
+    let top = ui.cursor().top();
+    let Some(reason) = reason.filter(|_| body.bottom() - top >= least) else { return (f32::INFINITY, 0.0) };
+    let mut left = body;
+    status_strip(ui, t, &mut left, reason, t.text_dim);
+    (left.bottom() - top, body.bottom() - left.bottom())
+}
+
+/// Paints why a footer action is disabled in the room its buttons leave: beside
+/// them, or beside the title when they moved up there. False when it does not fit.
+fn beside_footer(app: &BikeCraftApp, ui: &Ui, rect: Rect, (foot, row): (Rect, Rect), labels: &[&str], reason: &str) -> bool {
+    let t = app.tokens;
+    let room = if foot.height() > 0.0 {
+        let used: f32 = labels.iter().map(|l| footer_label_width(ui, l, t.text) + FOOTER_GAP).sum();
+        Rect::from_min_max(pos2(row.left(), foot.top() + 2.0), pos2(row.right() - used, foot.bottom() - 2.0))
+    } else {
+        let title = app.panel().map_or(0.0, |p| {
+            let title = app.lang().t(&format!("cmd.{}", p.cmd)).to_owned();
+            ui.painter().layout_no_wrap(title, theme::font_semibold(size::FONT_HEADING), t.text).size().x
+        });
+        let left = rect.left() + title + 48.0;
+        Rect::from_min_max(pos2(left, rect.top() + 2.0), pos2(row.left() - 4.0, rect.top() + panels::HEADER_HEIGHT - 2.0))
+    };
+    if room.width() < 80.0 {
+        return false;
+    }
+    let galley = ui.painter().layout(reason.to_owned(), theme::font(size::FONT_SMALL), t.text_dim, room.width());
+    if galley.size().y > room.height() || galley.size().x > room.width() + 0.5 {
+        return false;
+    }
+    let at = Rect::from_min_size(pos2(room.left(), room.center().y - galley.size().y / 2.0), galley.size());
+    say_reason(ui, at, galley, reason);
+    true
+}
+
+fn say_reason(ui: &Ui, at: Rect, galley: std::sync::Arc<egui::Galley>, reason: &str) {
+    ui.painter().galley(at.min, galley, egui::Color32::PLACEHOLDER);
+    let response = ui.interact(at, Id::NULL.with("disabled-reason"), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, reason));
+}
+
+/// The one visible refusal reason of the open panel.
+fn refusal_id() -> Id {
+    Id::NULL.with("refusal-reason")
+}
+
+/// Tie the refused field to the reason: a screen reader reads it with the field, once.
+pub(crate) fn mark_refused(ui: &Ui, field: Id) {
+    if ui.ctx().has_accesskit_node(field) {
+        ui.ctx().accesskit_node_builder(field, |n| {
+            n.set_invalid(egui::accesskit::Invalid::True);
+            n.push_described_by(refusal_id().accesskit_id());
+        });
+    }
+}
+
 fn dimension_field(app: &BikeCraftApp, ui: &mut Ui, id: Id, mut row: widgets::Row<'_>, text: &mut String) -> bool {
     let label = row.label;
     let invalid = crate::forms::parse(app.settings.units, crate::forms::Unit::Plain, text).is_none();
-    row.invalid = invalid;
+    let refused = row.invalid;
+    row.invalid |= invalid;
     let out = widgets::number_row(ui, id, row, text);
+    if refused {
+        mark_refused(ui, id);
+    }
     if invalid {
         ui.ctx().accesskit_node_builder(id, |n| {
             n.set_description(app.lang().f("field_invalid", &[("field", label), ("text", text.trim())]));
@@ -1094,7 +1261,8 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         let Some(text) = draft.get_mut(i) else { continue };
         let unit = if f.angle { "°" } else { units.suffix() };
         // The letters point at the diagram (drawn, folded into its strip with chips, or loading).
-        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: false };
+        let refused = app.panel().is_some_and(|p| p.error_field == Some(i) && p.error.is_some());
+        let row = widgets::Row { letter: Some(f.letter), label: f.label(lang), unit, label_width: label_w, invalid: refused };
         let top = ui.cursor().top();
         commit |= dimension_field(app, ui, id, row, text);
         ui.add_space(ROW_STEP - size::ROW_HEIGHT);
@@ -1128,9 +1296,6 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     if commit {
         app.apply_panel();
     }
-    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
-        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-    }
     widgets::section(ui, lang.t("results"));
     let drawing = &app.doc().drawing;
     let m = |k: &str| drawing.metrics.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
@@ -1160,7 +1325,7 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
         label: lang.t(bikecraft_presentation::standard_dimensions::message(id)),
         unit,
         label_width: label_w,
-        invalid: false,
+        invalid: app.panel().is_some_and(|p| p.error.is_some()),
     };
     let mut commit = false;
     if editable {
@@ -1175,9 +1340,6 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     }
     if commit {
         app.apply_panel();
-    }
-    if let Some(err) = app.panel().and_then(|p| p.error.clone()) {
-        ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
     }
     ui.add_space(6.0);
     let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
@@ -1445,7 +1607,7 @@ fn form_diagram(
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
-        app.refresh_draft();
+        app.refit_draft();
         draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
@@ -2031,7 +2193,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     };
     if stale_draft {
         // Fields came, went or reordered (My parts arrived, a newer revision or view appeared).
-        app.refresh_draft();
+        app.refit_draft();
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
@@ -2074,6 +2236,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let lettered = letters_shown(form) && form.fields.iter().any(|f| f.letter.is_some());
     let label_w = label_column(ui, form, lettered, if wide { 150.0 } else { 120.0f32.min(ui.available_width() * 0.45).max(96.0) });
     let focus = app.panel_mut().and_then(|p| p.focus.take());
+    // The panel's refusal marks its field while the error shows (E1).
+    let panel_error = app.panel().and_then(|p| p.error.clone());
+    let panel_error_field = app.panel().and_then(|p| p.error_field);
     let pinned = form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_)));
     let study = pinned && app.panel().is_some_and(|p| crate::forms::studi::persists(p.cmd));
     let driving = form.diagram == Some("solve_modes");
@@ -2207,7 +2372,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     }
                 }
                 Kind::Number { unit, .. } => {
-                    let invalid = f.error.is_some() || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
+                    let invalid = f.error.is_some()
+                        || panel_error_field == Some(i) && panel_error.is_some()
+                        || !text.trim().is_empty() && crate::forms::parse(units, *unit, text).is_none();
                     let row = widgets::Row {
                         letter: letter.as_deref(),
                         label: if wrap_height { lang.t("diagram.frame_wrap.height") } else { &f.label },
@@ -2549,11 +2716,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         events.push(FormEvent::Action(f.key.clone()));
                     }
                     ui.add_space(4.0);
-                    if f.key == "download_pdf" {
-                        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
-                            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-                        }
-                    }
                 }
             });
         };
@@ -2593,6 +2755,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         let colour_error =
             colour_row.as_ref().filter(|resolved| resolved.invalid && f.error.is_none()).map(|_| lang.t("appearance_hex_help"));
+        if panel_error_field == Some(i) && panel_error.is_some() && f.error.is_none() {
+            mark_refused(ui, input_id);
+        }
         if let Some(reason) = f.error.as_deref().or(colour_error) {
             let error = ui.label(egui::RichText::new(reason).size(size::FONT_SMALL).color(t.error));
             if f.key == "slider_position_mm" {
@@ -2638,7 +2803,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             let row = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
             // An expanded phone diagram can leave less room than the selector and its hint.
             // Scroll the control itself into view so it remains tappable.
-            let target = input_rect.unwrap_or(row);
+            let control = input_rect.or_else(|| ui.ctx().read_response(input_id).map(|r| r.rect));
+            let target = control.unwrap_or(row);
             ui.scroll_to_rect(target, Some(egui::Align::Center));
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
@@ -2650,11 +2816,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 if visible {
                     // Asking again for a field that has the focus would drop its hold on the arrow
                     // keys for one frame: the next ← would leave the field.
-                    ui.memory_mut(|m| {
-                        if !m.has_focus(input_id) {
-                            m.request_focus(input_id);
-                        }
-                    });
+                    // The focused row can add a caption above the body: look once more, but
+                    // only scroll then, or Escape could not take the focus away.
+                    let recheck = Id::NULL.with(("focus-recheck", opened));
+                    let again = ui.data_mut(|d| d.remove_temp::<usize>(recheck)) == Some(i);
+                    if !again && !ui.memory(|m| m.has_focus(input_id)) {
+                        ui.memory_mut(|m| m.request_focus(input_id));
+                        ui.data_mut(|d| d.insert_temp(recheck, i));
+                        focus_next_frame(app, ui, i);
+                    }
                     ui.ctx().request_repaint();
                 } else {
                     focus_next_frame(app, ui, i);
@@ -2716,17 +2886,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
-    }
-    if !form.window
-        && !form.field("slider_position_mm").is_some_and(|f| f.error.is_some())
-        && form.field("download_pdf").is_none()
-        && !app.panel().is_some_and(|p| {
-            matches!(p.cmd, "special" | "handlebar" | "add_tube" | "saddle" | "seatpost" | "shoes" | "derailleurs" | "chain")
-        })
-    {
-        if let Some(err) = app.panel().and_then(|p| p.error.as_ref()) {
-            ui.label(egui::RichText::new(err).size(size::FONT_SMALL).color(t.error));
-        }
     }
     for note in &form.notes {
         ui.add_space(6.0);
@@ -3579,6 +3738,108 @@ mod tests {
             });
             output.textures_delta.clear();
         }
+    }
+
+    /// E2: every disabled footer action shows one reason, beside it, and never
+    /// over a button. A tool with nothing to apply has Close alone.
+    #[test]
+    fn a_disabled_action_says_why_on_screen() {
+        use crate::forms::componenti::deferred::{self, Status};
+        use egui_kittest::kittest::NodeT as _;
+        type H = egui_kittest::Harness<'static, Option<BikeCraftApp>>;
+        fn open(lang: crate::i18n::Lang, size: egui::Vec2, cmd: &'static str, status: Status, locked: bool) -> H {
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+            let settings = crate::settings::Settings { lang, ..Default::default() };
+            let mut h: H = egui_kittest::Harness::builder().with_size(size).with_step_dt(1.0 / 60.0).build_ui_state(
+                move |ui, app: &mut Option<BikeCraftApp>| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            let app = h.state_mut().as_mut().unwrap();
+            let project = include_str!("../../../../examples/gravel-drivetrain.json");
+            assert!(app.load(serde_json::from_str(project).unwrap(), None, "opened", true));
+            if locked {
+                app.open_command("lock");
+                app.form_instant("frame_locked", "true");
+                app.apply_panel();
+                app.close_panel();
+                assert_eq!(crate::engine::frame(&app.doc().document)["constraints"]["frame_locked"], true);
+            }
+            deferred::MODULE.set(status);
+            deferred::TEXTS.set(status);
+            app.open_command(cmd);
+            h.run_steps(20);
+            h
+        }
+        // How many copies of the reason show, and whether one of them lies on a button.
+        fn said(h: &H, reason: &str) -> Vec<egui::Rect> {
+            h.query_all_by(|n| n.role() == egui::accesskit::Role::Label && n.value().or_else(|| n.label()).as_deref() == Some(reason))
+                .filter(|n| n.accesskit_node().bounding_box().is_some())
+                .map(|n| n.rect())
+                .collect()
+        }
+        let cases: [(&str, &str, Status, bool, &str); 8] = [
+            ("edit", "stem", Status::Ready, false, "refusal.editToApply"),
+            ("window", "profile", Status::Ready, false, "refusal.editToApply"),
+            ("loading", "wheels", Status::Loading, false, "diagram.loading"),
+            ("failed", "wheels", Status::Failed, false, "diagram.failed"),
+            ("special lock", "special", Status::Ready, true, "special.catalog.locked"),
+            ("tube lock", "add_tube", Status::Ready, true, "extraTube.locked"),
+            ("attached", crate::app::KINEMATICS, Status::Ready, false, "kinematics.already_attached"),
+            ("local tool", "gear_table", Status::Ready, false, ""),
+        ];
+        let mut wrong = Vec::new();
+        for lang in crate::i18n::Lang::ALL {
+            for size in [egui::vec2(1650.0, 962.0), egui::vec2(390.0, 844.0), egui::vec2(360.0, 740.0), egui::vec2(844.0, 390.0)] {
+                for (name, cmd, status, locked, key) in cases {
+                    let mut h = open(lang, size, cmd, status, locked);
+                    if name == "attached" {
+                        assert!(h.state_mut().as_mut().unwrap().apply_kinematics(), "attach");
+                        h.state_mut().as_mut().unwrap().open_command(cmd);
+                        h.run_steps(20);
+                    }
+                    let at = format!("{lang:?} {size:?} {name}");
+                    let probe = &h.state().as_ref().unwrap().probe;
+                    let panel = probe.window.or_else(|| probe.layout.and_then(|l| l.params));
+                    let Some(panel) = panel else {
+                        wrong.push(format!("{at}: no panel"));
+                        continue;
+                    };
+                    if key.is_empty() {
+                        if h.query_all_by_label(lang.t("apply")).next().is_some() {
+                            wrong.push(format!("{at}: an Apply with nothing to apply"));
+                        }
+                        continue;
+                    }
+                    let reason = lang.t(key);
+                    let copies = said(&h, reason);
+                    if copies.len() != 1 || !panel.expand(1.0).contains_rect(copies[0]) {
+                        wrong.push(format!("{at}: {reason:?} {copies:?} in {panel:?}"));
+                        continue;
+                    }
+                    let over = h
+                        .query_all_by(|n| n.role() == egui::accesskit::Role::Button)
+                        // The body's controls scrolled under the footer still report their place.
+                        .filter(|n| {
+                            let name = n.accesskit_node().label();
+                            let footer = ["apply", "cancel", "done", "kinematics.apply", "kinematics.detach"];
+                            footer.iter().any(|k| name.as_deref() == Some(lang.t(k)))
+                        })
+                        .filter(|n| n.accesskit_node().bounding_box().is_some() && n.rect().shrink(1.0).intersects(copies[0]))
+                        .map(|n| n.accesskit_node().label())
+                        .next();
+                    if let Some(button) = over {
+                        wrong.push(format!("{at}: the reason {:?} lies on {button:?}", copies[0]));
+                    }
+                }
+            }
+        }
+        deferred::MODULE.set(Status::Ready);
+        deferred::TEXTS.set(Status::Ready);
+        assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
     }
 
     #[test]

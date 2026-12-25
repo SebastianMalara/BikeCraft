@@ -224,10 +224,20 @@ impl StudyWindow {
     /// validated request: use `pending_study` to build the operation payload.
     /// Detach, offered while the project carries a study, asks the shell to
     /// remove it (`project.kinematics.apply` with `null`).
+    /// Why Apply has nothing to commit: no edit, and no study still to attach.
+    pub fn idle_reason(&self) -> Option<&'static str> {
+        // A study with no solution says why in the window's own body.
+        let idle = !self.has_edits() && self.pending_study().is_none();
+        (idle && self.attached()).then_some("kinematics.already_attached")
+    }
+
     pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
-        let edited = self.has_edits();
-        let enabled = has_project && (edited || self.pending_study().is_some());
+        let idle = self.idle_reason();
+        let enabled = has_project && (self.has_edits() || self.pending_study().is_some());
         let button = widgets::button(ui, tr(self.apply_label()), widgets::Kind::Primary, enabled);
+        if let Some(reason) = idle {
+            ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(tr(reason)));
+        }
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
             return Footer::None;

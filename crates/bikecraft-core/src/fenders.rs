@@ -70,30 +70,30 @@ impl Fenders {
             .filter_map(|(side, value)| value.map(|f| (side, f)))
         {
             let mut fields = vec![
-                (f.start_deg, -180., 180.),
-                (f.sweep_deg, 20., 270.),
-                (f.gap_mm, -12., 75.),
-                (f.inner_width_mm, 20., 180.),
-                (f.lip_depth_mm, 0., 45.),
-                (f.thickness_mm, 0.5, 5.),
+                ("start_deg", f.start_deg, -180., 180.),
+                ("sweep_deg", f.sweep_deg, 20., 270.),
+                ("gap_mm", f.gap_mm, -12., 75.),
+                ("inner_width_mm", f.inner_width_mm, 20., 180.),
+                ("lip_depth_mm", f.lip_depth_mm, 0., 45.),
+                ("thickness_mm", f.thickness_mm, 0.5, 5.),
             ];
             if let Some(radius) = f.fixed_inner_radius_mm {
-                fields.push((radius, 50., 800.));
+                fields.push(("fixed_inner_radius_mm", radius, 50., 800.));
             }
             if let Some(s) = &f.stay {
                 fields.extend([
-                    (s.angle_deg, -180., 180.),
-                    (s.eyelet_x_mm, -40., 40.),
-                    (s.eyelet_z_mm, -40., 40.),
-                    (s.eyelet_outboard_mm, 0., 30.),
-                    (s.diameter_mm, 2., 8.),
+                    ("angle_deg", s.angle_deg, -180., 180.),
+                    ("eyelet_x_mm", s.eyelet_x_mm, -40., 40.),
+                    ("eyelet_z_mm", s.eyelet_z_mm, -40., 40.),
+                    ("eyelet_outboard_mm", s.eyelet_outboard_mm, 0., 30.),
+                    ("diameter_mm", s.diameter_mm, 2., 8.),
                 ]);
             }
-            if fields
-                .into_iter()
-                .any(|(n, min, max)| !(min..=max).contains(&n))
-            {
-                return Err(CoreError::validation("Invalid fender dimensions"));
+            for (field, n, min, max) in fields {
+                if !(min..=max).contains(&n) {
+                    return Err(CoreError::validation("Invalid fender dimensions")
+                        .range(field, min, max, true));
+                }
             }
         }
         Ok(())

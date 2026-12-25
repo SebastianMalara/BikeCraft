@@ -642,3 +642,57 @@ fn sc2_checks_diagrams_letters_ctas_and_calculated_mass_unit_conversion() {
     assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
     assert_eq!(app.doc().history.steps().len(), steps_before_insp + 3, "the reopened inspection adds one more confirmation");
 }
+
+#[test]
+fn inspection_refuses_impossible_measurements_and_keeps_legacy_records() {
+    // E4: an impossible angle or length is refused with a localized reason
+    // beside its field; the document and history stay byte-identical. A true
+    // out-of-tolerance result still records; a legacy record edited only in
+    // its note keeps its old readings.
+    let mut app = app();
+    let before = app.doc().document.clone();
+    app.open_command("inspection");
+
+    // Impossible head angle: 9999999 degrees.
+    set(&mut app, "m:head_angle", "9999999");
+    assert!(!app.apply_panel(), "impossible angle refused");
+    let err = app.panel().unwrap().error.clone().expect("error shown");
+    assert!(!err.contains("9999999") || err.contains("180"), "reason names the rule, not the raw value: {err}");
+    assert_eq!(bikecraft_host::project::save(&app.doc().document), bikecraft_host::project::save(&before), "document unchanged");
+    assert_eq!(app.doc().history.steps().len(), 1, "no commit");
+
+    // Impossible (negative) reach.
+    set(&mut app, "m:head_angle", "");
+    set(&mut app, "m:reach", "-5");
+    assert!(!app.apply_panel(), "negative length refused");
+    assert!(app.panel().unwrap().error.is_some(), "reason shown");
+    assert_eq!(bikecraft_host::project::save(&app.doc().document), bikecraft_host::project::save(&before), "document unchanged");
+
+    // A true out-of-tolerance result still records: head angle 10° off design.
+    set(&mut app, "m:reach", "");
+    set(&mut app, "m:head_angle", "80");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    // Assembly document: inspection lives under "frame".
+    let frame = if app.doc().document.get("assembly_version").is_some() { &app.doc().document["frame"] } else { &app.doc().document };
+    let records = &frame["inspection"]["records"];
+    assert!(records.is_array() && !records.as_array().unwrap().is_empty(), "record saved");
+    let measured = records[0]["readings"].as_array().unwrap().iter().find(|r| r["id"] == "head_angle").unwrap()["measured"].as_f64().unwrap();
+    assert_eq!(measured, 80.0, "out-of-tolerance value recorded as measured");
+}
+
+#[test]
+fn inspection_refusal_messages_are_localized_in_all_six_languages() {
+    // E4: the impossible-value reason is localized, never raw engine text.
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let settings = Settings { lang, ..Settings::default() };
+        let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+        assert!(app.load(serde_json::from_str(EXAMPLES[0]).unwrap(), None, "opened", true));
+        app.open_command("inspection");
+        set(&mut app, "m:head_angle", "9999999");
+        assert!(!app.apply_panel(), "{lang:?}: refused");
+        let err = app.panel().unwrap().error.clone().expect("error");
+        for raw in ["is out of bounds", "are out of bounds", "Invalid frame specification", "invalid type: null", "does not match the", "differs from the"] {
+            assert!(!err.contains(raw), "{lang:?}: raw engine text in refusal: {err}");
+        }
+    }
+}

@@ -1,0 +1,290 @@
+{
+  "diagram.refusal.below": {
+    "it": "{field}: usa un valore minore di {limit}.",
+    "en": "{field}: use a value below {limit}.",
+    "de": "{field}: Verwende einen Wert unter {limit}.",
+    "es": "{field}: usa un valor menor que {limit}.",
+    "fr": "{field} : utilisez une valeur inférieure à {limit}.",
+    "pt": "{field}: use um valor inferior a {limit}."
+  },
+  "diagram.refusal.above": {
+    "it": "{field}: usa un valore maggiore di {limit}.",
+    "en": "{field}: use a value above {limit}.",
+    "de": "{field}: Verwende einen Wert über {limit}.",
+    "es": "{field}: usa un valor mayor que {limit}.",
+    "fr": "{field} : utilisez une valeur supérieure à {limit}.",
+    "pt": "{field}: use um valor superior a {limit}."
+  },
+  "diagram.refusal.mismatch": {
+    "it": "Le misure non combaciano: {first} {a}, {second} {b}. Imposta la stessa misura o scegli parti compatibili.",
+    "en": "These sizes do not match: {first} {a}, {second} {b}. Set the same size or choose compatible parts.",
+    "de": "Die Maße passen nicht zusammen: {first} {a}, {second} {b}. Stelle dasselbe Maß ein oder wähle passende Teile.",
+    "es": "Las medidas no coinciden: {first} {a}, {second} {b}. Pon la misma medida o elige piezas compatibles.",
+    "fr": "Les cotes ne correspondent pas : {first} {a}, {second} {b}. Réglez la même cote ou choisissez des pièces compatibles.",
+    "pt": "As medidas não coincidem: {first} {a}, {second} {b}. Defina a mesma medida ou escolha peças compatíveis."
+  },
+  "diagram.refusal.discFirst": {
+    "it": "Configura prima un freno a disco su questa ruota.",
+    "en": "Set up a disc brake on this wheel first.",
+    "de": "Richte zuerst eine Scheibenbremse an diesem Rad ein.",
+    "es": "Configura antes un freno de disco en esta rueda.",
+    "fr": "Configurez d’abord un frein à disque sur cette roue.",
+    "pt": "Configure primeiro um travão de disco nesta roda."
+  },
+  "diagram.refusal.part.frame_rear_old": {
+    "it": "battuta del telaio",
+    "en": "frame rear spacing",
+    "de": "Einbaubreite des Rahmens",
+    "es": "anchura trasera del cuadro",
+    "fr": "entraxe arrière du cadre",
+    "pt": "largura traseira do quadro"
+  },
+  "diagram.refusal.part.rear_hub_old": {
+    "it": "battuta del mozzo posteriore",
+    "en": "rear hub spacing",
+    "de": "Einbaubreite der Hinterradnabe",
+    "es": "anchura del buje trasero",
+    "fr": "largeur du moyeu arrière",
+    "pt": "largura do cubo traseiro"
+  },
+  "diagram.refusal.part.fork_hub_old": {
+    "it": "battuta della forcella",
+    "en": "fork hub spacing",
+    "de": "Einbaubreite der Gabel",
+    "es": "anchura de la horquilla",
+    "fr": "largeur de la fourche",
+    "pt": "largura da forqueta"
+  },
+  "diagram.refusal.part.front_hub_old": {
+    "it": "battuta del mozzo anteriore",
+    "en": "front hub spacing",
+    "de": "Einbaubreite der Vorderradnabe",
+    "es": "anchura del buje delantero",
+    "fr": "largeur du moyeu avant",
+    "pt": "largura do cubo dianteiro"
+  },
+  "diagram.refusal.part.fork_axle": {
+    "it": "asse della forcella",
+    "en": "fork axle",
+    "de": "Gabelachse",
+    "es": "eje de la horquilla",
+    "fr": "axe de la fourche",
+    "pt": "eixo da forqueta"
+  },
+  "diagram.refusal.part.front_axle": {
+    "it": "asse del mozzo anteriore",
+    "en": "front hub axle",
+    "de": "Achse der Vorderradnabe",
+    "es": "eje del buje delantero",
+    "fr": "axe du moyeu avant",
+    "pt": "eixo do cubo dianteiro"
+  },
+  "diagram.refusal.part.steerer": {
+    "it": "cannotto della forcella",
+    "en": "fork steerer",
+    "de": "Gabelschaft",
+    "es": "tubo de dirección de la horquilla",
+    "fr": "pivot de fourche",
+    "pt": "espiga da forqueta"
+  },
+  "diagram.refusal.part.stem_steerer_clamp": {
+    "it": "morsetto dell’attacco sul cannotto",
+    "en": "stem steerer clamp",
+    "de": "Schaftklemmung des Vorbaus",
+    "es": "abrazadera de la potencia a la horquilla",
+    "fr": "serrage de la potence sur le pivot",
+    "pt": "aperto do avanço na espiga"
+  },
+  "diagram.refusal.part.stem_bar_clamp": {
+    "it": "morsetto dell’attacco sul manubrio",
+    "en": "stem bar clamp",
+    "de": "Lenkerklemmung des Vorbaus",
+    "es": "abrazadera de la potencia al manillar",
+    "fr": "serrage de la potence sur le cintre",
+    "pt": "aperto do avanço no guiador"
+  },
+  "diagram.refusal.part.handlebar_clamp": {
+    "it": "diametro del manubrio",
+    "en": "handlebar clamp diameter",
+    "de": "Klemmdurchmesser des Lenkers",
+    "es": "diámetro del manillar",
+    "fr": "diamètre du cintre",
+    "pt": "diâmetro do guiador"
+  },
+  "diagram.refusal.part.tire_bsd": {
+    "it": "tallone del copertone",
+    "en": "tyre bead seat",
+    "de": "Reifensitzdurchmesser",
+    "es": "talón de la cubierta",
+    "fr": "talon du pneu",
+    "pt": "talão do pneu"
+  },
+  "diagram.refusal.part.rim_bsd": {
+    "it": "sede del cerchio",
+    "en": "rim bead seat",
+    "de": "Felgensitzdurchmesser",
+    "es": "asiento de la llanta",
+    "fr": "portée de la jante",
+    "pt": "assento do aro"
+  },
+  "diagram.refusal.part.hub_axle": {
+    "it": "asse del mozzo",
+    "en": "hub axle",
+    "de": "Nabenachse",
+    "es": "eje del buje",
+    "fr": "axe du moyeu",
+    "pt": "eixo do cubo"
+  },
+  "diagram.refusal.part.dropout_hole": {
+    "it": "foro del forcellino",
+    "en": "dropout hole",
+    "de": "Ausfallendenbohrung",
+    "es": "taladro de la puntera",
+    "fr": "trou de la patte",
+    "pt": "furo da ponteira"
+  },
+  "diagram.refusal.part.headset_upper": {
+    "it": "serie sterzo superiore",
+    "en": "upper headset",
+    "de": "oberer Steuersatz",
+    "es": "dirección superior",
+    "fr": "jeu de direction supérieur",
+    "pt": "caixa de direção superior"
+  },
+  "diagram.refusal.part.headset_lower": {
+    "it": "serie sterzo inferiore",
+    "en": "lower headset",
+    "de": "unterer Steuersatz",
+    "es": "dirección inferior",
+    "fr": "jeu de direction inférieur",
+    "pt": "caixa de direção inferior"
+  },
+  "diagram.refusal.part.crown_seat": {
+    "it": "sede ralla della forcella",
+    "en": "fork crown race seat",
+    "de": "Konussitz der Gabel",
+    "es": "asiento de pista de la horquilla",
+    "fr": "portée de la bague de fourche",
+    "pt": "assento da pista na forqueta"
+  },
+  "diagram.refusal.part.rotor": {
+    "it": "attacco del disco",
+    "en": "rotor mount",
+    "de": "Bremsscheibenaufnahme",
+    "es": "anclaje del disco",
+    "fr": "fixation du disque",
+    "pt": "fixação do disco"
+  },
+  "diagram.refusal.part.hub_mount": {
+    "it": "attacco del mozzo",
+    "en": "hub rotor mount",
+    "de": "Scheibenaufnahme der Nabe",
+    "es": "anclaje del buje",
+    "fr": "fixation du moyeu",
+    "pt": "fixação do cubo"
+  },
+  "diagram.refusal.part.caliper": {
+    "it": "attacco della pinza",
+    "en": "caliper mount",
+    "de": "Bremssattelaufnahme",
+    "es": "anclaje de la pinza",
+    "fr": "fixation de l’étrier",
+    "pt": "fixação da pinça"
+  },
+  "diagram.refusal.part.brake": {
+    "it": "attacco del freno configurato",
+    "en": "configured brake mount",
+    "de": "Aufnahme der eingerichteten Bremse",
+    "es": "anclaje del freno configurado",
+    "fr": "fixation du frein configuré",
+    "pt": "fixação do travão configurado"
+  },
+  "diagram.refusal.part.dropout_insert": {
+    "it": "attacco del freno sull’inserto del forcellino",
+    "en": "brake mount of the dropout insert",
+    "de": "Bremsaufnahme des Ausfallende-Einsatzes",
+    "es": "anclaje de freno del inserto de la puntera",
+    "fr": "fixation de frein de l’insert de patte",
+    "pt": "fixação do travão do inserto da ponteira"
+  },
+  "diagram.refusal.part.teeth_part": {
+    "it": "denti della parte",
+    "en": "part tooth counts",
+    "de": "Zähnezahlen des Teils",
+    "es": "dientes de la pieza",
+    "fr": "dentures de la pièce",
+    "pt": "dentes da peça"
+  },
+  "diagram.refusal.part.teeth_rows": {
+    "it": "denti degli ingranaggi",
+    "en": "gear row tooth counts",
+    "de": "Zähnezahlen der Ritzel",
+    "es": "dientes de las coronas",
+    "fr": "dentures des couronnes",
+    "pt": "dentes das rodas"
+  },
+  "diagram.refusal.part.chainline_part": {
+    "it": "linea catena della parte",
+    "en": "part chainline",
+    "de": "Kettenlinie des Teils",
+    "es": "línea de cadena de la pieza",
+    "fr": "ligne de chaîne de la pièce",
+    "pt": "linha de corrente da peça"
+  },
+  "diagram.refusal.part.chainline_rows": {
+    "it": "linea catena degli ingranaggi",
+    "en": "gear row chainline",
+    "de": "Kettenlinie der Ritzel",
+    "es": "línea de cadena de las coronas",
+    "fr": "ligne de chaîne des couronnes",
+    "pt": "linha de corrente das rodas"
+  },
+  "diagram.refusal.mountedTyre": {
+    "it": "La larghezza viene dalla gomma montata da {width}. Modificala in {place}.",
+    "en": "The width comes from the fitted {width} tyre. Change it in {place}.",
+    "de": "Die Breite stammt vom montierten {width}-Reifen. Ändere sie unter {place}.",
+    "es": "La anchura viene de la cubierta montada de {width}. Cámbiala en {place}.",
+    "fr": "La largeur vient du pneu monté de {width}. Modifiez-la dans {place}.",
+    "pt": "A largura vem do pneu montado de {width}. Altere-a em {place}."
+  },
+  "diagram.refusal.mountedWheel": {
+    "it": "Questa misura viene dalla ruota montata. Modificala in {place}.",
+    "en": "This size comes from the fitted wheel. Change it in {place}.",
+    "de": "Dieses Maß stammt vom montierten Laufrad. Ändere es unter {place}.",
+    "es": "Esta medida viene de la rueda montada. Cámbiala en {place}.",
+    "fr": "Cette cote vient de la roue montée. Modifiez-la dans {place}.",
+    "pt": "Esta medida vem da roda montada. Altere-a em {place}."
+  },
+  "diagram.refusal.part.chainline_mm": {
+    "it": "linea catena",
+    "en": "chainline",
+    "de": "Kettenlinie",
+    "es": "línea de cadena",
+    "fr": "ligne de chaîne",
+    "pt": "linha de corrente"
+  },
+  "diagram.refusal.part.thickness_mm": {
+    "it": "spessore della ruota dentata",
+    "en": "sprocket thickness",
+    "de": "Ritzeldicke",
+    "es": "grosor de la corona",
+    "fr": "épaisseur de la couronne",
+    "pt": "espessura da roda dentada"
+  },
+  "diagram.refusal.part.teeth_count": {
+    "it": "numero di denti",
+    "en": "tooth count",
+    "de": "Zähnezahl",
+    "es": "número de dientes",
+    "fr": "nombre de dents",
+    "pt": "número de dentes"
+  },
+  "diagram.refusal.unreachable": {
+    "it": "{field}: con questa modalità e le quote bloccate il valore non si può ottenere.",
+    "en": "{field}: this value cannot be reached with the current mode and locked dimensions.",
+    "de": "{field}: Dieser Wert ist mit dem aktuellen Modus und den gesperrten Maßen nicht erreichbar.",
+    "es": "{field}: este valor no se puede alcanzar con el modo y las cotas bloqueadas actuales.",
+    "fr": "{field} : cette valeur est inaccessible avec le mode actuel et les cotes verrouillées.",
+    "pt": "{field}: este valor não pode ser atingido com o modo e as cotas bloqueadas atuais."
+  }
+}

@@ -73,33 +73,42 @@ impl Wheel {
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
         let exclusive = [
-            (self.tire_bsd_mm, 100., 900.),
-            (self.rim_bsd_mm, 100., 900.),
-            (self.tire_height_mm, 10., 150.),
-            (self.tire_width_mm, 10., 150.),
+            ("tire_bsd_mm", self.tire_bsd_mm, 100., 900.),
+            ("rim_bsd_mm", self.rim_bsd_mm, 100., 900.),
+            ("tire_height_mm", self.tire_height_mm, 10., 150.),
+            ("tire_width_mm", self.tire_width_mm, 10., 150.),
         ];
         let positive = [
-            self.rim_internal_width_mm,
-            self.rim_width_mm,
-            self.rim_depth_mm,
-            self.hub_old_mm,
-            self.hub_diameter_mm,
-            self.axle_diameter_mm,
+            ("rim_internal_width_mm", self.rim_internal_width_mm),
+            ("rim_width_mm", self.rim_width_mm),
+            ("rim_depth_mm", self.rim_depth_mm),
+            ("hub_old_mm", self.hub_old_mm),
+            ("hub_diameter_mm", self.hub_diameter_mm),
+            ("axle_diameter_mm", self.axle_diameter_mm),
         ];
-        if !(1..=80).contains(&self.tire_label.chars().count())
-            || exclusive
-                .iter()
-                .any(|&(value, min, max)| !(min < value && value < max))
-            || positive
-                .iter()
-                .any(|&value| !value.is_finite() || value <= 0.)
-        {
-            return Err(CoreError::validation(
-                "Wheel label or dimensions are out of bounds",
-            ));
+        let out = || CoreError::validation("Wheel label or dimensions are out of bounds");
+        if !(1..=80).contains(&self.tire_label.chars().count()) {
+            return Err(out());
+        }
+        for (field, value, min, max) in exclusive {
+            if !(min < value && value < max) {
+                return Err(out().range(field, min, max, false));
+            }
+        }
+        for (field, value) in positive {
+            if !value.is_finite() || value <= 0. {
+                return Err(out().limit("above", field, 0.));
+            }
         }
         if self.tire_bsd_mm != self.rim_bsd_mm {
-            return Err(CoreError::validation("Tire BSD differs from rim BSD"));
+            return Err(
+                CoreError::validation("Tire BSD differs from rim BSD").mismatch(
+                    "tire_bsd",
+                    self.tire_bsd_mm,
+                    "rim_bsd",
+                    self.rim_bsd_mm,
+                ),
+            );
         }
         if self.rim_internal_width_mm >= self.rim_width_mm.min(self.tire_width_mm) {
             return Err(CoreError::validation(
@@ -509,9 +518,14 @@ impl Assembly {
             self.validate_slider(binding, &spec)?;
         }
         if self.wheels.rear.hub_old_mm != spec.rear_old {
-            return Err(CoreError::validation(
-                "Rear hub OLD differs from the frame rear OLD",
-            ));
+            return Err(
+                CoreError::validation("Rear hub OLD differs from the frame rear OLD").mismatch(
+                    "frame_rear_old",
+                    spec.rear_old,
+                    "rear_hub_old",
+                    self.wheels.rear.hub_old_mm,
+                ),
+            );
         }
         if let Some(front) = &self.front_end {
             front.validate()?;
@@ -521,18 +535,30 @@ impl Assembly {
             if front.steerer_diameter_mm >= spec.head_id {
                 return Err(CoreError::validation(
                     "Steerer diameter must be less than frame head bore",
-                ));
+                )
+                .limit("below", "steerer_diameter_mm", spec.head_id));
             }
             if !frontend::matching_dimensions(front.fork_hub_old_mm, self.wheels.front.hub_old_mm) {
-                return Err(CoreError::validation(
-                    "Front hub OLD differs from fork hub OLD",
-                ));
+                return Err(
+                    CoreError::validation("Front hub OLD differs from fork hub OLD").mismatch(
+                        "fork_hub_old",
+                        front.fork_hub_old_mm,
+                        "front_hub_old",
+                        self.wheels.front.hub_old_mm,
+                    ),
+                );
             }
             if front.fork_axle_diameter_mm.is_some_and(|diameter| {
                 !frontend::matching_dimensions(diameter, self.wheels.front.axle_diameter_mm)
             }) {
                 return Err(CoreError::validation(
                     "Front axle diameter differs from fork axle diameter",
+                )
+                .mismatch(
+                    "fork_axle",
+                    front.fork_axle_diameter_mm,
+                    "front_axle",
+                    self.wheels.front.axle_diameter_mm,
                 ));
             }
         }
@@ -1334,13 +1360,15 @@ fn apply_assembly_changes(
             .cloned()
             .ok_or_else(|| CoreError::validation("Geometry changes must be an object"))?,
     };
-    if WHEEL_DRIVEN
+    if let Some(field) = WHEEL_DRIVEN
         .iter()
-        .any(|field| changes.contains_key(*field))
+        .find(|field| changes.contains_key(**field))
     {
-        return Err(CoreError::geometry(
-            "Edit the mounted wheel to change tire dimensions",
-        ));
+        let width = (*field == "rear_tire_width").then_some(assembly.wheels.rear.tire_width_mm);
+        return Err(
+            CoreError::geometry("Edit the mounted wheel to change tire dimensions")
+                .refused("mounted", field, "", width, None),
+        );
     }
     let wheels = assembly.wheels.apply(&wheel_changes)?;
     let original_geometry = &assembly.frame["geometry"];

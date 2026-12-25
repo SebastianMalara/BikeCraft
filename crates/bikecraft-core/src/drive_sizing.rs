@@ -126,6 +126,11 @@ impl GatesBeltConfig {
     }
 }
 
+/// Accepted belt pitch, both ends excluded.
+pub const BELT_PITCH_MM: (f64, f64) = (5., 30.);
+/// Accepted extra chain pairs, both ends included.
+pub const EXTRA_PAIRS: (i32, i32) = (-10, 10);
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct DriveSizing {
@@ -158,13 +163,25 @@ impl Default for DriveSizing {
 
 impl DriveSizing {
     pub(super) fn validate(&self) -> CoreResult<()> {
-        if !((5. < self.belt_pitch_mm) && (self.belt_pitch_mm < 30.)) {
-            return Err(CoreError::validation("Belt pitch is out of bounds"));
-        }
-        if self.extra_pairs.is_some_and(|n| !(-10..=10).contains(&n)) {
-            return Err(CoreError::validation(
-                "Extra chain pairs must be between -10 and 10",
+        let (min, max) = BELT_PITCH_MM;
+        if !(min < self.belt_pitch_mm && self.belt_pitch_mm < max) {
+            return Err(CoreError::validation("Belt pitch is out of bounds").range(
+                "belt_pitch_mm",
+                min,
+                max,
+                false,
             ));
+        }
+        let (min, max) = EXTRA_PAIRS;
+        if self.extra_pairs.is_some_and(|n| !(min..=max).contains(&n)) {
+            return Err(
+                CoreError::validation("Extra chain pairs must be between -10 and 10").range(
+                    "extra_pairs",
+                    min.into(),
+                    max.into(),
+                    true,
+                ),
+            );
         }
         if self.belt_teeth.len() > 30
             || self.belt_teeth.iter().any(|n| !(8..=1000).contains(n))

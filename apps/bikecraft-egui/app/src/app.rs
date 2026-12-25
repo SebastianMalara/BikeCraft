@@ -190,6 +190,8 @@ pub struct ParamPanel {
     pub error: Option<String>,
     /// Field to focus on the next frame.
     pub focus: Option<usize>,
+    /// The field the current error belongs to: stays marked while the error shows.
+    pub error_field: Option<usize>,
     /// Return from the dimension row to the slider badge that opened it.
     pub slider_badge: Option<egui::Id>,
     /// Selector values of a [`crate::forms`] panel (which tube, which side).
@@ -210,6 +212,9 @@ pub struct ParamPanel {
     pub drive: Option<Box<DriveConfig>>,
     /// Whether this configurator waited for its web module.
     pub drive_waited: bool,
+    /// A refusal that shows the general sentence until its wording loads: the
+    /// engine's message and the draft it refused.
+    pub(crate) late: Option<Box<(String, Vec<String>)>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
@@ -828,12 +833,44 @@ impl BikeCraftApp {
         } else if self.applied_i18n != revision {
             // A fetched table arrived: draw again. The panel's error stays, unless it only asked to wait (maybe in a fallback language).
             self.applied_i18n = revision;
-            let error = self.panel_mut().and_then(|p| p.error.take());
+            let late = self.panel().is_some_and(|p| p.late.is_some());
+            let error = self.panel_mut().and_then(|p| p.error.take_if(|_| !late));
             self.relabel();
             let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
-            if !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
+            if !late && !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
                 self.set_panel_error(error);
             }
+        }
+        self.word_late();
+    }
+
+    /// Words a refusal that came before its wording, once that is here. A
+    /// draft changed meanwhile, or a reason since replaced, drops it.
+    fn word_late(&mut self) {
+        let lang = self.lang();
+        let Some(p) = self.panel_mut() else { return };
+        let Some(late) = p.late.take() else { return };
+        let general = p.error.as_deref().is_some_and(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback")));
+        if !general || p.draft != late.1 {
+            return;
+        }
+        if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready {
+            let field = p.error_field;
+            self.refuse_panel(field, late.0);
+        } else {
+            p.late = Some(late);
+        }
+    }
+
+    /// Keeps the engine's `message` when its wording is still on the way.
+    fn keep_late(&mut self, message: Option<String>) {
+        use crate::forms::componenti::deferred;
+        let message = message.filter(|message| {
+            self.engine.refusal(message).is_some_and(|refusal| refusal.is_some())
+                && deferred::status_for(self.lang()) != deferred::Status::Ready
+        });
+        if let Some(p) = self.panel_mut() {
+            p.late = message.map(|message| Box::new((message, p.draft.clone())));
         }
     }
 
@@ -1357,14 +1394,32 @@ impl BikeCraftApp {
         let Some(form) = self.form() else { return };
         let Some(p) = self.panel_mut() else { return };
         for (key, text) in edits {
-            let Some(i) = form.fields.iter().position(|f| f.key == key) else { continue };
-            let offered = match &form.fields[i].kind {
-                crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options) => options.iter().any(|(v, _)| *v == text),
+            // The draft's own keys place the text: a form built now may differ in rows.
+            let Some(i) = p.draft_keys.iter().position(|k| *k == key) else { continue };
+            let offered = match form.field(&key).map(|f| &f.kind) {
+                Some(crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options)) => options.iter().any(|(v, _)| *v == text),
                 _ => true,
             };
             if let (true, Some(draft)) = (offered, p.draft.get_mut(i)) {
                 *draft = text;
             }
+        }
+    }
+
+    /// [`Self::refresh_draft`] for fields that came, went or moved under an open
+    /// panel: what was refused is still typed there, so the refusal stays.
+    pub(crate) fn refit_draft(&mut self) {
+        // The refused field and the one still to be shown are followed by key: rows move.
+        let held = self.panel().map(|p| {
+            let key = |index: Option<usize>| index.and_then(|i| p.draft_keys.get(i).cloned());
+            (p.error.clone(), key(p.error_field), key(p.focus))
+        });
+        self.refresh_draft();
+        let (Some((error, field, focus)), Some(p)) = (held, self.panel_mut()) else { return };
+        if p.error.is_none() {
+            let index = |key: Option<String>| key.and_then(|key| p.draft_keys.iter().position(|k| *k == key));
+            (p.error_field, p.focus) = (index(field), index(focus));
+            p.error = error;
         }
     }
 
@@ -1418,6 +1473,7 @@ impl BikeCraftApp {
                 p.draft[i] = text;
             }
             p.error = None;
+            p.error_field = None;
             // The study keeps its draft across unrelated edits and reopens when
             // the saved study changes (undo, redo). After its own Apply or
             // Detach the window already shows the saved study: it stays, with
@@ -2053,17 +2109,54 @@ impl BikeCraftApp {
     }
 
     fn set_panel_error(&mut self, e: Option<String>) {
+        // A generic error has no field, unless the refused rule names one.
+        let message = e.clone();
+        let (named, e) = self.worded(e);
+        let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
+        self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.error = e;
+            p.error_field = field;
         }
+        self.keep_late(message);
+    }
+
+    /// An engine refusal in the panel's language, and the form field it names.
+    fn worded(&self, error: Option<String>) -> (Option<usize>, Option<String>) {
+        let Some(error) = error else { return (None, None) };
+        let (named, error) = crate::forms::localize_refusal(self, error);
+        let field = named.and_then(|key| self.form().and_then(|form| form.fields.iter().position(|f| f.key == key)));
+        (field, Some(error))
+    }
+
+    /// The tube profile draws one station's rows: select the refused one.
+    fn reveal(&mut self, field: Option<usize>) {
+        let Some(p) = self.panel_mut().filter(|p| p.cmd == "profile") else { return };
+        let station = field.and_then(|i| p.draft_keys.get(i)).and_then(|key| key.split_once('.'));
+        if let Some((station, _)) = station {
+            p.sel.insert("station".into(), station.to_string());
+        }
+    }
+
+    /// Where a refusal that names no field belongs: the first one typed into.
+    fn first_edited(&self) -> Option<usize> {
+        let p = self.panel().filter(|_| crate::forms::componenti::cockpit_block_error(self).is_none())?;
+        p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
+        // The refused rule's own field wins over the caller's guess.
+        let message = error.clone();
+        let (named, error) = self.worded(Some(error));
+        let field = named.or(field).or_else(|| self.first_edited());
+        self.reveal(field);
         if let Some(panel) = self.panel_mut() {
             panel.focus = field;
-            panel.error = Some(error);
+            panel.error_field = field;
+            panel.error = error;
         }
+        self.keep_late(Some(message));
         self.ctx.request_repaint();
         false
     }
@@ -2204,6 +2297,7 @@ impl BikeCraftApp {
         if let Some((index, field)) = form.fields.iter().enumerate().find(|(_, f)| f.key == "slider_position_mm" && f.error.is_some()) {
             if let Some(p) = self.panel_mut() {
                 p.focus = Some(index);
+                p.error_field = Some(index);
                 p.error.clone_from(&field.error);
             }
             return false;
@@ -2366,7 +2460,11 @@ impl BikeCraftApp {
             crate::forms::telaio::select_special(self, key, value);
             return;
         }
-        let filtering = key.ends_with(".supplier") || key.starts_with("slide.");
+        // A supplier only filters the list; Varia rebuilds the posture form in place.
+        // Both keep the other fields' typed drafts through the rebuild.
+        let filtering = key.ends_with(".supplier")
+            || key.starts_with("slide.")
+            || (key == "vary_pitch" && self.panel().is_some_and(|p| p.cmd == "posture"));
         if from_user && !filtering && !wheel_side && self.panel().is_some_and(|p| p.cmd != "from_catalog") {
             let form = self.form();
             if form.as_ref().and_then(|f| f.field(key)).is_some_and(|field| field.value == value) {

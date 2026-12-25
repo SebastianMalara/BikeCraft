@@ -408,32 +408,7 @@ fn apply_mounted_base(d: &Draft<'_>) -> Outcome {
         extra.insert("front_end_changes".into(), json!(changes));
         keep_cockpit_targets(d.scene(), &mut extra);
     }
-    let outcome = geometry(d.app, &frame, extra);
-    if matches!(d.cmd, "stem" | "handlebar") {
-        outcome.map_err(|err| localize_cockpit_bore_error(d, err))
-    } else {
-        outcome
-    }
-}
-
-pub(super) fn localize_cockpit_bore_error(d: &Draft<'_>, err: String) -> String {
-    let (key, mating) = if err.contains("Stem steerer clamp diameter must match steerer diameter") {
-        ("diagram.stem.err_steerer_clamp", "steerer_diameter_mm")
-    } else if err.contains("Stem bar clamp diameter must match handlebar clamp diameter") {
-        if d.cmd == "handlebar" {
-            ("diagram.handlebar.err_clamp", "stem_bar_clamp_diameter_mm")
-        } else {
-            ("diagram.stem.err_bar_clamp", "handlebar_clamp_diameter_mm")
-        }
-    } else {
-        return err;
-    };
-    let lang = d.app.lang();
-    let Some(expected) = d.doc()["front_end"][mating].as_f64() else { return err };
-    if !lang.has(key) {
-        return err;
-    }
-    lang.f(key, &[("v", &expected.to_string())])
+    geometry(d.app, &frame, extra)
 }
 
 /// Studio's previewPayload keeps ground-position handles fixed in the two

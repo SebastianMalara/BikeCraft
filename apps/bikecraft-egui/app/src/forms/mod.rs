@@ -391,6 +391,9 @@ pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
         "seat_od" => (20.0, 50.0),
         "seat_wall" => (0.0, 5.0),
         "seat_bend_height" => (20.0, 300.0),
+        "belt_pitch_mm" => bikecraft_core::BELT_PITCH_MM,
+        "extra_pairs" => (bikecraft_core::EXTRA_PAIRS.0.into(), bikecraft_core::EXTRA_PAIRS.1.into()),
+        "chain_pitch_mm" => bikecraft_core::CHAIN_PITCH_MM,
         _ => return (None, None),
     };
     (Some(r.0), Some(r.1))
@@ -678,7 +681,7 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                     let v = parse(units, *unit, text)
                         .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let u = unit_text(units, *unit);
@@ -851,12 +854,35 @@ pub(crate) fn apply_with_focus(
                     _ => None,
                 })
                 .or_else(|| d.first_edit());
-            (field, message)
+            // An emptied number the engine cannot read: name the field, not its parser.
+            let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
+            match emptied.filter(|_| app.engine.refusal(&message).is_some_and(|refusal| refusal.is_none())) {
+                Some((f, _)) => {
+                    let index = form.fields.iter().position(|other| other.key == f.key);
+                    (index, app.lang().f("refusal.empty", &[("field", &f.label)]))
+                }
+                None => (field, message),
+            }
         })?
         .map(|next| {
             let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
             (next, detail)
         }))
+}
+
+/// An engine refusal in the panel's language, with the field its rule names.
+/// The wording and its texts load with the panel drawings (`panel_diagram/refusal.rs`).
+pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<String>, String) {
+    let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
+    let lang = app.lang();
+    // A rule that gives no detail: English keeps the core's own sentence, the
+    // other languages never show it.
+    let worded = match refusal {
+        Some(refusal) => diagram::refusal(app, &refusal),
+        None if lang == crate::i18n::Lang::En => return (None, message),
+        None => None,
+    };
+    worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))
 }
 
 /// An instant field changed to `value`: the new document (and the history

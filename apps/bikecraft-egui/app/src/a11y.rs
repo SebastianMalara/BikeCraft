@@ -104,7 +104,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     } else if let Some(w) = &app.archive {
         (w.error.as_ref(), Some(&w.status))
     } else {
-        (panel.and_then(|p| p.error.as_ref()), panel.and_then(|p| p.sel.get("pack_status")))
+        (panel.and_then(|p| p.error.as_ref().or_else(|| p.drive.as_ref()?.error.as_ref())), panel.and_then(|p| p.sel.get("pack_status")))
     };
     let error = error.map_or("", String::as_str);
     let status = status.map_or("", String::as_str);

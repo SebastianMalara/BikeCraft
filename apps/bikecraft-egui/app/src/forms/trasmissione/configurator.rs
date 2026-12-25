@@ -776,8 +776,15 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
     let lang = app.lang();
     if let Some((key, text)) = config.rejected_input() {
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
-        let label = INPUT_LABELS[key];
-        return Err(lang.f("field_invalid", &[("field", lang.t(label)), ("text", text.trim())]));
+        let label = lang.t(INPUT_LABELS[key]);
+        let trimmed = text.trim();
+        // A number outside its range gets the range, not «not a number».
+        if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
+            let fmt = |v: f64| lang.number(v, 0);
+            let (lo_str, hi_str) = (fmt(lo), fmt(hi));
+            return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
+        }
+        return Err(lang.f("field_invalid", &[("field", label), ("text", trimmed)]));
     }
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
         return Err(lang.f("driveConfig.applyBlocked", &[("reason", message(lang, &block).as_str())]));
@@ -1150,10 +1157,14 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
-        let body = Rect::from_min_max(
+        let mut body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
         );
+        // The refusal has its own line, never over the buttons.
+        if let Some(error) = &config.error {
+            crate::form_ui::status_strip(ui, &t, &mut body, error, t.error);
+        }
         if body.width() < 640.0 {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
@@ -1188,6 +1199,17 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
+        // Mark the refused input, as the other panels do.
+        let rejected = config.error.as_ref().and(config.rejected_input());
+        if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
+            ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
+                field.rect.expand(3.0),
+                CornerRadius::same(size::RADIUS_SM),
+                Stroke::new(1.0, t.error),
+                egui::StrokeKind::Outside,
+            );
+            crate::form_ui::mark_refused(ui, field.id);
+        }
         let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > panels::FOOTER_HEIGHT);
         config.pending_text = config.rejected_input().is_some();
         let edited = config.has_edits();
@@ -1199,11 +1221,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             outcome = Outcome::Cancel;
         }
         crate::form_ui::pending_stay(app, &mut footer, recovery);
-        if let Some(error) = &config.error {
-            footer.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.label(RichText::new(error).size(size::FONT_SMALL).color(t.error));
-            });
-        }
     });
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == CMD && p.drive.is_none()) {
         p.drive = Some(config);
@@ -1359,6 +1376,16 @@ const INPUT_LABELS: [&str; 6] = [
     "driveConfig.ringTeeth",
     "driveConfig.cogTeeth",
 ];
+
+/// The accepted range of each numeric input, as passed to `number_field`.
+fn input_range(key: usize) -> Option<(f64, f64)> {
+    match key {
+        CRANK => Some((100.0, 220.0)),
+        SHORTER | LONGER => Some((0.0, 200.0)),
+        CADENCE => Some((20.0, 200.0)),
+        _ => None,
+    }
+}
 
 /// Teeth typed by hand: the draft lives in the configurator; it applies when the
 /// field loses focus (Enter or Tab).

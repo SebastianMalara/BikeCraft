@@ -119,9 +119,15 @@ impl Seating {
             || self.saddle_reference_offset_x_mm.abs() > 500.
             || self.saddle_reference_offset_z_mm.abs() > 500.
         {
-            return Err(CoreError::validation(
-                "Saddle reference offset is out of bounds",
-            ));
+            let field = if self.saddle_reference_offset_x_mm.abs() <= 500. {
+                "saddle_reference_offset_z_mm"
+            } else {
+                "saddle_reference_offset_x_mm"
+            };
+            return Err(
+                CoreError::validation("Saddle reference offset is out of bounds")
+                    .range(field, -500., 500., true),
+            );
         }
         if let Some(ref control) = self.position_control {
             let valid = match control {
@@ -134,32 +140,41 @@ impl Seating {
             }
         }
         let exclusive = [
-            (self.post_diameter_mm, 10., 60.),
-            (self.insertion_mm, 0., 1000.),
-            (self.minimum_insertion_mm, 0., 1000.),
-            (self.exposed_length_mm, 10., 1000.),
-            (self.saddle_length_mm, 50., 500.),
-            (self.saddle_width_mm, 30., 400.),
-            (self.saddle_thickness_mm, 1., 150.),
-            (self.rail_to_top_mm, 1., 200.),
-            (self.saddle_tilt_deg, -45., 45.),
-            (self.saddle_fore_aft_mm, -150., 150.),
+            ("post_diameter_mm", self.post_diameter_mm, 10., 60.),
+            ("insertion_mm", self.insertion_mm, 0., 1000.),
+            ("minimum_insertion_mm", self.minimum_insertion_mm, 0., 1000.),
+            ("exposed_length_mm", self.exposed_length_mm, 10., 1000.),
+            ("saddle_length_mm", self.saddle_length_mm, 50., 500.),
+            ("saddle_width_mm", self.saddle_width_mm, 30., 400.),
+            ("saddle_thickness_mm", self.saddle_thickness_mm, 1., 150.),
+            ("rail_to_top_mm", self.rail_to_top_mm, 1., 200.),
+            ("saddle_tilt_deg", self.saddle_tilt_deg, -45., 45.),
+            ("saddle_fore_aft_mm", self.saddle_fore_aft_mm, -150., 150.),
         ];
         let nonnegative = [
-            (self.dropper_travel_mm, 500.),
-            (self.dropper_compression_mm, 500.),
-            (self.post_setback_mm, 100.),
+            ("dropper_travel_mm", self.dropper_travel_mm, 500.),
+            ("dropper_compression_mm", self.dropper_compression_mm, 500.),
+            ("post_setback_mm", self.post_setback_mm, 100.),
         ];
-        if exclusive.iter().any(|&(v, min, max)| !(min < v && v < max))
-            || nonnegative.iter().any(|&(v, max)| !(0. <= v && v < max))
-            || self
-                .free_insertion_depth_mm
-                .is_some_and(|v| !(0. < v && v < 1000.))
-            || !["rigid", "dropper"].contains(&self.post_kind.as_str())
+        let out = || CoreError::validation("Seating dimensions or post kind are out of bounds");
+        for (field, v, min, max) in exclusive {
+            if !(min < v && v < max) {
+                return Err(out().range(field, min, max, false));
+            }
+        }
+        for (field, v, max) in nonnegative {
+            if !(0. <= v && v < max) {
+                return Err(out().range(field, 0., max, true));
+            }
+        }
+        if self
+            .free_insertion_depth_mm
+            .is_some_and(|v| !(0. < v && v < 1000.))
         {
-            return Err(CoreError::validation(
-                "Seating dimensions or post kind are out of bounds",
-            ));
+            return Err(out().range("free_insertion_depth_mm", 0., 1000., false));
+        }
+        if !["rigid", "dropper"].contains(&self.post_kind.as_str()) {
+            return Err(out());
         }
         if self.insertion_mm < self.minimum_insertion_mm {
             return Err(CoreError::validation(

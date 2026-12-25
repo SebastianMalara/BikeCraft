@@ -314,6 +314,11 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     {
         return Err(CoreError::geometry(
             "Seat stay drop must keep the joint on the upper straight section of the seat tube",
+        )
+        .limit(
+            "below",
+            "seat_stay_drop",
+            geometry::norm(sub(stoker_top, stoker_bb)) - spec.seat_joint_inset,
         ));
     }
     let stoker_stay_joint = sub(stoker_joint, scale(seat_axis, spec.seat_stay_drop));

@@ -53,6 +53,16 @@ pub(crate) fn stay_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
     if deferred::module_here() { crate::workspace::chainstay_plan::new_heading(app, label) } else { None }
 }
 
+/// An engine refusal in words (`panel_diagram/refusal.rs`); `None` while the module and
+/// its texts are still on their way (the first ask starts the load).
+#[inline(never)]
+pub(crate) fn refusal(app: &BikeCraftApp, refusal: &bikecraft_core::Refusal) -> Option<(Option<String>, String)> {
+    match deferred::status_for(app.lang()) {
+        Status::Ready => panel_diagram::refusal::localize(app, refusal),
+        _ => None,
+    }
+}
+
 /// Result of a deferred check diagram (`forms/panel_diagram/checks.rs`).
 pub(crate) struct CheckShown {
     pub datum: Option<(usize, Id)>,

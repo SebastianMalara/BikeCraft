@@ -14,7 +14,7 @@ pub mod assisted;
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "rider_profile", frame_lock: false, build: profile, apply: save_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "posture", frame_lock: false, build: posture, apply: save_posture, instant: no_instant, action: posture_action },
-    Panel { cmd: "shoes", frame_lock: false, build: shoes, apply: save_shoes, instant: no_instant, action: no_action },
+    Panel { cmd: "shoes", frame_lock: false, build: shoes, apply: save_shoes, instant: no_instant, action: shoes_action },
     Panel { cmd: "assisted_fit", frame_lock: false, build: fit, apply: run_with_button, instant: no_instant, action: fit_action },
     Panel { cmd: "show_rider", frame_lock: false, build: visibility, apply: unchanged, instant: show_rider, action: no_action },
 ];
@@ -408,6 +408,19 @@ const PITCH: [(&str, &str, f64); 4] = [
     ("pitch_b_deg", "rider.pitch_b_deg", -10.),
 ];
 
+/// The button that opens the setup panel for a missing prerequisite (E6).
+const SETUP_BUTTON: &str = "open_setup";
+
+/// The ribbon command that provides a missing rider prerequisite.
+fn setup_command(part: &str) -> Option<&'static str> {
+    match part {
+        "drivetrain" => Some("drive_wizard"),
+        "front_end" => Some("fork"),
+        "seating" => Some("saddle"),
+        _ => None,
+    }
+}
+
 fn posture_report(ctx: &Ctx) -> Report {
     let phase = setting(ctx, "phase_deg");
     let mut args = json!({"include_frames":true});
@@ -517,15 +530,15 @@ fn posture(ctx: &Ctx) -> Form {
         }
     };
     if data["status"] != "ready" {
-        let parts = data["missing"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(|part| ctx.t(&format!("rider.part.{part}")))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let missing: Vec<&str> = data["missing"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let parts = missing.iter().map(|part| ctx.t(&format!("rider.part.{part}"))).collect::<Vec<_>>().join(", ");
         form.notes.push(ctx.lang.f("rider.missing", &[("parts", &parts)]));
+        // One setup command for the first missing part, so the rider can fix it
+        // without leaving the panel to find the right ribbon command.
+        if let Some(cmd) = missing.first().and_then(|part| setup_command(part)) {
+            let label = ctx.lang.f("cad.open", &[("panel", &ctx.t(&format!("cmd.{cmd}")))]);
+            form.push(Field::new(SETUP_BUTTON, label, Kind::Button, ""));
+        }
         return form;
     }
     form.diagram = Some("posture");
@@ -613,12 +626,19 @@ fn posture(ctx: &Ctx) -> Form {
         }
         form.push(field);
     }
-    form.push(ctx.check("vary_pitch", "rider.pitch", config["foot_motion"].is_object()));
+    // Varia is a selector: toggling it rebuilds the form so the four dependent
+    // phase/tilt inputs enable and disable with it, keeping their typed drafts.
+    let saved_vary = config["foot_motion"].is_object();
+    let vary = ctx.sel("vary_pitch", if saved_vary { "true" } else { "false" }) == "true";
+    form.push(ctx.check("vary_pitch", "rider.pitch", vary).behaviour(Behaviour::Selector));
     for (key, label, default) in PITCH {
-        form.push(
-            ctx.num(key, label, Unit::Deg, config["foot_motion"][key].as_f64().or(Some(default)))
-                .letter(letters.next().expect("pitch letter")),
-        );
+        let mut field =
+            ctx.num(key, label, Unit::Deg, config["foot_motion"][key].as_f64().or(Some(default))).letter(letters.next().expect("pitch letter"));
+        if !vary {
+            field.enabled = false;
+            field.hint = Some(ctx.t("rider.pitchNeedsVaria"));
+        }
+        form.push(field);
     }
     form.push(button(ctx, "remove", "rider.remove").enabled(data["saved"] == true));
     form
@@ -653,7 +673,15 @@ fn save_posture(d: &Draft) -> Outcome {
     }
     let ctx = Ctx { lang: d.app.lang(), units: d.app.settings.units, app: d.app, sel: d.sel };
     let data = posture_report(&ctx).map_err(|e| localize_rider_error(d.app.lang(), e))?;
-    let args = pose_inputs(&data, |key| d.get(key).cloned());
+    let saved_vary = data["configuration"]["foot_motion"].is_object();
+    let args = pose_inputs(&data, |key| {
+        if key == "vary_pitch" {
+            let on = d.sel.get("vary_pitch").map_or(saved_vary, |v| v == "true");
+            Some(Value::Bool(on))
+        } else {
+            d.get(key).cloned()
+        }
+    });
     let avatar_changed = AVATAR_DEFAULTS[..5].iter().any(|(axis, _)| data["configuration"][*axis] != args["configuration"][*axis]);
     // studio.js save: use the normalized configuration, then attach profile
     // metadata with the same rider-profile.js withAvatar semantics.
@@ -677,6 +705,16 @@ fn save_posture(d: &Draft) -> Outcome {
 
 fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
     let rider = &app.doc().document["rider"];
+    if action == SETUP_BUTTON {
+        // Open the setup panel for the first missing prerequisite.
+        let ctx = context(app);
+        if let Ok(data) = posture_report(&ctx) {
+            if let Some(cmd) = data["missing"].as_array().into_iter().flatten().filter_map(Value::as_str).find_map(setup_command) {
+                app.open_command(cmd);
+            }
+        }
+        return Ok(None);
+    }
     if action == "remove" {
         // rider-profile.js withAvatar(null) retains the saved body profile.
         let config = if rider["body_measurements"].is_object() || rider["posture_preference"].is_string() {
@@ -695,7 +733,16 @@ fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             values.remove(&field.key);
         }
     }
-    let args = pose_inputs(posture_report(&ctx).map_err(|e| localize_rider_error(app.lang(), e))?.as_ref(), |key| values.get(key).cloned());
+    let report = posture_report(&ctx).map_err(|e| localize_rider_error(app.lang(), e))?;
+    let saved_vary = report["configuration"]["foot_motion"].is_object();
+    let sel_vary = panel.sel.get("vary_pitch").map_or(saved_vary, |v| v == "true");
+    let args = pose_inputs(report.as_ref(), |key| {
+        if key == "vary_pitch" {
+            Some(Value::Bool(sel_vary))
+        } else {
+            values.get(key).cloned()
+        }
+    });
     let result = cached(&ctx, "posture_preview", "project.rider", args.clone()).map_err(|e| localize_rider_error(app.lang(), e))?;
     // Change the view's phase and pose while retaining unsaved avatar edits.
     let i = form.fields.iter().position(|f| f.key == "phase_deg").expect("phase");
@@ -750,6 +797,8 @@ fn shoes(ctx: &Ctx) -> Form {
     let drive = &ctx.app.doc().document["drivetrain"];
     if drive.is_null() {
         form.notes.push(ctx.t("rider.shoesSetup"));
+        let label = ctx.lang.f("cad.open", &[("panel", &ctx.t("cmd.drive_wizard"))]);
+        form.push(Field::new(SETUP_BUTTON, label, Kind::Button, ""));
         return form;
     }
     let side = ctx.sel("side", "left");
@@ -848,6 +897,13 @@ fn shoe_readings(ctx: &Ctx, form: &Form, side: &str, shoe: &Value, clipless: boo
         ),
         stance,
     )
+}
+
+fn shoes_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if action == SETUP_BUTTON {
+        app.open_command("drive_wizard");
+    }
+    Ok(None)
 }
 
 fn save_shoes(d: &Draft) -> Outcome {
