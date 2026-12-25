@@ -297,12 +297,10 @@ impl Stay {
             }
         }
         if 2. * self.wall_mm >= self.diameter_mm {
-            return Err(CoreError::validation("Invalid stay dimensions").refused(
+            return Err(CoreError::validation("Invalid stay dimensions").limit(
                 "below",
-                [
-                    ("field", json!("wall_mm")),
-                    ("limit", json!(self.diameter_mm / 2.)),
-                ],
+                "wall_mm",
+                self.diameter_mm / 2.,
             ));
         }
         if self

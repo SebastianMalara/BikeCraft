@@ -581,8 +581,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         let cancel = widgets::button(&mut buttons, cancel, widgets::Kind::Quiet, true);
         let done = widgets::button(&mut buttons, done, widgets::Kind::Primary, !tube_locked && !tube_loading);
         if tube_locked {
-            done.clone().on_disabled_hover_text(lang.t("extraTube.locked"));
-            buttons.ctx().accesskit_node_builder(done.id, |node| node.set_description(lang.t("extraTube.locked")));
+            why_disabled(app, &buttons, &done, lang.t("extraTube.locked"));
         }
         if cancel.clicked() || done.clicked() && app.apply_panel() {
             crate::workspace::close_add_tube(app, buttons.ctx());
@@ -613,8 +612,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     if !apply_enabled {
         // E2: a disabled action says why, beside it and to assistive technology.
         if let Some(reason) = disabled_apply_reason(app, form.as_ref(), blocked, tube_locked, tube_loading, special_locked) {
-            apply_btn.clone().on_disabled_hover_text(&reason);
-            f.ctx().accesskit_node_builder(apply_btn.id, |node| node.set_description(reason));
+            why_disabled(app, &f, &apply_btn, &reason);
         }
     }
     if !colour_wait && apply_btn.clicked() {
@@ -836,8 +834,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             let enabled = apply || named.is_some();
             let label = named.map_or(lang.t("apply"), |field| field.label.as_str());
             let button = widgets::fitted_button(&mut footer, label, widgets::Kind::Primary, enabled);
-            if let Some(reason) = reason.filter(|_| !enabled) {
-                footer.ctx().accesskit_node_builder(button.id, |node| node.set_description(reason));
+            if let Some(reason) = reason.as_deref().filter(|_| !enabled) {
+                why_disabled(app, &footer, &button, reason);
             }
             if button.clicked() {
                 apply_form_panel(app, Some(form));
@@ -1058,7 +1056,7 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
 }
 
 /// A line of text at the foot of the body, which gives up its height.
-fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Color32) {
+pub(crate) fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Color32) {
     let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
     let height = text.size().y.min(body.height() * 0.4);
     let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
@@ -1068,6 +1066,17 @@ fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Co
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
     response.on_hover_text(message);
     body.max.y = status.top() - 6.0;
+}
+
+/// A grey button says why: on hover, to assistive technology, and in a short
+/// message on a tap, for a screen with no pointer to hover with.
+fn why_disabled(app: &mut BikeCraftApp, ui: &Ui, button: &egui::Response, reason: &str) {
+    let hit = ui.interact(button.rect, button.id.with("why"), Sense::CLICK);
+    if hit.clicked() {
+        app.toast(reason, false);
+    }
+    hit.on_hover_text(reason);
+    ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(reason));
 }
 
 /// Splits off the plain «edit a value»: it takes a line of the panel only where
@@ -1126,7 +1135,7 @@ fn refusal_id() -> Id {
 }
 
 /// Tie the refused field to the reason: a screen reader reads it with the field, once.
-fn mark_refused(ui: &Ui, field: Id) {
+pub(crate) fn mark_refused(ui: &Ui, field: Id) {
     if ui.ctx().has_accesskit_node(field) {
         ui.ctx().accesskit_node_builder(field, |n| {
             n.set_invalid(egui::accesskit::Invalid::True);

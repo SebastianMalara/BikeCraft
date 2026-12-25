@@ -121,53 +121,82 @@ pub struct CoreError {
     pub refusal: Option<Box<Refusal>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Kept this flat on purpose: every rule builds one, and the startup module pays
+/// for each line of it at every call.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Refusal {
     pub rule: &'static str,
-    pub values: Vec<(&'static str, Value)>,
+    /// The refused field, or the two parts that disagree.
+    pub names: [&'static str; 2],
+    /// `min` and `max`, the limit, or the two parts' measures.
+    pub nums: [Option<f64>; 2],
+    /// What the two parts declare when it is a word, or the field when only the request names it.
+    pub words: Option<Box<[String; 2]>>,
 }
 
+impl Eq for Refusal {}
+
 impl CoreError {
-    pub fn refused<const N: usize>(
+    #[cold]
+    #[inline(never)]
+    pub fn refused(
         mut self,
         rule: &'static str,
-        values: [(&'static str, Value); N],
+        first: &'static str,
+        second: &'static str,
+        a: Option<f64>,
+        b: Option<f64>,
     ) -> Self {
         self.refusal = Some(Box::new(Refusal {
             rule,
-            values: values.into(),
+            names: [first, second],
+            nums: [a, b],
+            words: None,
         }));
         self
     }
     /// A measure outside `min`..`max`; `closed` when the bounds are allowed.
     pub fn range(self, field: &'static str, min: f64, max: f64, closed: bool) -> Self {
         let rule = if closed { "closed" } else { "open" };
-        self.refused(
-            rule,
-            [
-                ("field", json!(field)),
-                ("min", json!(min)),
-                ("max", json!(max)),
-            ],
-        )
+        self.refused(rule, field, "", Some(min), Some(max))
+    }
+    /// A measure that has to stay below, or above, `limit`.
+    pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
+        self.refused(rule, field, "", Some(limit), None)
+    }
+    /// Ground dimensions that cannot be met: `field` is the first one asked for.
+    pub(crate) fn unreachable(self, field: Option<&String>) -> Self {
+        let mut error = self.refused("unreachable", "", "", None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = field.map(|field| Box::new([field.clone(), String::new()]));
+        }
+        error
     }
     /// Two measures that have to agree and do not.
     pub fn mismatch(
         self,
         first: &'static str,
-        a: impl Serialize,
+        a: impl Into<Option<f64>>,
         second: &'static str,
-        b: impl Serialize,
+        b: impl Into<Option<f64>>,
     ) -> Self {
-        self.refused(
-            "mismatch",
-            [
-                ("first", json!(first)),
-                ("a", json!(a)),
-                ("second", json!(second)),
-                ("b", json!(b)),
-            ],
-        )
+        self.refused("mismatch", first, second, a.into(), b.into())
+    }
+    /// [`mismatch`](Self::mismatch) for parts that declare a word.
+    #[cold]
+    #[inline(never)]
+    pub fn mismatch_words(
+        self,
+        first: &'static str,
+        a: &str,
+        second: &'static str,
+        b: &str,
+    ) -> Self {
+        let mut error = self.refused("mismatch", first, second, None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([a.into(), b.into()]));
+        }
+        error
     }
 
     pub fn new(

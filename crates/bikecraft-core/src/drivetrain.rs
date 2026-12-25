@@ -443,13 +443,7 @@ impl Drivetrain {
             return Err(out());
         }
         if self.q_factor_mm <= 2. * self.crank_arm_thickness_mm {
-            return Err(out().refused(
-                "above",
-                [
-                    ("field", json!("q_factor_mm")),
-                    ("limit", json!(2. * self.crank_arm_thickness_mm)),
-                ],
-            ));
+            return Err(out().limit("above", "q_factor_mm", 2. * self.crank_arm_thickness_mm));
         }
         if self.cassette.iter().any(|cog| cog.bolt_heads.is_some()) {
             return Err(CoreError::validation(

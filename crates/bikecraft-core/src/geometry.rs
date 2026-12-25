@@ -144,13 +144,7 @@ fn seat_joint(
         return Err(CoreError::geometry(format!(
             "{label} must keep the joint on the upper straight section of the seat tube"
         ))
-        .refused(
-            "below",
-            [
-                ("field", serde_json::json!(field)),
-                ("limit", serde_json::json!(norm(tangent) - taken)),
-            ],
-        ));
+        .limit("below", field, norm(tangent) - taken));
     }
     Ok(sub(cap, scale(unit(tangent)?, inset)))
 }

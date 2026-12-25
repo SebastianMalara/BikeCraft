@@ -206,22 +206,6 @@
   "fr": "Diamètre intérieur du collier de cintre ; doit correspondre au diamètre de la zone de serrage du cintre.",
   "pt": "Diâmetro interno da abraçadeira do guiador; deve coincidir com o diâmetro da zona de aperto do guiador."
  },
- "diagram.stem.err_steerer_clamp": {
-  "it": "Il diametro del morsetto cannotto deve coincidere con il diametro del cannotto in Forcella ({v} mm).",
-  "en": "The steerer clamp diameter must match the steerer diameter in Fork ({v} mm).",
-  "de": "Der Durchmesser der Gabelschaftklemmung muss zum Gabelschaft-Durchmesser in Gabel ({v} mm) passen.",
-  "es": "El diámetro de la abrazadera al tubo debe coincidir con el diámetro del tubo en Horquilla ({v} mm).",
-  "fr": "Le diamètre du collier sur pivot doit correspondre au diamètre du pivot dans Fourche ({v} mm).",
-  "pt": "O diâmetro da abraçadeira do tubo de direção deve coincidir com o diâmetro do tubo em Forqueta ({v} mm)."
- },
- "diagram.stem.err_bar_clamp": {
-  "it": "Il diametro del morsetto manubrio deve coincidere con il diametro di serraggio in Manubrio ({v} mm).",
-  "en": "The handlebar clamp diameter must match the clamping diameter in Handlebar ({v} mm).",
-  "de": "Der Durchmesser der Lenkerklemmung muss zum Klemmdurchmesser in Lenker ({v} mm) passen.",
-  "es": "El diámetro de la abrazadera del manillar debe coincidir con el diámetro de apriete en Manillar ({v} mm).",
-  "fr": "Le diamètre du collier de cintre doit correspondre au diamètre de serrage dans Cintre ({v} mm).",
-  "pt": "O diâmetro da abraçadeira do guiador deve coincidir com o diâmetro de aperto em Guiador ({v} mm)."
- },
  "diagram.handlebar-flat.svg": {
   "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" font-size=\"16\" stroke=\"none\" fill=\"#24392d\">\n<text x=\"44\" y=\"23\" font-weight=\"bold\">{bar}</text><text x=\"8\" y=\"57\" font-size=\"15\">{front}</text><text x=\"12\" y=\"157\">{top}</text>\n<text x=\"311\" y=\"45\" text-anchor=\"end\">{up}</text><text x=\"309\" y=\"154\" text-anchor=\"end\">{ahead}</text>\n</g>\n<path data-d=\"handlebar_kind\" d=\"M44 30H90\"/>\n<path d=\"M321 67V37l-4 5m4-5l4 5M320 178v-28l-4 5m4-5l4 5\" stroke=\"#24392d\"/>\n<path d=\"M10 137H330\" stroke=\"#a5b6a8\"/>\n<path d=\"M39 76L170 101L301 76M39 235L170 194L301 235\" stroke=\"#c6d9cd\" stroke-width=\"9\"/>\n<rect x=\"149\" y=\"92\" width=\"42\" height=\"18\" rx=\"3\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<rect x=\"149\" y=\"186\" width=\"42\" height=\"16\" rx=\"3\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path d=\"M39 76L170 101L301 76M39 235L170 194L301 235\" stroke=\"#24392d\"/>\n<path d=\"M170 96v10m-5-5h10M170 189v10m-5-5h10\" stroke=\"#24392d\"/>\n<circle cx=\"301\" cy=\"76\" r=\"3.6\" fill=\"#24392d\"/><circle cx=\"301\" cy=\"235\" r=\"3.6\" fill=\"#24392d\"/>\n<path d=\"M170 194H58\" stroke=\"#963a00\" stroke-dasharray=\"4 3\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"16\" stroke=\"none\" fill=\"#24392d\"><text x=\"108\" y=\"185\">0°</text><text x=\"213\" y=\"90\">Ø</text></g>\n<path data-d=\"handlebar_width_mm\" d=\"M39 235v28m262-28v28M39 261H301m-255-4l-7 4 7 4m248-8l7 4-7 4\"/>\n<path data-d=\"handlebar_sweep_deg\" d=\"M58 194a112 112 0 0 0 5.1 33.4l-5-4m5 4l1-6\"/>\n<path data-d=\"handlebar_rise_mm\" d=\"M39 76H68v25h81m-86-25h10m-10 25h10\"/>\n<path data-d=\"handlebar_clamp_diameter_mm\" d=\"M168 92h37v18h-37m32-18h10m-10 18h10\"/>\n<path data-d=\"hand_offset_x_mm\" d=\"M301 235h17v-25l-4 5m4-5l4 5m-4-5h-17m-4 0h8m-4-4v8\"/>\n<path data-d=\"hand_offset_z_mm\" d=\"M301 76h15V57l-4 5m4-5l4 5m-4-5h-15m-4 0h8m-4-4v8\"/>\n</svg>"
  },
@@ -313,14 +297,6 @@
   "es": "Aplica para actualizar el dibujo y las cotas.",
   "fr": "Appliquez pour actualiser le dessin et les cotes.",
   "pt": "Aplique para atualizar o desenho e as cotas."
- },
- "diagram.handlebar.err_clamp": {
-  "it": "Il diametro del manubrio deve coincidere con il morsetto dell’attacco ({v} mm).",
-  "en": "The bar diameter must match the stem clamp ({v} mm).",
-  "de": "Der Lenkerdurchmesser muss zur Vorbauklemmung passen ({v} mm).",
-  "es": "El diámetro del manillar debe coincidir con la abrazadera de la potencia ({v} mm).",
-  "fr": "Le diamètre du cintre doit correspondre au collier de potence ({v} mm).",
-  "pt": "O diâmetro do guiador deve coincidir com a abraçadeira do avanço ({v} mm)."
  },
  "diagram.handlebar.handlebar_kind": {
   "it": "Tipo montato. Quote e lettere cambiano con Applica.",

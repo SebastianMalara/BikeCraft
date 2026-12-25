@@ -514,19 +514,21 @@ pub(crate) fn apply(
             .is_some_and(|(a, b)| !a.eq_ignore_ascii_case(b))
         {
             return Err(
-                CoreError::geometry("Catalog rotor mount does not match the hub").mismatch(
+                CoreError::geometry("Catalog rotor mount does not match the hub").mismatch_words(
                     "rotor",
                     if slot.starts_with("rotor_") {
                         new_mount
                     } else {
                         other_mount
-                    },
+                    }
+                    .unwrap_or_default(),
                     "hub_mount",
                     if slot.starts_with("rotor_") {
                         other_mount
                     } else {
                         new_mount
-                    },
+                    }
+                    .unwrap_or_default(),
                 ),
             );
         }
@@ -535,8 +537,13 @@ pub(crate) fn apply(
         let brake = &doc["brakes"][side];
         if brake.is_null() || brake["kind"] == "rim" {
             return Err(
-                CoreError::geometry("Configure a disc brake on this wheel first")
-                    .refused("disc_first", []),
+                CoreError::geometry("Configure a disc brake on this wheel first").refused(
+                    "disc_first",
+                    "",
+                    "",
+                    None,
+                    None,
+                ),
             );
         }
         if slot.starts_with("caliper_")
@@ -547,11 +554,11 @@ pub(crate) fn apply(
             return Err(CoreError::geometry(
                 "Catalog caliper mount does not match the configured brake",
             )
-            .mismatch(
+            .mismatch_words(
                 "caliper",
-                &measures["mount_family"],
+                measures["mount_family"].as_str().unwrap_or_default(),
                 "brake",
-                &brake["mount_family"],
+                brake["mount_family"].as_str().unwrap_or_default(),
             ));
         }
         if slot.starts_with("caliper_")
@@ -584,11 +591,11 @@ pub(crate) fn apply(
                     return Err(CoreError::geometry(
                         "Catalog tooth counts do not match the new gear rows",
                     )
-                    .mismatch(
+                    .mismatch_words(
                         "teeth_part",
-                        &measures[teeth_key],
+                        &measures[teeth_key].to_string(),
                         "teeth_rows",
-                        &teeth,
+                        &teeth.to_string(),
                     ));
                 }
                 if let Some(line) = measures.get("chainline_mm").and_then(Value::as_f64) {

@@ -97,7 +97,7 @@ impl Wheel {
         }
         for (field, value) in positive {
             if !value.is_finite() || value <= 0. {
-                return Err(out().refused("above", [("field", json!(field)), ("limit", json!(0))]));
+                return Err(out().limit("above", field, 0.));
             }
         }
         if self.tire_bsd_mm != self.rim_bsd_mm {
@@ -536,13 +536,7 @@ impl Assembly {
                 return Err(CoreError::validation(
                     "Steerer diameter must be less than frame head bore",
                 )
-                .refused(
-                    "below",
-                    [
-                        ("field", json!("steerer_diameter_mm")),
-                        ("limit", json!(spec.head_id)),
-                    ],
-                ));
+                .limit("below", "steerer_diameter_mm", spec.head_id));
             }
             if !frontend::matching_dimensions(front.fork_hub_old_mm, self.wheels.front.hub_old_mm) {
                 return Err(
@@ -1366,10 +1360,8 @@ fn apply_assembly_changes(
     {
         let width = (*field == "rear_tire_width").then_some(assembly.wheels.rear.tire_width_mm);
         return Err(
-            CoreError::geometry("Edit the mounted wheel to change tire dimensions").refused(
-                "mounted",
-                [("field", json!(field)), ("limit", json!(width))],
-            ),
+            CoreError::geometry("Edit the mounted wheel to change tire dimensions")
+                .refused("mounted", field, "", width, None),
         );
     }
     let wheels = assembly.wheels.apply(&wheel_changes)?;

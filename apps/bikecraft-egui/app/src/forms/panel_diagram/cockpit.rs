@@ -2,7 +2,7 @@
 //! chunk; `forms::diagram` is its only entry door.
 
 use super::super::componenti::{
-    catalog_rows, cockpit_panel, geometry, keep_cockpit_targets, localize_cockpit_bore_error, selected_side, snapshot_name, string,
+    catalog_rows, cockpit_panel, geometry, keep_cockpit_targets, selected_side, snapshot_name, string,
     WHEEL_SIZES,
 };
 use super::super::{parse, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
@@ -710,7 +710,6 @@ pub(crate) fn apply_mounted(d: &Draft<'_>) -> Outcome {
     let next = match geometry(d.app, &frame, extra) {
         Ok(Some(next)) => next,
         Ok(None) => d.doc().clone(),
-        Err(error) if matches!(d.cmd, "stem" | "handlebar") => return Err(localize_cockpit_bore_error(d, error)),
         Err(error) => return Err(error),
     };
     if apply_manual {

@@ -1,6 +1,6 @@
 use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -362,9 +362,10 @@ impl FrameSpec {
         ];
         if !self.seat_stay_drop.is_finite() || self.seat_stay_drop < 0. {
             return Err(
-                CoreError::validation("Seat stay drop cannot be negative").refused(
+                CoreError::validation("Seat stay drop cannot be negative").limit(
                     "above",
-                    [("field", json!("seat_stay_drop")), ("limit", json!(0))],
+                    "seat_stay_drop",
+                    0.,
                 ),
             );
         }
@@ -373,12 +374,8 @@ impl FrameSpec {
         }
         // Every refusal below keeps the historical message; the data names the rule.
         let invalid = || CoreError::validation("Invalid frame specification");
-        let below = |field: &'static str, limit: f64| {
-            invalid().refused("below", [("field", json!(field)), ("limit", json!(limit))])
-        };
-        let above = |field: &'static str, limit: f64| {
-            invalid().refused("above", [("field", json!(field)), ("limit", json!(limit))])
-        };
+        let below = |field: &'static str, limit: f64| invalid().limit("below", field, limit);
+        let above = |field: &'static str, limit: f64| invalid().limit("above", field, limit);
         for (field, x, min, max) in ranges {
             if !x.is_finite() || x <= min || x >= max {
                 return Err(invalid().range(field, min, max, false));

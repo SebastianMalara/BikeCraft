@@ -162,11 +162,11 @@ impl Brakes {
                 expected,
                 mount.unwrap_or(kind)
             ))
-            .mismatch(
+            .mismatch_words(
                 "dropout_insert",
-                expected,
+                expected.as_str().unwrap_or_default(),
                 "brake",
-                serde_json::json!(mount.unwrap_or(kind)),
+                mount.unwrap_or(kind),
             ));
         }
         if let Some(Brake::Disc(disc)) = &self.rear {

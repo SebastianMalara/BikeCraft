@@ -199,7 +199,7 @@ pub const REFERENCE_FIELDS: &[&str] =
 
 pub struct Engine {
     /// Messages of refused engine calls, with their rule data.
-    refusals: std::sync::Mutex<std::collections::HashMap<String, Option<Box<bikecraft_core::Refusal>>>>,
+    refusals: std::sync::Mutex<Vec<(String, Option<Box<bikecraft_core::Refusal>>)>>,
     resources: Resources,
     tubes: Vec<CatalogTube>,
     options: usvg::Options<'static>,
@@ -507,14 +507,17 @@ impl Engine {
     }
 
     fn remember(&self, message: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
-        if let Ok(mut map) = self.refusals.lock() {
-            map.insert(message, refusal);
+        if let Ok(mut known) = self.refusals.lock() {
+            match known.iter_mut().find(|(said, _)| *said == message) {
+                Some(entry) => entry.1 = refusal,
+                None => known.push((message, refusal)),
+            }
         }
     }
 
     /// `None` when `message` is not engine text.
     pub fn refusal(&self, message: &str) -> Option<Option<Box<bikecraft_core::Refusal>>> {
-        self.refusals.lock().ok()?.get(message).cloned()
+        self.refusals.lock().ok()?.iter().find(|(said, _)| said == message).map(|(_, refusal)| refusal.clone())
     }
 
     /// Run a core operation and return its whole `result` (reports, tables,

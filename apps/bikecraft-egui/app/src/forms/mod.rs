@@ -869,81 +869,18 @@ pub(crate) fn apply_with_focus(
 }
 
 /// An engine refusal in the panel's language, with the field its rule names.
-/// The wording comes from the rule's data, never from the engine's sentence;
-/// a rule without data gets the neutral fallback. Other text passes through.
+/// The wording and its texts load with the panel drawings (`panel_diagram/refusal.rs`).
 pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<String>, String) {
     let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
     let lang = app.lang();
-    let fallback = || (None, lang.t("refusal.fallback").to_owned());
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
-    let Some(refusal) = refusal else {
-        return if lang == crate::i18n::Lang::En { (None, message) } else { fallback() };
+    let worded = match refusal {
+        Some(refusal) => diagram::refusal(app, &refusal),
+        None if lang == crate::i18n::Lang::En => return (None, message),
+        None => None,
     };
-    let value = |name: &str| refusal.values.iter().find(|(key, _)| *key == name).map(|(_, v)| v);
-    let part = |name: &str| value(name).and_then(Value::as_str).unwrap_or_default();
-    // Lengths, angles or bare counts, told by the datum's name.
-    let measure = |datum: &str, v: Option<&Value>| match v {
-        Some(Value::String(text)) => text.replace('_', " "),
-        Some(v) => match v.as_f64() {
-            Some(number) => {
-                let unit = if datum.ends_with("_deg") || datum.ends_with("_angle") {
-                    Unit::Deg
-                } else if datum == "extra_pairs" || datum.starts_with("teeth") {
-                    Unit::Plain
-                } else {
-                    Unit::Mm
-                };
-                format!("{}{}", format(lang, app.settings.units, unit, number), unit_text(app.settings.units, unit))
-            }
-            None => v.to_string(),
-        },
-        None => String::new(),
-    };
-    match refusal.rule {
-        "mismatch" => {
-            let (first, second) = (part("first"), part("second"));
-            let name = |key: &str| lang.t(&format!("refusal.part.{key}")).to_owned();
-            let args =
-                [("first", name(first)), ("a", measure(first, value("a"))), ("second", name(second)), ("b", measure(second, value("b")))];
-            (None, lang.f("refusal.mismatch", &args.each_ref().map(|(k, v)| (*k, v.as_str()))))
-        }
-        "disc_first" => (None, lang.t("refusal.discFirst").to_owned()),
-        // The value comes from the fitted wheel: say where it is edited.
-        "mounted" => {
-            let field = part("field");
-            let width = value("limit").filter(|v| !v.is_null());
-            let place = format!("{} → {}", lang.t("tab.componenti"), lang.t("cmd.wheels"));
-            let message = match width {
-                Some(_) => lang.f("refusal.mountedTyre", &[("width", &measure(field, width)), ("place", &place)]),
-                None => lang.f("refusal.mountedWheel", &[("place", &place)]),
-            };
-            (Some(field.to_owned()), message)
-        }
-        rule => {
-            let field = part("field");
-            let form = app.form();
-            let label = match form.as_ref().and_then(|form| form.field(field)) {
-                Some(f) => f.label.clone(),
-                None => match [format!("geometry.field.{field}"), format!("refusal.part.{field}")].into_iter().find(|key| lang.has(key)) {
-                    Some(key) => lang.t(&key).to_owned(),
-                    None => return fallback(),
-                },
-            };
-            let key = match rule {
-                "open" => "geometry.range.open",
-                "closed" => "geometry.range.closed",
-                "below" => "refusal.below",
-                "above" => "refusal.above",
-                "unreachable" => "refusal.unreachable",
-                _ => return fallback(),
-            };
-            let args = ["min", "max", "limit"].map(|name| (name, measure(field, value(name))));
-            let [(a, min), (b, max), (c, limit)] = &args;
-            let text = lang.f(key, &[("field", &label), (a, min), (b, max), (c, limit)]);
-            (Some(field.to_owned()), text)
-        }
-    }
+    worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))
 }
 
 /// An instant field changed to `value`: the new document (and the history
