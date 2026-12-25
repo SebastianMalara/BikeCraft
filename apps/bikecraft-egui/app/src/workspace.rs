@@ -1766,7 +1766,9 @@ mod late_module_tests {
     use crate::forms::componenti::deferred::{self, Status};
 
     /// On the web the headset and wheel panels get some of their rows only when the
-    /// second module is here; a first tap still ends on the number it asked for.
+    /// second module and its texts are here. A first tap still ends on the number it
+    /// asked for, whichever of the two is late; if the load fails, the request ends
+    /// there and a later retry does not pull the focus to it.
     #[test]
     fn a_tap_before_the_module_is_here_still_focuses_its_number() {
         let open = |size| {
@@ -1794,27 +1796,67 @@ mod late_module_tests {
             let mut nodes: Vec<Node> = drawing.nodes.iter().chain(&drawing.component_nodes).cloned().collect();
             nodes.retain(|n| key(n).is_some());
             assert!(nodes.len() > 3, "no handles with a form field");
-            for node in nodes {
-                deferred::MODULE.set(Status::Loading);
-                deferred::TEXTS.set(Status::Loading);
-                let mut h = open(size);
-                let ctx = h.ctx.clone();
-                open_tap(h.state_mut().as_mut().unwrap(), &ctx, node_tap(&node).unwrap());
-                for _ in 0..4 {
-                    h.step();
-                }
-                deferred::MODULE.set(Status::Ready);
-                deferred::TEXTS.set(Status::Ready);
+            let set = |module, texts| {
+                deferred::MODULE.set(module);
+                deferred::TEXTS.set(texts);
+            };
+            let steps = |h: &mut egui_kittest::Harness<'static, Option<BikeCraftApp>>| {
                 for _ in 0..8 {
                     h.step();
                 }
+            };
+            let (loading, ready, failed) = (Status::Loading, Status::Ready, Status::Failed);
+            for node in nodes {
                 let field = Id::NULL.with(("form-field", key(&node).unwrap()));
-                assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{size}: {}", node.id);
-                let panel = h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().params.unwrap();
-                let rect = h.ctx.read_response(field).expect("field drawn").rect;
-                assert!(panel.expand(1.0).contains_rect(rect), "{size}: {} at {rect:?}, panel {panel:?}", node.id);
+                // Only a component's rows wait for the module: the frame's numbers need one case.
+                let component = match node_tap(&node) {
+                    Some(Tap::Component(id, _)) => component_panel(&id).map(|(cmd, _)| cmd),
+                    _ => None,
+                };
+                let late = [(loading, loading), (loading, ready), (ready, loading)];
+                for &(module, texts) in &late[..if component.is_some() { 3 } else { 1 }] {
+                    for arrives in [true, false] {
+                        if !arrives && component.is_none() {
+                            continue;
+                        }
+                        let what = format!("{size}: {} module {module:?} texts {texts:?} arrives {arrives}", node.id);
+                        set(module, texts);
+                        let mut h = open(size);
+                        let ctx = h.ctx.clone();
+                        open_tap(h.state_mut().as_mut().unwrap(), &ctx, node_tap(&node).unwrap());
+                        steps(&mut h);
+                        if arrives {
+                            set(ready, ready);
+                            steps(&mut h);
+                            assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{what}");
+                            let panel = h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().params.unwrap();
+                            let rect = h.ctx.read_response(field).expect("field drawn").rect;
+                            assert!(panel.expand(1.0).contains_rect(rect), "{what}: at {rect:?}, panel {panel:?}");
+                            continue;
+                        }
+                        let gone = |late| if late == loading { failed } else { late };
+                        set(gone(module), gone(texts));
+                        steps(&mut h);
+                        assert_eq!(h.state().as_ref().unwrap().panel().map(|p| p.cmd), component, "{what}");
+                        // A number the panel has without the module keeps the focus.
+                        if h.ctx.read_response(field).is_some() {
+                            assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{what}");
+                        }
+                        h.ctx.memory_mut(|m| {
+                            if let Some(id) = m.focused() {
+                                m.surrender_focus(id);
+                            }
+                        });
+                        steps(&mut h);
+                        set(ready, ready);
+                        steps(&mut h);
+                        assert_ne!(h.ctx.memory(|m| m.focused()), Some(field), "{what}: an old tap pulled the focus");
+                    }
+                }
             }
         }
+        deferred::MODULE.set(Status::Ready);
+        deferred::TEXTS.set(Status::Ready);
     }
 }
 
