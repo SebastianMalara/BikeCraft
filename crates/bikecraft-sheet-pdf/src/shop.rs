@@ -583,7 +583,7 @@ fn text(svg: &mut String, x: f64, y: f64, size: f64, value: &str) {
 /// Greedy wrap by the real advances; a word wider than the column is split.
 fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
     let mut lines = vec![String::new()];
-    for word in value.split(' ') {
+    for word in value.split_whitespace() {
         let line = lines.last_mut().expect("never empty");
         let kept = line.len();
         if kept > 0 {
@@ -612,8 +612,10 @@ fn fit(value: &str, width: f64, size: f64) -> Vec<String> {
 /// The project name in two lines at most, "…" where it is cut. `tail` follows
 /// it and is always whole.
 fn name_lines(name: &str, tail: &str, width: f64, size: f64) -> Vec<String> {
-    let mut shown = name.to_owned();
-    let mut lines = fit(&format!("{name}{tail}"), width, size);
+    // 400 characters never fit two lines. The cap keeps a huge imported name
+    // from being measured again for every character dropped.
+    let mut shown: String = name.chars().take(400).collect();
+    let mut lines = fit(&format!("{shown}{tail}"), width, size);
     while lines.len() > 2 && shown.pop().is_some() {
         lines = fit(&format!("{}…{tail}", shown.trim_end()), width, size);
     }
@@ -1946,7 +1948,12 @@ mod tests {
             "start":{"tube":"head_tube","fraction":0.45},
             "end":{"tube":"seat_tube","fraction":0.5},
             "diameter_mm":16.0,"wall_mm":0.8,"material":"steel"}]});
-        for name in ["W".repeat(200), "Word ".repeat(40), "Albarda".to_owned()] {
+        for name in [
+            "W".repeat(200),
+            "Word ".repeat(40),
+            "W".repeat(100_000),
+            "Albarda".to_owned(),
+        ] {
             document["geometry"]["name"] = json!(name);
             for page in [[297., 210.], [279.4, 215.9]] {
                 let member = format!("extra_tube_{id}");
