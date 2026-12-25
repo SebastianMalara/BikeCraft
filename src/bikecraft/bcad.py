@@ -14,6 +14,7 @@ FORBIDDEN = re.compile(r'<!\s*(?:DOCTYPE|ENTITY)\b', re.I)
 ENCODING = re.compile(r"""^<\?xml\b[^?]*\bencoding\s*=\s*["']([^"']+)["']""", re.I)
 NUMBER = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?', re.ASCII)
 FRONT_STYLE = 'Top tube front center measure style'
+HEAD_TUBE = 'Head tube length textfield'
 FRONT_MODES = {
     0: ('effective_top_tube_angle', (('FCD textfield', 'effective_top_tube', 'mm'),
                                      ('Top tube angle textfield', 'top_tube_angle', 'deg'))),
@@ -77,10 +78,11 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     evidence = dict(base['evidence'])
     reference = f'bcad-sha256:{digest}'
 
-    def take(key, field, unit='mm', *, destination=changes, selector=None, transform=None, label=None):
+    def take(key, field, unit='mm', *, destination=changes, selector=None, transform=None, label=None,
+             computed=None):
         if key not in properties:
             return
-        source_value = numeric(properties, key)
+        source_value = numeric(properties, key) if computed is None else computed
         mapped.append({'key':key, 'field':label or field, 'value':source_value, 'unit':unit})
         destination[field] = source_value if transform is None else transform(source_value)
         target = field if field in geometry else None
@@ -116,12 +118,51 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     if any(key in properties for key in ('Wheel diameter front','Wheel diameter rear')):
         warnings.append('Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.')
 
+    # The parts that set the front axle. What the file does not give, or gives outside
+    # the solver's limits, stays the preset's.
+    def optional(key):
+        try:
+            return numeric(properties, key) if key in properties else None
+        except PublicInputError:
+            return None
+
     mode_value = properties.get(FRONT_STYLE, '')
     front = FRONT_MODES.get(int(mode_value)) if mode_value in {'0','1','3'} else None
+    if front and not all(key in properties for key, _, _ in front[1]):
+        front = None
+    front_centre = front is not None and mode_value == '1'
+    # Front centre mode already reads the head tube, and refuses one that is no number.
+    head = numeric(properties, HEAD_TUBE) if front_centre else optional(HEAD_TUBE)
+    if head is not None and not (30 < head < 400
+                                 and head > geometry['top_joint_inset'] + geometry['down_joint_inset']):
+        head = None
+    if head is not None and not front_centre:
+        take(HEAD_TUBE, 'head_length')
+    lower = optional('Lower stack height')
+    if lower is not None and not 0 <= lower < 50:
+        lower = None
+    if lower is not None:
+        take('Lower stack height', 'lower_headset_stack')
+    # BikeCAD keeps one pair per fork type: L along the steerer, R the rake.
+    fork_type = properties.get('Fork type', '')
+    fork = None
+    if fork_type in {'0','1','2'} and properties.get(f'ForkLengthMeasurement{fork_type}') == '1':
+        along, rake = optional(f'FORK{fork_type}L'), optional(f'FORK{fork_type}R')
+        if along is not None and rake is not None and along > 0:
+            length = math.sqrt(along*along + rake*rake)
+            if 200 < length < 700 and 0 <= rake < 100 and rake < length:
+                fork = (along, rake)
+                selector = f'Fork type={fork_type}'
+                take(f'FORK{fork_type}L', 'fork_length', selector=selector, computed=length)
+                take(f'FORK{fork_type}R', 'fork_offset', selector=selector)
+
     mode = 'reach_stack'
-    if front and all(key in properties for key, _, _ in front[1]):
+    if front:
         mode, fields = front
         for key, field, unit in fields:
+            if key == HEAD_TUBE and head is None:
+                values[field] = geometry[field]
+                continue
             take(key, field, unit, destination=values, selector=f'{FRONT_STYLE}={mode_value}')
     else:
         values.update(reach=geometry['reach'], stack=geometry['stack'])
@@ -138,6 +179,30 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
 
     if not mapped:
         raise PublicInputError('Il file .bcad non contiene quote telaio riconosciute.')
+
+    # Front centre mode names no stack: with the file's own parts, equal wheels and a
+    # known drop, the stack that keeps the bike level follows from them.
+    parts_read = head is not None and lower is not None and fork is not None
+    stack_computed = False
+    if mode == 'front_center_head_length' and parts_read:
+        radius = {side: geometry[f'{side}_bsd']/2 + changes.get(f'{side}_tire_height', geometry[f'{side}_tire_height'])
+                  for side in ('front', 'rear')}
+        drop = values.get('bb_drop')
+        if drop is None and 'bb_height' in values:
+            drop = radius['rear'] - values['bb_height']
+        if drop is not None and abs(radius['front'] - radius['rear']) < 1e-6:
+            angle = math.radians(changes.get('head_angle', geometry['head_angle']))
+            stack = drop + (head + lower + fork[0])*math.sin(angle) - fork[1]*math.cos(angle)
+            if 200 < stack < 1000:
+                changes['stack'] = stack
+                stack_computed = True
+    if fork is not None and fork_type == '1':
+        warnings.append('Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.')
+    if (not parts_read or mode == 'effective_top_tube_angle'
+            or (mode == 'front_center_head_length' and not stack_computed)):
+        warnings.append('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
+                        'Si usano i valori del preset: controllali.')
+
     document = run('project.geometry', {'document':base, 'changes':changes, 'mode':mode, 'values':values})['document']
     document['origin_format'] = 'bikecad_bcad'
     document['geometry']['source_id'] = 'user-bcad'
@@ -148,6 +213,8 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
         version = None
     derived = {'effective_top_tube_angle':['reach','stack'],
                'front_center_head_length':['reach']}.get(mode, [])
+    if stack_computed:
+        derived = [*derived, 'stack']
     if 'bb_height' in values:
         derived = [*derived, 'bb_drop']
     for field in derived:

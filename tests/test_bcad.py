@@ -28,7 +28,8 @@ def test_reach_stack_import_preserves_source_evidence():
     assert doc['origin_format'] == 'bikecad_bcad'
     assert (g['reach'], g['stack'], g['head_angle'], g['bb_drop'], g['chainstay']) == (392.3, 565.6, 73, 70, 405)
     assert g['seat_length'] != 466 and g['seat_angle'] != 82
-    assert {'seat_length', 'seat_angle', 'head_length'} <= set(result['assumed_fields'])
+    assert {'seat_length', 'seat_angle'} <= set(result['assumed_fields'])
+    assert g['head_length'] == 145 and doc['evidence']['head_length']['basis'] == 'imported'
     assert g['front_bsd'] + 2*g['front_tire_height'] == 674
     assert 'Top tube front center measure style=3' in doc['evidence']['reach']['reference']
     assert 'Private notes' not in repr(result) and 'excluded from output' not in repr(result)
@@ -102,3 +103,146 @@ def test_reference_contract_and_native_host_boundary():
 def test_invalid_or_absent_dimensions_are_explicit(fields):
     with pytest.raises(ValueError):
         import_bcad(bcad(fields),'road')
+
+
+# A bike that is level by construction: fork, lower stack and head tube close
+# the front axle at the rear axle's height (equal wheels).
+LEVEL = {'Version': '20.1', 'Head angle': 72, 'Top tube front center measure style': 3,
+    'FCD textfield': 380, 'Stack': 571, 'BB measure style': 0, 'BB textfield': 72,
+    'CS measure style': 0, 'CS textfield': 415, 'Head tube length textfield': 150,
+    'Lower stack height': 10, 'Fork type': 0, 'ForkLengthMeasurement0': 1, 'FORK0L': 380,
+    'FORK0R': 47, 'Wheel diameter front': 680, 'Wheel diameter rear': 680}
+FRONT_CENTRE = {'Top tube front center measure style': 1, 'FCD textfield': 595.93, 'Stack': None}
+FORK_WARNING = ('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
+                'Si usano i valori del preset: controllali.')
+SAG_WARNING = 'Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
+PRESET_FORK = (370, 45)
+
+
+def level(**changed):
+    fields = {**LEVEL, **{key.replace('_', ' '): value for key, value in changed.items()}}
+    return {key: value for key, value in fields.items() if value is not None}
+
+
+def imported(fields):
+    result = import_bcad(bcad(fields), 'road')
+    return result, result['document'], result['document']['geometry']
+
+
+def ground(doc):
+    return native_runtime.run('frame.solve', {'document': doc})
+
+
+def assert_level_at_file_values(doc, stack=571, reach=380):
+    solved = ground(doc)
+    metrics = solved['ground_metrics']
+    assert abs(solved['ground_pitch_deg']) < 0.01
+    assert metrics['reach_mm'] == pytest.approx(reach, abs=0.1)
+    assert metrics['stack_mm'] == pytest.approx(stack, abs=0.1)
+    assert metrics['effective_head_angle_deg'] == pytest.approx(72, abs=0.01)
+    assert metrics['bb_drop_mm'] == pytest.approx(72, abs=0.1)
+
+
+def test_1_reach_stack_reads_the_files_fork_and_is_level():
+    result, doc, g = imported(level())
+    assert g['fork_length'] == pytest.approx(382.8955, abs=1e-3)
+    assert (g['fork_offset'], g['lower_headset_stack'], g['head_length']) == (47, 10, 150)
+    assert_level_at_file_values(doc)
+    assert FORK_WARNING not in result['warnings'] and SAG_WARNING not in result['warnings']
+    assert not {'fork_length', 'fork_offset', 'lower_headset_stack', 'head_length'} & set(result['assumed_fields'])
+
+
+@pytest.mark.parametrize('bb', [
+    {},                                                           # 2: BB drop style
+    {'BB measure style': 1, 'BB textfield': 340 - 72},            # 3: BB height style
+])
+def test_2_3_front_centre_computes_the_level_stack(bb):
+    fields = {**level(**FRONT_CENTRE), **bb}
+    result, doc, g = imported(fields)
+    assert doc['constraints']['mode'] == 'front_center_head_length'
+    assert g['stack'] == pytest.approx(571, abs=0.1)
+    assert doc['evidence']['stack']['basis'] == 'assumed'
+    # The solver's front centre is the horizontal one, and the number here is the
+    # straight BB-to-hub distance of this bike: reach comes out 4.4 mm long. The
+    # import has always passed the file's number through; not changed here.
+    assert_level_at_file_values(doc, reach=384.4)
+    assert FORK_WARNING not in result['warnings']
+
+
+@pytest.mark.parametrize('changed', [
+    {'Wheel_diameter_front': 700},       # 4: unequal wheels
+    {'Fork_type': None},                 # 5: fork not accepted
+    {'BB_textfield': None},              # drop not known
+])
+def test_4_5_front_centre_keeps_the_preset_stack_and_says_so(changed):
+    result, doc, g = imported(level(**FRONT_CENTRE, **changed))
+    assert g['stack'] == 555
+    assert FORK_WARNING in result['warnings']
+
+
+def test_6_effective_top_tube_reads_the_parts_and_warns():
+    result, doc, g = imported(level(Top_tube_front_center_measure_style=0, FCD_textfield=540,
+                                    Top_tube_angle_textfield=5, Stack=None))
+    assert g['fork_offset'] == 47 and g['lower_headset_stack'] == 10 and g['head_length'] == 150
+    assert FORK_WARNING in result['warnings']
+
+
+@pytest.mark.parametrize('changed', [
+    {'Fork_type': None}, {'Fork_type': 9}, {'ForkLengthMeasurement0': 2},
+    {'ForkLengthMeasurement0': None}, {'FORK0L': None}, {'FORK0R': None},
+])
+def test_7_a_fork_not_accepted_keeps_the_presets(changed):
+    result, doc, g = imported(level(**changed))
+    assert (g['fork_length'], g['fork_offset']) == PRESET_FORK
+    assert {'fork_length', 'fork_offset'} <= set(result['assumed_fields'])
+    assert FORK_WARNING in result['warnings']
+    assert not any(row['field'] in ('fork_length', 'fork_offset') for row in result['mapped_fields'])
+
+
+@pytest.mark.parametrize('fork_type', [1, 2])
+def test_7_types_1_and_2_take_their_own_pair(fork_type):
+    result, doc, g = imported(level(**{'Fork_type': fork_type, f'ForkLengthMeasurement{fork_type}': 1,
+                                       f'FORK{fork_type}L': 500, f'FORK{fork_type}R': 44}))
+    assert (g['fork_length'], g['fork_offset']) == (pytest.approx(501.9323, abs=1e-3), 44)
+    assert (SAG_WARNING in result['warnings']) == (fork_type == 1)
+    assert FORK_WARNING not in result['warnings']
+
+
+@pytest.mark.parametrize('changed, field, preset_value', [
+    ({'FORK0L': 150}, 'fork_length', 370),
+    ({'FORK0R': 110}, 'fork_offset', 45),
+    ({'FORK0L': -380}, 'fork_length', 370),
+    ({'FORK0L': 'n/a'}, 'fork_length', 370),
+    ({'Lower_stack_height': 60}, 'lower_headset_stack', 12),
+    ({'Head_tube_length_textfield': 55}, 'head_length', 141.7),
+    ({'Head_tube_length_textfield': 420}, 'head_length', 141.7),
+])
+def test_8_out_of_limits_keeps_the_preset_and_imports(changed, field, preset_value):
+    result, doc, g = imported(level(**changed))
+    assert g[field] == preset_value
+    assert field in result['assumed_fields']
+    assert FORK_WARNING in result['warnings']
+    assert not any(row['field'] == field for row in result['mapped_fields'])
+
+
+def test_8_front_centre_with_a_head_tube_out_of_limits_still_imports():
+    result, doc, g = imported(level(**FRONT_CENTRE, Head_tube_length_textfield=55))
+    assert doc['constraints']['mode'] == 'front_center_head_length'
+    assert g['head_length'] == 141.7 and g['stack'] == 555
+    assert 'head_length' in result['assumed_fields'] and FORK_WARNING in result['warnings']
+
+
+def test_9_a_fork_without_offset_is_a_value():
+    result, doc, g = imported(level(FORK0R=0))
+    assert (g['fork_length'], g['fork_offset']) == (380, 0)
+    assert FORK_WARNING not in result['warnings']
+
+
+@pytest.mark.parametrize('changed', [{}, FRONT_CENTRE])
+def test_10_rows_show_the_straight_fork_length_once(changed):
+    result, _, _ = imported(level(**changed))
+    rows = {row['key']: row for row in result['mapped_fields']}
+    assert rows['FORK0L']['field'] == 'fork_length'
+    assert rows['FORK0L']['value'] == pytest.approx(382.8955, abs=1e-3)
+    assert (rows['FORK0R']['field'], rows['FORK0R']['value']) == ('fork_offset', 47)
+    assert [row['field'] for row in result['mapped_fields']].count('head_length') == 1
