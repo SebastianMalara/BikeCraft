@@ -16,6 +16,7 @@ pub const MAX_BYTES: usize = 500_000;
 const FRONT_STYLE: &str = "Top tube front center measure style";
 const JAVA_DTD_URL: &str = "http://java.sun.com/dtd/properties.dtd";
 const HEAD_TUBE: &str = "Head tube length textfield";
+const FRONT_PAIR_WARNING: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
 const SAG_WARNING: &str = "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.";
 const FORK_WARNING: &str = "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.";
 
@@ -42,10 +43,7 @@ pub const MESSAGE_KEYS: &[(&str, &str)] = &[
         "import.warning.seatAngle",
     ),
     ("Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.", "import.warning.wheels"),
-    (
-        "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.",
-        "import.warning.front",
-    ),
+    (FRONT_PAIR_WARNING, "import.warning.front"),
     ("La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.", "import.warning.bb"),
     ("Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.", "import.warning.outside"),
     ("Alcune quote vengono ricalcolate dalle modalità importate usando il preset.", "import.warning.derived"),
@@ -587,7 +585,7 @@ pub fn import(
                 geometry.get("stack").cloned().unwrap_or(Value::Null),
             );
             if has(FRONT_STYLE) || has("FCD textfield") {
-                warnings.push("La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.");
+                warnings.push(FRONT_PAIR_WARNING);
             }
         }
     }
@@ -607,9 +605,7 @@ pub fn import(
     // known drop, the stack that keeps the bike level follows from them.
     let parts_read = head.is_some() && lower.is_some() && fork.is_some();
     let mut stack_computed = false;
-    if let (true, Some(head), Some(lower), Some((along, rake))) =
-        (mode == "front_center_head_length", head, lower, fork)
-    {
+    if mode == "front_center_head_length" {
         let number = |map: &Map<String, Value>, key: &str| map.get(key).and_then(Value::as_f64);
         let radius = |side: &str| {
             let tire = format!("{side}_tire_height");
@@ -617,8 +613,22 @@ pub fn import(
                 + number(&changes, &tire).unwrap_or_else(|| preset_value(&tire))
         };
         let drop = number(&values, "bb_drop")
-            .or_else(|| number(&values, "bb_height").map(|height| radius("rear") - height));
-        if let Some(drop) = drop.filter(|_| (radius("front") - radius("rear")).abs() < 1e-6) {
+            .or_else(|| number(&values, "bb_height").map(|height| radius("rear") - height))
+            .filter(|_| (radius("front") - radius("rear")).abs() < 1e-6);
+        // BikeCAD's front centre is the straight line to the front hub (it names
+        // the horizontal one apart); BikeCraft holds the horizontal one.
+        let straight = number(&values, "front_center").unwrap_or(f64::NAN);
+        match drop.filter(|drop| straight > drop.abs()) {
+            Some(drop) => {
+                let level = json!((straight * straight - drop * drop).sqrt());
+                if let Some(row) = mapped.iter_mut().find(|row| row["field"] == "front_center") {
+                    row["value"] = level.clone();
+                }
+                values.insert("front_center".into(), level);
+            }
+            None => warnings.push(FRONT_PAIR_WARNING),
+        }
+        if let (Some(drop), Some(head), Some(lower), Some((along, rake))) = (drop, head, lower, fork) {
             let angle = number(&changes, "head_angle")
                 .unwrap_or_else(|| preset_value("head_angle"))
                 .to_radians();

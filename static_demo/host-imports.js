@@ -512,6 +512,7 @@ const XML_ENCODING = /^<\?xml\b[^?]*\bencoding\s*=\s*["']([^"']+)["']/i;
 const BCAD_NUMBER = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?$/;
 const FRONT_STYLE = "Top tube front center measure style";
 const HEAD_TUBE = "Head tube length textfield";
+const FRONT_PAIR_WARNING = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
 const FRONT_MODES = {
   0: ["effective_top_tube_angle", [["FCD textfield", "effective_top_tube", "mm"], ["Top tube angle textfield", "top_tube_angle", "deg"]]],
   1: ["front_center_head_length", [["FCD textfield", "front_center", "mm"], ["Head tube length textfield", "head_length", "mm"]]],
@@ -706,7 +707,7 @@ export async function importBcad(payload, run) {
     values.reach = geometry.reach;
     values.stack = geometry.stack;
     if (properties.has(FRONT_STYLE) || properties.has("FCD textfield")) {
-      warnings.push("La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.");
+      warnings.push(FRONT_PAIR_WARNING);
     }
   }
 
@@ -723,10 +724,20 @@ export async function importBcad(payload, run) {
   // known drop, the stack that keeps the bike level follows from them.
   const partsRead = head !== null && lower !== null && fork !== null;
   let stackComputed = false;
-  if (mode === "front_center_head_length" && partsRead) {
+  if (mode === "front_center_head_length") {
     const radius = (side) => geometry[`${side}_bsd`] / 2 + (changes[`${side}_tire_height`] ?? geometry[`${side}_tire_height`]);
-    const drop = values.bb_drop ?? (has(values, "bb_height") ? radius("rear") - values.bb_height : null);
-    if (drop !== null && Math.abs(radius("front") - radius("rear")) < 1e-6) {
+    let drop = values.bb_drop ?? (has(values, "bb_height") ? radius("rear") - values.bb_height : null);
+    if (!(Math.abs(radius("front") - radius("rear")) < 1e-6)) drop = null;
+    // BikeCAD's front centre is the straight line to the front hub (it names the
+    // horizontal one apart); BikeCraft holds the horizontal one.
+    const straight = values.front_center;
+    if (drop !== null && straight > Math.abs(drop)) {
+      values.front_center = Math.sqrt(straight * straight - drop * drop);
+      mapped.find((row) => row.field === "front_center").value = values.front_center;
+    } else {
+      warnings.push(FRONT_PAIR_WARNING);
+    }
+    if (drop !== null && partsRead) {
       const angle = (changes.head_angle ?? geometry.head_angle) * (Math.PI / 180);
       const stack = drop + (head + lower + fork[0]) * Math.sin(angle) - fork[1] * Math.cos(angle);
       if (stack > 200 && stack < 1000) {

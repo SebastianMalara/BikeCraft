@@ -13,14 +13,14 @@
    },
    "geometry": {
     "name": "Progetto BCAD",
-    "reach": 397.22759100145674,
+    "reach": 392.8552232707233,
     "stack": 555.0,
     "head_angle": 73.0,
     "head_length": 150.0,
     "seat_angle": 73.5,
     "seat_length": 500.0,
     "chainstay": 410.0,
-    "bb_drop": 78.7596143909285,
+    "bb_drop": 78.80966822529247,
     "rear_old": 142.0,
     "bb_width": 68.0,
     "bb_od": 40.0,
@@ -258,7 +258,7 @@
    {
     "key": "FCD textfield",
     "field": "front_center",
-    "value": 595.0,
+    "value": 590.6276322692665,
     "unit": "mm"
    },
    {

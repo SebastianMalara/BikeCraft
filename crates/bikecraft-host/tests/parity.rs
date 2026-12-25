@@ -143,7 +143,12 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     let resources = resources();
     let g = |i: &bcad::Import, k: &str| i.document["geometry"][k].as_f64().unwrap();
     let warns = |i: &bcad::Import, w: &str| i.report["warnings"].as_array().unwrap().iter().any(|x| x == w);
-    let front_centre = [(STYLE, Some("1")), ("FCD textfield", Some("595.93")), ("Stack", None)];
+    const FRONT: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
+    let front_row = |i: &bcad::Import| {
+        let rows = i.report["mapped_fields"].as_array().unwrap();
+        rows.iter().find(|r| r["field"] == "front_center").unwrap()["value"].as_f64().unwrap()
+    };
+    let front_centre = [(STYLE, Some("1")),("FCD textfield", Some("595.93")), ("Stack", None)];
     let with = |base: &[(&'static str, Option<&'static str>)], extra: &[(&'static str, Option<&'static str>)]| {
         [base, extra].concat()
     };
@@ -157,7 +162,15 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     for bb in [vec![], vec![("BB measure style", Some("1")), ("BB textfield", Some("268"))]] {
         let i = level(&with(&front_centre, &bb), &resources);
         assert!((g(&i, "stack") - 571.).abs() < 0.1, "{}", g(&i, "stack"));
-        assert!(!warns(&i, FORK));
+        assert!(!warns(&i, FORK) && !warns(&i, FRONT));
+        // The straight 595.93, 72 below the hubs: 591.56 horizontal.
+        assert!((front_row(&i) - 591.5646).abs() < 1e-3, "{}", front_row(&i));
+    }
+    // Without a drop or with unequal wheels the number stays, and the report says so.
+    for no in [("Wheel diameter front", Some("700")), ("BB textfield", None)] {
+        let i = level(&with(&front_centre, &[no]), &resources);
+        assert_eq!(front_row(&i), 595.93, "{no:?}");
+        assert!(warns(&i, FRONT), "{no:?}");
     }
     // 4, 5: unequal wheels, fork not accepted, drop not known.
     for no in [("Wheel diameter front", Some("700")), ("Fork type", None), ("BB textfield", None)] {

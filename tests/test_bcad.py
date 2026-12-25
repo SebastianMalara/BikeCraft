@@ -46,7 +46,9 @@ def test_front_center_and_bb_height_keep_their_modes():
     assert doc['constraints']['mode'] == 'front_center_head_length'
     assert doc['constraints']['bb_mode'] == 'bb_height'
     preview = native_runtime.preview(doc)
-    assert preview['controls']['front_center'] == pytest.approx(595)
+    # BikeCAD's front centre is the straight line to the front hub; the drop is
+    # 339 (rear radius) - 267 = 72, so the horizontal one is 590.63.
+    assert preview['controls']['front_center'] == pytest.approx((595**2 - 72**2)**0.5)
     assert preview['controls']['bb_height'] == pytest.approx(267)
     assert doc['evidence']['head_length']['basis'] == 'imported'
     assert doc['evidence']['bb_drop']['basis'] == 'assumed'
@@ -115,7 +117,8 @@ LEVEL = {'Version': '20.1', 'Head angle': 72, 'Top tube front center measure sty
 FRONT_CENTRE = {'Top tube front center measure style': 1, 'FCD textfield': 595.93, 'Stack': None}
 FORK_WARNING = ('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
                 'Si usano i valori del preset: controllali.')
-SAG_WARNING = 'Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
+FRONT_WARNING = 'La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.'
+SAG_WARNING ='Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
 PRESET_FORK = (370, 45)
 
 
@@ -162,11 +165,20 @@ def test_2_3_front_centre_computes_the_level_stack(bb):
     assert doc['constraints']['mode'] == 'front_center_head_length'
     assert g['stack'] == pytest.approx(571, abs=0.1)
     assert doc['evidence']['stack']['basis'] == 'assumed'
-    # The solver's front centre is the horizontal one, and the number here is the
-    # straight BB-to-hub distance of this bike: reach comes out 4.4 mm long. The
-    # import has always passed the file's number through; not changed here.
-    assert_level_at_file_values(doc, reach=384.4)
-    assert FORK_WARNING not in result['warnings']
+    assert_level_at_file_values(doc)
+    # 595.93 straight, 72 below the hubs: 591.56 horizontal, shown and held.
+    row, = [row for row in result['mapped_fields'] if row['field'] == 'front_center']
+    assert row['value'] == pytest.approx(591.5646, abs=1e-3)
+    assert native_runtime.preview(doc)['controls']['front_center'] == pytest.approx(591.5646, abs=1e-3)
+    assert FORK_WARNING not in result['warnings'] and FRONT_WARNING not in result['warnings']
+
+
+@pytest.mark.parametrize('changed', [{'Wheel_diameter_front': 700}, {'BB_textfield': None}])
+def test_front_centre_is_not_converted_without_a_drop_and_equal_wheels(changed):
+    result, _, _ = imported(level(**FRONT_CENTRE, **changed))
+    row, = [row for row in result['mapped_fields'] if row['field'] == 'front_center']
+    assert row['value'] == 595.93
+    assert FRONT_WARNING in result['warnings']
 
 
 @pytest.mark.parametrize('changed', [

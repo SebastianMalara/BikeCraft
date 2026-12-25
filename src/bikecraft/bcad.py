@@ -15,6 +15,7 @@ ENCODING = re.compile(r"""^<\?xml\b[^?]*\bencoding\s*=\s*["']([^"']+)["']""", re
 NUMBER = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?', re.ASCII)
 FRONT_STYLE = 'Top tube front center measure style'
 HEAD_TUBE = 'Head tube length textfield'
+FRONT_PAIR_WARNING = 'La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.'
 FRONT_MODES = {
     0: ('effective_top_tube_angle', (('FCD textfield', 'effective_top_tube', 'mm'),
                                      ('Top tube angle textfield', 'top_tube_angle', 'deg'))),
@@ -167,7 +168,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     else:
         values.update(reach=geometry['reach'], stack=geometry['stack'])
         if FRONT_STYLE in properties or 'FCD textfield' in properties:
-            warnings.append('La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.')
+            warnings.append(FRONT_PAIR_WARNING)
 
     bb_style = properties.get('BB measure style')
     if bb_style == '0':
@@ -184,13 +185,23 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     # known drop, the stack that keeps the bike level follows from them.
     parts_read = head is not None and lower is not None and fork is not None
     stack_computed = False
-    if mode == 'front_center_head_length' and parts_read:
+    if mode == 'front_center_head_length':
         radius = {side: geometry[f'{side}_bsd']/2 + changes.get(f'{side}_tire_height', geometry[f'{side}_tire_height'])
                   for side in ('front', 'rear')}
         drop = values.get('bb_drop')
         if drop is None and 'bb_height' in values:
             drop = radius['rear'] - values['bb_height']
-        if drop is not None and abs(radius['front'] - radius['rear']) < 1e-6:
+        if abs(radius['front'] - radius['rear']) >= 1e-6:
+            drop = None
+        # BikeCAD's front centre is the straight line to the front hub (it names the
+        # horizontal one apart); BikeCraft holds the horizontal one.
+        straight = values['front_center']
+        if drop is not None and straight > abs(drop):
+            values['front_center'] = math.sqrt(straight*straight - drop*drop)
+            next(row for row in mapped if row['field'] == 'front_center')['value'] = values['front_center']
+        else:
+            warnings.append(FRONT_PAIR_WARNING)
+        if drop is not None and parts_read:
             angle = math.radians(changes.get('head_angle', geometry['head_angle']))
             stack = drop + (head + lower + fork[0])*math.sin(angle) - fork[1]*math.cos(angle)
             if 200 < stack < 1000:
