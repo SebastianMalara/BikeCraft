@@ -223,7 +223,8 @@ def test_no_stack_is_derived_from_a_front_centre_shorter_than_the_drop():
     result, doc, g = imported({**level(**FRONT_CENTRE), 'FCD textfield': 130, 'Head angle': 89,
                                'Head tube length textfield': 65, 'FORK0L': 210, 'FORK0R': 0,
                                'BB textfield': 150})
-    assert g['stack'] == 555 and doc['evidence']['stack']['basis'] != 'assumed'
+    # The preset's own evidence also says "assumed": what must not appear is a solved stack.
+    assert g['stack'] == 555 and 'Solved' not in doc['evidence']['stack']['note']
     assert STACK_WARNING in result['warnings'] and FRONT_CENTRE_WARNING in result['warnings']
 
 
