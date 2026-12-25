@@ -605,7 +605,13 @@ fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
         }
     }
     keep_focus(app, ctx);
+    if module_loading(app) {
+        ctx.data_mut(|d| d.insert_temp(Id::NULL.with(TAP_MOVES), true));
+    }
 }
+
+/// A tap answered before the second module was here: its rows and drawing still come.
+const TAP_MOVES: &str = "canvas-tap-moves";
 
 const TAP_FOCUS: &str = "canvas-tap-focus";
 
@@ -833,6 +839,12 @@ fn module_loading(app: &BikeCraftApp) -> bool {
 }
 
 fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
+    let moves = Id::NULL.with(TAP_MOVES);
+    if ctx.data(|d| d.get_temp::<bool>(moves).is_some()) && !module_loading(app) {
+        ctx.data_mut(|d| d.remove_temp::<bool>(moves));
+        // They push the number that was asked for: bring it back.
+        bikecraft_ui_kit::widgets::content_moves(ctx);
+    }
     // Asking for the module's state starts its download: only while a number waits.
     let waiting = ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_some());
     if app.pending_cmd.is_some() || waiting && module_loading(app) {
@@ -1790,7 +1802,7 @@ mod late_module_tests {
             Tap::Field(_, _, field) => Some(field),
             Tap::Reading(_) => None,
         };
-        for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0)] {
+        for size in [vec2(390.0, 844.0), vec2(1440.0, 900.0), vec2(378.7, 213.3)] {
             let sample = open(size);
             let drawing = &sample.state().as_ref().unwrap().doc().drawing;
             let mut nodes: Vec<Node> = drawing.nodes.iter().chain(&drawing.component_nodes).cloned().collect();
@@ -1829,9 +1841,11 @@ mod late_module_tests {
                             set(ready, ready);
                             steps(&mut h);
                             assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "{what}");
-                            let panel = h.state().as_ref().unwrap().probe.layout.as_ref().unwrap().params.unwrap();
-                            let rect = h.ctx.read_response(field).expect("field drawn").rect;
-                            assert!(panel.expand(1.0).contains_rect(rect), "{what}: at {rect:?}, panel {panel:?}");
+                            // In view, not scrolled under the header or footer: whole, or filling the
+                            // 25 points the lowest window has for the panel's rows.
+                            let r = h.ctx.read_response(field).expect("field drawn");
+                            let least = r.rect.height().min(25.0);
+                            assert!(r.interact_rect.height() + 0.5 >= least, "{what}: {:?} of {:?}", r.interact_rect, r.rect);
                             continue;
                         }
                         let gone = |late| if late == loading { failed } else { late };

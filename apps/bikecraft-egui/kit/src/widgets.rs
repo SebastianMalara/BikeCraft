@@ -251,6 +251,14 @@ pub fn follow_window(ctx: &egui::Context) {
     }
 }
 
+/// What a panel holds is about to move by itself: for a few frames the control with the focus is
+/// scrolled back into view, as after a window change.
+pub fn content_moves(ctx: &egui::Context) {
+    let until = ctx.cumulative_frame_nr() + 3;
+    ctx.data_mut(|d| d.insert_temp(window_change_id(), until));
+    ctx.request_repaint();
+}
+
 /// Call it last in a scroll area: the control that has just taken the focus, or holds it while the
 /// window changes (a phone turns, its keyboard opens), scrolls into view, and egui draws the frame
 /// again so that it never shows as focused while hidden.
