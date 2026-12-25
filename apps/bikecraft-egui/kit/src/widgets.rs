@@ -481,8 +481,8 @@ pub fn drop_down(
         state.size = None;
         ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
         // The measuring pass draws the rows disabled, and a disabled row drops the focus.
-        let row = ui.memory(|m| m.focused()).filter(|&id| ui.ctx().read_response(id).is_some_and(|r| r.layer_id.id == popup));
-        if let (Some(row), Some(mut list)) = (row, ui.data(|d| d.get_temp::<List>(popup))) {
+        let row = focus_and_layer(ui).filter(|f| f.1 == popup);
+        if let (Some((row, _)), Some(mut list)) = (row, ui.data(|d| d.get_temp::<List>(popup))) {
             (list.back, list.entered) = (Some(row), false);
             ui.data_mut(|d| d.insert_temp(popup, list));
         }
@@ -503,7 +503,7 @@ pub fn drop_down(
                 ui.ctx().request_repaint();
             } else {
                 // Nor if the focus is already on something else outside the list, such as a search field.
-                let elsewhere = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| r.layer_id.id != popup);
+                let elsewhere = focus_and_layer(ui).is_some_and(|f| f.1 != popup);
                 if current && !busy && !elsewhere {
                     out.response.request_focus();
                 }
@@ -512,6 +512,13 @@ pub fn drop_down(
         }
     }
     out
+}
+
+/// The control with the focus and the id of the layer it is on.
+#[inline(never)]
+fn focus_and_layer(ui: &Ui) -> Option<(Id, Id)> {
+    let id = ui.memory(|m| m.focused())?;
+    Some((id, ui.ctx().read_response(id)?.layer_id.id))
 }
 
 /// A new layout can give a control another id, and egui then drops its list: put the focus on
