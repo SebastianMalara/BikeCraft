@@ -15,6 +15,7 @@ import test_core_contract as witnesses
 from test_core_contract import *  # noqa: F403 — same independent witnesses, new engine
 from bikecraft.native_runtime import binary_path
 from bikecraft.reference_engine import execute as python_execute
+from bikecraft.specifications import load_document
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -135,6 +136,18 @@ def test_complete_resolved_model_matches_python(native,name):
 def test_new_project_parity(native,preset):
     equivalent(native,'project.new',{'preset':preset})
     equivalent(native,'project.new',{'preset':preset,'name':'  Custom project  '})
+
+
+def test_member_material_comparison_parity(native):
+    bare = load_document({}).model_dump(mode='json')
+    chosen = copy.deepcopy(bare)
+    chosen['geometry']['member_materials'] = {'head_tube': 'carbon', 'chain_left': 'steel'}
+    for before, after in ((bare, chosen), (chosen, bare), (chosen, chosen), (bare, bare)):
+        equivalent(native, 'document.compare', {'before': before, 'after': after})
+    changes = native(witnesses.request('document.compare', {'before': bare, 'after': chosen},
+                                       request_id='materials'))['result']['material_changes']
+    assert changes == [{'field': 'member_materials', 'before': {},
+                        'after': chosen['geometry']['member_materials']}]
 
 
 def test_document_comparison_and_partial_legacy_parity(native):

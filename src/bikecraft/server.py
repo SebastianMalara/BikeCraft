@@ -1519,7 +1519,8 @@ def project_geometry(document: GeometryDocumentInput, mode: str | None = None, v
                      changes: dict | None = None, constraints: dict | None = None,
                      seating_changes: dict | None = None, drivetrain_changes: dict | None = None,
                      front_end_changes: dict | None = None, brake_changes: dict | None = None,
-                     wheel_changes: dict | None = None) -> dict:
+                     wheel_changes: dict | None = None,
+                     member_materials: Annotated[dict[Literal['head_tube','chain_left','chain_drive','seat_left','seat_drive','chain_bridge','seat_bridge','steering_column'], Literal['steel','aluminium','titanium','carbon']] | None, Field(title='Member Materials', description='Per-member material choices for the head tube and the stays. Omission leaves selections alone; a supplied object replaces the map; {} clears it. Naming a tube the frame does not have is refused.')] = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -1580,6 +1581,8 @@ def project_geometry(document: GeometryDocumentInput, mode: str | None = None, v
         payload["brake_changes"] = brake_changes
     if wheel_changes is not None:
         payload["wheel_changes"] = wheel_changes
+    if member_materials is not None:
+        payload["member_materials"] = member_materials
     result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result

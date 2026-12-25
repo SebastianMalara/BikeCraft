@@ -104,7 +104,7 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'seat_slot', 'gussets', 'topology', 'longtail', 'front_cargo', 'tandem_variant', 'joining', 'bb_standard'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'seat_slot', 'gussets', 'topology', 'longtail', 'front_cargo', 'tandem_variant', 'joining', 'bb_standard', 'parts_used', 'member_materials'}}
     if not geometry.seat_stay_drop:
         evidence.pop('seat_stay_drop', None)
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
@@ -137,6 +137,7 @@ def create_project(preset='blank', name=None, language=None) -> SpecDocument:
 _FRAME_FIELDS = set(FrameSpec.model_fields) - {
     'name', 'source_id', 'fork_length', 'fork_offset', 'lower_headset_stack',
     'front_bsd', 'front_tire_height', 'rear_bsd', 'rear_tire_height', 'rear_tire_width', 'joining',
+    'parts_used', 'member_materials',
 }
 
 
@@ -297,7 +298,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
                 'handlebar_distances': {'bb_to_handlebar', 'saddle_to_handlebar'},
                 'hand_polar': {'bb_to_hands', 'bb_to_hands_angle'}}
     if changes is None: changes = {}
-    if not isinstance(changes, dict) or set(changes)-set(FrameSpec.model_fields):
+    # member_materials and parts_used are top-level payload fields, not changes keys.
+    _CHANGE_FIELDS = set(FrameSpec.model_fields) - {'parts_used', 'member_materials'}
+    if not isinstance(changes, dict) or set(changes)-_CHANGE_FIELDS:
         raise ValueError('Unknown geometry changes')
     if (mode is None) != (values is None):
         raise ValueError('Mode and values must be supplied together')

@@ -128,12 +128,85 @@ pub struct FrameSpec {
     /// How the joints are made (#232); absent means "method not set".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joining: Option<crate::joining::Joining>,
+    /// Per-member material choices for the head tube and the stays.
+    /// A sparse map outside `FIELDS`: absent when empty, never in evidence.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub member_materials: std::collections::BTreeMap<String, crate::tubing::TubeMaterial>,
     /// Parts the project pins (#310), `<reference>@<digest>` → `{origin, part}`.
     /// A tube assignment whose code is a pin key is cut from that copy
     /// ([`crate::parts::stock`]), so the project needs no library.
     #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
     pub parts_used: serde_json::Map<String, Value>,
     pub source_id: String,
+}
+
+/// The stable member keys `member_materials` accepts.
+pub const MEMBER_MATERIAL_KEYS: &[&str] = &[
+    "head_tube",
+    "chain_left",
+    "chain_drive",
+    "seat_left",
+    "seat_drive",
+    "chain_bridge",
+    "seat_bridge",
+    "steering_column",
+];
+
+/// Whether the frame of this frame document has the member. The head tube
+/// always exists. A frame without a `rear_triangle` block still has its four
+/// stays; a block has the stays and bridges it names. `steering_column` exists
+/// on a Long John only, material or legacy (a `wheel_deck` extra named
+/// `steering-column` is outside this feature).
+fn has_member(document: &Value, key: &str) -> bool {
+    let geometry = &document["geometry"];
+    let rear = &geometry["rear_triangle"];
+    match key {
+        "head_tube" => true,
+        "steering_column" => match geometry["front_cargo"]["family"].as_str() {
+            Some(family) => {
+                family == "long_john"
+                    && geometry["topology"]["extra_tubes"]
+                        .as_array()
+                        .is_some_and(|t| t.iter().any(|t| t["id"] == "steering-column"))
+            }
+            None => document["special_frame"]["family"] == "long_john",
+        },
+        "chain_bridge" | "seat_bridge" => !rear["bridges"][key].is_null(),
+        _ => rear.is_null() || !rear["stays"][key].is_null(),
+    }
+}
+
+/// An edit may only name tubes the resulting frame has.
+pub fn check_member_materials(payload: &Value, result: &Value) -> CoreResult<()> {
+    let frame = result.get("frame").unwrap_or(result);
+    let named = payload["member_materials"].as_object();
+    match named.and_then(|map| map.keys().find(|key| !has_member(frame, key))) {
+        Some(key) => Err(CoreError::validation(format!(
+            "This frame has no {key} tube: leave it out of member_materials."
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Copy the source document's `member_materials` to the target, keeping only the
+/// members that exist both before and after the change. Every route that can
+/// remove or replace a member calls it, with the loaded source.
+pub fn retain_member_materials(source: &Value, target_document: &mut Value) {
+    let Some(mut map) = source["geometry"]["member_materials"].as_object().cloned() else {
+        return;
+    };
+    for &key in MEMBER_MATERIAL_KEYS {
+        if !(has_member(source, key) && has_member(target_document, key)) {
+            map.remove(key);
+        }
+    }
+    if let Some(geometry) = target_document["geometry"].as_object_mut() {
+        if map.is_empty() {
+            geometry.remove("member_materials");
+        } else {
+            geometry.insert("member_materials".into(), map.into());
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -202,6 +275,7 @@ impl Default for FrameSpec {
             front_cargo: None,
             tandem_variant: None,
             joining: None,
+            member_materials: Default::default(),
             parts_used: Default::default(),
             source_id: "nordest-albarda3".into(),
         }
@@ -228,6 +302,13 @@ impl FrameSpec {
 
     pub fn validate(&self) -> CoreResult<()> {
         crate::longtail_project::validate(self)?;
+        for key in self.member_materials.keys() {
+            if !MEMBER_MATERIAL_KEYS.contains(&key.as_str()) {
+                return Err(CoreError::validation(format!(
+                    "Unknown member material key: {key}"
+                )));
+            }
+        }
         if let Some(variant) = &self.tandem_variant {
             if !matches!(
                 variant.as_str(),
@@ -521,5 +602,49 @@ mod tests {
         assert_eq!(coerced.reach, 382.);
         assert!(coerced.top_tube.reverse);
         assert!(frame_spec(&json!({"seat_bend_height": 290, "seat_length": 300})).is_err());
+    }
+
+    #[test]
+    fn member_materials_accepts_only_the_eight_keys_and_four_materials() {
+        // All eight keys with all four materials are accepted.
+        let all_keys = MEMBER_MATERIAL_KEYS;
+        assert_eq!(all_keys.len(), 8);
+        for key in all_keys {
+            for material in ["steel", "aluminium", "titanium", "carbon"] {
+                let spec = frame_spec(&json!({"member_materials": {(*key): material}})).unwrap();
+                assert_eq!(spec.member_materials.len(), 1);
+            }
+        }
+        // A sparse map with a subset is accepted.
+        let spec = frame_spec(&json!({
+            "member_materials": {"head_tube": "steel", "chain_left": "carbon"}
+        }))
+        .unwrap();
+        assert_eq!(spec.member_materials.len(), 2);
+        // Unknown keys are refused with a clear message.
+        let err = frame_spec(&json!({"member_materials": {"top_tube": "steel"}}))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("Unknown member material key"), "{err}");
+        // Unknown materials are refused by Serde's enum deserialization.
+        assert!(frame_spec(&json!({"member_materials": {"head_tube": "unobtainium"}})).is_err());
+        // Non-string values are refused.
+        assert!(frame_spec(&json!({"member_materials": {"head_tube": 42}})).is_err());
+        // Empty map deserializes to an empty BTreeMap.
+        let spec = frame_spec(&json!({"member_materials": {}})).unwrap();
+        assert!(spec.member_materials.is_empty());
+        // Absent field deserializes to an empty BTreeMap.
+        let spec = frame_spec(&json!({})).unwrap();
+        assert!(spec.member_materials.is_empty());
+    }
+
+    #[test]
+    fn member_materials_is_absent_from_serialized_spec_when_empty() {
+        let spec = frame_spec(&json!({})).unwrap();
+        let value = serde_json::to_value(&spec).unwrap();
+        assert!(value.get("member_materials").is_none());
+        let spec = frame_spec(&json!({"member_materials": {"head_tube": "steel"}})).unwrap();
+        let value = serde_json::to_value(&spec).unwrap();
+        assert_eq!(value["member_materials"], json!({"head_tube": "steel"}));
     }
 }

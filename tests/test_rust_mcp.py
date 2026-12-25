@@ -17,6 +17,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from bikecraft.models import FrameSpec
+from bikecraft.rear_triangle import defaults
 from bikecraft.solidcraft import decode_result
 from test_rust_core import assert_parity
 
@@ -497,6 +499,122 @@ async def test_older_documents_keep_the_baseline_wire_text(binaries, name):
                 assert serialized(decode_result(result)["document"]) == serialized(expected)
 
 
+MEMBER_MATERIAL_KEYS = ("head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive",
+                        "chain_bridge", "seat_bridge", "steering_column")
+
+
+def material_witnesses():
+    """A frame and an assembly that carry every member key and every material."""
+    names = ("steel", "aluminium", "titanium", "carbon")
+    for name in ("road", "assembly_drop"):
+        document = core_fixture(name)
+        document.get("frame", document)["geometry"]["member_materials"] = {
+            key: names[index % 4] for index, key in enumerate(MEMBER_MATERIAL_KEYS)}
+        yield f"member materials on {name}", document
+
+
+@pytest.mark.parametrize("name", ["road", "assembly_drop"])
+async def test_member_material_edits_match_on_both_servers(binaries, name):
+    document = core_fixture(name)
+    document.get("frame", document)["geometry"]["member_materials"] = {"head_tube": "steel"}
+    kept = {"head_tube": "steel"}
+    replaced = {"chain_left": "titanium", "head_tube": "carbon"}
+    refused = object()
+    cases = [
+        ({}, kept),
+        ({"member_materials": replaced}, replaced),
+        ({"member_materials": {}}, None),
+        ({"member_materials": None}, kept),
+        ({"member_materials": {"top_tube": "steel"}}, refused),
+        ({"member_materials": {"head_tube": "wood"}}, refused),
+        ({"member_materials": {"head_tube": None}}, refused),
+        ({"member_materials": {"head_tube": 1}}, refused),
+        ({"member_materials": "carbon"}, refused),
+        ({"member_materials": ["head_tube"]}, refused),
+    ]
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        for extra, expected in cases:
+            # The typed tool: each server words its own schema refusal.
+            results = [await client.call_tool("project_geometry", {"document": document, **extra})
+                       for client in (python, rust)]
+            assert [result.isError for result in results] == [expected is refused] * 2, extra
+            if expected is not refused:
+                py_output, rust_output = map(decode_result, results)
+                assert_parity(py_output, rust_output)
+                updated = rust_output["document"]
+                assert updated.get("frame", updated)["geometry"].get("member_materials") == expected, extra
+            # The versioned operation: the same core answer and refusal text.
+            envelopes = [decode_result(await client.call_tool("core_execute", {"request": {
+                "contract_version": 1, "operation": "project.geometry",
+                "payload": {"document": document, **extra},
+            }})) for client in (python, rust)]
+            py_envelope, rust_envelope = envelopes
+            assert py_envelope["ok"] == rust_envelope["ok"] == (expected is not refused), extra
+            assert py_envelope.get("errors") == rust_envelope.get("errors"), extra
+            if expected is refused:
+                assert rust_envelope["errors"][0]["message"], extra
+            else:
+                assert_parity(py_envelope["result"], rust_envelope["result"])
+
+
+async def test_member_material_tube_existence_matches_on_both_servers(binaries):
+    """A material names a tube the frame has; a tube added later starts unset."""
+    road = core_fixture("road")
+    rear = defaults(FrameSpec.model_validate(road["geometry"])).model_dump(mode="json")
+    rear["bridges"] = {"chain_bridge": {"axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0}}
+    bridge = {"chain_bridge": "carbon"}
+    hand_made = deepcopy(road)
+    hand_made["geometry"]["member_materials"] = {"head_tube": "steel", **bridge}
+    saved_null = deepcopy(road)
+    saved_null["geometry"]["member_materials"] = None
+    bare = {**road["geometry"], "member_materials": {"head_tube": "carbon"}}
+    refusal = "This frame has no chain_bridge tube: leave it out of member_materials."
+    absent = {"document": road, "member_materials": bridge}
+    async with (
+        session(sys.executable, ["-m", "bikecraft.server"], python_env(binaries)) as python,
+        session(binaries[0], ["mcp"]) as rust,
+    ):
+        async def both(operation, **payload):
+            answers = [decode_result(await client.call_tool("core_execute", {"request": {
+                "contract_version": 1, "operation": operation, "payload": payload}}))
+                for client in (python, rust)]
+            assert answers[0].get("errors") == answers[1].get("errors"), (operation, payload)
+            assert answers[0]["ok"] == answers[1]["ok"], (operation, payload)
+            return answers[1]
+
+        def materials(answer):
+            assert answer["ok"], answer["errors"]
+            return answer["result"]["document"]["geometry"].get("member_materials")
+
+        # Map-only, then mixed without the tube: refused by name.
+        for payload in (absent, {**absent, "changes": {"seat_od": 31.8}}):
+            assert (await both("project.geometry", **payload))["errors"][0]["message"] == refusal
+            for client in (python, rust):
+                assert (await client.call_tool("project_geometry", payload)).isError
+        # The edit that adds the tube may give its material.
+        added = await both("project.geometry", document=road, changes={"rear_triangle": rear},
+                           member_materials=bridge)
+        assert materials(added) == bridge
+        # A hand-made file still opens, and its entry does not wake up.
+        woken = await both("project.rear_triangle", document=hand_made, configuration=rear)
+        assert materials(woken) == {"head_tube": "steel"}
+        # The old bare form keeps its choices through a special frame.
+        replaced = await both("project.special_frame.apply", document=bare, family="wheel_deck",
+                              variant="diamond")
+        assert materials(replaced) == {"head_tube": "carbon"}
+        assert not (await both("project.geometry", document=saved_null))["ok"]
+        for client in (python, rust):
+            assert (await client.call_tool("project_geometry", {"document": saved_null})).isError
+        # A null target is an omitted one.
+        plain = await both("project.geometry", document=road, changes={"seat_od": 31.8})
+        nulled = await both("project.geometry", document=road, changes={"seat_od": 31.8},
+                            ground_targets=None)
+        assert nulled["ok"] and nulled["result"] == plain["result"], nulled.get("errors")
+
+
 async def pin_witnesses(rust):
     part = load(FIXTURES / "parts/v1/tube-measured-asymmetric.bcpart.json")
     for origin in ("user", "community"):
@@ -594,6 +712,19 @@ async def test_core_serialized_nested_keys_match_advertised_schemas(binaries):
         }
         assert {doc.get("frame", doc)["studies"]["longtail"]["source"] for doc in witnesses
                 if "longtail" in doc.get("frame", doc).get("studies", {})} == {"preset", "project"}
+
+        # The member map is closed by its key and value lists, not by
+        # additionalProperties: meet it on a frame and an assembly explicitly.
+        for label, witness in material_witnesses():
+            output = await core_call(rust, "project.geometry", document=witness)
+            geometry = output["document"].get("frame", output["document"])["geometry"]
+            assert set(geometry["member_materials"]) == set(MEMBER_MATERIAL_KEYS), label
+            for validator in validators:
+                validator.validate({"document": output["document"]})
+                for key, material in (("top_tube", "steel"), ("head_tube", "wood")):
+                    mutated = deepcopy(output["document"])
+                    mutated.get("frame", mutated)["geometry"]["member_materials"] = {key: material}
+                    assert not validator.is_valid({"document": mutated}), (label, key, material)
 
         renamed = deepcopy(full)
         drive = renamed["suspension_kinematics"]["drive"]
@@ -745,6 +876,9 @@ async def sweep_witnesses(rust):
                 if text not in seen:
                     seen.add(text)
                     yield "/".join((str(path.relative_to(ROOT)), *fields)), document
+
+    for witness in material_witnesses():
+        yield witness
 
     yield "saved study witness", saved_study_assembly()
     full = await core_call(rust, "project.kinematics.apply", document=saved_study_assembly(), study=full_four_bar())

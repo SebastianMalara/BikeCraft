@@ -1,5 +1,9 @@
 # BikeCraft changelog
 
+## Unreleased
+
+- Tube materials for the head tube and the stays: a project can now save a per-member material choice (steel, aluminium, titanium or carbon) for the head tube, each chainstay and seat stay, the chainstay and seat-stay bridges, and the Long John steering column. The choices travel with the frame through family changes and survive Undo; a member that is removed (a bridge, the steering column) loses its choice and starts unset if it is added again, naming a tube the frame does not have is refused, and a geometry template brings its own. Older versions refuse the new `member_materials` key; update before opening a project that uses it.
+
 ## 0.3.0
 
 - My parts (#310, #311): keep straight tubes and forks you measured, copied from the catalog or took from a project in a local library (browser storage Online, a file natively), with drafts, revisions, sources, export and import, and use them from Parts in Studio. A project pins a copy of every part it uses. Online, My parts loads on first use.

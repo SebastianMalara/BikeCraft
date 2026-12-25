@@ -641,6 +641,28 @@ fn anchor_bridges(rear: &mut Value, position: f64, redesign: bool) {
     }
 }
 
+/// Replace the `member_materials` map with a supplied one; a null map is an
+/// omitted map. `load_document` validates it and drops an empty one.
+fn apply_member_materials(geometry: &mut Value, materials: &Value) {
+    if !materials.is_null() {
+        geometry["member_materials"] = materials.clone();
+    }
+}
+
+/// Whether a payload is a map-only edit: a `member_materials` map and every
+/// other key null or an empty object. Studio and the core share this rule.
+pub fn is_map_only_edit(payload: &Value) -> bool {
+    !payload["member_materials"].is_null()
+        && payload.as_object().is_some_and(|p| {
+            p.iter().all(|(k, v)| {
+                k == "document"
+                    || k == "member_materials"
+                    || v.is_null()
+                    || v.as_object().is_some_and(|o| o.is_empty())
+            })
+        })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_geometry_with_components(
     document: &Value,
@@ -658,6 +680,15 @@ pub(crate) fn apply_geometry_with_components(
     let p = payload
         .as_object()
         .ok_or_else(|| err("Geometry transaction must be an object"))?;
+    let materials = &payload["member_materials"];
+    if is_map_only_edit(payload) {
+        // Material-only edit: apply the map, validate, write no evidence.
+        apply_member_materials(&mut d["geometry"], materials);
+        let result = documents::load_document(&d)?;
+        let spec = models::frame_spec(&result["geometry"])?;
+        geometry::solve(&spec, resources)?;
+        return Ok(result);
+    }
     let changes = p.get("changes").filter(|v| !v.is_null());
     if let Some(changes) = changes {
         let obj = changes
@@ -1248,10 +1279,21 @@ pub(crate) fn apply_geometry_with_components(
             conflicts
         )));
     }
+    // A removed bridge or stay drops its material.
+    if changed.iter().any(|f| {
+        matches!(
+            *f,
+            "rear_triangle" | "topology" | "front_cargo" | "longtail" | "tandem_variant"
+        )
+    }) {
+        models::retain_member_materials(&original_doc, &mut d);
+    }
     for field in changed {
         d["evidence"][field] =
             json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
     }
+    // Mixed edit: the material map goes on after the geometry.
+    apply_member_materials(&mut d["geometry"], materials);
     let mut result = documents::load_document(&d)?;
     if !bound_slider && result["constraints"]["frame_locked"] == false {
         if let Some(bridges) = result["geometry"]
@@ -1363,5 +1405,241 @@ mod tests {
                 < 1e-7
         );
         assert!(inverse_bb(&g, 10000., Some(horizontal)).is_err());
+    }
+
+    #[test]
+    fn map_only_edit_applies_materials_without_geometry_or_evidence() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let doc = documents::load_document(&json!({})).unwrap();
+        // Map-only edit: replace the map.
+        let result = apply_geometry(
+            &doc,
+            &json!({"member_materials": {"head_tube": "carbon", "chain_left": "steel"}}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(
+            result["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "chain_left": "steel"})
+        );
+        // No dimension evidence is written for member_materials.
+        assert!(result["evidence"].get("member_materials").is_none());
+        // Geometry is unchanged.
+        assert_eq!(result["geometry"]["reach"], doc["geometry"]["reach"]);
+        // Omitted member_materials leaves the map untouched.
+        let result2 = apply_geometry(
+            &result,
+            &json!({"changes": {"name": "renamed"}}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(
+            result2["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "chain_left": "steel"})
+        );
+        // Empty object clears the map.
+        let result3 =
+            apply_geometry(&result2, &json!({"member_materials": {}}), &resources).unwrap();
+        assert!(result3["geometry"].get("member_materials").is_none());
+    }
+
+    #[test]
+    fn map_only_edit_rejects_unknown_keys_and_materials() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let doc = documents::load_document(&json!({})).unwrap();
+        let saved = doc.clone();
+        for payload in [
+            json!({"member_materials": {"unknown_key": "steel"}}),
+            json!({"member_materials": {"head_tube": "unobtainium"}}),
+            json!({"member_materials": "not-an-object"}),
+            json!({"member_materials": {"head_tube": 42}}),
+        ] {
+            assert!(
+                apply_geometry(&doc, &payload, &resources).is_err(),
+                "{payload}"
+            );
+            assert_eq!(doc, saved);
+        }
+    }
+
+    #[test]
+    fn map_only_edit_is_not_blocked_by_frame_lock() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let mut doc = documents::load_document(&json!({})).unwrap();
+        doc["constraints"]["frame_locked"] = json!(true);
+        doc["constraints"]["locked_fields"] = json!(["reach", "stack"]);
+        let result = apply_geometry(
+            &doc,
+            &json!({"member_materials": {"head_tube": "titanium"}}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(
+            result["geometry"]["member_materials"],
+            json!({"head_tube": "titanium"})
+        );
+    }
+
+    #[test]
+    fn mixed_edit_applies_geometry_then_materials_and_commits_once() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let doc = documents::load_document(&json!({})).unwrap();
+        let result = apply_geometry(
+            &doc,
+            &json!({
+                "changes": {"reach": 390.0},
+                "member_materials": {"head_tube": "carbon"}
+            }),
+            &resources,
+        )
+        .unwrap();
+        // Both the geometry change and the material map are applied.
+        assert_eq!(result["geometry"]["reach"], json!(390.0));
+        assert_eq!(
+            result["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        // Evidence is written for the geometry change but not for member_materials.
+        assert!(result["evidence"].get("reach").is_some());
+        assert!(result["evidence"].get("member_materials").is_none());
+    }
+
+    #[test]
+    fn retain_member_materials_filters_to_existing_members() {
+        // Source has selections for head_tube, chain_left, chain_bridge, steering_column.
+        let source_geometry = json!({"geometry": {
+            "member_materials": {
+                "head_tube": "steel",
+                "chain_left": "carbon",
+                "chain_bridge": "aluminium",
+                "steering_column": "titanium"
+            },
+            // The source frame has all four: a Long John with a chainstay bridge.
+            "rear_triangle": {"stays": {"chain_left": {}}, "bridges": {"chain_bridge": {}}},
+            "front_cargo": {"family": "long_john", "variant": "diamond"},
+            "topology": {"extra_tubes": [{"id": "steering-column"}]}
+        }});
+        // Target has a rear_triangle with chain_left but no chain_bridge, and is not Long John.
+        let mut target = json!({
+            "geometry": {
+                "rear_triangle": {
+                    "stays": {"chain_left": {}, "chain_drive": {}},
+                    "bridges": {}
+                }
+            }
+        });
+        models::retain_member_materials(&source_geometry, &mut target);
+        let map = target["geometry"]["member_materials"].as_object().unwrap();
+        assert_eq!(map.get("head_tube").unwrap(), &json!("steel"));
+        assert_eq!(map.get("chain_left").unwrap(), &json!("carbon"));
+        assert!(
+            map.get("chain_bridge").is_none(),
+            "removed bridge loses selection"
+        );
+        assert!(
+            map.get("steering_column").is_none(),
+            "non-Long-John drops steering_column"
+        );
+
+        // Target with a chain_bridge keeps it.
+        let mut target2 = json!({
+            "geometry": {
+                "rear_triangle": {
+                    "stays": {"chain_left": {}},
+                    "bridges": {"chain_bridge": {}}
+                }
+            }
+        });
+        models::retain_member_materials(&source_geometry, &mut target2);
+        assert_eq!(
+            target2["geometry"]["member_materials"]
+                .as_object()
+                .unwrap()
+                .get("chain_bridge")
+                .unwrap(),
+            &json!("aluminium")
+        );
+
+        // Long John target with a steering-column extra tube keeps steering_column.
+        let mut target3 = json!({
+            "geometry": {
+                "front_cargo": {"family": "long_john", "variant": "diamond"},
+                "topology": {"extra_tubes": [{"id": "steering-column"}]}
+            }
+        });
+        models::retain_member_materials(&source_geometry, &mut target3);
+        assert_eq!(
+            target3["geometry"]["member_materials"]
+                .as_object()
+                .unwrap()
+                .get("steering_column")
+                .unwrap(),
+            &json!("titanium")
+        );
+
+        // wheel_deck with a steering-column extra does NOT keep steering_column.
+        let mut target4 = json!({
+            "geometry": {
+                "front_cargo": {"family": "wheel_deck", "variant": "diamond"},
+                "topology": {"extra_tubes": [{"id": "steering-column"}]}
+            }
+        });
+        models::retain_member_materials(&source_geometry, &mut target4);
+        assert!(
+            target4["geometry"]["member_materials"]
+                .as_object()
+                .unwrap()
+                .get("steering_column")
+                .is_none(),
+            "wheel_deck steering-column extra is outside this feature"
+        );
+
+        // Legacy Long John (special_frame marker) keeps steering_column.
+        let mut target5 = json!({
+            "geometry": {},
+            "special_frame": {"family": "long_john", "variant": "diamond", "configuration": {}}
+        });
+        models::retain_member_materials(&source_geometry, &mut target5);
+        assert_eq!(
+            target5["geometry"]["member_materials"]
+                .as_object()
+                .unwrap()
+                .get("steering_column")
+                .unwrap(),
+            &json!("titanium")
+        );
+
+        // Empty result removes the key.
+        let source_empty = json!({"geometry": {"member_materials": {"steering_column": "steel"}}});
+        let mut target_plain =
+            json!({"geometry": {"member_materials": {"steering_column": "steel"}}});
+        models::retain_member_materials(&source_empty, &mut target_plain);
+        assert!(target_plain["geometry"].get("member_materials").is_none());
+
+        // No member_materials in source leaves the target untouched.
+        let mut target_untouched =
+            json!({"geometry": {"member_materials": {"head_tube": "steel"}}});
+        models::retain_member_materials(&json!({}), &mut target_untouched);
+        assert_eq!(
+            target_untouched["geometry"]["member_materials"],
+            json!({"head_tube": "steel"})
+        );
+    }
+
+    #[test]
+    fn a_null_map_is_an_omitted_map() {
+        assert!(is_map_only_edit(
+            &json!({"member_materials": {}, "changes": {}})
+        ));
+        assert!(!is_map_only_edit(&json!({"member_materials": null})));
+        assert!(!is_map_only_edit(&json!({"changes": {}})));
     }
 }

@@ -10,7 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
-from bikecraft import native_runtime
+from bikecraft import native_runtime, templates
 from bikecraft.solidcraft import decode_result
 
 FIXTURES = Path('tests/fixtures/core_contract/v1')
@@ -80,6 +80,19 @@ def test_geometry_template_respects_identity_and_locks():
     target['frame']['constraints']['frame_locked'] = True
     with pytest.raises(native_runtime.NativeCoreError, match='bloccate'):
         apply(target, template)
+
+
+@pytest.mark.parametrize('python', [False, True])
+def test_locked_frame_takes_a_template_that_differs_only_in_materials(python):
+    use = (lambda document, template: templates.apply(document, template)['document']) if python else apply
+    target = fixture('road')
+    template = extract(target, 'geometry')
+    template['data']['geometry']['member_materials'] = {'head_tube': 'carbon'}
+    target['constraints']['frame_locked'] = True
+    assert use(target, template)['geometry']['member_materials'] == {'head_tube': 'carbon'}
+    template['data']['geometry']['reach'] += 5
+    with pytest.raises(Exception, match='bloccate|locked'):
+        use(target, template)
 
 
 def test_component_and_project_templates_validate_mounting():
