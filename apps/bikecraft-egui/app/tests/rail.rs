@@ -1108,18 +1108,32 @@ fn a_drop_down_keeps_its_row_when_a_resize_shows_or_hides_the_rail() {
     }
 }
 
-/// The chainstay plan's side captions keep clear of the Fit button, also in the narrow strip
-/// that the list opened from the rail leaves.
+/// Every text of the chainstay plan, in the phone, short and desktop windows, with the list
+/// and the panel open and closed: whole words, clear of each other and of the Fit card, inside
+/// the visible drawing.
 #[test]
 fn the_plan_captions_keep_clear_of_the_fit_button() {
+    // Width, text scale, list, panel: the panel or the list leaves no canvas to write on.
+    const NOWHERE: [(f32, f32, bool, bool); 7] = [
+        (320.0, 1.5, false, true),
+        (320.0, 1.5, true, false),
+        (390.0, 1.5, true, false),
+        (667.0, 1.0, false, true),
+        (667.0, 1.5, false, false),
+        (667.0, 1.5, false, true),
+        (844.0, 1.5, false, true),
+    ];
     let doc: serde_json::Value =
         serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");
     let mut failed = Vec::new();
     let mut opened = 0;
+    let sizes = [vec2(390.0, 844.0), vec2(844.0, 390.0), vec2(320.0, 568.0), vec2(667.0, 340.0), vec2(1440.0, 900.0)];
     for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
-        for size in [vec2(390.0, 844.0), vec2(360.0, 740.0), vec2(320.0, 568.0), vec2(1440.0, 900.0)] {
-            for list in [false, true] {
-                let mut h = project(size, 1.0, 0);
+        for size in sizes {
+            for (scale, list, panel) in
+                [1.0, 1.5].into_iter().flat_map(|s| [(s, false, true), (s, false, false), (s, true, true), (s, true, false)])
+            {
+                let mut h = project(size, scale, 0);
                 app(&mut h).settings.lang = lang;
                 assert!(app(&mut h).load(doc.clone(), None, "test", false));
                 settle(&mut h);
@@ -1127,50 +1141,82 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                 settle(&mut h);
                 app(&mut h).form_select("diagram_view", "plan".into());
                 settle(&mut h);
+                let mut p = app(&mut h).prefs();
+                p.params_collapsed = !panel;
+                app(&mut h).set_prefs(p);
+                settle(&mut h);
                 if list {
                     let layout = app(&mut h).probe.layout.expect("layout");
-                    // Only a rail has a list, and only a phone's takes the panel's place.
-                    if size.x > 400.0 || layout.tree_mode != bikecraft_ui_kit::panels::TreeMode::Rail {
+                    // Only a rail has a list.
+                    if layout.tree_mode != bikecraft_ui_kit::panels::TreeMode::Rail {
                         continue;
                     }
-                    let at = icon(&mut h, lang.t("tubes")).expect("tubes");
+                    let Some(at) = icon(&mut h, lang.t("tubes")) else { continue };
                     press(&mut h, at, Press::Touch);
-                    assert!(!nodes(&h, Role::Button, &format!("{} (⌘B)", lang.t("collapse"))).is_empty(), "{lang:?} {size:?}: no list");
+                    opened += 1;
                 }
-                let what = format!("{lang:?} {size:?} list {list}");
-                let fit = h.query_by_label_contains(lang.t("fit_view")).map(|n| n.rect());
+                let what = format!("{lang:?} {}x{} {scale} list {list} panel {panel}", size.x, size.y);
+                let layout = app(&mut h).probe.layout.expect("layout");
                 // The button sits in a card 48 wide.
-                let Some(fit) = fit.map(|r| Rect::from_center_size(r.center(), vec2(48.0, 34.0))) else { continue };
-                opened += usize::from(list);
-                let captions: Vec<Rect> = h
+                let fit =
+                    h.query_by_label_contains(lang.t("fit_view")).map(|n| Rect::from_center_size(n.rect().center(), vec2(48.0, 34.0)));
+                let texts: Vec<_> = h
                     .output()
                     .shapes
                     .iter()
                     .filter_map(|s| match &s.shape {
-                        egui::Shape::Text(t) if [lang.t("plan.driveR"), lang.t("plan.leftL")].contains(&t.galley.text()) => {
-                            Some(t.galley.rect.translate(t.pos.to_vec2()))
-                        }
+                        egui::Shape::Text(t) => Some((s.clip_rect, t.galley.clone(), t.galley.rect.translate(t.pos.to_vec2()))),
                         _ => None,
                     })
                     .collect();
-                assert!(!captions.is_empty(), "{what}: no caption painted");
-                // A side's name breaks only between words.
-                for shape in &h.output().shapes {
-                    let egui::Shape::Text(t) = &shape.shape else { continue };
-                    let text = t.galley.text();
-                    if ![lang.t("plan.driveR"), lang.t("plan.leftL")].contains(&text) {
-                        continue;
+                let sides = [lang.t("plan.driveR"), lang.t("plan.leftL")];
+                let title = lang.t("plan.overhead");
+                // The plan's texts are those painted with the title or a side's name.
+                let Some(clip) = texts.iter().find(|t| t.1.text() == title || sides.contains(&t.1.text())).map(|t| t.0) else {
+                    if !NOWHERE.contains(&(size.x, scale, list, panel)) {
+                        failed.push(format!("{what}: no text at all, free {:?}", layout.free));
                     }
-                    let rows: Vec<String> = t.galley.rows.iter().map(|r| r.row.glyphs.iter().map(|g| g.chr).collect()).collect();
-                    let words = text.split_inclusive([' ', '-']).map(str::trim);
-                    let broken = words.filter(|word| !rows.iter().any(|row| row.contains(word)));
-                    failed.extend(broken.map(|word| format!("{what}: {word} is broken in {rows:?}")));
+                    continue;
+                };
+                // Badges (H, I, B1) are marks on the drawing.
+                let texts: Vec<_> = texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() > 3).collect();
+                for name in [title, sides[0], sides[1]] {
+                    // Too little room for every one: the title goes first, the panel names it.
+                    let spared = match (size.x, scale, list, panel) {
+                        (320.0, 1.5, false, false) | (390.0, 1.5, false, true) | (844.0, 1.5, false, false) => name == title,
+                        // 104 across: narrower than this word at 11.
+                        (320.0, 1.0, true, false) => lang == Lang::De && name == sides[1],
+                        _ => false,
+                    };
+                    if !spared && !texts.iter().any(|t| t.1.text() == name) {
+                        failed.push(format!("{what}: {name} left out, free {:?}", layout.free));
+                    }
                 }
-                failed.extend(captions.iter().filter(|c| c.intersects(fit)).map(|c| format!("{what}: {c:?} over Fit {fit:?}")));
+                for (i, (_, galley, rect)) in texts.iter().enumerate().map(|(i, t)| (i, *t)) {
+                    let text = galley.text();
+                    let rows: Vec<String> = galley.rows.iter().map(|r| r.row.glyphs.iter().map(|g| g.chr).collect()).collect();
+                    let words = text.split_inclusive([' ', '-']).map(str::trim);
+                    failed.extend(
+                        words.filter(|w| !rows.iter().any(|row| row.contains(w))).map(|w| format!("{what}: {w} broken in {rows:?}")),
+                    );
+                    if !clip.expand(0.5).contains_rect(*rect) {
+                        failed.push(format!("{what}: {text:?} {rect:?} outside {clip:?}"));
+                    }
+                    for (card, area) in [("panel", layout.params), ("list", layout.tree), ("Fit", fit)] {
+                        if let Some(area) = area.filter(|a| a.shrink(0.5).intersects(*rect)) {
+                            failed.push(format!("{what}: {text:?} {rect:?} under {card} {area:?}"));
+                        }
+                    }
+                    for other in &texts[i + 1..] {
+                        if other.2.shrink(0.5).intersects(*rect) {
+                            failed.push(format!("{what}: {text:?} {rect:?} over {:?} {:?}", other.1.text(), other.2));
+                        }
+                    }
+                }
             }
         }
     }
-    assert!(opened >= 6, "the list's strip was seen only {opened} times: {failed:?}");
+    assert!(opened >= 6, "the list's strip was seen only {opened} times");
     assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
 }
 
