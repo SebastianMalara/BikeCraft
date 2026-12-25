@@ -513,7 +513,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         leave_room(&child, opened, body);
     }
     let pinned_height = child.cursor().top() - diagram_top;
-    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 90.0);
+    let (fields, taken) = spare_reason(&mut child, &t, body, spare, 98.0);
     body.max.y -= taken;
     // Each opening scrolls on its own: a new command starts at its first field.
     let seat_plan = cmd_id == "seatstays" && crate::forms::tubi::plan::active(app);
@@ -802,7 +802,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             let pinned_height = child.cursor().top() - pinned_top;
             let had_focus = app.panel().and_then(|p| p.focus);
             let (fields, taken) = spare_reason(child, &t, body, spare, 90.0);
-            let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields).animated(false);
+            let scroll =
+                egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).max_height(fields).animated(false);
             let scroll = if parts { scroll.id_salt(("parts-scroll", active)) } else { scroll.id_salt(("window-scroll", opened)) };
             let width = holds_drawing(form).then(|| drawing_width(child));
             let out = scroll.show(child, |ui| {
@@ -1114,7 +1115,13 @@ fn split_reason(lang: crate::i18n::Lang, reason: Option<&str>) -> (Option<&str>,
 /// may take and the height the line took from the body.
 fn spare_reason(ui: &mut Ui, t: &Tokens, body: Rect, reason: Option<&str>, least: f32) -> (f32, f32) {
     let top = ui.cursor().top();
-    let Some(reason) = reason.filter(|_| body.bottom() - top >= least) else { return (f32::INFINITY, 0.0) };
+    // Wrapped on a very narrow card it takes two lines, and needs that much more room.
+    let fits = |reason: &&str| {
+        let font = theme::font(size::FONT_SMALL);
+        let wraps = ui.painter().layout((*reason).to_owned(), font, t.text_dim, body.width()).rows.len() > 1;
+        body.bottom() - top >= if wraps { least.max(124.0) } else { least }
+    };
+    let Some(reason) = reason.filter(fits) else { return (f32::INFINITY, 0.0) };
     let mut left = body;
     status_strip(ui, t, &mut left, reason, t.text_dim);
     (left.bottom() - top, body.bottom() - left.bottom())
@@ -2850,14 +2857,18 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 if visible {
                     // Asking again for a field that has the focus would drop its hold on the arrow
                     // keys for one frame: the next ← would leave the field.
-                    // The focused row can add a caption above the body: look once more, but
-                    // only scroll then, or Escape could not take the focus away.
+                    // The focused row can add a caption above the body: look once more. Then
+                    // the focus is taken back from another control (a closing question
+                    // returns it to what opened it), but not from nowhere, where Escape left it.
                     let recheck = recheck_id(opened);
                     let again = ui.data_mut(|d| d.remove_temp::<usize>(recheck)) == Some(i);
-                    if !again && !ui.memory(|m| m.has_focus(input_id)) {
+                    let elsewhere = ui.memory(|m| m.focused().is_some_and(|id| id != input_id));
+                    if (!again && !ui.memory(|m| m.has_focus(input_id))) || (again && elsewhere) {
                         ui.memory_mut(|m| m.request_focus(input_id));
-                        ui.data_mut(|d| d.insert_temp(recheck, i));
-                        focus_next_frame(app, ui, i);
+                        if !again {
+                            ui.data_mut(|d| d.insert_temp(recheck, i));
+                            focus_next_frame(app, ui, i);
+                        }
                     }
                     ui.ctx().request_repaint();
                 } else {

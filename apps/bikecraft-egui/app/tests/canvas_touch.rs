@@ -183,7 +183,7 @@ fn expected(drivers: &[String]) -> Option<(&'static str, Id)> {
 const NO_FIELD: [(&str, &str); 2] = [("saddle", "exposed_length_mm"), ("stem", "spacer_stack_mm")];
 
 /// The tube of a handle that no panel has a field for: a finger's tap opens the tube's panel,
-/// only where nothing with a number is in reach.
+/// where it is the nearest handle.
 fn tube_of(id: &str) -> Option<&str> {
     match id.split(':').collect::<Vec<_>>()[..] {
         ["top_head_joint" | "top_seat_joint"] => Some("top_tube"),
@@ -257,7 +257,7 @@ fn openers(h: &mut Harness<'static, State>, p: Pos2) -> Vec<Want> {
         if d.x.abs() > radius.max(12.0) || d.y.abs() > radius.max(12.0) {
             continue;
         }
-        if let Some(want) = wanted(h, &id) {
+        if let Some(want) = wanted(h, &id).or_else(|| tube_of(&id).map(|_| ("dimension", None))) {
             found.push(((d.length() - radius).max(0.0), d.length(), want));
         }
     }
@@ -425,7 +425,7 @@ fn every_handle_with_a_number_opens_it() {
             let Some(at) = handles(&h).into_iter().find(|(i, _)| *i == id).map(|(_, p)| p) else { continue };
             // A handle without a field gives way to a neighbour in reach that opens
             // something; only alone does it open nothing.
-            let neighbours = if wanted(&mut h, &id).is_none() { openers(&mut h, at) } else { Vec::new() };
+            let neighbours = if wanted(&mut h, &id).is_none() && tube_of(&id).is_none() { openers(&mut h, at) } else { Vec::new() };
             touch_tap(&mut h, at);
             if neighbours.is_empty() {
                 check_opened(&mut h, &id, name);
@@ -477,8 +477,7 @@ fn off_centre_taps_answer_for_the_nearest_handle() {
     }
 }
 
-/// The junction handles have no field; a tap beside them must not go to waste
-/// while a handle or label that opens something is within reach.
+/// A tap near the junction handles opens the nearest of what is in reach, a number or a tube.
 #[test]
 fn a_tap_beside_a_handle_without_a_field_opens_the_neighbour() {
     for (w, height) in [(390.0, 844.0), (360.0, 740.0), (844.0, 390.0), (1440.0, 900.0)] {
@@ -1019,7 +1018,7 @@ fn a_handle_without_a_field_opens_its_tube() {
         mark_touch(&mut h);
         app(&mut h).doc_mut().views[0] = None;
         close(&mut h);
-        // Zoomed in, so that no neighbour is in reach.
+        // Zoomed in, clear of the labels and the panels.
         for id in handles(&h).into_iter().map(|(id, _)| id).filter(|id| tube_of(id).is_some()) {
             let at = handles(&h).into_iter().find(|(i, _)| *i == id).expect("handle").1;
             let view = app(&mut h).doc_mut().views[0].expect("view");
@@ -1028,7 +1027,8 @@ fn a_handle_without_a_field_opens_its_tube() {
             app(&mut h).doc_mut().views[0].as_mut().expect("view").zoom_at(canvas, pos2(600.0, 450.0), 6.0);
             settle(&mut h);
             let at = handles(&h).into_iter().find(|(i, _)| *i == id).expect("handle").1;
-            if !openers(&mut h, at).is_empty() {
+            // In some of the examples a seat tube bend has a number of its own.
+            if wanted(&mut h, &id).is_some() {
                 app(&mut h).doc_mut().views[0] = Some(view);
                 settle(&mut h);
                 continue;
@@ -1045,4 +1045,39 @@ fn a_handle_without_a_field_opens_its_tube() {
         }
     }
     assert_eq!(seen.len(), 3, "{seen:?}");
+}
+
+/// The first touch of a session, as a browser delivers it: the touch and its press in one
+/// frame, before the app has seen any finger. A handle with no field answers it too.
+#[test]
+fn the_first_touch_opens_a_handle_without_a_field() {
+    for size in [vec2(390.0, 844.0), vec2(844.0, 390.0)] {
+        let mut h = with_project(size);
+        let at = handles(&h).into_iter().find(|(id, _)| id == "top_head_joint").expect("handle").1;
+        // eframe's order, with no pointer move before the press.
+        button(&mut h, at, true);
+        touch(&mut h, 0, TouchPhase::Start, at);
+        h.step();
+        button(&mut h, at, false);
+        h.event(Event::PointerGone);
+        touch(&mut h, 0, TouchPhase::End, at);
+        settle(&mut h);
+        assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("dimension"), "{size}");
+        assert_eq!(app(&mut h).doc().selected.as_deref(), Some("top_tube"), "{size}");
+    }
+}
+
+/// A tap opens the panel of the nearest handle, one with a field or not.
+#[test]
+fn a_tap_means_the_nearest_centre() {
+    let mut h = with_project(vec2(390.0, 844.0));
+    mark_touch(&mut h);
+    let all = handles(&h);
+    let at = |id: &str| all.iter().find(|(i, _)| i == id).expect("handle").1;
+    // Both are in reach of the point; the handle with no field is the nearer.
+    let (joint, numbered) = (at("top_head_joint"), at("head"));
+    let p = joint + (numbered - joint) * 0.3;
+    assert!((p - numbered).abs().max_elem() <= 12.0, "{p:?} {numbered:?}");
+    touch_tap(&mut h, p);
+    assert_eq!(app(&mut h).doc().selected.as_deref(), Some("top_tube"));
 }

@@ -399,6 +399,12 @@ fn on_a_phone_the_refused_field_is_in_view_and_described_by_the_one_reason() {
         assert_eq!(reasons.len(), 1, "{at}: one visible reason {error:?}: {said:?}");
         assert!(visible.contains_rect(reasons[0].shrink(1.0)), "{at}: reason {:?} outside {visible:?}", reasons[0]);
         assert!(!reasons[0].shrink(1.0).intersects(field.shrink(1.0)), "{at}: the reason covers the field");
+        // The reason adds a line to a panel that holds a drawing: it must still settle.
+        let settles = (0..30).any(|_| {
+            h.step();
+            h.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay != std::time::Duration::ZERO
+        });
+        assert!(settles, "{at}: never goes idle with the refusal shown");
         checked += 1;
     }
     assert_eq!(checked, IN_VIEW);
@@ -595,5 +601,5 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
     }
 }
 
-const HIDDEN_390: &[&str] = &["material", "topology", "tube_catalog"];
+const HIDDEN_390: &[&str] = &["joints", "material", "sleeves", "topology", "tube_catalog"];
 const HIDDEN_360: &[&str] = HIDDEN_390;
