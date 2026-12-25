@@ -2068,6 +2068,8 @@ export const french = {
   "import.warning.bb": "Le mode de réglage du pédalier du fichier n’est pas converti. L’abaissement prédéfini du pédalier est utilisé.",
   "import.warning.outside": "Les tubes profilés, les composants et les détails graphiques sont exclus de cet import.",
   "import.warning.derived": "Certaines cotes sont recalculées à partir des modes importés avec la configuration prédéfinie.",
+  "import.warning.fork": "La fourche, le jeu de direction ou le tube de direction du fichier n’ont pas été entièrement lus. Les valeurs du préréglage sont utilisées : vérifiez-les.",
+  "import.warning.sag": "Fourche suspendue : longueur reprise du fichier, sans déduire le sag.",
   "bikegeocalc.title": "Importer la géométrie",
   "bikegeocalc.source": "Source des mesures",
   "bikegeocalc.file": "Fichier exporté",

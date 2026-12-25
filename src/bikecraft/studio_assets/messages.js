@@ -2057,6 +2057,8 @@ export const messages = {
   "import.warning.front": {"it": "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.", "en": "The front dimensions are incomplete or unsupported. Preset reach and stack are used."},
   "import.warning.bb": {"it": "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.", "en": "The file’s bottom bracket mode is not converted. Preset BB drop is used."},
   "import.warning.outside": {"it": "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.", "en": "Shaped tubes, components and graphical details are excluded from this import."},
+  "import.warning.fork": {"it": "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.", "en": "The file's fork, headset or head tube was not fully read. The preset's values are used: check them."},
+  "import.warning.sag": {"it": "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.", "en": "Suspension fork: length taken from the file, sag not subtracted."},
   "import.warning.derived": {"it": "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.", "en": "Some dimensions are recalculated from imported modes using the preset."},
   "bikegeocalc.title": {"it": "Importa geometria", "en": "Import geometry"},
   "bikegeocalc.source": {"it": "Sorgente delle misure", "en": "Measurement source"},

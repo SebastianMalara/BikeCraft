@@ -2068,6 +2068,8 @@ export const spanish = {
   "import.warning.bb": "No se convierte el modo del pedalier del archivo. Se usa la caída del pedalier predefinida.",
   "import.warning.outside": "Esta importación excluye los tubos perfilados, los componentes y los detalles gráficos.",
   "import.warning.derived": "Algunas cotas se vuelven a calcular a partir de los modos importados con la configuración predefinida.",
+  "import.warning.fork": "No se han leído del todo la horquilla, la dirección o el tubo de dirección del archivo. Se usan los valores del preajuste: compruébalos.",
+  "import.warning.sag": "Horquilla de suspensión: longitud tomada del archivo, sin restar el sag.",
   "bikegeocalc.title": "Importar geometría",
   "bikegeocalc.source": "Origen de las medidas",
   "bikegeocalc.file": "Archivo exportado",

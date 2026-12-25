@@ -2068,6 +2068,8 @@ export const german = {
   "import.warning.bb": "Der Tretlagermodus der Datei wird nicht umgerechnet. Die Tretlagerabsenkung der Vorlage wird verwendet.",
   "import.warning.outside": "Geformte Rohre, Bauteile und grafische Details werden nicht importiert.",
   "import.warning.derived": "Einige Maße werden aus den importierten Modi mithilfe der Vorlage neu berechnet.",
+  "import.warning.fork": "Gabel, Steuersatz oder Steuerrohr der Datei wurden nicht vollständig gelesen. Es gelten die Werte der Vorlage: prüfe sie.",
+  "import.warning.sag": "Federgabel: Länge aus der Datei übernommen, ohne Abzug des Sags.",
   "bikegeocalc.title": "Geometrie importieren",
   "bikegeocalc.source": "Quelle der Maße",
   "bikegeocalc.file": "Exportierte Datei",

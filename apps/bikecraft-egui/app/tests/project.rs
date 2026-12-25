@@ -224,6 +224,21 @@ fn bcad_import_reviews_then_opens_unsaved() {
     assert_eq!(a.doc().document["origin_format"], "bikecad_bcad");
 }
 
+/// A level BikeCAD bike is drawn level: its own fork, lower stack and head tube
+/// are read, so the values against the ground are the file's.
+#[test]
+fn a_level_bcad_bike_shows_the_files_values() {
+    let mut h = harness();
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
+    app(&mut h).accept_import();
+    let a = app(&mut h);
+    let drawing = &a.doc().drawing;
+    for (key, file) in [("reach", 380.0), ("stack", 571.0), ("head_angle", 72.0), ("bb_drop", 72.0)] {
+        let ground = Engine::field_value(drawing, key, false).unwrap();
+        assert!((ground - file).abs() < 0.1, "{key}: shown {ground}, file {file}");
+    }
+}
+
 #[test]
 fn bcad_errors_and_bikegeocalc_links_are_reviewed() {
     let mut h = harness();
