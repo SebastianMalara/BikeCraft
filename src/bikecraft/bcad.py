@@ -200,7 +200,8 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
             values['front_center'] = math.sqrt(straight*straight - drop*drop)
             next(row for row in mapped if row['field'] == 'front_center')['value'] = values['front_center']
         else:
-            warnings.append(FRONT_PAIR_WARNING)
+            warnings.append('L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: '
+                            'controlla Reach e avancentro.')
         if drop is not None and parts_read:
             angle = math.radians(changes.get('head_angle', geometry['head_angle']))
             stack = drop + (head + lower + fork[0])*math.sin(angle) - fork[1]*math.cos(angle)

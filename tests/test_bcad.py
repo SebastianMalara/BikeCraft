@@ -118,7 +118,9 @@ FRONT_CENTRE = {'Top tube front center measure style': 1, 'FCD textfield': 595.9
 FORK_WARNING = ('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
                 'Si usano i valori del preset: controllali.')
 FRONT_WARNING = 'La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.'
-SAG_WARNING ='Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
+FRONT_CENTRE_WARNING = ('L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: '
+                        'controlla Reach e avancentro.')
+SAG_WARNING = 'Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
 PRESET_FORK = (370, 45)
 
 
@@ -178,7 +180,7 @@ def test_front_centre_is_not_converted_without_a_drop_and_equal_wheels(changed):
     result, _, _ = imported(level(**FRONT_CENTRE, **changed))
     row, = [row for row in result['mapped_fields'] if row['field'] == 'front_center']
     assert row['value'] == 595.93
-    assert FRONT_WARNING in result['warnings']
+    assert FRONT_CENTRE_WARNING in result['warnings'] and FRONT_WARNING not in result['warnings']
 
 
 @pytest.mark.parametrize('changed', [

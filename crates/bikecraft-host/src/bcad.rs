@@ -16,6 +16,7 @@ pub const MAX_BYTES: usize = 500_000;
 const FRONT_STYLE: &str = "Top tube front center measure style";
 const JAVA_DTD_URL: &str = "http://java.sun.com/dtd/properties.dtd";
 const HEAD_TUBE: &str = "Head tube length textfield";
+const FRONT_CENTRE_WARNING: &str = "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.";
 const FRONT_PAIR_WARNING: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
 const SAG_WARNING: &str = "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.";
 const FORK_WARNING: &str = "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.";
@@ -49,6 +50,7 @@ pub const MESSAGE_KEYS: &[(&str, &str)] = &[
     ("Alcune quote vengono ricalcolate dalle modalità importate usando il preset.", "import.warning.derived"),
     (SAG_WARNING, "import.warning.sag"),
     (FORK_WARNING, "import.warning.fork"),
+    (FRONT_CENTRE_WARNING, "import.warning.frontCenter"),
 ];
 
 /// Studio's message key for a host text, if it has one.
@@ -626,7 +628,7 @@ pub fn import(
                 }
                 values.insert("front_center".into(), level);
             }
-            None => warnings.push(FRONT_PAIR_WARNING),
+            None => warnings.push(FRONT_CENTRE_WARNING),
         }
         if let (Some(drop), Some(head), Some(lower), Some((along, rake))) = (drop, head, lower, fork) {
             let angle = number(&changes, "head_angle")

@@ -144,7 +144,8 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     let g = |i: &bcad::Import, k: &str| i.document["geometry"][k].as_f64().unwrap();
     let warns = |i: &bcad::Import, w: &str| i.report["warnings"].as_array().unwrap().iter().any(|x| x == w);
     const FRONT: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
-    let front_row = |i: &bcad::Import| {
+    const FRONT_CENTRE: &str = "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.";
+    let front_row =|i: &bcad::Import| {
         let rows = i.report["mapped_fields"].as_array().unwrap();
         rows.iter().find(|r| r["field"] == "front_center").unwrap()["value"].as_f64().unwrap()
     };
@@ -170,7 +171,7 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     for no in [("Wheel diameter front", Some("700")), ("BB textfield", None)] {
         let i = level(&with(&front_centre, &[no]), &resources);
         assert_eq!(front_row(&i), 595.93, "{no:?}");
-        assert!(warns(&i, FRONT), "{no:?}");
+        assert!(warns(&i, FRONT_CENTRE) && !warns(&i, FRONT), "{no:?}");
     }
     // 4, 5: unequal wheels, fork not accepted, drop not known.
     for no in [("Wheel diameter front", Some("700")), ("Fork type", None), ("BB textfield", None)] {

@@ -735,7 +735,7 @@ export async function importBcad(payload, run) {
       values.front_center = Math.sqrt(straight * straight - drop * drop);
       mapped.find((row) => row.field === "front_center").value = values.front_center;
     } else {
-      warnings.push(FRONT_PAIR_WARNING);
+      warnings.push("L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.");
     }
     if (drop !== null && partsRead) {
       const angle = (changes.head_angle ?? geometry.head_angle) * (Math.PI / 180);

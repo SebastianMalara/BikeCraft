@@ -2068,6 +2068,7 @@ export const portuguese = {
   "import.warning.bb": "O modo do movimento pedaleiro do ficheiro não é convertido. É usado o desnível predefinido do movimento pedaleiro.",
   "import.warning.outside": "A importação exclui tubos perfilados, componentes e detalhes gráficos.",
   "import.warning.derived": "Algumas cotas são recalculadas a partir dos modos importados com a predefinição.",
+  "import.warning.frontCenter": "A distância ao eixo dianteiro do ficheiro é medida em linha reta e aqui não pode ser convertida em horizontal: verifica o Reach e a distância do pedaleiro ao eixo dianteiro.",
   "import.warning.fork": "A forqueta, a caixa de direção ou o tubo de direção do ficheiro não foram lidos na totalidade. São usados os valores da predefinição: verifique-os.",
   "import.warning.sag": "Forqueta de suspensão: comprimento do ficheiro, sem descontar o sag.",
   "bikegeocalc.title": "Importar geometria",
