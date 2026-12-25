@@ -3566,6 +3566,7 @@ impl BikeCraftApp {
         let shifted = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| s.shift));
         let plain = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| !s.shift));
         // A modal swallows every shortcut that is not its own: nothing behind it may change.
+        // Zoom stays: it changes nothing in the project, and helps to read the dialog.
         let modal = ctx.memory(|m| m.top_modal_layer().is_some());
         if !colour_popup_open {
             for c in shifted.chain(plain) {
@@ -3576,12 +3577,14 @@ impl BikeCraftApp {
                 if matches!(c.id, "undo" | "redo") {
                     continue;
                 }
-                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) && (!modal || (c.id == "settings" && self.settings_open)) {
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui()))
+                    && (!modal || matches!(c.id, "fit_view" | "zoom_in" | "zoom_out") || (c.id == "settings" && self.settings_open))
+                {
                     self.run_command(c.id, ctx);
                 }
             }
             // ⌘+ also arrives as Plus on some layouts.
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) && !modal {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
                 self.run(Action::ZoomIn, ctx);
             }
         }
@@ -3843,7 +3846,10 @@ impl DialogFocus {
             if let Some(layer) = modal.filter(|layer| !self.stack.iter().any(|s| s.0 == *layer)) {
                 self.stack.push((layer, self.opener.take()));
                 // The row of an open list stays: the dialog is the panel it was opened from.
-                if focus.and_then(|id| ctx.read_response(id)).is_none_or(|r| r.layer_id != layer && !egui::Popup::is_id_open(ctx, r.layer_id.id)) {
+                if focus
+                    .and_then(|id| ctx.read_response(id))
+                    .is_none_or(|r| r.layer_id != layer && !egui::Popup::is_id_open(ctx, r.layer_id.id))
+                {
                     ctx.memory_mut(|m| {
                         if let Some(id) = focus {
                             m.surrender_focus(id);

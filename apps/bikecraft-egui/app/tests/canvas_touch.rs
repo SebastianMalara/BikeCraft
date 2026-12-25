@@ -9,6 +9,7 @@ use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::settings::Settings;
 use bikecraft_presentation::standard_dimensions as sd;
+use bikecraft_ui_kit::panels::TreeMode;
 use egui::{Event, Id, Modifiers, PointerButton, Pos2, Rect, TouchDeviceId, TouchId, TouchPhase, Vec2, pos2, vec2};
 use egui_kittest::{Harness, kittest::Queryable as _};
 
@@ -326,6 +327,10 @@ fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
                 // An open panel may cover the handle: the user pans it into the free strip.
                 let at = reveal(&mut h, &id);
                 let near = openers(&mut h, at);
+                if turn == "first" {
+                    // The first tap is on a drawing fitted beside the rail.
+                    assert_eq!(app(&mut h).probe.layout.expect("layout").tree_mode, TreeMode::Rail, "{size:?} {id}");
+                }
                 touch_tap(&mut h, at);
                 let what = format!("{size:?} {turn} {id}");
                 // A neighbour in reach may answer for a crowded handle; nothing else may.
@@ -339,14 +344,17 @@ fn a_tap_beside_the_fields_shows_the_field_and_its_letter() {
                     continue;
                 }
                 beside += 1;
+                // A side-by-side panel takes the rail's height too: the rail is away while it scrolls.
+                assert_eq!(layout.tree_mode, TreeMode::Hidden, "{what}");
                 let panel = layout.params.expect("panel");
                 let field = want.1.expect("field");
                 // The letters in the drawing's column, left of the fields.
                 let letters = |h: &Harness<'static, State>| {
                     let edge = h.ctx.read_response(field).expect("field").rect.left();
-                    h.query_all(egui_kittest::kittest::By::new().predicate(|n| {
-                        n.label().is_some_and(|l| ('A'..='Z').any(|c| l.starts_with(&format!("{c} \u{2014} "))))
-                    }))
+                    h.query_all(
+                        egui_kittest::kittest::By::new()
+                            .predicate(|n| n.label().is_some_and(|l| ('A'..='Z').any(|c| l.starts_with(&format!("{c} \u{2014} "))))),
+                    )
                     .map(|n| n.rect())
                     .filter(|r| r.right() < edge)
                     .collect::<Vec<Rect>>()
@@ -514,11 +522,17 @@ fn a_tap_with_the_panel_already_open_moves_the_focus() {
 fn reveal(h: &mut Harness<'static, State>, id: &str) -> Pos2 {
     let at =
         |h: &Harness<'static, State>| handles(h).into_iter().find(|(i, _)| i == id).map(|(_, p)| p).unwrap_or_else(|| panic!("no {id}"));
-    let free = app(h).probe.layout.expect("layout").free;
+    let layout = app(h).probe.layout.expect("layout");
+    let free = layout.free;
+    // In a low window the rail's further columns lie over the free canvas, and win the tap.
+    let rail = layout.tree.filter(|_| layout.tree_mode == TreeMode::Rail).map_or(Rect::NOTHING, |r| r.expand(12.0));
     let p = at(h);
     // A low strip has the view bar over its lower part: keep to its top.
-    let spot = pos2(free.center().x, free.top() + free.height().min(120.0) / 4.0);
-    if free.shrink(12.0).contains(p) && (free.height() >= 120.0 || p.y <= spot.y + 8.0) {
+    let mut spot = pos2(free.center().x, free.top() + free.height().min(120.0) / 4.0);
+    if rail.contains(spot) {
+        spot.x = rail.right() + 12.0;
+    }
+    if free.shrink(12.0).contains(p) && !rail.contains(p) && (free.height() >= 120.0 || p.y <= spot.y + 8.0) {
         return p;
     }
     let delta = spot - p;
@@ -788,7 +802,9 @@ fn a_moved_line_survives_taps_near_it_and_tiny_drags() {
 
 /// Two fingers 80 px apart around `centre`, moved together by `delta`.
 fn pinch(h: &mut Harness<'static, State>, centre: Pos2, delta: Vec2) {
-    for (phase, c) in [(TouchPhase::Start, centre), (TouchPhase::Move, centre), (TouchPhase::Move, centre + delta), (TouchPhase::End, centre + delta)] {
+    for (phase, c) in
+        [(TouchPhase::Start, centre), (TouchPhase::Move, centre), (TouchPhase::Move, centre + delta), (TouchPhase::End, centre + delta)]
+    {
         touch(h, 0, phase, c - vec2(40.0, 0.0));
         touch(h, 1, phase, c + vec2(40.0, 0.0));
         h.event(Event::PointerMoved(c - vec2(40.0, 0.0)));

@@ -701,7 +701,8 @@ fn no_shortcut_reaches_behind_a_modal() {
             for command in COMMANDS {
                 let Some(s) = command.shortcut else { continue };
                 // ⌘, closes Settings: its own.
-                if command.id == "settings" && name == "settings" {
+                // The zoom shortcuts are checked below.
+                if command.id == "settings" && name == "settings" || ["fit_view", "zoom_in", "zoom_out"].contains(&command.id) {
                     continue;
                 }
                 let before = behind(app(&mut h));
@@ -711,6 +712,21 @@ fn no_shortcut_reaches_behind_a_modal() {
                     failed.push(format!("{size:?} {name}: {} reached behind", command.id));
                     h = modal(size, name);
                 }
+            }
+            // The zoom shortcuts still work, and touch the view alone.
+            for (what, zoom) in [("⌘=", Key::Equals), ("⌘−", Key::Minus), ("⌘+", Key::Plus), ("⌘0", Key::Num0)] {
+                if what == "⌘0" {
+                    // Fit view needs a view that was moved.
+                    command_key(&mut h, Key::Equals);
+                }
+                let (before, views) = (behind(app(&mut h)), app(&mut h).doc().views);
+                command_key(&mut h, zoom);
+                let zoomed = app(&mut h).doc().views;
+                app(&mut h).doc_mut().views = views;
+                if zoomed == views || behind(app(&mut h)) != before || h.ctx.memory(|m| m.top_modal_layer()).is_none() {
+                    failed.push(format!("{size:?} {name}: {what} did not zoom alone"));
+                }
+                app(&mut h).doc_mut().views = zoomed;
             }
             if name == "settings" {
                 command_key(&mut h, Key::Comma);
@@ -850,6 +866,203 @@ fn every_rail_icon_is_named_in_every_language() {
         let t = |k| lang.t(k).to_string();
         for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")] {
             assert!(icon(&mut h, &name).is_some(), "{}: no {name}", lang.code());
+        }
+    }
+}
+
+// ----- the rail beside the touch targets and the layout ------------------------------
+
+/// A finger's tap on a point of the screen.
+fn tap(h: &mut Harness<'static, State>, pos: Pos2) {
+    touch(h, pos, TouchPhase::Start);
+    h.event(Event::PointerMoved(pos));
+    button(h, pos, true);
+    h.step();
+    // The harness gives each event a frame: the finger lifts after the pointer, or it reads as a mouse.
+    button(h, pos, false);
+    touch(h, pos, TouchPhase::End);
+    h.event(Event::PointerGone);
+    settle(h);
+}
+
+fn handle_at(h: &Harness<'static, State>, id: &str) -> Pos2 {
+    let all = h.ctx.data(|d| d.get_temp::<Vec<(String, Pos2)>>(egui::Id::NULL.with("canvas-handle-ids"))).expect("handles");
+    all.into_iter().find(|(i, _)| i == id).map(|(_, at)| at).unwrap_or_else(|| panic!("no handle {id}"))
+}
+
+/// Pan the drawing until the handle `id` stands at `to`.
+fn put(h: &mut Harness<'static, State>, id: &str, to: Pos2) {
+    let delta = to - handle_at(h, id);
+    app(h).doc_mut().views[0].as_mut().expect("view").pan(delta);
+    settle(h);
+    assert!(handle_at(h, id).distance(to) < 0.5, "{id} did not move to {to:?}");
+}
+
+type Opened = (&'static str, egui::Id);
+
+fn opened(h: &mut Harness<'static, State>) -> Option<Opened> {
+    let cmd = app(h).panel().map(|p| p.cmd)?;
+    Some((cmd, h.ctx.memory(|m| m.focused())?))
+}
+
+/// A handle that a finger's tap on a desktop window opens in the panel `cmd`, or in another one.
+fn handle_opening(cmd: &str, same: bool) -> (String, Opened) {
+    let ids = {
+        let h = project(vec2(1440.0, 900.0), 1.0, 0);
+        h.ctx.data(|d| d.get_temp::<Vec<(String, Pos2)>>(egui::Id::NULL.with("canvas-handle-ids"))).expect("handles")
+    };
+    for (id, _) in ids.into_iter().filter(|(id, _)| !id.starts_with("component/")) {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        let at = handle_at(&h, &id);
+        tap(&mut h, at);
+        if let Some(want) = opened(&mut h).filter(|w| (w.0 == cmd) == same) {
+            return (id, want);
+        }
+    }
+    panic!("no handle opens {cmd} (same {same})");
+}
+
+#[test]
+fn a_finger_beside_the_rail_gets_the_handle_and_on_the_rail_does_not() {
+    let (id, want) = handle_opening("primary", true);
+    for (size, scale) in [(vec2(844.0, 390.0), 1.0), (vec2(844.0, 390.0), 1.5), (vec2(667.0, 340.0), 1.0), (vec2(667.0, 340.0), 1.5)] {
+        // Beside the rail, on its card next to a handle beside it, and on a handle under it.
+        for (what, handle, finger) in [("beside", 4.0, 4.0), ("on the card", 4.0, -3.0), ("under", -4.0, -3.0)] {
+            let mut h = project(size, scale, 0);
+            let card = rail(&mut h);
+            put(&mut h, &id, egui::pos2(card.right() + handle, card.center().y));
+            tap(&mut h, egui::pos2(card.right() + finger, card.center().y));
+            assert!(!tree_open(&h), "{size:?} {scale} {what}: the rail acted");
+            let got = opened(&mut h);
+            assert_eq!(got, (what == "beside").then_some(want), "{size:?} {scale} {what}");
+        }
+    }
+}
+
+#[test]
+fn a_tap_on_a_handle_beside_the_rail_list_brings_the_panel_back_on_its_field() {
+    let same = handle_opening("primary", true);
+    let other = handle_opening("primary", false);
+    for size in [vec2(390.0, 844.0), vec2(360.0, 740.0)] {
+        for (id, want) in [&same, &other] {
+            let mut h = project(size, 1.0, 0);
+            app(&mut h).open_command("primary");
+            settle(&mut h);
+            app(&mut h).panel_mut().expect("panel").draft[0] = "577".into();
+            let at = icon(&mut h, &names()[2]).expect("tubes");
+            press(&mut h, at, Press::Touch);
+            assert!(tree_open(&h) && !panel_drawn(&mut h));
+            let list = app(&mut h).probe.layout.and_then(|l| l.tree).expect("list");
+            let canvas = app(&mut h).probe.canvas.expect("canvas");
+            put(&mut h, id, egui::pos2(list.right() + 30.0, canvas.center().y));
+            let spot = handle_at(&h, id);
+            tap(&mut h, spot);
+            // Another panel first asks about the typed value, as with the list shut.
+            if want.0 != "primary" {
+                assert!(app(&mut h).pending_cmd.is_some(), "{size:?}: {} opened over a typed value", want.0);
+                app(&mut h).answer_pending(Some(false));
+                settle(&mut h);
+            }
+            assert!(!tree_open(&h) && panel_drawn(&mut h), "{size:?} {}: the list stayed", want.0);
+            assert_eq!(opened(&mut h), Some(*want), "{size:?}");
+            let panel = app(&mut h).probe.layout.and_then(|l| l.params).expect("panel");
+            let field = h.ctx.read_response(want.1).expect("the field is drawn").rect;
+            assert!(panel.expand(1.0).contains_rect(field), "{size:?} {}: {field:?} outside {panel:?}", want.0);
+            if want.0 == "primary" {
+                assert_eq!(app(&mut h).panel().expect("panel").draft[0], "577", "{size:?}");
+            }
+        }
+    }
+}
+
+/// The chainstay plan on a phone, moved or not, resized to `to` and back, with the list open or
+/// not: (the view before, the view after).
+fn plan_resized(to: Vec2, moved: bool, list: bool) -> [bikecraft_egui::app::ViewXf; 2] {
+    let mut h = project(vec2(390.0, 844.0), 1.0, 0);
+    let doc = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");
+    assert!(app(&mut h).load(doc, None, "test", false));
+    settle(&mut h);
+    app(&mut h).open_command("chainstays");
+    settle(&mut h);
+    app(&mut h).form_action("add_bend");
+    assert!(app(&mut h).apply_panel());
+    app(&mut h).close_panel();
+    app(&mut h).open_command("chainstays");
+    app(&mut h).form_select("diagram_view", "plan".into());
+    settle(&mut h);
+    if moved {
+        app(&mut h).doc_mut().plan_view.as_mut().expect("plan view").pan(vec2(20.0, 12.0));
+        settle(&mut h);
+    }
+    let before = app(&mut h).doc().plan_view.expect("plan view");
+    if list {
+        let at = icon(&mut h, &names()[2]).expect("tubes");
+        press(&mut h, at, Press::Touch);
+        assert!(tree_open(&h));
+    }
+    for size in [to, vec2(390.0, 844.0)] {
+        h.set_size(size);
+        settle(&mut h);
+        assert_eq!(tree_open(&h), list, "{size:?}: the list");
+    }
+    if list {
+        key(&mut h, Key::Escape);
+        assert!(!tree_open(&h) && panel_drawn(&mut h));
+    }
+    [before, app(&mut h).doc().plan_view.expect("plan view")]
+}
+
+#[test]
+fn the_plan_view_is_kept_through_a_turn_with_the_list_open() {
+    let (turned, smaller) = (vec2(844.0, 390.0), vec2(360.0, 740.0));
+    for moved in [false, true] {
+        for to in [turned, smaller] {
+            let [before, open] = plan_resized(to, moved, true);
+            assert!(open == plan_resized(to, moved, false)[1], "{to:?} moved {moved}: the list changes the plan view");
+            // A turn can push a moved plan off the canvas, and then it is fitted again.
+            if !moved || to == smaller {
+                assert!(open == before, "{to:?} moved {moved}: not kept");
+            }
+        }
+    }
+}
+
+/// The focused row of an open drop-down.
+fn row(h: &Harness<'static, State>) -> Option<String> {
+    let focused = h.query_all_by(|n| n.is_focused()).next()?;
+    egui::Popup::is_any_open(&h.ctx).then(|| focused.accesskit_node().label().unwrap_or_default())
+}
+
+#[test]
+fn a_drop_down_keeps_its_row_when_a_resize_shows_or_hides_the_rail() {
+    for narrow in [vec2(900.0, 768.0), vec2(390.0, 844.0)] {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        let mut p = app(&mut h).prefs();
+        p.tree_collapsed = false;
+        app(&mut h).set_prefs(p);
+        app(&mut h).open_command("wheels");
+        settle(&mut h);
+        // The panel's own, not the app bar's.
+        let combo = h.query_all_by(|n| n.role() == Role::ComboBox).map(|n| n.accesskit_node().locate().0).next_back().expect("a drop-down");
+        focus(&mut h, combo);
+        key(&mut h, Key::Enter);
+        key(&mut h, Key::ArrowDown);
+        let before = row(&h).expect("a row has the focus");
+        let mode = |h: &mut Harness<'static, State>| app(h).probe.layout.expect("layout").tree_mode;
+        let wide = mode(&mut h);
+        for (size, rail) in [(narrow, true), (vec2(1440.0, 900.0), false)] {
+            h.set_size(size);
+            settle(&mut h);
+            settle(&mut h);
+            assert_eq!(mode(&mut h) != wide, rail, "{size:?}: the rail did not change");
+            // The list keeps its row, or closes and leaves the focus on its control.
+            if egui::Popup::is_any_open(&h.ctx) {
+                assert_eq!(row(&h).as_ref(), Some(&before), "{narrow:?} to {size:?}");
+            } else {
+                let focused = h.query_all_by(|n| n.is_focused()).next().map(|n| n.accesskit_node().role());
+                assert_eq!(focused, Some(Role::ComboBox), "{narrow:?} to {size:?}: the list closed");
+                break;
+            }
         }
     }
 }
