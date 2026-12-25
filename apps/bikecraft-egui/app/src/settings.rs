@@ -343,11 +343,6 @@ fn settings_action(ui: &mut Ui, label: &str, enabled: bool) -> bool {
     }
 }
 
-/// Where the title of the Settings window ends, for its lists.
-fn title_bottom_id() -> egui::Id {
-    egui::Id::NULL.with("settings-title-bottom")
-}
-
 /// The shared drop-down list, inside the Settings window: each row stands for its choice when the
 /// window changes its layout.
 #[inline(never)]
@@ -362,18 +357,13 @@ fn settings_combo(
 ) -> (egui::Response, Option<usize>) {
     let anchor = ui.make_persistent_id(egui::IdSalt::new(id));
     let popup = anchor.with("popup");
-    if egui::Popup::is_id_open(ui.ctx(), popup) {
-        // Tab must not leave the list open behind it.
-        ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-    }
     let mut choice = None;
     let combo = egui::ComboBox::from_id_salt(id)
         .selected_text(text)
         .width(width)
         .truncate()
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-    let title = ui.data(|d| d.get_temp::<f32>(title_bottom_id())).unwrap_or_default();
-    let menu = widgets::drop_down_under(ui, combo, None, title, &mut |ui, _| {
+    let menu = widgets::drop_down(ui, combo, None, &mut |ui, _| {
         for (index, &(label, equivalent)) in labels.iter().enumerate() {
             let on = selected == Some(index);
             let row = ui.selectable_label(on, label);
@@ -487,7 +477,8 @@ pub fn window(
             t.text,
         );
         p.hline(rect.x_range(), head.bottom(), Stroke::new(1.0, t.border));
-        ui.data_mut(|d| d.insert_temp(title_bottom_id(), head.bottom()));
+        let id = widgets::title_bottom_id(ui);
+        ui.data_mut(|d| d.insert_temp(id, head.bottom()));
         let grab = Rect::from_min_max(head.min, pos2(head.right() - 44.0, head.bottom()));
         let title = ui.interact(grab, ui.unique_id().with("title"), Sense::hover());
         crate::a11y::heading(ui, &title, lang.t("settings"));

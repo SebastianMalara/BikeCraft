@@ -272,6 +272,11 @@ pub fn reveal_focus(ui: &Ui) {
     }
 }
 
+/// Where a window whose lists stop under its title says where that ends.
+pub fn title_bottom_id(ui: &Ui) -> Id {
+    ui.layer_id().id.with("title-bottom")
+}
+
 fn drawing_column_id() -> Id {
     Id::NULL.with("drawing-column")
 }
@@ -375,32 +380,21 @@ struct List {
 /// walk the rows; Enter and Space pick one, the chosen one too. Picking a row and Escape close
 /// only the list and give the focus back to the control. With `filter`, the hint of its box, the
 /// typed text narrows the rows down: `rows` gets it in lower case.
+#[inline(never)]
 pub fn drop_down(
     ui: &mut Ui,
     combo: egui::ComboBox<'_>,
     filter: Option<&str>,
     rows: &mut dyn FnMut(&mut Ui, &str),
 ) -> egui::InnerResponse<Option<()>> {
-    drop_down_under(ui, combo, filter, 0.0, rows)
-}
-
-/// [`drop_down`] in a window whose title ends at `title`: a list that opens upward stops under it.
-#[inline(never)]
-pub fn drop_down_under(
-    ui: &mut Ui,
-    combo: egui::ComboBox<'_>,
-    filter: Option<&str>,
-    title: f32,
-    rows: &mut dyn FnMut(&mut Ui, &str),
-) -> egui::InnerResponse<Option<()>> {
     use egui::Key;
     let frame = ui.ctx().cumulative_frame_nr();
     let window = ui.ctx().content_rect();
     let mut height = (window.height() - 32.0).min(300.0);
-    if title > 0.0 {
-        // The larger of the room below the control and the room between it and the title.
+    // Under a window's title, a list takes the larger of the room below its control and above it.
+    if let Some(title) = ui.data(|d| d.get_temp::<f32>(title_bottom_id(ui))) {
         let top = ui.cursor().top();
-        height = height.min((window.bottom() - top - ui.spacing().interact_size.y - 16.0).max(top - title - 14.0).max(96.0));
+        height = height.min((window.bottom() - top - 44.0).max(top - title - 14.0));
     }
     let out = combo
         .height(f32::INFINITY)
@@ -440,19 +434,11 @@ pub fn drop_down_under(
             let area = egui::ScrollArea::vertical().max_height(height - if filter.is_some() { 32.0 } else { 0.0 });
             // No key leaves the list for what is behind it: Tab closes it, and a row has no neighbour aside.
             let typing = ui.memory(|m| m.has_focus(edit));
-            let (tab, held) = ui.input_mut(|i| {
-                use egui::Modifiers as M;
-                if typing {
-                    (false, i.consume_key(M::SHIFT, Key::Tab))
-                } else {
-                    (i.consume_key(M::NONE, Key::Tab), i.consume_key(M::NONE, Key::ArrowLeft) | i.consume_key(M::NONE, Key::ArrowRight))
-                }
-            });
-            if tab {
-                ui.close();
-            }
-            if tab || held {
+            if !typing || ui.input(|i| i.modifiers.shift) {
                 ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            }
+            if !typing && ui.input(|i| i.key_pressed(Key::Tab)) {
+                ui.close();
             }
             scroll_body(ui, area, &mut |ui| {
                 // Home and End move the cursor while the filter is being typed.
