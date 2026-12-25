@@ -135,7 +135,7 @@ fn words(language: &str) -> Words {
             contents: "Inhalt",
             page: "Seite {page} von {total}",
             tile: "Kachel Zeile {row} von {rows}, Spalte {column} von {columns}",
-            print: "Bei 100 % drucken / Tatsächliche Größe. „An Seite anpassen“ ausschalten.",
+            print: "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen.",
             print_check: "Druckkontrolle: 100 mm",
             align: "Passkreuze ausrichten. Überlappung: {overlap} mm.",
             joint: "Verbindung",
@@ -163,7 +163,7 @@ fn words(language: &str) -> Words {
             contents: "Contenido",
             page: "Página {page} de {total}",
             tile: "Mosaico fila {row} de {rows}, columna {column} de {columns}",
-            print: "Imprimir al 100 % / Tamaño real. Desactiva «Ajustar a la página».",
+            print: "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes.",
             print_check: "Control de impresión: 100 mm",
             align: "Alinea las cruces. Solape del contenido: {overlap} mm.",
             joint: "Unión",
@@ -191,7 +191,7 @@ fn words(language: &str) -> Words {
             contents: "Sommaire",
             page: "Page {page} sur {total}",
             tile: "Tuile ligne {row} sur {rows}, colonne {column} sur {columns}",
-            print: "Imprimer à 100 % / Taille réelle. Désactivez « Ajuster à la page ».",
+            print: "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes.",
             print_check: "Contrôle d’impression : 100 mm",
             align: "Alignez les croix. Chevauchement : {overlap} mm.",
             joint: "Jonction",
@@ -219,7 +219,7 @@ fn words(language: &str) -> Words {
             contents: "Conteúdo",
             page: "Página {page} de {total}",
             tile: "Mosaico linha {row} de {rows}, coluna {column} de {columns}",
-            print: "Imprimir a 100 % / Tamanho real. Desative «Ajustar à página».",
+            print: "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos.",
             print_check: "Controlo de impressão: 100 mm",
             align: "Alinhe as cruzes. Sobreposição: {overlap} mm.",
             joint: "Junção",
@@ -1618,6 +1618,21 @@ mod tests {
             });
             let contents = &pages(&pack).unwrap()[0].svg;
             assert!(contents.contains(head), "{language}: {head}");
+        }
+    }
+
+    /// The pack tells how to print with the words the single wrap uses.
+    #[test]
+    fn the_pack_print_note_is_the_wraps() {
+        for (language, note) in [
+            ("it", "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi."),
+            ("en", "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting."),
+            ("de", "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen."),
+            ("es", "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes."),
+            ("fr", "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes."),
+            ("pt", "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."),
+        ] {
+            assert_eq!(words(language).print, note);
         }
     }
 

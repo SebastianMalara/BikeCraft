@@ -22,6 +22,12 @@ struct End {
 }
 
 impl End {
+    fn is_square(&self) -> bool {
+        self.joint.is_empty() || self.report["cut_profile"]["kind"] == "square"
+    }
+}
+
+impl End {
     fn trace(&self, svg: &mut String, x: f64, y: f64, direction: f64, scale: f64) {
         let half = &self.profile[..=self.profile.len() / 2];
         let deepest = self.profile.iter().map(|p| p[0]).fold(0., f64::max);
@@ -724,6 +730,16 @@ impl TubeSheet<'_> {
                 "3   EXTRÉMITÉ 1 · COUPER EN PREMIER",
                 "3   EXTREMIDADE 1 · CORTAR PRIMEIRO",
             ])
+        } else if self.row["phase_deg"].is_null() && self.ends.iter().any(End::is_square) {
+            // Nothing to phase: the heading must not ask for it.
+            t([
+                "5   ESTREMITÀ 2 · TAGLIA DOPO",
+                "5   END 2 · CUT SECOND",
+                "5   ENDE 2 · DANACH",
+                "5   EXTREMO 2 · DESPUÉS",
+                "5   EXTRÉMITÉ 2 · APRÈS",
+                "5   EXTREMIDADE 2 · DEPOIS",
+            ])
         } else {
             t([
                 "5   ESTREMITÀ 2 · TAGLIA DOPO, IN FASE CON LA 1",
@@ -757,7 +773,7 @@ impl TubeSheet<'_> {
         };
         let mut y = lines(svg, x, 54., width, 3.6, &format!("{joint}{timing}")) + 1.;
         let cut = &end.report["cut_profile"];
-        let square = end.joint.is_empty() || cut["kind"] == "square";
+        let square = end.is_square();
         let mut view = end.view;
         if index == 1 {
             view.first_deg = self.ends[0].view.centre_deg;
@@ -1049,7 +1065,7 @@ impl TubeSheet<'_> {
                     x,
                     y,
                     3.2,
-                    if square || self.ends[0].report["cut_profile"]["kind"] == "square" {
+                    if self.ends.iter().any(End::is_square) {
                         t([
                             "Fase non necessaria · meno di due sgolature",
                             "Phase not needed · fewer than two copes",
@@ -1354,7 +1370,11 @@ impl TubeSheet<'_> {
         );
         let left = mid - 60.;
         let right = mid + 60.;
-        write!(svg,r##"<path d="M{left} 148 H{right} q-6 2 0 5 H{left} q6 -2 0 -5 Z M{left} 143 v16 M{right} 143 v16" stroke="#18282b" stroke-width=".35" fill="none"/>"##).unwrap();
+        // A square end is drawn straight, a coped one with its notch.
+        let [first, second] = [0, 1].map(|i| self.ends[i].is_square());
+        let near = if first { "v-5" } else { "q6 -2 0 -5" };
+        let far = if second { "v5" } else { "q-6 2 0 5" };
+        write!(svg,r##"<path d="M{left} 148 H{right} {far} H{left} {near} Z M{left} 143 v16 M{right} 143 v16" stroke="#18282b" stroke-width=".35" fill="none"/>"##).unwrap();
         for (i, y, label) in [
             (
                 0,
@@ -2087,6 +2107,41 @@ mod tests {
         ));
         let page = [297., 210.];
         assert!(sheets(&document, &resources, "it", page, None, "2026-12-25").is_err());
+    }
+
+    /// A square end gets no phase in its heading and no cope in the schematic.
+    #[test]
+    fn a_square_end_is_headed_and_drawn_square() {
+        let (resources, road) = fixture(include_str!(
+            "../../../tests/fixtures/core_contract/v1/road.json"
+        ));
+        let mut lugged = road.clone();
+        lugged["geometry"]["joining"] =
+            json!({"default":{"method":"lugged_brazed","socket_depth_mm":60}});
+        // Block 4: end 2 is the right edge of the tube, end 1 the left one.
+        let (cope2, cope1) = ("q-6 2 0 5", "q6 -2 0 -5");
+        for (language, short, full) in [
+            ("it", "TAGLIA DOPO", ", IN FASE CON LA 1"),
+            ("en", "CUT SECOND", ", PHASE TO END 1"),
+            ("de", "DANACH", ", PHASE ZU ENDE 1"),
+            ("es", "DESPUÉS", ", EN FASE CON EL 1"),
+            ("fr", "APRÈS", ", CALÉE SUR LA 1"),
+            ("pt", "DEPOIS", ", EM FASE COM A 1"),
+        ] {
+            let seat = one(&road, &resources, language, "seat_tube");
+            assert!(seat.contains(&format!("{short}<")), "{language}");
+            assert!(!seat.contains(full), "{language}");
+            assert!(seat.contains(cope1) && !seat.contains(cope2), "{language}");
+            let coped = one(&road, &resources, language, "top_tube");
+            assert!(coped.contains(&format!("{short}{full}<")), "{language}");
+            assert!(coped.contains(cope1) && coped.contains(cope2), "{language}");
+            let square = one(&lugged, &resources, language, "top_tube");
+            assert!(!square.contains(full), "{language}");
+            assert!(
+                !square.contains(cope1) && !square.contains(cope2),
+                "{language}"
+            );
+        }
     }
 
     #[test]
