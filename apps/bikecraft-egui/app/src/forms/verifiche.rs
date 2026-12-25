@@ -911,6 +911,7 @@ fn connections(ctx: &Ctx) -> Form {
                 .into_iter()
                 .flatten()
                 .filter_map(|row| row["id"].as_str())
+                .map(|id| super::modello::body_label(ctx.lang, id))
                 .collect::<Vec<_>>()
                 .join(", ");
             if !proxies.is_empty() {

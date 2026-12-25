@@ -328,5 +328,14 @@
   "es": "El modelo 3D no admite puentes con orificio de freno.",
   "fr": "Le modèle 3D ne prend pas en charge les pontets percés pour le frein.",
   "pt": "O modelo 3D não suporta pontes com furo para o freio."
- }
+ },
+  "m3d.body.Drive_yoke_ENVELOPE_ONLY": {"it": "Yoke lato trasmissione (solo ingombro)", "en": "Drive-side yoke (envelope only)", "de": "Yoke Antriebsseite (nur Hüllkörper)", "es": "Yugo del lado de transmisión (solo volumen)", "fr": "Yoke côté transmission (encombrement seul)", "pt": "Yoke do lado da transmissão (só volume)"},
+  "m3d.body.rear_kickstand_plate": {"it": "Piastra cavalletto", "en": "Kickstand plate", "de": "Ständerplatte", "es": "Placa del caballete", "fr": "Platine de béquille", "pt": "Placa do descanso"},
+  "m3d.body.fillet": {"it": "Cordone · {joint}", "en": "Fillet · {joint}", "de": "Naht · {joint}", "es": "Filete · {joint}", "fr": "Congé · {joint}", "pt": "Filete · {joint}"},
+  "m3d.body.envelope": {"it": "Ingombro · {name}", "en": "Envelope · {name}", "de": "Hüllkörper · {name}", "es": "Volumen · {name}", "fr": "Encombrement · {name}", "pt": "Volume · {name}"},
+  "m3d.body.feature": {"it": "Dettaglio · {name}", "en": "Fitting · {name}", "de": "Anbauteil · {name}", "es": "Detalle · {name}", "fr": "Détail · {name}", "pt": "Detalhe · {name}"},
+  "m3d.body.mount": {"it": "Attacco {n}", "en": "Mount {n}", "de": "Befestigung {n}", "es": "Anclaje {n}", "fr": "Fixation {n}", "pt": "Fixação {n}"},
+  "m3d.body.bottle": {"it": "borraccia", "en": "bottle", "de": "Trinkflasche", "es": "bidón", "fr": "bidon", "pt": "bidão"},
+  "m3d.body.boss": {"it": "boss {n}", "en": "boss {n}", "de": "Gewindeöse {n}", "es": "casquillo {n}", "fr": "insert {n}", "pt": "inserto {n}"},
+  "m3d.body.adapter": {"it": "adattatore", "en": "adapter", "de": "Adapter", "es": "adaptador", "fr": "adaptateur", "pt": "adaptador"}
 }

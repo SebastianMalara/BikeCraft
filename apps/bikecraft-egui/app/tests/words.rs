@@ -1,6 +1,7 @@
 //! What people read is a word in their language, never an id.
 
 use bikecraft_egui::app::import_label;
+use bikecraft_egui::engine::Engine;
 use bikecraft_egui::forms::features::{JOINTS, joint_label};
 use bikecraft_egui::forms::modello::body_label;
 use bikecraft_egui::i18n::Lang;
@@ -54,6 +55,56 @@ fn import_preview_rows_name_the_seat_and_front_fields() {
             assert!(!label.contains('_') && !label.contains("(mm)") && !label.contains("(°)"), "{} {field}: {label}", lang.code());
         }
     }
+}
+
+/// Every body of every starter's 3D plan, and the generated ids a starter has none of.
+fn body_ids() -> Vec<String> {
+    let engine = Engine::new().unwrap();
+    let presets = bikecraft_core::projects::presets(engine.resources()).unwrap();
+    let mut ids: Vec<String> = [
+        "envelope_attacco-1",
+        "envelope_attacco-1_bottle",
+        "feature_attacco-2_boss_3",
+        "feature_attacco-1_adapter",
+        "fillet_top_head",
+        "fillet_down_bb_seat",
+        "extra_longherone-left",
+        "extra_longherone-drive",
+        "extra_tube_aggiuntivo_1",
+        "Drive_yoke_ENVELOPE_ONLY",
+        "rear_kickstand_plate",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    for preset in presets.as_array().unwrap() {
+        let document = engine.new_project(preset["id"].as_str().unwrap(), "en").unwrap();
+        let plan = bikecraft_core::cad::plan(&document, bikecraft_core::cad::Space::Frame, engine.resources()).unwrap();
+        let plan = serde_json::to_value(plan).unwrap();
+        let bodies = plan["bodies"].as_array().unwrap();
+        ids.extend(bodies.iter().map(|b| b["name"].as_str().or_else(|| b["id"].as_str()).unwrap().to_owned()));
+    }
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+#[test]
+fn no_3d_body_is_named_by_its_id() {
+    let mut raw = Vec::new();
+    for id in body_ids() {
+        for lang in Lang::ALL {
+            let label = body_label(lang, &id);
+            let english = lang == Lang::En && !id.starts_with("envelope_") && !id.starts_with("feature_") && !id.starts_with("extra_");
+            if label.contains('_')
+                || label.contains("ENVELOPE")
+                || (lang != Lang::It && label.to_lowercase().contains("attacco"))
+                || (!english && label.eq_ignore_ascii_case(&id.replace(['_', '-'], " ")))
+            {
+                raw.push(format!("{} {id}: {label}", lang.code()));
+            }
+        }
+    }
+    assert!(raw.is_empty(), "{}:\n{}", raw.len(), raw.join("\n"));
 }
 
 #[test]

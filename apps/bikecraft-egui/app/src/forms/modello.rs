@@ -48,7 +48,7 @@ pub fn body_label(lang: Lang, id: &str) -> String {
                 let name = lang.t(&key);
                 segment.map_or_else(|| name.to_owned(), |number| format!("{name} · {number}"))
             } else {
-                crate::workspace::part_label(lang, base)
+                generated_label(lang, base).unwrap_or_else(|| crate::workspace::part_label(lang, base))
             }
         }
     };
@@ -56,6 +56,45 @@ pub fn body_label(lang: Lang, id: &str) -> String {
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
         None => lang.t("cadPreview.measure.unnamed").replace("{index}", ""),
+    }
+}
+
+/// Bodies the core names by a pattern: fittings, joint beads and extra tubes.
+fn generated_label(lang: Lang, id: &str) -> Option<String> {
+    if let Some(fitting) = id.strip_prefix("envelope_") {
+        return Some(lang.f("m3d.body.envelope", &[("name", &fitting_name(lang, fitting))]));
+    }
+    if let Some(fitting) = id.strip_prefix("feature_") {
+        return Some(lang.f("m3d.body.feature", &[("name", &fitting_name(lang, fitting))]));
+    }
+    if let Some(joint) = id.strip_prefix("fillet_") {
+        let key = format!("miter.joint.{joint}");
+        let joint = if lang.has(&key) { lang.t(&key) } else { joint };
+        return Some(lang.f("m3d.body.fillet", &[("joint", joint)]));
+    }
+    // `cad/studies.rs` writes an extra tube's id with "_" for "-".
+    let tube = id.strip_prefix("extra_")?;
+    let tube = tube.strip_prefix("tube_").unwrap_or(tube).replace('_', "-");
+    Some(crate::workspace::part_label(lang, &format!("extra_tube_{tube}")))
+}
+
+/// `<mount>_bottle`, `<mount>_boss_<n>`, `<mount>_adapter` or a mount's own id.
+/// Mount ids are saved and may be typed: only the generated `attacco-<n>` is
+/// translated.
+fn fitting_name(lang: Lang, id: &str) -> String {
+    let mount = |id: &str| match id.strip_prefix("attacco-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+        Some(n) => lang.f("m3d.body.mount", &[("n", n)]),
+        None => id.to_owned(),
+    };
+    let of = |owner: &str, part: &str| format!("{} · {part}", mount(owner));
+    if let Some(owner) = id.strip_suffix("_bottle") {
+        of(owner, lang.t("m3d.body.bottle"))
+    } else if let Some(owner) = id.strip_suffix("_adapter") {
+        of(owner, lang.t("m3d.body.adapter"))
+    } else if let Some((owner, n)) = id.rsplit_once("_boss_") {
+        of(owner, &lang.f("m3d.body.boss", &[("n", n)]))
+    } else {
+        mount(id)
     }
 }
 
