@@ -605,13 +605,11 @@ fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
         }
     }
     keep_focus(app, ctx);
-    if module_loading(app) {
-        ctx.data_mut(|d| d.insert_temp(Id::NULL.with(TAP_MOVES), true));
+    // The second module's rows and drawing still come: wait for them, as a component's number does.
+    if module_loading(app) && ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_none()) {
+        ctx.data_mut(|d| d.insert_temp(pending_component(), (app.doc().id, String::new(), String::new())));
     }
 }
-
-/// A tap answered before the second module was here: its rows and drawing still come.
-const TAP_MOVES: &str = "canvas-tap-moves";
 
 const TAP_FOCUS: &str = "canvas-tap-focus";
 
@@ -839,12 +837,6 @@ fn module_loading(app: &BikeCraftApp) -> bool {
 }
 
 fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
-    let moves = Id::NULL.with(TAP_MOVES);
-    if ctx.data(|d| d.get_temp::<bool>(moves).is_some()) && !module_loading(app) {
-        ctx.data_mut(|d| d.remove_temp::<bool>(moves));
-        // They push the number that was asked for: bring it back.
-        bikecraft_ui_kit::widgets::content_moves(ctx);
-    }
     // Asking for the module's state starts its download: only while a number waits.
     let waiting = ctx.data(|d| d.get_temp::<(u64, String, String)>(pending_component()).is_some());
     if app.pending_cmd.is_some() || waiting && module_loading(app) {
@@ -852,6 +844,8 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
     }
     let pending = ctx.data_mut(|d| d.remove_temp::<(u64, String, String)>(pending_component()));
     if let Some((doc, id, key)) = pending {
+        // What just arrived pushes the number that was asked for: bring it back.
+        bikecraft_ui_kit::widgets::content_moves(ctx);
         // Rows that just arrived are not in the draft yet, and would read as typed values.
         app.refresh_draft();
         if app.doc().id == doc && !app.panel_pending() {
