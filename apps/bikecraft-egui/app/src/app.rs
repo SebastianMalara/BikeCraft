@@ -594,6 +594,8 @@ pub struct BikeCraftApp {
     applied_lang: Lang,
     /// The fetched-table revision already drawn.
     pub(crate) applied_i18n: u64,
+    /// The second module has been seen here.
+    applied_module: bool,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
     pub frames: u64,
     /// Frames left in which the text of the S that focused the command search is
@@ -747,6 +749,7 @@ impl BikeCraftApp {
             applied_style: None,
             applied_lang: lang,
             applied_i18n: i18n::revision(),
+            applied_module: false,
             frames: 0,
             search_key_text: 0,
             settings,
@@ -831,6 +834,10 @@ impl BikeCraftApp {
             // A fetched table arrived: draw again.
             self.applied_i18n = revision;
             self.relabel();
+        } else if !self.applied_module && crate::forms::componenti::deferred::module_here() {
+            // The second module arrived on its own, and its rows with it.
+            self.applied_module = true;
+            self.refresh_late();
         }
     }
 

@@ -1463,7 +1463,7 @@ fn form_diagram(
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
-        app.refresh_late();
+        app.refresh_draft();
         draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     }
     let draft = if draft.len() == form.fields.len() { draft } else { form.fields.iter().map(|f| f.value.clone()).collect() };
@@ -2049,7 +2049,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     };
     if stale_draft {
         // Fields came, went or reordered (My parts arrived, a newer revision or view appeared).
-        app.refresh_late();
+        app.refresh_draft();
     }
     let mut draft = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
     if draft.len() != form.fields.len() {
