@@ -870,7 +870,15 @@ fn bend_label(painter: &Painter, at: Pos2, label: &str, ink: Color32, bg: Color3
 
 /// A side's name against the top or the bottom edge; `covered`: the cards it must stay above.
 fn edge_label(painter: &Painter, free: Rect, text: &str, ink: Color32, bg: Color32, bottom: bool, covered: &[Rect]) -> Rect {
-    let galley = painter.layout(text.to_owned(), theme::font_semibold(12.0), ink, (free.width() * 0.4 - 20.0).max(1.0));
+    // A name breaks only between words: a narrow strip gets a wider box, then smaller type.
+    let max = (free.width() - 38.0).max(1.0);
+    let longest = |size| {
+        let width = |w: &str| painter.layout_no_wrap(w.to_owned(), theme::font_semibold(size), ink).size().x;
+        text.split_whitespace().map(width).fold(0.0, f32::max)
+    };
+    let size = if longest(12.0) > max { 11.0 } else { 12.0 };
+    let wrap = (free.width() * 0.4 - 20.0).max(longest(size)).min(max);
+    let galley = painter.layout(text.to_owned(), theme::font_semibold(size), ink, wrap);
     let size = galley.size() + vec2(14.0, 8.0);
     let y = if bottom { free.bottom() - size.y - 8.0 } else { free.top() + 8.0 };
     let mut rect = Rect::from_min_size(pos2(free.right() - size.x - 12.0, y), size);
