@@ -72,7 +72,13 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
             .map_err(|_| invalid("Mounted clearance requires a fitted cockpit"))?;
         if let Some(radius) = model.hand_radius_mm {
             if !(5. ..=100.).contains(&radius) {
-                return Err(invalid("Hand radius must be between 5 and 100 mm"));
+                return Err(
+                    invalid("Hand radius must be between 5 and 100 mm").range_of(
+                        &format!("{side}:hand"),
+                        5.,
+                        100.,
+                    ),
+                );
             }
             shapes.push(Capsule {
                 id: format!("hand_{side}"),
@@ -89,7 +95,9 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
                     .any(|v| !(-250. ..=250.).contains(&v))
                 || !(1. ..=250.).contains(&distance(lever.start_offset_mm, lever.end_offset_mm))
             {
-                return Err(invalid("Lever radius must be 1–50 mm, offsets within ±250 mm and centerline length 1–250 mm"));
+                return Err(invalid(
+                    "Lever radius must be 1–50 mm, offsets within ±250 mm and centerline length 1–250 mm",
+                ));
             }
             shapes.push(Capsule {
                 id: format!("lever_{side}"),

@@ -92,6 +92,18 @@ enum Brake {
     Tagged(TaggedBrake),
 }
 
+fn disc_bounds(measures: &[(&'static str, f64, f64, f64)]) -> CoreResult<()> {
+    for &(field, value, min, max) in measures {
+        if !(min..=max).contains(&value) {
+            return Err(
+                CoreError::validation("Disc brake dimensions are out of bounds")
+                    .range(field, min, max, true),
+            );
+        }
+    }
+    Ok(())
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Brakes {
@@ -212,32 +224,26 @@ impl Brakes {
                 }
             };
             if let Some(c) = &b.caliper_envelope {
-                if !(10. ..=50.).contains(&c.radial_length_mm)
-                    || !(2. ..=20.).contains(&c.cheek_thickness_mm)
-                    || !(10. ..=100.).contains(&c.tangential_width_mm)
-                {
-                    return Err(CoreError::validation(
-                        "Disc brake dimensions are out of bounds",
-                    ));
-                }
+                disc_bounds(&[
+                    ("radial_length_mm", c.radial_length_mm, 10., 50.),
+                    ("cheek_thickness_mm", c.cheek_thickness_mm, 2., 20.),
+                    ("tangential_width_mm", c.tangential_width_mm, 10., 100.),
+                ])?;
             }
-            if [
-                (b.rotor_diameter_mm, 120., 240.),
-                (b.rotor_thickness_mm, 1., 4.),
-                (b.track_width_mm, 5., 30.),
-                (b.rotor_inset_mm, 2., 40.),
-                (b.mount_radius_mm, 25., 180.),
-                (b.mount_inset_mm, 0., 40.),
-            ]
-            .iter()
-            .any(|&(v, min, max)| !(min..=max).contains(&v))
-                || b.caliper_angle_deg
-                    .is_some_and(|v| !(-180. ..=180.).contains(&v))
-            {
-                return Err(CoreError::validation(
-                    "Disc brake dimensions are out of bounds",
-                ));
-            }
+            disc_bounds(&[
+                ("rotor_diameter_mm", b.rotor_diameter_mm, 120., 240.),
+                ("rotor_thickness_mm", b.rotor_thickness_mm, 1., 4.),
+                ("track_width_mm", b.track_width_mm, 5., 30.),
+                ("rotor_inset_mm", b.rotor_inset_mm, 2., 40.),
+                ("mount_radius_mm", b.mount_radius_mm, 25., 180.),
+                ("mount_inset_mm", b.mount_inset_mm, 0., 40.),
+                (
+                    "caliper_angle_deg",
+                    b.caliper_angle_deg.unwrap_or(0.),
+                    -180.,
+                    180.,
+                ),
+            ])?;
         }
         Ok(())
     }

@@ -160,6 +160,16 @@ impl CoreError {
         let rule = if closed { "closed" } else { "open" };
         self.refused(rule, field, "", Some(min), Some(max))
     }
+    /// [`range`](Self::range) with its bounds allowed, for a field only the request names.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn range_of(self, field: &str, min: f64, max: f64) -> Self {
+        let mut error = self.range("", min, max, true);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([field.into(), String::new()]));
+        }
+        error
+    }
     /// A measure that has to stay below, or above, `limit`.
     pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
         self.refused(rule, field, "", Some(limit), None)
@@ -1428,13 +1438,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             "/payload/angle_deg",
                             "angle_deg must be between 0 and 80",
                         )
+                        .range("angle_deg", 0., lean::LIMIT_DEG, true)
                     })?,
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
             lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
         }
         "project.fork_steering_envelope" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1445,6 +1456,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     }),
             };
             let from = number("from_deg", -110., 110., -30.)?;
@@ -1466,7 +1478,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )
         }
         "project.fork_travel" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1477,6 +1489,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     }),
             };
             let step = number("max_step_mm", 2.5, 25., 5.)?;
@@ -1540,7 +1553,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 }
             };
             let limit = if front { 110. } else { 70. };
-            let number = |key: &str, min: f64, max: f64| {
+            let number = |key: &'static str, min: f64, max: f64| {
                 p[key]
                     .as_f64()
                     .filter(|value| (min..=max).contains(value))
@@ -1550,6 +1563,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     })
             };
             let angle = if p.get("angle_deg").is_some() {
@@ -1925,7 +1939,8 @@ pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<
             "validation_error",
             "/payload/angle_deg",
             format!("angle_deg must be between -{limit} and {limit}"),
-        ));
+        )
+        .range("angle_deg", -limit, limit, true));
     }
     steering::analyze(solved, angle_deg, None, 1., front)
 }

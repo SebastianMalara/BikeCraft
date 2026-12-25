@@ -294,6 +294,11 @@ fn read_measurements<'a>(
                             "measurements",
                             format!("Valore non valido per {}.", input.label),
                         )
+                        .range_of(
+                            &format!("measurement:{id}"),
+                            -MAX_LENGTH,
+                            MAX_LENGTH,
+                        )
                     })?;
                 readings.insert(
                     input.id.as_str(),

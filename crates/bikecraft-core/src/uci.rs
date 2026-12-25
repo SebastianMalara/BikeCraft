@@ -211,13 +211,31 @@ impl Rule {
         if self.unit == "count" {
             return (0. ..=5000.).contains(&value) && value.fract() == 0.;
         }
-        let range = match (self.unit, self.id) {
+        self.declared_range().contains(&value)
+    }
+
+    fn declared_range(&self) -> std::ops::RangeInclusive<f64> {
+        match (self.unit, self.id) {
+            ("count", _) => 0. ..=5000.,
             ("deg", "saddle_angle") => -90. ..=90.,
             ("deg", _) => 0. ..=90.,
             (_, "saddle_tip_x") => -3000. ..=3000.,
             _ => f64::MIN_POSITIVE..=5000.,
-        };
-        range.contains(&value)
+        }
+    }
+
+    /// The refused measure's limits, for a UI that words them.
+    fn refuse(&self, value: f64, error: CoreError) -> CoreError {
+        let (min, max) = self.declared_range().into_inner();
+        if min == f64::MIN_POSITIVE && value < min {
+            return error.limit("above", self.id, 0.);
+        }
+        error.range(
+            self.id,
+            if min == f64::MIN_POSITIVE { 0. } else { min },
+            max,
+            true,
+        )
     }
 
     fn outside(&self, value: f64) -> bool {
@@ -262,11 +280,15 @@ pub fn check(
         if !rules()
             .any(|rule| rule.id == id && value.as_f64().is_some_and(|v| rule.declared_valid(v)))
         {
-            return Err(CoreError::new(
+            let error = CoreError::new(
                 "validation_error",
                 "/payload/measurements",
                 format!("Misura UCI non valida: {id}."),
-            ));
+            );
+            return Err(match (rules().find(|rule| rule.id == id), value.as_f64()) {
+                (Some(rule), Some(value)) => rule.refuse(value, error),
+                _ => error,
+            });
         }
     }
     let (ground, front, rear, scope) = if document.get("assembly_version").is_some() {

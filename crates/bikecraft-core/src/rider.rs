@@ -324,28 +324,38 @@ impl Default for Configuration {
 impl Configuration {
     pub(crate) fn validate(&self) -> CoreResult<()> {
         let ranges = [
-            (self.thigh_mm, 100., 800.),
-            (self.shank_mm, 100., 800.),
-            (self.torso_mm, 120., 950.),
-            (self.upper_arm_mm, 80., 650.),
-            (self.forearm_mm, 80., 650.),
-            (self.hip_x_mm, -150., 150.),
-            (self.hip_z_mm, 0., 250.),
-            (self.torso_deg, 0., 100.),
-            (self.nominal_foot_mm, 120., 400.),
-            (self.nominal_heel_to_pedal_mm, 1., self.nominal_foot_mm - 1.),
-            (self.ankle_from_heel_mm, 0., self.nominal_foot_mm),
-            (self.ankle_above_sole_mm, 0., 150.),
+            ("thigh_mm", self.thigh_mm, 100., 800.),
+            ("shank_mm", self.shank_mm, 100., 800.),
+            ("torso_mm", self.torso_mm, 120., 950.),
+            ("upper_arm_mm", self.upper_arm_mm, 80., 650.),
+            ("forearm_mm", self.forearm_mm, 80., 650.),
+            ("hip_x_mm", self.hip_x_mm, -150., 150.),
+            ("hip_z_mm", self.hip_z_mm, 0., 250.),
+            ("torso_deg", self.torso_deg, 0., 100.),
+            ("nominal_foot_mm", self.nominal_foot_mm, 120., 400.),
+            (
+                "nominal_heel_to_pedal_mm",
+                self.nominal_heel_to_pedal_mm,
+                1.,
+                self.nominal_foot_mm - 1.,
+            ),
+            (
+                "ankle_from_heel_mm",
+                self.ankle_from_heel_mm,
+                0.,
+                self.nominal_foot_mm,
+            ),
+            ("ankle_above_sole_mm", self.ankle_above_sole_mm, 0., 150.),
         ];
-        if ranges
-            .iter()
-            .any(|&(value, min, max)| !(min..=max).contains(&value))
-        {
-            return Err(CoreError::new(
-                "validation_error",
-                "/payload/configuration",
-                "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
-            ));
+        for (field, value, min, max) in ranges {
+            if !(min..=max).contains(&value) {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/configuration",
+                    "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
+                )
+                .range(field, min, max, true));
+            }
         }
         if self.foot_motion.is_some_and(|m| {
             !(0. ..360.).contains(&m.phase_a_deg)
@@ -354,11 +364,27 @@ impl Configuration {
                 || !(-45. ..=45.).contains(&m.pitch_a_deg)
                 || !(-45. ..=45.).contains(&m.pitch_b_deg)
         }) {
-            return Err(CoreError::new(
+            let error = CoreError::new(
                 "validation_error",
                 "/payload/configuration/foot_motion",
                 "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°.",
-            ));
+            );
+            let Some(m) = self.foot_motion else {
+                return Err(error);
+            };
+            for (field, value, min, max) in [
+                ("phase_a_deg", m.phase_a_deg, 0., 359.9),
+                ("phase_b_deg", m.phase_b_deg, 0., 359.9),
+                ("pitch_a_deg", m.pitch_a_deg, -45., 45.),
+                ("pitch_b_deg", m.pitch_b_deg, -45., 45.),
+            ] {
+                if !(min..=max).contains(&value)
+                    && !(field.starts_with("phase") && value < 360. && value > 0.)
+                {
+                    return Err(error.range(field, min, max, true));
+                }
+            }
+            return Err(error);
         }
         if let Some(body) = &self.body_measurements {
             body.validate()?;
@@ -763,6 +789,7 @@ pub fn study(
                         "/payload/phase_deg",
                         "La fase deve essere fra 0° e 360°.",
                     )
+                    .range("phase_deg", 0., 360., true)
                 })
         })
         .transpose()?;
