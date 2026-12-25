@@ -1,11 +1,12 @@
 //! What people read is a word in their language, never an id.
 
-use bikecraft_egui::app::{family_label, import_label};
+use bikecraft_egui::app::{BikeCraftApp, family_label, import_label};
 use bikecraft_egui::engine::{Engine, catalog_records};
 use bikecraft_egui::forms::features::{JOINTS, joint_label};
 use bikecraft_egui::forms::modello::body_label;
 use bikecraft_egui::forms::trasmissione::configurator::mount_label;
 use bikecraft_egui::i18n::Lang;
+use bikecraft_egui::settings::Settings;
 use bikecraft_egui::tree::short_value;
 
 /// An id shown as it is, or with its underscores turned into spaces.
@@ -148,5 +149,48 @@ fn a_long_cassette_is_shown_as_its_range() {
     assert_eq!(short_value("11 / 13 / 15 / 17 / 19 / 22 / 25 / 30 / 36"), "11–36 (9)");
     for value in ["15 / 17 / 19", "175 mm", "a / b / c / d", ""] {
         assert_eq!(short_value(value), value);
+    }
+}
+
+fn gravel(lang: Lang) -> BikeCraftApp {
+    let settings = Settings { lang, ..Settings::default() };
+    let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
+    let document = include_str!("../../../../examples/gravel-mass.json");
+    assert!(app.load(serde_json::from_str(document).unwrap(), None, "opened", true));
+    app
+}
+
+fn set(app: &mut BikeCraftApp, field: &str, text: &str) {
+    let i = app.form().unwrap().fields.iter().position(|f| f.key == field).unwrap_or_else(|| panic!("missing {field}"));
+    app.panel_mut().unwrap().draft[i] = text.into();
+}
+
+#[test]
+fn a_check_that_cannot_run_says_why_in_the_readers_language() {
+    for lang in Lang::ALL {
+        let mut app = gravel(lang);
+        app.open_command("fork_travel");
+        app.form_action("run");
+        let error = app.panel().unwrap().error.clone().unwrap();
+        assert!(lang.has("verifiche.needTelescopicFork") && error == lang.t("verifiche.needTelescopicFork"), "{}: {error}", lang.code());
+
+        app.close_panel();
+        app.open_command("steering");
+        app.form_select("analysis", "mounted".into());
+        set(&mut app, "left:lever", "true");
+        app.form_action("pose");
+        let error = app.panel().unwrap().error.clone().unwrap();
+        let asked = lang.f("refusal.empty", &[("field", "")]);
+        assert!(error.ends_with(&asked), "{}: {error}", lang.code());
+    }
+}
+
+#[test]
+fn a_project_file_the_app_cannot_read_is_refused_in_words() {
+    for lang in Lang::ALL {
+        let app = gravel(lang);
+        let error = bikecraft_host::HostError::new("validation_error", "unknown field `wheelbaze`, expected one of `reach`, `stack`");
+        let said = app.host_error(&error);
+        assert!(said.contains("wheelbaze") && !said.contains("expected one of"), "{}: {said}", lang.code());
     }
 }

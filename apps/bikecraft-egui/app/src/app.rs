@@ -1059,6 +1059,11 @@ impl BikeCraftApp {
     /// there is one, else the host's own text.
     pub fn host_error(&self, e: &HostError) -> String {
         let lang = self.lang();
+        // A file with a field the app does not know: the parser's sentence is
+        // English, so only the field's name is kept.
+        if let Some(field) = e.message.split_once("unknown field `").and_then(|(_, rest)| rest.split('`').next()) {
+            return lang.f("project.invalid", &[("detail", field)]);
+        }
         match e.key.as_str() {
             "import.error.number" => {
                 let key = e.message.split('«').nth(1).and_then(|r| r.split('»').next()).unwrap_or("");

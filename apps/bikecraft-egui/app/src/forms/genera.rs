@@ -179,7 +179,7 @@ fn apply_colours(d: &Draft) -> Outcome {
     for (key, value) in d.pairs() {
         let colour = value.as_str().filter(|s| !s.is_empty()).map(str::to_ascii_lowercase);
         if colour.as_deref().is_some_and(|text| parse_hex_colour(text).is_none()) {
-            return Err(d.field_error(key, "Invalid color, part or number of decals".into()));
+            return Err(d.field_error(key, d.app.lang().t("appearance.badColour").to_owned()));
         }
         match (key, colour) {
             ("base", colour) => look.base = colour,

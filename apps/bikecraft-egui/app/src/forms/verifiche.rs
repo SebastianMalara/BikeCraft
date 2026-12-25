@@ -509,7 +509,7 @@ fn steering(ctx: &Ctx) -> Form {
             clearances(ctx, &mut form, "pose_results", rows);
             clearances(ctx, &mut form, "sweep_results", steering_pairs(&result["sweep"]));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -569,7 +569,7 @@ fn lean(ctx: &Ctx) -> Form {
                 form.push(button(ctx, "open_drivetrain", "lean.drivetrain").hint(ctx.t("lean.missing")));
             }
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -626,7 +626,7 @@ fn fork(ctx: &Ctx) -> Form {
                 form.notes.push(ctx.lang.f("fork-travel.complete", &[("count", &samples.len().to_string())]));
             }
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -693,7 +693,7 @@ fn uci(ctx: &Ctx) -> Form {
             }
             form.notes.push(ctx.t("uci.intro"));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -732,6 +732,18 @@ fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Val
                         mounted[side]["hand_radius_mm"] = inputs[&format!("{side}:hand")].clone();
                     }
                     if inputs[&format!("{side}:lever")] == true {
+                        // Name the empty field: the core would only say it read `null`.
+                        let coordinates = [("start", ["X", "Y", "Z"]), ("end", ["X", "Y", "Z"])];
+                        let needed = std::iter::once(("radius".to_owned(), "steering.leverRadius".to_owned()))
+                            .chain(coordinates.into_iter().flat_map(|(end, axes)| {
+                                axes.into_iter().enumerate().map(move |(i, axis)| (format!("{end}{i}"), format!("steering.{end}{axis}")))
+                            }));
+                        for (field, label) in needed {
+                            if !inputs[&format!("{side}:{field}")].is_number() {
+                                let field = format!("{} · {}", ctx.t(&format!("steering.mounted.{side}")), ctx.t(&label));
+                                return Err(ctx.lang.f("refusal.empty", &[("field", &field)]));
+                            }
+                        }
                         let triplet = |end: &str| (0..3).map(|i| inputs[&format!("{side}:{end}{i}")].clone()).collect::<Vec<_>>();
                         mounted[side]["lever"] = json!({"start_offset_mm":triplet("start"),"end_offset_mm":triplet("end"),
                             "radius_mm":inputs[&format!("{side}:radius")]});
@@ -773,9 +785,21 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
     let form = app.form().expect("registered form");
     let inputs = draft_values(app, &form)?;
     let Some((state_key, slot, op, args)) = check_request(&ctx, cmd, action, inputs)? else { return Ok(None) };
-    cached(&ctx, slot, op, args.clone())?;
+    cached(&ctx, slot, op, args.clone()).map_err(|e| worded(ctx.app, e))?;
     store(app, &state_key, &args);
     Ok(None)
+}
+
+/// The core's refusals a check can show, in the panel's language.
+fn worded(app: &BikeCraftApp, message: String) -> String {
+    if message == "Mount a telescopic fork before studying its travel" {
+        return app.lang().t("verifiche.needTelescopicFork").to_owned();
+    }
+    message
+}
+
+fn report_note(app: &BikeCraftApp, message: String) -> String {
+    super::localize_refusal(app, worded(app, message)).1
 }
 
 fn project(ctx: &Ctx) -> Form {
@@ -919,7 +943,7 @@ fn connections(ctx: &Ctx) -> Form {
             }
             form.notes.push(ctx.t("connectivity.scope"));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }

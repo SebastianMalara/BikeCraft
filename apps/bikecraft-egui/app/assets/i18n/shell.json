@@ -3206,5 +3206,29 @@
     "es": "Por tubo",
     "fr": "Par tube",
     "pt": "Por tubo"
+  },
+  "verifiche.needTelescopicFork": {
+    "it": "Monta una forcella telescopica per studiarne l’escursione.",
+    "en": "Mount a telescopic fork to study its travel.",
+    "de": "Montiere eine Federgabel, um ihren Federweg zu prüfen.",
+    "es": "Monta una horquilla telescópica para estudiar su recorrido.",
+    "fr": "Montez une fourche télescopique pour étudier son débattement.",
+    "pt": "Monte uma forqueta telescópica para estudar o curso."
+  },
+  "project.invalid": {
+    "it": "Il file contiene un dato che BikeCraft non riconosce: {detail}",
+    "en": "The file holds data BikeCraft does not recognise: {detail}",
+    "de": "Die Datei enthält Daten, die BikeCraft nicht erkennt: {detail}",
+    "es": "El archivo contiene un dato que BikeCraft no reconoce: {detail}",
+    "fr": "Le fichier contient une donnée que BikeCraft ne reconnaît pas : {detail}",
+    "pt": "O ficheiro contém um dado que o BikeCraft não reconhece: {detail}"
+  },
+  "appearance.badColour": {
+    "it": "Colore non valido: scrivi #RRGGBB.",
+    "en": "Invalid colour: type #RRGGBB.",
+    "de": "Ungültige Farbe: #RRGGBB eingeben.",
+    "es": "Color no válido: escribe #RRGGBB.",
+    "fr": "Couleur non valide : saisissez #RRGGBB.",
+    "pt": "Cor inválida: escreva #RRGGBB."
   }
 }

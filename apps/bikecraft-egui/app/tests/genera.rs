@@ -248,7 +248,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
     let mut app = app();
     let before = bytes(&app);
     for (cmd, field, invalid, error) in [
-        ("colours", "base", "#f60", "Invalid color, part or number of decals"),
+        ("colours", "base", "#f60", "appearance.badColour"),
         ("decals", "decal-1:station_pct", "101", "Invalid decal identifier, tube, placement or color"),
         ("decals", "decal-1:text", "", ""),
     ] {
@@ -264,7 +264,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
         let error = match field {
             "decal-1:station_pct" => app.lang().t("refusal.fallback"),
             "decal-1:text" => app.lang().t("refusal.decalText"),
-            _ => error,
+            _ => app.lang().t(error),
         };
         assert_eq!(app.panel().unwrap().error.as_deref(), Some(error));
         assert_eq!(bytes(&app), before);
