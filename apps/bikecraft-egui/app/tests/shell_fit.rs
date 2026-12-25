@@ -1477,7 +1477,8 @@ fn a_scrolled_drawing_stays_while_the_letter_of_the_field_is_in_view() {
                     let shown = widgets(&hs.ctx, layer);
                     give_focus(&mut hs, field.id);
                     let y = hs.ctx.read_response(field.id).map_or(f32::NAN, |r| r.rect.center().y);
-                    let marks = texts(&hs, place).into_iter().filter(|(_, at, _)| at.left() > before.right() && (at.center().y - y).abs() < 14.0);
+                    let marks =
+                        texts(&hs, place).into_iter().filter(|(_, at, _)| at.left() > before.right() && (at.center().y - y).abs() < 14.0);
                     let marks: Vec<String> = marks.map(|(t, _, _)| format!("{t} \u{2014} ")).collect();
                     let cut = shown.iter().any(|w| {
                         w.role == Some(Role::Button)
@@ -1998,7 +1999,8 @@ fn tab_from_the_filter_box_goes_to_the_first_row_it_leaves() {
                 hs.event(Event::Text("a".into()));
                 settle(&mut hs);
                 assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: typing goes to the filter");
-                let first = rows(&ctx).into_iter().find(|r| r.focusable && r.role.is_some_and(|x| x != Role::TextInput && x != Role::ScrollBar));
+                let first =
+                    rows(&ctx).into_iter().find(|r| r.focusable && r.role.is_some_and(|x| x != Role::TextInput && x != Role::ScrollBar));
                 press(&hs, Key::Tab, Modifiers::SHIFT);
                 settle(&mut hs);
                 assert_eq!(ctx.memory(|m| m.focused()), Some(filter.id), "{cmd}: Shift+Tab leaves the filter");
@@ -2059,7 +2061,8 @@ fn lists_keep_their_row(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<Str
                 let now = place(hs).map(|layer| widgets(&ctx, layer)).unwrap_or_default();
                 let there = now.iter().any(|w| w.id == list.id);
                 if focused.is_none() || there && focused != Some(list.id) {
-                    let names: Vec<_> = now.iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| (w.id == list.id, w.visible.height())).collect();
+                    let names: Vec<_> =
+                        now.iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| (w.id == list.id, w.visible.height())).collect();
                     bad(format!("closed with the focus on {focused:?}; lists {names:?}, panel {}", app(hs).panel().is_some()));
                 }
             }

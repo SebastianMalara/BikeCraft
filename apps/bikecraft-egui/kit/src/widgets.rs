@@ -524,7 +524,7 @@ fn follow_control(ui: &Ui, control: &Response, popup: Id, open: bool) {
     let owner = ui.data(|d| d.get_temp::<(usize, Id)>(key));
     if open {
         ui.data_mut(|d| d.insert_temp(key, (nth, popup)));
-    } else if let Some((_, old)) = owner.filter(|&(n, old)| n == nth && !egui::Popup::is_any_open(ui.ctx())) {
+    } else if let Some((_, old)) = owner.filter(|&(n, _)| n == nth && !egui::Popup::is_any_open(ui.ctx())) {
         ui.data_mut(|d| d.remove::<(usize, Id)>(key));
         if old != popup && frame < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0) {
             control.request_focus();
