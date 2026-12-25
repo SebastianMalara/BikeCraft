@@ -81,7 +81,7 @@ impl Language {
                 "Oberrohr → Steuerrohr",
                 "Tubo superior → tubo de dirección",
                 "Tube supérieur → douille de direction",
-                "Tubo superior → tubo de direção",
+                "Tubo superior → tubo da direção",
             ),
             "top_seat" => self.choose(
                 original,
@@ -97,7 +97,7 @@ impl Language {
                 "Unterrohr → Steuerrohr",
                 "Tubo diagonal → tubo de dirección",
                 "Tube diagonal → douille de direction",
-                "Tubo diagonal → tubo de direção",
+                "Tubo diagonal → tubo da direção",
             ),
             "seat_bb" => self.choose(
                 original,
@@ -2336,6 +2336,14 @@ impl Tiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portuguese_joints_name_the_head_tube_as_the_app_does() {
+        for joint in ["top_head", "down_head"] {
+            let label = Language::Pt.label(joint, "");
+            assert!(label.ends_with("→ tubo da direção"), "{label}");
+        }
+    }
 
     #[test]
     fn bench_symbols_use_winansi_in_both_languages() {

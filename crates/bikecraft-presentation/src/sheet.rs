@@ -399,7 +399,7 @@ pub(crate) fn compose(
             "Vista lateral",
         ),
         "top" => language.choose(
-            "Piano foderi orizzontali",
+            "Piano foderi bassi",
             "Chainstay plane",
             "Kettenstrebenebene",
             "Plano de las vainas",
@@ -407,7 +407,7 @@ pub(crate) fn compose(
             "Plano das escoras inferiores",
         ),
         "seat_plan" => language.choose(
-            "Piano foderi verticali",
+            "Piano foderi alti",
             "Seatstay plane",
             "Sitzstrebenebene",
             "Plano de los tirantes",

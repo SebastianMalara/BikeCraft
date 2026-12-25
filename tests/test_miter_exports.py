@@ -328,7 +328,7 @@ def test_portuguese_miter_print_copy_preserves_scale_and_accents(tmp_path):
     document = json.loads(ROAD.read_text())
     italian = study(document, 'pdf')
     portuguese = study(document, 'pdf', template_language='pt')
-    assert 'Tubo superior → tubo de direção' in portuguese['template_svg']
+    assert 'Tubo superior → tubo da direção' in portuguese['template_svg']
     assert 'Controlo de impressão · 100 mm' in portuguese['template_svg']
     assert re.search(r'Desenvolvimento [0-9]+,[0-9] mm', portuguese['template_svg'])
     assert portuguese['samples'] == italian['samples']

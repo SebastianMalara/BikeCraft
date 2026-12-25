@@ -694,7 +694,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         from .cable_drawing import schedule
         bounds = schedule(markup, cables, bounds)
     box = " ".join(f"{n:.3f}" for n in bounds)
-    title = "Profilo del telaio" if view == "side" else "Piano foderi verticali" if view == "seat_plan" else "Piano foderi orizzontali"
+    title = "Profilo del telaio" if view == "side" else "Piano foderi alti" if view == "seat_plan" else "Piano foderi bassi"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'
             f'<title>{title} · {escape(spec.name)}</title>'
             '<defs><pattern id="bike-grid" width="25" height="25" patternUnits="userSpaceOnUse">'

@@ -2435,7 +2435,7 @@ fn render(
         ]
     } else if view == "seat_plan" {
         [
-            "Piano foderi verticali",
+            "Piano foderi alti",
             "Seatstay plane",
             "Sitzstrebenebene",
             "Plano de los tirantes",
@@ -2444,7 +2444,7 @@ fn render(
         ]
     } else {
         [
-            "Piano foderi orizzontali",
+            "Piano foderi bassi",
             "Chainstay plane",
             "Kettenstrebenebene",
             "Plano de las vainas",
@@ -3810,7 +3810,8 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, italian, english) in [
             ("side", "Profilo del telaio", "Frame side view"),
-            ("top", "Piano foderi orizzontali", "Chainstay plane"),
+            ("top", "Piano foderi bassi", "Chainstay plane"),
+            ("seat_plan", "Piano foderi alti", "Seatstay plane"),
             ("cockpit", "Cockpit in pianta", "Cockpit plan"),
         ] {
             let mut original = preview(&assembly, view, &resources).unwrap();

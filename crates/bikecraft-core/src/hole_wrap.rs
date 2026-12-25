@@ -335,12 +335,12 @@ pub(crate) fn host_name(language: Language, host: &str) -> &str {
             "Tubo do selim",
         ),
         "head_tube" => language.choose(
-            "Sterzo",
+            "Tubo sterzo",
             "Head tube",
             "Steuerrohr",
             "Tubo de dirección",
             "Douille de direction",
-            "Tubo de direção",
+            "Tubo da direção",
         ),
         "chain_drive" => language.choose(
             "Fodero basso destro",
@@ -566,4 +566,15 @@ pub(crate) fn drill_study(
             template.export(format, &format!("drill-{host}"), "", [diameter; 2]);
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_head_tube_host_has_the_app_name() {
+        assert_eq!(host_name(Language::It, "head_tube"), "Tubo sterzo");
+        assert_eq!(host_name(Language::Pt, "head_tube"), "Tubo da direção");
+    }
 }
