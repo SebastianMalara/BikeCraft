@@ -129,3 +129,5 @@ fn first_frame_mark() {
 
 #[cfg(test)]
 mod late_wording_tests;
+#[cfg(test)]
+mod workshop_late_tests;

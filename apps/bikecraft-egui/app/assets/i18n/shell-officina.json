@@ -206,5 +206,13 @@
     "es": "No se pudo cargar el taller. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger l'atelier. Vérifiez la connexion et réessayez.",
     "pt": "Não foi possível carregar a oficina. Verifique a ligação e tente novamente."
+  },
+  "officina.needProfile": {
+    "it": "Carica prima un profilo macchina o un esempio.",
+    "en": "Load a machine profile or an example first.",
+    "de": "Lade zuerst ein Maschinenprofil oder ein Beispiel.",
+    "es": "Carga antes un perfil de máquina o un ejemplo.",
+    "fr": "Chargez d’abord un profil machine ou un exemple.",
+    "pt": "Carregue primeiro um perfil de máquina ou um exemplo."
   }
 }

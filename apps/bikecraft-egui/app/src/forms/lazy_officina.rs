@@ -1248,7 +1248,8 @@ pub(crate) fn cnc(ctx: &Ctx) -> Form {
     });
     form.push(button("example", ctx.t("cnc.example")));
     form.push(button("drill_example", ctx.t("cnc.drillExample")));
-    form.push(button("calculate", ctx.t("cnc.calculate")).enabled(ctx.sel.contains_key("machine")));
+    let calculate = button("calculate", ctx.t("cnc.calculate"));
+    form.push(if ctx.sel.contains_key("machine") { calculate } else { calculate.enabled(false).hint(ctx.t("officina.needProfile")) });
     let report = match cnc_report(app, ctx.sel) {
         None => return form,
         Some(Err(e)) => {
