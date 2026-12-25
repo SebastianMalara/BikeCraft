@@ -92,6 +92,9 @@ struct Words {
     bottom: &'static str,
     no_pages: &'static str,
     shop: &'static str,
+    /// The contents rows of the cuts that have no template: bottom bracket
+    /// shell, seat tube top, head tube.
+    square: [&'static str; 3],
     front: &'static str,
     back: &'static str,
     asymmetric: &'static str,
@@ -118,6 +121,11 @@ fn words(language: &str) -> Words {
             bottom: "BOTTOM",
             no_pages: "—",
             shop: "Tube shop sheets: pages {range}",
+            square: [
+                "BB shell · Square cut · see cut list",
+                "Seat tube · End 2 · Square cut",
+                "Head tube · Square cut · see cut list",
+            ],
             front: "FRONT",
             back: "BACK",
             asymmetric: "Asymmetric cope: put FRONT on the forward side of the tube.",
@@ -141,6 +149,11 @@ fn words(language: &str) -> Words {
             bottom: "UNTEN",
             no_pages: "—",
             shop: "Rohr-Werkstattblätter: Seiten {range}",
+            square: [
+                "Tretlagergehäuse · Gerader Schnitt · siehe Zuschnittliste",
+                "Sitzrohr · Ende 2 · Gerader Schnitt",
+                "Steuerrohr · Gerader Schnitt · siehe Zuschnittliste",
+            ],
             front: "VORN",
             back: "HINTEN",
             asymmetric: "Asymmetrische Ausklinkung: VORN auf die Vorderseite des Rohrs legen.",
@@ -164,6 +177,11 @@ fn words(language: &str) -> Words {
             bottom: "ABAJO",
             no_pages: "—",
             shop: "Hojas de taller de los tubos: páginas {range}",
+            square: [
+                "Caja de pedalier · Corte recto · ver lista de corte",
+                "Tubo del sillín · Extremo 2 · Corte recto",
+                "Tubo de dirección · Corte recto · ver lista de corte",
+            ],
             front: "DELANTERO",
             back: "TRASERO",
             asymmetric: "Entallado asimétrico: DELANTERO va en el lado delantero del tubo.",
@@ -187,6 +205,11 @@ fn words(language: &str) -> Words {
             bottom: "BAS",
             no_pages: "—",
             shop: "Fiches d’atelier des tubes : pages {range}",
+            square: [
+                "Boîtier de pédalier · Coupe droite · voir liste de coupe",
+                "Tube de selle · Extrémité 2 · Coupe droite",
+                "Douille de direction · Coupe droite · voir liste de coupe",
+            ],
             front: "AVANT",
             back: "ARRIÈRE",
             asymmetric: "Grugeage asymétrique : placez AVANT sur le côté avant du tube.",
@@ -210,6 +233,11 @@ fn words(language: &str) -> Words {
             bottom: "BAIXO",
             no_pages: "—",
             shop: "Folhas de oficina dos tubos: páginas {range}",
+            square: [
+                "Caixa do movimento pedaleiro · Corte reto · ver lista de corte",
+                "Tubo do selim · Extremidade 2 · Corte reto",
+                "Tubo da direção · Corte reto · ver lista de corte",
+            ],
             front: "FRENTE",
             back: "TRÁS",
             asymmetric: "Recorte assimétrico: FRENTE fica no lado da frente do tubo.",
@@ -233,6 +261,11 @@ fn words(language: &str) -> Words {
             bottom: "BASSO",
             no_pages: "—",
             shop: "Schede d’officina dei tubi: pagine {range}",
+            square: [
+                "Scatola movimento · Taglio dritto · vedi lista di taglio",
+                "Piantone · Estremità 2 · Taglio dritto",
+                "Tubo sterzo · Taglio dritto · vedi lista di taglio",
+            ],
             front: "ANTERIORE",
             back: "POSTERIORE",
             asymmetric: "Sgolatura asimmetrica: ANTERIORE va sul lato anteriore del tubo.",
@@ -663,20 +696,7 @@ fn contents_blocks(
     }
     let mut blocks = Vec::new();
     if pack.shop_sheets.is_some() {
-        let square = if pack.language == "it" {
-            [
-                "Scatola movimento · Taglio dritto · vedi lista di taglio",
-                "Piantone · Estremità 2 · Taglio dritto",
-                "Tubo di sterzo · Taglio dritto · vedi lista di taglio",
-            ]
-        } else {
-            [
-                "BB shell · Square cut · see cut list",
-                "Seat tube · End 2 · Square cut",
-                "Head tube · Square cut · see cut list",
-            ]
-        };
-        for label in square {
+        for label in words.square {
             blocks.push(Block::line(Line::new(x0, 3.2, label)));
         }
     }
@@ -1573,6 +1593,32 @@ mod tests {
         // document version to exercise the fallback to template pages alone.
         pack.shop_sheets.as_mut().unwrap().document["schema_version"] = serde_json::json!(0);
         assert_eq!(pages(&pack).unwrap().len(), 1 + 6);
+    }
+
+    /// The square cuts have no template: the contents page names them in the
+    /// project's language.
+    #[cfg(feature = "shop-sheets")]
+    #[test]
+    fn square_cuts_are_listed_in_the_pack_language() {
+        let catalog = include_str!("../../../src/bikecraft/data/catalog.json");
+        let document = include_str!("../../../tests/fixtures/core_contract/v1/dropout_miters.json");
+        for (language, head) in [
+            ("it", "Tubo sterzo · Taglio dritto"),
+            ("en", "Head tube · Square cut"),
+            ("de", "Steuerrohr · Gerader Schnitt"),
+            ("es", "Tubo de dirección · Corte recto"),
+            ("fr", "Douille de direction · Coupe droite"),
+            ("pt", "Tubo da direção · Corte reto"),
+        ] {
+            let mut pack = pack("a4", vec![(400., 250.)]);
+            pack.language = language.into();
+            pack.shop_sheets = Some(ShopSheets {
+                document: serde_json::from_str(document).unwrap(),
+                catalog: serde_json::from_str(catalog).unwrap(),
+            });
+            let contents = &pages(&pack).unwrap()[0].svg;
+            assert!(contents.contains(head), "{language}: {head}");
+        }
     }
 
     /// #295: a seat-tube cope keeps its FRONT/BACK lines and, when the cope is
