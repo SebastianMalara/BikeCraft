@@ -202,6 +202,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
         else:
             warnings.append('L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: '
                             'controlla Reach e avancentro.')
+            next(row for row in mapped if row['field'] == 'front_center')['field'] = 'front_center_straight'
         if drop is not None and parts_read:
             angle = math.radians(changes.get('head_angle', geometry['head_angle']))
             stack = drop + (head + lower + fork[0])*math.sin(angle) - fork[1]*math.cos(angle)
@@ -210,10 +211,11 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
                 stack_computed = True
     if fork is not None and fork_type == '1':
         warnings.append('Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.')
-    if (not parts_read or mode == 'effective_top_tube_angle'
-            or (mode == 'front_center_head_length' and not stack_computed)):
+    if not parts_read:
         warnings.append('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
                         'Si usano i valori del preset: controllali.')
+    elif mode == 'front_center_head_length' and not stack_computed:
+        warnings.append('Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.')
 
     document = run('project.geometry', {'document':base, 'changes':changes, 'mode':mode, 'values':values})['document']
     document['origin_format'] = 'bikecad_bcad'

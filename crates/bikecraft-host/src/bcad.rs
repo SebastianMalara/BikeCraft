@@ -16,6 +16,7 @@ pub const MAX_BYTES: usize = 500_000;
 const FRONT_STYLE: &str = "Top tube front center measure style";
 const JAVA_DTD_URL: &str = "http://java.sun.com/dtd/properties.dtd";
 const HEAD_TUBE: &str = "Head tube length textfield";
+const STACK_WARNING: &str = "Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.";
 const FRONT_CENTRE_WARNING: &str = "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.";
 const FRONT_PAIR_WARNING: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
 const SAG_WARNING: &str = "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.";
@@ -51,6 +52,7 @@ pub const MESSAGE_KEYS: &[(&str, &str)] = &[
     (SAG_WARNING, "import.warning.sag"),
     (FORK_WARNING, "import.warning.fork"),
     (FRONT_CENTRE_WARNING, "import.warning.frontCenter"),
+    (STACK_WARNING, "import.warning.stack"),
 ];
 
 /// Studio's message key for a host text, if it has one.
@@ -628,7 +630,12 @@ pub fn import(
                 }
                 values.insert("front_center".into(), level);
             }
-            None => warnings.push(FRONT_CENTRE_WARNING),
+            None => {
+                warnings.push(FRONT_CENTRE_WARNING);
+                if let Some(row) = mapped.iter_mut().find(|row| row["field"] == "front_center") {
+                    row["field"] = json!("front_center_straight");
+                }
+            }
         }
         if let (Some(drop), Some(head), Some(lower), Some((along, rake))) = (drop, head, lower, fork) {
             let angle = number(&changes, "head_angle")
@@ -644,11 +651,10 @@ pub fn import(
     if fork.is_some() && fork_type == "1" {
         warnings.push(SAG_WARNING);
     }
-    if !parts_read
-        || mode == "effective_top_tube_angle"
-        || (mode == "front_center_head_length" && !stack_computed)
-    {
+    if !parts_read {
         warnings.push(FORK_WARNING);
+    } else if mode == "front_center_head_length" && !stack_computed {
+        warnings.push(STACK_WARNING);
     }
     let mut document = run(
         "project.geometry",

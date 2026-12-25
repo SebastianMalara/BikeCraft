@@ -2058,6 +2058,8 @@ export const messages = {
   "import.warning.bb": {"it": "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.", "en": "The file’s bottom bracket mode is not converted. Preset BB drop is used."},
   "import.warning.outside": {"it": "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.", "en": "Shaped tubes, components and graphical details are excluded from this import."},
   "import.warning.frontCenter": {"it": "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.", "en": "The file's front centre is measured in a straight line and cannot be converted to horizontal here: check Reach and front centre."},
+  "import.warning.stack": {"it": "Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.", "en": "The stack cannot be worked out from this file: the preset's stack is used, check it."},
+  "import.field.front_center_straight": {"it": "Avancentro diretto", "en": "Direct front-centre"},
   "import.warning.fork": {"it": "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.", "en": "The file's fork, headset or head tube was not fully read. The preset's values are used: check them."},
   "import.warning.sag": {"it": "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.", "en": "Suspension fork: length taken from the file, sag not subtracted."},
   "import.warning.derived": {"it": "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.", "en": "Some dimensions are recalculated from imported modes using the preset."},

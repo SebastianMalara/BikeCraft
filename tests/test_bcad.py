@@ -1,4 +1,7 @@
 import hashlib
+import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -121,7 +124,21 @@ FRONT_WARNING = 'La coppia di quote anteriori è incompleta o non supportata. Si
 FRONT_CENTRE_WARNING = ('L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: '
                         'controlla Reach e avancentro.')
 SAG_WARNING = 'Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.'
+STACK_WARNING = ('Lo stack non si può ricavare da questo file: si usa quello del preset, '
+                 'controllalo.')
 PRESET_FORK = (370, 45)
+
+
+def test_studio_names_every_bcad_sentence_in_its_own_words():
+    assets = Path(__file__).parents[1] / 'src/bikecraft/studio_assets'
+    studio = (assets / 'studio.js').read_text(encoding='utf-8')
+    known = json.loads(re.search(r'const importWarnings = (\{.*?\});\n', studio).group(1))
+    for sentence, key in ((FORK_WARNING, 'fork'), (SAG_WARNING, 'sag'),
+                          (FRONT_CENTRE_WARNING, 'frontCenter'), (STACK_WARNING, 'stack')):
+        assert known.get(sentence) == f'import.warning.{key}'
+        for name in ('messages.js', 'messages-de.js', 'messages-es.js', 'messages-fr.js', 'messages-pt.js'):
+            assert f'"import.warning.{key}": ' in (assets / name).read_text(encoding='utf-8')
+    assert '"front_center_straight"' in re.search(r'const importFieldKeys = .*', studio).group(0)
 
 
 def level(**changed):
@@ -172,33 +189,34 @@ def test_2_3_front_centre_computes_the_level_stack(bb):
     row, = [row for row in result['mapped_fields'] if row['field'] == 'front_center']
     assert row['value'] == pytest.approx(591.5646, abs=1e-3)
     assert native_runtime.preview(doc)['controls']['front_center'] == pytest.approx(591.5646, abs=1e-3)
-    assert FORK_WARNING not in result['warnings'] and FRONT_WARNING not in result['warnings']
+    assert not {FORK_WARNING, FRONT_WARNING, STACK_WARNING} & set(result['warnings'])
 
 
 @pytest.mark.parametrize('changed', [{'Wheel_diameter_front': 700}, {'BB_textfield': None}])
 def test_front_centre_is_not_converted_without_a_drop_and_equal_wheels(changed):
     result, _, _ = imported(level(**FRONT_CENTRE, **changed))
-    row, = [row for row in result['mapped_fields'] if row['field'] == 'front_center']
-    assert row['value'] == 595.93
+    row, = [row for row in result['mapped_fields'] if row['key'] == 'FCD textfield']
+    assert (row['field'], row['value']) == ('front_center_straight', 595.93)
     assert FRONT_CENTRE_WARNING in result['warnings'] and FRONT_WARNING not in result['warnings']
 
 
-@pytest.mark.parametrize('changed', [
-    {'Wheel_diameter_front': 700},       # 4: unequal wheels
-    {'Fork_type': None},                 # 5: fork not accepted
-    {'BB_textfield': None},              # drop not known
+@pytest.mark.parametrize('changed,says,never', [
+    ({'Wheel_diameter_front': 700}, STACK_WARNING, FORK_WARNING),  # 4: unequal wheels
+    ({'Fork_type': None}, FORK_WARNING, STACK_WARNING),            # 5: fork not accepted
+    ({'BB_textfield': None}, STACK_WARNING, FORK_WARNING),         # drop not known
 ])
-def test_4_5_front_centre_keeps_the_preset_stack_and_says_so(changed):
+def test_4_5_front_centre_keeps_the_preset_stack_and_says_so(changed, says, never):
     result, doc, g = imported(level(**FRONT_CENTRE, **changed))
     assert g['stack'] == 555
-    assert FORK_WARNING in result['warnings']
+    assert says in result['warnings'] and never not in result['warnings']
 
 
-def test_6_effective_top_tube_reads_the_parts_and_warns():
+def test_6_effective_top_tube_reads_the_parts_and_says_nothing_false():
     result, doc, g = imported(level(Top_tube_front_center_measure_style=0, FCD_textfield=540,
                                     Top_tube_angle_textfield=5, Stack=None))
     assert g['fork_offset'] == 47 and g['lower_headset_stack'] == 10 and g['head_length'] == 150
-    assert FORK_WARNING in result['warnings']
+    # All three parts were read and the stack is solved from the file's top tube.
+    assert not {FORK_WARNING, STACK_WARNING} & set(result['warnings'])
 
 
 @pytest.mark.parametrize('changed', [

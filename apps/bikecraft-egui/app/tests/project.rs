@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::engine::Engine;
+use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
@@ -237,6 +238,28 @@ fn a_level_bcad_bike_shows_the_files_values() {
         let ground = Engine::field_value(drawing, key, false).unwrap();
         assert!((ground - file).abs() < 0.1, "{key}: shown {ground}, file {file}");
     }
+}
+
+/// Unequal wheels: the front centre stays the file's straight number, the row says
+/// so, and the default project name is in the interface's language.
+#[test]
+fn an_unconverted_front_centre_is_named_straight_and_the_project_name_is_translated() {
+    let mut h = harness();
+    app(&mut h).settings.lang = Lang::Fr;
+    let fixture = repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad");
+    let text = std::fs::read_to_string(fixture)
+        .unwrap()
+        .replace("measure style\">3<", "measure style\">1<")
+        .replace("Wheel diameter front\">680<", "Wheel diameter front\">700<");
+    let path = scratch("straight.bcad");
+    std::fs::write(&path, text).unwrap();
+    open_file(&mut h, Purpose::Bcad, path);
+    let a = app(&mut h);
+    let review = a.import_review.as_ref().unwrap().result.as_ref().ok().unwrap();
+    assert!(review.rows.iter().any(|(label, _)| label.starts_with("Distance directe à l’axe avant")), "{:?}", review.rows);
+    assert!(review.name.ends_with("Projet BCAD"), "{}", review.name);
+    a.accept_import();
+    assert_eq!(a.doc().name(Lang::Fr), "Projet BCAD");
 }
 
 #[test]

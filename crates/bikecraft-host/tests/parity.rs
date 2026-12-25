@@ -147,8 +147,9 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     const FRONT_CENTRE: &str = "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.";
     let front_row =|i: &bcad::Import| {
         let rows = i.report["mapped_fields"].as_array().unwrap();
-        rows.iter().find(|r| r["field"] == "front_center").unwrap()["value"].as_f64().unwrap()
+        rows.iter().find(|r| r["key"] == "FCD textfield").unwrap()["value"].as_f64().unwrap()
     };
+    const STACK: &str = "Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.";
     let front_centre = [(STYLE, Some("1")),("FCD textfield", Some("595.93")), ("Stack", None)];
     let with = |base: &[(&'static str, Option<&'static str>)], extra: &[(&'static str, Option<&'static str>)]| {
         [base, extra].concat()
@@ -172,17 +173,23 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
         let i = level(&with(&front_centre, &[no]), &resources);
         assert_eq!(front_row(&i), 595.93, "{no:?}");
         assert!(warns(&i, FRONT_CENTRE) && !warns(&i, FRONT), "{no:?}");
+        let rows = i.report["mapped_fields"].as_array().unwrap();
+        assert!(rows.iter().any(|r| r["field"] == "front_center_straight"), "{no:?}");
     }
-    // 4, 5: unequal wheels, fork not accepted, drop not known.
-    for no in [("Wheel diameter front", Some("700")), ("Fork type", None), ("BB textfield", None)] {
+    // 4, 5: only the stack is the preset's, or a part fell back.
+    for (no, says, never) in [
+        (("Wheel diameter front", Some("700")), STACK, FORK),
+        (("Fork type", None), FORK, STACK),
+        (("BB textfield", None), STACK, FORK),
+    ] {
         let i = level(&with(&front_centre, &[no]), &resources);
         assert_eq!(g(&i, "stack"), 555., "{no:?}");
-        assert!(warns(&i, FORK), "{no:?}");
+        assert!(warns(&i, says) && !warns(&i, never), "{no:?}");
     }
     // 6: effective top tube.
     let i = level(&[(STYLE, Some("0")), ("FCD textfield", Some("540")), ("Top tube angle textfield", Some("5")), ("Stack", None)], &resources);
     assert_eq!((g(&i, "fork_offset"), g(&i, "head_length")), (47., 150.));
-    assert!(warns(&i, FORK));
+    assert!(!warns(&i, FORK) && !warns(&i, STACK));
     // 7: forks not accepted, then types 1 and 2.
     for no in [("Fork type", None), ("Fork type", Some("9")), ("ForkLengthMeasurement0", Some("2")), ("FORK0L", None), ("FORK0R", None)] {
         let i = level(&[no], &resources);

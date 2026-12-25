@@ -736,6 +736,7 @@ export async function importBcad(payload, run) {
       mapped.find((row) => row.field === "front_center").value = values.front_center;
     } else {
       warnings.push("L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.");
+      mapped.find((row) => row.field === "front_center").field = "front_center_straight";
     }
     if (drop !== null && partsRead) {
       const angle = (changes.head_angle ?? geometry.head_angle) * (Math.PI / 180);
@@ -747,8 +748,10 @@ export async function importBcad(payload, run) {
     }
   }
   if (fork !== null && forkType === "1") warnings.push("Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.");
-  if (!partsRead || mode === "effective_top_tube_angle" || (mode === "front_center_head_length" && !stackComputed)) {
+  if (!partsRead) {
     warnings.push("Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.");
+  } else if (mode === "front_center_head_length" && !stackComputed) {
+    warnings.push("Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.");
   }
   const document = (await run("project.geometry", { document: base, changes, mode, values })).document;
   document.origin_format = "bikecad_bcad";
