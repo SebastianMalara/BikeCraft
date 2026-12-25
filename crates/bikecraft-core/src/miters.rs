@@ -1479,14 +1479,16 @@ fn study_output(
         let id = t["id"].as_str().unwrap();
         let name = crate::hole_wrap::host_name(language, id);
         let name = if name == id {
-            language.choose(
-                "Tubo aggiuntivo",
-                "Extra tube",
-                "Zusatzrohr",
-                "Tubo adicional",
-                "Tube supplémentaire",
-                "Tubo adicional",
-            )
+            language
+                .choose(
+                    "Tubo aggiuntivo",
+                    "Extra tube",
+                    "Zusatzrohr",
+                    "Tubo adicional",
+                    "Tube supplémentaire",
+                    "Tubo adicional",
+                )
+                .into()
         } else {
             name
         };

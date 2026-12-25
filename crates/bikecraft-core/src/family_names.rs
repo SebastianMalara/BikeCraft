@@ -11,6 +11,24 @@ pub fn family_name(id: &str, language: usize) -> Option<&'static str> {
         .map(|(_, names)| names[language])
 }
 
+/// The name of a tube the user added and did not name (`aggiuntivo-<n>`), as the
+/// app's panels word it (`extraTube.name`).
+pub fn numbered_name(id: &str, language: usize) -> Option<String> {
+    let id = id.strip_prefix("extra_tube_").unwrap_or(id);
+    let n = id
+        .strip_prefix("aggiuntivo-")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))?;
+    let words = [
+        "Tubo aggiuntivo",
+        "Extra tube",
+        "Zusatzrohr",
+        "Tubo adicional",
+        "Tube supplémentaire",
+        "Tubo adicional",
+    ];
+    Some(format!("{} {n}", words[language]))
+}
+
 const NAMES: &[(&str, [&str; 6])] = &[
     (
         "beam-brace",

@@ -57,7 +57,12 @@ fn language_index(language: &str) -> usize {
     CODES.iter().position(|code| *code == language).unwrap_or(1)
 }
 
-fn member_label(id: &str, language: usize) -> &str {
+fn member_label(id: &str, language: usize) -> std::borrow::Cow<'_, str> {
+    bikecraft_core::numbered_name(id, language)
+        .map_or_else(|| fixed_label(id, language).into(), Into::into)
+}
+
+fn fixed_label(id: &str, language: usize) -> &str {
     let labels = match id {
         "top_tube" => [
             "Tubo orizzontale",
@@ -1628,7 +1633,7 @@ pub(crate) fn drawings(
                     "Material não indicado",
                 ][lang]
             },
-            |material| member_label(material, lang),
+            |material| fixed_label(material, lang),
         );
         let size = |[width, height]: [f64; 2]| {
             if (width - height).abs() < 1e-6 {

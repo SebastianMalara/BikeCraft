@@ -39,7 +39,7 @@ pub mod frontend;
 mod general_graph;
 pub mod geometry;
 pub mod ground;
-pub use family_names::family_name;
+pub use family_names::{family_name, numbered_name};
 mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;

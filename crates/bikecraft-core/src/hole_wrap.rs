@@ -10,6 +10,7 @@ use crate::{
     CoreError, CoreResult,
 };
 use serde_json::{json, Value};
+use std::borrow::Cow;
 use std::f64::consts::TAU;
 
 type Point = [f64; 2];
@@ -308,7 +309,12 @@ pub(crate) fn valid_host(host: &str) -> bool {
     ) || crate::topology::valid_member_id(host.strip_prefix("extra_tube_").unwrap_or(host))
 }
 
-pub(crate) fn host_name(language: Language, host: &str) -> &str {
+pub(crate) fn host_name(language: Language, host: &str) -> Cow<'_, str> {
+    crate::family_names::numbered_name(host, language as usize)
+        .map_or_else(|| Cow::Borrowed(named_host(language, host)), Cow::Owned)
+}
+
+fn named_host(language: Language, host: &str) -> &str {
     match host {
         "top_tube" => language.choose(
             "Orizzontale",
@@ -519,7 +525,7 @@ pub(crate) fn drill_study(
     let language = output.language;
     let braze = holes.iter().any(|h| h.braze.is_some());
     let label = if braze {
-        host_name(language, host).to_owned()
+        host_name(language, host).into_owned()
     } else {
         format!(
             "{} · {}",
@@ -577,5 +583,9 @@ mod tests {
     fn the_head_tube_host_has_the_app_name() {
         assert_eq!(host_name(Language::It, "head_tube"), "Tubo sterzo");
         assert_eq!(host_name(Language::Pt, "head_tube"), "Tubo da direção");
+        assert_eq!(
+            host_name(Language::De, "extra_tube_aggiuntivo-2"),
+            "Zusatzrohr 2"
+        );
     }
 }

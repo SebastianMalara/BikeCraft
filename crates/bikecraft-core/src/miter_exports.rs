@@ -920,6 +920,8 @@ impl<'a> Template<'a> {
             .joint
             .strip_prefix("extra:")
             .and_then(|s| s.split(':').next())
+            // Only a name the user typed: the app's own ids are named in the title.
+            .filter(|id| crate::hole_wrap::host_name(l, id) == *id)
         {
             label(112., 14., 9., id.into());
         }

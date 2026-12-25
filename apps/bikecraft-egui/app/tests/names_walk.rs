@@ -123,10 +123,20 @@ fn shown(app: &mut BikeCraftApp, lang: Lang) -> Vec<(String, String)> {
 }
 
 #[test]
+fn an_added_tube_prints_the_name_the_panels_show() {
+    for (index, lang) in Lang::ALL.into_iter().enumerate() {
+        let shown = extra_tube_name(lang, "aggiuntivo-2");
+        assert_eq!(bikecraft_core::numbered_name("extra_tube_aggiuntivo-2", index), Some(shown));
+    }
+    assert_eq!(bikecraft_core::numbered_name("aggiuntivo-x", 0), None);
+}
+
+#[test]
 fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
     let engine = Engine::new().unwrap();
     let mut raw = BTreeSet::new();
     let mut seen = BTreeSet::new();
+    let mut printed = 0;
     for (name, document) in documents(&engine) {
         let mut all = BTreeSet::new();
         ids(&document, &mut all);
@@ -147,6 +157,20 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
                 }
             }
         }
+        // The printed templates of the added tubes. An end with nothing to cope
+        // has none.
+        for id in &tubes {
+            for end in ["start", "end"] {
+                let request = json!({"contract_version":1,"operation":"frame.miter",
+                    "payload":{"document":document,"joint":format!("extra:{id}:{end}"),"template_language":"de"}});
+                let Ok(report) = bikecraft_core::execute_typed(&request, engine.resources()) else { continue };
+                let Some(svg) = report["template_svg"].as_str() else { continue };
+                printed += 1;
+                for text in svg.split('>').filter_map(|part| part.split('<').next()) {
+                    raw.extend(all.iter().filter(|id| shows(text, id)).map(|id| format!("{id} @ template")));
+                }
+            }
+        }
         for lang in [Lang::It, Lang::De] {
             let settings = Settings { lang, ..Settings::default() };
             let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
@@ -160,4 +184,5 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
     println!("ids walked: {seen:?}");
     assert!(seen.iter().any(|id| id.starts_with("longtail-")) && seen.iter().any(|id| id.starts_with("captain-")));
     assert!(raw.is_empty(), "{raw:#?}");
+    assert!(printed > 20, "only {printed} templates were read");
 }

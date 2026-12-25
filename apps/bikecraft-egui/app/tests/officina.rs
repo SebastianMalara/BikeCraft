@@ -1521,8 +1521,8 @@ fn print_preview_and_curved_bridge_stock() {
 
 #[test]
 fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
-    for (family, id, first, second) in
-        [("tandem", "timing-boom", "BB shell", "Captain BB"), ("long_john", "output-arm", "Steering column", "Steering rod")]
+    for (family, tube, first, second) in
+        [("tandem", "Timing boom", "BB shell", "Captain BB"), ("long_john", "Steering arm", "Steering column", "Steering rod")]
     {
         let mut a = app(Lang::En);
         let project = studio(&a.engine, "project.special_frame.apply", json!({"family":family,"variant":"diamond"}));
@@ -1536,7 +1536,7 @@ fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .any(|t| t["tube"] == id && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
+                    .any(|t| t["tube"] == tube && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
                 "{family} {label}"
             );
         }
