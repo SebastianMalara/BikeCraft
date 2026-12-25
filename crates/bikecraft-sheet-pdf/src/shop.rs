@@ -2045,11 +2045,7 @@ mod tests {
                 "Con el tubo del sillín ya montado",
                 "en la plantilla 1:1",
             ),
-            (
-                "fr",
-                "Tube de selle monté",
-                "sur le gabarit 1:1",
-            ),
+            ("fr", "Tube de selle monté", "sur le gabarit 1:1"),
             ("pt", "Tubo do selim montado", "no molde 1:1"),
         ] {
             let down = one(&document, &resources, language, "down_tube");
@@ -2111,8 +2107,14 @@ mod tests {
         tapered["geometry"]["head_od"] = json!(56.);
         tapered["geometry"]["head_upper_od"] = json!(50.);
         let mut equal = butted.clone();
-        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][4]["s_mm"] = json!(575.);
-        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][3]["s_mm"] = json!(560.);
+        // The stations that leave the same butt at both ends of this cut tube.
+        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][3]["s_mm"] = json!(470.61);
+        equal["geometry"]["tube_overrides"]["top_tube"]["stations"][4]["s_mm"] = json!(485.61);
+        let page = one(&equal, &resources, "de", "top_tube");
+        assert!(
+            page.contains("An beiden Enden gleich viel kürzen"),
+            "{page}"
+        );
         let mut sleeved = road.clone();
         sleeved["geometry"]["joining"] = json!({"default":{"method":"sleeved","gap_mm":1.0}});
         for (name, document) in [
