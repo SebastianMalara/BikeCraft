@@ -376,6 +376,8 @@ fn exports_equal_studio_for_three_examples_and_three_settings() {
         } else {
             &export.plain.svg
         };
+        // Studio's Italian head tube is "Sterzo"; the app names it "Tubo sterzo".
+        let studio_svg = studio_svg.replace("aria-label=\"Sterzo\"", "aria-label=\"Tubo sterzo\"");
         let errors = same_svg(ours, &studio_svg);
         if !errors.is_empty() {
             std::fs::write(std::env::temp_dir().join(format!("c4-{name}.svg")), ours).unwrap();

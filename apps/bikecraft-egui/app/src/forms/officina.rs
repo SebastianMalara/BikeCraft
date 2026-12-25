@@ -144,7 +144,9 @@ pub(crate) fn member_label(lang: Lang, id: &str) -> String {
             return label;
         }
     }
-    id.to_string()
+    let slug = id.strip_prefix("extra_tube_").unwrap_or(id);
+    let name = super::telaio::extra_tube_label(lang, slug);
+    if name != slug { name } else { id.to_string() }
 }
 
 /// Studio's `fileWord` (`i18n.js`): ASCII words joined by hyphens.
@@ -545,7 +547,7 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
     }
     let mut extra = |id: &str, dimensions: String| {
         for end in ["start", "end"] {
-            let name = if id == "stoker-seat" { stoker } else { id };
+            let name = if id == "stoker-seat" { stoker.to_string() } else { super::telaio::extra_tube_label(lang, id) };
             let mut label = format!("{name} · {}", lang.t(&format!("cables.guide.{end}")));
             if show_stock {
                 label.push_str(&format!(" · {dimensions}"));
@@ -1075,7 +1077,7 @@ fn pack_tube(lang: Lang, joint: &str, result: Option<&Value>) -> (String, String
 fn pack_tube_label(lang: Lang, role: &str, joint: &str) -> String {
     if let Some(extra) = joint.strip_prefix("extra:") {
         if let Some((id, _)) = extra.rsplit_once(':') {
-            return id.to_string();
+            return super::telaio::extra_tube_label(lang, id);
         }
     }
     let role = match role {

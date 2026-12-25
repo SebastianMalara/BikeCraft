@@ -870,7 +870,7 @@ fn member(ctx: &Ctx, id: &str) -> String {
         "rear_axle" => "annotation.datum.rear_axle",
         "rear_dropout_reference_left" => "shop.pointLabels.dropout_left_reference",
         "rear_dropout_reference_drive" => "shop.pointLabels.dropout_drive_reference",
-        _ => return id.strip_prefix("extra_tube_").unwrap_or(id).to_string(),
+        _ => return super::telaio::extra_tube_label(ctx.lang, id),
     };
     ctx.t(key)
 }

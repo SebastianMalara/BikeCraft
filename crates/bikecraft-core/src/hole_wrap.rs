@@ -457,7 +457,8 @@ pub(crate) fn host_name(language: Language, host: &str) -> &str {
             "Boîtier de pédalier",
             "Caixa do pedaleiro",
         ),
-        _ => host.strip_prefix("extra_tube_").unwrap_or(host),
+        _ => crate::family_names::family_name(host, language as usize)
+            .unwrap_or_else(|| host.strip_prefix("extra_tube_").unwrap_or(host)),
     }
 }
 

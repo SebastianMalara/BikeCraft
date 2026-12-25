@@ -546,7 +546,7 @@ pub fn part_label(lang: crate::i18n::Lang, id: &str) -> String {
 }
 
 /// A node's dimensions in words, for its tooltip ("Reach / Stack").
-fn driver_names(lang: crate::i18n::Lang, node: &Node) -> String {
+pub fn node_name(lang: crate::i18n::Lang, node: &Node) -> String {
     if let Some((id, end)) = node.id.strip_prefix("extra:").and_then(|id| id.rsplit_once(':')) {
         let tube = crate::forms::telaio::extra_tube_label(lang, id);
         let position = lang.t(if end == "start" { "topology.startPosition" } else { "topology.endPosition" });
@@ -1343,7 +1343,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") }.to_string();
             (title, hint, egui::Role::Button)
         } else {
-            let names = driver_names(lang, node);
+            let names = node_name(lang, node);
             let mut hint = lang.t(if movable { "node_hint" } else { "drawing.sideLocked" }).to_string();
             if opens {
                 hint = format!("{hint}\n{}", lang.t(if finger { "node_tap_hint" } else { "node_click_hint" }));
@@ -1724,7 +1724,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
-                node.component.as_deref().map_or_else(|| driver_names(lang, node), |id| component_name(lang, id))
+                node.component.as_deref().map_or_else(|| node_name(lang, node), |id| component_name(lang, id))
             })
         }
     };

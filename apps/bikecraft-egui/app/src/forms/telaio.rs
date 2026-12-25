@@ -216,12 +216,20 @@ fn topology(c: &Ctx) -> Form {
 
 pub(super) const STANDARD_HOSTS: &[&str] = &["seat_tube", "down_tube", "head_tube", "top_tube", "bb_shell", "rear_axle"];
 
-/// An added tube's name: the mixte's own have one, the numbered ones are
-/// translated, a typed one stays as typed.
+/// An added tube's or joint's name: a family's own have one, the numbered ones
+/// are translated, a typed one stays as typed.
 pub fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let member = format!("shop.memberLabels.{id}");
-    if lang.has(&member) {
-        return lang.t(&member).to_owned();
+    let id = id.strip_prefix("joint:").unwrap_or(id);
+    let id = id.strip_prefix("extra_tube_").unwrap_or(id);
+    for key in [format!("shop.memberLabels.{id}"), format!("mine.joint.{id}")] {
+        if lang.has(&key) {
+            return lang.t(&key).to_owned();
+        }
+    }
+    // Joint names come with the deferred texts: the first ask starts the load
+    // (native embeds them), and the next frame has the name.
+    if id.contains('-') {
+        crate::forms::componenti::deferred::status_for(lang);
     }
     id.strip_prefix("aggiuntivo-")
         .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))

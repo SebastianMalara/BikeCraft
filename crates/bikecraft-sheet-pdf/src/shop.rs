@@ -194,7 +194,10 @@ fn member_label(id: &str, language: usize) -> &str {
         "carbon" => [
             "Carbonio", "Carbon", "Carbon", "Carbono", "Carbone", "Carbono",
         ],
-        _ => return id.strip_prefix("extra_tube_").unwrap_or(id),
+        _ => {
+            return bikecraft_core::family_name(id, language)
+                .unwrap_or_else(|| id.strip_prefix("extra_tube_").unwrap_or(id))
+        }
     };
     labels[language]
 }
