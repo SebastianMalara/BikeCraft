@@ -994,7 +994,8 @@ fn configure_keeps_cadence_clear_of_the_scale_at_laptop_widths() {
             let mut h = harness_in(Vec2::new(width, 800.), lang, false);
             app(&mut h).open_sample();
             run(&mut h, "drive_wizard");
-            let cadence = h.get_by_label(lang.t("driveConfig.cadence")).rect();
+            // The box carries the same name as the words beside it.
+            let cadence = h.get_by_role_and_label(egui::Role::Label, lang.t("driveConfig.cadence")).rect();
             let gain = h.get_by_label(lang.t("driveConfig.scale.gain")).rect();
             assert!(cadence.left() >= gain.right() || cadence.top() >= gain.bottom(), "{lang:?} {width} {cadence:?} {gain:?}");
             assert!(cadence.right() <= app(&mut h).probe.window.unwrap().right());

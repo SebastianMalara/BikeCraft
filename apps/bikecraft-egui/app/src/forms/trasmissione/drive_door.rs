@@ -156,6 +156,22 @@ mod tests {
         }
     }
 
+    /// A screen reader reads each of Configura's boxes by the words beside it.
+    #[test]
+    fn every_box_in_configure_has_the_name_beside_it() {
+        use egui_kittest::kittest::NodeT as _;
+        for lang in Lang::ALL {
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            open(&mut h, "drive_wizard");
+            let names: Vec<_> = h.query_all_by(|n| n.role() == Role::TextInput).map(|n| n.accesskit_node().label()).collect();
+            assert!(names.len() >= 4, "{lang:?}: {names:?}");
+            for key in ["driveConfig.ringTeeth", "driveConfig.crankLength", "driveConfig.cogTeeth", "driveConfig.cadence"] {
+                assert!(names.iter().any(|n| n.as_deref() == Some(lang.t(key))), "{lang:?} {key}: {names:?}");
+            }
+            assert!(names.iter().all(|n| n.as_deref().is_some_and(|n| !n.is_empty())), "{lang:?}: {names:?}");
+        }
+    }
+
     #[test]
     fn a_refusal_is_read_whole_beside_its_field_on_a_phone() {
         for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {

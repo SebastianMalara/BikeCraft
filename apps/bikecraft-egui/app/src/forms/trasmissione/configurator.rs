@@ -778,9 +778,13 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
         let label = lang.t(INPUT_LABELS[key]);
         let trimmed = text.trim();
+        if trimmed.is_empty() && input_range(key).is_some() {
+            return Err(lang.f("refusal.empty", &[("field", label)]));
+        }
         // A number outside its range gets the range, not «not a number».
         if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
-            let fmt = |v: f64| lang.number(v, 0);
+            let unit = if key == CADENCE { "rpm" } else { "mm" };
+            let fmt = |v: f64| format!("{} {unit}", lang.number(v, 0));
             let (lo_str, hi_str) = (fmt(lo), fmt(hi));
             return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
         }
@@ -1387,11 +1391,17 @@ fn input_range(key: usize) -> Option<(f64, f64)> {
     }
 }
 
+/// The words beside a box are also its name for a screen reader.
+fn name_box(ui: &Ui, response: &egui::Response, name: &str) {
+    ui.ctx().accesskit_node_builder(response.id, |node| node.set_label(name));
+}
+
 /// Teeth typed by hand: the draft lives in the configurator; it applies when the
 /// field loses focus (Enter or Tab).
-fn teeth_field(ui: &mut Ui, id: usize, text: &mut String, enabled: bool) -> Option<String> {
+fn teeth_field(ui: &mut Ui, name: &str, id: usize, text: &mut String, enabled: bool) -> Option<String> {
     let id = Id::NULL.with(id);
     let resp = ui.add_enabled(enabled, egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width() - 2.0));
+    name_box(ui, &resp, name);
     reveal_rejected(ui, &resp);
     resp.lost_focus().then(|| text.clone())
 }
@@ -1412,6 +1422,7 @@ fn number_field(
     let id = Id::NULL.with(key);
     let mut text = draft.take().unwrap_or_else(|| shown.clone());
     let resp = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(width));
+    name_box(ui, &resp, lang.t(INPUT_LABELS[key]));
     reveal_rejected(ui, &resp);
     let parse = |text: &str| text.trim().replace(',', ".").parse::<f64>().ok();
     let typed = parse(&text);
@@ -1514,7 +1525,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             || plan.front == Front::TwoSpeed && record(&c.state.front_product)["drivetrain"]["fit"]["chainring_teeth"].is_number();
         let mut text = c.ring_text.clone();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, RINGS_INPUT, &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, &tr(label), RINGS_INPUT, &mut text, !fixed));
         c.ring_text = text;
         if let Some(v) = typed {
             c.set_teeth(true, &v);
@@ -1571,7 +1582,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let mut text = c.cog_text.clone();
         let fixed = !c.state.cassette.is_empty();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, COGS_INPUT, &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, &tr(label), COGS_INPUT, &mut text, !fixed));
         c.cog_text = text;
         if let Some(v) = typed {
             c.set_teeth(false, &v);
