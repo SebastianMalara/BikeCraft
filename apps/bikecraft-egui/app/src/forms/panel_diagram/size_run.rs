@@ -315,12 +315,14 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
 
     let mut inspect_now = false;
     let opened = app.panel().unwrap().opened;
+    let width = crate::form_ui::drawing_width(body);
     let scroll = egui::ScrollArea::vertical()
         .id_salt(("size-run", opened))
         .auto_shrink([false, false])
         .min_scrolled_height(0.0)
         .animated(false)
         .show(body, |ui| {
+            ui.set_max_width(width);
             ui.spacing_mut().interact_size = vec2(24., 24.);
             if state.apply {
                 ui.disable();

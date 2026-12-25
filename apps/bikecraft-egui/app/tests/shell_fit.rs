@@ -2522,3 +2522,49 @@ fn a_list_closed_by_a_resize_leaves_the_focus_on_the_search_field() {
     assert!(!egui::Popup::is_any_open(&ctx));
     assert_eq!(ctx.memory(|m| m.focused()), Some(search));
 }
+
+/// Left alone, an open panel stops asking for frames: nothing in it moves by itself. A caret
+/// blink or an animation asks for a later frame or comes to an end, so neither needs an
+/// exception here.
+fn goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String> {
+    for _ in 0..30 {
+        hs.step();
+        if hs.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay != std::time::Duration::ZERO {
+            return Vec::new();
+        }
+    }
+    vec!["never goes idle".into()]
+}
+
+/// The same for a panel that is open while the window goes from a phone to a computer and back.
+#[test]
+fn a_panel_turned_while_open_goes_idle() {
+    let mut hs = harness();
+    full_project(&mut hs, Lang::De);
+    for scale in [1.0, 1.5] {
+        for cmd in ["size_run", "assisted_fit"] {
+            window(&mut hs, vec2(390.0, 844.0), scale);
+            app(&mut hs).open_command(cmd);
+            settle(&mut hs);
+            assert!(app(&mut hs).panel().is_some(), "{cmd} does not open");
+            for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0)] {
+                println!("{cmd} to {size:?} at {scale}");
+                turn(&mut hs, size, scale);
+            }
+            app(&mut hs).close_panel();
+            settle(&mut hs);
+        }
+    }
+}
+
+const LEFT_ALONE: [(Vec2, f32); 8] = [
+    (vec2(1440.0, 900.0), 1.0),
+    (vec2(1440.0, 900.0), 1.5),
+    (vec2(1024.0, 600.0), 1.0),
+    (vec2(1024.0, 600.0), 1.5),
+    (vec2(844.0, 390.0), 1.0),
+    (vec2(844.0, 390.0), 1.5),
+    (vec2(390.0, 844.0), 1.0),
+    (vec2(390.0, 844.0), 1.5),
+];
+shards!(an_open_panel_left_alone_goes_idle, LEFT_ALONE, goes_idle);
