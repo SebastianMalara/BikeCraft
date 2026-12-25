@@ -191,7 +191,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
         drop = values.get('bb_drop')
         if drop is None and 'bb_height' in values:
             drop = radius['rear'] - values['bb_height']
-        if abs(radius['front'] - radius['rear']) >= 1e-6:
+        if not abs(radius['front'] - radius['rear']) < 1e-6:
             drop = None
         # BikeCAD's front centre is the straight line to the front hub (it names the
         # horizontal one apart); BikeCraft holds the horizontal one.
@@ -200,6 +200,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
             values['front_center'] = math.sqrt(straight*straight - drop*drop)
             next(row for row in mapped if row['field'] == 'front_center')['value'] = values['front_center']
         else:
+            drop = None  # nothing further is derived from a front centre that was not converted
             warnings.append('L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: '
                             'controlla Reach e avancentro.')
             next(row for row in mapped if row['field'] == 'front_center')['field'] = 'front_center_straight'
@@ -214,7 +215,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     if not parts_read:
         warnings.append('Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. '
                         'Si usano i valori del preset: controllali.')
-    elif mode == 'front_center_head_length' and not stack_computed:
+    if mode == 'front_center_head_length' and not stack_computed:
         warnings.append('Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.')
 
     document = run('project.geometry', {'document':base, 'changes':changes, 'mode':mode, 'values':values})['document']

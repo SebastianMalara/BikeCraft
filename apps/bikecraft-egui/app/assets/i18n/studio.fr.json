@@ -1679,7 +1679,7 @@
   "import.warning.assumed": "Vérifiez les valeurs d'exemple utilisées pour les cotes manquantes.",
   "import.warning.bb": "Le mode de réglage du pédalier du fichier n’est pas converti. L’abaissement prédéfini du pédalier est utilisé.",
   "import.warning.derived": "Certaines cotes sont recalculées à partir des modes importés avec la configuration prédéfinie.",
-  "import.warning.fork": "La fourche, le jeu de direction ou le tube de direction du fichier n’ont pas été entièrement lus. Les valeurs du préréglage sont utilisées : vérifie-les.",
+  "import.warning.fork": "La fourche, le jeu de direction ou la douille de direction du fichier n’ont pas été entièrement lus. Les valeurs du préréglage sont utilisées : vérifie-les.",
   "import.warning.frontCenter": "La distance avant du fichier est mesurée en ligne droite et ne peut pas être convertie ici en distance horizontale : vérifie le reach et la distance avant.",
   "import.warning.front": "Les cotes avant sont incomplètes ou non prises en charge. Le reach et le stack prédéfinis sont utilisés.",
   "import.warning.joint": "BikeCraft utilise aussi le sommet du tube de selle comme jonction du tube supérieur.",

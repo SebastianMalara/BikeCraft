@@ -2071,7 +2071,7 @@ export const french = {
   "import.warning.frontCenter": "La distance avant du fichier est mesurée en ligne droite et ne peut pas être convertie ici en distance horizontale : vérifie le reach et la distance avant.",
   "import.warning.stack": "Le stack ne peut pas être calculé à partir de ce fichier : celui du préréglage est utilisé, vérifie-le.",
   "import.field.front_center_straight": "Distance directe à l’axe avant",
-  "import.warning.fork": "La fourche, le jeu de direction ou le tube de direction du fichier n’ont pas été entièrement lus. Les valeurs du préréglage sont utilisées : vérifie-les.",
+  "import.warning.fork": "La fourche, le jeu de direction ou la douille de direction du fichier n’ont pas été entièrement lus. Les valeurs du préréglage sont utilisées : vérifie-les.",
   "import.warning.sag": "Fourche suspendue : longueur reprise du fichier, sans déduire le sag.",
   "bikegeocalc.title": "Importer la géométrie",
   "bikegeocalc.source": "Source des mesures",

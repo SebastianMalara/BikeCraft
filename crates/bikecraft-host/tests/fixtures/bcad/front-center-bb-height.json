@@ -313,6 +313,7 @@
   "ignored_count": 2,
   "warnings": [
    "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
+   "Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.",
    "Alcune quote vengono ricalcolate dalle modalità importate usando il preset."
   ]

@@ -170,6 +170,14 @@ const bcadForkCases = [
   ["tall lower stack", { "Lower stack height": 60 }],
   ["short head tube", { "Head tube length textfield": 55 }],
   ["no offset", { "FORK0R": 0 }],
+  ["front centre, no fork type, unequal wheels", { ...frontCentre, "Fork type": null, "Wheel diameter front": 700 }],
+  ["front centre shorter than the drop", { ...frontCentre, "FCD textfield": 130, "Head angle": 89,
+    "Head tube length textfield": 65, "FORK0L": 210, "FORK0R": 0, "BB textfield": 150 }],
+  ["front centre, stack over the limit", { ...frontCentre, "Head tube length textfield": 399,
+    "Lower stack height": 49, "FORK0L": 690, "FORK0R": 0, "BB textfield": 70 }],
+  ["negative offset", { "FORK0R": -5 }],
+  ["negative lower stack", { "Lower stack height": -1 }],
+  ["over long fork", { "FORK0L": 720 }],
 ];
 
 // [label, path, payload, options]. A case is expected to succeed unless its

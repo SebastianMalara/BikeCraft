@@ -164,6 +164,7 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     for bb in [vec![], vec![("BB measure style", Some("1")), ("BB textfield", Some("268"))]] {
         let i = level(&with(&front_centre, &bb), &resources);
         assert!((g(&i, "stack") - 571.).abs() < 0.1, "{}", g(&i, "stack"));
+        assert!((g(&i, "reach") - 380.).abs() < 0.1, "{}", g(&i, "reach"));
         assert!(!warns(&i, FORK) && !warns(&i, FRONT));
         // The straight 595.93, 72 below the hubs: 591.56 horizontal.
         assert!((front_row(&i) - 591.5646).abs() < 1e-3, "{}", front_row(&i));
@@ -176,19 +177,36 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
         let rows = i.report["mapped_fields"].as_array().unwrap();
         assert!(rows.iter().any(|r| r["field"] == "front_center_straight"), "{no:?}");
     }
-    // 4, 5: only the stack is the preset's, or a part fell back.
-    for (no, says, never) in [
-        (("Wheel diameter front", Some("700")), STACK, FORK),
-        (("Fork type", None), FORK, STACK),
-        (("BB textfield", None), STACK, FORK),
+    // 4, 5: the preset's stack is named, with or without a part that fell back.
+    for (no, fell_back) in [
+        (vec![("Wheel diameter front", Some("700"))], false),
+        (vec![("Fork type", None)], true),
+        (vec![("BB textfield", None)], false),
+        (vec![("Fork type", None), ("Wheel diameter front", Some("700"))], true),
     ] {
-        let i = level(&with(&front_centre, &[no]), &resources);
+        let i = level(&with(&front_centre, &no), &resources);
         assert_eq!(g(&i, "stack"), 555., "{no:?}");
-        assert!(warns(&i, says) && !warns(&i, never), "{no:?}");
+        assert!(warns(&i, STACK), "{no:?}");
+        assert_eq!(warns(&i, FORK), fell_back, "{no:?}");
     }
+    // A front centre shorter than the drop gives no stack.
+    let short = [("FCD textfield", Some("130")), ("Head angle", Some("89")), ("Head tube length textfield", Some("65")),
+        ("FORK0L", Some("210")), ("FORK0R", Some("0")), ("BB textfield", Some("150"))];
+    let mut entries: Vec<_> = front_centre.iter().filter(|(k, _)| *k != "FCD textfield").copied().collect();
+    entries.extend(short);
+    let i = level(&entries, &resources);
+    assert_eq!(g(&i, "stack"), 555.);
+    assert!(warns(&i, STACK) && warns(&i, FRONT_CENTRE));
+    // A stack outside the solver's limits is not used.
+    let long = [("Head tube length textfield", Some("399")), ("Lower stack height", Some("49")),
+        ("FORK0L", Some("690")), ("FORK0R", Some("0")), ("BB textfield", Some("70"))];
+    let i = level(&with(&front_centre, &long), &resources);
+    assert_eq!((g(&i, "stack"), g(&i, "head_length"), g(&i, "fork_length")), (555., 399., 690.));
+    assert!(warns(&i, STACK) && !warns(&i, FORK));
     // 6: effective top tube.
     let i = level(&[(STYLE, Some("0")), ("FCD textfield", Some("540")), ("Top tube angle textfield", Some("5")), ("Stack", None)], &resources);
-    assert_eq!((g(&i, "fork_offset"), g(&i, "head_length")), (47., 150.));
+    assert_eq!((g(&i, "fork_offset"), g(&i, "head_length"), g(&i, "lower_headset_stack")), (47., 150., 10.));
+    assert!((g(&i, "fork_length") - 382.8955).abs() < 1e-3);
     assert!(!warns(&i, FORK) && !warns(&i, STACK));
     // 7: forks not accepted, then types 1 and 2.
     for no in [("Fork type", None), ("Fork type", Some("9")), ("ForkLengthMeasurement0", Some("2")), ("FORK0L", None), ("FORK0R", None)] {
@@ -209,6 +227,9 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
         ("FORK0L", "-380", "fork_length", 370.),
         ("FORK0L", "n/a", "fork_length", 370.),
         ("Lower stack height", "60", "lower_headset_stack", 12.),
+        ("Lower stack height", "-1", "lower_headset_stack", 12.),
+        ("FORK0R", "-5", "fork_offset", 45.),
+        ("FORK0L", "720", "fork_length", 370.),
         ("Head tube length textfield", "55", "head_length", 141.7),
         ("Head tube length textfield", "420", "head_length", 141.7),
     ] {

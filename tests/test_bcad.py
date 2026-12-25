@@ -139,6 +139,12 @@ def test_studio_names_every_bcad_sentence_in_its_own_words():
         for name in ('messages.js', 'messages-de.js', 'messages-es.js', 'messages-fr.js', 'messages-pt.js'):
             assert f'"import.warning.{key}": ' in (assets / name).read_text(encoding='utf-8')
     assert '"front_center_straight"' in re.search(r'const importFieldKeys = .*', studio).group(0)
+    root = Path(__file__).parents[1]
+    rust = (root / 'crates/bikecraft-host/src/bcad.rs').read_text(encoding='utf-8')
+    for language in ('it', 'en', 'de', 'es', 'fr', 'pt'):
+        table = json.loads((root / f'apps/bikecraft-egui/app/assets/i18n/studio.{language}.json').read_text(encoding='utf-8'))
+        for key in ('fork', 'sag', 'frontCenter', 'stack'):
+            assert table[f'import.warning.{key}'] and f'"import.warning.{key}"' in rust
 
 
 def level(**changed):
@@ -200,21 +206,50 @@ def test_front_centre_is_not_converted_without_a_drop_and_equal_wheels(changed):
     assert FRONT_CENTRE_WARNING in result['warnings'] and FRONT_WARNING not in result['warnings']
 
 
-@pytest.mark.parametrize('changed,says,never', [
-    ({'Wheel_diameter_front': 700}, STACK_WARNING, FORK_WARNING),  # 4: unequal wheels
-    ({'Fork_type': None}, FORK_WARNING, STACK_WARNING),            # 5: fork not accepted
-    ({'BB_textfield': None}, STACK_WARNING, FORK_WARNING),         # drop not known
+@pytest.mark.parametrize('changed,part_fell_back', [
+    ({'Wheel_diameter_front': 700}, False),  # 4: unequal wheels
+    ({'Fork_type': None}, True),             # 5: fork not accepted
+    ({'BB_textfield': None}, False),         # drop not known
+    ({'Fork_type': None, 'Wheel_diameter_front': 700}, True),
 ])
-def test_4_5_front_centre_keeps_the_preset_stack_and_says_so(changed, says, never):
+def test_4_5_front_centre_keeps_the_preset_stack_and_says_so(changed, part_fell_back):
     result, doc, g = imported(level(**FRONT_CENTRE, **changed))
     assert g['stack'] == 555
-    assert says in result['warnings'] and never not in result['warnings']
+    assert STACK_WARNING in result['warnings']
+    assert (FORK_WARNING in result['warnings']) == part_fell_back
+
+
+def test_no_stack_is_derived_from_a_front_centre_shorter_than_the_drop():
+    result, doc, g = imported({**level(**FRONT_CENTRE), 'FCD textfield': 130, 'Head angle': 89,
+                               'Head tube length textfield': 65, 'FORK0L': 210, 'FORK0R': 0,
+                               'BB textfield': 150})
+    assert g['stack'] == 555 and doc['evidence']['stack']['basis'] != 'assumed'
+    assert STACK_WARNING in result['warnings'] and FRONT_CENTRE_WARNING in result['warnings']
+
+
+def test_a_stack_outside_the_solvers_limits_is_the_presets():
+    # 70 + (399 + 49 + 690)·sin 72° = 1152, over the solver's 1000.
+    result, _, g = imported({**level(**FRONT_CENTRE), 'Head tube length textfield': 399,
+                             'Lower stack height': 49, 'FORK0L': 690, 'FORK0R': 0, 'BB textfield': 70})
+    assert (g['stack'], g['head_length'], g['fork_length']) == (555, 399, 690)
+    assert STACK_WARNING in result['warnings'] and FORK_WARNING not in result['warnings']
+
+
+@pytest.mark.parametrize('key,value,field,preset', [
+    ('FORK0R', -5, 'fork_offset', 45),
+    ('Lower stack height', -1, 'lower_headset_stack', 12),
+    ('FORK0L', 720, 'fork_length', 370),
+])
+def test_negative_and_over_long_parts_are_the_presets(key, value, field, preset):
+    result, _, g = imported({**level(), key: value})
+    assert g[field] == preset and FORK_WARNING in result['warnings']
 
 
 def test_6_effective_top_tube_reads_the_parts_and_says_nothing_false():
     result, doc, g = imported(level(Top_tube_front_center_measure_style=0, FCD_textfield=540,
                                     Top_tube_angle_textfield=5, Stack=None))
     assert g['fork_offset'] == 47 and g['lower_headset_stack'] == 10 and g['head_length'] == 150
+    assert g['fork_length'] == pytest.approx(382.8955, abs=1e-3)
     # All three parts were read and the stack is solved from the file's top tube.
     assert not {FORK_WARNING, STACK_WARNING} & set(result['warnings'])
 

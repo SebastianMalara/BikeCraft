@@ -622,7 +622,9 @@ pub fn import(
         // BikeCAD's front centre is the straight line to the front hub (it names
         // the horizontal one apart); BikeCraft holds the horizontal one.
         let straight = number(&values, "front_center").unwrap_or(f64::NAN);
-        match drop.filter(|drop| straight > drop.abs()) {
+        // Nothing further is derived from a front centre that is not converted.
+        let drop = drop.filter(|drop| straight > drop.abs());
+        match drop {
             Some(drop) => {
                 let level = json!((straight * straight - drop * drop).sqrt());
                 if let Some(row) = mapped.iter_mut().find(|row| row["field"] == "front_center") {
@@ -653,7 +655,8 @@ pub fn import(
     }
     if !parts_read {
         warnings.push(FORK_WARNING);
-    } else if mode == "front_center_head_length" && !stack_computed {
+    }
+    if mode == "front_center_head_length" && !stack_computed {
         warnings.push(STACK_WARNING);
     }
     let mut document = run(
