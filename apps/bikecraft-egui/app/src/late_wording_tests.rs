@@ -138,7 +138,7 @@ fn a_failed_download_offers_retry_and_the_refusal_is_worded_after_it() {
     }
 }
 
-const NO_RETRY: &[&str] = &["chainline"];
+const NO_RETRY: &[&str] = &[];
 
 /// The materials' refusal goes the same way: its rule's data, then every language.
 #[test]

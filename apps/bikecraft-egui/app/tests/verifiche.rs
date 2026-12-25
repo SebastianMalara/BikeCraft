@@ -199,7 +199,8 @@ fn invalid_report_inputs_surface_the_core_error_without_a_document_edit() {
     app.open_command("lean");
     set(&mut app, "angle_deg", "81");
     app.form_action("pose");
-    assert!(app.panel().unwrap().error.as_deref().is_some_and(|e| e.contains("angle_deg")));
+    // The field and its limit, not the request's name for it.
+    assert!(app.panel().unwrap().error.as_deref().is_some_and(|e| e.contains("80°") && !e.contains('_')));
     assert_eq!(app.doc().history.revision(), before);
     assert_eq!(app.doc().history.steps().len(), 1);
 }

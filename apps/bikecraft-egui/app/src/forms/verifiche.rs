@@ -16,10 +16,10 @@ pub const PANELS: &[Panel] = &[
         instant: no_instant,
         action: clear_tolerances,
     },
-    Panel { cmd: "steering", frame_lock: false, build: steering, apply: run_with_button, instant: no_instant, action: run_check },
-    Panel { cmd: "lean", frame_lock: false, build: lean, apply: run_with_button, instant: no_instant, action: run_check },
-    Panel { cmd: "fork_travel", frame_lock: false, build: fork, apply: run_with_button, instant: no_instant, action: run_check },
-    Panel { cmd: "uci", frame_lock: false, build: uci, apply: run_with_button, instant: no_instant, action: run_check },
+    Panel { cmd: "steering", frame_lock: false, build: steering, apply: apply_check, instant: no_instant, action: run_check },
+    Panel { cmd: "lean", frame_lock: false, build: lean, apply: apply_check, instant: no_instant, action: run_check },
+    Panel { cmd: "fork_travel", frame_lock: false, build: fork, apply: apply_check, instant: no_instant, action: run_check },
+    Panel { cmd: "uci", frame_lock: false, build: uci, apply: apply_check, instant: no_instant, action: run_check },
     Panel { cmd: "project_checks", frame_lock: false, build: project, apply: unchanged, instant: no_instant, action: super::no_action },
     Panel { cmd: "connections", frame_lock: false, build: connections, apply: unchanged, instant: no_instant, action: super::no_action },
     // #242: finished-frame measurements against the design (`ispezione.rs`).
@@ -698,20 +698,23 @@ fn uci(ctx: &Ctx) -> Form {
     form
 }
 
-fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
-    if action == "open_shoes" {
-        app.open_command("shoes");
-        return Ok(None);
+/// Apply here only sends to the button, but a value the core refuses is said first.
+fn apply_check(d: &Draft) -> Outcome {
+    let ctx = context(d.app);
+    let inputs = draft_values(d.app, d.form)?;
+    // The sweep reads the step too.
+    let action = if d.touched("step_deg") { "sweep" } else { "" };
+    if let Some((_, slot, op, args)) = check_request(&ctx, d.cmd, action, inputs)? {
+        cached(&ctx, slot, op, args)?;
     }
-    if action == "open_drivetrain" {
-        app.open_command(crate::app::DRIVE_CONFIG);
-        return Ok(None);
-    }
-    let ctx = context(app);
-    let cmd = app.panel().expect("active form").cmd;
-    let form = app.form().expect("registered form");
-    let mut inputs = draft_values(app, &form)?;
-    let (state_key, slot, op, args) = match cmd {
+    run_with_button(d)
+}
+
+/// What the panel's button asks the core: state key, cache slot, operation and arguments.
+type Request = (String, &'static str, &'static str, Value);
+
+fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Value>) -> Result<Option<Request>, String> {
+    Ok(Some(match cmd {
         "steering" => {
             let mode = ctx.sel("analysis", "toe");
             let mut args = json!({"analysis":mode,"angle_deg":inputs["angle_deg"]});
@@ -753,7 +756,23 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
             (profile.clone(), "uci", "project.uci", json!({"profile":profile,"measurements":inputs}))
         }
         _ => return Ok(None),
-    };
+    }))
+}
+
+fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
+    if action == "open_shoes" {
+        app.open_command("shoes");
+        return Ok(None);
+    }
+    if action == "open_drivetrain" {
+        app.open_command(crate::app::DRIVE_CONFIG);
+        return Ok(None);
+    }
+    let ctx = context(app);
+    let cmd = app.panel().expect("active form").cmd;
+    let form = app.form().expect("registered form");
+    let inputs = draft_values(app, &form)?;
+    let Some((state_key, slot, op, args)) = check_request(&ctx, cmd, action, inputs)? else { return Ok(None) };
     cached(&ctx, slot, op, args.clone())?;
     store(app, &state_key, &args);
     Ok(None)

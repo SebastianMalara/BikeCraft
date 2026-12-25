@@ -178,8 +178,114 @@ fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
     assert_eq!(tally, [TALLY; 6]);
 }
 
+/// Project, panel, a choice to make first, the field and the value typed.
+type Case = (&'static str, &'static str, Option<(&'static str, &'static str)>, &'static str, &'static str);
+
+/// Limits reached only through another project or another choice on the panel.
+#[test]
+fn a_limit_of_a_fitted_part_is_said_on_its_field() {
+    const MIXTE: &str = include_str!("../../../../examples/mixte-mounted-assembly-study.json");
+    let drive = PROJECTS[3];
+    let cases: [Case; 3] = [
+        (MIXTE, "brakes", None, "rotor_diameter_mm", "9999999"),
+        (drive, "derailleurs", Some(("family", "braze_on")), "mount_height_mm", "9999999"),
+        (drive, "chainline", None, "chainrings", "9999999"),
+    ];
+    for lang in LANGS {
+        for (project, cmd, choice, key, bad) in cases {
+            let mut app = app(lang, project);
+            app.open_command(cmd);
+            let at = format!("{lang:?} {cmd}.{key}");
+            let put = |app: &mut BikeCraftApp, key: &str, value: &str| {
+                let panel = app.panel_mut().unwrap();
+                let i = panel.draft_keys.iter().position(|k| k == key);
+                let i = i.unwrap_or_else(|| panic!("{at}: no {key} in {:?}", panel.draft_keys));
+                panel.draft[i] = value.into();
+            };
+            app.reset_draft();
+            if let Some((key, value)) = choice {
+                put(&mut app, key, value);
+                app.form();
+            }
+            put(&mut app, key, bad);
+            assert!(!app.apply_panel(), "{at}: accepted");
+            let panel = app.panel().unwrap();
+            let error = panel.error.clone().unwrap_or_default();
+            assert_worded(&app, &error, &at);
+            let marked = panel.error_field.map(|i| panel.draft_keys[i].as_str());
+            assert_eq!(marked, Some(key), "{at}: marked field for {error:?}");
+            assert!(error.contains(" mm"), "{at}: unit after a space: {error:?}");
+        }
+    }
+}
+
 /// Outcomes per language: refused, saved, accepted without saving.
 const TALLY: (usize, usize, usize) = (1489, 54, 181);
+
+/// Engine text on screen: an identifier, the core's English, or the fallback.
+fn leaked(app: &BikeCraftApp) -> Option<String> {
+    let error = app.panel()?.error.clone()?;
+    // The app's own English also says "must": only identifiers give the core away there.
+    let english = app.lang() != Lang::En && (error.contains(" must ") || error.contains("out of"));
+    let raw = english || error.contains('_') || error.contains('{');
+    // The prerequisite or the neutral sentence, where the core knows the limit.
+    let general = [app.lang().t("refusal.fallback"), app.lang().t("p4.runInputs")].contains(&error.as_str());
+    (raw || general).then_some(error)
+}
+
+/// Buttons that open the system's file dialog, which waits forever headless.
+fn opens_dialog(key: &str) -> bool {
+    ["download", "export", "import", "labels", "print", "save_rider", "load_rider"].iter().any(|word| key.contains(word))
+}
+
+/// The compute buttons too ("Ricalcola", "Calcola posa"), not only Apply.
+#[test]
+fn no_button_puts_the_engine_s_words_on_screen() {
+    let mut leaks = BTreeSet::new();
+    let (mut app, mut loaded) = (app(Lang::It, PROJECTS[0]), None);
+    for (lang, target) in LANGS.into_iter().flat_map(|lang| targets().into_iter().map(move |target| (lang, target))) {
+        if target.cmd == "primary" {
+            continue;
+        }
+        for bad in ["9999999", "-9999999"] {
+            if loaded != Some((lang, target.project)) {
+                app = self::app(lang, target.project);
+                loaded = Some((lang, target.project));
+            }
+            target.open(&mut app);
+            let Some(form) = app.form() else { continue };
+            let buttons: Vec<_> = form
+                .fields
+                .iter()
+                .filter(|f| f.enabled && f.kind == Kind::Button && !opens_dialog(&f.key))
+                .map(|f| f.key.clone())
+                .collect();
+            // Apply first (`None`), then each button on a fresh copy of the typed value.
+            for button in std::iter::once(None).chain(buttons.iter().map(Some)) {
+                target.open(&mut app);
+                app.reset_draft();
+                let Some(value) = app.panel_mut().and_then(|p| p.draft.get_mut(target.index)) else { break };
+                *value = bad.into();
+                let steps = app.doc().history.steps().len();
+                match button {
+                    Some(key) => app.form_action(key),
+                    None => {
+                        app.apply_panel();
+                    }
+                }
+                if let Some(error) = leaked(&app) {
+                    let button = button.map_or("apply", String::as_str);
+                    leaks.insert(format!("{lang:?} {}.{} [{button}]: {error}", target.cmd, target.key));
+                }
+                if app.doc().history.steps().len() != steps {
+                    loaded = None;
+                    break;
+                }
+            }
+        }
+    }
+    assert!(leaks.is_empty(), "{}:\n{}", leaks.len(), leaks.into_iter().collect::<Vec<_>>().join("\n"));
+}
 
 type State = Option<BikeCraftApp>;
 
@@ -435,6 +541,5 @@ fn a_tap_on_a_grey_button_says_why_where_a_phone_hides_the_reason() {
     }
 }
 
-const HIDDEN_390: &[&str] = &["handlebar", "joints", "lock", "material", "rear", "sleeves", "topology", "tube_catalog", "wheels"];
-const HIDDEN_360: &[&str] =
-    &["handlebar", "joints", "lock", "material", "rear", "saddle", "seatpost", "sleeves", "topology", "tube_catalog", "wheels"];
+const HIDDEN_390: &[&str] = &["material", "topology", "tube_catalog"];
+const HIDDEN_360: &[&str] = HIDDEN_390;

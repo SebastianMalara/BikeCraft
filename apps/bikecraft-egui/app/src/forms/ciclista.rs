@@ -15,7 +15,7 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "rider_profile", frame_lock: false, build: profile, apply: save_profile, instant: no_instant, action: profile_action },
     Panel { cmd: "posture", frame_lock: false, build: posture, apply: save_posture, instant: no_instant, action: posture_action },
     Panel { cmd: "shoes", frame_lock: false, build: shoes, apply: save_shoes, instant: no_instant, action: shoes_action },
-    Panel { cmd: "assisted_fit", frame_lock: false, build: fit, apply: run_with_button, instant: no_instant, action: fit_action },
+    Panel { cmd: "assisted_fit", frame_lock: false, build: fit, apply: apply_fit, instant: no_instant, action: fit_action },
     Panel { cmd: "show_rider", frame_lock: false, build: visibility, apply: unchanged, instant: show_rider, action: no_action },
 ];
 
@@ -69,6 +69,18 @@ pub(super) fn unchanged(_: &Draft) -> Outcome {
 
 pub(super) fn run_with_button(d: &Draft) -> Outcome {
     Err(d.app.lang().t("p4.runInputs").into())
+}
+
+/// Apply here only sends to Calculate, but a value the core refuses is said first.
+fn apply_fit(d: &Draft) -> Outcome {
+    let ctx = context(d.app);
+    let measurements: Map<String, Value> =
+        d.pairs().into_iter().filter_map(|(key, v)| Some((key.strip_prefix("measurement:")?.to_owned(), v))).collect();
+    if !measurements.is_empty() {
+        let payload = json!({"document":d.app.doc().document,"scheme":fit_scheme(&ctx)?["scheme"],"measurements":measurements});
+        d.app.engine.query("project.fit", payload)?;
+    }
+    run_with_button(d)
 }
 
 type Report = Result<Rc<Value>, String>;
@@ -430,7 +442,12 @@ fn posture_report(ctx: &Ctx) -> Report {
     cached(ctx, "posture", "project.rider", args)
 }
 
-fn localize_rider_error(lang: crate::i18n::Lang, error: String) -> String {
+fn localize_rider_error(app: &BikeCraftApp, error: String) -> String {
+    // A refusal that names its limit is worded with the field (`localize_refusal`).
+    if matches!(app.engine.refusal(&error), Some(Some(_))) {
+        return error;
+    }
+    let lang = app.lang();
     let key = match error.as_str() {
         "Controlla misure del manichino, inclinazione del busto e riferimenti del piede." => "diagram.posture.err_config",
         "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°." => "diagram.posture.err_foot_motion",
@@ -525,7 +542,7 @@ fn posture(ctx: &Ctx) -> Form {
     let data = match posture_report(ctx) {
         Ok(data) => data,
         Err(error) => {
-            form.notes.push(localize_rider_error(ctx.lang, error));
+            form.notes.push(localize_rider_error(ctx.app, error));
             return form;
         }
     };
@@ -668,11 +685,15 @@ fn pose_inputs(data: &Value, get: impl Fn(&str) -> Option<Value>) -> Value {
 }
 
 fn save_posture(d: &Draft) -> Outcome {
+    let ctx = Ctx { lang: d.app.lang(), units: d.app.settings.units, app: d.app, sel: d.sel };
     if d.edits.iter().all(|(f, _)| f.key == "phase_deg") {
+        // Only Calculate pose uses it: a refused phase is still said first.
+        let data = posture_report(&ctx).map_err(|e| localize_rider_error(d.app, e))?;
+        let args = pose_inputs(&data, |key| d.get(key).cloned());
+        cached(&ctx, "posture_preview", "project.rider", args).map_err(|e| localize_rider_error(d.app, e))?;
         return run_with_button(d);
     }
-    let ctx = Ctx { lang: d.app.lang(), units: d.app.settings.units, app: d.app, sel: d.sel };
-    let data = posture_report(&ctx).map_err(|e| localize_rider_error(d.app.lang(), e))?;
+    let data = posture_report(&ctx).map_err(|e| localize_rider_error(d.app, e))?;
     let saved_vary = data["configuration"]["foot_motion"].is_object();
     let args = pose_inputs(&data, |key| {
         if key == "vary_pitch" {
@@ -686,7 +707,7 @@ fn save_posture(d: &Draft) -> Outcome {
     // studio.js save: use the normalized configuration, then attach profile
     // metadata with the same rider-profile.js withAvatar semantics.
     let mut next =
-        cached(&ctx, "posture_preview", "project.rider", args).map_err(|e| localize_rider_error(d.app.lang(), e))?["configuration"].clone();
+        cached(&ctx, "posture_preview", "project.rider", args).map_err(|e| localize_rider_error(d.app, e))?["configuration"].clone();
     let rider = &d.doc()["rider"];
     if avatar_changed {
         next["avatar_basis"] = json!("entered");
@@ -733,17 +754,11 @@ fn posture_action(app: &mut BikeCraftApp, action: &str) -> Outcome {
             values.remove(&field.key);
         }
     }
-    let report = posture_report(&ctx).map_err(|e| localize_rider_error(app.lang(), e))?;
+    let report = posture_report(&ctx).map_err(|e| localize_rider_error(app, e))?;
     let saved_vary = report["configuration"]["foot_motion"].is_object();
     let sel_vary = panel.sel.get("vary_pitch").map_or(saved_vary, |v| v == "true");
-    let args = pose_inputs(report.as_ref(), |key| {
-        if key == "vary_pitch" {
-            Some(Value::Bool(sel_vary))
-        } else {
-            values.get(key).cloned()
-        }
-    });
-    let result = cached(&ctx, "posture_preview", "project.rider", args.clone()).map_err(|e| localize_rider_error(app.lang(), e))?;
+    let args = pose_inputs(report.as_ref(), |key| if key == "vary_pitch" { Some(Value::Bool(sel_vary)) } else { values.get(key).cloned() });
+    let result = cached(&ctx, "posture_preview", "project.rider", args.clone()).map_err(|e| localize_rider_error(app, e))?;
     // Change the view's phase and pose while retaining unsaved avatar edits.
     let i = form.fields.iter().position(|f| f.key == "phase_deg").expect("phase");
     let (lang, units) = (app.lang(), app.settings.units);
@@ -949,7 +964,7 @@ fn save_shoes(d: &Draft) -> Outcome {
             d.app.reference_frame,
             Map::from_iter([("drivetrain_changes".into(), json!({"pedal_fit":pedal_fit}))]),
         )
-        .map_err(|e| localize_rider_error(d.app.lang(), e))
+        .map_err(|e| localize_rider_error(d.app, e))
         .map(Some)
 }
 

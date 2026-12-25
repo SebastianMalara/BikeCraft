@@ -531,13 +531,8 @@ impl Engine {
     /// `frame.miter`, `frame.miter_cnc`, `project.frame_bag_template`, …). Errors carry
     /// the core's message, or its code when it has none.
     pub fn query(&self, operation: &str, payload: Value) -> Result<Value, String> {
-        let mut response =
-            bikecraft_core::execute(&json!({"contract_version": 1, "operation": operation, "payload": payload}), &self.resources);
-        if response["ok"] != true {
-            let e = &response["errors"][0];
-            return Err(e["message"].as_str().or(e["code"].as_str()).unwrap_or("error").to_string());
-        }
-        Ok(response["result"].take())
+        let request = json!({"contract_version": 1, "operation": operation, "payload": payload});
+        bikecraft_core::execute_typed(&request, &self.resources).map_err(|e| self.refused(e))
     }
 
     /// A stay edit through Studio's drawing card (`studio.tube_bend`): `edit`
