@@ -442,21 +442,21 @@ fn type_something(app: &mut BikeCraftApp) {
 
 /// Commands with no panel beside the rail at phone widths (full-window dialogs, file pickers).
 const SKIPPED: &[&str] = &["drive_wizard", "separate_window", "view_chainstay", "view_cockpit", "view_seatstay", "view_side"];
-/// Panels with no number to type: they are walked as they open.
+/// Panels this walk cannot type into, even with a drive train: they are walked as they open.
 const UNTYPED: &[&str] = &[
-    "beam",
-    "connections",
-    "drive_compat",
-    "export_reports",
-    "frame_bag",
-    "import_geometry",
-    "kinematics",
-    "open_freecad",
-    "open_solidcraft",
-    "project_checks",
-    "reset_dims",
-    "size_run",
-    "vs_photo",
+    "beam",            // With this project, only read-only values and buttons.
+    "connections",     // Tables only.
+    "drive_compat",    // One button, to the configurator.
+    "export_reports",  // A status row and download buttons.
+    "frame_bag",       // One button: Configure.
+    "import_geometry", // Buttons that take a file or a link.
+    "kinematics",      // Its own view, with no form draft.
+    "open_freecad",    // Two read-only rows and a button.
+    "open_solidcraft", // Two read-only rows and a button.
+    "project_checks",  // Two tables.
+    "reset_dims",      // A read-only list and a disabled button.
+    "size_run",        // Its own editor, which this walk does not reach: it types into form drafts.
+    "vs_photo",        // One button, which picks a photo.
 ];
 
 #[test]
@@ -495,8 +495,6 @@ fn a_list_from_the_rail_takes_every_panels_place_and_gives_it_back() {
             let before = kept(app(&mut h));
             if before == unedited {
                 untyped.push(command.id);
-                let fields = app(&mut h).form().map(|f| f.fields.iter().map(|f| (f.key.clone(), f.enabled)).collect::<Vec<_>>());
-                println!("FIELDS {} {fields:?}", command.id);
             }
             walked += 1;
             for (turn, way) in ["click", "touch", "Enter", "Esc", "⌘B"].into_iter().enumerate() {
