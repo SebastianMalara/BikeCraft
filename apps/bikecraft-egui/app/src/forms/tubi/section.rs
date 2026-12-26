@@ -208,18 +208,18 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     );
     let mass_role = bikecraft_core::member_mass::member_role_id_for_document(&c.app.doc().document, id);
     let in_mass_report = bikecraft_core::member_mass::REPORT_ORDER.contains(&mass_role);
-    let mass = custom["estimated_mass_g"]
-        .as_f64()
-        .or_else(|| c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64())
-        .or_else(|| {
-            let tube = bikecraft_core::parts::stock(parts_used, code?, c.app.engine.resources()).ok()?;
-            let density = serde_json::from_value::<bikecraft_core::tubing::TubeMaterial>(json!(material?)).ok()?.density_g_cm3();
-            let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
-            let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
-            (volume > 0.).then(|| volume * density / 1000.)
-        });
+    let fitted = c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64();
+    // A fitted extra's modelled end cuts are already off its number.
+    let cuts_off = custom["estimated_mass_g"].is_null() && fitted.is_some();
+    let mass = custom["estimated_mass_g"].as_f64().or(fitted).or_else(|| {
+        let tube = bikecraft_core::parts::stock(parts_used, code?, c.app.engine.resources()).ok()?;
+        let density = serde_json::from_value::<bikecraft_core::tubing::TubeMaterial>(json!(material?)).ok()?.density_g_cm3();
+        let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
+        let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
+        (volume > 0.).then(|| volume * density / 1000.)
+    });
     let mut estimate = match (mass, code.is_some() && material.is_none()) {
-        (Some(v), _) => c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]),
+        (Some(v), _) => crate::i18n::estimate_g(c.lang, v, 0),
         (None, true) => c.t("section.materialUnknown"),
         (None, false) => missing(),
     };
@@ -237,7 +237,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     if in_mass_report && custom.is_null() {
         crate::forms::member_mass_door::inspector_mass(c, mass_role, &mut estimate, &mut conflict_note, &mut f);
     } else if mass.is_some() {
-        crate::forms::member_mass_door::scope(c.lang, &mut estimate);
+        crate::forms::member_mass_door::scope(c, cuts_off, &mut estimate, &mut f);
     }
     let mass_label = c.lang.find("diagram.mass.label").unwrap_or_else(|| c.lang.t("strip.loads"));
     f.info("mass", mass_label, estimate);

@@ -22,7 +22,7 @@ use super::officina::{
     pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, Notes, DROPOUT_JOINTS, MAIN_JOINTS,
 };
-use super::{componenti::deferred::Status, format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
+use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
@@ -302,13 +302,8 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
         // The PDF waits for the notes and fillers, with the reason beside it.
         let pdf = button("pdf", ctx.t("joints.pdf"));
-        match member_mass_door::hold(lang) {
-            Some((state, line)) => {
-                if state == Status::Failed {
-                    form.push(button("parts.retry", ctx.t("parts.retry")));
-                }
-                form.push(pdf.enabled(false).hint(line));
-            }
+        match member_mass_door::hold_part(lang, &mut form) {
+            Some(line) => form.push(pdf.enabled(false).hint(line)),
             None => form.push(pdf),
         }
     } else if view == "tube_sheets" {

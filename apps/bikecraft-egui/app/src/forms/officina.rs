@@ -360,29 +360,10 @@ pub(super) fn joint_name(lang: Lang, id: &str) -> String {
 
 /// The joint sheet's material diagnostics (`true`) and fabrication notes, also
 /// listed by Project checks.
-/// Each joint's material diagnostics in the person's words. Empty without
-/// `causes` (the deferred texts are not here): never the core's sentence.
-pub(super) fn diagnostic_notes(lang: Lang, joints: &Value, causes: Option<&JointCauses>) -> Vec<String> {
-    let mut out = Vec::new();
-    for j in array(joints) {
-        let cause = causes.and_then(|c| c.get(j["id"].as_str()?));
-        for (d, subject) in array(&j["diagnostics"]).iter().zip(cause.iter().flat_map(|c| &c.subjects)) {
-            out.extend(member_mass_door::joint_diagnostic(lang, j, d, subject));
-        }
-    }
-    out
-}
-
 pub(super) fn joint_findings(lang: Lang, report: &Value, causes: Option<&JointCauses>) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
-        out.extend(diagnostic_notes(lang, &json!([j]), causes).into_iter().map(|text| (true, text)));
-        for conflict in array(&j["material_conflicts"]) {
-            if let Some(note) = member_mass_door::conflict_summary(lang, conflict) {
-                let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
-                out.push((true, format!("{member}: {note}")));
-            }
-        }
+        out.extend(member_mass_door::joint_warnings(lang, j, causes, true).into_iter().map(|text| (true, text)));
         let joint = joint_name(lang, j["id"].as_str().unwrap_or_default());
         for n in array(&j["notes"]) {
             let key = format!("joints.note.{}", n["code"].as_str().unwrap_or_default());
@@ -399,21 +380,25 @@ pub(super) fn joint_angle(app: &BikeCraftApp, id: &str) -> Result<Option<f64>, S
 
 /// Project checks: the joint findings at the default fixture setup, when the
 /// project sets joining methods.
-pub fn joint_checks(app: &BikeCraftApp) -> Notes {
+pub fn joint_checks(app: &BikeCraftApp) -> (Notes, bool) {
     let doc = &app.doc().document;
     let geometry = if doc["frame"].is_object() { &doc["frame"]["geometry"] } else { &doc["geometry"] };
     match geometry.get("joining").map(|_| cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()}))) {
         Some(Ok(report)) => {
             let causes = member_mass_door::joint_causes(app, doc);
             let mut notes = joint_findings(app.lang(), &report, causes.as_ref());
-            // Diagnostics that cannot be worded yet are announced, not dropped.
-            let unworded = array(&report["joints"]["joints"]).iter().any(|j| !array(&j["diagnostics"]).is_empty());
-            if let Some((_, line)) = member_mass_door::hold(app.lang()).filter(|_| unworded) {
+            // Warnings that cannot be worded yet are announced, not dropped.
+            let unworded = array(&report["joints"]["joints"])
+                .iter()
+                .any(|j| !array(&j["diagnostics"]).is_empty() || !array(&j["material_conflicts"]).is_empty());
+            let held = member_mass_door::hold(app.lang()).filter(|_| unworded);
+            let waits = held.is_some();
+            if let Some((_, line)) = held {
                 notes.insert(0, (true, line));
             }
-            notes
+            (notes, waits)
         }
-        _ => Vec::new(),
+        _ => (Vec::new(), false),
     }
 }
 

@@ -293,7 +293,7 @@ fn steering_column_choice_reaches_inspector_workshop_pdf_and_csv() {
     // Section inspector shows chosen Carbon mass for extra_tube_steering-column.
     a.open_tube("extra_tube_steering-column");
     let insp_mass = a.form().unwrap().field("mass").unwrap().value.clone();
-    assert!(insp_mass.contains("Carbon"), "inspector must show Carbon for steering column: {insp_mass}");
+    assert_eq!(insp_mass, "≈ 166 g (estimate) · Carbon, your choice · raw tube only, no joints or paint");
 
     // Workshop cut-list detail shows mass for extra_tube_steering-column.
     a.open_command("cut_list");
@@ -555,4 +555,53 @@ fn joints_panel_words_diagnostics_as_the_joint_sheet_does() {
         }
         assert!(!panel.iter().any(|n| n.contains("top_head") || n.contains("tig cannot")), "{lang:?}: {panel:?}");
     }
+}
+
+/// Exact grams on both bases: the catalogue stock, and a fitted extra tube
+/// whose modelled end cuts are already taken off the number.
+#[test]
+fn inspector_says_which_weight_is_raw_stock_and_which_has_the_cuts_off() {
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+    doc["geometry"]["topology"]["extra_tubes"] = json!([{
+        "id": "brace", "start": {"tube": "top_tube", "fraction": 0.5}, "end": {"tube": "down_tube", "fraction": 0.55},
+        "diameter_mm": 19.0, "wall_mm": 1.0, "material": "steel"
+    }]);
+    // Raw catalogue stock for the other basis.
+    doc["geometry"]["top_tube"]["code"] = json!("SLFG11600");
+    doc["geometry"]["top_tube"]["trim_start"] = json!(0.0);
+    doc["geometry"]["top_tube"]["reverse"] = json!(false);
+    let mut a = loaded(Lang::It, doc);
+    let fabrication = a.doc().drawing.scene["tube_details"]["extra_tube_brace"]["fabrication"].clone();
+    assert!(fabrication["estimated_removed_mm3"].as_f64().unwrap() > 0.0, "{fabrication}");
+    a.open_tube("extra_tube_brace");
+    let cut = a.form().unwrap().field("mass").unwrap().value.clone();
+    assert_eq!(cut, "≈ 97 g (stima) · tagli modellati già tolti, senza giunti né vernice");
+    a.open_tube("top_tube");
+    let raw = a.form().unwrap().field("mass").unwrap().value.clone();
+    assert_eq!(raw, "≈ 221 g (stima) · Acciaio ipotizzato · solo tubo grezzo, senza giunti né vernice");
+}
+
+/// The same tube weighed in each alloy, and the Long John column.
+#[test]
+fn chosen_alloys_give_exact_grams() {
+    for (material, expected) in [("steel", "734"), ("aluminium", "252"), ("titanium", "422")] {
+        let mut doc = bridge_doc();
+        doc["geometry"]["member_materials"] = json!({"head_tube": material});
+        let mut a = loaded(Lang::It, doc);
+        a.open_tube("head_tube");
+        let mass = a.form().unwrap().field("mass").unwrap().value.clone();
+        assert!(mass.starts_with(&format!("≈ {expected} g (stima) · ")), "{material}: {mass}");
+    }
+}
+
+/// TIG asked for on a carbon tube: the refusal gives the reason in Italian.
+#[test]
+fn a_refused_joining_edit_names_the_method_and_material() {
+    let mut doc = bridge_doc();
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    let mut a = loaded(Lang::It, doc);
+    a.open_command("joints");
+    a.form_instant("frame_method", "tig");
+    let said = a.panel().and_then(|p| p.error.clone()).unwrap_or_default();
+    assert_eq!(said, "Saldatura TIG: non adatto a tubi di questo materiale: Carbonio (composito generico).");
 }

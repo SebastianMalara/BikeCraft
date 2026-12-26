@@ -482,6 +482,27 @@ pub fn placeholders(pattern: &str) -> Vec<String> {
     out
 }
 
+/// A tube estimate with its number: a positive weight under a gram never reads 0 g.
+#[inline(never)]
+pub(crate) fn estimate_g(lang: Lang, grams: f64, decimals: usize) -> String {
+    let under = grams > 0.0 && grams < 1.0;
+    let mass = lang.number(if under { 1.0 } else { grams }, if under { 0 } else { decimals });
+    let text = lang.f("section.mass", &[("mass", &mass)]);
+    if under { text.replacen('≈', "<", 1) } else { text }
+}
+
+#[cfg(test)]
+mod estimate_tests {
+    use super::*;
+
+    #[test]
+    fn a_weight_under_a_gram_never_reads_zero() {
+        assert_eq!(estimate_g(Lang::It, 0.4, 0), "< 1 g (stima)");
+        assert_eq!(estimate_g(Lang::It, 0.04, 1), "< 1 g (stima)");
+        assert_eq!(estimate_g(Lang::It, 1.2, 0), "≈ 1 g (stima)");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

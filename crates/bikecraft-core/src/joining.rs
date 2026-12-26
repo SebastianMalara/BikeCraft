@@ -300,8 +300,8 @@ pub struct Cause {
     /// One per diagnostic, in order: the material that does not suit, the member
     /// with no known material, or the base metal the filler misses.
     pub subjects: Vec<String>,
-    /// Why no filler was chosen automatically: `incompatible`, `dissimilar`,
-    /// `unknown` or `carbon`.
+    /// Why no filler was chosen automatically: `incompatible`, `dissimilar`
+    /// or `unknown`.
     pub withheld: Option<&'static str>,
 }
 
@@ -630,20 +630,16 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                 if uses_filler(method) && !row.parameters.contains_key("filler_alloy") {
                     // Unaffected joints preserve the 62d6dc7f behavior: always
                     // insert the automatic filler before checking diagnostics.
-                    let suppress_auto = affected
-                        && (has_unknown
-                            || row.materials.contains(&"carbon")
-                            || !row.diagnostics.is_empty());
+                    // No filler method joins carbon, so it is always a diagnostic.
+                    let suppress_auto = affected && (has_unknown || !row.diagnostics.is_empty());
                     if suppress_auto {
                         let has = |code| row.diagnostics.iter().any(|d| d["code"] == code);
                         row.cause.withheld = Some(if has("incompatible_material") {
                             "incompatible"
                         } else if has("dissimilar_metals") {
                             "dissimilar"
-                        } else if has_unknown {
-                            "unknown"
                         } else {
-                            "carbon"
+                            "unknown"
                         });
                     } else {
                         let base = row.materials.first().copied().unwrap_or("steel");
@@ -804,7 +800,12 @@ pub(crate) fn guard(
         .into_iter()
         .find(|d| !old.contains(d))
     {
-        Some(new) => Err(invalid(new["message"].as_str().unwrap_or_default())),
+        // The sentence also travels as refusal data, for a UI that words the
+        // method and material in its own language.
+        Some(new) => {
+            let message = new["message"].as_str().unwrap_or_default();
+            Err(invalid(message).mismatch_words("joining", message, "", ""))
+        }
         None => Ok(()),
     }
 }

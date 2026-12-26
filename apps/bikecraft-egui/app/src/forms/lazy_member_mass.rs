@@ -2,11 +2,17 @@
 //! module into `parts/bikecraft_parts_bg.<hash>.wasm`.
 //! Reach it only through [`super::member_mass_door`].
 use bikecraft_core::{joining::Cause, member_mass};
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 
+use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
+use crate::forms::componenti::deferred::{self, Status};
+use crate::forms::member_mass_door::Chosen;
+use crate::forms::officina::{array, member_label};
 use crate::forms::{Ctx, Form};
-use crate::i18n::Lang;
+use crate::i18n::{Lang, estimate_g};
 
 fn material_label(lang: Lang, id: &str) -> String {
     let key = format!("diagram.mass.material.{id}");
@@ -36,20 +42,12 @@ fn reason_label(lang: Lang, id: &str) -> &str {
     }
 }
 
-/// The estimate with its number: a positive weight under a gram never reads 0 g.
-fn weight(lang: Lang, grams: f64, decimals: usize) -> String {
-    if grams > 0.0 && grams < 1.0 {
-        lang.t("diagram.mass.under_gram").to_owned()
-    } else {
-        lang.f("section.mass", &[("mass", &lang.number(grams, decimals))])
-    }
-}
-
 /// What a tube weight counts, after the number: the same words whether the
 /// alloy was chosen or deduced.
 #[inline(never)]
-pub(super) fn with_scope(lang: Lang, estimate: &mut String) {
-    estimate.push_str(&format!(" · {}", lang.t("diagram.mass.scope")));
+pub(super) fn with_scope(lang: Lang, cuts_off: bool, estimate: &mut String) {
+    let key = if cuts_off { "diagram.mass.scope_cut" } else { "diagram.mass.scope" };
+    estimate.push_str(&format!(" · {}", lang.t(key)));
 }
 
 /// The alloy, and whether the user chose it or it comes from the tube.
@@ -98,8 +96,8 @@ pub(super) fn fill_workshop_mass(ctx: &Ctx, role: &str, rep: &Value, form: &mut 
     let value = match row["mass_g"].as_f64() {
         Some(g) => {
             let alloy = alloy_label(lang, row).unwrap_or_default();
-            let mut value = format!("{} · {alloy}", weight(lang, g, 1));
-            with_scope(lang, &mut value);
+            let mut value = format!("{} · {alloy}", estimate_g(lang, g, 1));
+            with_scope(lang, false, &mut value);
             if row["material"] == "carbon" {
                 value = format!("{value} · {}", lang.t("diagram.mass.nominal_carbon"));
             }
@@ -119,10 +117,10 @@ pub(super) fn fill_inspector_mass(c: &Ctx, role: &str, rep: &Value, estimate: &m
         return;
     };
     if let Some(g) = row["mass_g"].as_f64() {
-        *estimate = weight(c.lang, g, 0);
+        *estimate = estimate_g(c.lang, g, 0);
         if let Some(alloy) = alloy_label(c.lang, row) {
             estimate.push_str(&format!(" · {alloy}"));
-            with_scope(c.lang, estimate);
+            with_scope(c.lang, false, estimate);
         }
     } else if let Some(reason) = row["unavailable_reason"].as_str() {
         *estimate = format!("{} · {}", c.lang.t("diagram.mass.unavailable"), reason_label(c.lang, reason));
@@ -133,8 +131,7 @@ pub(super) fn fill_inspector_mass(c: &Ctx, role: &str, rep: &Value, estimate: &m
 /// Word one joining diagnostic for the joint sheet and its PDF, keeping the
 /// core's `code` and `message` untouched for contract parity. `subject` is
 /// what the core says the diagnostic is about ([`Cause::subjects`]).
-#[inline(never)]
-pub(super) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> String {
+fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> String {
     let jname = crate::forms::officina::joint_name(lang, joint["id"].as_str().unwrap_or_default());
     match diag["code"].as_str() {
         Some("incompatible_material") => {
@@ -166,7 +163,7 @@ pub(super) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject:
         Some("unknown_material") => {
             lang.f("diagram.mass.diag.unknown_material", &[("joint", &jname), ("member", &participant_label(lang, subject))])
         }
-        _ => diag["message"].as_str().unwrap_or_default().to_owned(),
+        _ => format!("{jname}: {}", lang.t("joints.materialWarnings")),
     }
 }
 
@@ -176,14 +173,92 @@ pub(super) fn filler_reason(lang: Lang, withheld: &str) -> String {
     lang.t(&format!("diagram.mass.filler.{withheld}")).to_owned()
 }
 
+/// Each diagnostic of `joint` as a line, then its stock conflicts when asked.
+#[inline(never)]
+pub(super) fn joint_warnings(lang: Lang, joint: &Value, causes: &BTreeMap<String, Cause>, conflicts: bool) -> Vec<String> {
+    let id = joint["id"].as_str().unwrap_or_default();
+    let mut out = Vec::new();
+    for (i, d) in array(&joint["diagnostics"]).iter().enumerate() {
+        // Every diagnostic gets a line: without its cause, the general one.
+        out.push(match causes.get(id).and_then(|c| c.subjects.get(i)) {
+            Some(subject) => joint_diagnostic(lang, joint, d, subject),
+            None => general(lang, id),
+        });
+    }
+    for conflict in array(&joint["material_conflicts"]).iter().filter(|_| conflicts) {
+        if let Some(note) = conflict_summary(lang, conflict) {
+            let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
+            out.push(format!("{member}: {note}"));
+        }
+    }
+    out
+}
+
+fn general(lang: Lang, joint: &str) -> String {
+    format!("{}: {}", crate::forms::officina::joint_name(lang, joint), lang.t("joints.materialWarnings"))
+}
+
+/// The alloy, stock and conflict a chosen material puts in a procurement line.
+#[inline(never)]
+pub(super) fn chosen(lang: Lang, workshop: &Value, document: &Value, id: &str) -> Chosen {
+    let row = find_row(&workshop["member_masses"], document, id).filter(|row| row["material_source"] == "chosen");
+    let Some(row) = row else { return Chosen::default() };
+    let text = |key: &str| row[key].as_str().map(str::to_owned);
+    Chosen {
+        material: text("material"),
+        stock_code: text("stock_code"),
+        stock_source: text("stock_source"),
+        conflict: conflict_summary(lang, &row["conflict"]),
+    }
+}
+
+/// The same announcement and keyboard rules as a waiting panel: said once,
+/// Retry takes the keyboard after a failure, and `zip` takes it back.
+#[inline(never)]
+pub(super) fn sizes_wait(
+    announcements: &mut Announcements,
+    ui: &mut egui::Ui,
+    lang: Lang,
+    held: Option<(Status, String)>,
+    zip: &egui::Response,
+) {
+    let id = egui::Id::unique("sizes-held");
+    let Some((state, line)) = held else {
+        if ui.data_mut(|d| d.remove_temp::<bool>(id)).is_some() {
+            zip.request_focus();
+        }
+        return;
+    };
+    let failed = state == Status::Failed;
+    let changed = announcements.deferred(id, failed, &line);
+    ui.label(line);
+    if failed {
+        ui.data_mut(|d| d.insert_temp(id, true));
+        let retry = ui.button(lang.t("parts.retry"));
+        if changed {
+            retry.request_focus();
+        }
+        if retry.clicked() {
+            deferred::retry_module();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// A diagnostic without its cause, or with an unknown code, still gets the
+    /// general translated line: never dropped, never the core's sentence.
     #[test]
-    fn a_weight_under_a_gram_never_reads_zero() {
-        assert_eq!(weight(Lang::It, 0.4, 0), "< 1 g (stima)");
-        assert_eq!(weight(Lang::It, 0.04, 1), "< 1 g (stima)");
-        assert_eq!(weight(Lang::It, 1.2, 0), "≈ 1 g (stima)");
+    fn every_diagnostic_gets_a_translated_line() {
+        let joint = serde_json::json!({"id": "top_head", "diagnostics": [
+            {"code": "new_code", "message": "raw English"},
+            {"code": "incompatible_material", "message": "raw English"},
+        ]});
+        let cause = Cause { subjects: vec![String::new()], withheld: None };
+        let causes = BTreeMap::from([("top_head".to_owned(), cause)]);
+        let line = general(Lang::It, "top_head");
+        assert_eq!(joint_warnings(Lang::It, &joint, &causes, true), [line.clone(), line]);
     }
 }

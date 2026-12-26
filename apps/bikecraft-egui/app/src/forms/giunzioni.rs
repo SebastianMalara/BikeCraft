@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
 
-use super::{componenti::deferred::Status, member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
+use super::{member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
 use crate::app::BikeCraftApp;
 use bikecraft_core::joining::{Method, FILLERS, LUG_MATERIALS, METHODS, NUMBERS, SOCKET_CUTS};
 
@@ -224,13 +224,15 @@ fn build(c: &Ctx) -> Form {
     if r["diagnostics"].as_array().is_some_and(|d| !d.is_empty()) {
         match member_mass_door::joint_causes(c.app, &c.app.doc().document) {
             Some(causes) => {
-                let notes = super::officina::diagnostic_notes(c.lang, &r["joints"], Some(&causes));
-                f.notes.extend(notes.into_iter().map(|note| format!("⚠ {note}")));
+                for joint in r["joints"].as_array().into_iter().flatten() {
+                    let notes = member_mass_door::joint_warnings(c.lang, joint, Some(&causes), false);
+                    f.notes.extend(notes.into_iter().map(|note| format!("⚠ {note}")));
+                }
             }
             None => {
                 f.notes.push(format!("⚠ {}", c.t("joints.materialWarnings")));
-                if member_mass_door::status(c.lang) == Status::Failed {
-                    f.push(Field::new("parts.retry", c.t("parts.retry"), Kind::Button, ""));
+                if let Some(line) = member_mass_door::hold_part(c.lang, &mut f) {
+                    f.notes.push(line);
                 }
             }
         }

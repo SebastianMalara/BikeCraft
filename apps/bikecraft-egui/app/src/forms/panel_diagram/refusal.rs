@@ -29,6 +29,15 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
         number.map_or_else(String::new, |number| suffix(limit_text(lang, app.settings.units, unit, number, upper)))
     };
     Some(match refusal.rule {
+        // A joining method asked for tubes it cannot join: the core's sentence
+        // names both ("<joint>: <method> cannot join <material> tubes").
+        "mismatch" if first == "joining" => {
+            let [joining, _] = refusal.words.as_deref()?;
+            let [_, method, "cannot", "join", material, "tubes"] = joining.split(' ').collect::<Vec<_>>()[..] else { return None };
+            let method = lang.t(&format!("joints.method.{method}")).to_owned();
+            let material = lang.t(&format!("tube.authored.material.{material}")).to_owned();
+            (None, lang.f("diagram.refusal.joining", &[("method", &method), ("material", &material)]))
+        }
         "mismatch" => {
             let name = |key: &str| lang.t(&format!("diagram.refusal.part.{key}")).to_owned();
             let (a, b) = (word(0).unwrap_or_else(|| measure(a)), word(1).unwrap_or_else(|| measure(b)));

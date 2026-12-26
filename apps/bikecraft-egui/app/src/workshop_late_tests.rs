@@ -204,3 +204,65 @@ fn a_grey_workshop_button_says_why_under_it() {
     let reason = h.query_all_by(|n| n.value().as_deref() == Some(why) && n.bounding_box().is_some()).next().expect("reason").rect();
     assert!(reason.top() >= button.bottom() && reason.top() - button.bottom() < 24.0, "{reason:?} under {button:?}");
 }
+
+/// Every view where the module is here and only its texts can fail: the joint
+/// sheet, the Joints panel, the tube procurement file and Project checks.
+fn weight_views(h: &mut Harness<'static, State>, view: &'static str) {
+    match view {
+        "sheet" => {
+            app(h).open_command("cut_list");
+            app(h).form_select("view", "joints".into());
+        }
+        cmd => app(h).open_command(cmd),
+    }
+}
+
+/// A TIG frame with a carbon head tube on a phone, module here, texts on the way.
+fn carbon_phone() -> Harness<'static, State> {
+    let mut h = phone();
+    MODULE.set(Status::Ready);
+    let mut doc = app(&mut h).doc().document.clone();
+    doc["geometry"]["joining"] = serde_json::json!({"default": {"method": "tig"}});
+    doc["geometry"]["member_materials"] = serde_json::json!({"head_tube": "carbon"});
+    assert!(app(&mut h).load(doc, None, "opened", true));
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn late_weight_texts_are_announced_and_keep_the_keyboard() {
+    let line = Lang::It.t("mass.failed");
+    let retry = Lang::It.t("parts.retry");
+    let mut h = carbon_phone();
+    for view in ["sheet", "joints", "export_bom", "project_checks"] {
+        for immediate in [false, true] {
+            let what = format!("{view} immediate={immediate}");
+            app(&mut h).close_panel();
+            settle(&mut h);
+            TEXTS.set(Status::Loading);
+            weight_views(&mut h, view);
+            settle(&mut h);
+            TEXTS.set(Status::Failed);
+            settle(&mut h);
+            // The same sentence a second time carries an invisible mark, to be heard again.
+            let alerts =
+                h.query_all_by(|n| n.role() == Role::Alert && n.label().is_some_and(|l| l.trim_end_matches('\u{200b}') == line)).count();
+            assert_eq!(alerts, 1, "{what}: announcement");
+            assert_focus_on(&h, retry, &what);
+            assert_focus_in_view(&h, &what);
+            let drawn =
+                h.query_all_by(|n| n.role() == Role::Label && n.value().as_deref() == Some(line) && n.bounding_box().is_some()).count();
+            assert!(drawn <= 1, "{what}: the reason shows {drawn} times");
+            assert!(app(&mut h).form().is_some_and(|f| f.fields.len() > 1), "{what}: the panel was emptied");
+            h.key_press(egui::Key::Enter);
+            if !immediate {
+                TEXTS.set(Status::Loading);
+                settle(&mut h);
+                assert_focus_on(&h, "Chiudi (Esc)", &what);
+            }
+            TEXTS.set(Status::Ready);
+            settle(&mut h);
+            assert_focus_on(&h, "Chiudi (Esc)", &what);
+        }
+    }
+}

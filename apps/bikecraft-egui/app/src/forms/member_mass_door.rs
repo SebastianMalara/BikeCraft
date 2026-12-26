@@ -8,8 +8,9 @@ use serde_json::Value;
 
 use super::{
     componenti::deferred::{self, Status},
-    lazy_member_mass, Ctx, Form,
+    lazy_member_mass, Ctx, Field, Form, Kind,
 };
+use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 
@@ -116,23 +117,16 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
     }
 }
 
-/// Say what a weight counts, for a tube outside the report (its alloy is the
-/// catalogue's): the words join the number once the deferred texts are here.
+/// Say what a weight counts, for a tube outside the report: raw catalogue
+/// stock, or a fitted tube with its end cuts off. The words join the number
+/// once the deferred texts are here; until then the view says it is waiting.
 #[inline(never)]
-pub(crate) fn scope(lang: Lang, estimate: &mut String) {
-    gate(status(lang), || lazy_member_mass::with_scope(lang, estimate));
-}
-
-/// Find a single member row in the report (mapping workshop cut-list IDs for `document`).
-#[inline(never)]
-pub(crate) fn find_row<'a>(lang: Lang, report: &'a Value, document: &Value, id: &str) -> Option<&'a Value> {
-    gate(status(lang), || lazy_member_mass::find_row(report, document, id)).flatten()
-}
-
-/// Format a stock-vs-choice conflict showing both localized alloys and the unchanged SKU.
-#[inline(never)]
-pub(crate) fn conflict_summary(lang: Lang, conflict: &Value) -> Option<String> {
-    gate(status(lang), || lazy_member_mass::conflict_summary(lang, conflict)).flatten()
+pub(crate) fn scope(c: &Ctx, cuts_off: bool, estimate: &mut String, form: &mut Form) {
+    if status(c.lang) == Status::Ready {
+        lazy_member_mass::with_scope(c.lang, cuts_off, estimate);
+    } else {
+        waiting(c, form);
+    }
 }
 
 /// The mass report of another document than the open one (a size of a family).
@@ -149,17 +143,53 @@ pub(crate) fn joint_causes(app: &BikeCraftApp, document: &Value) -> Option<Joint
     gate(status(app.lang()), || lazy_member_mass::joint_causes(app, document))
 }
 
+/// Put a view that stays usable into the shared wait state while the weights
+/// are not here (announced, with Retry and the keyboard after a failure), and
+/// return the line the view writes beside what waits.
+#[inline(never)]
+pub(crate) fn hold_part(lang: Lang, form: &mut Form) -> Option<String> {
+    let (state, line) = hold(lang)?;
+    form.deferred = Some((state == Status::Failed, line.clone()));
+    form.partial = true;
+    if state == Status::Failed {
+        form.push(Field::new("parts.retry", lang.t("parts.retry"), Kind::Button, ""));
+    }
+    Some(line)
+}
+
 /// The loading or failure line about tube weights, while they are not here.
 pub(crate) fn hold(lang: Lang) -> Option<(Status, String)> {
     let state = status(lang);
     (state != Status::Ready).then(|| (state, waiting_text(lang, state)))
 }
 
-/// Word a joining diagnostic for the joint sheet and its PDF. Reached only
-/// with [`JointCauses`] in hand, so the module is here.
+/// One joint's material warnings in the person's words, with its stock
+/// conflicts when `conflicts`. Empty until the module and its texts are here:
+/// never the core's sentence.
 #[inline(never)]
-pub(crate) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> Option<String> {
-    gate(status(lang), || lazy_member_mass::joint_diagnostic(lang, joint, diag, subject))
+pub(crate) fn joint_warnings(lang: Lang, joint: &Value, causes: Option<&JointCauses>, conflicts: bool) -> Vec<String> {
+    causes.and_then(|causes| gate(status(lang), || lazy_member_mass::joint_warnings(lang, joint, causes, conflicts))).unwrap_or_default()
+}
+
+/// What a chosen material puts in a procurement line.
+#[derive(Default)]
+pub(crate) struct Chosen {
+    pub material: Option<String>,
+    pub stock_code: Option<String>,
+    pub stock_source: Option<String>,
+    pub conflict: Option<String>,
+}
+
+#[inline(never)]
+pub(crate) fn chosen(lang: Lang, workshop: &Value, document: &Value, id: &str) -> Chosen {
+    gate(status(lang), || lazy_member_mass::chosen(lang, workshop, document, id)).unwrap_or_default()
+}
+
+/// The Sizes menu's wait on the weight texts under its `zip` button. `false`
+/// while the module is not here: the menu then shows its own line and Retry.
+#[inline(never)]
+pub(crate) fn sizes_wait(announcements: &mut Announcements, ui: &mut egui::Ui, lang: Lang, zip: &egui::Response) -> bool {
+    gate(deferred::module_status(), || lazy_member_mass::sizes_wait(announcements, ui, lang, hold(lang), zip)).is_some()
 }
 
 /// Why a joint's automatic filler was withheld (screen and PDF).
@@ -241,6 +271,7 @@ mod tests {
 
     #[test]
     fn conflict_summary_includes_both_alloys_and_unchanged_sku() {
+        use super::lazy_member_mass::conflict_summary;
         let conflict = serde_json::json!({
             "chosen": "carbon",
             "stock_alloy": "steel",

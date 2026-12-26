@@ -1,7 +1,7 @@
 //! Disegno exports, following Studio's drawing-export.js, drawing-sheet.js,
 //! construction-export.js and component-export.js.
 
-use super::{componenti::deferred::Status, member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::preview::paper_svg;
 use crate::{
     app::BikeCraftApp,
@@ -286,13 +286,10 @@ fn bom_form(c: &Ctx) -> Form {
     );
     // A chosen material needs the tube weights: the file waits, with the reason beside it.
     let download = button(c, "download_tubes", "tubeBom.download", true);
-    match member_mass_door::hold(c.lang).filter(|_| member_mass_door::has_member_materials(&c.app.doc().document)) {
-        Some((state, line)) => {
-            form.push(download.enabled(false).hint(line));
-            if state == Status::Failed {
-                form.push(button(c, "parts.retry", "parts.retry", true));
-            }
-        }
+    // Asked for only with a choice: an unchosen file starts no weight load.
+    let chosen = member_mass_door::has_member_materials(&c.app.doc().document);
+    match chosen.then(|| member_mass_door::hold_part(c.lang, &mut form)).flatten() {
+        Some(line) => form.push(download.enabled(false).hint(line)),
         None => form.push(download),
     }
     form.notes.push(c.t("tubeBom.note"));
@@ -392,13 +389,12 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let walls = walls(d);
         let (wall_end, wall_middle, kind) = butting(&walls);
         let od = d["diameters"][0].as_f64();
-        let mass_row = if crate::forms::member_mass_door::has_member_materials(document) {
-            crate::forms::member_mass_door::find_row(lang, &workshop["member_masses"], document, id)
+        let chosen = if member_mass_door::has_member_materials(document) {
+            member_mass_door::chosen(lang, workshop, document, id)
         } else {
-            None
+            member_mass_door::Chosen::default()
         };
-        let chosen_row = mass_row.filter(|row| row["material_source"] == "chosen");
-        let material = chosen_row.and_then(|row| row["material"].as_str()).map(str::to_owned).unwrap_or_else(|| material(document, d));
+        let material = chosen.material.unwrap_or_else(|| material(document, d));
         let mut needs = Vec::new();
         if material.is_empty() {
             needs.push("material");
@@ -410,14 +406,12 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         if stock_length.is_none() && !matches!(id, "head_tube" | "bb_shell") {
             needs.push("stock");
         }
-        let conflict = chosen_row.and_then(|row| crate::forms::member_mass_door::conflict_summary(lang, &row["conflict"]));
+        let conflict = chosen.conflict;
         if conflict.is_some() {
             needs.push("material_conflict");
         }
-        let stock_code =
-            chosen_row.and_then(|row| row["stock_code"].as_str()).or_else(|| stock["code"].as_str()).unwrap_or_default().to_owned();
-        let stock_source =
-            chosen_row.and_then(|row| row["stock_source"].as_str()).or_else(|| stock["source"].as_str()).unwrap_or_default().to_owned();
+        let stock_code = chosen.stock_code.unwrap_or_else(|| stock["code"].as_str().unwrap_or_default().to_owned());
+        let stock_source = chosen.stock_source.unwrap_or_else(|| stock["source"].as_str().unwrap_or_default().to_owned());
         let line = TubeLine {
             members: vec![id.to_owned()],
             label: crate::workspace::part_label(lang, id),

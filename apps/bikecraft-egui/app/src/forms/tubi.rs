@@ -1228,6 +1228,11 @@ fn profile(c: &Ctx) -> Form {
     f
 }
 
+/// A tube's weight: a positive one under a gram never reads 0 g.
+fn grams(mass: f64) -> String {
+    if mass > 0.0 && mass < 1.0 { "< 1 g".into() } else { format!("{mass:.0} g") }
+}
+
 /// Studio's `tube.authored.materialReport` under the material of a resolved tube.
 fn material_report(c: &Ctx, resolved: &Value) -> Option<String> {
     let material = resolved["material"].as_str()?;
@@ -1238,7 +1243,7 @@ fn material_report(c: &Ctx, resolved: &Value) -> Option<String> {
         &[
             ("material", &c.t(&format!("tube.authored.material.{material}"))),
             ("density", &c.lang.number(density, 2)),
-            ("mass", &format!("{mass:.0} g")),
+            ("mass", &grams(mass)),
         ],
     ))
 }
@@ -1639,7 +1644,7 @@ fn material(c: &Ctx) -> Form {
     let mut total = 0.0;
     let mut opts = vec![(String::new(), c.t("tube.authored.materialNone"))];
     opts.extend(MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))));
-    let mass_text = |v: Option<f64>| v.map_or("—".to_string(), |m| format!("{m:.0} g"));
+    let mass_text = |v: Option<f64>| v.map_or("—".to_string(), grams);
     for member in PROFILE_MEMBERS {
         if omitted(c, member) {
             continue;
@@ -1677,7 +1682,7 @@ fn material(c: &Ctx) -> Form {
         let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![id, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
-    rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { format!("{total:.0} g") } else { "—".into() }]);
+    rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
     f.push(Field::new(
         "masses",
         c.t("tube_mass"),

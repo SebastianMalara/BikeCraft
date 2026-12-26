@@ -159,6 +159,14 @@
     "fr": "tube brut seul, sans assemblages ni peinture",
     "pt": "só o tubo bruto, sem juntas nem pintura"
   },
+  "diagram.mass.scope_cut": {
+    "it": "tagli modellati già tolti, senza giunti né vernice",
+    "en": "modelled end cuts taken off, no joints or paint",
+    "de": "modellierte Endschnitte abgezogen, ohne Fügestellen und Lack",
+    "es": "cortes modelados ya descontados, sin uniones ni pintura",
+    "fr": "coupes modélisées déjà déduites, sans assemblages ni peinture",
+    "pt": "cortes modelados já descontados, sem juntas nem pintura"
+  },
   "diagram.mass.nominal_carbon": {
     "it": "composito nominale, non un laminato",
     "en": "nominal composite, not a layup",
@@ -166,14 +174,6 @@
     "es": "composite nominal, no un laminado",
     "fr": "composite nominal, pas un drapage",
     "pt": "compósito nominal, não um laminado"
-  },
-  "diagram.mass.under_gram": {
-    "it": "< 1 g (stima)",
-    "en": "< 1 g (estimate)",
-    "de": "< 1 g (Schätzung)",
-    "es": "< 1 g (estimación)",
-    "fr": "< 1 g (estimation)",
-    "pt": "< 1 g (estimativa)"
   },
   "diagram.mass.label": {
     "it": "Massa",
@@ -246,14 +246,6 @@
     "es": "Elegir: material desconocido",
     "fr": "À choisir : matériau inconnu",
     "pt": "Escolher: material desconhecido"
-  },
-  "diagram.mass.filler.carbon": {
-    "it": "Non adatto: carbonio",
-    "en": "Not suitable: carbon",
-    "de": "Ungeeignet: Carbon",
-    "es": "No apto: carbono",
-    "fr": "Incompatible : carbone",
-    "pt": "Incompatível: carbono"
   },
   "diagram.mass.filler.line": {
     "it": "Apporto non calcolato: con questi materiali la lega non si sceglie da sola (non adatti, diversi, non indicati o carbonio)",

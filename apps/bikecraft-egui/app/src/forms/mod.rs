@@ -229,6 +229,9 @@ pub struct Form {
     pub notes: Vec<String>,
     /// A deferred panel message and whether it is a failure.
     pub deferred: Option<(bool, String)>,
+    /// `deferred` holds back only a part: the other controls stay usable, and
+    /// the view writes the reason itself beside what waits.
+    pub partial: bool,
     /// Members drawn in the accent on the schematic.
     pub highlight: Vec<(&'static str, &'static str)>,
     /// Draw the lettered schematic on top.

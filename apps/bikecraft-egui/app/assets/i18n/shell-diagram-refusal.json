@@ -55,6 +55,14 @@
     "fr": "Configurez d’abord un frein à disque sur cette roue.",
     "pt": "Configure primeiro um travão de disco nesta roda."
   },
+  "diagram.refusal.joining": {
+    "it": "{method}: non adatto a tubi di questo materiale: {material}.",
+    "en": "{method}: not suited to tubes of this material: {material}.",
+    "de": "{method}: für Rohre aus diesem Werkstoff nicht geeignet: {material}.",
+    "es": "{method}: no sirve para tubos de este material: {material}.",
+    "fr": "{method} : ne convient pas aux tubes de ce matériau : {material}.",
+    "pt": "{method}: não serve para tubos deste material: {material}."
+  },
   "diagram.refusal.noTube": {
     "it": "{part}: questo telaio non ha il tubo. Toglilo dai materiali.",
     "en": "{part}: this frame has no such tube. Leave it out of the materials.",

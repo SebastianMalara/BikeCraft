@@ -68,3 +68,44 @@ fn joints_panel_never_prints_the_core_sentence_while_the_texts_are_late() {
     }
     TEXTS.set(Status::Ready);
 }
+
+/// A file with nothing chosen and no weight in it asks for no weights.
+#[test]
+fn an_unchosen_procurement_file_does_not_ask_for_the_weights() {
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Failed);
+    let mut a = app();
+    let mut doc = a.doc().document.clone();
+    doc["geometry"].as_object_mut().unwrap().remove("member_materials");
+    assert!(a.load(doc, None, "opened", true));
+    a.open_command("export_bom");
+    let form = a.form().unwrap();
+    assert!(form.field("download_tubes").unwrap().enabled);
+    assert!(form.deferred.is_none());
+    TEXTS.set(Status::Ready);
+}
+
+/// A stay's material conflict has no diagnostic of its own: Project checks
+/// still says it is waiting, and offers Retry after a failure.
+#[test]
+fn project_checks_hold_a_material_conflict_until_the_texts_arrive() {
+    MODULE.set(Status::Ready);
+    for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+        TEXTS.set(state);
+        let mut a = app();
+        let mut doc = a.doc().document.clone();
+        doc["geometry"]["joining"] = json!({"joints": {"top_head": {"method": "bonded"}}});
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425", "source": "columbus-2023-bent-stays p. 28", "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("project_checks");
+        let form = a.form().unwrap();
+        let Some(Kind::Table { rows, .. }) = form.field("findings").map(|f| &f.kind) else { panic!("no findings") };
+        assert!(rows.iter().any(|r| r[0] == Lang::It.t(key)), "{key}: {rows:?}");
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
+    }
+    TEXTS.set(Status::Ready);
+}
