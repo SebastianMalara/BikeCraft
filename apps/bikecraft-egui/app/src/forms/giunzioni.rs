@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Map, Value};
 
-use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
+use super::{componenti::deferred::Status, member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, Unit};
 use crate::app::BikeCraftApp;
 use bikecraft_core::joining::{Method, FILLERS, LUG_MATERIALS, METHODS, NUMBERS, SOCKET_CUTS};
 
@@ -36,18 +36,14 @@ fn report(app: &BikeCraftApp) -> Report {
     })
 }
 
-fn joint_label(c: &Ctx, id: &str) -> String {
-    match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
-        Some((tube, end)) => format!("{tube} · {}", c.t(&format!("cables.guide.{end}"))),
-        None => c.t(&format!("miter.joint.{id}")),
-    }
-}
-
 fn method_label(c: &Ctx, method: &Value) -> String {
     method.as_str().map_or_else(|| c.t("joints.unset"), |m| c.t(&format!("joints.method.{m}")))
 }
 
 fn reset(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        member_mass_door::retry();
+    }
     if key == "reset_joint" {
         instant(app, "joint_method", "")
     } else {
@@ -158,7 +154,12 @@ fn build(c: &Ctx) -> Form {
         f.push(Field::new("joint_heading", c.t(title), Kind::Heading, "").icon("wrench"));
         let options = rows
             .iter()
-            .map(|j| (j["id"].as_str().unwrap_or_default().to_string(), joint_label(c, j["id"].as_str().unwrap_or_default())))
+            .map(|j| {
+                (
+                    j["id"].as_str().unwrap_or_default().to_string(),
+                    super::officina::joint_name(c.lang, j["id"].as_str().unwrap_or_default()),
+                )
+            })
             .collect();
         f.push(c.choice("joint", "joints.joint", options, id).behaviour(Behaviour::Selector).letter('B'));
         let own = r["overrides"][id]["method"].as_str().unwrap_or_default();
@@ -169,7 +170,9 @@ fn build(c: &Ctx) -> Form {
         }
         {
             let (geometry, angle) = match super::officina::joint_angle(c.app, id) {
-                Ok(Some(angle)) => (format!("{} · {}°", joint_label(c, id), c.lang.number(angle, 1)), angle.to_string()),
+                Ok(Some(angle)) => {
+                    (format!("{} · {}°", super::officina::joint_name(c.lang, id), c.lang.number(angle, 1)), angle.to_string())
+                }
                 other => (format!("{} · {}", c.t("joints.missing"), other.err().unwrap_or_else(|| c.t("joints.noCut"))), String::new()),
             };
             f.push(Field::new("j.angle", geometry, Kind::Info, "").letter('H'));
@@ -202,7 +205,7 @@ fn build(c: &Ctx) -> Form {
         .iter()
         .map(|row| {
             vec![
-                joint_label(c, row["id"].as_str().unwrap_or_default()),
+                super::officina::joint_name(c.lang, row["id"].as_str().unwrap_or_default()),
                 // The method with where it comes from, so the table keeps three columns.
                 match row["source"].as_str() {
                     Some(from @ ("frame" | "joint")) => {
@@ -216,8 +219,21 @@ fn build(c: &Ctx) -> Form {
         .collect();
     let columns = ["joints.joint", "joints.method", "joints.parameters"].iter().map(|k| c.t(k)).collect();
     f.push(Field::new("table", c.t("joints.all"), Kind::Table { columns, rows: table }, ""));
-    for d in r["diagnostics"].as_array().into_iter().flatten() {
-        f.notes.push(format!("⚠ {}", d["message"].as_str().unwrap_or_default()));
+    // The material warnings as the joint sheet words them; until those texts
+    // are here, one general sentence.
+    if r["diagnostics"].as_array().is_some_and(|d| !d.is_empty()) {
+        match member_mass_door::joint_causes(c.app, &c.app.doc().document) {
+            Some(causes) => {
+                let notes = super::officina::diagnostic_notes(c.lang, &r["joints"], Some(&causes));
+                f.notes.extend(notes.into_iter().map(|note| format!("⚠ {note}")));
+            }
+            None => {
+                f.notes.push(format!("⚠ {}", c.t("joints.materialWarnings")));
+                if member_mass_door::status(c.lang) == Status::Failed {
+                    f.push(Field::new("parts.retry", c.t("parts.retry"), Kind::Button, ""));
+                }
+            }
+        }
     }
     let inactive: Vec<&str> = r["inactive_overrides"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if !inactive.is_empty() {

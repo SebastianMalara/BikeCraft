@@ -166,7 +166,10 @@ fn section_inspector_uses_closed_catalog_alloy_table_for_unpinned_stock() {
         let mass = a.form().unwrap().field("mass").unwrap().value.clone();
         let expected_label = Lang::En.t(expected_label_key);
         match expected_alloy {
-            Some(_) => assert!(mass.ends_with(expected_label), "{code}: expected label {expected_label:?}, got {mass:?}"),
+            Some(_) => assert!(
+                mass.ends_with(&format!("{expected_label} · {}", Lang::En.t("diagram.mass.scope"))),
+                "{code}: expected label {expected_label:?}, got {mass:?}"
+            ),
             None => assert_eq!(mass, expected_label, "{code}: nominal stock must show unavailable, got {mass:?}"),
         }
     }
@@ -516,5 +519,40 @@ fn no_rear_triangle_prefix_and_singular_mass_label() {
         assert_eq!(field.label, expected_label, "{lang:?}: expected singular tube mass label");
         assert!(field.value.starts_with(expected_prefix), "{lang:?}: expected prefix {expected_prefix:?}, got {:?}", field.value);
         assert!(!field.value.contains(forbidden_prefix), "{lang:?}: forbidden raw-blank prefix {forbidden_prefix:?} in {:?}", field.value);
+    }
+}
+
+#[test]
+fn a_deduced_weight_says_what_it_counts_too() {
+    for lang in Lang::ALL {
+        let mut doc = bridge_doc();
+        doc["geometry"]["top_tube"]["code"] = json!("SLFG11600");
+        doc["geometry"]["top_tube"]["trim_start"] = json!(0.0);
+        doc["geometry"]["top_tube"]["reverse"] = json!(false);
+        let mut a = loaded(lang, doc);
+        a.open_tube("top_tube");
+        let mass = a.form().unwrap().field("mass").unwrap().value.clone();
+        let tail = format!("{} · {}", lang.t("section.steel"), lang.t("diagram.mass.scope"));
+        assert!(mass.ends_with(&tail), "{lang:?}: {mass}");
+    }
+}
+
+#[test]
+fn joints_panel_words_diagnostics_as_the_joint_sheet_does() {
+    let mut doc = bridge_doc();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    for lang in Lang::ALL {
+        let mut a = loaded(lang, doc.clone());
+        a.open_command("joints");
+        let panel = a.form().unwrap().notes;
+        a.open_command("cut_list");
+        a.form_select("view", "joints".into());
+        let sheet: Vec<String> = a.form().unwrap().notes.into_iter().filter(|n| n.starts_with('⚠')).collect();
+        assert_eq!(sheet.len(), 2, "{lang:?}: {sheet:?}");
+        for note in &sheet {
+            assert!(panel.contains(note), "{lang:?}: {note:?} missing from {panel:?}");
+        }
+        assert!(!panel.iter().any(|n| n.contains("top_head") || n.contains("tig cannot")), "{lang:?}: {panel:?}");
     }
 }

@@ -223,6 +223,14 @@
     "fr": "Matériau non indiqué : pas d'estimation de masse",
     "pt": "Material não indicado: sem estimativa de massa"
   },
+  "joints.materialWarnings": {
+    "it": "Alcuni giunti hanno un avviso sul materiale.",
+    "en": "Some joints have a material warning.",
+    "de": "Einige Verbindungen haben einen Werkstoffhinweis.",
+    "es": "Algunas uniones tienen un aviso sobre el material.",
+    "fr": "Certains assemblages ont un avertissement sur le matériau.",
+    "pt": "Algumas juntas têm um aviso sobre o material."
+  },
   "mass.loading": {
     "it": "Caricamento dei pesi dei tubi…",
     "en": "Loading tube weights…",

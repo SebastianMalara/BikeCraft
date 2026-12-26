@@ -23,7 +23,7 @@ use super::{parse, Behaviour, Field, Kind, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::i18n::Lang;
-use crate::sheet_pdf::{job::Job, table::Table};
+use crate::sheet_pdf::job::Job;
 
 // The panel code moved to [`lazy_officina`]; these re-exports keep the paths the
 // native tests and the export smoke reference (dt3 headroom).
@@ -345,132 +345,7 @@ pub(crate) fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
     out
 }
 
-type Notes = Vec<(bool, String)>;
-
-/// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
-/// show it: columns, one row per joint, then notes (`true` for a material
-/// diagnostic, `false` for a fabrication note, jig note or the guidance line).
-/// Without `causes` (the tube weight texts are not here yet) the material
-/// diagnostics and withheld fillers are left out, and the sheet is not for export.
-pub(crate) fn joint_sheet(
-    lang: Lang,
-    report: &Value,
-    causes: Option<&JointCauses>,
-    revision: &str,
-) -> (Vec<String>, Vec<Vec<String>>, Notes) {
-    let t = |k: &str| lang.t(k).to_string();
-    let joints = array(&report["joints"]["joints"]);
-    let rows = joints
-        .iter()
-        .map(|j| {
-            let p = &j["parameters"];
-            let mut row = vec![
-                joint_name(lang, j["id"].as_str().unwrap_or_default()),
-                j["method"].as_str().map_or_else(|| t("joints.unset"), |m| t(&format!("joints.method.{m}"))),
-            ];
-            // Gap (or bondline), fillet radius, socket depth (or overlap).
-            for keys in [["gap_mm", "adhesive_gap_mm"], ["fillet_radius_mm"; 2], ["socket_depth_mm", "overlap_mm"]] {
-                row.push(length(lang, keys.iter().map(|k| &p[*k]["value"]).find(|v| !v.is_null()).unwrap_or(&Value::Null)));
-            }
-            row.push(
-                p["filler_alloy"]["value"]
-                    .as_str()
-                    .map(str::to_owned)
-                    .or_else(|| {
-                        let withheld = causes?.get(j["id"].as_str()?)?.withheld?;
-                        member_mass_door::filler_reason(lang, withheld)
-                    })
-                    .unwrap_or_else(|| "—".into()),
-            );
-            row
-        })
-        .collect();
-    let columns = ["joints.joint", "joints.method", "joints.gap_mm", "joints.fillet_radius_mm", "joints.depth", "joints.filler_alloy"]
-        .map(t)
-        .to_vec();
-    let mut notes = vec![(false, t("joints.sheetBasis"))];
-    // One jig note per method in use, in the methods' order.
-    for m in bikecraft_core::joining::METHODS.map(|m| m.id()).into_iter().filter(|m| joints.iter().any(|j| j["method"] == *m)) {
-        notes.push((false, format!("{}: {}", t(&format!("joints.method.{m}")), t(&format!("joints.jig.{m}")))));
-    }
-    for m in array(&report["trunnions"]) {
-        let hw = &m["hardware"];
-        let key = |v: &Value| t(&format!("pair.{}", v.as_str().unwrap_or_default()));
-        let pair_length =
-            |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
-        let feature = m["id"].as_str().unwrap_or_default();
-        notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
-        notes.push((true, t("pair.noDrill")));
-        notes.push((
-            true,
-            format!(
-                "{} {} · {} · R {} / L {}",
-                t("features.station"),
-                pair_length(&m["station_mm"]),
-                t("pair.edge"),
-                pair_length(&m["edges_mm"][0]),
-                pair_length(&m["edges_mm"][1])
-            ),
-        ));
-        notes.push((
-            false,
-            format!(
-                "{} · M5 · Ø{} × {} · {}",
-                key(&hw["style"]),
-                number(lang, &m["diameter_mm"]),
-                length(lang, &m["height_mm"]),
-                hw["hardware"].as_str().filter(|s| !s.is_empty()).unwrap_or("—")
-            ),
-        ));
-        notes.push((
-            false,
-            format!(
-                "{} · {}° · {}",
-                t("pair.flat_deg"),
-                lang.signed_number(hw["flat_deg"].as_f64().unwrap_or_default(), 1),
-                t("pair.outside")
-            ),
-        ));
-        let links = array(&m["routes"])
-            .iter()
-            .filter(|r| r["entry_deg"].is_number())
-            .filter_map(|r| r["fittings"][0].as_str())
-            .collect::<Vec<_>>()
-            .join(" / ");
-        notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
-        if m["coaxial"] == false {
-            notes.push((true, t("pair.axes")));
-        }
-        if m["supported"] == false {
-            notes.push((true, t("pair.support")));
-        }
-        if m["spacing_mm"].is_number() {
-            notes.push((m["spacing_mm"].as_f64().unwrap() < 0., format!("{} {}", t("pair.gap"), pair_length(&m["spacing_mm"]))));
-        }
-        let check = &m["clearance"];
-        if hw["routing"] != "adapters" {
-            notes.push((check["status"] != "clear", key(&check["status"])));
-            if let Some(id) = check["obstacle"].as_str() {
-                let id = super::features::obstacle_label(lang, id);
-                notes.push((
-                    check["contact"] == true,
-                    format!(
-                        "{} · {id} · {} · {} {}° · {} {}°",
-                        key(&check["side"]),
-                        pair_length(&check["gap_mm"]),
-                        t("pair.lever"),
-                        number(lang, &check["lever_deg"]),
-                        t("pair.steer"),
-                        number(lang, &check["steering_deg"])
-                    ),
-                ));
-            }
-        }
-        notes.push((false, t("pair.sequence")));
-    }
-    notes.extend(joint_findings(lang, report, causes));
-    (columns, rows, notes)
-}
+pub(super) type Notes = Vec<(bool, String)>;
 
 pub(super) fn joint_name(lang: Lang, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
@@ -485,13 +360,23 @@ pub(super) fn joint_name(lang: Lang, id: &str) -> String {
 
 /// The joint sheet's material diagnostics (`true`) and fabrication notes, also
 /// listed by Project checks.
-fn joint_findings(lang: Lang, report: &Value, causes: Option<&JointCauses>) -> Notes {
+/// Each joint's material diagnostics in the person's words. Empty without
+/// `causes` (the deferred texts are not here): never the core's sentence.
+pub(super) fn diagnostic_notes(lang: Lang, joints: &Value, causes: Option<&JointCauses>) -> Vec<String> {
     let mut out = Vec::new();
-    for j in array(&report["joints"]["joints"]) {
+    for j in array(joints) {
         let cause = causes.and_then(|c| c.get(j["id"].as_str()?));
         for (d, subject) in array(&j["diagnostics"]).iter().zip(cause.iter().flat_map(|c| &c.subjects)) {
-            out.extend(member_mass_door::joint_diagnostic(lang, j, d, subject).map(|text| (true, text)));
+            out.extend(member_mass_door::joint_diagnostic(lang, j, d, subject));
         }
+    }
+    out
+}
+
+pub(super) fn joint_findings(lang: Lang, report: &Value, causes: Option<&JointCauses>) -> Notes {
+    let mut out = Vec::new();
+    for j in array(&report["joints"]["joints"]) {
+        out.extend(diagnostic_notes(lang, &json!([j]), causes).into_iter().map(|text| (true, text)));
         for conflict in array(&j["material_conflicts"]) {
             if let Some(note) = member_mass_door::conflict_summary(lang, conflict) {
                 let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
@@ -530,12 +415,6 @@ pub fn joint_checks(app: &BikeCraftApp) -> Notes {
         }
         _ => Vec::new(),
     }
-}
-
-pub(crate) fn joint_table(lang: Lang, report: &Value, causes: &JointCauses, revision: &str) -> Table {
-    let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, report, Some(causes), revision);
-    Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
 }
 
 pub(crate) const MAIN_JOINTS: &[&str] = &["seat_bb", "top_head", "top_seat", "down_head", "down_bb", "down_bb_seat"];
@@ -1218,7 +1097,7 @@ mod tests {
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
                 "contact":true, "gap_mm":-0.04, "lever_deg":10., "steering_deg":-2.}
         }]});
-        let table = joint_table(Lang::It, &report, &Default::default(), "abcdef012345");
+        let table = crate::forms::lazy_officina::joint_table(Lang::It, &report, &Default::default(), "abcdef012345");
         let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
         let svg = &pages[0].svg;
         for value in ["112,5 mm", "-21,3 mm", "13 mm", "4,2 mm", "-3,5 mm"] {

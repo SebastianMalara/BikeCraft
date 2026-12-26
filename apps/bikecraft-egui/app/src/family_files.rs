@@ -4,7 +4,7 @@ use crate::{
     app::BikeCraftApp,
     engine::frame,
     export_job::{self, Export},
-    forms::{componenti::deferred::Status, esporta, member_mass_door, officina},
+    forms::{componenti::deferred::Status, esporta, member_mass_door, officina, officina_door},
     i18n::Lang,
     io, sheet,
 };
@@ -202,7 +202,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
     let causes = member_mass_door::joint_causes(app, &d).ok_or_else(|| waiting(lang))?;
-    let joints = officina::joint_table(lang, &shop, &causes, &hash);
+    let joints = officina_door::joint_table(lang, &shop, &causes, &hash).ok_or_else(|| waiting(lang))?;
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![

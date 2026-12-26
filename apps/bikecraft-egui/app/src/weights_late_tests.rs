@@ -52,3 +52,19 @@ fn joint_sheet_and_procurement_file_wait_for_the_weight_texts() {
     assert_eq!((pdf.enabled, pdf.hint.as_deref()), (true, None));
     assert!(officina::export(&mut a, "pdf").unwrap().is_some());
 }
+
+#[test]
+fn joints_panel_never_prints_the_core_sentence_while_the_texts_are_late() {
+    MODULE.set(Status::Ready);
+    for state in [Status::Loading, Status::Failed] {
+        TEXTS.set(state);
+        let mut a = app();
+        a.open_command("joints");
+        let form = a.form().unwrap();
+        assert!(!form.notes.iter().any(|n| n.contains("cannot join") || n.contains("top_head")), "{:?}", form.notes);
+        let general = format!("⚠ {}", Lang::It.t("joints.materialWarnings"));
+        assert!(form.notes.contains(&general), "{:?}", form.notes);
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed);
+    }
+    TEXTS.set(Status::Ready);
+}
