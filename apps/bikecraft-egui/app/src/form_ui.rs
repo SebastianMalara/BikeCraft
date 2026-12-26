@@ -2747,9 +2747,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::Button => {
                     ui.add_space(4.0);
                     let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
-                    let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
+                    // The studies' button comes with its line above and a finger-sized height.
+                    let numbers = f.key == crate::forms::studi::NUMBERS;
+                    let button = if form.bench || numbers { widgets::bench_button } else { widgets::wide_button };
                     let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
-                        .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
+                        .then(|| lang.t("extraTube.locked"))
+                        .or(numbers.then_some(f.value.as_str()))
+                        .map(|text| ui.label(egui::RichText::new(text).color(t.text)));
                     let button = button(ui, &f.label, enabled);
                     input_id = button.id;
                     if let Some(reason) = lock_reason {

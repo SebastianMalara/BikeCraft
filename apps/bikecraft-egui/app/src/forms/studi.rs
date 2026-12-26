@@ -15,6 +15,10 @@ const CONFIG: &str = "configuration";
 const POWER_PREVIEW: &str = "study.preview.project";
 const SAVED: &str = "diagram.studies.saved";
 const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
+const GEOMETRY: &str = "geometry";
+/// The line that says frame and study differ, and its button.
+pub(crate) const NUMBERS: &str = "study.numbers";
+const BSD: &[Number] = &[("front_bsd", Mm), ("rear_bsd", Mm)];
 
 pub(crate) fn persists(cmd: &str) -> bool {
     PROJECT_STUDIES.contains(&cmd) || cmd == "power_unit"
@@ -95,7 +99,7 @@ impl Study {
         self.stored(app)["source"].as_str().unwrap_or(default)
     }
 
-    fn source(self, ctx: &Ctx) -> String {
+    pub(super) fn source(self, ctx: &Ctx) -> String {
         if self == Self::Longtail {
             ctx.sel(SOURCE, self.default_source(ctx.app))
         } else {
@@ -103,41 +107,51 @@ impl Study {
         }
     }
 
-    /// The study numbers the frame itself holds, on a frame made by this study.
-    fn framed(self, document: &Value) -> Option<&Map<String, Value>> {
-        self.family().filter(|family| document["special_frame"]["family"] == *family)?;
-        document["special_frame"][CONFIG].as_object()
+    pub(super) fn saved<'a>(self, app: &'a BikeCraftApp, source: &str) -> &'a Value {
+        let stored = self.stored(app);
+        if self == Self::Longtail { &stored[source] } else { stored }
     }
 
-    /// Whether the saved study holds another number for one the frame holds.
-    fn frame_differs(self, app: &BikeCraftApp) -> bool {
-        let saved = &self.stored(app)[CONFIG];
-        self.framed(&app.doc().document).is_some_and(|live| {
-            live.iter().any(|(key, value)| {
-                saved.get(key).is_some_and(|old| match (old.as_f64(), value.as_f64()) {
-                    (Some(old), Some(value)) => old != value,
-                    _ => old != value,
-                })
-            })
-        })
+    /// The study's numbers as the frame itself holds them; null where it holds none.
+    pub(super) fn held(self, document: &Value, source: &str) -> Value {
+        if self == Self::Longtail && source == PROJECT {
+            let frame = engine::geometry(document);
+            json!({"configuration": frame["longtail"], "geometry": longtail_geometry(frame)})
+        } else if self.family().is_some_and(|family| document["special_frame"]["family"] == family) {
+            json!({"configuration": document["special_frame"][CONFIG]})
+        } else {
+            Value::Null
+        }
     }
 
+    /// After Apply the panel keeps showing the saved numbers, for as long as the frame's own stay the same.
+    pub(super) fn shows_saved(self, app: &BikeCraftApp, source: &str) -> bool {
+        app.doc().study_numbers.get(self.key()) == Some(&self.held(&app.doc().document, source))
+    }
+
+    /// Which numbers the panel shows.
     fn inputs(self, ctx: &Ctx) -> Value {
         if self == Self::Power {
             if let Some(inputs) = ctx.sel.get(POWER_PREVIEW).and_then(|s| serde_json::from_str(s).ok()) {
                 return inputs;
             }
         }
-        let saved = self.stored(ctx.app);
-        let saved = if self == Self::Longtail { &saved[self.source(ctx)] } else { saved };
+        let source = self.source(ctx);
+        let saved = self.saved(ctx.app, &source);
         let doc = &ctx.app.doc().document;
         if saved.is_object() {
             let mut input = saved.clone();
-            // The frame may have been edited since: its numbers win, the saved study fills the rest.
-            if let Some(live) = self.framed(doc) {
-                let mut config = input[CONFIG].as_object().cloned().unwrap_or_default();
-                config.extend(live.clone());
-                input[CONFIG] = Value::Object(config);
+            if !self.shows_saved(ctx.app, &source) {
+                // The frame's numbers where it holds them, the saved study's for the rest.
+                let held = self.held(doc, &source);
+                if let Some(live) = held[CONFIG].as_object() {
+                    let mut config = input[CONFIG].as_object().cloned().unwrap_or_default();
+                    config.extend(live.clone());
+                    input[CONFIG] = Value::Object(config);
+                }
+                if let (Some(input), true) = (input.as_object_mut(), held[GEOMETRY].is_object()) {
+                    input.remove(GEOMETRY);
+                }
             }
             return input;
         }
@@ -146,7 +160,7 @@ impl Study {
             let saved = &engine::geometry(doc)["longtail"];
             input[CONFIG] = if self.source(ctx) == PROJECT && saved.is_object() { saved.clone() } else { longtail_preset().1.clone() };
         }
-        if self.framed(doc).is_some() {
+        if self.family().is_some_and(|family| doc["special_frame"]["family"] == family) {
             input[CONFIG] = doc["special_frame"][CONFIG].clone();
         }
         if self == Self::LongJohn {
@@ -554,6 +568,18 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
     })
 }
 
+/// The wheel and frame numbers the Long-tail panel holds, as a geometry has them.
+#[inline(never)]
+fn longtail_geometry(geometry: &Value) -> Map<String, Value> {
+    let mut held = Map::new();
+    for &(key, _) in BSD.iter().chain(LONGTAIL_GEOMETRY) {
+        if let Some(value) = geometry.get(key) {
+            held.insert(key.to_owned(), value.clone());
+        }
+    }
+    held
+}
+
 fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Preview, String> {
     let app = ctx.app;
     let active = &app.doc().document;
@@ -563,7 +589,15 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Previe
         // longtail.js: start, geometryChanges and calculate run project.geometry
         // on the study copy, then ask project.longtail about that candidate.
         let frame = longtail_frame(app, source);
-        let edited = payload.as_object_mut().expect("study inputs").remove("geometry").unwrap_or(Value::Null);
+        let mut edited = payload.as_object_mut().expect("study inputs").remove("geometry").unwrap_or(Value::Null);
+        if let Some(typed) = edited.as_object_mut() {
+            // Only real overrides: a repeated rear tyre height would set the width too.
+            for (key, value) in longtail_geometry(engine::geometry(frame)) {
+                if typed.get(&key).is_some_and(|number| number.as_f64() == value.as_f64()) {
+                    typed.remove(&key);
+                }
+            }
+        }
         let document = if edited.as_object().is_some_and(|m| !m.is_empty()) {
             let mut changes = edited;
             if let Some(height) = changes.get("rear_tire_height") {
@@ -573,11 +607,7 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Previe
         } else {
             frame.clone()
         };
-        for key in LONGTAIL_GEOMETRY.iter().map(|(key, _)| *key).chain(["front_bsd", "rear_bsd"]) {
-            if let Some(value) = engine::geometry(&document).get(key) {
-                geometry.insert(key.to_string(), value.clone());
-            }
-        }
+        geometry = longtail_geometry(engine::geometry(&document));
         payload["document"] = document;
     } else {
         // bakfiets.js:calculate, tandem.js:calculate, power-unit.js:calculate.
@@ -746,13 +776,10 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
     // The numbers in the fields are not readings: a refusal leaves them as they were.
     let config = solved.as_ref().map_or(&inputs[CONFIG], |p| &p.result[CONFIG]);
-    let saved = study.stored(ctx.app);
-    if study != Study::Power && (if study == Study::Longtail { &saved[study.source(ctx)] } else { saved }).is_object() {
+    let line_row = form.fields.len();
+    if study != Study::Power && study.saved(ctx.app, &study.source(ctx)).is_object() {
         let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
         form.info("study.saved", status, String::new());
-    }
-    if study.frame_differs(ctx.app) && ctx.lang.has("diagram.studies.frameWins") {
-        form.notes.push(ctx.t("diagram.studies.frameWins"));
     }
     match study {
         Study::LongJohn => {
@@ -892,8 +919,20 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     if let (Some(row), Err(error), None) = (initial_study_error, &solved, shown_error) {
         form.fields[row].label = super::diagram::study_error(ctx.lang, &form, error);
     }
+    if let Some(line) = super::diagram::study_numbers_line(ctx, study, &form.fields) {
+        form.fields.insert(line_row, line);
+    }
     form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
     form
+}
+
+/// Which half of a study's inputs a number belongs to.
+pub(super) fn section(key: &str) -> &'static str {
+    if BSD.iter().chain(LONGTAIL_GEOMETRY).any(|(field, _)| *field == key) {
+        GEOMETRY
+    } else {
+        CONFIG
+    }
 }
 
 /// Front-cargo and other special topologies leave the standard down tube out.
@@ -957,6 +996,23 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
     result_table(ctx, form, "study.results", &["study.metric", "study.value"], rows);
 }
 
+/// What the user edited: a saved study takes that and keeps the rest of itself.
+fn edited_only(mut saved: Value, shown: &Value, edited: &[String]) -> Value {
+    for key in edited {
+        if key == "handlebar_deg" {
+            saved[key] = shown[key].clone();
+            continue;
+        }
+        let section = section(key);
+        if let Some(value) = shown[section].get(key) {
+            saved[section][key] = value.clone();
+        } else if let Some(values) = saved[section].as_object_mut() {
+            values.remove(key);
+        }
+    }
+    saved
+}
+
 fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result<Value, String> {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
@@ -1008,7 +1064,7 @@ fn validate(draft: &Draft) -> Outcome {
 }
 
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
-    if !matches!(key, WINDOW_APPLY | APPLY_PROJECT) {
+    if !matches!(key, WINDOW_APPLY | APPLY_PROJECT | NUMBERS) {
         return Ok(None);
     }
     let Some(panel) = app.panel() else { return Ok(None) };
@@ -1016,6 +1072,16 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
     let form = build(&ctx, study);
     if !form.field(key).is_some_and(|field| field.enabled) {
+        return Ok(None);
+    }
+    if key == NUMBERS {
+        // Fill the other side's numbers in as if they had been typed.
+        let typed = super::diagram::study_other_numbers(&ctx, study, &form.fields);
+        if let Some(panel) = app.panel_mut() {
+            for (row, text) in typed {
+                panel.draft[row] = text;
+            }
+        }
         return Ok(None);
     }
     let edits = match super::changed_with_focus(app, &form, &panel.draft) {
@@ -1034,6 +1100,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     });
     let invalid = required.map(|(field, _)| ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")]));
     let field = required.or_else(|| edits.first()).and_then(|(f, _)| form.fields.iter().position(|row| row.key == f.key));
+    let edited: Vec<String> = edits.iter().map(|(field, _)| field.key.clone()).collect();
     let solved = if let Some(error) = invalid {
         Err(error)
     } else {
@@ -1057,6 +1124,10 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         let mut next = if applying_geometry { apply_project(app, study, &solved)? } else { before.clone() };
         let mut studies = engine::frame(before)["studies"].clone();
         inputs[CONFIG] = solved.result[CONFIG].clone();
+        let stored = if study == Study::Longtail { &studies[cmd][&source] } else { &studies[cmd] };
+        if stored.is_object() {
+            inputs = edited_only(stored.clone(), &inputs, &edited);
+        }
         if study == Study::Longtail {
             studies[cmd][&source] = inputs;
             studies[cmd]["source"] = json!(source);
@@ -1067,6 +1138,13 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         frame["studies"] = studies;
         if let Some(panel) = app.panel_mut() {
             panel.sel.remove(SOURCE);
+        }
+        // Saving keeps the saved numbers in sight; applying to the frame shows the frame's.
+        let held = study.held(&next, &source);
+        if applying_geometry {
+            app.doc_mut().study_numbers.remove(study.key());
+        } else {
+            app.doc_mut().study_numbers.insert(study.key().to_owned(), held);
         }
         app.commit_step(next, cmd, "");
         if applying_geometry && study.family().is_some() {

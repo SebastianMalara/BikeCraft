@@ -397,86 +397,267 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
     }
 }
 
-/// A special frame with a study saved on it, both still holding the same numbers.
-fn framed_with_saved_study(family: &'static str, fixture: &str, field: &str, value: &str) -> Value {
-    let mut a = app();
-    let document = a
-        .engine
-        .operation("project.special_frame.apply", json!({"family":family, "variant":"diamond", "configuration":example(fixture)}))
-        .unwrap();
-    assert!(a.load(document, None, "opened", true), "{family}");
-    a.open_command(family);
-    set(&mut a, field, value);
-    a.form_action(PREVIEW);
-    let document = a.doc().document.clone();
-    assert!(document["studies"][family]["configuration"].is_object(), "{family}: not saved");
-    document
+/// The line that says which numbers differ, and its button.
+const NUMBERS: &str = "study.numbers";
+
+/// A real frame of each family, holding its own study numbers.
+fn frame_of(family: &str) -> Value {
+    if family == "longtail" {
+        return example("longtail-wizard-project");
+    }
+    let fixture = if family == "tandem" { "tandem-two-station-study" } else { "bakfiets-long-john-study" };
+    let payload = json!({"family":family, "variant":"diamond", "configuration":example(fixture)});
+    app().engine.operation("project.special_frame.apply", payload).unwrap()
 }
 
-/// Opens the study on a frame changed after the study was saved: the frame's
-/// number is shown and said, survives applying another one, and Undo is one step.
-fn frame_wins_over_saved_study(family: &'static str, framed: Value, key: &str, live: f64, other: &str) {
-    let mut a = app();
-    assert!(a.load(framed, None, "opened", true), "{family}.{key}");
-    let before = a.doc().document.clone();
-    a.open_command(family);
-    let form = a.form().unwrap();
-    let units = a.settings.units;
-    let shown = |key: &str| {
-        let field = form.field(key).unwrap_or_else(|| panic!("missing {key}"));
-        forms::parse(units, forms::Unit::Mm, &field.value).unwrap_or_else(|| panic!("{key}: {:?}", field.value))
+/// The frame's own value of a study number.
+fn held<'a>(document: &'a Value, family: &str, key: &str) -> &'a Value {
+    if family == "longtail" { &document["geometry"]["longtail"][key] } else { &document["special_frame"]["configuration"][key] }
+}
+
+fn kept<'a>(document: &'a Value, family: &str, key: &str) -> &'a Value {
+    let study = &document["studies"][family];
+    if family == "longtail" { &study["project"]["configuration"][key] } else { &study["configuration"][key] }
+}
+
+fn text(a: &BikeCraftApp, key: &str) -> String {
+    let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("missing {key}"));
+    a.panel().unwrap().draft[i].clone()
+}
+
+fn shown(a: &BikeCraftApp, key: &str) -> f64 {
+    let text = text(a, key);
+    forms::parse(a.settings.units, forms::Unit::Mm, &text).unwrap_or_else(|| panic!("{key}: {text:?}"))
+}
+
+fn close_to(got: f64, want: f64, what: &str) {
+    assert!((got - want).abs() < 0.05, "{what}: {got} vs {want}");
+}
+
+/// The line and the button's label, when the frame and the study differ.
+fn line(a: &BikeCraftApp) -> Option<(String, String)> {
+    a.form().unwrap().field(NUMBERS).map(|f| (f.value.clone(), f.label.clone()))
+}
+
+/// The frame changed elsewhere (a drag of its handle, another edit), as one step.
+fn change_frame(a: &mut BikeCraftApp, family: &str, key: &str) -> f64 {
+    let document = a.doc().document.clone();
+    let scene = a.doc().drawing.scene.clone();
+    let next = match family {
+        "long_john" => {
+            let value = held(&document, family, key).as_f64().unwrap() + 10.0;
+            a.engine.change_component(&document, &scene, "bucket", key, value).unwrap()
+        }
+        "longtail" => {
+            let xy = a.doc().drawing.nodes.iter().find(|n| n.id == "joint:longtail-back-drive").unwrap().xy;
+            a.engine.move_node(&document, &scene, "joint:longtail-back-drive", [f64::from(xy[0]) + 10.0, f64::from(xy[1])]).unwrap()
+        }
+        _ => {
+            let mut configuration = document["special_frame"]["configuration"].clone();
+            configuration[key] = json!(held(&document, family, key).as_f64().unwrap() + 10.0);
+            let geometry: serde_json::Map<_, _> = document["geometry"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(_, v)| v.is_number())
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            let payload = json!({"document":document, "family":family, "variant":document["special_frame"]["variant"],
+                                 "name":document["geometry"]["name"], "geometry":geometry, "configuration":configuration});
+            // The operation builds the frame anew; an edit of it keeps the saved studies.
+            let mut next = a.engine.operation("project.special_frame.apply", payload).unwrap();
+            next["studies"] = document["studies"].clone();
+            next
+        }
     };
-    assert!((shown(key) - live).abs() < 0.05, "{family}.{key}: shows {}, the frame holds {live}", shown(key));
-    let note = a.lang().t("diagram.studies.frameWins");
-    assert!(form.notes.iter().any(|n| n == note), "{family}.{key}: no note in {:?}", form.notes);
-    let changed = shown(other) + 2.0;
-    let text = forms::format(a.lang(), units, forms::Unit::Mm, changed);
-    set(&mut a, other, &text);
-    a.form_action("apply_project");
-    assert!(a.panel().is_none(), "{family}.{key}: {:?}", a.panel().and_then(|p| p.error.as_ref()));
-    let configuration = &a.doc().document["special_frame"]["configuration"];
-    assert_eq!(configuration[key].as_f64(), Some(live), "{family}.{key} went back to the saved study");
-    assert!((configuration[other].as_f64().unwrap() - changed).abs() < 0.05, "{family}.{other} not applied");
-    assert_eq!(a.doc().document["studies"][family]["configuration"], *configuration);
-    assert_eq!(a.doc().history.steps().len(), 2);
-    a.go_to(0);
-    assert_eq!(a.doc().document, before, "{family}.{key}: one Undo");
+    let value = held(&next, family, key).as_f64().unwrap();
+    a.commit(next, "drag", "");
+    value
+}
+
+const FAMILIES: [(&str, &str, &str); 3] = [
+    ("longtail", "deck_length_mm", "deck_width_mm"),
+    ("long_john", "bucket_length_mm", "bucket_width_mm"),
+    ("tandem", "boom_x_mm", "stoker_bb_z_mm"),
+];
+
+/// A frame with a study saved on it through the panel, both holding the same numbers.
+fn with_saved_study(family: &'static str, other: &str) -> BikeCraftApp {
+    let mut a = app();
+    assert!(a.load(frame_of(family), None, "opened", true), "{family}");
+    let opened = a.doc().document.clone();
+    a.open_command(family);
+    assert_eq!(line(&a), None, "{family}: nothing differs yet");
+    a.close_panel();
+    assert_eq!((a.doc().history.steps().len(), &a.doc().document), (1, &opened), "{family}: looking wrote");
+    a.open_command(family);
+    let value = shown(&a, other) + 5.0;
+    set(&mut a, other, &value.to_string());
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.is_none(), "{family}: {:?}", a.panel().unwrap().error);
+    // The first save writes everything shown, and the panel keeps showing it.
+    let a_key = FAMILIES.iter().find(|f| f.0 == family).unwrap().1;
+    close_to(kept(&a.doc().document, family, a_key).as_f64().unwrap(), held(&opened, family, a_key).as_f64().unwrap(), family);
+    close_to(shown(&a, other), value, family);
+    a
 }
 
 #[test]
-fn a_frame_with_study_numbers_wins_over_the_saved_study() {
-    let saved = framed_with_saved_study("long_john", "bakfiets-long-john-study", "handlebar_deg", "10");
-    for (part, key, step, other) in [
-        ("bucket", "bucket_length_mm", 10.0, "fork_length_mm"),
-        ("bucket", "bucket_height_mm", 10.0, "fork_length_mm"),
-        ("fork", "fork_length_mm", 4.0, "bucket_length_mm"),
-        ("fork", "fork_offset_mm", 2.0, "bucket_length_mm"),
-        ("wheel.front", "front_tire_radius_mm", 2.0, "bucket_length_mm"),
-    ] {
-        // The same transaction as dragging the handle: it changes the frame only.
-        let mut a = app();
-        assert!(a.load(saved.clone(), None, "opened", true));
-        let live = saved["special_frame"]["configuration"][key].as_f64().unwrap() + step;
-        let scene = a.doc().drawing.scene.clone();
-        let dragged = a.engine.change_component(&saved, &scene, part, key, live).unwrap_or_else(|e| panic!("{key}: {e}"));
-        assert_eq!(dragged["studies"], saved["studies"], "{key}");
-        frame_wins_over_saved_study("long_john", dragged, key, live, other);
+fn only_edited_study_numbers_are_written() {
+    for (family, dragged, other) in FAMILIES {
+        for command in ["apply_project", PREVIEW] {
+            let what = format!("{family} {command}");
+            let mut a = with_saved_study(family, other);
+            let old = kept(&a.doc().document, family, dragged).as_f64().unwrap();
+            let live = change_frame(&mut a, family, dragged);
+            assert_ne!(live, old, "{what}: the change did nothing");
+            close_to(shown(&a, dragged), live, &format!("{what}: untouched field"));
+            let (said, button) = line(&a).unwrap_or_else(|| panic!("{what}: no line"));
+            let label = a.form().unwrap().field(dragged).unwrap().label.clone();
+            assert!(said.starts_with(label.trim_end_matches(" (mm)")) && !said.contains("(mm)"), "{what}: {said}");
+            assert_eq!(button, a.lang().t("diagram.studies.useStudy"), "{what}");
+
+            let edited = shown(&a, other) + 3.0;
+            set(&mut a, other, &edited.to_string());
+            let before = a.doc().document.clone();
+            let steps = a.doc().history.steps().len();
+            a.form_action(command);
+            assert!(a.panel().is_none_or(|p| p.error.is_none()), "{what}: {:?}", a.panel().unwrap().error);
+            let after = a.doc().document.clone();
+            close_to(kept(&after, family, other).as_f64().unwrap(), edited, &what);
+            close_to(kept(&after, family, dragged).as_f64().unwrap(), old, &format!("{what}: the study lost a number"));
+            assert_eq!(a.doc().history.steps().len(), steps + 1, "{what}");
+            if command == PREVIEW {
+                assert_eq!(held(&after, family, dragged), held(&before, family, dragged), "{what}");
+                // The study's numbers stay in sight, and the line reads the other way.
+                close_to(shown(&a, dragged), old, &what);
+                let (_, button) = line(&a).unwrap_or_else(|| panic!("{what}: no way back to the frame"));
+                assert_eq!(button, a.lang().t("diagram.studies.useFrame"), "{what}");
+                a.form_action(NUMBERS);
+                close_to(shown(&a, dragged), live, &what);
+                assert!(a.panel_pending(), "{what}");
+                assert_eq!(a.doc().document, after, "{what}: the button wrote");
+                // Reopened, the frame's number is shown, one press from the saved one.
+                assert!(a.load(after.clone(), None, "opened", true), "{what}");
+                a.open_command(family);
+                close_to(shown(&a, dragged), live, &what);
+                a.form_action(NUMBERS);
+                close_to(shown(&a, dragged), old, &what);
+                a.close_panel();
+                a.close_doc(a.active);
+            } else {
+                close_to(held(&after, family, dragged).as_f64().unwrap(), live, &format!("{what}: the drag was undone"));
+                close_to(held(&after, family, other).as_f64().unwrap(), edited, &what);
+            }
+            a.go_to(steps - 1);
+            assert_eq!(a.doc().document, before, "{what}: one Undo");
+        }
     }
+}
 
-    // Tandem has the same order of sources: a saved number the frame does not hold.
-    let mut tandem = framed_with_saved_study("tandem", "tandem-two-station-study", "boom_x_mm", "720");
-    let live = tandem["special_frame"]["configuration"]["boom_x_mm"].as_f64().unwrap();
-    assert_ne!(live, 720.0);
-    assert_eq!(tandem["studies"]["tandem"]["configuration"]["boom_x_mm"].as_f64(), Some(720.0));
-    frame_wins_over_saved_study("tandem", tandem.clone(), "boom_x_mm", live, "stoker_bb_z_mm");
+/// With a number typed and not applied, a drag on the drawing is refused: the
+/// frame stays, and so does what was typed.
+#[test]
+fn a_drag_with_a_study_draft_open_is_refused() {
+    for (family, handle, field) in [
+        ("longtail", "joint:longtail-back-drive", "deck_width_mm"),
+        ("long_john", "component/bucket/bucket_length_mm", "bucket_width_mm"),
+        ("tandem", "component/fork/fork_length", "boom_x_mm"),
+    ] {
+        let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+        let app = h.state_mut().as_mut().unwrap();
+        assert!(app.load(frame_of(family), None, "opened", true), "{family}");
+        app.open_command(family);
+        set(app, field, "321");
+        let before = app.doc().document.clone();
+        settle(&mut h);
+        let handles = h.ctx.data(|d| d.get_temp::<Vec<(String, egui::Pos2)>>(Id::NULL.with("canvas-handle-ids"))).unwrap();
+        let from = handles.iter().find(|(id, _)| id == handle).unwrap_or_else(|| panic!("{family}: no {handle}")).1;
+        h.drag_at(from);
+        h.step();
+        h.hover_at(from + egui::vec2(40.0, 0.0));
+        h.step();
+        h.drop_at(from + egui::vec2(40.0, 0.0));
+        settle(&mut h);
+        let app = h.state().as_ref().unwrap();
+        assert_eq!(app.doc().document, before, "{family}");
+        assert_eq!(text(app, field), "321", "{family}: the draft was lost");
+        assert_eq!(app.panel().unwrap().error.as_deref(), Some(app.lang().t("plan.pending")), "{family}: not refused");
+    }
+}
 
-    // Same numbers on both sides: nothing to say.
-    tandem["studies"]["tandem"]["configuration"] = tandem["special_frame"]["configuration"].clone();
+#[test]
+fn an_emptied_optional_load_size_stays_empty() {
     let mut a = app();
-    assert!(a.load(tandem, None, "opened", true));
-    a.open_command("tandem");
-    let note = a.lang().t("diagram.studies.frameWins");
-    assert!(a.form().unwrap().notes.iter().all(|n| n != note));
+    assert!(a.load(frame_of("longtail"), None, "opened", true));
+    a.open_command("longtail");
+    set(&mut a, "load_width_mm", "200");
+    a.form_action(PREVIEW);
+    assert_eq!(kept(&a.doc().document, "longtail", "load_width_mm").as_f64(), Some(200.0));
+    set(&mut a, "load_width_mm", "");
+    a.form_action(PREVIEW);
+    assert!(kept(&a.doc().document, "longtail", "load_width_mm").is_null());
+    assert_eq!(text(&a, "load_width_mm"), "");
+}
+
+#[test]
+fn the_line_and_its_button_fit_a_phone() {
+    for (width, height) in [(1440.0, 900.0), (390.0, 844.0), (320.0, 568.0)] {
+        let shots = std::env::var("BIKECRAFT_SHOTS").ok();
+        let mut h = harness(Vec2::new(width, height), Settings { lang: Lang::It, ..Settings::default() }, shots.is_some());
+        let mut document = frame_of("longtail");
+        let mut configuration = document["geometry"]["longtail"].clone();
+        configuration["deck_length_mm"] = json!(830);
+        configuration["deck_width_mm"] = json!(170);
+        document["studies"]["longtail"] = json!({"source": "project", "project": {"configuration": configuration}});
+        let app = h.state_mut().as_mut().unwrap();
+        assert!(app.load(document, None, "opened", true));
+        app.open_command("longtail");
+        let (said, button) = line(app).expect("line");
+        settle(&mut h);
+        if let Some(dir) = &shots {
+            fs::create_dir_all(dir).unwrap();
+            h.render().expect("render").save(format!("{dir}/open-{width}x{height}.png")).unwrap();
+        }
+        // On a phone the drawing above takes most of the panel: scroll, as a finger would,
+        // until the button ends just above the footer.
+        let app = h.state().as_ref().unwrap();
+        let window = app.probe.window.expect("window");
+        let cancel = app.lang().t("cancel");
+        // The field list ends above the footer's padding and rule, 16 px over its buttons.
+        let footer = h.get_by_role_and_label(egui::Role::Button, cancel).rect().top() - 16.0;
+        let hidden = h.get_by_role_and_label(egui::Role::Button, &button).rect().bottom() - (footer - 2.0);
+        if hidden > 0.0 {
+            h.event(egui::Event::PointerMoved(egui::pos2(window.center().x, footer - 20.0)));
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -hidden),
+                modifiers: Default::default(),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+            });
+            for _ in 0..4 {
+                settle(&mut h);
+            }
+        }
+        let line = h.get_by_label(&said).rect();
+        let pressed = h.get_by_role_and_label(egui::Role::Button, &button);
+        let rect = pressed.rect();
+        for (what, r) in [("line", line), ("button", rect)] {
+            assert!(window.expand(0.5).contains_rect(r), "{width}x{height} {what} {r:?} outside {window:?}");
+            assert!(r.bottom() <= footer, "{width}x{height} {what} {r:?} under the footer at {footer}");
+        }
+        assert!(rect.height() >= 43.5, "{width}x{height}: {rect:?}");
+        if let Some(dir) = &shots {
+            h.render().expect("render").save(format!("{dir}/line-{width}x{height}.png")).unwrap();
+        }
+        h.get_by_role_and_label(egui::Role::Button, &button).focus();
+        settle(&mut h);
+        h.key_press(Key::Enter);
+        settle(&mut h);
+        let app = h.state().as_ref().unwrap();
+        assert_eq!(text(app, "deck_length_mm"), "830", "{width}x{height}: the keyboard did not press it");
+    }
 }
 
 #[test]

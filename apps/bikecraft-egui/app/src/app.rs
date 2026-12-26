@@ -478,6 +478,9 @@ pub struct Doc {
     pub sheet: crate::sheet::State,
     /// The 3D view's state for this tab (U4 P5, `model3d.rs`).
     pub model: crate::model3d::State,
+    /// Per study saved in this session, the frame's own numbers at that moment:
+    /// while they stay the same its panel shows the saved ones (`forms/studi.rs`).
+    pub(crate) study_numbers: serde_json::Map<String, Value>,
 }
 
 impl Doc {
@@ -1092,6 +1095,7 @@ impl BikeCraftApp {
             tree_closed: BTreeSet::new(),
             sheet: Default::default(),
             model: Default::default(),
+            study_numbers: Default::default(),
         };
         self.cancel_drag();
         let pending = self.doc_panel_pending(self.active);
