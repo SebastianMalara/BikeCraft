@@ -71,23 +71,7 @@ fn tag(
     name: &Cell,
     extent: &mut Vec<(f64, f64)>,
 ) {
-    // On a printed sheet, a long tag keeps the kind alone (the full name is
-    // in the table below) so it never pushes the sheet wider than the frame.
-    let short: Cell;
-    let shown = if style.scale.is_some() {
-        short = std::array::from_fn(|i| {
-            let s = &name[i];
-            if s.chars().count() > 20 {
-                s.split_once(" · ").map_or_else(|| s.clone(), |(head, _)| head.to_owned())
-            } else {
-                s.clone()
-            }
-        });
-        &short
-    } else {
-        name
-    };
-    let (visible, attrs) = drawing_copy(style, shown.each_ref().map(String::as_str), "text");
+    let (visible, attrs) = drawing_copy(style, name.each_ref().map(String::as_str), "text");
     write!(
         svg,
         r##"<text x="{}" y="{}" font-size="10" fill="#303832"{attrs}>{visible}</text>"##,
@@ -95,8 +79,50 @@ fn tag(
         y - 4.
     )
     .unwrap();
-    if style.scale.is_none() {
-        extent.extend([(x, y - 15.), (x + 7. * visible.chars().count() as f64 + 6., y)]);
+    extent.extend([(x, y - 15.), (x + 10. * room(name, style, 0.7) + 6., y)]);
+}
+
+/// The line of a cell in the sheet's language.
+fn shown(value: &Cell, style: Style) -> &str {
+    let [it, en, de, es, fr, pt] = value.each_ref().map(String::as_str);
+    style.language.choose(it, en, de, es, fr, pt)
+}
+
+/// A letter's advance in em, never less than in DejaVu Sans: the face of the
+/// PDF, and the widest the SVG is shown in.
+fn advance(c: char) -> f64 {
+    if " \\',./:;|·‘’ijlIJíîïÍÎ".contains(c) {
+        0.35
+    } else if "!()-[]frt¡²".contains(c) {
+        0.45
+    } else if "ABCKNRUVXZÄÜÁÚÑÃÀÂÇÙÛ".contains(c) {
+        0.75
+    } else if "DGHOQÖÓÕÔØw#&+<=>^~×→≤≥±".contains(c) {
+        0.85
+    } else if "mMW%@—∠…æ".contains(c) {
+        1.01
+    } else if c < 'Ā' || "–“”".contains(c) {
+        0.64
+    } else {
+        1.1
+    }
+}
+
+fn width(text: &str, style: Style) -> f64 {
+    let mut em = 0.;
+    for c in text.chars() {
+        em += if style.mono { 0.603 } else { advance(c) };
+    }
+    em
+}
+
+/// The room a line needs, in em. A printed sheet needs it for its own language
+/// alone; the screen keeps `flat` em a letter, for any of them.
+fn room(value: &Cell, style: Style, flat: f64) -> f64 {
+    if style.scale.is_some() {
+        width(shown(value, style), style)
+    } else {
+        flat * value.iter().map(|s| s.chars().count()).max().unwrap() as f64
     }
 }
 
@@ -148,41 +174,41 @@ fn label(key: &str) -> Cell {
         .cloned()
         .unwrap_or_else(|| raw(key))
 }
-fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) -> usize {
+/// Writes a cell and returns the room it needs, in em.
+fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) -> f64 {
     let (visible, attrs) = drawing_copy(style, value.each_ref().map(String::as_str), "text");
     write!(
         svg,
         r#"<text x="{x:.2}" y="{y:.2}"{attrs}>{visible}</text>"#
     )
     .unwrap();
-    // A printed sheet only needs room for its own language.
-    if style.scale.is_none() {
-        value.iter().map(|s| s.chars().count()).max().unwrap()
-    } else {
-        visible.chars().count()
-    }
+    room(value, style, 0.68)
 }
 
-/// Splits a long printed table cell on ` · ` onto two lines so long localized
-/// names keep the schedule within the sheet width.
-fn wrap_cell(value: &Cell, style: Style) -> Option<(Cell, Cell)> {
-    style.scale?;
-    let idx = match style.language {
-        crate::sheet::Language::It => 0,
-        crate::sheet::Language::En => 1,
-        crate::sheet::Language::De => 2,
-        crate::sheet::Language::Es => 3,
-        crate::sheet::Language::Fr => 4,
-        crate::sheet::Language::Pt => 5,
-    };
-    let visible = &value[idx];
-    if visible.chars().count() <= 26 {
-        return None;
+/// A line without the separator it was broken at.
+fn trim_break(line: &str) -> &str {
+    line.trim_end_matches([' ', '·'])
+}
+
+/// A cell's lines no wider than `limit` em. It may break after " · " between
+/// names and after ", " in a list; with no limit that gives its parts.
+fn packed(text: &str, limit: f64, style: Style) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let (mut from, mut to) = (0, 0);
+    for end in 1..=text.len() {
+        let broken = end == text.len()
+            || (text.as_bytes()[end] == b' ' && text[..end].ends_with(['·', ',']));
+        if !broken {
+            continue;
+        }
+        if to > from && width(trim_break(&text[from..end]), style) > limit {
+            lines.push(trim_break(&text[from..to]));
+            from = to + 1;
+        }
+        to = end;
     }
-    visible.split_once(" · ")?;
-    let first = std::array::from_fn(|i| value[i].split_once(" · ").map_or_else(|| value[i].clone(), |(a, _)| a.to_owned()));
-    let second = std::array::from_fn(|i| value[i].split_once(" · ").map_or_else(String::new, |(_, b)| format!("· {b}")));
-    Some((first, second))
+    lines.push(trim_break(&text[from..]));
+    lines
 }
 
 /// Lays out a table of localized cells from `y` and returns the next free line.
@@ -196,34 +222,50 @@ fn table(
     bounds: &mut [f64; 4],
 ) -> f64 {
     let line_height = font * 1.5;
-    let row_y: Vec<f64> = {
-        let mut ys = Vec::with_capacity(rows.len() + 1);
-        let mut cur = y;
-        for row in rows {
-            ys.push(cur);
-            let wrapped = row.iter().any(|v| wrap_cell(v, style).is_some());
-            cur += if wrapped { line_height * 2. } else { line_height };
-        }
-        ys.push(cur);
-        ys
-    };
-    let mut left = x;
-    for i in 0..rows[0].len() {
-        let mut width = 0;
-        for (j, row) in rows.iter().enumerate() {
-            if !row[i][0].is_empty() {
-                if let Some((first, second)) = wrap_cell(&row[i], style) {
-                    width = width.max(cell(svg, left, row_y[j], style, &first));
-                    width = width.max(cell(svg, left, row_y[j] + line_height, style, &second));
-                } else {
-                    width = width.max(cell(svg, left, row_y[j], style, &row[i]));
+    // A wrapped column is as wide as its widest unbreakable part, so a cell
+    // takes more lines only where that makes the column narrower.
+    let columns = rows[0].len();
+    let mut limits = vec![f64::MAX; columns];
+    if style.wrap {
+        for (i, limit) in limits.iter_mut().enumerate() {
+            *limit = 0.;
+            for row in rows {
+                for part in packed(shown(&row[i], style), 0., style) {
+                    *limit = limit.max(width(part, style));
                 }
             }
         }
-        left += (width as f64 * 0.60 + 1.) * font;
+    }
+    let mut tops = vec![y];
+    for row in rows {
+        let mut lines = 1;
+        for (value, &limit) in row.iter().zip(&limits) {
+            lines = lines.max(packed(shown(value, style), limit, style).len());
+        }
+        tops.push(tops[tops.len() - 1] + line_height * lines as f64);
+    }
+    let mut left = x;
+    for (i, &limit) in limits.iter().enumerate() {
+        let mut wide: f64 = 0.;
+        for (row, &top) in rows.iter().zip(&tops) {
+            if row[i][0].is_empty() {
+                continue;
+            }
+            let lines = packed(shown(&row[i], style), limit, style);
+            if lines.len() == 1 {
+                // An unbroken cell keeps every language, for the screen.
+                wide = wide.max(cell(svg, left, top, style, &row[i]));
+                continue;
+            }
+            for (n, line) in lines.iter().enumerate() {
+                let y = top + line_height * n as f64;
+                wide = wide.max(cell(svg, left, y, style, &raw(line)));
+            }
+        }
+        left += (wide + 1.) * font;
     }
     bounds[2] = bounds[2].max(left - bounds[0]);
-    *row_y.last().unwrap_or(&y)
+    tops[rows.len()]
 }
 
 /// Hosts and sections supported by the boss preview in Studio and its drawings.
@@ -305,7 +347,10 @@ pub(super) fn schedule(
     ] {
         if present {
             write!(svg,r#"<path d="M{x} {}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/>"#,y-4.).unwrap();
-            cell(svg, x + 50., y, style, &label(key));
+            let wide = cell(svg, x + 50., y, style, &label(key));
+            if style.scale.is_some() {
+                bounds[2] = bounds[2].max(x + 50. + wide * font - bounds[0]);
+            }
             y += line_height;
         }
     }

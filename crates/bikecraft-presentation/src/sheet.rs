@@ -201,6 +201,10 @@ pub(crate) struct Style {
     pub builder_readings: super::builder_readings::Selection,
     units: Units,
     grid: bool,
+    /// The sheet's text face is the mono one.
+    pub mono: bool,
+    /// The compact printed layout: long table cells may take more lines.
+    pub wrap: bool,
 }
 
 impl Style {
@@ -439,34 +443,48 @@ pub(crate) fn compose(
         .map_or(SCALES.as_slice(), std::slice::from_ref);
     let mut selected = None;
     let mut last_size = [0.; 2];
-    for &scale in scales {
-        let style = Style {
-            scale: Some(scale),
-            overlay: false,
-            selected_stay: None,
-            chainline: None,
-            language,
-            switchable_labels: false,
-            centerlines: settings.centerlines,
-            technical: true,
-            legacy_dxf_text: false,
-            builder_readings: settings.builder_readings,
-            units: settings.units,
-            grid: settings.grid,
-        };
-        let (mut drawing, mut annotations) = render(style)?;
-        if let Some(components) = &settings.components {
-            drawing.svg = components.drawing(&drawing.svg)?;
-            annotations = json!({"visible":[],"omitted":[]});
-        } else if settings.hide_components {
-            drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
+    // At each scale the plain layout first, then the one with wrapped table
+    // cells: rows stay on one line wherever there is room.
+    'fit: for &scale in scales {
+        for wrap in [false, true] {
+            let style = Style {
+                mono: matches!(settings.font, Font::Mono),
+                wrap,
+                scale: Some(scale),
+                overlay: false,
+                selected_stay: None,
+                chainline: None,
+                language,
+                switchable_labels: false,
+                centerlines: settings.centerlines,
+                technical: true,
+                legacy_dxf_text: false,
+                builder_readings: settings.builder_readings,
+                units: settings.units,
+                grid: settings.grid,
+            };
+            let (mut drawing, mut annotations) = render(style)?;
+            if let Some(components) = &settings.components {
+                drawing.svg = components.drawing(&drawing.svg)?;
+                annotations = json!({"visible":[],"omitted":[]});
+            } else if settings.hide_components {
+                drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
+            }
+            let [w, h] = drawing.size.map(|size| size / f64::from(scale));
+            if w <= fit_w && h <= available_h {
+                selected = Some((drawing, style, annotations, w, h));
+                break 'fit;
+            }
+            last_size = [w, h];
+            // Wrapping only narrows, never shortens, and without tables it
+            // changes nothing.
+            if h > available_h
+                || (!drawing.svg.contains("data-cable-schedule")
+                    && !drawing.svg.contains("data-hole-table"))
+            {
+                break;
+            }
         }
-        let [w, h] = drawing.size.map(|size| size / f64::from(scale));
-        if w <= fit_w && h <= available_h {
-            selected = Some((drawing, style, annotations, w, h));
-            break;
-        }
-        last_size = [w, h];
     }
     let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| {
         let [required_w, required_h] = last_size;
