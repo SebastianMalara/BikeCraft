@@ -100,10 +100,7 @@ fn arrives(h: &mut Harness<'static, State>, cmd: &str, what: &str) {
     // Drawn, not only built: the loading line is gone from the panel.
     let drawn = h.query_all_by(|n| n.role() == Role::Label && n.value().as_deref() == Some(Lang::It.t("officina.loading"))).count();
     assert_eq!(drawn, 0, "{what}: still says loading");
-    // Known gap, older than this test: the frame bag's arrival drops the keyboard.
-    if cmd != "frame_bag" {
-        assert_focus_on(h, "Chiudi (Esc)", what);
-    }
+    assert_focus_on(h, "Chiudi (Esc)", what);
     assert_focus_in_view(h, what);
 }
 

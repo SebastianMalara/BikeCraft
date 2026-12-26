@@ -425,6 +425,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     if cmd_id == "drive_compat" && collapsed {
         card::focus_on_open(app, ui, &close);
     }
+    card::focus_after_retry(app, ui, &close, form.as_ref());
     if close.clicked() {
         // A change waiting for the library's lock runs first.
         app.dismiss_panel();
@@ -713,6 +714,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
             if forced_sheet {
                 crate::workspace::card::focus_on_open(app, ui, &resp);
             }
+            crate::workspace::card::focus_after_retry(app, ui, &resp, form);
             if resp.clicked() {
                 app.dismiss_panel();
             }
