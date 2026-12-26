@@ -153,7 +153,7 @@ fn member_label(id: &str, language: usize) -> &str {
             "Ponte das escoras superiores",
         ],
         "steering_column" => [
-            "Piantone sterzo",
+            "Colonna sterzo",
             "Steering column",
             "Lenksäule",
             "Columna de dirección",
@@ -516,6 +516,9 @@ pub(crate) fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, it: boo
 struct TubeSheet<'a> {
     project: &'a str,
     member: &'a str,
+    /// The title's language: the sheet's Italian or English, except where the
+    /// member has its name in all six.
+    name_lang: usize,
     specification: String,
     row: &'a Value,
     ends: [End; 2],
@@ -906,7 +909,7 @@ impl TubeSheet<'_> {
         let mid = w / 2.;
         let width = mid - 21.;
         write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
-        let mut name = member_label(self.member, lang).to_uppercase();
+        let mut name = member_label(self.member, self.name_lang).to_uppercase();
         if self.member.ends_with("_drive") {
             name.push_str(t(" (lato trasmissione)", " (drive side)"));
         }
@@ -1180,7 +1183,7 @@ pub(crate) fn drawings(
                     "Material não indicado",
                 ][lang]
             },
-            |material| member_label(material, lang),
+            |material| member_label(material, if chosen { full_lang } else { lang }),
         );
         let size = |[width, height]: [f64; 2]| {
             if (width - height).abs() < 1e-6 {
@@ -1220,6 +1223,11 @@ pub(crate) fn drawings(
             TubeSheet {
                 project: &spec.name,
                 member: role,
+                name_lang: if role == "steering_column" {
+                    full_lang
+                } else {
+                    lang
+                },
                 specification,
                 row,
                 ends,
