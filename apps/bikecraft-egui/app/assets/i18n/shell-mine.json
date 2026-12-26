@@ -1852,5 +1852,13 @@
     "es": "Estos tubos tienen plantilla pero no plano de taller: {tubes}.",
     "fr": "Ces tubes ont un gabarit mais pas de fiche de coupe : {tubes}.",
     "pt": "Estes tubos têm molde, mas não têm folha de oficina: {tubes}."
+  },
+  "mine.cadenceUnit": {
+    "it": "giri/min",
+    "en": "rpm",
+    "de": "U/min",
+    "es": "rpm",
+    "fr": "tr/min",
+    "pt": "rpm"
   }
 }

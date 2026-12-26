@@ -1302,10 +1302,16 @@ mod tests {
                 assert_eq!(app, bikecraft_core::family_name(id, index), "{} {id}", lang.code());
             }
         }
+        // The app names more ids than the core's table: these the core words
+        // itself (`hole_wrap`), before it asks for a family name.
+        const WORDED_BY_THE_CORE: [&str; 8] =
+            ["captain-bb", "captain-seat", "cargo-spine", "output-arm", "steering-column", "steering-rod", "stoker-upper", "timing-boom"];
         let shell: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-telaio.json")).unwrap();
         for key in shell.as_object().unwrap().keys() {
             let Some(id) = key.strip_prefix("shop.memberLabels.") else { continue };
-            assert_eq!(super::super::telaio::family_tube_name(id, 0), bikecraft_core::family_name(id, 0), "{id}");
+            if !WORDED_BY_THE_CORE.contains(&id) {
+                assert_eq!(super::super::telaio::family_tube_name(id, 0), bikecraft_core::family_name(id, 0), "{id}");
+            }
         }
     }
 

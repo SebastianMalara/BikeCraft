@@ -270,6 +270,10 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
     if let Some(phrase) = banned.iter().find(|p| holds(&all, p)) {
         return Some(phrase);
     }
+    // One cadence unit per language: giri/min, U/min, tr/min; "{rpm}" is a placeholder.
+    if matches!(lang, "it" | "de" | "fr") && self::words(&text.replace("{rpm}", "")).iter().any(|w| w == "rpm") {
+        return Some("rpm");
+    }
     let article = |w: Option<&String>| w.is_some_and(|w| ["o", "a", "os", "as", "um", "uma"].contains(&w.as_str()));
     match lang {
         "pt" => {
@@ -309,6 +313,9 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
 fn the_phrase_rules_catch_what_they_must_and_no_more() {
     for (lang, catch, pass) in [
         ("es", "extremo superior de la pipa", "centro de la pipeta"),
+        ("it", "Velocità a 90 rpm", "Velocità a {rpm} giri/min"),
+        ("de", "von 0 rpm bis 300 rpm", "Tempo bei {rpm} U/min"),
+        ("fr", "Cadence (rpm)", "Cadence (tr/min)"),
         ("es", "Sin tubo de sillín", "Sin tubo del sillín"),
         ("es", "el tubo de dirección de la horquilla", "el tubo de dirección del cuadro"),
         ("es", "Eje a asiento de la taza", "Eje a asiento de la pista"),

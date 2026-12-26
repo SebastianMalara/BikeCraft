@@ -1481,7 +1481,7 @@
   },
   "driveConfig.speedAt": {
     "en": "Speed at {rpm} rpm",
-    "it": "Velocità a {rpm} rpm",
+    "it": "Velocità a {rpm} giri/min",
     "de": "Tempo bei {rpm} U/min",
     "es": "Velocidad a {rpm} rpm",
     "fr": "Vitesse à {rpm} tr/min",
