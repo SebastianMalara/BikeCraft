@@ -146,7 +146,11 @@ fn seat_joint(
         ))
         .limit("below", field, norm(tangent) - taken)
         // The stay's joint is measured from the seat joint's; the other way round not.
-        .against(if field == "seat_stay_drop" { "seat_joint_inset" } else { "seat_stay_drop" }));
+        .against(if field == "seat_stay_drop" {
+            "seat_joint_inset"
+        } else {
+            "seat_stay_drop"
+        }));
     }
     Ok(sub(cap, scale(unit(tangent)?, inset)))
 }

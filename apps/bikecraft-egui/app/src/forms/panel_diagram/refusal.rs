@@ -10,7 +10,7 @@ use crate::forms::{Unit, format, limit_text, with_unit};
 #[inline(never)]
 pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str>) -> Option<String> {
     let lang = app.lang();
-    let [first, second] = refusal.names;
+    let [first, second, _] = refusal.names;
     let [a, b] = refusal.nums;
     let word = |i: usize| refusal.words.as_ref().map(|words| words[i].replace('_', " "));
     // What the numbers count comes with the rule.

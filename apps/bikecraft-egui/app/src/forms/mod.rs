@@ -701,7 +701,7 @@ pub(crate) fn not_whole(app: &BikeCraftApp, key: &str, name: &'static str, (min,
     }
     let text = format!("{key} must be a whole number from {min} to {max}");
     let words = Some(Box::new([key.to_owned(), String::new()]));
-    let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
+    let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, "", ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
     app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
     Some(text)
 }

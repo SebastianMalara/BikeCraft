@@ -229,11 +229,19 @@ impl Configuration {
             ("rear_cog_teeth", self.rear_cog_teeth.into(), 9., 60.),
         ] {
             if !(lo..=hi).contains(&value) {
-                return Err(CoreError::new(
+                let error = CoreError::new(
                     "validation_error",
                     format!("/payload/configuration/{key}"),
                     format!("{key} must be between {lo} and {hi}"),
-                ));
+                )
+                .range(key, lo, hi, true);
+                return Err(if key.ends_with("_teeth") {
+                    error.count()
+                } else if key.ends_with("_deg") {
+                    error.unit("deg")
+                } else {
+                    error
+                });
             }
         }
         Ok(())
@@ -837,6 +845,30 @@ mod mechanical_checks {
         assert!(distinct_members(&axes));
         axes.insert("zero".into(), [[10., 0., 0.], [10., 0., 0.]]);
         assert!(!distinct_members(&axes));
+    }
+
+    fn catalog() -> Resources {
+        Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_stay_drop_refusal_names_both_inputs_of_its_limit() {
+        let mut document = documents::load_document(&json!({})).unwrap();
+        document["geometry"]["seat_length"] = json!(600);
+        document["geometry"]["seat_stay_drop"] = json!(300);
+        let refused = study(
+            &json!({"document": document, "configuration": {"stoker_seat_length_mm": 280}}),
+            &catalog(),
+        )
+        .unwrap_err();
+        let names = refused.refusal.unwrap().names;
+        for input in ["stoker_seat_length_mm", "seat_joint_inset"] {
+            assert!(names.contains(&input), "{input} not in {names:?}");
+        }
     }
 
     #[test]

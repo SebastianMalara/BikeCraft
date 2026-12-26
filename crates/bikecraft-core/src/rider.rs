@@ -359,7 +359,9 @@ impl Configuration {
                 .unit(unit);
                 // These two ceilings are the foot's length.
                 return Err(match field {
-                    "nominal_heel_to_pedal_mm" | "ankle_from_heel_mm" => error.against("nominal_foot_mm"),
+                    "nominal_heel_to_pedal_mm" | "ankle_from_heel_mm" => {
+                        error.against("nominal_foot_mm")
+                    }
                     _ => error,
                 });
             }

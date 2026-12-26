@@ -113,6 +113,8 @@ const OTHER_RULES: &[(&str, &str)] = &[
     // Any study panel: an accepted value waits for Calculate.
     ("", "Calculate with the current inputs first."),
     ("bottles", "exceeds the usable tube length"),
+    // A deck behind the rear axle and a frame that closes compare several values.
+    ("longtail", "The study could not be calculated."),
     ("chainrings", "bolt heads overlap"),
     ("chainrings", "envelopes overlap axially"),
     ("chainrings", "must cover its pitch circle"),

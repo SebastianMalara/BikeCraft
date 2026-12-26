@@ -1013,7 +1013,14 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     } else {
         let inputs = edited_inputs(&ctx, study, edits)?;
         preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
-            if study == Study::Power { engine_error(&ctx, &error) } else { super::diagram::study_error(ctx.lang, &form, &error) }
+            // A rule with its data is worded where the panel shows it: keep the core's text.
+            if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
+                error
+            } else if study == Study::Power {
+                engine_error(&ctx, &error)
+            } else {
+                super::diagram::study_error(ctx.lang, &form, &error)
+            }
         })
     };
     let (solved, mut inputs) = match solved {

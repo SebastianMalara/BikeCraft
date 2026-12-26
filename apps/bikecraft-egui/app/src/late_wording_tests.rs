@@ -84,7 +84,7 @@ fn has_retry(h: &Harness<'static, State>) -> bool {
 }
 
 /// Every panel the sweep refuses before its words are here; one going missing fails.
-const LATE: [&str; 21] = ["assisted_fit", "bags", "bottles", "chainline", "chainstays", "cranks", "fenders", "fork", "fork_travel", "lean", "pedals", "posture", "power_unit", "pump", "rack", "saddle", "seatpost", "seatstays", "steering", "stem", "uci"];
+const LATE: [&str; 24] = ["assisted_fit", "bags", "bottles", "chainline", "chainstays", "cranks", "fenders", "fork", "fork_travel", "lean", "long_john", "longtail", "pedals", "posture", "power_unit", "pump", "rack", "saddle", "seatpost", "seatstays", "steering", "stem", "tandem", "uci"];
 
 /// Every panel that can refuse before the wording is here, on a desktop and a phone.
 #[test]
@@ -775,4 +775,183 @@ fn italian_inches_do_not_read_in_in() {
         let said = Lang::It.f(key, &[("field", "X"), ("min", "0 in"), ("max", "5 in")]);
         assert!(!said.contains("in in"), "{said}");
     }
+}
+
+/// The studies and the two tube panels whose ranges only the core knows.
+#[test]
+fn a_range_only_the_core_knows_is_said_with_its_limits_and_stays_on_its_box() {
+    const RANGES: [(&str, &str, &[&str]); 4] = [
+        (
+            "tandem",
+            include_str!("../../../../examples/tandem-reference-frame.json"),
+            &["boom_x_mm", "stoker_bb_z_mm", "stoker_seat_length_mm", "stoker_seat_angle_deg", "captain_saddle_rise_mm",
+              "stoker_saddle_rise_mm", "stoker_bar_back_mm", "stoker_bar_rise_mm", "timing_captain_line_mm",
+              "timing_stoker_line_mm", "drive_ring_line_mm", "rear_cog_line_mm", "chain_pitch_mm"],
+        ),
+        (
+            "longtail",
+            include_str!("../../../../examples/longtail-wizard-project.json"),
+            &["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm",
+              "min_tire_clearance_mm", "load_height_mm", "load_width_mm"],
+        ),
+        (
+            "long_john",
+            PROJECTS[3],
+            &["front_offset_x_mm", "front_offset_z_mm", "front_head_angle_deg", "front_head_length_mm", "fork_length_mm",
+              "fork_offset_mm", "front_tire_radius_mm", "handlebar_arm_mm", "fork_arm_mm", "bucket_offset_x_mm",
+              "bucket_offset_z_mm", "bucket_length_mm", "bucket_width_mm", "bucket_height_mm", "handlebar_deg"],
+        ),
+        ("rear_triangle", include_str!("../../../../examples/longtail-wizard-project.json"), &["left_reference_y_mm", "drive_reference_y_mm", "plate_length_mm", "plate_height_mm",
+          "plate_thickness_mm", "axle_diameter_mm"]),
+    ];
+    let mut wrong = Vec::new();
+    for (cmd, project, keys) in RANGES {
+        let mut h = harness(egui::vec2(1440.0, 900.0), project);
+        for key in keys {
+            app(&mut h).close_panel();
+            app(&mut h).open_command(cmd);
+            h.run_steps(3);
+            type_in(&mut h, &[(key, "9999999")]);
+            let accepted = app(&mut h).apply_panel();
+            h.run_steps(3);
+            let said = error(&mut h).unwrap_or_default();
+            if accepted || !said.contains("usa un valore") {
+                wrong.push(format!("{cmd}.{key}: {accepted} {said:?}"));
+                continue;
+            }
+            // Another box changes nothing; the refused one mends it.
+            let other = keys.iter().find(|other| *other != key).unwrap();
+            let value = app(&mut h).form().unwrap().field(other).unwrap().value.clone();
+            type_in(&mut h, &[(other, &format!("{value}1"))]);
+            if error(&mut h).as_deref() != Some(said.as_str()) || marked(&mut h).as_deref() != Some(*key) {
+                wrong.push(format!("{cmd}.{key}: after {other} {:?} on {:?}", error(&mut h), marked(&mut h)));
+            }
+            type_in(&mut h, &[(key, "1")]);
+            if error(&mut h).is_some() {
+                wrong.push(format!("{cmd}.{key}: corrected, still {:?}", error(&mut h)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// A refusal corrected before its words arrive is not spoken when they do.
+#[test]
+fn a_refusal_that_is_gone_is_not_spoken_when_its_words_arrive() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command("chainline");
+    h.run_steps(3);
+    type_in(&mut h, &[("chainrings", "149"), ("cassette", "150")]);
+    TEXTS.set(Status::Loading);
+    let said = heard(&mut h, |h| {
+        assert!(!app(h).apply_panel());
+        h.run_steps(2);
+        type_in(h, &[("cassette", "149")]);
+    });
+    assert_eq!(said, Vec::<String>::new(), "held");
+    let said = heard(&mut h, |_| TEXTS.set(Status::Ready));
+    assert_eq!(said, Vec::<String>::new(), "after the words");
+    assert_eq!(error(&mut h), None);
+}
+
+/// A store that can be told to refuse writes, or to hand back an altered record.
+#[derive(Clone, Default)]
+struct Flaky {
+    records: std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<String, String>>>,
+    full: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+impl crate::store::Store for Flaky {
+    fn get(&self, key: &str) -> Result<Option<String>, crate::store::StoreError> {
+        Ok(self.records.borrow().get(key).cloned())
+    }
+    fn set(&mut self, key: &str, value: &str) -> Result<(), crate::store::StoreError> {
+        if self.full.get() {
+            return Err(crate::store::StoreError::Full);
+        }
+        self.records.borrow_mut().insert(key.into(), value.into());
+        Ok(())
+    }
+}
+
+/// The other buttons that answer with a reason, pressed twice: one alert each time.
+#[test]
+fn every_other_button_that_refuses_speaks_once_for_each_press() {
+    fn click(h: &mut Harness<'static, State>, key: &str) {
+        h.get_by_label(Lang::It.t(key)).scroll_to_me();
+        h.run_steps(4);
+    }
+    fn twice(h: &mut Harness<'static, State>, at: &str, press: impl Fn(&mut Harness<'static, State>)) {
+        for time in 1..=2 {
+            let said = heard(h, &press);
+            assert_eq!(said.len(), 1, "{at}, press {time}: {said:?}");
+        }
+    }
+    // Archive save with no room, and use as template on an altered revision.
+    let store = Flaky::default();
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).store = Box::new(store.clone());
+    app(&mut h).open_archive();
+    h.run_steps(4);
+    click(&mut h, "archive.save");
+    h.get_by_label(Lang::It.t("archive.save")).click();
+    h.run_steps(6);
+    for record in store.records.borrow_mut().values_mut() {
+        *record = record.replace("Gravel", "Gravle");
+    }
+    app(&mut h).open_archive();
+    h.run_steps(4);
+    click(&mut h, "template_use_archive");
+    twice(&mut h, "use as template", |h| h.get_by_label(Lang::It.t("template_use_archive")).click());
+    store.full.set(true);
+    // With nothing stored the save has to write, and cannot.
+    store.records.borrow_mut().clear();
+    app(&mut h).open_archive();
+    h.run_steps(4);
+    click(&mut h, "archive.save");
+    twice(&mut h, "archive save", |h| h.get_by_label(Lang::It.t("archive.save")).click());
+    // Encrypted export of a project too large to share.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    let large = serde_json::json!({ "note": "x".repeat(crate::share::MAX_PLAINTEXT) });
+    app(&mut h).open_share(Some((large, "large".into(), "0".into())));
+    h.run_steps(4);
+    click(&mut h, "share.export");
+    twice(&mut h, "encrypted export", |h| h.get_by_label(Lang::It.t("share.export")).click());
+    // Study source while a study's value waits.
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/longtail-wizard-project.json"));
+    app(&mut h).open_command("longtail");
+    h.run_steps(4);
+    type_in(&mut h, &[("deck_length_mm", "700")]);
+    let other = other_choice(&mut h, crate::forms::studi::SOURCE);
+    twice(&mut h, "study source", |h| app(h).choose_form_selector(crate::forms::studi::SOURCE, other.clone()));
+    // Routing: another item while the open one holds a value it cannot keep.
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/albarda-custom-assembly.json"));
+    app(&mut h).open_command("routing");
+    h.run_steps(4);
+    for _ in 0..2 {
+        app(&mut h).form_action("add_guide");
+        h.run_steps(4);
+        assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+        h.run_steps(4);
+    }
+    let form = app(&mut h).form().unwrap();
+    let typed = form.fields.iter().find(|f| matches!(f.kind, Kind::Number { .. }) && f.enabled);
+    let Some(typed) = typed.map(|f| f.key.clone()) else {
+        panic!("routing: {:?}", form.fields.iter().map(|f| (&f.key, &f.value)).collect::<Vec<_>>())
+    };
+    type_in(&mut h, &[(&typed, "abc")]);
+    let other = other_choice(&mut h, "item");
+    twice(&mut h, "routing item", |h| app(h).choose_form_selector("item", other.clone()));
+}
+
+/// A value of selector `key` other than the chosen one.
+fn other_choice(h: &mut Harness<'static, State>, key: &str) -> String {
+    let form = app(h).form().unwrap();
+    let field = form.field(key).unwrap_or_else(|| panic!("no {key}"));
+    let values: Vec<String> = match &field.kind {
+        Kind::Choice(options) | Kind::Chips(options) => options.iter().map(|o| o.0.clone()).collect(),
+        Kind::Switch(options) => options.iter().map(|o| o.0.to_owned()).collect(),
+        _ => panic!("{key} is no choice"),
+    };
+    values.into_iter().find(|value| *value != field.value).unwrap()
 }
