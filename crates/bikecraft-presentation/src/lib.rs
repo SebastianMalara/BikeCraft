@@ -4334,8 +4334,16 @@ mod tests {
                 .unwrap()
                 .split_once("data-hole-table")
                 .unwrap();
-            assert!(schedule.contains(">153.5<") && schedule.contains(">156.4<"));
-            assert_eq!(holes.matches(">65.0<").count(), 2);
+            let written = |number: &str| {
+                let number = if matches!(language, "it" | "en") {
+                    number.to_owned()
+                } else {
+                    number.replace('.', ",")
+                };
+                format!(">{number}<")
+            };
+            assert!(schedule.contains(&written("153.5")) && schedule.contains(&written("156.4")));
+            assert_eq!(holes.matches(&written("65.0")).count(), 2);
         }
     }
 }
