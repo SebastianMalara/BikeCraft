@@ -81,3 +81,15 @@ fn a_renamed_command_is_still_found_by_its_old_name() {
     }
     assert!(lost.is_empty(), "{}:\n{}", lost.len(), lost.join("\n"));
 }
+
+#[test]
+fn new_mount_and_route_words_find_their_panels() {
+    for (lang, query, id) in [
+        (Lang::De, "Halterung", "bottles"),
+        (Lang::De, "Zugverlauf", "routing"),
+        (Lang::Fr, "Parcours de câble", "routing"),
+    ] {
+        let found = commands::search(query, lang, 20).iter().any(|h| matches!(h, commands::Hit::Command(c) if c.id == id));
+        assert!(found, "{} query {query:?} did not find {id}", lang.code());
+    }
+}

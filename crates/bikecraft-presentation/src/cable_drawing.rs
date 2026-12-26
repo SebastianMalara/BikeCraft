@@ -71,7 +71,23 @@ fn tag(
     name: &Cell,
     extent: &mut Vec<(f64, f64)>,
 ) {
-    let (visible, attrs) = drawing_copy(style, name.each_ref().map(String::as_str), "text");
+    // On a printed sheet, a long tag keeps the kind alone (the full name is
+    // in the table below) so it never pushes the sheet wider than the frame.
+    let short: Cell;
+    let shown = if style.scale.is_some() {
+        short = std::array::from_fn(|i| {
+            let s = &name[i];
+            if s.chars().count() > 20 {
+                s.split_once(" · ").map_or_else(|| s.clone(), |(head, _)| head.to_owned())
+            } else {
+                s.clone()
+            }
+        });
+        &short
+    } else {
+        name
+    };
+    let (visible, attrs) = drawing_copy(style, shown.each_ref().map(String::as_str), "text");
     write!(
         svg,
         r##"<text x="{}" y="{}" font-size="10" fill="#303832"{attrs}>{visible}</text>"##,
@@ -79,7 +95,9 @@ fn tag(
         y - 4.
     )
     .unwrap();
-    extent.extend([(x, y - 15.), (x + 7. * visible.chars().count() as f64 + 6., y)]);
+    if style.scale.is_none() {
+        extent.extend([(x, y - 15.), (x + 7. * visible.chars().count() as f64 + 6., y)]);
+    }
 }
 
 /// A mount, guide or part of one in words; a name the person typed stays.
@@ -106,11 +124,11 @@ type Cell = [String; 6];
 fn raw(s: &str) -> Cell {
     std::array::from_fn(|_| s.to_owned())
 }
-/// A number as each language's drawing writes it: a decimal comma in German,
-/// Spanish, French and Portuguese, as the dimensions have it.
+/// A number as each language's drawing writes it: a decimal comma in every
+/// language except English, as the dimensions on the same sheet have it.
 fn decimal(s: &str) -> Cell {
     std::array::from_fn(|language| {
-        if language < 2 {
+        if language == 1 {
             s.to_owned()
         } else {
             s.replace('.', ",")
@@ -145,6 +163,28 @@ fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) -> usize {
     }
 }
 
+/// Splits a long printed table cell on ` · ` onto two lines so long localized
+/// names keep the schedule within the sheet width.
+fn wrap_cell(value: &Cell, style: Style) -> Option<(Cell, Cell)> {
+    style.scale?;
+    let idx = match style.language {
+        crate::sheet::Language::It => 0,
+        crate::sheet::Language::En => 1,
+        crate::sheet::Language::De => 2,
+        crate::sheet::Language::Es => 3,
+        crate::sheet::Language::Fr => 4,
+        crate::sheet::Language::Pt => 5,
+    };
+    let visible = &value[idx];
+    if visible.chars().count() <= 26 {
+        return None;
+    }
+    visible.split_once(" · ")?;
+    let first = std::array::from_fn(|i| value[i].split_once(" · ").map_or_else(|| value[i].clone(), |(a, _)| a.to_owned()));
+    let second = std::array::from_fn(|i| value[i].split_once(" · ").map_or_else(String::new, |(_, b)| format!("· {b}")));
+    Some((first, second))
+}
+
 /// Lays out a table of localized cells from `y` and returns the next free line.
 fn table(
     svg: &mut String,
@@ -156,18 +196,34 @@ fn table(
     bounds: &mut [f64; 4],
 ) -> f64 {
     let line_height = font * 1.5;
+    let row_y: Vec<f64> = {
+        let mut ys = Vec::with_capacity(rows.len() + 1);
+        let mut cur = y;
+        for row in rows {
+            ys.push(cur);
+            let wrapped = row.iter().any(|v| wrap_cell(v, style).is_some());
+            cur += if wrapped { line_height * 2. } else { line_height };
+        }
+        ys.push(cur);
+        ys
+    };
     let mut left = x;
     for i in 0..rows[0].len() {
         let mut width = 0;
         for (j, row) in rows.iter().enumerate() {
             if !row[i][0].is_empty() {
-                width = width.max(cell(svg, left, y + j as f64 * line_height, style, &row[i]));
+                if let Some((first, second)) = wrap_cell(&row[i], style) {
+                    width = width.max(cell(svg, left, row_y[j], style, &first));
+                    width = width.max(cell(svg, left, row_y[j] + line_height, style, &second));
+                } else {
+                    width = width.max(cell(svg, left, row_y[j], style, &row[i]));
+                }
             }
         }
-        left += (width as f64 * 0.68 + 1.) * font;
+        left += (width as f64 * 0.60 + 1.) * font;
     }
     bounds[2] = bounds[2].max(left - bounds[0]);
-    y + rows.len() as f64 * line_height
+    *row_y.last().unwrap_or(&y)
 }
 
 /// Hosts and sections supported by the boss preview in Studio and its drawings.
@@ -463,5 +519,43 @@ mod tests {
             "tool":{"tool_angle_deg":0,"end_radius_mm":2,"slot_angle_deg":0,"cut_limits":[]}});
         assert_eq!(size(&plain), "8 × 4");
         assert_eq!(status(&plain)[0], "Taglio CAD previsto");
+    }
+
+    /// Italian uses decimal commas in the tables, matching the dimensions on the
+    /// same sheet; English alone keeps decimal points.
+    #[test]
+    fn decimals_match_dimensions_in_every_language() {
+        let cells = decimal("576.2");
+        assert_eq!(cells, ["576,2", "576.2", "576,2", "576,2", "576,2", "576,2"]);
+    }
+
+    /// A vent drilled on another tube must still fit an A4 landscape sheet in
+    /// every language (F-R7-03): wrapping long ` · ` table cells keeps the
+    /// full name visible without pushing the schedule past 277 mm.
+    #[test]
+    fn schedule_with_long_vent_name_fits_a4_in_every_language() {
+        let doc: Value = serde_json::from_str(include_str!("../../../examples/albarda-custom-m.json")).unwrap();
+        let catalog: Value = serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let res = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let mut doc = bikecraft_core::assembly::promote_document(&doc).unwrap();
+        doc["cables"] = json!({
+            "guides": [
+                {"id":"guida-1","tube":"down_tube","placement":{"reference":"end","offset_mm":70,"around":"angle","angle_deg":-90},"kind":"port","length_mm":9,"width_mm":6,"channels":1,"stand_off_mm":0,"fitting":"grommet","preset":"port-entry-down-tube"},
+                {"id":"guida-2","tube":"top_tube","placement":{"reference":"start","offset_mm":120,"around":"angle","angle_deg":0},"kind":"guide","length_mm":12,"width_mm":5,"channels":1,"stand_off_mm":1,"fitting":"cable","preset":"guide-top-tube"},
+                {"id":"guida-3","tube":"down_tube","placement":{"reference":"end","offset_mm":40,"around":"angle","angle_deg":0},"kind":"port","length_mm":2,"width_mm":2,"channels":1,"stand_off_mm":0,"fitting":"vent","preset":"vent-2"},
+                {"id":"vent-down-tube","tube":"bb_shell","placement":{"reference":"start","offset_mm":34,"around":"angle","angle_deg":180},"kind":"port","length_mm":2,"width_mm":2,"channels":1,"stand_off_mm":0,"fitting":"vent"},
+                {"id":"vent-down-tube-2","tube":"seat_tube","placement":{"reference":"start","offset_mm":50,"around":"angle","angle_deg":180},"kind":"port","length_mm":2,"width_mm":2,"channels":1,"stand_off_mm":0,"fitting":"vent"}
+            ],
+            "routes": []
+        });
+        for lang in ["it", "en", "de", "es", "fr", "pt"] {
+            let payload = json!({
+                "document": doc,
+                "view": "side",
+                "settings": {"paper": "a4", "orientation": "landscape", "language": lang}
+            });
+            let out = crate::sheet::from_payload(&payload, &res);
+            assert!(out.is_ok(), "{lang} overflowed A4: {:?}", out.err());
+        }
     }
 }

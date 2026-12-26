@@ -414,6 +414,7 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
             .iter()
             .filter(|r| r["entry_deg"].is_number())
             .filter_map(|r| r["fittings"][0].as_str())
+            .map(|id| bikecraft_core::fitting_name(lang.index(), id, "", id))
             .collect::<Vec<_>>()
             .join(" / ");
         notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
@@ -451,7 +452,7 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
     (columns, rows, notes)
 }
 
-fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
+pub(super) fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
         Some((tube, end)) => format!("{} · {}", super::telaio::extra_tube_label(lang, tubes, tube), lang.t(&format!("cables.guide.{end}"))),
         None => lang.t(&format!("miter.joint.{id}")).to_string(),

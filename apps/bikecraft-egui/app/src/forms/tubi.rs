@@ -1671,12 +1671,12 @@ fn material(c: &Ctx) -> Form {
         let current = t["material"].as_str().unwrap_or("").to_string();
         let options = FITTED_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
         let name = super::telaio::extra_tube_label(c.lang, &c.app.tubes(), &id);
-        f.push(Field::new(format!("xmat.{i}"), name, Kind::Choice(options), current.clone()));
+        f.push(Field::new(format!("xmat.{i}"), name.clone(), Kind::Choice(options), current.clone()));
         let fab = solved.iter().find(|s| s["id"] == id.as_str()).map(|s| s["fabrication"].clone()).unwrap_or(Value::Null);
         let mass = fab["estimated_mass_g"].as_f64();
         total += mass.unwrap_or(0.0);
         let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
-        rows.push(vec![id, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
+        rows.push(vec![name, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
     rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { format!("{total:.0} g") } else { "—".into() }]);
     f.push(Field::new(

@@ -4335,7 +4335,7 @@ mod tests {
                 .split_once("data-hole-table")
                 .unwrap();
             let written = |number: &str| {
-                let number = if matches!(language, "it" | "en") {
+                let number = if language == "en" {
                     number.to_owned()
                 } else {
                     number.replace('.', ",")

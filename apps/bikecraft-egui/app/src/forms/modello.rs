@@ -72,9 +72,8 @@ fn generated_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, id: &str) ->
         return Some(lang.f("m3d.body.feature", &[("name", &fitting_name(lang, fitting))]));
     }
     if let Some(joint) = id.strip_prefix("fillet_") {
-        let key = format!("miter.joint.{joint}");
-        let joint = if lang.has(&key) { lang.t(&key) } else { joint };
-        return Some(lang.f("m3d.body.fillet", &[("joint", joint)]));
+        let joint = super::officina::joint_name(lang, tubes, joint);
+        return Some(lang.f("m3d.body.fillet", &[("joint", &joint)]));
     }
     // `cad/studies.rs` writes an extra tube's id with "_" for "-".
     let tube = id.strip_prefix("extra_")?;
@@ -454,7 +453,9 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     });
     // Frame features the model only marks, with the reason (#231).
     let marked = m.markers.iter().map(|(id, reason)| TreeRow {
-        label: {
+        label: if reason == "route" {
+            super::features::titled_id(lang, &app.doc().document, "cables.route.title", id)
+        } else {
             let name = super::features::fitting_label(lang, &app.doc().document, id);
             if name == *id { body_label(lang, &app.tubes(), id) } else { name }
         },

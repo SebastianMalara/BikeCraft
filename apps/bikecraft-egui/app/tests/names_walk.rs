@@ -195,11 +195,118 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
     assert!(printed > 20, "only {printed} templates were read");
 }
 
-/// One of each id the app makes for the things a person adds.
-const MADE: [&str; 11] =
-    ["attacco-", "guida-", "percorso-", "aggiuntivo-", "decal-", "vent-", "drain-", "top_head", "_boss_", "_linked", "extra_tube_"];
+/// One of each id prefix the app and core make for generated items.
+const MADE: [&str; 17] = [
+    "attacco-",
+    "guida-",
+    "percorso-",
+    "aggiuntivo-",
+    "decal-",
+    "vent-",
+    "drain-",
+    "top_head",
+    "down_head",
+    "down_bb",
+    "_boss_",
+    "_linked",
+    "_adapter",
+    "extra_tube_",
+    "gusset_",
+    "gusset-",
+    "load_",
+];
+/// Known `kind:id` key namespaces the app/core must never show bare on screen.
+const KEY_NAMESPACES: [&str; 22] = [
+    "cable_guide:",
+    "cable_route:",
+    "cable_port:",
+    "cable_stop:",
+    "cable_clip:",
+    "accessory_mount:",
+    "accessory_cage:",
+    "accessory_boss:",
+    "extra:",
+    "gusset:",
+    "drill:",
+    "joint:",
+    "filler:",
+    "shared:",
+    "tube:",
+    "stay:",
+    "bridge:",
+    "bend:",
+    "dropout:",
+    "axle:",
+    "brake:",
+    "fender:",
+];
 /// What the person typed: a mount, a line and a tube.
 const TYPED: [&str; 3] = ["portaborraccia-mia", "linea-mia", "traverso-mio"];
+
+/// `text` holds `id` as a word of its own, ignoring letter case.
+fn shows_ci(text: &str, id: &str) -> bool {
+    if id.is_empty() {
+        return false;
+    }
+    let text = text.to_lowercase();
+    let id = id.to_lowercase();
+    let word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    text.match_indices(&id).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(word) && !text[at + id.len()..].chars().next().is_some_and(word)
+    })
+}
+
+/// Refuses bare `kind:id` key patterns (e.g. `cable_guide:guida-2`, `foo_bar:x-1`).
+fn bare_kind_id(text: &str) -> Option<&str> {
+    let lower = text.to_lowercase();
+    for ns in KEY_NAMESPACES {
+        if let Some(at) = lower.find(ns) {
+            let before_ok = !lower[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '-');
+            let after_ok = lower[at + ns.len()..].chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_');
+            if before_ok && after_ok {
+                return Some(ns);
+            }
+        }
+    }
+    for token in text.split_whitespace() {
+        let token = token.trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']' | ',' | ';' | '.' | '"' | '\'' | '·'));
+        let Some((kind, id)) = token.split_once(':') else { continue };
+        if id.is_empty() || id.starts_with('/') || kind.len() < 3 {
+            continue;
+        }
+        let kind_ok = kind.contains('_') && kind.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+        let id_ok = id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b':');
+        if kind_ok && id_ok {
+            return Some(token);
+        }
+    }
+    None
+}
+
+/// Collect every generated id of the open document (mounts, guides, routes,
+/// extra tubes, gussets, inspection records, loads, decals).
+fn doc_generated_ids(document: &Value) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let push_arr = |arr: &Value, out: &mut BTreeSet<String>| {
+        for row in arr.as_array().into_iter().flatten() {
+            if let Some(id) = row["id"].as_str() {
+                if !TYPED.contains(&id) {
+                    out.insert(id.to_owned());
+                }
+            }
+        }
+    };
+    push_arr(&document["accessories"], &mut out);
+    push_arr(&document["cables"]["guides"], &mut out);
+    push_arr(&document["cables"]["routes"], &mut out);
+    push_arr(&document["geometry"]["topology"]["extra_tubes"], &mut out);
+    push_arr(&document["geometry"]["gussets"], &mut out);
+    push_arr(&document["inspection"]["records"], &mut out);
+    push_arr(&document["frame"]["inspection"]["records"], &mut out);
+    push_arr(&document["mass_properties"]["loads"], &mut out);
+    push_arr(&document["appearance"]["decals"], &mut out);
+    out
+}
 
 type Screen = egui_kittest::Harness<'static, Option<BikeCraftApp>>;
 
@@ -209,7 +316,13 @@ fn screen(lang: Lang, document: Value) -> Screen {
             app.get_or_insert_with(|| {
                 let mut app = BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false);
                 let opened = app.load(document.clone(), None, "opened", true);
-                assert!(opened, "the fixture opens: {:?}", app.toasts.iter().map(|t| &t.text).collect::<Vec<_>>());
+                if !opened {
+                    let check = app.engine.normalize(&document);
+                    panic!(
+                        "the fixture opens: {:?}; core: {check:?}",
+                        app.toasts.iter().map(|t| &t.text).collect::<Vec<_>>()
+                    );
+                }
                 app
             })
             .ui(ui);
@@ -247,10 +360,10 @@ fn read(h: &Screen, at: &str, out: &mut Vec<(String, String)>) {
     out.extend(open(h).toasts.iter().map(|t| (format!("{at} notice"), t.text.clone())));
 }
 
-/// Adds a boss mount, a shifter pair, a port, the vents and a cable line with
-/// the panels' own buttons, reading each notice on the way.
+/// Adds a boss mount, a shifter pair, a port, a guide, vents, a cable line and
+/// a decal with the panels' own buttons, reading each notice on the way.
 fn add_each_kind(h: &mut Screen, out: &mut Vec<(String, String)>) {
-    for preset in ["bottle-bosses-m5-64", "down-tube-shifters", "port-entry-down-tube"] {
+    for preset in ["bottle-bosses-m5-64", "down-tube-shifters", "port-entry-down-tube", "guide-top-tube"] {
         let app = on(h);
         app.open_command("features");
         app.form_select("preset", preset.into());
@@ -273,6 +386,11 @@ fn add_each_kind(h: &mut Screen, out: &mut Vec<(String, String)>) {
     settle(h);
     read(h, "add decal", out);
     on(h).apply_panel();
+    on(h).close_panel();
+    on(h).open_command("mass");
+    on(h).form_action("enable");
+    settle(h);
+    read(h, "enable mass", out);
     on(h).close_panel();
     settle(h);
 }
@@ -351,16 +469,27 @@ fn every_view(h: &mut Screen, command: &'static str, pick: &[(String, String)], 
     }
 }
 
-/// The fixture with a tube of the app's, one the person named and a gusset.
+/// The fixture with a tube of the app's (with material), one the person named,
+/// a gusset and an inspection record.
 fn start() -> Value {
     let mut document: Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-m.json")).unwrap();
     let tube = |id: &str, a: f64, b: f64| {
-        json!({"id":id,"start":{"tube":"seat_tube","fraction":a},"end":{"tube":"down_tube","fraction":b},
-            "diameter_mm":25.0,"wall_mm":1.0})
+        json!({"id":id,"start":{"tube":"top_tube","fraction":a},"end":{"tube":"down_tube","fraction":b},
+            "diameter_mm":25.0,"wall_mm":1.0,"material":"steel"})
     };
-    document["geometry"]["topology"] = json!({"extra_tubes":[tube("aggiuntivo-1", 0.6, 0.5), tube("traverso-mio", 0.3, 0.75)]});
+    document["geometry"]["topology"] = json!({"extra_tubes":[tube("aggiuntivo-1", 0.35, 0.45), tube("traverso-mio", 0.65, 0.7)]});
     document["geometry"]["gussets"] = json!([{"id":"top_head","joint":"top_head","form":"plate",
         "length_mm":60.0,"height_mm":40.0,"thickness_mm":2.0,"outline":"triangle"}]);
+    document["inspection"] = json!({
+        "records": [{
+            "id": "m1",
+            "measured_on": "2026-12-20",
+            "revision": "a".repeat(64),
+            "readings": [
+                {"id": "head_angle", "unit": "deg", "design": 69.5, "measured": 69.4, "tolerance": 0.5}
+            ]
+        }]
+    });
     document
 }
 
@@ -403,8 +532,128 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         let guides = document["cables"]["guides"].as_array_mut().unwrap();
         let vent = guides.iter_mut().find(|g| g["fitting"] == "vent" && g["tube"] != "down_tube").expect("a vent was added");
         vent["id"] = json!("vent-down-tube");
+        // Ensure a guide, stop, clip and drain all exist in the same document.
+        let guide_id = guides
+            .iter()
+            .find(|g| g["kind"] == "guide")
+            .and_then(|g| g["id"].as_str())
+            .expect("a cable guide was added")
+            .to_owned();
+        guides.push(json!({
+            "id": "guida-20",
+            "tube": "down_tube",
+            "placement": {"reference": "start", "offset_mm": 220.0, "around": "angle", "angle_deg": 0.0},
+            "kind": "stop",
+            "length_mm": 12.0,
+            "width_mm": 5.0,
+            "channels": 1,
+            "stand_off_mm": 1.0,
+            "fitting": "cable"
+        }));
+        guides.push(json!({
+            "id": "guida-21",
+            "tube": "top_tube",
+            "placement": {"reference": "start", "offset_mm": 260.0, "around": "angle", "angle_deg": 0.0},
+            "kind": "clip",
+            "length_mm": 12.0,
+            "width_mm": 5.0,
+            "opening_mm": 2.0,
+            "channels": 1,
+            "stand_off_mm": 1.0,
+            "fitting": "cable"
+        }));
+        guides.push(json!({
+            "id": "drain-seat-tube",
+            "tube": "seat_tube",
+            "placement": {"reference": "start", "offset_mm": 35.0, "around": "angle", "angle_deg": 180.0},
+            "kind": "port",
+            "length_mm": 3.0,
+            "width_mm": 3.0,
+            "channels": 1,
+            "stand_off_mm": 0.0,
+            "fitting": "drain"
+        }));
+        // Attach the guide as a fixed waypoint on percorso-1 so the steering
+        // study prints both the fixed row and the summary row.
+        if let Some(route) = document["cables"]["routes"].as_array_mut().and_then(|rs| rs.iter_mut().find(|r| r["id"] == "percorso-1")) {
+            route["waypoints"].as_array_mut().unwrap().push(json!({"guide": guide_id, "channel": 1}));
+        }
+        // Populate library slots for mounts and cable fittings.
+        document["component_presets"] = json!({
+            "accessory_mount:attacco-1": {
+                "library_version": 1, "id": "generic-bottle", "revision": 1, "name": "Borraccia generica",
+                "family": "bottle", "generator_version": "accessories-0.1.0", "geometry_level": "envelope",
+                "parameters": {"bottle_diameter_mm": 74.0, "bottle_height_mm": 190.0},
+                "evidence": {
+                    "/parameters/bottle_diameter_mm": {"basis": "assumed", "reference": null, "note": "Generic bottle envelope."},
+                    "/parameters/bottle_height_mm": {"basis": "assumed", "reference": null, "note": "Generic bottle envelope."}
+                }
+            },
+            format!("cable_guide:{guide_id}"): {
+                "library_version": 1, "id": "generic-cable-guide", "revision": 1, "name": "Guida cavo generica",
+                "family": "cable_guide", "generator_version": "cables-0.1.0", "geometry_level": "envelope",
+                "parameters": {"length_mm": 12.0, "width_mm": 5.0},
+                "evidence": {
+                    "/parameters/length_mm": {"basis": "assumed", "reference": null, "note": "Generic cable guide envelope."},
+                    "/parameters/width_mm": {"basis": "assumed", "reference": null, "note": "Generic cable guide envelope."}
+                }
+            },
+            "cable_stop:guida-20": {
+                "library_version": 1, "id": "generic-cable-stop", "revision": 1, "name": "Fermaguaina generico",
+                "family": "cable_stop", "generator_version": "cables-0.1.0", "geometry_level": "envelope",
+                "parameters": {"length_mm": 12.0, "width_mm": 5.0},
+                "evidence": {
+                    "/parameters/length_mm": {"basis": "assumed", "reference": null, "note": "Generic cable stop envelope."},
+                    "/parameters/width_mm": {"basis": "assumed", "reference": null, "note": "Generic cable stop envelope."}
+                }
+            },
+            "cable_clip:guida-21": {
+                "library_version": 1, "id": "generic-cable-clip", "revision": 1, "name": "Clip aperta generica",
+                "family": "cable_clip", "generator_version": "cables-0.1.0", "geometry_level": "envelope",
+                "parameters": {"length_mm": 12.0, "width_mm": 5.0, "opening_mm": 2.0},
+                "evidence": {
+                    "/parameters/length_mm": {"basis": "assumed", "reference": null, "note": "Generic cable clip envelope."},
+                    "/parameters/width_mm": {"basis": "assumed", "reference": null, "note": "Generic cable clip envelope."},
+                    "/parameters/opening_mm": {"basis": "assumed", "reference": null, "note": "Generic cable clip envelope."}
+                }
+            },
+        });
+        // Add a mass load record (load_1).
+        if let Some(mp) = document["mass_properties"].as_object_mut() {
+            mp.entry("loads").or_insert_with(|| json!([]));
+            mp["loads"].as_array_mut().unwrap().push(json!({
+                "id": "load_1",
+                "label": "Borsa telaio",
+                "category": "cargo",
+                "record": {"basis": "declared", "source": "spec", "quantity": 1, "mass_g": 250.0}
+            }));
+        }
+        // Add a joining override for the extra tube joint.
+        let frame_obj = if document["frame"].is_object() { &mut document["frame"] } else { &mut document };
+        frame_obj["geometry"]["joining"] = json!({"joints": {"extra:aggiuntivo-1:start": {"method": "fillet_brazed"}}});
 
         let mut h = screen(lang, document.clone());
+        // Read the 3D Bodies tree including omitted sections and 3D markers (F-R7-02).
+        if let Ok(mesh) = bikecraft_core::cad::preview_mesh(&document, bikecraft_core::cad::Space::Ground, engine.resources()) {
+            on(&mut h).doc_mut().model.model = Some(bikecraft_egui::model3d::Model::from_preview(mesh).unwrap().into());
+            for group in bikecraft_egui::forms::modello::tree(open(&h)) {
+                texts.push(("3d tree".to_owned(), group.label));
+                for row in group.rows {
+                    texts.push(("3d tree".to_owned(), row.label));
+                    texts.push(("3d tree".to_owned(), row.value));
+                }
+            }
+        }
+        // Also check cut_incomplete warning on a frame whose top tube is too short.
+        let mut cut_doc = document.clone();
+        let cut_frame = if cut_doc["frame"].is_object() { &mut cut_doc["frame"] } else { &mut cut_doc };
+        cut_frame["geometry"]["top_tube"]["code"] = json!("nominal/35x1x750");
+        let mut cut_h = screen(lang, cut_doc);
+        on(&mut cut_h).open_command("workshop");
+        settle(&mut cut_h);
+        form_texts(open(&cut_h), "workshop(cut_incomplete)", &mut texts);
+        read(&cut_h, "workshop(cut_incomplete)", &mut texts);
+
         read(&h, "opened", &mut texts);
         let mounts = ids(&document["accessories"]);
         let guides = ids(&document["cables"]["guides"]);
@@ -468,12 +717,24 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         settle(&mut h);
         read(&h, "remove mount", &mut texts);
 
+        let gen_ids = doc_generated_ids(&document);
         assert!(texts.len() > 1000, "only {} texts", texts.len());
         for (at, text) in texts {
             typed_seen.extend(TYPED.iter().filter(|name| text.contains(**name)));
-            // A document or command id in a saved field is data, not a label.
-            if MADE.iter().any(|id| text.contains(id)) || text.contains("· feasible") || text.contains("Traverso-mio") {
-                raw.insert(format!("{} {at}: {}", lang.code(), text.chars().take(160).collect::<String>()));
+            let lower = text.to_lowercase();
+            // Any generated id prefix, any generated id of this document (any
+            // letter case), or any bare `kind:id` key pattern.
+            let hit_prefix = MADE.iter().find(|id| lower.contains(*id)).copied();
+            let hit_doc = gen_ids.iter().find(|id| shows_ci(&text, id)).map(String::as_str);
+            let hit_key = bare_kind_id(&text);
+            if hit_prefix.is_some()
+                || hit_doc.is_some()
+                || hit_key.is_some()
+                || text.contains("· feasible")
+                || text.contains("Traverso-mio")
+            {
+                let why = hit_prefix.or(hit_doc).or(hit_key).unwrap_or("literal");
+                raw.insert(format!("{} {at} [{why}]: {}", lang.code(), text.chars().take(160).collect::<String>()));
             }
         }
     }

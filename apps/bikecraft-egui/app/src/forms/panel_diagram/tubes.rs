@@ -1412,7 +1412,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
             lang.f(
                 "cableStudy.summary",
                 &[
-                    ("id", &crate::forms::features::id_in_text(lang, &app.doc().document, id)),
+                    ("id", &crate::forms::features::titled_id(lang, &app.doc().document, "cables.route.title", id)),
                     ("feasible", &route["feasible_pose_count"].as_u64().unwrap_or(0).to_string()),
                     ("failed", &route["failed_pose_count"].as_u64().unwrap_or(0).to_string()),
                 ],

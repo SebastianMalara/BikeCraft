@@ -661,7 +661,7 @@ fn drawing_sheet_lists_the_holes_to_drill() {
         "Ø5",
         "M5",
         "10 × 5",
-        "30.0°",
+        "30,0°",
         "Da ALTO ·",
         "usa per la dima (°)",
     ] {

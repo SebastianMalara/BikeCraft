@@ -3242,7 +3242,7 @@
   "cmdOld.bottles": {
     "it": "Attacco sul tubo",
     "en": "Tube mount",
-    "de": "Rohrhalterung Befestigung Halter",
+    "de": "Rohrhalterung Befestigung Halter Halterung",
     "es": "Soporte de tubo",
     "fr": "Fixation sur tube",
     "pt": "Fixação ao tubo"
@@ -3250,9 +3250,9 @@
   "cmdOld.routing": {
     "it": "Percorso cavo",
     "en": "Cable route",
-    "de": "Leitung Leitungsstrecke",
+    "de": "Leitung Leitungsstrecke Zugverlauf",
     "es": "Recorrido de cable",
-    "fr": "Trajet",
+    "fr": "Trajet Parcours de câble",
     "pt": "Percurso do cabo"
   },
   "cmdOld.topology": {

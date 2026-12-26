@@ -58,19 +58,25 @@ fn mass_label(ctx: &Ctx, row: &Value) -> String {
     let label = localized(ctx, "mass.part.", id);
     if label == id {
         let label = row["label"].as_str().unwrap_or(id);
-        // The core labels a cable line by its id: it reads as its number.
-        match (id.strip_prefix("cable_route:"), label.strip_prefix(id)) {
-            (Some(route), Some(rest)) => {
-                let name = super::features::titled_id(ctx.lang, &ctx.app.doc().document, "cables.route.title", route);
-                // The core writes the length and status in English.
-                let mut rest = rest.to_owned();
-                if let Some(v) = row["nominal_length_mm"].as_f64() {
-                    rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", ctx.lang.number(v, 1)));
-                }
-                if let Some(status) = row["route_status"].as_str() {
-                    let key = format!("cableStudy.status.{status}");
-                    if ctx.lang.has(&key) {
-                        rest = rest.replace(status, ctx.lang.t(&key));
+        // The core puts cable inventory entries under `cable_<kind>:<id>`.
+        match id.split_once(':') {
+            Some((family, key)) if family.starts_with("cable_") => {
+                let name = if family == "cable_route" {
+                    super::features::titled_id(ctx.lang, &ctx.app.doc().document, "cables.route.title", key)
+                } else {
+                    super::features::fitting_label(ctx.lang, &ctx.app.doc().document, key)
+                };
+                // Keep any preset/length/status suffix and localize route values.
+                let mut rest = label.strip_prefix(id).unwrap_or("").to_owned();
+                if family == "cable_route" {
+                    if let Some(v) = row["nominal_length_mm"].as_f64() {
+                        rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", ctx.lang.number(v, 1)));
+                    }
+                    if let Some(status) = row["route_status"].as_str() {
+                        let key = format!("cableStudy.status.{status}");
+                        if ctx.lang.has(&key) {
+                            rest = rest.replace(status, ctx.lang.t(&key));
+                        }
                     }
                 }
                 [name, rest].concat()

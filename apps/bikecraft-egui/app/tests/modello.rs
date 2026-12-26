@@ -388,7 +388,7 @@ fn frame_features_are_bodies_and_marked_items_are_listed() {
         assert!(m.bodies.iter().any(|b| b.id == id), "{id}");
     }
     let rows = body_rows(a);
-    assert_eq!(rows.last().unwrap(), &("rear-brake".to_string(), "housing not modelled".to_string()));
+    assert_eq!(rows.last().unwrap(), &("Cable route · rear-brake".to_string(), "housing not modelled".to_string()));
     // Two bosses and the shell bolt as circles, three ports as openings.
     assert_eq!(bikecraft_egui::forms::features::outlines(a).len(), 6);
 }
