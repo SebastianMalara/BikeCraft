@@ -244,19 +244,20 @@ fn save_mass(d: &Draft) -> Outcome {
     } else {
         loads.iter().find(|row| row["id"] == id).map_or(&Value::Null, |row| &row["record"])
     };
-    let err = || d.app.lang().t("mass.invalid").to_string();
+    // The box that is missing is the one highlighted.
+    let err = |key: &str| d.field_error(key, d.app.lang().t("mass.invalid").to_string());
     let number = |key: &str, previous: &Value| d.get(key).unwrap_or(previous).clone();
     let text = |key: &str| d.text(key).filter(|s| !s.is_empty());
-    let basis = text("basis").ok_or_else(err)?;
+    let basis = text("basis").ok_or_else(|| err("basis"))?;
     let calculated = basis == "calculated";
     let mass = if calculated { Value::Null } else { number("mass_g", &current["mass_g"]) };
     let source = if calculated || mass.is_number() {
-        text("source").ok_or_else(err)?
+        text("source").ok_or_else(|| err("source"))?
     } else {
         text("source").unwrap_or_else(|| d.app.lang().t("mass.state.missing").into())
     };
     let quantity = if kind == "component" { json!(1) } else { number("quantity", current.get("quantity").unwrap_or(&json!(1))) };
-    let quantity = quantity.as_f64().filter(|n| n.fract() == 0. && (1. ..=1000.).contains(n)).ok_or_else(err)? as u32;
+    let quantity = quantity.as_f64().filter(|n| n.fract() == 0. && (1. ..=1000.).contains(n)).ok_or_else(|| err("quantity"))? as u32;
     let center_basis = text("center_basis");
     // studio.js massRecordFromEditor. Omit unqualified calculated geometry.
     let mut record = json!({"basis":basis,"source":source,"quantity":quantity,
@@ -277,7 +278,7 @@ fn save_mass(d: &Draft) -> Outcome {
             .map(|(i, axis)| number(&format!("uncertainty_{axis}"), &current["center_uncertainty_mm"][i]))
             .collect::<Vec<_>>();
         record["center_mm"] = json!(center);
-        record["center_source"] = json!(text("center_source").ok_or_else(err)?);
+        record["center_source"] = json!(text("center_source").ok_or_else(|| err("center_source"))?);
         if uncertainty.iter().any(Value::is_number) {
             record["center_uncertainty_mm"] = json!(uncertainty);
         }
@@ -288,10 +289,10 @@ fn save_mass(d: &Draft) -> Outcome {
         }
         record["volume_basis"] = json!("qualified_physical");
         record["volume_mm3"] = number("volume_mm3", &current["volume_mm3"]);
-        record["volume_source"] = json!(text("volume_source").ok_or_else(err)?);
+        record["volume_source"] = json!(text("volume_source").ok_or_else(|| err("volume_source"))?);
         record["volume_uncertainty_mm3"] = number("volume_uncertainty_mm3", &current["volume_uncertainty_mm3"]);
-        record["material"] = json!({"name":text("material_name").ok_or_else(err)?,
-            "source":text("material_source").ok_or_else(err)?,
+        record["material"] = json!({"name":text("material_name").ok_or_else(|| err("material_name"))?,
+            "source":text("material_source").ok_or_else(|| err("material_source"))?,
             "density_g_cm3":number("density_g_cm3",&current["material"]["density_g_cm3"]),
             "density_uncertainty_g_cm3":number("density_uncertainty_g_cm3",&current["material"]["density_uncertainty_g_cm3"])});
     }
@@ -308,7 +309,7 @@ fn save_mass(d: &Draft) -> Outcome {
         } else {
             (loads, id.to_string())
         };
-        let row = json!({"id":id,"label":text("label").ok_or_else(err)?,"category":text("category").ok_or_else(err)?,"record":record});
+        let row = json!({"id":id,"label":text("label").ok_or_else(|| err("label"))?,"category":text("category").ok_or_else(|| err("category"))?,"record":record});
         if let Some(existing) = loads.iter_mut().find(|entry| entry["id"] == id) {
             *existing = row;
         } else {

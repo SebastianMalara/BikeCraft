@@ -2272,3 +2272,96 @@ fn configurator_refuses_a_negative_count_and_saves_nothing() {
     }
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
 }
+
+// ----- R12-01: what is typed is taken by Apply, focus lost or not ---------------
+
+/// Writes a box the way assistive tools do: its value, without focus.
+fn write_unfocused(h: &mut Harness<'static, State>, key: &str, value: &str) {
+    let label = app(h).lang().t(key).to_owned();
+    let target_node = h.get_by_role_and_label(egui::accesskit::Role::TextInput, &label).accesskit_node().locate().0;
+    h.event(Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+        action: egui::accesskit::Action::SetValue,
+        target_tree: egui::accesskit::TreeId::ROOT,
+        target_node,
+        data: Some(egui::accesskit::ActionData::Value(value.into())),
+    }));
+    h.run_steps(3);
+}
+
+/// The configurator with every teeth box open to typing.
+fn hand_typed_gears() -> Harness<'static, State> {
+    let mut h = harness();
+    let c = configurator(app(&mut h));
+    c.set_line(Line::Chain);
+    c.set_front(Front::Rings);
+    c.set_rear(Rear::Cassette);
+    c.set_ring_count(2);
+    c.set_speeds(12);
+    c.pick("crankset", "");
+    c.pick("cassette", "");
+    h.run_steps(3);
+    h
+}
+
+fn press_apply(h: &mut Harness<'static, State>) {
+    let apply = app(h).lang().t("apply").to_owned();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    h.run_steps(4);
+}
+
+fn saved_teeth(h: &mut Harness<'static, State>, key: &str) -> Vec<u64> {
+    app(h).doc().document["drivetrain"][key].as_array().into_iter().flatten().filter_map(|r| r["teeth"].as_u64()).collect()
+}
+
+const THIRTEEN: &str = "10 11 12 13 14 15 16 17 19 21 24 28 33";
+const THIRTEEN_LIST: [u64; 13] = [10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 24, 28, 33];
+
+#[test]
+fn apply_takes_teeth_and_numbers_typed_in_a_box_that_never_had_focus() {
+    let mut h = hand_typed_gears();
+    write_unfocused(&mut h, "driveConfig.ringTeeth", "46 / 30");
+    write_unfocused(&mut h, "driveConfig.cogTeeth", THIRTEEN);
+    write_unfocused(&mut h, "driveConfig.crankLength", "172,5");
+    press_apply(&mut h);
+    assert!(app(&mut h).panel().is_none(), "{:?}", app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()));
+    assert_eq!(saved_teeth(&mut h, "chainrings"), [46, 30]);
+    assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["crank_length_mm"], json!(172.5));
+}
+
+#[test]
+fn a_typed_list_apply_cannot_take_says_why_and_saves_nothing() {
+    for (cogs, range) in [("abc", true), ("10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26", false)] {
+        let mut h = hand_typed_gears();
+        let before = app(&mut h).doc().document.clone();
+        // Good rings typed beside it must not wipe the list that is not taken.
+        write_unfocused(&mut h, "driveConfig.ringTeeth", "46 / 30");
+        write_unfocused(&mut h, "driveConfig.cogTeeth", cogs);
+        press_apply(&mut h);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        let lang = app(&mut h).lang();
+        assert_eq!(said.contains(lang.t("diagram.refusal.whole")), range, "{cogs}: {said}");
+        assert!(range || said.contains("26") || said.chars().any(|c| c.is_ascii_digit()), "{cogs}: {said}");
+        assert_eq!(app(&mut h).doc().document, before, "{cogs}");
+    }
+}
+
+#[test]
+fn a_tap_on_apply_inside_one_frame_takes_the_list_still_being_typed() {
+    let mut h = hand_typed_gears();
+    let label = app(&mut h).lang().t("driveConfig.cogTeeth").to_owned();
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, &label).focus();
+    h.run_steps(3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(Event::Text(THIRTEEN.into()));
+    h.run_steps(3);
+    let apply = app(&mut h).lang().t("apply").to_owned();
+    let pos = h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).rect().center();
+    h.event(Event::PointerMoved(pos));
+    h.step();
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+    }
+    h.run_steps(4);
+    assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
+}

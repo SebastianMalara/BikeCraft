@@ -174,7 +174,10 @@ fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
                     // And some sentences are about no box at all: none is marked.
                     let none = ["inspection.empty", "p4.runInputs"].iter().any(|key| panel.error.as_deref() == Some(app.lang().t(key)));
                     let about = if text { panel.draft_keys.iter().position(|k| k == "label") } else { (!none).then_some(target.index) };
-                    assert_eq!(panel.error_field, about, "{at}: marked field");
+                    // "Fill the highlighted field" highlights the one still to fill.
+                    let fill = panel.error.as_deref() == Some(app.lang().t("mass.invalid"))
+                        && panel.error_field.is_some_and(|i| panel.draft[i].is_empty());
+                    assert!(fill || panel.error_field == about, "{at}: marked field {:?}, {about:?}", panel.error_field);
                 }
             }
         }

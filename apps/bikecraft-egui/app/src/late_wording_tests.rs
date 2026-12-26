@@ -1091,3 +1091,54 @@ fn a_main_dimension_is_refused_by_its_box_s_name() {
         assert!(!accepted && said.starts_with(name), "{key}: {said:?}");
     }
 }
+
+/// "Fill the highlighted field": the one highlighted is the one to fill.
+#[test]
+fn a_mass_record_with_something_missing_marks_that_box() {
+    // A record that needs everything, then one thing taken away or spoiled.
+    const FULL: [(&str, &str); 12] = [
+        ("label", "Zaino"),
+        ("category", "cargo"),
+        ("source", "Bilancia"),
+        ("center_basis", "measured"),
+        ("center_source", "Metro"),
+        ("qualified", "true"),
+        ("volume_mm3", "1000"),
+        ("volume_source", "CAD"),
+        ("material_name", "Acciaio"),
+        ("material_source", "Scheda"),
+        ("density_g_cm3", "7.8"),
+        ("center_x", "100"),
+    ];
+    const ROWS: [(&str, &str, &str); 9] = [
+        ("measured", "basis", ""),
+        ("measured", "source", ""),
+        ("measured", "quantity", "2.5"),
+        ("measured", "center_source", ""),
+        ("calculated", "volume_source", ""),
+        ("calculated", "material_name", ""),
+        ("calculated", "material_source", ""),
+        ("measured", "label", ""),
+        ("measured", "category", ""),
+    ];
+    let mut wrong = Vec::new();
+    for (basis, key, value) in ROWS {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command("mass");
+        h.run_steps(3);
+        let mut typed = vec![("basis", basis), ("mass_g", if basis == "calculated" { "" } else { "100" })];
+        typed.extend(FULL);
+        typed.retain(|(k, _)| *k != key);
+        typed.push((key, value));
+        type_in(&mut h, &typed);
+        let accepted = app(&mut h).apply_panel();
+        h.run_steps(3);
+        let said = error(&mut h);
+        // A quantity has a range of its own to say.
+        let expected = key == "quantity" || said.as_deref() == Some(Lang::It.t("mass.invalid"));
+        if accepted || !expected || marked(&mut h).as_deref() != Some(key) {
+            wrong.push(format!("{basis} {key}={value:?}: {accepted} {said:?} on {:?}", marked(&mut h)));
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}

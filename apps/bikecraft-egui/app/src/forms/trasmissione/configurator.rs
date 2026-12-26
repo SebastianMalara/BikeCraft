@@ -282,6 +282,39 @@ impl DriveConfig {
         None
     }
 
+    /// What is typed counts, whether or not its box has lost the focus: an assistive
+    /// tool writes without it. What cannot be taken stays typed, for Apply to say why.
+    fn take_typed(&mut self) {
+        // Read both lists first: taking one rewrites the text of the other.
+        let lists = [(true, self.ring_text.clone()), (false, self.cog_text.clone())];
+        let plan = &self.state.plan;
+        let edited = lists.map(|(rings, text)| {
+            let applied = if rings { &plan.rings } else { &plan.cogs };
+            (parse_teeth(&text).as_deref() != Some(applied.as_slice())).then_some((rings, text))
+        });
+        let mut refused = Vec::new();
+        for (rings, text) in edited.into_iter().flatten() {
+            if !self.set_teeth(rings, &text) {
+                refused.push((rings, text));
+            }
+        }
+        for (rings, text) in refused {
+            *(if rings { &mut self.ring_text } else { &mut self.cog_text }) = text;
+        }
+        for key in 0..self.numbers.len() {
+            let Some((lo, hi)) = input_range(key) else { continue };
+            let typed = self.numbers[key].as_ref().and_then(|text| text.trim().replace(',', ".").parse::<f64>().ok());
+            let Some(value) = typed.filter(|value| (lo..=hi).contains(value)) else { continue };
+            match key {
+                CRANK => self.state.crank_length = value,
+                SHORTER => self.state.shorter_mm = value,
+                LONGER => self.state.longer_mm = value,
+                _ => self.state.cadence = value,
+            }
+            self.numbers[key] = None;
+        }
+    }
+
     fn rings(&self) -> &[u32] {
         &self.state.plan.rings
     }
@@ -792,6 +825,9 @@ fn cassette_teeth_of(snapshot: &Value) -> Vec<u32> {
 /// stage mixes the configurator allows.
 #[inline(never)]
 pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
+    if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
+        drive.take_typed();
+    }
     let Some(config) = app.panel().and_then(|p| p.drive.as_deref()) else { return false };
     // Nothing changed: close without writing (no empty undo step). On a
     // project with no drivetrain the proposal itself is the edit.
