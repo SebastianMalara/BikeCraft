@@ -2294,5 +2294,6 @@
     "es": "Shimano SureFit, 3 o 6 lóbulos",
     "fr": "Shimano SureFit 3 ou 6 lobes",
     "pt": "Shimano SureFit, 3 ou 6 lóbulos"
-  }
+  },
+  "driveConfig.cadenceUnit": {"it": "giri/min", "en": "rpm", "de": "U/min", "es": "rpm", "fr": "tr/min", "pt": "rpm"}
 }

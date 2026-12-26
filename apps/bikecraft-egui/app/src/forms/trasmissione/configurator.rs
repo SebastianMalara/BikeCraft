@@ -794,7 +794,7 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         }
         // A number outside its range gets the range, not «not a number».
         if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
-            let unit = if key == CADENCE { lang.t("mine.cadenceUnit") } else { "mm" };
+            let unit = if key == CADENCE { lang.t("driveConfig.cadenceUnit") } else { "mm" };
             let fmt = |v: f64| format!("{} {unit}", lang.number(v, 0));
             let (lo_str, hi_str) = (fmt(lo), fmt(hi));
             return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
@@ -1816,14 +1816,14 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         }
         let width = |label: String, size| ui.painter().layout_no_wrap(label, theme::font(size), t.text).size().x;
         let cadence_width = width(tr("driveConfig.cadence"), size::FONT_LABEL)
-            + width(tr("mine.cadenceUnit"), size::FONT_SMALL)
+            + width(tr("driveConfig.cadenceUnit"), size::FONT_SMALL)
             + 52.0
             + 2.0 * ui.spacing().item_spacing.x;
         ui.allocate_ui_with_layout(
             vec2(ui.available_width().max(cadence_width).min(ui.available_width().max(180.0)), size::CONTROL_HEIGHT),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
-                ui.label(RichText::new(tr("mine.cadenceUnit")).size(size::FONT_SMALL).color(t.text_dim));
+                ui.label(RichText::new(tr("driveConfig.cadenceUnit")).size(size::FONT_SMALL).color(t.text_dim));
                 if let Some(v) = number_field(ui, lang, &mut c.numbers[CADENCE], CADENCE, c.state.cadence, (0, 40.0), 20.0..=200.0) {
                     c.state.cadence = v;
                 }
