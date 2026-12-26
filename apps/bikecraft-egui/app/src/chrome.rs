@@ -520,7 +520,7 @@ fn hit_row(ui: &Ui, width: f32, label: &str, place: &str, ink: Color32, dim: Col
     if name.rows.len() == 1 && place.rows.len() == 1 && n.x + 12.0 + p.x <= wide {
         return (28.0, [(pos2(30.0, 14.0 - n.y / 2.0), name), (pos2(width - 8.0 - p.x, 14.0 - p.y / 2.0), place)]);
     }
-    (n.y + p.y + 8.0, [(pos2(30.0, 4.0), name), (pos2(30.0, 4.0 + n.y), place)])
+    (n.y + p.y + 10.0, [(pos2(30.0, 4.0), name), (pos2(30.0, 6.0 + n.y), place)])
 }
 
 fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, compact: bool) {
