@@ -511,6 +511,8 @@ const FORBIDDEN_XML = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
 const XML_ENCODING = /^<\?xml\b[^?]*\bencoding\s*=\s*["']([^"']+)["']/i;
 const BCAD_NUMBER = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?$/;
 const FRONT_STYLE = "Top tube front center measure style";
+const HEAD_TUBE = "Head tube length textfield";
+const FRONT_PAIR_WARNING = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
 const FRONT_MODES = {
   0: ["effective_top_tube_angle", [["FCD textfield", "effective_top_tube", "mm"], ["Top tube angle textfield", "top_tube_angle", "deg"]]],
   1: ["front_center_head_length", [["FCD textfield", "front_center", "mm"], ["Head tube length textfield", "head_length", "mm"]]],
@@ -607,9 +609,9 @@ export async function importBcad(payload, run) {
   const evidence = { ...base.evidence };
   const reference = `bcad-sha256:${digest}`;
 
-  const take = (key, field, unit = "mm", { destination = changes, selector, transform, label } = {}) => {
+  const take = (key, field, unit = "mm", { destination = changes, selector, transform, label, computed } = {}) => {
     if (!properties.has(key)) return;
-    const sourceValue = bcadNumber(properties, key);
+    const sourceValue = computed ?? bcadNumber(properties, key);
     mapped.push({ key, field: label || field, value: sourceValue, unit });
     destination[field] = transform ? transform(sourceValue) : sourceValue;
     if (!has(geometry, field)) return;
@@ -652,19 +654,60 @@ export async function importBcad(payload, run) {
     warnings.push("Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.");
   }
 
+  // The parts that set the front axle. What the file does not give, or gives outside
+  // the solver's limits, stays the preset's.
+  const optional = (key) => {
+    if (!properties.has(key)) return null;
+    try {
+      return bcadNumber(properties, key);
+    } catch {
+      return null;
+    }
+  };
+
   const modeValue = properties.get(FRONT_STYLE) ?? "";
-  const front = ["0", "1", "3"].includes(modeValue) ? FRONT_MODES[modeValue] : null;
+  let front = ["0", "1", "3"].includes(modeValue) ? FRONT_MODES[modeValue] : null;
+  if (front && !front[1].every(([key]) => properties.has(key))) front = null;
+  const frontCentre = front !== null && modeValue === "1";
+  // Front centre mode already reads the head tube, and refuses one that is no number.
+  let head = frontCentre ? bcadNumber(properties, HEAD_TUBE) : optional(HEAD_TUBE);
+  if (head !== null && !(head > 30 && head < 400 && head > geometry.top_joint_inset + geometry.down_joint_inset)) head = null;
+  if (head !== null && !frontCentre) take(HEAD_TUBE, "head_length");
+  let lower = optional("Lower stack height");
+  if (lower !== null && !(lower >= 0 && lower < 50)) lower = null;
+  if (lower !== null) take("Lower stack height", "lower_headset_stack");
+  // BikeCAD keeps one pair per fork type: L along the steerer, R the rake.
+  const forkType = properties.get("Fork type") ?? "";
+  let fork = null;
+  if (["0", "1", "2"].includes(forkType) && properties.get(`ForkLengthMeasurement${forkType}`) === "1") {
+    const along = optional(`FORK${forkType}L`);
+    const rake = optional(`FORK${forkType}R`);
+    if (along !== null && rake !== null && along > 0) {
+      const length = Math.sqrt(along * along + rake * rake);
+      if (length > 200 && length < 700 && rake >= 0 && rake < 100 && rake < length) {
+        fork = [along, rake];
+        const selector = `Fork type=${forkType}`;
+        take(`FORK${forkType}L`, "fork_length", "mm", { selector, computed: length });
+        take(`FORK${forkType}R`, "fork_offset", "mm", { selector });
+      }
+    }
+  }
+
   let mode = "reach_stack";
-  if (front && front[1].every(([key]) => properties.has(key))) {
+  if (front) {
     mode = front[0];
     for (const [key, field, unit] of front[1]) {
+      if (key === HEAD_TUBE && head === null) {
+        values[field] = geometry[field];
+        continue;
+      }
       take(key, field, unit, { destination: values, selector: `${FRONT_STYLE}=${modeValue}` });
     }
   } else {
     values.reach = geometry.reach;
     values.stack = geometry.stack;
     if (properties.has(FRONT_STYLE) || properties.has("FCD textfield")) {
-      warnings.push("La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.");
+      warnings.push(FRONT_PAIR_WARNING);
     }
   }
 
@@ -676,6 +719,42 @@ export async function importBcad(payload, run) {
   }
 
   if (!mapped.length) fail("Il file .bcad non contiene quote telaio riconosciute.");
+
+  // Front centre mode names no stack: with the file's own parts, equal wheels and a
+  // known drop, the stack that keeps the bike level follows from them.
+  const partsRead = head !== null && lower !== null && fork !== null;
+  let stackComputed = false;
+  if (mode === "front_center_head_length") {
+    const radius = (side) => geometry[`${side}_bsd`] / 2 + (changes[`${side}_tire_height`] ?? geometry[`${side}_tire_height`]);
+    let drop = values.bb_drop ?? (has(values, "bb_height") ? radius("rear") - values.bb_height : null);
+    if (!(Math.abs(radius("front") - radius("rear")) < 1e-6)) drop = null;
+    // BikeCAD's front centre is the straight line to the front hub (it names the
+    // horizontal one apart); BikeCraft holds the horizontal one.
+    const straight = values.front_center;
+    if (drop !== null && straight > Math.abs(drop)) {
+      values.front_center = Math.sqrt(straight * straight - drop * drop);
+      mapped.find((row) => row.field === "front_center").value = values.front_center;
+    } else {
+      drop = null; // nothing further is derived from a front centre that was not converted
+      warnings.push("L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.");
+      mapped.find((row) => row.field === "front_center").field = "front_center_straight";
+    }
+    if (drop !== null && partsRead) {
+      const angle = (changes.head_angle ?? geometry.head_angle) * (Math.PI / 180);
+      const stack = drop + (head + lower + fork[0]) * Math.sin(angle) - fork[1] * Math.cos(angle);
+      if (stack > 200 && stack < 1000) {
+        changes.stack = stack;
+        stackComputed = true;
+      }
+    }
+  }
+  if (fork !== null && forkType === "1") warnings.push("Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.");
+  if (!partsRead) {
+    warnings.push("Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.");
+  }
+  if (mode === "front_center_head_length" && !stackComputed) {
+    warnings.push("Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.");
+  }
   const document = (await run("project.geometry", { document: base, changes, mode, values })).document;
   document.origin_format = "bikecad_bcad";
   document.geometry.source_id = "user-bcad";
@@ -684,6 +763,7 @@ export async function importBcad(payload, run) {
   const version = /^[0-9]{1,3}(?:\.[0-9]{1,4}){0,2}$/.test(properties.get("Version") ?? "")
     ? properties.get("Version") : null;
   const derived = { effective_top_tube_angle: ["reach", "stack"], front_center_head_length: ["reach"] }[mode] ?? [];
+  if (stackComputed) derived.push("stack");
   if (has(values, "bb_height")) derived.push("bb_drop");
   for (const field of derived) {
     document.evidence[field] = {

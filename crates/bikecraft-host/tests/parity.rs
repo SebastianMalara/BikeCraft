@@ -115,6 +115,145 @@ fn bcad_imports_match_the_python_reference() {
     }
 }
 
+/// The level bike of `tests/fixtures/bcad/level-fork.bcad` with `changed`
+/// properties (`None` removes one), imported over the road preset.
+fn level(changed: &[(&str, Option<&str>)], resources: &Resources) -> bcad::Import {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bcad/level-fork.bcad");
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut entries: Vec<(String, String)> = bcad::read_properties(&text).unwrap().0;
+    for (key, value) in changed {
+        entries.retain(|(k, _)| k != key);
+        if let Some(value) = value {
+            entries.push((key.to_string(), value.to_string()));
+        }
+    }
+    let body: String = entries
+        .iter()
+        .map(|(k, v)| format!("<entry key=\"{k}\">{v}</entry>"))
+        .collect();
+    bcad::import(&format!("<properties>{body}</properties>"), "road", None, resources)
+        .unwrap_or_else(|e| panic!("{changed:?}: {e}"))
+}
+
+#[test]
+fn bcad_takes_the_files_fork_or_says_it_did_not() {
+    const FORK: &str = "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.";
+    const SAG: &str = "Forcella ammortizzata: lunghezza presa dal file, senza togliere il sag.";
+    const STYLE: &str = "Top tube front center measure style";
+    let resources = resources();
+    let g = |i: &bcad::Import, k: &str| i.document["geometry"][k].as_f64().unwrap();
+    let warns = |i: &bcad::Import, w: &str| i.report["warnings"].as_array().unwrap().iter().any(|x| x == w);
+    const FRONT: &str = "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.";
+    const FRONT_CENTRE: &str = "L’avancentro del file è misurato in linea retta e qui non si può convertire in orizzontale: controlla Reach e avancentro.";
+    let front_row =|i: &bcad::Import| {
+        let rows = i.report["mapped_fields"].as_array().unwrap();
+        rows.iter().find(|r| r["key"] == "FCD textfield").unwrap()["value"].as_f64().unwrap()
+    };
+    const STACK: &str = "Lo stack non si può ricavare da questo file: si usa quello del preset, controllalo.";
+    let front_centre = [(STYLE, Some("1")),("FCD textfield", Some("595.93")), ("Stack", None)];
+    let with = |base: &[(&'static str, Option<&'static str>)], extra: &[(&'static str, Option<&'static str>)]| {
+        [base, extra].concat()
+    };
+
+    // 1: reach and stack, the file's own parts.
+    let i = level(&[], &resources);
+    assert!((g(&i, "fork_length") - 382.8955).abs() < 1e-3);
+    assert_eq!((g(&i, "fork_offset"), g(&i, "lower_headset_stack"), g(&i, "head_length")), (47., 10., 150.));
+    assert!(!warns(&i, FORK) && !warns(&i, SAG));
+    // 2, 3: front centre, BB drop or BB height.
+    for bb in [vec![], vec![("BB measure style", Some("1")), ("BB textfield", Some("268"))]] {
+        let i = level(&with(&front_centre, &bb), &resources);
+        assert!((g(&i, "stack") - 571.).abs() < 0.1, "{}", g(&i, "stack"));
+        assert!((g(&i, "reach") - 380.).abs() < 0.1, "{}", g(&i, "reach"));
+        assert!(!warns(&i, FORK) && !warns(&i, FRONT));
+        // The straight 595.93, 72 below the hubs: 591.56 horizontal.
+        assert!((front_row(&i) - 591.5646).abs() < 1e-3, "{}", front_row(&i));
+    }
+    // Without a drop or with unequal wheels the number stays, and the report says so.
+    for no in [("Wheel diameter front", Some("700")), ("BB textfield", None)] {
+        let i = level(&with(&front_centre, &[no]), &resources);
+        assert_eq!(front_row(&i), 595.93, "{no:?}");
+        assert!(warns(&i, FRONT_CENTRE) && !warns(&i, FRONT), "{no:?}");
+        let rows = i.report["mapped_fields"].as_array().unwrap();
+        assert!(rows.iter().any(|r| r["field"] == "front_center_straight"), "{no:?}");
+    }
+    // 4, 5: the preset's stack is named, with or without a part that fell back.
+    for (no, fell_back) in [
+        (vec![("Wheel diameter front", Some("700"))], false),
+        (vec![("Fork type", None)], true),
+        (vec![("BB textfield", None)], false),
+        (vec![("Fork type", None), ("Wheel diameter front", Some("700"))], true),
+    ] {
+        let i = level(&with(&front_centre, &no), &resources);
+        assert_eq!(g(&i, "stack"), 555., "{no:?}");
+        assert!(warns(&i, STACK), "{no:?}");
+        assert_eq!(warns(&i, FORK), fell_back, "{no:?}");
+    }
+    // A front centre shorter than the drop gives no stack.
+    let short = [("FCD textfield", Some("130")), ("Head angle", Some("89")), ("Head tube length textfield", Some("65")),
+        ("FORK0L", Some("210")), ("FORK0R", Some("0")), ("BB textfield", Some("150"))];
+    let mut entries: Vec<_> = front_centre.iter().filter(|(k, _)| *k != "FCD textfield").copied().collect();
+    entries.extend(short);
+    let i = level(&entries, &resources);
+    assert_eq!(g(&i, "stack"), 555.);
+    assert!(warns(&i, STACK) && warns(&i, FRONT_CENTRE));
+    // A stack outside the solver's limits is not used.
+    let long = [("Head tube length textfield", Some("399")), ("Lower stack height", Some("49")),
+        ("FORK0L", Some("690")), ("FORK0R", Some("0")), ("BB textfield", Some("70"))];
+    let i = level(&with(&front_centre, &long), &resources);
+    assert_eq!((g(&i, "stack"), g(&i, "head_length"), g(&i, "fork_length")), (555., 399., 690.));
+    assert!(warns(&i, STACK) && !warns(&i, FORK));
+    // 6: effective top tube.
+    let i = level(&[(STYLE, Some("0")), ("FCD textfield", Some("540")), ("Top tube angle textfield", Some("5")), ("Stack", None)], &resources);
+    assert_eq!((g(&i, "fork_offset"), g(&i, "head_length"), g(&i, "lower_headset_stack")), (47., 150., 10.));
+    assert!((g(&i, "fork_length") - 382.8955).abs() < 1e-3);
+    assert!(!warns(&i, FORK) && !warns(&i, STACK));
+    // 7: forks not accepted, then types 1 and 2.
+    for no in [("Fork type", None), ("Fork type", Some("9")), ("ForkLengthMeasurement0", Some("2")), ("FORK0L", None), ("FORK0R", None)] {
+        let i = level(&[no], &resources);
+        assert_eq!((g(&i, "fork_length"), g(&i, "fork_offset")), (370., 45.), "{no:?}");
+        assert!(warns(&i, FORK), "{no:?}");
+    }
+    for (kind, measure, l, r) in [("1", "ForkLengthMeasurement1", "FORK1L", "FORK1R"), ("2", "ForkLengthMeasurement2", "FORK2L", "FORK2R")] {
+        let i = level(&[("Fork type", Some(kind)), (measure, Some("1")), (l, Some("500")), (r, Some("44"))], &resources);
+        assert!((g(&i, "fork_length") - 501.9323).abs() < 1e-3);
+        assert_eq!(warns(&i, SAG), kind == "1");
+        assert!(!warns(&i, FORK));
+    }
+    // 8: out of limits.
+    for (key, value, field, preset) in [
+        ("FORK0L", "150", "fork_length", 370.),
+        ("FORK0R", "110", "fork_offset", 45.),
+        ("FORK0L", "-380", "fork_length", 370.),
+        ("FORK0L", "n/a", "fork_length", 370.),
+        ("Lower stack height", "60", "lower_headset_stack", 12.),
+        ("Lower stack height", "-1", "lower_headset_stack", 12.),
+        ("FORK0R", "-5", "fork_offset", 45.),
+        ("FORK0L", "720", "fork_length", 370.),
+        ("Head tube length textfield", "55", "head_length", 141.7),
+        ("Head tube length textfield", "420", "head_length", 141.7),
+    ] {
+        let i = level(&[(key, Some(value))], &resources);
+        assert_eq!(g(&i, field), preset, "{key}={value}");
+        assert!(warns(&i, FORK), "{key}={value}");
+    }
+    let i = level(&with(&front_centre, &[("Head tube length textfield", Some("55"))]), &resources);
+    assert_eq!((g(&i, "head_length"), g(&i, "stack")), (141.7, 555.));
+    assert!(warns(&i, FORK));
+    // 9: no offset is a value.
+    let i = level(&[("FORK0R", Some("0"))], &resources);
+    assert_eq!((g(&i, "fork_length"), g(&i, "fork_offset")), (380., 0.));
+    assert!(!warns(&i, FORK));
+    // 10: the straight length, never L; one head length row.
+    for extra in [vec![], front_centre.to_vec()] {
+        let i = level(&extra, &resources);
+        let rows = i.report["mapped_fields"].as_array().unwrap();
+        let fork = rows.iter().find(|r| r["key"] == "FORK0L").expect("fork row");
+        assert!((fork["value"].as_f64().unwrap() - 382.8955).abs() < 1e-3);
+        assert_eq!(rows.iter().filter(|r| r["field"] == "head_length").count(), 1);
+    }
+}
+
 #[test]
 fn bikegeocalc_files_and_links_import_the_same_project() {
     let resources = resources();

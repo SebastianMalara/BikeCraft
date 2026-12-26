@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use bikecraft_egui::app::BikeCraftApp;
 use bikecraft_egui::engine::Engine;
+use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
@@ -156,6 +157,42 @@ fn bad_project_files_are_refused_with_studio_messages() {
     assert!(a.toasts.iter().any(|t| t.text.contains(it.t("project.badJson"))), "{:?}", a.toasts);
 }
 
+/// The frame reference reads an imported document's own numbers, as its review did.
+/// The ground reference (list, drawing, sheet) differs when the axles are not level.
+fn assert_frame_readings_are_the_documents(a: &BikeCraftApp) {
+    let doc = a.doc();
+    for key in ["reach", "stack", "head_angle", "seat_angle", "chainstay", "bb_drop"] {
+        let shown = Engine::field_value(&doc.drawing, key, true).unwrap();
+        let stored = bikecraft_egui::engine::geometry(&doc.document)[key].as_f64().unwrap_or_else(|| panic!("{key} not stored"));
+        assert!((shown - stored).abs() < 1e-6, "{key}: drawn {shown}, imported {stored}");
+    }
+}
+
+/// An imported row can show the sample bike's numbers because the example table
+/// holds the sample's values. A second row with another Reach tells them apart.
+#[test]
+fn csv_rows_are_drawn_and_exported_from_their_own_values() {
+    use bikecraft_egui::forms::esporta;
+    use bikecraft_presentation::standard_dimensions::readings;
+    let mut h = harness();
+    app(&mut h).open_sample();
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    app(&mut h).accept_import();
+    let a = app(&mut h);
+    assert_eq!(a.docs.len(), 3);
+    // Ground: the nominal tyres differ, so the frame sits about 0.6 degrees pitched.
+    for (tab, ground, printed) in [(1, 375.33, "375,3"), (2, 395.46, "395,5")] {
+        a.switch_to(tab);
+        assert_frame_readings_are_the_documents(a);
+        let listed = readings(&a.doc().drawing.scene).into_iter().find(|r| r.id == "reach").unwrap().value;
+        assert!((listed - ground).abs() < 0.01, "list and drawing: {listed}");
+        a.open_command("export_svg");
+        let svg = String::from_utf8(esporta::encode(a, "download_svg").unwrap().bytes).unwrap();
+        assert!(svg.contains(printed), "the sheet lacks Reach {printed}");
+        a.close_panel();
+    }
+}
+
 #[test]
 fn bcad_import_reviews_then_opens_unsaved() {
     let mut h = harness();
@@ -181,10 +218,48 @@ fn bcad_import_reviews_then_opens_unsaved() {
     a.accept_import();
     assert!(a.import_review.is_none());
     assert_eq!(a.docs.len(), 1);
+    assert_frame_readings_are_the_documents(a);
     assert!(a.doc().dirty(), "imported projects open unsaved, as in Studio");
     assert_eq!(a.doc().history.steps()[0].kind, "imported");
     assert!((a.doc().drawing.geometry["head_angle"].as_f64().unwrap() - 73.0).abs() < 1e-9);
     assert_eq!(a.doc().document["origin_format"], "bikecad_bcad");
+}
+
+/// A level BikeCAD bike is drawn level: its own fork, lower stack and head tube
+/// are read, so the values against the ground are the file's.
+#[test]
+fn a_level_bcad_bike_shows_the_files_values() {
+    let mut h = harness();
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
+    app(&mut h).accept_import();
+    let a = app(&mut h);
+    let drawing = &a.doc().drawing;
+    for (key, file) in [("reach", 380.0), ("stack", 571.0), ("head_angle", 72.0), ("bb_drop", 72.0)] {
+        let ground = Engine::field_value(drawing, key, false).unwrap();
+        assert!((ground - file).abs() < 0.1, "{key}: shown {ground}, file {file}");
+    }
+}
+
+/// Unequal wheels: the front centre stays the file's straight number, the row says
+/// so, and the default project name is in the interface's language.
+#[test]
+fn an_unconverted_front_centre_is_named_straight_and_the_project_name_is_translated() {
+    let mut h = harness();
+    app(&mut h).settings.lang = Lang::Fr;
+    let fixture = repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad");
+    let text = std::fs::read_to_string(fixture)
+        .unwrap()
+        .replace("measure style\">3<", "measure style\">1<")
+        .replace("Wheel diameter front\">680<", "Wheel diameter front\">700<");
+    let path = scratch("straight.bcad");
+    std::fs::write(&path, text).unwrap();
+    open_file(&mut h, Purpose::Bcad, path);
+    let a = app(&mut h);
+    let review = a.import_review.as_ref().unwrap().result.as_ref().ok().unwrap();
+    assert!(review.rows.iter().any(|(label, _)| label.starts_with("Distance directe à l’axe avant")), "{:?}", review.rows);
+    assert!(review.name.ends_with("Projet BCAD"), "{}", review.name);
+    a.accept_import();
+    assert_eq!(a.doc().name(Lang::Fr), "Projet BCAD");
 }
 
 #[test]
@@ -203,6 +278,7 @@ fn bcad_errors_and_bikegeocalc_links_are_reviewed() {
     assert!(imported.rows.len() >= 6);
     a.accept_import();
     assert_eq!(a.docs.len(), 1);
+    assert_frame_readings_are_the_documents(a);
     assert!(a.doc().dirty());
 }
 
@@ -414,6 +490,7 @@ fn csv_import_reviews_rows_and_units_then_opens_each_row() {
     a.accept_import();
     let reach = a.doc().document["geometry"]["reach"].as_f64().unwrap();
     assert!((reach - 382.016).abs() < 1e-9, "{reach}");
+    assert_frame_readings_are_the_documents(a);
     assert_eq!(a.doc().document["evidence"]["reach"]["note"], "Input '15.04' in in; normalized to mm.");
 }
 

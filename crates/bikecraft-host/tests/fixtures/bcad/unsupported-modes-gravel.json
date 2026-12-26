@@ -310,6 +310,7 @@
    "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.",
    "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.",
    "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione."
   ]
  }

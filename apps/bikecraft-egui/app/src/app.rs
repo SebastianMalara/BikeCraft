@@ -3389,7 +3389,9 @@ impl BikeCraftApp {
     /// Import a `.bcad` text over `preset` and show the review.
     pub fn review_bcad(&mut self, file: String, text: String, preset: String) {
         let lang = self.lang();
-        let result = bcad::import(&text, &preset, None, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
+        // A `.bcad` file carries no project name: the default one is in the user's language.
+        let name = Some(lang.t("import.bcadDefaultName"));
+        let result = bcad::import(&text, &preset, name, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
             let report = &import.report;
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();

@@ -340,6 +340,7 @@
    "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.",
    "L’angolo del piantone resta quello del preset. Il file può riferirlo al reggisella anziché alla corda.",
    "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione."
   ]
  }

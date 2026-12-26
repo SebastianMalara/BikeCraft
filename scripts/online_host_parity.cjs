@@ -139,6 +139,47 @@ function bcadFile(entries) {
     + entries.map(([key, value]) => `  <entry key="${key}">${value}</entry>`).join("\n") + "\n</properties>\n";
 }
 
+// A level BikeCAD bike, then what each way of reading its fork must answer.
+const levelBike = {
+  "Version": "20.1", "Head angle": 72, "Top tube front center measure style": 3, "FCD textfield": 380, "Stack": 571,
+  "BB measure style": 0, "BB textfield": 72, "CS measure style": 0, "CS textfield": 415,
+  "Head tube length textfield": 150, "Lower stack height": 10, "Fork type": 0, "ForkLengthMeasurement0": 1,
+  "FORK0L": 380, "FORK0R": 47, "Wheel diameter front": 680, "Wheel diameter rear": 680,
+};
+const frontCentre = { "Top tube front center measure style": 1, "FCD textfield": 595.93, "Stack": null };
+const bcadForkCases = [
+  ["level fork", {}],
+  ["front centre", frontCentre],
+  ["front centre, bb height", { ...frontCentre, "BB measure style": 1, "BB textfield": 268 }],
+  ["front centre, unequal wheels", { ...frontCentre, "Wheel diameter front": 700 }],
+  ["front centre, no fork type", { ...frontCentre, "Fork type": null }],
+  ["front centre, no drop", { ...frontCentre, "BB textfield": null }],
+  ["front centre, short head tube", { ...frontCentre, "Head tube length textfield": 55 }],
+  ["top tube mode with a fork", { "Top tube front center measure style": 0, "FCD textfield": 540, "Top tube angle textfield": 5, "Stack": null }],
+  ["no fork type", { "Fork type": null }],
+  ["unknown fork type", { "Fork type": 9 }],
+  ["other length measurement", { "ForkLengthMeasurement0": 2 }],
+  ["only fork length", { "FORK0R": null }],
+  ["only fork rake", { "FORK0L": null }],
+  ["suspension fork", { "Fork type": 1, "ForkLengthMeasurement1": 1, "FORK1L": 500, "FORK1R": 44 }],
+  ["fork type 2", { "Fork type": 2, "ForkLengthMeasurement2": 1, "FORK2L": 500, "FORK2R": 44 }],
+  ["short fork", { "FORK0L": 150 }],
+  ["long offset", { "FORK0R": 110 }],
+  ["negative fork length", { "FORK0L": -380 }],
+  ["fork length not a number", { "FORK0L": "n/a" }],
+  ["tall lower stack", { "Lower stack height": 60 }],
+  ["short head tube", { "Head tube length textfield": 55 }],
+  ["no offset", { "FORK0R": 0 }],
+  ["front centre, no fork type, unequal wheels", { ...frontCentre, "Fork type": null, "Wheel diameter front": 700 }],
+  ["front centre shorter than the drop", { ...frontCentre, "FCD textfield": 130, "Head angle": 89,
+    "Head tube length textfield": 65, "FORK0L": 210, "FORK0R": 0, "BB textfield": 150 }],
+  ["front centre, stack over the limit", { ...frontCentre, "Head tube length textfield": 399,
+    "Lower stack height": 49, "FORK0L": 690, "FORK0R": 0, "BB textfield": 70 }],
+  ["negative offset", { "FORK0R": -5 }],
+  ["negative lower stack", { "Lower stack height": -1 }],
+  ["over long fork", { "FORK0L": 720 }],
+];
+
 // [label, path, payload, options]. A case is expected to succeed unless its
 // options say the host must refuse it: { refused: true } compares the status,
 // { message: true } also the error text (the messages Studio translates).
@@ -234,6 +275,10 @@ const cases = [
     bcad_text: bcadFile([["Head angle", "72"], ["Top tube front center measure style", "3"], ["FCD textfield", "390"]]),
     preset: "road", view: "side",
   }],
+  ...bcadForkCases.map(([label, changed]) => ["bcad " + label, "/api/import-bcad", {
+    bcad_text: bcadFile(Object.entries({ ...levelBike, ...changed }).filter(([, value]) => value !== null)),
+    preset: "road", view: "side",
+  }]),
   ["bcad invalid xml", "/api/import-bcad", { bcad_text: "<properties>", preset: "road" }, { message: true }],
   ["bcad foreign doctype", "/api/import-bcad", { bcad_text: "<!DOCTYPE x [<!ENTITY a \"b\">]><properties/>", preset: "road" }, { message: true }],
   ["bcad wrong root", "/api/import-bcad", { bcad_text: "<settings><entry key=\"a\">1</entry></settings>", preset: "road" }, { message: true }],
