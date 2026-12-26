@@ -1719,6 +1719,103 @@ fn special_frame_fork_and_wheel_fields_match_drag_and_undo() {
     }
 }
 
+/// The ways out with an unapplied rear number, on a normal frame (the reference)
+/// and on a marker-based long john, where they must behave the same.
+#[test]
+fn special_frame_pending_rear_draft_behaves_like_a_normal_frame() {
+    use bikecraft_egui::io::{Msg, Purpose};
+    fn steps(h: &mut Harness<'static, State>) {
+        for _ in 0..4 {
+            h.step();
+        }
+    }
+    fn key(h: &mut Harness<'static, State>, key: egui::Key, modifiers: egui::Modifiers) {
+        for pressed in [true, false] {
+            h.event(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
+        }
+        steps(h);
+    }
+    for (name, long_john, field) in [("normal", false, "tire_height_mm"), ("long john", true, "rear_tire_height")] {
+        let mut h = harness(ThemeMode::Light, 1.0, false);
+        steps(&mut h);
+        if long_john {
+            let doc = long_john_doc(app(&mut h));
+            assert!(app(&mut h).load(doc, None, "long-john", true));
+        }
+        let tab = app(&mut h).active;
+        app(&mut h).open_sample();
+        app(&mut h).switch_to(tab);
+        app(&mut h).open_command("wheels");
+        if !long_john {
+            choose(app(&mut h), "side", "rear");
+        }
+        // One step of history behind the draft, so Undo has somewhere to go.
+        let original = app(&mut h).doc().document.clone();
+        let start: f64 = draft(app(&mut h), field).replace(',', ".").parse().unwrap();
+        set(app(&mut h), field, &format!("{}", start + 2.0));
+        assert!(app(&mut h).apply_panel(), "{name}");
+        let applied = app(&mut h).doc().document.clone();
+        assert_ne!(applied, original, "{name}");
+        let typed = format!("{}", start + 4.0);
+        set(app(&mut h), field, &typed);
+        steps(&mut h);
+        let kept = |h: &mut Harness<'static, State>, how: &str| {
+            let a = app(h);
+            assert_eq!(a.panel().map(|p| p.cmd), Some("wheels"), "{name}: {how}");
+            assert_eq!(draft(a, field), typed, "{name}: {how}");
+            assert!(a.panel_pending(), "{name}: {how}");
+            assert_eq!(a.doc().document, applied, "{name}: {how}");
+        };
+        let asks = |h: &mut Harness<'static, State>, how: &str| {
+            assert!(app(h).pending_cmd.is_some(), "{name}: {how} asks before discarding");
+            app(h).answer_pending(None);
+            steps(h);
+            kept(h, how);
+        };
+
+        let other = 1 - tab.min(1);
+        app(&mut h).switch_to(other);
+        assert_eq!(app(&mut h).active, tab, "{name}: the tab waits for the answer");
+        asks(&mut h, "tab switch");
+
+        // Escape first leaves the text field, then asks.
+        h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", field))));
+        steps(&mut h);
+        assert!(h.ctx.text_edit_focused(), "{name}");
+        key(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(app(&mut h).pending_cmd.is_none(), "{name}: the first Escape only leaves the field");
+        kept(&mut h, "first Escape");
+        key(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+        asks(&mut h, "Escape");
+
+        let tabs = app(&mut h).docs.len();
+        let bytes = bikecraft_host::project::save(&original);
+        app(&mut h).tx.send(Msg::Opened { purpose: Purpose::Project, label: "other.json".into(), path: None, bytes }).unwrap();
+        steps(&mut h);
+        assert_eq!(app(&mut h).docs.len(), tabs, "{name}: the file waits for the answer");
+        asks(&mut h, "file opened");
+
+        for size in [Vec2::new(390.0, 844.0), Vec2::new(844.0, 390.0), Vec2::new(1440.0, 900.0)] {
+            h.set_size(size);
+            steps(&mut h);
+            kept(&mut h, "phone turned");
+        }
+
+        // Undo outside a text field undoes the applied step and drops the draft.
+        h.ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        steps(&mut h);
+        key(&mut h, egui::Key::Z, egui::Modifiers::COMMAND);
+        assert_eq!(app(&mut h).doc().document, original, "{name}: Undo");
+        assert!(!app(&mut h).panel_pending(), "{name}: Undo drops the draft");
+        let shown: f64 = draft(app(&mut h), field).replace(',', ".").parse().unwrap();
+        assert_eq!(shown, start, "{name}: Undo");
+    }
+}
+
 #[test]
 fn special_frame_phone_tap_reveals_rear_wheel_height() {
     let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
@@ -1742,11 +1839,17 @@ fn special_frame_phone_tap_reveals_rear_wheel_height() {
         .find(|(id, _)| id == "component/wheel.rear/rear_tire_height")
         .expect("rear_tire_height handle")
         .1;
+    // A true finger tap: the touch events a phone sends with its pointer events.
+    let touch = |phase| egui::Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(0), phase, pos, force: None };
+    h.event(touch(egui::TouchPhase::Start));
     h.event(egui::Event::PointerMoved(pos));
+    h.step();
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
         h.step();
     }
+    h.event(touch(egui::TouchPhase::End));
+    h.event(egui::Event::PointerGone);
     for _ in 0..6 {
         h.step();
     }

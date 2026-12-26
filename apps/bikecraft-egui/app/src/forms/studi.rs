@@ -103,6 +103,25 @@ impl Study {
         }
     }
 
+    /// The study numbers the frame itself holds, on a frame made by this study.
+    fn framed(self, document: &Value) -> Option<&Map<String, Value>> {
+        self.family().filter(|family| document["special_frame"]["family"] == *family)?;
+        document["special_frame"][CONFIG].as_object()
+    }
+
+    /// Whether the saved study holds another number for one the frame holds.
+    fn frame_differs(self, app: &BikeCraftApp) -> bool {
+        let saved = &self.stored(app)[CONFIG];
+        self.framed(&app.doc().document).is_some_and(|live| {
+            live.iter().any(|(key, value)| {
+                saved.get(key).is_some_and(|old| match (old.as_f64(), value.as_f64()) {
+                    (Some(old), Some(value)) => old != value,
+                    _ => old != value,
+                })
+            })
+        })
+    }
+
     fn inputs(self, ctx: &Ctx) -> Value {
         if self == Self::Power {
             if let Some(inputs) = ctx.sel.get(POWER_PREVIEW).and_then(|s| serde_json::from_str(s).ok()) {
@@ -111,16 +130,23 @@ impl Study {
         }
         let saved = self.stored(ctx.app);
         let saved = if self == Self::Longtail { &saved[self.source(ctx)] } else { saved };
-        if saved.is_object() {
-            return saved.clone();
-        }
         let doc = &ctx.app.doc().document;
+        if saved.is_object() {
+            let mut input = saved.clone();
+            // The frame may have been edited since: its numbers win, the saved study fills the rest.
+            if let Some(live) = self.framed(doc) {
+                let mut config = input[CONFIG].as_object().cloned().unwrap_or_default();
+                config.extend(live.clone());
+                input[CONFIG] = Value::Object(config);
+            }
+            return input;
+        }
         let mut input = json!({});
         if self == Self::Longtail {
             let saved = &engine::geometry(doc)["longtail"];
             input[CONFIG] = if self.source(ctx) == PROJECT && saved.is_object() { saved.clone() } else { longtail_preset().1.clone() };
         }
-        if self.family().is_some_and(|family| doc["special_frame"]["family"] == family) {
+        if self.framed(doc).is_some() {
             input[CONFIG] = doc["special_frame"][CONFIG].clone();
         }
         if self == Self::LongJohn {
@@ -724,6 +750,9 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     if study != Study::Power && (if study == Study::Longtail { &saved[study.source(ctx)] } else { saved }).is_object() {
         let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
         form.info("study.saved", status, String::new());
+    }
+    if study.frame_differs(ctx.app) && ctx.lang.has("diagram.studies.frameWins") {
+        form.notes.push(ctx.t("diagram.studies.frameWins"));
     }
     match study {
         Study::LongJohn => {

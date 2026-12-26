@@ -397,6 +397,88 @@ fn registered_windows_fit_and_cancel_without_moving_the_view() {
     }
 }
 
+/// A special frame with a study saved on it, both still holding the same numbers.
+fn framed_with_saved_study(family: &'static str, fixture: &str, field: &str, value: &str) -> Value {
+    let mut a = app();
+    let document = a
+        .engine
+        .operation("project.special_frame.apply", json!({"family":family, "variant":"diamond", "configuration":example(fixture)}))
+        .unwrap();
+    assert!(a.load(document, None, "opened", true), "{family}");
+    a.open_command(family);
+    set(&mut a, field, value);
+    a.form_action(PREVIEW);
+    let document = a.doc().document.clone();
+    assert!(document["studies"][family]["configuration"].is_object(), "{family}: not saved");
+    document
+}
+
+/// Opens the study on a frame changed after the study was saved: the frame's
+/// number is shown and said, survives applying another one, and Undo is one step.
+fn frame_wins_over_saved_study(family: &'static str, framed: Value, key: &str, live: f64, other: &str) {
+    let mut a = app();
+    assert!(a.load(framed, None, "opened", true), "{family}.{key}");
+    let before = a.doc().document.clone();
+    a.open_command(family);
+    let form = a.form().unwrap();
+    let units = a.settings.units;
+    let shown = |key: &str| {
+        let field = form.field(key).unwrap_or_else(|| panic!("missing {key}"));
+        forms::parse(units, forms::Unit::Mm, &field.value).unwrap_or_else(|| panic!("{key}: {:?}", field.value))
+    };
+    assert!((shown(key) - live).abs() < 0.05, "{family}.{key}: shows {}, the frame holds {live}", shown(key));
+    let note = a.lang().t("diagram.studies.frameWins");
+    assert!(form.notes.iter().any(|n| n == note), "{family}.{key}: no note in {:?}", form.notes);
+    let changed = shown(other) + 2.0;
+    let text = forms::format(a.lang(), units, forms::Unit::Mm, changed);
+    set(&mut a, other, &text);
+    a.form_action("apply_project");
+    assert!(a.panel().is_none(), "{family}.{key}: {:?}", a.panel().and_then(|p| p.error.as_ref()));
+    let configuration = &a.doc().document["special_frame"]["configuration"];
+    assert_eq!(configuration[key].as_f64(), Some(live), "{family}.{key} went back to the saved study");
+    assert!((configuration[other].as_f64().unwrap() - changed).abs() < 0.05, "{family}.{other} not applied");
+    assert_eq!(a.doc().document["studies"][family]["configuration"], *configuration);
+    assert_eq!(a.doc().history.steps().len(), 2);
+    a.go_to(0);
+    assert_eq!(a.doc().document, before, "{family}.{key}: one Undo");
+}
+
+#[test]
+fn a_frame_with_study_numbers_wins_over_the_saved_study() {
+    let saved = framed_with_saved_study("long_john", "bakfiets-long-john-study", "handlebar_deg", "10");
+    for (part, key, step, other) in [
+        ("bucket", "bucket_length_mm", 10.0, "fork_length_mm"),
+        ("bucket", "bucket_height_mm", 10.0, "fork_length_mm"),
+        ("fork", "fork_length_mm", 4.0, "bucket_length_mm"),
+        ("fork", "fork_offset_mm", 2.0, "bucket_length_mm"),
+        ("wheel.front", "front_tire_radius_mm", 2.0, "bucket_length_mm"),
+    ] {
+        // The same transaction as dragging the handle: it changes the frame only.
+        let mut a = app();
+        assert!(a.load(saved.clone(), None, "opened", true));
+        let live = saved["special_frame"]["configuration"][key].as_f64().unwrap() + step;
+        let scene = a.doc().drawing.scene.clone();
+        let dragged = a.engine.change_component(&saved, &scene, part, key, live).unwrap_or_else(|e| panic!("{key}: {e}"));
+        assert_eq!(dragged["studies"], saved["studies"], "{key}");
+        frame_wins_over_saved_study("long_john", dragged, key, live, other);
+    }
+
+    // Tandem has the same order of sources: a saved number the frame does not hold.
+    let mut tandem = framed_with_saved_study("tandem", "tandem-two-station-study", "boom_x_mm", "720");
+    let live = tandem["special_frame"]["configuration"]["boom_x_mm"].as_f64().unwrap();
+    assert_ne!(live, 720.0);
+    assert_eq!(tandem["studies"]["tandem"]["configuration"]["boom_x_mm"].as_f64(), Some(720.0));
+    frame_wins_over_saved_study("tandem", tandem.clone(), "boom_x_mm", live, "stoker_bb_z_mm");
+
+    // Same numbers on both sides: nothing to say.
+    tandem["studies"]["tandem"]["configuration"] = tandem["special_frame"]["configuration"].clone();
+    let mut a = app();
+    assert!(a.load(tandem, None, "opened", true));
+    a.open_command("tandem");
+    let note = a.lang().t("diagram.studies.frameWins");
+    assert!(a.form().unwrap().notes.iter().all(|n| n != note));
+}
+
 #[test]
 fn window_apply_saves_the_study_and_cancel_discards_only_unapplied_edits() {
     let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
