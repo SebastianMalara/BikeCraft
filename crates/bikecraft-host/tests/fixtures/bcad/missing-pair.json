@@ -301,6 +301,7 @@
   "ignored_count": 2,
   "warnings": [
    "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione."
   ]
  }
