@@ -313,11 +313,7 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
-pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
-    waiting_with(ui, lang, status, true)
-}
-
-fn waiting_with(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
+pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
     let t = theme::tokens(ui.ctx());
     let failed = status == Status::Failed;
     let mut retry = None;
@@ -418,7 +414,7 @@ fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
         return None;
     }
     let part_retry = ui.data(|d| d.get_temp::<u64>(part_retry_id())).is_some_and(|at| at + 1 >= frame);
-    waiting_with(ui, lang, status, !part_retry);
+    waiting(ui, lang, status, !part_retry);
     Some(status)
 }
 
@@ -490,7 +486,7 @@ pub(crate) fn colour_popup(app: &mut BikeCraftApp, ui: &mut Ui, form: &Form, dra
         let last_status = ui.data(|d| d.get_temp::<u8>(status_id)).unwrap_or(0);
         let wait_id = Id::NULL.with(("color-sc2-wait", opened));
         let response = egui::Modal::new(wait_id).backdrop_color(app.tokens.modal_scrim()).show(ui.ctx(), |ui| {
-            let retry = waiting(ui, app.lang(), status);
+            let retry = waiting(ui, app.lang(), status, true);
             // Expose the wait state as a named modal to assistive technology: the DOM
             // mirror then hides the background actions while it is up (MUST 03).
             if let Some(dialog) = ui.stack().iter().find(|s| s.kind() == Some(egui::UiKind::Modal)) {
@@ -650,7 +646,7 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     let (clicked, rect) = crate::chrome::show_dialog(&ctx, "import-review", 480.0, &actions, &mut |ui| {
         crate::chrome::modal_title(ui, lang.t("import").trim_end_matches('…'));
         ui.add_space(6.0);
-        waiting(ui, lang, status);
+        waiting(ui, lang, status, true);
     });
     app.probe.overlays.push(rect);
     if clicked.is_some() {
@@ -699,7 +695,7 @@ pub(crate) fn power_unit_canvas(
         .fixed_pos(uncovered.min + vec2(8.0, 8.0))
         .show(ui.ctx(), |ui| {
             ui.set_width(width);
-            waiting(ui, lang, status);
+            waiting(ui, lang, status, true);
         });
     vec![area.response.rect]
 }

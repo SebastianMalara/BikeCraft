@@ -2322,7 +2322,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         use crate::forms::componenti::deferred;
         let due = form.diagram.is_none() && !form.schematic && !pinned && app.panel().is_some_and(|p| p.wording_due());
         if due && deferred::status_for(app.lang()) == deferred::Status::Failed {
-            diagram::waiting(ui, app.lang(), deferred::Status::Failed);
+            diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
     for (i, f) in form.fields.iter().enumerate() {
