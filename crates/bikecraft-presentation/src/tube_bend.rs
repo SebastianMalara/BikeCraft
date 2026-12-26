@@ -236,7 +236,8 @@ pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &s
     if tube == "bb_shell" {
         return true;
     }
-    stay_host_axis(geometry, spec, tube).is_some_and(|(a, b)| a[1].abs() <= 1e-6 && b[1].abs() <= 1e-6)
+    stay_host_axis(geometry, spec, tube)
+        .is_some_and(|(a, b)| a[1].abs() <= 1e-6 && b[1].abs() <= 1e-6)
 }
 
 fn number_field(value: &Value, key: &str) -> CoreResult<Option<f64>> {
@@ -1777,10 +1778,14 @@ mod per_side_tests {
         ];
         let mut accepted = Vec::new();
         for (key, value) in cases {
-            let mut input = json!({"document":doc,"view":"side","member":"seat_tube","values":values});
+            let mut input =
+                json!({"document":doc,"view":"side","member":"seat_tube","values":values});
             input[key] = value;
             match change(&input, &res) {
-                Ok(out) => accepted.push(format!("{key} (seat_bend_offset={})", out["document"]["geometry"]["seat_bend_offset"])),
+                Ok(out) => accepted.push(format!(
+                    "{key} (seat_bend_offset={})",
+                    out["document"]["geometry"]["seat_bend_offset"]
+                )),
                 Err(err) => assert!(err.message.contains("apply to stays"), "{key}: {err:?}"),
             }
         }
