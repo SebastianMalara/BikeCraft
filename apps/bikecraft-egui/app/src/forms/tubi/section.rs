@@ -239,8 +239,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     } else if mass.is_some() {
         crate::forms::member_mass_door::scope(c, cuts_off, &mut estimate, &mut f);
     }
-    let mass_label = c.lang.find("diagram.mass.label").unwrap_or_else(|| c.lang.t("strip.loads"));
-    f.info("mass", mass_label, estimate);
+    f.info("mass", c.lang.t("diagram.mass.label"), estimate);
     if let Some(note) = conflict_note {
         f.notes.push(format!("⚠ {note}"));
     }

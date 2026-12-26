@@ -2246,6 +2246,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             ui.label(egui::RichText::new(message).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(6.0);
         }
+        if *failed && form.partial {
+            let frame = ui.ctx().cumulative_frame_nr();
+            ui.data_mut(|d| d.insert_temp(diagram::part_retry_id(), frame));
+        }
         *failed && changed
     } else {
         false

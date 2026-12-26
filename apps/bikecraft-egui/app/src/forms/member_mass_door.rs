@@ -69,22 +69,14 @@ fn cached(app: &BikeCraftApp) -> Result<Rc<Value>, String> {
     })
 }
 
-fn waiting(c: &Ctx, form: &mut Form) {
-    let state = status(c.lang);
-    waiting_state(c.lang, state, form, c.t("parts.retry"));
-}
-
-fn waiting_state(lang: Lang, state: Status, form: &mut Form, retry: String) {
-    let msg = waiting_text(lang, state);
-    if state == Status::Failed {
-        if form.fields.iter().any(|f| f.key == "parts.retry") {
-            form.notes.push(msg);
-        } else {
-            deferred::waiting_form(form, state, waiting_text(lang, Status::Loading), msg, retry);
-        }
-    } else if form.deferred.is_none() {
-        form.deferred = Some((false, msg));
+/// Wait for the weight words only: the panel keeps its rows, with one Retry, and
+/// shows the returned line once, where the words would be.
+fn waiting(c: &Ctx, form: &mut Form) -> String {
+    match form.field("parts.retry") {
+        Some(_) => hold(c.lang).map(|(_, line)| line),
+        None => hold_part(c.lang, form),
     }
+    .unwrap_or_default()
 }
 
 /// Populate the workshop cut-list detail mass row and conflict warning once ready.
@@ -94,11 +86,8 @@ pub(crate) fn workshop_mass(ctx: &Ctx, role: &str, form: &mut Form) {
         Some(Ok(rep)) => lazy_member_mass::fill_workshop_mass(ctx, role, &rep, form),
         Some(Err(err)) => form.notes.push(err),
         None => {
-            let state = status(ctx.lang);
-            if state == Status::Loading && form.deferred.is_none() {
-                form.notes.push(waiting_text(ctx.lang, state));
-            }
-            waiting(ctx, form);
+            let line = waiting(ctx, form);
+            form.notes.push(line);
         }
     }
 }
@@ -109,11 +98,7 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
     match report(c.app) {
         Some(Ok(rep)) => lazy_member_mass::fill_inspector_mass(c, role, &rep, estimate, conflict_note),
         Some(Err(err)) => *estimate = err,
-        None => {
-            let state = status(c.lang);
-            *estimate = waiting_text(c.lang, state);
-            waiting(c, form);
-        }
+        None => *estimate = waiting(c, form),
     }
 }
 
@@ -125,7 +110,8 @@ pub(crate) fn scope(c: &Ctx, cuts_off: bool, estimate: &mut String, form: &mut F
     if status(c.lang) == Status::Ready {
         lazy_member_mass::with_scope(c.lang, cuts_off, estimate);
     } else {
-        waiting(c, form);
+        let line = waiting(c, form);
+        estimate.push_str(&format!(" · {line}"));
     }
 }
 
@@ -249,24 +235,19 @@ mod tests {
     }
 
     #[test]
-    fn waiting_state_shows_error_once_on_503_and_clean_loading_without_prefix() {
-        let mut f_load = Form::default();
-        waiting_state(Lang::It, Status::Loading, &mut f_load, "Riprova".into());
-        assert_eq!(f_load.deferred, Some((false, waiting_text(Lang::It, Status::Loading))));
-        assert!(f_load.notes.is_empty(), "loading state must not duplicate note: {:?}", f_load.notes);
-
-        let mut f_fail = Form::default();
-        waiting_state(Lang::It, Status::Failed, &mut f_fail, "Riprova".into());
-        assert_eq!(f_fail.deferred, Some((true, waiting_text(Lang::It, Status::Failed))));
-        assert!(f_fail.field("parts.retry").is_some(), "503 must offer Retry");
-
-        // When the diagram already placed `parts.retry`, the tube weights error
-        // sentence is still shown in notes without duplicating the Retry button.
-        let mut f_shared = Form::default();
-        f_shared.push(super::super::Field::new("parts.retry", "Riprova", super::super::Kind::Button, ""));
-        waiting_state(Lang::It, Status::Failed, &mut f_shared, "Riprova".into());
-        assert_eq!(f_shared.fields.iter().filter(|f| f.key == "parts.retry").count(), 1);
-        assert!(f_shared.notes.contains(&waiting_text(Lang::It, Status::Failed)));
+    fn a_held_part_offers_retry_only_after_a_failure() {
+        use crate::forms::componenti::deferred::{MODULE, TEXTS};
+        MODULE.set(Status::Ready);
+        for state in [Status::Loading, Status::Failed] {
+            TEXTS.set(state);
+            let failed = state == Status::Failed;
+            let mut form = Form::default();
+            assert_eq!(hold_part(Lang::It, &mut form), Some(waiting_text(Lang::It, state)));
+            assert_eq!(form.deferred, Some((failed, waiting_text(Lang::It, state))));
+            assert!(form.partial && form.notes.is_empty());
+            assert_eq!(form.field("parts.retry").is_some(), failed);
+        }
+        TEXTS.set(Status::Ready);
     }
 
     #[test]

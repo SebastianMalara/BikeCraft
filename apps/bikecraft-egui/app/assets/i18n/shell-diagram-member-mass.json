@@ -175,14 +175,6 @@
     "fr": "composite nominal, pas un drapage",
     "pt": "compósito nominal, não um laminado"
   },
-  "diagram.mass.label": {
-    "it": "Massa",
-    "en": "Mass",
-    "de": "Masse",
-    "es": "Masa",
-    "fr": "Masse",
-    "pt": "Massa"
-  },
   "diagram.mass.unavailable": {
     "it": "Non disponibile",
     "en": "Not available",

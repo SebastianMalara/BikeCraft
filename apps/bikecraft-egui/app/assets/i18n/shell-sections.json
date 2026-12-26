@@ -231,6 +231,14 @@
     "fr": "Certains assemblages ont un avertissement sur le matériau.",
     "pt": "Algumas juntas têm um aviso sobre o material."
   },
+  "diagram.mass.label": {
+    "it": "Massa",
+    "en": "Mass",
+    "de": "Masse",
+    "es": "Masa",
+    "fr": "Masse",
+    "pt": "Massa"
+  },
   "mass.loading": {
     "it": "Caricamento dei pesi dei tubi…",
     "en": "Loading tube weights…",

@@ -394,9 +394,20 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
             zip = button.clicked();
             if !member_mass_door::sizes_wait(&mut app.announcements, ui, lang, &button) {
                 if let Some((state, line)) = &held {
+                    // As `sizes_wait`, which takes over once the module is here.
+                    let id = egui::Id::unique("sizes-held");
+                    let failed = *state == Status::Failed;
+                    let changed = app.announcements.deferred(id, failed, line);
                     ui.label(line);
-                    if *state == Status::Failed && ui.button(lang.t("parts.retry")).clicked() {
-                        member_mass_door::retry();
+                    if failed {
+                        ui.data_mut(|d| d.insert_temp(id, true));
+                        let retry = bikecraft_ui_kit::widgets::button(ui, lang.t("parts.retry"), bikecraft_ui_kit::widgets::Kind::Quiet, true);
+                        if changed {
+                            retry.request_focus();
+                        }
+                        if retry.clicked() {
+                            member_mass_door::retry();
+                        }
                     }
                 }
             }

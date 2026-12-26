@@ -4,6 +4,7 @@
 use bikecraft_core::{joining::Cause, member_mass};
 use std::collections::BTreeMap;
 
+use bikecraft_ui_kit::widgets;
 use serde_json::Value;
 
 use crate::a11y::Announcements;
@@ -234,7 +235,7 @@ pub(super) fn sizes_wait(
     ui.label(line);
     if failed {
         ui.data_mut(|d| d.insert_temp(id, true));
-        let retry = ui.button(lang.t("parts.retry"));
+        let retry = widgets::button(ui, lang.t("parts.retry"), widgets::Kind::Quiet, true);
         if changed {
             retry.request_focus();
         }

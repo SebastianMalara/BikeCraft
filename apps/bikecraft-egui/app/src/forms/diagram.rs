@@ -314,6 +314,10 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
 pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
+    waiting_with(ui, lang, status, true)
+}
+
+fn waiting_with(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
     let t = theme::tokens(ui.ctx());
     let failed = status == Status::Failed;
     let mut retry = None;
@@ -333,7 +337,7 @@ pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::R
                     n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
                     n.set_live_atomic();
                 });
-                if failed {
+                if failed && offer {
                     let response = widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true);
                     if response.clicked() {
                         deferred::retry_module();
@@ -413,8 +417,14 @@ fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
     if status == Status::Ready {
         return None;
     }
-    waiting(ui, lang, status);
+    let part_retry = ui.data(|d| d.get_temp::<u64>(part_retry_id())).is_some_and(|at| at + 1 >= frame);
+    waiting_with(ui, lang, status, !part_retry);
     Some(status)
+}
+
+/// The frame a panel last offered Retry for a part of itself.
+pub(crate) fn part_retry_id() -> Id {
+    Id::NULL.with("part-retry")
 }
 
 pub(crate) fn colour_well_id(key: &str) -> Id {
