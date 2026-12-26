@@ -313,7 +313,7 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
 
 pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
     let lang = app.lang();
-    ui.collapsing(lang.t("run.files"), |ui| {
+    egui::CollapsingHeader::new(lang.t("run.files")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let mut file = None;
         if ui.button(lang.t("run.copy")).clicked() {
             let d = app.doc().history.document();

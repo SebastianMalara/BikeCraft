@@ -37,14 +37,14 @@ pub(in crate::forms) fn select_view(ui: &mut Ui, lang: Lang, opened: u64, fields
     let combo = ComboBox::from_id_salt(("accessory-view", opened))
         .selected_text(label(selected, view).as_ref())
         .width(ui.available_width() - 2.0)
-        .wrap()
-        .show_ui(ui, |ui| {
-            for (index, id) in groups {
-                let item = ui.selectable_value(&mut selected, index, label(index, id).as_ref());
-                crate::a11y::option(&item, selected == index);
-            }
-            bikecraft_ui_kit::widgets::reveal_focus(ui);
-        });
+        .wrap();
+    let mut groups = Some(groups);
+    let combo = bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
+        for (index, id) in groups.take().into_iter().flatten() {
+            let item = ui.selectable_value(&mut selected, index, label(index, id).as_ref());
+            crate::a11y::option(&item, selected == index);
+        }
+    });
     crate::a11y::choice(combo, caption);
     selected
 }

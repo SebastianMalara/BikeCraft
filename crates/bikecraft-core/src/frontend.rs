@@ -172,50 +172,80 @@ impl FrontEnd {
             suspension.validate()?;
         }
         let exclusive = [
-            (self.steerer_diameter_mm, 15., 60.),
-            (self.stem_steerer_clamp_diameter_mm, 15., 60.),
-            (self.stem_clamp_height_mm, 5., 100.),
-            (self.stem_length_mm, 10., 250.),
-            (self.stem_angle_deg, -60., 60.),
-            (self.stem_bar_clamp_diameter_mm, 15., 50.),
-            (self.handlebar_clamp_diameter_mm, 15., 50.),
-            (self.drop_width_mm, 200., 800.),
-            (self.drop_reach_mm, 10., 250.),
-            (self.drop_depth_mm, 20., 300.),
-            (self.drop_tail_mm, 10., 250.),
-            (self.handlebar_width_mm, 200., 1200.),
-            (self.fork_blade_diameter_mm, 5., 60.),
-            (self.fork_hub_old_mm, 50., 200.),
+            ("steerer_diameter_mm", self.steerer_diameter_mm, 15., 60.),
+            (
+                "stem_steerer_clamp_diameter_mm",
+                self.stem_steerer_clamp_diameter_mm,
+                15.,
+                60.,
+            ),
+            ("stem_clamp_height_mm", self.stem_clamp_height_mm, 5., 100.),
+            ("stem_length_mm", self.stem_length_mm, 10., 250.),
+            ("stem_angle_deg", self.stem_angle_deg, -60., 60.),
+            (
+                "stem_bar_clamp_diameter_mm",
+                self.stem_bar_clamp_diameter_mm,
+                15.,
+                50.,
+            ),
+            (
+                "handlebar_clamp_diameter_mm",
+                self.handlebar_clamp_diameter_mm,
+                15.,
+                50.,
+            ),
+            ("drop_width_mm", self.drop_width_mm, 200., 800.),
+            ("drop_reach_mm", self.drop_reach_mm, 10., 250.),
+            ("drop_depth_mm", self.drop_depth_mm, 20., 300.),
+            ("drop_tail_mm", self.drop_tail_mm, 10., 250.),
+            ("handlebar_width_mm", self.handlebar_width_mm, 200., 1200.),
+            (
+                "fork_blade_diameter_mm",
+                self.fork_blade_diameter_mm,
+                5.,
+                60.,
+            ),
+            ("fork_hub_old_mm", self.fork_hub_old_mm, 50., 200.),
         ];
         let nonnegative = [
-            (self.upper_headset_stack_mm, 80.),
-            (self.spacer_stack_mm, 150.),
-            (self.drop_flare_deg, 45.),
-            (self.handlebar_sweep_deg, 60.),
-            (self.handlebar_rise_mm, 150.),
+            ("upper_headset_stack_mm", self.upper_headset_stack_mm, 80.),
+            ("spacer_stack_mm", self.spacer_stack_mm, 150.),
+            ("drop_flare_deg", self.drop_flare_deg, 45.),
+            ("handlebar_sweep_deg", self.handlebar_sweep_deg, 60.),
+            ("handlebar_rise_mm", self.handlebar_rise_mm, 150.),
         ];
-        if exclusive
-            .iter()
-            .any(|&(value, min, max)| !(min < value && value < max))
-            || nonnegative
-                .iter()
-                .any(|&(value, max)| !(0. ..max).contains(&value))
-        {
-            return Err(CoreError::validation(
-                "Front-end dimensions are out of bounds",
-            ));
+        let out = || CoreError::validation("Front-end dimensions are out of bounds");
+        for (field, value, min, max) in exclusive {
+            if !(min < value && value < max) {
+                return Err(out().range(field, min, max, false));
+            }
         }
-        if [self.hand_offset_x_mm, self.hand_offset_z_mm]
-            .iter()
-            .any(|offset| !(-150. ..=150.).contains(offset))
-        {
-            return Err(CoreError::validation("Hand offsets are out of bounds"));
+        for (field, value, max) in nonnegative {
+            if !(0. ..max).contains(&value) {
+                return Err(out().range(field, 0., max, true));
+            }
+        }
+        for (field, offset) in [
+            ("hand_offset_x_mm", self.hand_offset_x_mm),
+            ("hand_offset_z_mm", self.hand_offset_z_mm),
+        ] {
+            if !(-150. ..=150.).contains(&offset) {
+                return Err(CoreError::validation("Hand offsets are out of bounds")
+                    .range(field, -150., 150., true));
+            }
         }
         if self
             .fork_axle_diameter_mm
             .is_some_and(|value| !(1. < value && value < 50.))
         {
-            return Err(CoreError::validation("Fork axle diameter is out of bounds"));
+            return Err(
+                CoreError::validation("Fork axle diameter is out of bounds").range(
+                    "fork_axle_diameter_mm",
+                    1.,
+                    50.,
+                    false,
+                ),
+            );
         }
         if !matching_dimensions(
             self.steerer_diameter_mm,
@@ -223,6 +253,12 @@ impl FrontEnd {
         ) {
             return Err(CoreError::validation(
                 "Stem steerer clamp diameter must match steerer diameter",
+            )
+            .mismatch(
+                "stem_steerer_clamp",
+                self.stem_steerer_clamp_diameter_mm,
+                "steerer",
+                self.steerer_diameter_mm,
             ));
         }
         if !matching_dimensions(
@@ -231,6 +267,12 @@ impl FrontEnd {
         ) {
             return Err(CoreError::validation(
                 "Stem bar clamp diameter must match handlebar clamp diameter",
+            )
+            .mismatch(
+                "stem_bar_clamp",
+                self.stem_bar_clamp_diameter_mm,
+                "handlebar_clamp",
+                self.handlebar_clamp_diameter_mm,
             ));
         }
         Ok(())

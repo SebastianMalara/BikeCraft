@@ -3697,5 +3697,7 @@
   "miter.pack.end.end": "Fim",
   "miter.pack.end.none": "—",
   "file.miterPackName": "moldes-entalhe-{project}-{paper}",
-  "headset.declareWithoutFork": "Podes definir a norma mesmo sem forqueta. Monta-a para verificar a espiga e ajustar B e C."
+  "headset.declareWithoutFork": "Podes definir a norma mesmo sem forqueta. Monta-a para verificar a espiga e ajustar B e C.",
+  "rider.pitchNeedsVaria": "Ativa « Variar a inclinação do pé » para editar estes ângulos.",
+  "refusal.decalText": "Um texto autocolante requer uma única linha com no máximo 40 caracteres."
 }

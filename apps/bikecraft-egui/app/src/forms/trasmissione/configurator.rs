@@ -7,7 +7,6 @@
 //! [`bikecraft_core::drive_config`]; this module holds the window's state, draws
 //! it and turns it into one document edit.
 
-use std::collections::BTreeMap;
 
 use bikecraft_core::drive_config::{self as dc, BeltFit, Finding, Front, Level, Line, Plan, Rear, Scale, Tensioner};
 use bikecraft_ui_kit::panels;
@@ -71,7 +70,6 @@ pub struct DriveConfig {
     cog_text: String,
     numbers: [Option<String>; 4],
     pending_text: bool,
-    filters: BTreeMap<&'static str, String>,
 }
 
 fn s(v: &Value) -> String {
@@ -244,7 +242,6 @@ impl DriveConfig {
             error: None,
             centre_mm,
             wheel_mm,
-            filters: BTreeMap::new(),
         };
         config.sync();
         // Opening normalises the saved choices; that alone is no edit.
@@ -779,8 +776,19 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
     let lang = app.lang();
     if let Some((key, text)) = config.rejected_input() {
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
-        let label = INPUT_LABELS[key];
-        return Err(lang.f("field_invalid", &[("field", lang.t(label)), ("text", text.trim())]));
+        let label = lang.t(INPUT_LABELS[key]);
+        let trimmed = text.trim();
+        if trimmed.is_empty() && input_range(key).is_some() {
+            return Err(lang.f("refusal.empty", &[("field", label)]));
+        }
+        // A number outside its range gets the range, not «not a number».
+        if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
+            let unit = if key == CADENCE { "rpm" } else { "mm" };
+            let fmt = |v: f64| format!("{} {unit}", lang.number(v, 0));
+            let (lo_str, hi_str) = (fmt(lo), fmt(hi));
+            return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
+        }
+        return Err(lang.f("field_invalid", &[("field", label), ("text", trimmed)]));
     }
     if let Some(block) = config.findings().into_iter().find(|f| f.level == Level::Block) {
         return Err(lang.f("driveConfig.applyBlocked", &[("reason", message(lang, &block).as_str())]));
@@ -1094,8 +1102,12 @@ const GAP: f32 = 16.0;
 
 /// The window's size and place on `screen`: the widest window the shared
 /// rules allow (two columns), at most 85% of the screen each way and centred,
-/// so it never opens cut off; the columns scroll inside it.
+/// so it never opens cut off; the columns scroll inside it. A phone on its side gives it the
+/// whole screen.
 pub fn window_rect(screen: Rect) -> Rect {
+    if screen.height() < panels::SHORT_WINDOW {
+        return Rect::from_center_size(screen.center(), (screen.size() - egui::Vec2::splat(16.0)).min(vec2(panels::WINDOW.max, 700.0)));
+    }
     let w = if screen.width() < 520.0 {
         (screen.width() - 24.0).clamp(240.0, panels::WINDOW.max).min(screen.width())
     } else {
@@ -1136,7 +1148,11 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         app.probe.window = Some(rect);
         widgets::paint_card(ui, rect, &t);
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
-        crate::workspace::panel_header(ui, &t, rect, icon, title);
+        let apply = lang.t("apply");
+        let clean = lang.t(if app.doc().document["drivetrain"].is_object() { "done" } else { "componenti.add" });
+        let label = if config.has_edits() { apply } else { clean };
+        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &[label, lang.t("cancel")]);
+        crate::form_ui::header_beside(ui, &t, rect, row, icon, title);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close_button = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
         if focus_close {
@@ -1145,18 +1161,19 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
-        let apply = lang.t("apply");
-        let clean = lang.t(if app.doc().document["drivetrain"].is_object() { "done" } else { "componenti.add" });
-        let label = if config.has_edits() { apply } else { clean };
-        let (foot, row, recovery) = crate::form_ui::footer_rows(app, ui, rect, (14., 14.), &[label, lang.t("cancel")]);
-        let body = Rect::from_min_max(
+        let mut body = Rect::from_min_max(
             pos2(rect.left() + 14.0, rect.top() + panels::HEADER_HEIGHT + 8.0),
             pos2(rect.right() - 14.0, foot.top() - 6.0),
         );
+        // The refusal has its own line, never over the buttons.
+        if let Some(error) = &config.error {
+            crate::form_ui::status_strip(ui, &t, &mut body, error, t.error);
+        }
         if body.width() < 640.0 {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(body.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-single").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-single").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 let col_w = (body.width() - 12.0).max(160.0);
                 ui.set_width(col_w);
                 ui.set_max_width(col_w);
@@ -1173,18 +1190,31 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             ui.painter().vline(left.right() + GAP / 2.0, body.y_range(), Stroke::new(1.0, t.border));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(left).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(left.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-left").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 ui.set_width(left.width() - 10.0);
                 choices(ui, &t, lang, &mut config);
             });
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::top_down(egui::Align::Min)));
             child.set_clip_rect(right.expand2(vec2(4.0, 0.0)));
-            egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]).show(&mut child, |ui| {
+            let scroll = egui::ScrollArea::vertical().id_salt("drive-config-right").auto_shrink([false, false]);
+            widgets::scroll_body(&mut child, scroll, &mut |ui| {
                 ui.set_width(right.width() - 10.0);
                 gears(ui, &t, lang, &mut config);
             });
         }
-        let mut footer = crate::form_ui::footer_row(ui, row, app.pending_repair);
+        // Mark the refused input, as the other panels do.
+        let rejected = config.error.as_ref().and(config.rejected_input());
+        if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
+            ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
+                field.rect.expand(3.0),
+                CornerRadius::same(size::RADIUS_SM),
+                Stroke::new(1.0, t.error),
+                egui::StrokeKind::Outside,
+            );
+            crate::form_ui::mark_refused(ui, field.id);
+        }
+        let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > panels::FOOTER_HEIGHT);
         config.pending_text = config.rejected_input().is_some();
         let edited = config.has_edits();
         let label = if edited { apply } else { clean };
@@ -1195,11 +1225,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
             outcome = Outcome::Cancel;
         }
         crate::form_ui::pending_stay(app, &mut footer, recovery);
-        if let Some(error) = &config.error {
-            footer.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.label(RichText::new(error).size(size::FONT_SMALL).color(t.error));
-            });
-        }
     });
     if let Some(p) = app.panel_mut().filter(|p| p.cmd == CMD && p.drive.is_none()) {
         p.drive = Some(config);
@@ -1284,7 +1309,6 @@ fn picker(
     ui: &mut Ui,
     lang: Lang,
     key: &'static str,
-    filters: &mut BTreeMap<&'static str, String>,
     items: &[(String, String, String)],
     current: &str,
     empty: Option<&str>,
@@ -1298,25 +1322,18 @@ fn picker(
     let mut picked = None;
     let width = ui.available_width() - 2.0;
     ui.vertical(|ui| {
-        let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).height(320.0).wrap();
-        let filter = filters.entry(key).or_default();
-        let focused = id.with("filter-focused");
-        let popup_min_w = width.max(300.0).min((ui.ctx().content_rect().width() - 32.0).max(180.0));
-        let open = combo.show_ui(ui, |ui| {
-            bikecraft_ui_kit::widgets::fit_list(ui, 820.0);
-            ui.set_min_width(popup_min_w);
-            if items.len() > 12 {
-                let edit = ui.add(egui::TextEdit::singleline(filter).hint_text(lang.t("driveConfig.filter")).desired_width(f32::INFINITY));
-                // Typing goes straight to the filter when the list opens.
-                if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
-                    edit.request_focus();
-                    ui.data_mut(|d| d.insert_temp(focused, true));
+        let combo = egui::ComboBox::from_id_salt(id).selected_text(shown).width(width).wrap();
+        let hint = (items.len() > 12).then(|| lang.t("driveConfig.filter"));
+        widgets::drop_down(ui, combo, hint, &mut |ui, filter| {
+            let mut row = |ui: &mut Ui, item: &str, label: &str| {
+                let option = ui.selectable_label(item == current, label);
+                widgets::list_row(&option, item == current);
+                if option.clicked() {
+                    picked = Some(item.to_owned());
                 }
-            }
+            };
             if let Some(empty) = empty {
-                if ui.selectable_label(current.is_empty(), empty).clicked() {
-                    picked = Some(String::new());
-                }
+                row(ui, "", empty);
             }
             let mut count = 0;
             for (item, name, data) in items {
@@ -1324,19 +1341,12 @@ fn picker(
                     continue;
                 }
                 count += 1;
-                let label = if data.is_empty() { name.clone() } else { format!("{name}  ·  {data}") };
-                if ui.selectable_label(item == current, label).clicked() {
-                    picked = Some(item.clone());
-                }
+                row(ui, item, &if data.is_empty() { name.clone() } else { format!("{name}  ·  {data}") });
             }
             if count == 0 {
                 ui.label(RichText::new(lang.t("driveConfig.noMatch")).color(t.text_dim));
             }
-            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
-        if open.inner.is_none() {
-            ui.data_mut(|d| d.remove::<bool>(focused));
-        }
         if let Some((_, _, data)) = items.iter().find(|(i, _, _)| i == current).filter(|(_, _, d)| !d.is_empty()) {
             note(ui, data, t.text_dim);
         } else if items.is_empty() {
@@ -1371,11 +1381,27 @@ const INPUT_LABELS: [&str; 6] = [
     "driveConfig.cogTeeth",
 ];
 
+/// The accepted range of each numeric input, as passed to `number_field`.
+fn input_range(key: usize) -> Option<(f64, f64)> {
+    match key {
+        CRANK => Some((100.0, 220.0)),
+        SHORTER | LONGER => Some((0.0, 200.0)),
+        CADENCE => Some((20.0, 200.0)),
+        _ => None,
+    }
+}
+
+/// The words beside a box are also its name for a screen reader.
+fn name_box(ui: &Ui, response: &egui::Response, name: &str) {
+    ui.ctx().accesskit_node_builder(response.id, |node| node.set_label(name));
+}
+
 /// Teeth typed by hand: the draft lives in the configurator; it applies when the
 /// field loses focus (Enter or Tab).
-fn teeth_field(ui: &mut Ui, id: usize, text: &mut String, enabled: bool) -> Option<String> {
+fn teeth_field(ui: &mut Ui, name: &str, id: usize, text: &mut String, enabled: bool) -> Option<String> {
     let id = Id::NULL.with(id);
     let resp = ui.add_enabled(enabled, egui::TextEdit::singleline(text).id(id).desired_width(ui.available_width() - 2.0));
+    name_box(ui, &resp, name);
     reveal_rejected(ui, &resp);
     resp.lost_focus().then(|| text.clone())
 }
@@ -1396,6 +1422,7 @@ fn number_field(
     let id = Id::NULL.with(key);
     let mut text = draft.take().unwrap_or_else(|| shown.clone());
     let resp = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(width));
+    name_box(ui, &resp, lang.t(INPUT_LABELS[key]));
     reveal_rejected(ui, &resp);
     let parse = |text: &str| text.trim().replace(',', ".").parse::<f64>().ok();
     let typed = parse(&text);
@@ -1475,7 +1502,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let items = record_items(lang, &c.products(true));
             let current = c.state.front_product.clone();
             row(ui, &tr(label), |ui| {
-                if let Some(id) = picker(ui, lang, "front_product", &mut c.filters, &items, &current, None) {
+                if let Some(id) = picker(ui, lang, "front_product", &items, &current, None) {
                     c.pick("front_product", &id);
                 }
             });
@@ -1488,7 +1515,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let current = c.state.crankset.clone();
             let manual = tr("driveConfig.manual");
             row(ui, &tr("driveConfig.crankset"), |ui| {
-                if let Some(id) = picker(ui, lang, "crankset", &mut c.filters, &items, &current, Some(&manual)) {
+                if let Some(id) = picker(ui, lang, "crankset", &items, &current, Some(&manual)) {
                     c.pick("crankset", &id);
                 }
             });
@@ -1498,7 +1525,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             || plan.front == Front::TwoSpeed && record(&c.state.front_product)["drivetrain"]["fit"]["chainring_teeth"].is_number();
         let mut text = c.ring_text.clone();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, RINGS_INPUT, &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, &tr(label), RINGS_INPUT, &mut text, !fixed));
         c.ring_text = text;
         if let Some(v) = typed {
             c.set_teeth(true, &v);
@@ -1515,7 +1542,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.rear_product.clone();
         let label = if plan.rear == Rear::Hub { "driveConfig.hub" } else { "driveConfig.twoSpeedHub" };
         row(ui, &tr(label), |ui| {
-            if let Some(id) = picker(ui, lang, "rear_product", &mut c.filters, &items, &current, None) {
+            if let Some(id) = picker(ui, lang, "rear_product", &items, &current, None) {
                 c.pick("rear_product", &id);
             }
         });
@@ -1536,7 +1563,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             let current = c.state.freehub.clone();
             let any = tr("driveConfig.anyBody");
             row(ui, &tr("driveConfig.freehub"), |ui| {
-                if let Some(id) = picker(ui, lang, "freehub", &mut c.filters, &items, &current, Some(&any)) {
+                if let Some(id) = picker(ui, lang, "freehub", &items, &current, Some(&any)) {
                     c.pick("freehub", &id);
                 }
             });
@@ -1545,7 +1572,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.cassette.clone();
         let manual = tr("driveConfig.manual");
         row(ui, &tr("driveConfig.cassette"), |ui| {
-            if let Some(id) = picker(ui, lang, "cassette", &mut c.filters, &items, &current, Some(&manual)) {
+            if let Some(id) = picker(ui, lang, "cassette", &items, &current, Some(&manual)) {
                 c.pick("cassette", &id);
             }
         });
@@ -1555,7 +1582,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let mut text = c.cog_text.clone();
         let fixed = !c.state.cassette.is_empty();
         let mut typed = None;
-        row(ui, &tr(label), |ui| typed = teeth_field(ui, COGS_INPUT, &mut text, !fixed));
+        row(ui, &tr(label), |ui| typed = teeth_field(ui, &tr(label), COGS_INPUT, &mut text, !fixed));
         c.cog_text = text;
         if let Some(v) = typed {
             c.set_teeth(false, &v);
@@ -1566,7 +1593,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.rear_derailleur.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.rearDerailleur"), |ui| {
-            if let Some(id) = picker(ui, lang, "rear_derailleur", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "rear_derailleur", &items, &current, Some(&none)) {
                 c.pick("rear_derailleur", &id);
             }
         });
@@ -1576,7 +1603,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.front_derailleur.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.frontDerailleur"), |ui| {
-            if let Some(id) = picker(ui, lang, "front_derailleur", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "front_derailleur", &items, &current, Some(&none)) {
                 c.pick("front_derailleur", &id);
             }
         });
@@ -1586,7 +1613,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         let current = c.state.chain.clone();
         let none = tr("driveConfig.notChosen");
         row(ui, &tr("driveConfig.chain"), |ui| {
-            if let Some(id) = picker(ui, lang, "chain", &mut c.filters, &items, &current, Some(&none)) {
+            if let Some(id) = picker(ui, lang, "chain", &items, &current, Some(&none)) {
                 c.pick("chain", &id);
             }
         });
@@ -1666,7 +1693,7 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             .collect();
         let current = if key == "belt_front" { c.state.belt_front.clone() } else { c.state.belt_rear.clone() };
         row(ui, &tr(label), |ui| {
-            if let Some(id) = picker(ui, lang, key, &mut c.filters, &items, &current, None) {
+            if let Some(id) = picker(ui, lang, key, &items, &current, None) {
                 c.pick(key, &id);
             }
         });
@@ -1674,11 +1701,12 @@ fn belt_section(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     let mut tension = c.state.tensioner;
     row(ui, &tr("driveConfig.tension"), |ui| {
         let current = tr(&format!("driveConfig.tension.{}", tensioner_key(tension)));
-        egui::ComboBox::from_id_salt("drive-tension").selected_text(current).width(ui.available_width() - 2.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt("drive-tension").selected_text(current).width(ui.available_width() - 2.0);
+        widgets::drop_down(ui, combo, None, &mut |ui, _| {
             for option in Tensioner::ALL {
-                ui.selectable_value(&mut tension, option, tr(&format!("driveConfig.tension.{}", tensioner_key(option))));
+                let row = ui.selectable_value(&mut tension, option, tr(&format!("driveConfig.tension.{}", tensioner_key(option))));
+                widgets::list_row(&row, tension == option);
             }
-            bikecraft_ui_kit::widgets::reveal_focus(ui);
         });
     });
     if tension != c.state.tensioner {

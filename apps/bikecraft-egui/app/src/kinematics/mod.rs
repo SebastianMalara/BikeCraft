@@ -135,21 +135,22 @@ impl StudyWindow {
         ui.horizontal_wrapped(|ui| {
             let label = ui.label(tr("kinematics.preset"));
             let selected = self.preset;
-            egui::ComboBox::from_id_salt("study-preset")
-                .selected_text(tr(selected.map_or("kinematics.custom", Preset::label)))
-                .show_ui(ui, |ui| {
-                    for preset in Preset::ALL {
-                        if ui.selectable_label(Some(preset) == selected, tr(preset.label())).clicked() && Some(preset) != selected {
-                            self.draft = preset.study();
-                            self.preset = Some(preset);
-                            self.index = 0;
-                            self.resolve();
-                        }
+            let combo =
+                egui::ComboBox::from_id_salt("study-preset").selected_text(tr(selected.map_or("kinematics.custom", Preset::label))).wrap();
+            widgets::drop_down(ui, combo, None, &mut |ui, _| {
+                for preset in Preset::ALL {
+                    let row = ui.selectable_label(Some(preset) == selected, tr(preset.label()));
+                    widgets::list_row(&row, Some(preset) == selected);
+                    if row.clicked() && Some(preset) != selected {
+                        self.draft = preset.study();
+                        self.preset = Some(preset);
+                        self.index = 0;
+                        self.resolve();
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
-                })
-                .response
-                .labelled_by(label.id);
+                }
+            })
+            .response
+            .labelled_by(label.id);
         });
         ui.small(tr("kinematics.preset_note"));
         if let Some(error) = &self.apply_error {
@@ -168,6 +169,7 @@ impl StudyWindow {
         ui.add_space(6.0);
 
         let mut drawing_rect = None;
+        let column = widgets::drawing_column(ui);
         let mut changed = false;
         if wide {
             ui.horizontal_top(|ui| {
@@ -175,7 +177,7 @@ impl StudyWindow {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 ui.allocate_ui_with_layout(egui::vec2(left, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(left);
-                    drawing_rect = self.drawing_space(ui, tr, 286.0);
+                    drawing_rect = self.drawing_space(ui, lang, tr, 286.0);
                 });
                 ui.allocate_ui_with_layout(egui::vec2(280.0, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(280.0);
@@ -183,7 +185,8 @@ impl StudyWindow {
                 });
             });
         } else {
-            drawing_rect = self.drawing_space(ui, tr, 230.0);
+            let height = column.map_or(230.0, |c| (c.height() - 30.0).clamp(150.0, 230.0));
+            widgets::beside_fields(ui, &mut |ui| drawing_rect = self.drawing_space(ui, lang, tr, height));
         }
 
         // Resolve editor changes before painting, so selection, data and cursors
@@ -202,7 +205,9 @@ impl StudyWindow {
                 }
             }
             let pose = &sweep.poses[self.index];
-            drawing::paint(ui, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
+            let mut canvas = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            canvas.set_clip_rect(column.unwrap_or(ui.clip_rect()));
+            drawing::paint(&canvas, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
             for panel in &panels {
                 panel.paint(ui, sweep, self.index, lang, tr);
             }
@@ -219,10 +224,20 @@ impl StudyWindow {
     /// validated request: use `pending_study` to build the operation payload.
     /// Detach, offered while the project carries a study, asks the shell to
     /// remove it (`project.kinematics.apply` with `null`).
+    /// Why Apply has nothing to commit: no edit, and no study still to attach.
+    pub fn idle_reason(&self) -> Option<&'static str> {
+        // A study with no solution says why in the window's own body.
+        let idle = !self.has_edits() && self.pending_study().is_none();
+        (idle && self.attached()).then_some("kinematics.already_attached")
+    }
+
     pub fn footer(&self, ui: &mut Ui, tr: &Text, has_project: bool) -> Footer {
-        let edited = self.has_edits();
-        let enabled = has_project && (edited || self.pending_study().is_some());
+        let idle = self.idle_reason();
+        let enabled = has_project && (self.has_edits() || self.pending_study().is_some());
         let button = widgets::button(ui, tr(self.apply_label()), widgets::Kind::Primary, enabled);
+        if let Some(reason) = idle {
+            ui.ctx().accesskit_node_builder(button.id, |node| node.set_description(tr(reason)));
+        }
         if !has_project {
             button.on_disabled_hover_text(tr("kinematics.needs_project"));
             return Footer::None;
@@ -245,13 +260,15 @@ impl StudyWindow {
         self.apply_error = None;
     }
 
-    fn drawing_space(&self, ui: &mut Ui, tr: &Text, height: f32) -> Option<egui::Rect> {
+    fn drawing_space(&self, ui: &mut Ui, lang: Lang, tr: &Text, height: f32) -> Option<egui::Rect> {
         ui.strong(tr("kinematics.schematic"));
         match &self.solution {
             Ok(_) => Some(ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover()).0),
             Err(error) => {
-                ui.colored_label(theme::tokens(ui.ctx()).error, tr("kinematics.invalid")).on_hover_text(error);
-                ui.label(error);
+                ui.colored_label(theme::tokens(ui.ctx()).error, tr("kinematics.invalid"));
+                if let Some(why) = why(&self.draft, error, lang) {
+                    ui.label(why);
+                }
                 None
             }
         }
@@ -313,6 +330,39 @@ fn slider_index(ui: &Ui, slider: &Response, sweep: &Sweep, index: usize, positio
     }
 }
 
+/// What the window says under «the draft could not be solved»: the field and its
+/// limits where one of the core's number checks refused it, the core's own
+/// sentence in English, nothing more elsewhere. The boxes take any number.
+fn why(study: &Study, error: &str, lang: Lang) -> Option<String> {
+    let said =
+        |field: &str, min: String, max: String| Some(lang.f("geometry.range.closed", &[("field", field), ("min", &min), ("max", &max)]));
+    let angle = study.end_angle_deg;
+    if !(1e-6..=360.0).contains(&angle.abs()) {
+        let (small, large) = (lang.number(0.000001, 6), "360°".to_owned());
+        let (min, max) = if angle < 0.0 { (format!("-{large}"), format!("-{small}°")) } else { (format!("{small}°"), large) };
+        return said(lang.t("kinematics.end_angle"), min, max);
+    }
+    let millimetres = |v: f64, decimals| format!("{} mm", lang.number(v, decimals));
+    if study.stroke_limit_mm.is_some_and(|stroke| !(1e-6..=1e6).contains(&stroke)) {
+        return said(lang.t("kinematics.stroke"), millimetres(0.000001, 6), millimetres(1e6, 0));
+    }
+    if beyond(&as_value(study)) {
+        return said("X / Z", millimetres(-1e6, 0), millimetres(1e6, 0));
+    }
+    (lang == Lang::En).then(|| error.to_owned())
+}
+
+/// Whether a point of the study lies outside what the core accepts.
+fn beyond(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.iter().any(|(key, v)| matches!(key.as_str(), "x" | "z") && v.as_f64().is_some_and(|v| v.abs() > 1e6) || beyond(v))
+        }
+        Value::Array(rows) => rows.iter().any(beyond),
+        _ => false,
+    }
+}
+
 fn solve(study: &Study) -> Result<Sweep, String> {
     study.solve(SAMPLES).map_err(|error| error.message)
 }
@@ -335,8 +385,8 @@ fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, lang: Lang
         };
         let width = galley(ui, &label).max(galley(ui, &value)).min(ui.max_rect().width());
         ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.add(egui::Label::new(label).extend());
-            ui.add(egui::Label::new(value).extend());
+            ui.add(egui::Label::new(label).wrap());
+            ui.add(egui::Label::new(value).wrap());
         });
     };
     ui.horizontal_wrapped(|ui| {
@@ -377,5 +427,33 @@ fn diagnostic_key(diagnostic: Diagnostic) -> &'static str {
         Diagnostic::ObstructedDriveSpan => "kinematics.diagnostic.obstruction",
         Diagnostic::UnsupportedIdlerWrap => "kinematics.diagnostic.wrap",
         Diagnostic::MissingDriveReference => "kinematics.diagnostic.drive_reference",
+    }
+}
+
+#[cfg(test)]
+mod why_tests {
+    use super::*;
+
+    /// A refused number names its field and limits; no other language reads the core's English.
+    #[test]
+    fn a_study_that_cannot_be_solved_is_said_in_the_reader_s_language() {
+        for lang in Lang::ALL {
+            let said = |change: fn(&mut Study)| {
+                let mut study = Preset::ALL[0].study();
+                change(&mut study);
+                let error = solve(&study).expect_err("refused");
+                (why(&study, &error, lang), error)
+            };
+            for (change, field, limit) in [
+                ((|s| s.end_angle_deg = 9999999.0) as fn(&mut Study), "kinematics.end_angle", "360°"),
+                (|s| s.stroke_limit_mm = Some(-1.0), "kinematics.stroke", " mm"),
+            ] {
+                let (why, error) = said(change);
+                let why = why.unwrap_or_default();
+                assert!(why.starts_with(lang.t(field)) && why.contains(limit) && why != error, "{lang:?}: {why:?}");
+            }
+            let (why, error) = said(|s| s.axle.body = bikecraft_core::kinematics::Body::Frame);
+            assert_eq!(why, (lang == Lang::En).then_some(error), "{lang:?}");
+        }
     }
 }

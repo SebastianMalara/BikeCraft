@@ -52,21 +52,24 @@ impl FramePump {
     pub(crate) fn validate(&self) -> CoreResult<()> {
         if !matches!(self.tube.as_str(), "top_tube" | "down_tube" | "seat_tube")
             || !matches!(self.reference.as_str(), "start" | "end")
-            || [
-                (self.distance_mm, 0., 1000.),
-                (self.clock_deg, -180., 180.),
-                (self.offset_mm, -20., 80.),
-                (self.tilt_deg, -30., 30.),
-                (self.head_roll_deg, -180., 180.),
-                (self.extended_length_mm, 100., 650.),
-                (self.travel_mm, 0., 80.),
-                (self.compression_mm, 0., 80.),
-                (self.barrel_diameter_mm, 16., 48.),
-            ]
-            .into_iter()
-            .any(|(n, min, max)| !(min..=max).contains(&n))
         {
             return Err(CoreError::validation("Invalid frame pump parameters"));
+        }
+        for (field, value, min, max) in [
+            ("distance_mm", self.distance_mm, 0., 1000.),
+            ("clock_deg", self.clock_deg, -180., 180.),
+            ("offset_mm", self.offset_mm, -20., 80.),
+            ("tilt_deg", self.tilt_deg, -30., 30.),
+            ("head_roll_deg", self.head_roll_deg, -180., 180.),
+            ("extended_length_mm", self.extended_length_mm, 100., 650.),
+            ("travel_mm", self.travel_mm, 0., 80.),
+            ("compression_mm", self.compression_mm, 0., 80.),
+            ("barrel_diameter_mm", self.barrel_diameter_mm, 16., 48.),
+        ] {
+            if !(min..=max).contains(&value) {
+                return Err(CoreError::validation("Invalid frame pump parameters")
+                    .range(field, min, max, true));
+            }
         }
         if self.compression_mm > self.travel_mm || self.extended_length_mm - self.travel_mm < 80. {
             return Err(CoreError::validation(

@@ -48,9 +48,11 @@ pub(crate) mod compare_door;
 pub mod esporta;
 pub mod genera;
 mod lazy_member_mass;
+pub mod lazy_officina;
 pub(crate) mod member_mass_door;
 pub mod modello;
 pub mod officina;
+pub(crate) mod officina_door;
 pub mod quote;
 pub mod tavola;
 
@@ -301,6 +303,12 @@ pub fn unit_text(units: Units, unit: Unit) -> &'static str {
     }
 }
 
+/// A limit as a refusal writes it: a space before mm or in, none before ° or %.
+pub(crate) fn with_unit(units: Units, unit: Unit, number: String) -> String {
+    let space = if unit == Unit::Mm { " " } else { "" };
+    format!("{number}{space}{}", unit_text(units, unit))
+}
+
 /// Parse typed text back to model units; `None` when it is not a number.
 #[cfg_attr(target_family = "wasm", inline(never))]
 pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
@@ -391,6 +399,9 @@ pub fn limits(key: &str) -> (Option<f64>, Option<f64>) {
         "seat_od" => (20.0, 50.0),
         "seat_wall" => (0.0, 5.0),
         "seat_bend_height" => (20.0, 300.0),
+        "belt_pitch_mm" => bikecraft_core::BELT_PITCH_MM,
+        "extra_pairs" => (bikecraft_core::EXTRA_PAIRS.0.into(), bikecraft_core::EXTRA_PAIRS.1.into()),
+        "chain_pitch_mm" => bikecraft_core::CHAIN_PITCH_MM,
         _ => return (None, None),
     };
     (Some(r.0), Some(r.1))
@@ -431,10 +442,34 @@ pub fn confirmation(cmd: &str) -> Option<Confirmation> {
     })
 }
 
+/// The tools ([`Confirmation::Tool`]) with something to type or choose, which is not a change to
+/// apply. The others have no such field.
+fn tool_with_inputs(cmd: &str) -> bool {
+    cmd.starts_with("export_")
+        || matches!(
+            cmd,
+            "references"
+                | "standard_dims"
+                | "visible_parts"
+                | "drawing_settings"
+                | "steering"
+                | "lean"
+                | "fork_travel"
+                | "uci"
+                | "orbit"
+                | "generate_step"
+                | "vs_photo"
+                | "vs_revision"
+                | "miters"
+                | "miter_templates"
+        )
+}
+
 #[test]
 fn registered_panels_declare_confirmation() {
     for cmd in commands().into_iter().chain(["primary", "dimension", "size_run", "kinematics"]) {
         assert!(confirmation(cmd).is_some(), "{cmd}");
+        assert!(!tool_with_inputs(cmd) || confirmation(cmd) == Some(Confirmation::Tool), "{cmd}");
     }
 }
 
@@ -475,7 +510,7 @@ pub const REGISTRY: &[&[Panel]] = &[
 /// The Disegno and 3D panels (U4), one table per package. A panel's command may
 /// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
 pub const OUTPUT: &[&[Panel]] =
-    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
+    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina_door::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
 
 fn all_panels() -> impl Iterator<Item = &'static Panel> {
     REGISTRY.iter().chain(OUTPUT.iter()).flat_map(|t| t.iter())
@@ -548,10 +583,12 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
     let Some(p) = panel(cmd) else { return Form::default() };
     let mut form = (p.build)(&c);
-    if form.window
-        && !form.read_only
-        && !window_has_apply_target(&form)
-        && !(cmd == "vents" && form.fields.iter().any(|f| f.key.starts_with("seal:")))
+    // A tool works through its own buttons, and an editor may have nothing to edit yet: neither
+    // has anything to apply.
+    if tool_with_inputs(cmd)
+        || !has_apply_target(&form)
+            && (form.window || !app.staged_panel())
+            && !(cmd == "vents" && form.fields.iter().any(|f| f.key.starts_with("seal:")))
     {
         form.read_only = true;
     }
@@ -599,14 +636,15 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     form
 }
 
-/// True when a floating window (`form.window`) has an explicit Apply action or at least one
-/// editable draft input; windows without either act through their own buttons or are read-only
-/// reports and show a single Close button instead of Cancel + permanently disabled Apply.
-fn window_has_apply_target(form: &Form) -> bool {
+/// True when a panel has an explicit Apply action or something to edit: a draft input or, outside
+/// a floating window, one that takes effect at once. Without either it shows a single Close button
+/// instead of Cancel + permanently disabled Apply.
+#[inline(never)]
+fn has_apply_target(form: &Form) -> bool {
     form.fields.iter().any(|f| {
         f.key == crate::form_ui::WINDOW_APPLY
-            || (f.behaviour == Behaviour::Draft
-                && matches!(f.kind, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text))
+            || (f.behaviour == Behaviour::Draft || !form.window && f.behaviour != Behaviour::Selector)
+                && matches!(f.kind, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text)
     })
 }
 
@@ -651,18 +689,18 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                     let v = parse(units, *unit, text)
                         .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
-                            let u = unit_text(units, *unit);
                             let read = |v| {
-                                if f.key == "slider_position_mm" {
+                                let n = if f.key == "slider_position_mm" {
                                     lang.number(units.show(v), 6)
                                 } else {
                                     format(lang, units, *unit, v)
-                                }
+                                };
+                                with_unit(units, *unit, n)
                             };
-                            let (a, b) = (format!("{}{u}", read(*lo)), format!("{}{u}", read(*hi)));
+                            let (a, b) = (read(*lo), read(*hi));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
                             return Err((Some(i), lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)])));
                         }
@@ -828,12 +866,35 @@ pub(crate) fn apply_with_focus(
                     _ => None,
                 })
                 .or_else(|| d.first_edit());
-            (field, message)
+            // An emptied number the engine cannot read: name the field, not its parser.
+            let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
+            match emptied.filter(|_| app.engine.refusal(&message).is_some_and(|refusal| refusal.is_none())) {
+                Some((f, _)) => {
+                    let index = form.fields.iter().position(|other| other.key == f.key);
+                    (index, app.lang().f("refusal.empty", &[("field", &f.label)]))
+                }
+                None => (field, message),
+            }
         })?
         .map(|next| {
             let detail = if add_tube { diagram::tube_history(&d, &next) } else { describe(app, form, draft, &d.edits) };
             (next, detail)
         }))
+}
+
+/// An engine refusal in the panel's language, with the field its rule names.
+/// The wording and its texts load with the panel drawings (`panel_diagram/refusal.rs`).
+pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<String>, String) {
+    let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
+    let lang = app.lang();
+    // A rule that gives no detail: English keeps the core's own sentence, the
+    // other languages never show it.
+    let worded = match refusal {
+        Some(refusal) => diagram::refusal(app, &refusal),
+        None if lang == crate::i18n::Lang::En => return (None, message),
+        None => None,
+    };
+    worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))
 }
 
 /// An instant field changed to `value`: the new document (and the history

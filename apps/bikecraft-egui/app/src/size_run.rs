@@ -469,7 +469,8 @@ impl Editor {
             if inspect {
                 ui.scroll_to_cursor(Some(egui::Align::Min));
             }
-            egui::CollapsingHeader::new(l.t("run.details")).open(inspect.then_some(true)).show(ui, |ui| {
+            let details = egui::CollapsingHeader::new(l.t("run.details")).wrap_mode(egui::TextWrapMode::Wrap);
+            details.open(inspect.then_some(true)).show(ui, |ui| {
                 let half_step = self.rules["height_step"].as_f64().unwrap_or(50.) / 2.;
                 let cell = &mut self.rules["rows"][self.inspect.to_string()];
                 if cell.is_null() {

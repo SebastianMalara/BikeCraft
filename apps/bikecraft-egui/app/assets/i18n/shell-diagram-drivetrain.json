@@ -536,5 +536,51 @@
   },
   "diagram.derailleur_rear.marks": {
     "*": "pitch_gap_mm 0.24444 0.36000;cage_length_mm 0.87500 0.48000;cage_angle_deg 0.48333 0.88889;guide_angle_deg 0.61111 0.51111;guide_teeth 0.21111 0.64000;tension_teeth 0.82222 0.86222"
+  },
+  "diagram.guide_gears.svg": {
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"132\" viewBox=\"0 0 240 132\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linejoin=\"round\"><circle cx=\"42\" cy=\"58\" r=\"34\" fill=\"white\" stroke=\"black\"/><circle cx=\"202\" cy=\"58\" r=\"34\" stroke-dasharray=\"4 3\"/><path d=\"M4 92H236\"/><circle cx=\"42\" cy=\"58\" r=\"9\" fill=\"white\" stroke=\"black\"/><circle cx=\"122\" cy=\"58\" r=\"19\" fill=\"white\" stroke=\"black\"/><path d=\"M122 58L136 82M130 82H142\" stroke=\"black\" stroke-width=\"3\"/><path data-d=\"cadence_rpm\" d=\"M97 42A30 30 0 0 1 148 43l-1 -8m1 8 -8 -2\"/><path data-d=\"ratio\" d=\"M41 49L120 39M41 67L120 77M42 49a9 9 0 0 0 0 18M122 39a19 19 0 0 1 0 38\"/><path data-d=\"rollout\" d=\"M42 92V114M202 92V114M42 108H202M48 104l-6 4 6 4M196 104l6 4 -6 4\"/><path data-d=\"speed\" d=\"M202 58H234l-6 -4m6 4 -6 4\"/></svg>"
+  },
+  "diagram.guide_gears.marks": {
+    "*": "cadence_rpm 0.5333 0.1061;ratio 0.3417 0.2121;rollout 0.5083 0.8182;speed 0.8750 0.2727"
+  },
+  "diagram.guide_gears.legend": {
+    "en": "A to D describe the gear in use, marked ● in the table.",
+    "it": "A–D descrivono il rapporto in uso, segnato ● in tabella.",
+    "de": "A bis D zeigen den aktiven Gang, in der Tabelle mit ● markiert.",
+    "es": "A–D describen la marcha en uso, marcada con ● en la tabla.",
+    "fr": "A à D décrivent le rapport utilisé, marqué ● dans le tableau.",
+    "pt": "A–D descrevem a mudança em uso, marcada com ● na tabela."
+  },
+  "diagram.guide_gears.cadence_rpm": {
+    "en": "Full crank turns per minute, for this table only. The project keeps its own.",
+    "it": "Giri completi delle pedivelle al minuto, solo per questa tabella. Il progetto mantiene la sua.",
+    "de": "Volle Kurbelumdrehungen pro Minute, nur für diese Tabelle. Das Projekt behält seinen Wert.",
+    "es": "Vueltas completas de biela por minuto, solo para esta tabla. El proyecto conserva la suya.",
+    "fr": "Tours complets du pédalier par minute, pour ce tableau seulement. Le projet garde la sienne.",
+    "pt": "Voltas completas do pedaleiro por minuto, só para esta tabela. O projeto mantém a sua."
+  },
+  "diagram.guide_gears.ratio": {
+    "en": "Rear wheel turns for each crank turn, internal gear included.",
+    "it": "Giri della ruota posteriore per ogni giro di pedivella, rapporto interno compreso.",
+    "de": "Hinterradumdrehungen pro Kurbelumdrehung, interner Gang eingeschlossen.",
+    "es": "Vueltas de la rueda trasera por cada vuelta de biela, marcha interna incluida.",
+    "fr": "Tours de la roue arrière par tour de manivelle, rapport interne compris.",
+    "pt": "Voltas da roda traseira por cada volta do pedaleiro, mudança interna incluída."
+  },
+  "diagram.guide_gears.rollout": {
+    "en": "Distance the bike covers in one full crank turn.",
+    "it": "Strada percorsa in un giro completo di pedivella.",
+    "de": "Strecke bei einer vollen Kurbelumdrehung.",
+    "es": "Distancia recorrida en una vuelta completa de biela.",
+    "fr": "Distance parcourue en un tour complet de manivelle.",
+    "pt": "Distância percorrida numa volta completa do pedaleiro."
+  },
+  "diagram.guide_gears.speed": {
+    "en": "Distance per turn × cadence, over one hour.",
+    "it": "Sviluppo per giro × cadenza, in un’ora.",
+    "de": "Entfaltung × Trittfrequenz, auf eine Stunde.",
+    "es": "Desarrollo por vuelta × cadencia, en una hora.",
+    "fr": "Développement par tour × cadence, sur une heure.",
+    "pt": "Desenvolvimento por volta × cadência, numa hora."
   }
 }

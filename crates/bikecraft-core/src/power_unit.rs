@@ -136,7 +136,8 @@ impl Configuration {
                     "validation_error",
                     format!("/payload/configuration/{key}"),
                     format!("{key} must be between {lo} and {hi}"),
-                ));
+                )
+                .range(key, lo, hi, true));
             }
         }
         if self.source.chars().count() > 300 {

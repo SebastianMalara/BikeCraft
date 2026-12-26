@@ -103,6 +103,7 @@ mod tests {
             ("guide_fixture", "", "tilt lower upper"),
             ("guide_fixture", "rear", "tilt lower upper"),
             ("guide_cut", "", "head_top head_bottom bb_left bb_drive"),
+            ("guide_gears", "", "cadence_rpm ratio rollout speed"),
             ("guide_photo", "46 76 194 76", "ax bx"),
             ("guide_photo", "104 86 104 86", "ax bx"),
         ] {

@@ -2871,6 +2871,22 @@
     "fr": "Faites glisser la ligne de cote pour la déplacer",
     "pt": "Arraste a linha de cota para a mover"
   },
+  "node_click_hint": {
+    "it": "Fai clic per modificare la quota che lo guida",
+    "en": "Click to edit the dimension that drives it",
+    "de": "Anklicken, um das führende Maß zu bearbeiten",
+    "es": "Haz clic para editar la cota que lo guía",
+    "fr": "Cliquez pour modifier la cote qui le guide",
+    "pt": "Clique para editar a cota que o guia"
+  },
+  "node_tap_hint": {
+    "it": "Tocca per modificare la quota che lo guida",
+    "en": "Tap to edit the dimension that drives it",
+    "de": "Antippen, um das führende Maß zu bearbeiten",
+    "es": "Toca para editar la cota que lo guía",
+    "fr": "Touchez pour modifier la cote qui le guide",
+    "pt": "Toque para editar a cota que o guia"
+  },
   "tree_show": {
     "it": "Mostra",
     "en": "Show",
@@ -3110,5 +3126,45 @@
     "es": "Vista previa",
     "fr": "Aperçu",
     "pt": "Pré-visual."
+  },
+  "refusal.fallback": {
+    "it": "Le modifiche sono ancora nel pannello. Controlla i valori inseriti e riprova.",
+    "en": "Your edits are still in the panel. Check the values and try again.",
+    "de": "Deine Änderungen sind noch im Panel. Prüfe die Werte und versuche es erneut.",
+    "es": "Las modificaciones siguen en el panel. Revisa los valores e inténtalo de nuevo.",
+    "fr": "Vos modifications sont encore dans le panneau. Vérifiez les valeurs et réessayez.",
+    "pt": "As alterações ainda estão no painel. Verifique os valores e tente novamente."
+  },
+  "refusal.editToApply": {
+    "it": "Modifica un valore per applicare.",
+    "en": "Edit a value to apply.",
+    "de": "Ändere einen Wert, um anzuwenden.",
+    "es": "Modifica un valor para aplicar.",
+    "fr": "Modifiez une valeur pour appliquer.",
+    "pt": "Modifique um valor para aplicar."
+  },
+  "refusal.empty": {
+    "it": "{field}: inserisci un numero.",
+    "en": "{field}: enter a number.",
+    "de": "{field}: Gib eine Zahl ein.",
+    "es": "{field}: escribe un número.",
+    "fr": "{field} : saisissez un nombre.",
+    "pt": "{field}: introduza um número."
+  },
+  "geometry.range.closed": {
+    "it": "{field}: usa un valore tra {min} e {max}.",
+    "en": "{field}: use a value from {min} to {max}.",
+    "de": "{field}: Verwende einen Wert von {min} bis {max}.",
+    "es": "{field}: usa un valor entre {min} y {max}.",
+    "fr": "{field} : utilisez une valeur comprise entre {min} et {max}.",
+    "pt": "{field}: use um valor entre {min} e {max}."
+  },
+  "geometry.range.open": {
+    "it": "{field}: usa un valore maggiore di {min} e minore di {max}.",
+    "en": "{field}: use a value above {min} and below {max}.",
+    "de": "{field}: Verwende einen Wert über {min} und unter {max}.",
+    "es": "{field}: usa un valor mayor que {min} y menor que {max}.",
+    "fr": "{field} : utilisez une valeur supérieure à {min} et inférieure à {max}.",
+    "pt": "{field}: use um valor superior a {min} e inferior a {max}."
   }
 }

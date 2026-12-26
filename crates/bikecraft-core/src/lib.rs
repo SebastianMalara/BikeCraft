@@ -25,6 +25,7 @@ mod crank_sweep;
 pub mod documents;
 pub mod drive_config;
 mod drivetrain;
+pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, EXTRA_PAIRS};
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod fenders;
@@ -115,9 +116,100 @@ pub struct CoreError {
     pub code: String,
     pub path: String,
     pub message: String,
+    /// The refused rule and its values, for a UI that words it in its own
+    /// language. Never serialised: hosts keep `message`.
+    #[serde(skip)]
+    pub refusal: Option<Box<Refusal>>,
 }
 
+/// Kept this flat on purpose: every rule builds one, and the startup module pays
+/// for each line of it at every call.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Refusal {
+    pub rule: &'static str,
+    /// The refused field, or the two parts that disagree.
+    pub names: [&'static str; 2],
+    /// `min` and `max`, the limit, or the two parts' measures.
+    pub nums: [Option<f64>; 2],
+    /// What the two parts declare when it is a word, or the field when only the request names it.
+    pub words: Option<Box<[String; 2]>>,
+}
+
+impl Eq for Refusal {}
+
 impl CoreError {
+    #[cold]
+    #[inline(never)]
+    pub fn refused(
+        mut self,
+        rule: &'static str,
+        first: &'static str,
+        second: &'static str,
+        a: Option<f64>,
+        b: Option<f64>,
+    ) -> Self {
+        self.refusal = Some(Box::new(Refusal {
+            rule,
+            names: [first, second],
+            nums: [a, b],
+            words: None,
+        }));
+        self
+    }
+    /// A measure outside `min`..`max`; `closed` when the bounds are allowed.
+    pub fn range(self, field: &'static str, min: f64, max: f64, closed: bool) -> Self {
+        let rule = if closed { "closed" } else { "open" };
+        self.refused(rule, field, "", Some(min), Some(max))
+    }
+    /// [`range`](Self::range) with its bounds allowed, for a field only the request names.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn range_of(self, field: &str, min: f64, max: f64) -> Self {
+        let mut error = self.range("", min, max, true);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([field.into(), String::new()]));
+        }
+        error
+    }
+    /// A measure that has to stay below, or above, `limit`.
+    pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
+        self.refused(rule, field, "", Some(limit), None)
+    }
+    /// Ground dimensions that cannot be met: `field` is the first one asked for.
+    pub(crate) fn unreachable(self, field: Option<&String>) -> Self {
+        let mut error = self.refused("unreachable", "", "", None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = field.map(|field| Box::new([field.clone(), String::new()]));
+        }
+        error
+    }
+    /// Two measures that have to agree and do not.
+    pub fn mismatch(
+        self,
+        first: &'static str,
+        a: impl Into<Option<f64>>,
+        second: &'static str,
+        b: impl Into<Option<f64>>,
+    ) -> Self {
+        self.refused("mismatch", first, second, a.into(), b.into())
+    }
+    /// [`mismatch`](Self::mismatch) for parts that declare a word.
+    #[cold]
+    #[inline(never)]
+    pub fn mismatch_words(
+        self,
+        first: &'static str,
+        a: &str,
+        second: &'static str,
+        b: &str,
+    ) -> Self {
+        let mut error = self.refused("mismatch", first, second, None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([a.into(), b.into()]));
+        }
+        error
+    }
+
     pub fn new(
         code: impl Into<String>,
         path: impl Into<String>,
@@ -127,6 +219,7 @@ impl CoreError {
             code: code.into(),
             path: path.into(),
             message: message.into(),
+            refusal: None,
         }
     }
     pub fn validation(message: impl Into<String>) -> Self {
@@ -1364,13 +1457,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             "/payload/angle_deg",
                             "angle_deg must be between 0 and 80",
                         )
+                        .range("angle_deg", 0., lean::LIMIT_DEG, true)
                     })?,
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
             lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
         }
         "project.fork_steering_envelope" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1381,6 +1475,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     }),
             };
             let from = number("from_deg", -110., 110., -30.)?;
@@ -1390,7 +1485,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "validation_error",
                     "/payload",
                     "from_deg must be less than to_deg",
-                ));
+                )
+                .limit("below", "from_deg", to));
             }
             fork_travel::steering_domain(
                 &solve_steering_document(object_member(p, "document")?, resources)?,
@@ -1402,7 +1498,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )
         }
         "project.fork_travel" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1413,6 +1509,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     }),
             };
             let step = number("max_step_mm", 2.5, 25., 5.)?;
@@ -1476,7 +1573,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 }
             };
             let limit = if front { 110. } else { 70. };
-            let number = |key: &str, min: f64, max: f64| {
+            let number = |key: &'static str, min: f64, max: f64| {
                 p[key]
                     .as_f64()
                     .filter(|value| (min..=max).contains(value))
@@ -1486,6 +1583,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
                     })
             };
             let angle = if p.get("angle_deg").is_some() {
@@ -1868,13 +1966,19 @@ pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<
             "validation_error",
             "/payload/angle_deg",
             format!("angle_deg must be between -{limit} and {limit}"),
-        ));
+        )
+        .range("angle_deg", -limit, limit, true));
     }
     steering::analyze(solved, angle_deg, None, 1., front)
 }
 
+/// [`execute`] for a Rust caller: the result, or the error with its refusal data.
+pub fn execute_typed(request: &Value, resources: &Resources) -> CoreResult<Value> {
+    validate_request(request).and_then(|(op, p)| dispatch(op, p, resources))
+}
+
 pub fn execute(request: &Value, resources: &Resources) -> Value {
-    let outcome = validate_request(request).and_then(|(op, p)| dispatch(op, p, resources));
+    let outcome = execute_typed(request, resources);
     response(
         request
             .get("request_id")

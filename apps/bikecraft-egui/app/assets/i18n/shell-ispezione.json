@@ -151,6 +151,22 @@
     "fr": "Saisissez {field} sur une seule ligne de 120 caractères au maximum.",
     "pt": "Introduza {field} numa só linha com até 120 caracteres."
   },
+  "inspection.impossibleAngle": {
+    "it": "{field}: usa un valore maggiore di 0° e minore di 180°.",
+    "en": "{field}: use a value above 0° and below 180°.",
+    "de": "{field}: Verwende einen Wert über 0° und unter 180°.",
+    "es": "{field}: usa un valor mayor que 0° y menor que 180°.",
+    "fr": "{field} : utilisez une valeur supérieure à 0° et inférieure à 180°.",
+    "pt": "{field}: use um valor superior a 0° e inferior a 180°."
+  },
+  "inspection.impossibleLength": {
+    "it": "{field}: inserisci una lunghezza positiva.",
+    "en": "{field}: enter a positive length.",
+    "de": "{field}: Gib eine positive Länge ein.",
+    "es": "{field}: introduce una longitud positiva.",
+    "fr": "{field} : saisis une longueur positive.",
+    "pt": "{field}: insere um comprimento positivo."
+  },
   "inspection.reading.head_angle": {
     "it": "Angolo sterzo",
     "en": "Head angle",

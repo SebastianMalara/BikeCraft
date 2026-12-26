@@ -39,6 +39,19 @@ pub const SNAP: f32 = 24.0;
 pub const EDGE_GAP: f32 = 8.0;
 /// The tree collapsed to icons.
 pub const RAIL_WIDTH: f32 = 48.0;
+/// The side of a rail icon.
+pub const RAIL_BUTTON: f32 = 32.0;
+
+/// Where icon `i` goes in a rail `height` high: one column while it fits, then more columns, so
+/// that no icon leaves a low window.
+pub fn rail_slot(i: usize, height: f32) -> egui::Vec2 {
+    if height >= 200.0 {
+        return egui::vec2(8.0, if i == 0 { 8.0 } else { 14.0 + i as f32 * 38.0 });
+    }
+    let margin = ((height - RAIL_BUTTON) / 2.0).clamp(0.0, 8.0);
+    let rows = (((height - 2.0 * margin + 2.0) / 34.0) as usize).max(1);
+    egui::vec2(8.0 + (i / rows) as f32 * 36.0, margin + (i % rows) as f32 * 34.0)
+}
 /// Share of the work-area width that must stay free for the drawing.
 pub const MIN_FREE_SHARE: f32 = 0.55;
 /// The parameter panel grows with its content up to this share of the work-area height.
@@ -47,8 +60,24 @@ pub const PARAMS_MAX_HEIGHT_SHARE: f32 = 0.70;
 /// sits beside the drawing, so taking more height costs the drawing nothing, while
 /// 70 % of a short work area would hide most fields (found at 150 % UI scale).
 pub const SHORT_WORK_HEIGHT: f32 = 640.0;
+/// Below this window height (a phone on its side) an open panel takes the place of the
+/// toolbar and of the tree ([`Request::params_short`]).
+pub const SHORT_WINDOW: f32 = 480.0;
+/// Up to this width (a zoomed phone) an open sheet takes the place of the tree's rail.
+const NARROW_WINDOW: f32 = 320.0;
+/// A panel on a short window at least this wide shows its drawing beside its fields ([`Layout::params_columns`]).
+const COLUMNS_MIN_WIDTH: f32 = 480.0;
+/// The widest such a panel gets, with its drawing and without: the canvas keeps the rest.
+const SHORT_WIDTH: [f32; 2] = [596.0, 400.0];
+/// Less canvas than this beside it goes to the panel.
+const CANVAS_MIN_WIDTH: f32 = 200.0;
 /// The docked sheet (narrow windows) takes at most this share of the height.
 pub const SHEET_MAX_HEIGHT_SHARE: f32 = 0.45;
+/// But never less than this on a small or zoomed phone: its header, two rows of buttons, the
+/// strip that opens the drawing and two fields.
+const SHEET_ROOM: f32 = 300.0;
+/// The same for a check with its drawing open: a whole result shows under it.
+const CHECK_SHEET_MAX_HEIGHT_SHARE: f32 = 0.90;
 /// Margin between the free area's edge and the frame's bounding box.
 pub const DRAWING_MARGIN: f32 = 24.0;
 /// Panel header (title, collapse, close) and footer (Cancel · Apply · Done).
@@ -260,6 +289,16 @@ pub struct Request {
     pub params_tall: bool,
     /// A diagram was explicitly expanded in the mobile parameter sheet.
     pub params_expanded_sheet: bool,
+    /// The panel is a check: its results come after its drawing and its options.
+    pub params_check: bool,
+    /// The window is lower than [`SHORT_WINDOW`]: the panel is fixed and takes the full height.
+    pub params_short: bool,
+    /// The panel has a drawing, pinned or among its fields.
+    pub params_beside: bool,
+    /// The list was opened from the rail: with no room for both, it takes the panel's place.
+    pub rail_list: bool,
+    /// How many icons the rail shows.
+    pub rail_icons: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -272,6 +311,8 @@ pub struct Layout {
     /// The opening position before a remembered move or resize.
     pub default_params: Option<Rect>,
     pub params_min_height: f32,
+    /// The panel's drawing stands beside its fields, not above them.
+    pub params_columns: bool,
     /// How far the tree may move in from its edge.
     pub slack: f32,
     /// Where the drawing may go (it is fitted inside with [`DRAWING_MARGIN`]).
@@ -336,20 +377,30 @@ pub fn layout(req: &Request) -> Layout {
     // Reserve room for a default card even while it is closed. Opening one
     // must not change the tree width, side or rail.
     let tree_limit = budget - side(Some(PARAMS.min)) - 2.0 * EDGE_GAP;
-    let forced_rail = req.tree && !prefs.tree_collapsed && tree_limit < TREE.min;
-    let tree_mode = match (req.tree, prefs.tree_collapsed || forced_rail) {
+    // No room for the whole tree beside a panel. A list asked for from the rail then takes the
+    // panel's place: the panel stays open, but is not drawn.
+    let no_room = tree_limit < TREE.min;
+    let list = req.rail_list && req.tree && no_room;
+    let params_open = req.params_open && !list;
+    let params_short = req.params_short && !list;
+    let sheet_alone = params_open && !prefs.params_collapsed && work.width() <= NARROW_WINDOW;
+    let tree_shown = req.tree && !params_short && !sheet_alone;
+    let forced_rail = tree_shown && no_room;
+    let tree_mode = match (tree_shown, if no_room { !list } else { prefs.tree_collapsed }) {
         (false, _) => TreeMode::Hidden,
         (true, true) => TreeMode::Rail,
         (true, false) => TreeMode::Full,
     };
     let tree_width = match tree_mode {
         TreeMode::Hidden => None,
-        TreeMode::Rail => Some(RAIL_WIDTH),
-        TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit)),
+        TreeMode::Rail => Some(rail_slot(req.rail_icons.saturating_sub(1), inner.height()).x + RAIL_BUTTON + 8.0),
+        TreeMode::Full => Some(TREE.clamp(prefs.tree_width).min(tree_limit.max(TREE.min))),
     };
     let tree_take = side(tree_width);
-    let forced_sheet = req.params_open && (budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
-    let params_mode = match (req.params_open, forced_sheet, prefs.params_collapsed && !req.params_wide) {
+    let forced_sheet = params_open && (params_short || budget - tree_take < side(Some(PARAMS.min)) || work.width() <= 460.0);
+    // On a short window with room for it, the sheet leaves the canvas free beside it, not below it.
+    let short_wide = params_open && params_short && inner.width() >= COLUMNS_MIN_WIDTH;
+    let params_mode = match (params_open, forced_sheet, prefs.params_collapsed && !req.params_wide) {
         (false, _, _) => ParamsMode::Closed,
         (true, _, true) => ParamsMode::Collapsed,
         (true, true, _) => ParamsMode::Sheet,
@@ -363,7 +414,19 @@ pub fn layout(req: &Request) -> Layout {
             Edge::Left => inner.left() + tree_inset,
             Edge::Right => inner.right() - tree_inset - width,
         };
-        Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, inner.height()))
+        let mut rect = Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, inner.height()));
+        // A rail lower than one button borrows the gaps around it.
+        let short = (RAIL_BUTTON + 2.0).min(work.height()) - rect.height();
+        if tree_mode == TreeMode::Rail && short > 0.0 {
+            rect = rect.expand2(egui::vec2(0.0, short / 2.0));
+        }
+        // A low rail lies in rows: the card ends under the last one, the canvas has the rest.
+        if tree_mode == TreeMode::Rail && rect.height() < 200.0 {
+            let slot = |i| rail_slot(i, rect.height()).y;
+            let used = (0..req.rail_icons).map(slot).fold(0.0, f32::max) + RAIL_BUTTON + slot(0);
+            rect.set_height(used.min(rect.height()));
+        }
+        rect
     });
 
     let mut free = work;
@@ -377,28 +440,49 @@ pub fn layout(req: &Request) -> Layout {
     // complete labelled field even at the card's minimum width.
     let params_min_height = HEADER_HEIGHT + FOOTER_HEIGHT + if req.params_drawing { 412.0 } else { 56.0 };
     let collapsed = params_mode == ParamsMode::Collapsed;
-    let default_params = req.params_open.then(|| {
+    let default_params = params_open.then(|| {
         let max_width = (budget - tree_take - tree_inset - 2.0 * EDGE_GAP).max(PARAMS.min);
         let default_w =
             if req.params_wide && (prefs.params_width - PARAMS.default).abs() < 0.5 { WIDE_CARD_DEFAULT } else { prefs.params_width };
         let width = PARAMS.clamp(default_w).min(max_width);
         let cap = if forced_sheet {
-            let share = if req.params_expanded_sheet { PARAMS_MAX_HEIGHT_SHARE } else { SHEET_MAX_HEIGHT_SHARE };
-            work.height() * share
+            let share = match (req.params_expanded_sheet, req.params_check) {
+                (true, true) => CHECK_SHEET_MAX_HEIGHT_SHARE,
+                (true, false) => PARAMS_MAX_HEIGHT_SHARE,
+                (false, _) => SHEET_MAX_HEIGHT_SHARE,
+            };
+            // A wider window needs only one row of buttons.
+            (work.height() * share).max(if inner.width() < COLUMNS_MIN_WIDTH { SHEET_ROOM } else { 0.0 })
         } else if work.height() < SHORT_WORK_HEIGHT || req.params_drawing || req.params_wide || req.params_tall {
             inner.height()
         } else {
             PARAMS_MAX_HEIGHT_SHARE * work.height()
         };
-        let height = if collapsed { HEADER_HEIGHT } else { req.params_content.max(params_min_height).min(cap).min(inner.height()) };
-        let (left, right) = if forced_sheet { (free.left() + EDGE_GAP, free.right() - EDGE_GAP) } else { (inner.left(), inner.right()) };
+        let height = if collapsed {
+            HEADER_HEIGHT
+        } else if params_short {
+            inner.height().max(0.0)
+        } else {
+            req.params_content.max(params_min_height).min(cap).min(inner.height())
+        };
+        let (mut left, right) =
+            if forced_sheet { (free.left() + EDGE_GAP, free.right() - EDGE_GAP) } else { (inner.left(), inner.right()) };
+        if short_wide {
+            // A strip of canvas too narrow for the bicycle is worth more as panel.
+            let narrow = right - SHORT_WIDTH[usize::from(!req.params_beside)];
+            if narrow - left >= CANVAS_MIN_WIDTH {
+                left = narrow;
+            }
+        }
         let width = if forced_sheet { (right - left).max(0.0) } else { width.min(inner.width().max(0.0)) };
         let x = match params_edge {
             Edge::Left => left,
             Edge::Right => right - width,
         };
         let rect = Rect::from_min_size(pos2(x, inner.top()), egui::vec2(width, height));
-        if collapsed || forced_sheet {
+        if short_wide {
+            free.max.x = (rect.left() - EDGE_GAP).max(free.left());
+        } else if collapsed || forced_sheet {
             free.min.y = (rect.bottom() + EDGE_GAP).min(free.bottom());
         } else {
             match params_edge {
@@ -426,6 +510,13 @@ pub fn layout(req: &Request) -> Layout {
         );
         card_rect(work, at, size, if collapsed { HEADER_HEIGHT } else { params_min_height.min(dock.height()) })
     });
+    // The drawing keeps clear of one column of icons only. The further columns of a low window's
+    // rail lie over it: fitting it beside them would push its far readings off the screen.
+    let spare = if tree_mode == TreeMode::Rail { (tree_take - side(Some(RAIL_WIDTH))).max(0.0) } else { 0.0 };
+    match tree_edge {
+        Edge::Left => free.min.x -= spare,
+        Edge::Right => free.max.x += spare,
+    }
     Layout {
         work,
         tree_mode,
@@ -434,6 +525,7 @@ pub fn layout(req: &Request) -> Layout {
         params,
         default_params,
         params_min_height,
+        params_columns: short_wide && req.params_beside,
         slack,
         free,
         narrowed: tree_width.is_some_and(|w| tree_mode == TreeMode::Full && w < TREE.clamp(prefs.tree_width)),
@@ -492,6 +584,11 @@ mod tests {
             params_drawing: false,
             params_tall: false,
             params_expanded_sheet: false,
+            params_check: false,
+            params_short: false,
+            params_beside: false,
+            rail_list: false,
+            rail_icons: 5,
         }
     }
 
@@ -515,6 +612,26 @@ mod tests {
         assert_eq!(l.tree.unwrap().width(), 240.0);
         assert_eq!(l.params.unwrap().width(), 280.0);
         check(&l);
+    }
+
+    #[test]
+    fn a_low_rail_card_ends_under_its_rows() {
+        for h in [40.0, 66.0, 90.0, 110.0, 160.0, 199.0] {
+            let mut r = req(563.0, h);
+            r.params_open = false;
+            let card = layout(&r).tree.unwrap();
+            let slots: Vec<_> = (0..r.rail_icons).map(|i| rail_slot(i, card.height())).collect();
+            // The icons stand where they stood in the full height.
+            // A rail lower than a button borrows the gaps around it.
+            let height = (h - 2.0 * EDGE_GAP).max((RAIL_BUTTON + 2.0).min(h));
+            let full: Vec<_> = (0..r.rail_icons).map(|i| rail_slot(i, height)).collect();
+            assert_eq!(slots, full, "{h}: the icons moved");
+            let bottom = slots.iter().map(|s| s.y).fold(0.0, f32::max) + RAIL_BUTTON;
+            assert!(card.height() - bottom <= slots[0].y + 0.5, "{h}: {} empty under the icons", card.height() - bottom);
+        }
+        let mut tall = req(563.0, 700.0);
+        tall.params_open = false;
+        assert_eq!(layout(&tall).tree.unwrap().height(), 700.0 - 2.0 * EDGE_GAP);
     }
 
     #[test]

@@ -149,6 +149,10 @@ fn project_files_become_the_reference_or_explain_why_not() {
     let form = a.form().unwrap();
     let Kind::Table { rows, .. } = &form.field("deltas").unwrap().kind else { panic!("deltas table") };
     assert_eq!(rows.len(), studio["deltas"].as_array().unwrap().len());
+    // With a reference pinned there is still nothing to apply.
+    assert!(form.read_only);
+    a.open_command("vs_revision");
+    assert!(a.form().unwrap().read_only);
 }
 
 fn photo_png(width: u32, height: u32) -> Vec<u8> {

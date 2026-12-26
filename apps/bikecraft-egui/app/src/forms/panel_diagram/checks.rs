@@ -377,7 +377,8 @@ pub(crate) fn show_form(
         (out_i, out_s)
     };
 
-    let max_height = if chips { 160.0 } else { 180.0 };
+    // A small phone leaves the results more room than the drawing.
+    let max_height = if chips { (ui.ctx().content_rect().height() * 0.2 - 18.0).clamp(96.0, 160.0) } else { 180.0 };
     let height = if chips { max_height } else { (body_h - 138.0).clamp(72.0, max_height) };
     let spec = Spec {
         id,
@@ -681,7 +682,10 @@ pub(super) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
-    let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    if let Some(column) = super::column_height(ui, below) {
+        height = height.min(column);
+    }
     let packed = temp_usize(ui, state);
     let unpack = |v: usize| v.checked_sub(1);
     let (stored_hot, stored_focus, moved_before) = (unpack(packed & 255), unpack(packed >> 8 & 255), packed >> 16 == 1);
@@ -698,6 +702,9 @@ pub(super) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         let [x, y] = mark(marks, slots[i].key)?;
         Some((img, img.min + vec2(x * img.width(), y * img.height())))
     });
+    if let Some(img) = img {
+        bikecraft_ui_kit::widgets::show_letter(ui, focused.map(|i| state.with(slots[i].letter)), img);
+    }
     let dim = theme::tokens(ui.ctx()).text;
     let (rect, _) = ui.allocate_exact_size(vec2(width, cap_h), Sense::hover());
     let datum = check_caption(lang, spec, lit.map(|i| &slots[i]));

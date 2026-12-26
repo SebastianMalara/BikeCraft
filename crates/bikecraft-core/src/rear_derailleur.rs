@@ -30,16 +30,20 @@ impl Default for RearDerailleur {
 
 impl RearDerailleur {
     pub(super) fn validate(&self) -> CoreResult<()> {
-        if !(0. ..=80.).contains(&self.pitch_gap_mm)
-            || !(-60. ..=80.).contains(&self.guide_angle_deg)
-            || !(25. ..=200.).contains(&self.cage_length_mm)
-            || !(-75. ..=85.).contains(&self.cage_angle_deg)
-            || !(8..=30).contains(&self.guide_teeth)
-            || !(8..=30).contains(&self.tension_teeth)
-        {
-            return Err(CoreError::validation(
-                "Rear derailleur dimensions are out of bounds",
-            ));
+        for (field, value, min, max) in [
+            ("pitch_gap_mm", self.pitch_gap_mm, 0., 80.),
+            ("guide_angle_deg", self.guide_angle_deg, -60., 80.),
+            ("cage_length_mm", self.cage_length_mm, 25., 200.),
+            ("cage_angle_deg", self.cage_angle_deg, -75., 85.),
+            ("guide_teeth", f64::from(self.guide_teeth), 8., 30.),
+            ("tension_teeth", f64::from(self.tension_teeth), 8., 30.),
+        ] {
+            if !(min..=max).contains(&value) {
+                return Err(
+                    CoreError::validation("Rear derailleur dimensions are out of bounds")
+                        .range(field, min, max, true),
+                );
+            }
         }
         Ok(())
     }
