@@ -1126,7 +1126,7 @@ mod tests {
     fn a_search_result_never_overlaps_its_place() {
         let ctx = egui::Context::default();
         let _app = studio(&ctx, 0);
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        let mut frame = ctx.run_ui(Default::default(), |ui| {
             for width in [368.0, 362.0, 232.0] {
                 for lang in Lang::ALL {
                     for command in crate::commands::COMMANDS {
@@ -1143,6 +1143,7 @@ mod tests {
                 }
             }
         });
+        frame.textures_delta.clear();
     }
 
     #[test]
