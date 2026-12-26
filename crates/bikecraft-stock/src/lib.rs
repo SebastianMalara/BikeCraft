@@ -194,12 +194,34 @@ pub fn spec_fits(spec: &str) -> bool {
     !spec.trim().is_empty() && reference.len() <= 80
 }
 
+/// [`plan`] with each tube in the CSV's `cuts` cell written as `name` calls
+/// it: the app's files are read by people. The plan keeps the ids.
+pub fn plan_named(
+    project: &str,
+    members: &Value,
+    stock: &Value,
+    name: &dyn Fn(&str) -> String,
+) -> Result<(Value, String), String> {
+    let (parts, unplanned) = parts(members);
+    named_parts(project, &parts, &unplanned, stock, name)
+}
+
 /// [`plan`] of given parts; `unplanned` are the members without stock.
 pub fn plan_parts(
     project: &str,
     parts: &[Part],
     unplanned: &[(String, f64)],
     stock: &Value,
+) -> Result<(Value, String), String> {
+    named_parts(project, parts, unplanned, stock, &str::to_owned)
+}
+
+fn named_parts(
+    project: &str,
+    parts: &[Part],
+    unplanned: &[(String, f64)],
+    stock: &Value,
+    name: &dyn Fn(&str) -> String,
 ) -> Result<(Value, String), String> {
     let invalid = || INVALID.to_owned();
     let only = |v: &Value, keys: &[&str]| {
@@ -337,7 +359,7 @@ pub fn plan_parts(
         let cuts = row.cuts.iter().map(|c| {
             let turn = if c.reversed { " reversed" } else { "" };
             let from = c.from_mm.map_or(String::new(), |f| n(Some(f)) + "-");
-            format!("{} {from}{}{turn}", c.member, n(Some(c.to_mm)))
+            format!("{} {from}{}{turn}", name(c.member), n(Some(c.to_mm)))
         });
         write_csv_row(
             &mut csv,
@@ -484,7 +506,8 @@ pub fn run(request: &Value) -> Result<Vec<u8>, String> {
     }
     let stock = json!({"kerf_mm": request["kerf_mm"], "pieces": pieces});
     let project = request["project"].as_str().unwrap_or_default();
-    let (plan, csv) = plan_parts(project, &parts, &unplanned, &stock)?;
+    let name = |id: &str| request["names"][id].as_str().unwrap_or(id).to_owned();
+    let (plan, csv) = named_parts(project, &parts, &unplanned, &stock, &name)?;
     let short = shortages(&parts, &plan);
     serde_json::to_vec(&json!({"plan": plan, "csv": csv, "hand": hand, "short_mm": short}))
         .map_err(|e| e.to_string())

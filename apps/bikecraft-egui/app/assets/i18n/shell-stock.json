@@ -13,7 +13,7 @@
     "de": "Steuerrohr, oben",
     "es": "Tubo de dirección, arriba",
     "fr": "Douille, haut",
-    "pt": "Caixa de direção, topo"
+    "pt": "Tubo da direção, topo"
   },
   "shop.allow.head_bottom": {
     "it": "Sterzo, estremo basso",
@@ -21,7 +21,7 @@
     "de": "Steuerrohr, unten",
     "es": "Tubo de dirección, abajo",
     "fr": "Douille, bas",
-    "pt": "Caixa de direção, base"
+    "pt": "Tubo da direção, base"
   },
   "shop.allow.bb_left": {
     "it": "Scatola, lato sinistro",

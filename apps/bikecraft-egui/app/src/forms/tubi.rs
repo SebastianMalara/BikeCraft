@@ -1783,10 +1783,16 @@ fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
     use super::record_names::Of;
     let kind = c.t(kind_key);
     let (of, prefix) = if kind_key.starts_with("cables.purpose.") { (Of::Route, "percorso-") } else { (Of::Guide, "guida-") };
-    // The app's own `guida-<n>` and `percorso-<n>` read as the kind's number.
-    match bikecraft_core::generated_number(id, prefix) {
-        Some(n) => format!("{kind} {n}"),
-        None => c.lang.f("cables.item", &[("kind", &kind), ("id", &super::record_names::record(c.lang, &c.app.doc().document, of, id))]),
+    let document = &c.app.doc().document;
+    let named = super::record_names::record(c.lang, document, of, id);
+    match of {
+        // A fitting the app knows has one name everywhere, told apart from the others.
+        Of::Guide if named != id => super::record_names::guide(c.lang, &c.app.tubes(), document, id),
+        // The app's own `percorso-<n>` reads as the purpose's number.
+        Of::Route if bikecraft_core::generated_number(id, prefix).is_some() => {
+            format!("{kind} {}", &id[prefix.len()..])
+        }
+        _ => c.lang.f("cables.item", &[("kind", &kind), ("id", &named)]),
     }
 }
 
@@ -1954,7 +1960,8 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     let ports: Vec<(String, String)> = std::iter::once((String::new(), "—".to_string()))
         .chain(guides.iter().filter(|g| g["kind"] == "port").map(|g| {
             let id = g["id"].as_str().unwrap_or("").to_string();
-            (id.clone(), id)
+            let name = item_label(c, "cables.kind.port", &id);
+            (id, name)
         }))
         .collect();
     let id = r["id"].as_str().unwrap_or("");

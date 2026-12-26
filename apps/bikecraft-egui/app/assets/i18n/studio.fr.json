@@ -468,7 +468,7 @@
   "cableStudy.bottlesHelp": "Compare les gaines aux bidons nominaux à chaque position réalisable.",
   "cableStudy.clearance": "Dégagement des bidons",
   "cableStudy.failed": "Calcul impossible. Vérifiez les réglages et réessayez.",
-  "cableStudy.fixed": "Point {index} · guide {guide}, canal {channel} · fixe",
+  "cableStudy.fixed": "Point {index} · {guide}, canal {channel} · fixe",
   "cableStudy.from": "De (°)",
   "cableStudy.help": "Sélectionnez les points libres qui tournent avec la direction. Les guides et les autres points restent fixes ; les parcours sans sélection ne sont pas évalués.",
   "cableStudy.length": "Longueur {value} mm",

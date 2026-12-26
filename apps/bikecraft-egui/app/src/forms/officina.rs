@@ -341,6 +341,11 @@ pub(crate) fn tube_labels(lang: Lang, tubes: &FamilyTubes, members: &Value) -> V
 
 type Notes = Vec<(bool, String)>;
 
+/// A filler by its classification, as the filler picker lists it.
+fn filler_name(key: &str) -> &str {
+    bikecraft_core::joining::FILLERS.iter().find(|f| f.0 == key).map_or(key, |f| f.1)
+}
+
 /// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
 /// show it: columns, one row per joint, then notes (`true` for a material
 /// diagnostic, `false` for a fabrication note, jig note or the guidance line).
@@ -359,7 +364,7 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
             for keys in [["gap_mm", "adhesive_gap_mm"], ["fillet_radius_mm"; 2], ["socket_depth_mm", "overlap_mm"]] {
                 row.push(length(lang, keys.iter().map(|k| &p[*k]["value"]).find(|v| !v.is_null()).unwrap_or(&Value::Null)));
             }
-            row.push(p["filler_alloy"]["value"].as_str().unwrap_or("—").into());
+            row.push(p["filler_alloy"]["value"].as_str().map_or("—", filler_name).into());
             row
         })
         .collect();
@@ -419,7 +424,11 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
                 // A saved stop, else the one this mount's side brings with it.
                 match id.strip_prefix(mount).filter(|rest| matches!(*rest, "_right_linked" | "_left_linked")) {
                     Some(rest) => super::record_names::mount_part(lang, mount, rest).unwrap_or_else(|| id.to_owned()),
-                    None => super::record_names::record(lang, &Value::Null, super::record_names::Of::Guide, id),
+                    // A pair's saved fitting is a stop on the down tube.
+                    None => bikecraft_core::record_name(
+                        lang.index(),
+                        bikecraft_core::Named::Guide { id, kind: "stop", fitting: "cable", tube: "down_tube" },
+                    ),
                 }
             })
             .collect::<Vec<_>>()
@@ -491,8 +500,7 @@ pub(crate) fn joint_warning(lang: Lang, tubes: &FamilyTubes, row: &Value, diagno
     let joint = joint_name(lang, tubes, row["id"].as_str().unwrap_or_default());
     let method = label_or(lang, &format!("joints.method.{}", row["method"].as_str().unwrap_or_default()), "");
     // The alloy by its classification, as the filler picker lists it.
-    let alloy = row["parameters"]["filler_alloy"]["value"].as_str().unwrap_or_default();
-    let alloy = bikecraft_core::joining::FILLERS.iter().find(|f| f.0 == alloy).map_or(alloy, |f| f.1);
+    let alloy = filler_name(row["parameters"]["filler_alloy"]["value"].as_str().unwrap_or_default());
     lang.f(&format!("joints.warn.{code}"), &[("joint", &joint), ("value", &value), ("method", &method), ("alloy", alloy)])
 }
 

@@ -52,6 +52,7 @@ pub use family_names::{
     record_name, unique, FamilyTubes, Named,
     NameLookup,
 };
+pub use family_names::{guide_end, guide_names, told_apart};
 mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;

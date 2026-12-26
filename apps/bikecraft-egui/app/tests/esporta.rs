@@ -492,7 +492,7 @@ fn studio_construction_and_component_selection_match() {
     let list = esporta::encode(app, "download_components_bom").unwrap();
     assert_eq!(list.name, "bikecraft-components.csv");
     assert_eq!(report["inventory"][0]["id"], "front_wheel");
-    assert_eq!(list.bytes, esporta::mass_csv(&report, &[]).as_bytes());
+    assert_eq!(list.bytes, esporta::mass_csv(&esporta::named_report(app, &report), &[]).as_bytes());
     assert_eq!(revision(app), before);
     assert!(!app.doc().history.can_undo());
 }

@@ -55,28 +55,33 @@ fn text_input(ctx: &Ctx, key: &str, label: &str, value: &Value) -> Field {
 }
 
 fn mass_label(ctx: &Ctx, row: &Value) -> String {
+    mass_name(ctx.lang, &ctx.app.tubes(), &ctx.app.doc().document, row)
+}
+
+/// What a row of the mass report is called, on screen and in the BOM files.
+pub(crate) fn mass_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, row: &Value) -> String {
     let id = row["id"].as_str().unwrap_or("");
-    let label = localized(ctx, "mass.part.", id);
+    let label = lang.find(&format!("mass.part.{id}")).unwrap_or(id).to_string();
     if label == id {
         let label = row["label"].as_str().unwrap_or(id);
         // The core puts cable inventory entries under `cable_<kind>:<id>`.
         match id.split_once(':') {
             Some((family, key)) if family.starts_with("cable_") => {
                 let name = if family == "cable_route" {
-                    super::record_names::titled(ctx.lang, &ctx.app.doc().document, "cables.route.title", Of::Route, key)
+                    super::record_names::titled(lang, document, "cables.route.title", Of::Route, key)
                 } else {
-                    super::record_names::record(ctx.lang, &ctx.app.doc().document, Of::Guide, key)
+                    super::record_names::guide(lang, tubes, document, key)
                 };
                 // Keep any preset/length/status suffix and localize route values.
                 let mut rest = label.strip_prefix(id).unwrap_or("").to_owned();
                 if family == "cable_route" {
                     if let Some(v) = row["nominal_length_mm"].as_f64() {
-                        rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", ctx.lang.number(v, 1)));
+                        rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", lang.number(v, 1)));
                     }
                     if let Some(status) = row["route_status"].as_str() {
                         let key = format!("cableStudy.status.{status}");
-                        if ctx.lang.has(&key) {
-                            rest = rest.replace(status, ctx.lang.t(&key));
+                        if lang.has(&key) {
+                            rest = rest.replace(status, lang.t(&key));
                         }
                     }
                 }

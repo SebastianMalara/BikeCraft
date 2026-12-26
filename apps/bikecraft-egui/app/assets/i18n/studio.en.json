@@ -468,7 +468,7 @@
   "cableStudy.bottlesHelp": "Compare the housings with nominal bottles at each feasible pose.",
   "cableStudy.clearance": "Bottle clearance",
   "cableStudy.failed": "Could not calculate the study. Check the settings and try again.",
-  "cableStudy.fixed": "Point {index} · guide {guide}, channel {channel} · fixed",
+  "cableStudy.fixed": "Point {index} · {guide}, channel {channel} · fixed",
   "cableStudy.from": "From (°)",
   "cableStudy.help": "Select free waypoints that rotate with the steering. Guides and other points stay fixed; routes without a selection are not evaluated.",
   "cableStudy.length": "Length {value} mm",

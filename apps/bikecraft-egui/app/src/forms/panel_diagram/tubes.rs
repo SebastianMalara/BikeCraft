@@ -1142,7 +1142,8 @@ pub(in crate::forms) fn decorate(app: &BikeCraftApp, mode: &str, pending_base: O
         let note = if added > 1 {
             crate::i18n::fill(text(lang, "routing", "pending_multi"), &[("count", &added.to_string())])
         } else if dg == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", &named(Of::Guide, last_id(&cur["cables"]["guides"])))])
+            let guide = crate::forms::record_names::guide(lang, &app.tubes(), cur, last_id(&cur["cables"]["guides"]));
+            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", &guide)])
         } else if dr == 1 {
             crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", &named(Of::Route, last_id(&cur["cables"]["routes"])))])
         } else if db == 1 {
@@ -1373,7 +1374,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
                 let channel = p["channel"].as_u64().unwrap_or(1).to_string();
                 f.info(
                     &["fixed:", id, ":", &index].concat(),
-                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", &crate::forms::record_names::id_in_text(lang, &app.doc().document, crate::forms::record_names::Of::Guide, p["guide"].as_str().unwrap_or(""))), ("channel", &channel)]),
+                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", &crate::forms::record_names::guide(lang, &app.tubes(), &app.doc().document, p["guide"].as_str().unwrap_or(""))),("channel", &channel)]),
                     String::new(),
                 );
             }

@@ -962,7 +962,11 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let stock = json!({"kerf_mm": 3.0, "pieces": [
         {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
         {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
-    let (_, csv) = bikecraft_stock::plan(project, members, &stock).unwrap();
+    // The app's file calls each tube by the printed plan's name.
+    let lang = a.lang();
+    let tube = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).unwrap_or(id).to_owned();
+    let (_, csv) = bikecraft_stock::plan_named(project, members, &stock, &tube).unwrap();
+    assert!(csv.contains("Down tube ") && !csv.contains("down_tube "), "{csv}");
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "cut-plan.csv");
     assert_eq!(bytes, csv.as_bytes());
@@ -1094,9 +1098,9 @@ fn joint_sheet_lists_the_workshop_report_and_exports_a_pdf() {
     let rows = table(&a, "joints.rows");
     assert_eq!(rows.len(), joints.len());
     let row = |id: &str| &rows[joints.iter().position(|j| j["id"] == id).unwrap()];
-    assert_eq!(row("top_head")[1..], ["Fillet brazing", "0 mm", "8 mm", "—", "brass"]);
-    assert_eq!(row("down_head")[1..], ["Lugged brazing", "0.05 mm", "—", "20 mm", "silver_56"]);
-    assert_eq!(row("top_seat")[1..], ["TIG welding", "0 mm", "2 mm", "—", "er70s_2"]);
+    assert_eq!(row("top_head")[1..], ["Fillet brazing", "0 mm", "8 mm", "—", "AWS A5.27 RBCuZn-C"]);
+    assert_eq!(row("down_head")[1..], ["Lugged brazing", "0.05 mm", "—", "20 mm", "AWS A5.8 BAg-7"]);
+    assert_eq!(row("top_seat")[1..], ["TIG welding", "0 mm", "2 mm", "—", "AWS A5.18 ER70S-2"]);
     let notes = texts(&a);
     assert!(notes.iter().any(|t| t.contains("no value here is a structural assessment")), "{notes:?}");
     for jig in ["TIG welding: tack in the jig", "Fillet brazing: tack in the jig", "Lugged brazing: align and pin"] {

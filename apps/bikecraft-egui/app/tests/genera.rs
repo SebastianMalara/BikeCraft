@@ -537,7 +537,8 @@ fn mass_report_and_bom_use_assembly_mass_properties_and_p4_writer() {
         let bom = genera::encode(&app, genera::DOWNLOAD_BOM).unwrap();
         assert_eq!(bom.name, "BOM.csv");
         let evidence = report["catalog_evidence"].as_array().cloned().unwrap_or_default();
-        assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::mass_csv(&expected, &evidence).into_bytes());
+        let named = bikecraft_egui::forms::esporta::named_report(&app, &expected);
+        assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::mass_csv(&named, &evidence).into_bytes());
         if name == "gravel-mass" {
             // With mass data, the BOM is byte for byte P4's Studio massCsv export.
             assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::encode(&app, "download_bom").unwrap().bytes);

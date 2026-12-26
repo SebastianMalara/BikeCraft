@@ -183,7 +183,8 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         for r in &mut inventory {
             r["record"] = Value::Null;
         }
-        esporta::mass_csv(&json!({"inventory":inventory}), &esporta::catalog_evidence(&scene, lang))
+        let report = esporta::named_rows(lang, &crate::forms::telaio::tubes_of(document), document, &json!({"inventory":inventory}));
+        esporta::mass_csv(&report, &esporta::catalog_evidence(&scene, lang))
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));

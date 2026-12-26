@@ -1314,6 +1314,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
         }
         DOWNLOAD_BOM => {
             let (report, evidence, _) = mass(app)?;
+            let report = super::esporta::named_report(app, &report);
             file("BOM.csv", super::esporta::mass_csv(&report, &evidence).into_bytes())
         }
         _ => Err(lang.t("core.exportFailed").into()),

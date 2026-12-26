@@ -257,6 +257,7 @@ pub enum Named<'a> {
     /// proposals `vent-<tube>[-<n>]` and `drain-<tube>[-<n>]`.
     Guide {
         id: &'a str,
+        kind: &'a str,
         fitting: &'a str,
         tube: &'a str,
     },
@@ -279,11 +280,28 @@ pub fn record_name(language: usize, named: Named) -> String {
     let (id, key, n) = match named {
         Named::Mount(id) => (id, "@m3d.body.mount", generated_number(id, "attacco-")),
         Named::Route(id) => (id, "@cables.route.title", generated_number(id, "percorso-")),
-        Named::Guide { id, fitting, tube } => match generated_number(id, "guida-") {
+        // The app's `guida-<n>` reads as what it is: a vent or a drain, else
+        // the kind of fitting, in the routing list's word.
+        Named::Guide {
+            id,
+            kind,
+            fitting,
+            tube,
+        } => match generated_number(id, "guida-") {
             None => {
                 return drilled(language, id, fitting, tube).unwrap_or_else(|| id.to_owned())
             }
-            n => (id, "@features.type.guide", n),
+            n => {
+                let key = match (fitting, kind) {
+                    ("vent", _) => "@features.type.vent",
+                    ("drain", _) => "@features.type.drain",
+                    (_, "clip") => "@cables.kind.clip",
+                    (_, "port") => "@cables.kind.port",
+                    (_, "stop") => "@cables.kind.stop",
+                    _ => "@cables.kind.guide",
+                };
+                (id, key, n)
+            }
         },
         Named::SeatSlot(id) => match id {
             "seat_slot" => (id, "@features.type.slot", Some("")),
@@ -383,10 +401,81 @@ pub fn guide_named(language: usize, guide: &Value) -> String {
         language,
         Named::Guide {
             id: text("id"),
+            kind: text("kind"),
             fitting: text("fitting"),
             tube: text("tube"),
         },
     )
+}
+
+/// The names of one list, each row `[name, tube, end of the tube, id]`: a name
+/// that repeats says its tube, then the end if that tells them apart, then the
+/// id if nothing else does.
+pub fn told_apart(rows: &[[&str; 4]]) -> Vec<String> {
+    rows.iter()
+        .map(|row| {
+            let like = |n: usize| rows.iter().filter(|other| other[..n] == row[..n]).count();
+            let [name, tube, end, id] = *row;
+            let mut text = name.to_owned();
+            if like(1) < 2 {
+                return text;
+            }
+            if !tube.is_empty() {
+                text = format!("{text} · {tube}");
+            }
+            if like(2) > 1 && like(3) < like(2) && !end.is_empty() {
+                text = format!("{text} · {end}");
+            }
+            if like(3) > 1 {
+                text = format!("{text} ({id})");
+            }
+            text
+        })
+        .collect()
+}
+
+/// The end of the tube a guide is placed from, in words ("" for a joint).
+pub fn guide_end(language: usize, guide: &Value) -> &'static str {
+    match guide["placement"]["reference"].as_str() {
+        Some("start") => word("@features.ref.start", language),
+        Some("end") => word("@features.ref.end", language),
+        _ => "",
+    }
+}
+
+/// Each guide of a list by a name no other has: `(id, name)`. With `prefixed`
+/// every name starts with its tube, as the tree writes it.
+pub fn guide_names(
+    language: usize,
+    tubes: &FamilyTubes,
+    guides: &Value,
+    prefixed: bool,
+) -> Vec<(String, String)> {
+    let guides: Vec<&Value> = guides.as_array().into_iter().flatten().collect();
+    let parts: Vec<(String, String)> = guides
+        .iter()
+        .map(|guide| {
+            let tube = guide["tube"].as_str().unwrap_or_default();
+            let host = crate::hole_wrap::tube_name(language, tubes, tube);
+            let name = guide_named(language, guide);
+            if prefixed {
+                (format!("{host} · {name}"), String::new())
+            } else {
+                (name, host)
+            }
+        })
+        .collect();
+    let id = |guide: &&Value| guide["id"].as_str().unwrap_or_default().to_owned();
+    let ids: Vec<String> = guides.iter().map(id).collect();
+    let rows: Vec<[&str; 4]> = parts
+        .iter()
+        .zip(&guides)
+        .zip(&ids)
+        .map(|(((name, host), guide), id)| {
+            [name.as_str(), host.as_str(), guide_end(language, guide), id.as_str()]
+        })
+        .collect();
+    ids.iter().cloned().zip(told_apart(&rows)).collect()
 }
 
 /// The fitting a cable route or a shifter pair points at: one of `guides`, or
@@ -420,6 +509,7 @@ pub fn row_name(language: usize, row: &Value) -> String {
                 language,
                 Named::Guide {
                     id: owner,
+                    kind: "port",
                     fitting: text("fitting"),
                     tube: tube.unwrap_or_default(),
                 },
@@ -482,7 +572,13 @@ const FITTING_WORDS: &[(&str, [&str; 6])] = &[
     ("@m3d.body.collar", ["Collare sella", "Seat collar", "Sattelklemme", "Abrazadera de sillín", "Collier de selle", "Abraçadeira de selim"]),
     ("@m3d.body.binder", ["Boccola di serraggio", "Binder boss", "Klemmbuchse", "Casquillo de apriete", "Bossage de serrage", "Bucha de aperto"]),
     ("@cables.route.title", ["Percorso cavo", "Cable route", "Zugverlauf", "Recorrido de cable", "Parcours de câble", "Percurso do cabo"]),
-    ("@features.type.boss", ["Boccola", "Boss", "Gewindebuchse", "Inserto roscado", "Insert fileté", "Insert roscado"]),
+    ("@cables.kind.clip", ["Clip aperta", "Open clip", "Offener Clip", "Clip abierto", "Clip ouvert", "Clipe aberto"]),
+    ("@cables.kind.guide", ["Guida esterna", "External guide", "Außenliegende Führung", "Guía externa", "Guide externe", "Guia exterior"]),
+    ("@cables.kind.port", ["Asola interna", "Internal port", "Öffnung für interne Führung", "Entrada interna", "Entrée interne", "Passagem interna"]),
+    ("@cables.kind.stop", ["Fermaguaina", "Housing stop", "Außenhüllenanschlag", "Tope de funda", "Butée de gaine", "Batente da bainha"]),
+    ("@features.ref.start", ["Inizio del tubo", "Tube start", "Rohranfang", "Inicio del tubo", "Début du tube", "Início do tubo"]),
+    ("@features.ref.end", ["Fine del tubo", "Tube end", "Rohrende", "Final del tubo", "Fin du tube", "Fim do tubo"]),
+    ("@features.type.boss", ["Boccola","Boss", "Gewindebuchse", "Inserto roscado", "Insert fileté", "Insert roscado"]),
     ("@features.type.slot", ["Taglio del piantone", "Seat slot", "Sitzrohrschlitz", "Ranura del tubo del sillín", "Fente du tube de selle", "Ranhura do tubo do selim"]),
     ("@features.type.relief", ["Foro di scarico tensioni", "Relief hole", "Entlastungsbohrung", "Agujero de alivio", "Trou de décharge", "Furo de alívio"]),
     ("@features.type.guide", ["Guida cavo", "Cable guide", "Kabelführung", "Guía de cable", "Guide de câble", "Guia de cabo"]),
@@ -1171,13 +1267,19 @@ mod tests {
 
     #[test]
     fn a_fitting_reads_by_the_kind_its_caller_names() {
-        let guide = |id, fitting, tube| Named::Guide { id, fitting, tube };
+        let guide = |id, fitting, tube| Named::Guide {
+            id,
+            kind: "guide",
+            fitting,
+            tube,
+        };
         let cases = [
             (Named::Mount("attacco-1"), "_boss_1", "Halterung 1 · Gewindebuchse 1"),
             (Named::Mount("attacco-1"), "_right_linked", "Halterung 1 · Rechts · Zuganschlag"),
             (guide("attacco-1", "cable", "top_tube"), "", "attacco-1"),
             (Named::Mount("guida-1"), "", "guida-1"),
-            (guide("guida-2", "cable", "top_tube"), "", "Kabelführung 2"),
+            (guide("guida-2", "cable", "top_tube"), "", "Außenliegende Führung 2"),
+            (guide("guida-3", "vent", "down_tube"), "", "Entlüftungsbohrung 3"),
             (guide("vent-top-tube-2", "vent", "top_tube"), "", "Entlüftungsbohrung 2"),
             (guide("vent-top-tube-2", "cable", "top_tube"), "", "vent-top-tube-2"),
             (guide("vent-top-tube2", "vent", "top_tube"), "", "vent-top-tube2"),

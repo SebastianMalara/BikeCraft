@@ -606,7 +606,7 @@
     "de": "Maximal zulässige Breite (oberer − unterer Wert) der Schranken für Reifen–Unterrohr und Krone–Reifen.",
     "es": "Anchura máxima aceptable (superior − inferior) de las cotas de holgura neumático–diagonal y corona–neumático.",
     "fr": "Largeur maximale acceptable (supérieur − inférieur) de l’encadrement des jeux pneu–diagonal et té–pneu.",
-    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo inferior e coroa–pneu."
+    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo diagonal e coroa–pneu."
   },
   "diagram.check_fork_domain.from_deg": {
     "it": "Estremo inferiore dell’intervallo di angoli di sterzo analizzati nella griglia.",
@@ -646,7 +646,7 @@
     "de": "Maximal zulässige Breite (oberer − unterer Wert) der Schranken für Reifen–Unterrohr und Krone–Reifen.",
     "es": "Anchura máxima aceptable (superior − inferior) de las bandas de holgura neumático–diagonal y corona–neumático.",
     "fr": "Largeur maximale acceptable (supérieur − inférieur) de l’encadrement des jeux pneu–diagonal et té–pneu.",
-    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo inferior e coroa–pneu."
+    "pt": "Largura máxima aceitável (superior − inferior) dos limites de folga pneu–tubo diagonal e coroa–pneu."
   },
   "diagram.check_uci-frame.svg": {
     "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"225\" viewBox=\"0 0 360 225\" fill=\"none\" stroke=\"#657568\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g fill=\"#24392d\" stroke=\"none\" font-family=\"DejaVu Sans\" font-size=\"19\"><text x=\"10\" y=\"22\">{side}</text><text x=\"252\" y=\"22\">{front_rear}</text></g>\n<path d=\"M244 10V215\" stroke-dasharray=\"4 4\"/>\n<g stroke=\"#24392d\" stroke-width=\"2.1\"><circle cx=\"64\" cy=\"138\" r=\"36\"/><circle cx=\"192\" cy=\"138\" r=\"36\"/><path d=\"M64 138L118 146L98 92L64 138M98 92L170 88L118 146M170 88L192 138\"/><circle cx=\"118\" cy=\"146\" r=\"3.5\" fill=\"#24392d\"/><path d=\"M16 174H236\"/><path d=\"M266 56H342M304 56v36M282 92l-6 44M326 92l6 44\"/><path d=\"M276 164l28-14 28 14v36M276 164v36\"/></g>\n<path data-d=\"bb_height\" d=\"M118 146v28m-4-22 4-6 4 6m-8 16 4 6 4-6\"/>\n<path data-d=\"front_center\" d=\"M118 146v-36M192 138v-28M118 118h74m-6-4 6 4-6 4m-62-8-6 4 6 4\"/>\n<path data-d=\"rear_center\" d=\"M64 138v-28M118 146v-36M64 118h54m-6-4 6 4-6 4m-42-8-6 4 6 4\"/>\n<path data-d=\"overall_length\" d=\"M28 138v64M228 138v64M28 196H228m-7-4 7 4-7 4m-186-8-7 4 7 4\"/>\n<path data-d=\"overall_width\" d=\"M266 44H342M266 38v14M342 38v14\"/>\n<path data-d=\"fork_inside\" d=\"M279 124H329m-6-4 6 4-6 4m-38-8-6 4 6 4\"/>\n<path data-d=\"rear_triangle_inside\" d=\"M276 186H332m-6-4 6 4-6 4m-44-8-6 4 6 4\"/>\n</svg>"

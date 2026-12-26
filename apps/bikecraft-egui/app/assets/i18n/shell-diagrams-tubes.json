@@ -44,8 +44,8 @@
   "en": "Outside diameter at the bottom of the head tube.",
   "de": "Außendurchmesser am unteren Ende des Steuerrohrs.",
   "es": "Diámetro exterior en la base del tubo de dirección.",
-  "fr": "Diamètre extérieur à la base du tube de direction.",
-  "pt": "Diâmetro exterior na base do tubo de direção."
+  "fr": "Diamètre extérieur à la base de la douille de direction.",
+  "pt": "Diâmetro exterior na base do tubo da direção."
  },
  "diagram.tube_sections.head_id": {
   "it": "Diametro del foro da bordo interno a bordo interno, passando per il centro.",
@@ -60,8 +60,8 @@
   "en": "Outside diameter at the top of the head tube.",
   "de": "Außendurchmesser am oberen Ende des Steuerrohrs.",
   "es": "Diámetro exterior en el extremo superior del tubo de dirección.",
-  "fr": "Diamètre extérieur au sommet du tube de direction.",
-  "pt": "Diâmetro exterior no topo do tubo de direção."
+  "fr": "Diamètre extérieur au sommet de la douille de direction.",
+  "pt": "Diâmetro exterior no topo do tubo da direção."
  },
  "diagram.tube_sections.bb_od": {
   "it": "Diametro esterno da bordo a bordo, passando per il centro.",
@@ -112,7 +112,7 @@
   "pt": "Espessura da parede da superfície interior à exterior ao longo de um raio."
  },
  "diagram.seatstay_section.seat_stay_drop": {
-  "it": "Lungo l’asse del tubo sella, dall’attacco del tubo orizzontale a quello dei foderi verticali.",
+  "it": "Lungo l’asse del piantone, dall’attacco del tubo orizzontale a quello dei foderi verticali.",
   "en": "Along the seat-tube axis, from the top-tube junction to the seatstay junction.",
   "de": "Entlang der Sitzrohrachse vom Oberrohranschluss bis zum Sitzstrebenanschluss.",
   "es": "A lo largo del eje del tubo del sillín, desde la unión del tubo superior hasta la de los tirantes.",

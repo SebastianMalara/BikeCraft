@@ -24,6 +24,14 @@ pub(crate) fn record(lang: Lang, document: &Value, of: Of, id: &str) -> String {
     }
 }
 
+/// A guide, port or stop by a name no other one of the document has.
+pub(crate) fn guide(lang: Lang, tubes: &FamilyTubes, document: &Value, id: &str) -> String {
+    bikecraft_core::guide_names(lang.index(), tubes, &document["cables"]["guides"], false)
+        .into_iter()
+        .find(|(of, _)| of == id)
+        .map_or_else(|| record(lang, document, Of::Guide, id), |(_, name)| name)
+}
+
 /// An id inside a text that already names its kind: the number alone for one
 /// the app made (`percorso-2` in "Route {id} added"), else [`record`]'s name.
 pub(crate) fn id_in_text(lang: Lang, document: &Value, of: Of, id: &str) -> String {
@@ -59,7 +67,7 @@ pub(crate) fn part(lang: Lang, document: &Value, id: &str) -> String {
             let text = |key: &str| record[key].as_str().unwrap_or_default();
             let own = text("id");
             let Some(suffix) = id.strip_prefix(own).filter(|_| own.len() > best.0) else { continue };
-            let named = if mount { Named::Mount(own) } else { Named::Guide { id: own, fitting: text("fitting"), tube: text("tube") } };
+            let named = if mount { Named::Mount(own) } else { Named::Guide { id: own, kind: text("kind"), fitting: text("fitting"), tube: text("tube") } };
             if let Some(name) = bikecraft_core::part_name(lang.index(), named, suffix) {
                 best = (own.len(), name);
             }

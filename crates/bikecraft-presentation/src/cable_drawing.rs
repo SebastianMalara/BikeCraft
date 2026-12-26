@@ -22,11 +22,12 @@ pub(super) fn lines(
                 let name = std::array::from_fn(|l| bikecraft_core::guide_named(l, g));
                 let tube = text(&g["tube"]);
                 let tube = if tube.is_empty() { raw("") } else { host(tubes, &tube) };
-                (name, tube, text(&g["id"]))
+                let end = std::array::from_fn(|l| bikecraft_core::guide_end(l, g).to_owned());
+                (name, tube, end, text(&g["id"]))
             })
             .chain(routes.iter().map(|r| {
                 let id = text(&r["id"]);
-                (route_name(&id), raw(""), id)
+                (route_name(&id), raw(""), raw(""), id)
             }))
             .collect(),
     );
@@ -141,28 +142,18 @@ fn fitted(guides: &Value, id: &str) -> Cell {
     std::array::from_fn(|l| bikecraft_core::linked_name(l, guides, id))
 }
 
-/// Each tag's text. One that would repeat says which tube it is on; if it
-/// still repeats, or it has no tube, its id.
-fn told_apart(tags: Vec<(Cell, Cell, String)>) -> Vec<Cell> {
+/// Each tag's text, told apart as the app's lists are: a name that repeats
+/// says its tube, then the end of the tube, then its id.
+fn told_apart(tags: Vec<(Cell, Cell, Cell, String)>) -> Vec<Cell> {
+    let texts: [Vec<String>; 6] = std::array::from_fn(|l| {
+        let rows: Vec<[&str; 4]> = tags
+            .iter()
+            .map(|(name, host, end, id)| [name[l].as_str(), &host[l], &end[l], id])
+            .collect();
+        bikecraft_core::told_apart(&rows)
+    });
     (0..tags.len())
-        .map(|i| {
-            let (name, host, id) = &tags[i];
-            std::array::from_fn(|l| {
-                let same = |other: &&(Cell, Cell, String)| other.0[l] == name[l];
-                if tags.iter().filter(same).count() < 2 {
-                    return name[l].clone();
-                }
-                let here = |other: &&(Cell, Cell, String)| same(other) && other.1[l] == host[l];
-                let mut text = name[l].clone();
-                if !host[l].is_empty() {
-                    text = format!("{text} · {}", host[l]);
-                }
-                if tags.iter().filter(here).count() > 1 {
-                    text = format!("{text} ({id})");
-                }
-                text
-            })
-        })
+        .map(|i| std::array::from_fn(|l| texts[l][i].clone()))
         .collect()
 }
 

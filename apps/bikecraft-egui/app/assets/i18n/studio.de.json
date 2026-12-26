@@ -468,7 +468,7 @@
   "cableStudy.bottlesHelp": "Vergleicht die Zughüllen mit den nominalen Flaschen in jeder möglichen Position.",
   "cableStudy.clearance": "Flaschenfreiraum",
   "cableStudy.failed": "Die Prüfung konnte nicht berechnet werden. Prüfe die Einstellungen und versuche es erneut.",
-  "cableStudy.fixed": "Punkt {index} · Führung {guide}, Kanal {channel} · fest",
+  "cableStudy.fixed": "Punkt {index} · {guide}, Kanal {channel} · fest",
   "cableStudy.from": "Von (°)",
   "cableStudy.help": "Wähle freie Punkte, die sich mit der Lenkung drehen. Führungen und andere Punkte bleiben fest; Verläufe ohne Auswahl werden nicht geprüft.",
   "cableStudy.length": "Länge {value} mm",

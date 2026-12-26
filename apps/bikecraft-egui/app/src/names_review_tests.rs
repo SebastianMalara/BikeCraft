@@ -219,3 +219,124 @@ fn the_filler_warning_is_in_words_and_names_the_alloy() {
     });
     says(&found, "Unterrohr → Steuerrohr: Zusatzwerkstoff AWS A5.10 ER4043 passt nicht zu Rohren aus Stahl");
 }
+
+/// A road frame with a housing stop and a vent on each of two tubes.
+fn fitted_road(lang: Lang) -> BikeCraftApp {
+    let mut app = app(lang);
+    let mut document = road(&app);
+    let guide = |id: &str, tube: &str, kind: &str, fitting: &str, reference: &str, offset: f64| {
+        json!({"id":id,"tube":tube,"placement":{"reference":reference,"offset_mm":offset,"around":"angle","angle_deg":180},
+            "kind":kind,"length_mm":12,"width_mm":5,"channels":1,"stand_off_mm":if kind == "port" { 0 } else { 1 },"fitting":fitting})
+    };
+    let vent = |id: &str, tube: &str, reference: &str| {
+        let mut vent = guide(id, tube, "port", "vent", reference, 40.);
+        vent["length_mm"] = json!(2);
+        vent["width_mm"] = json!(2);
+        vent
+    };
+    let guides = json!([
+        vent("vent-top-tube", "top_tube", "end"),
+        vent("vent-seat-tube", "seat_tube", "start"),
+        guide("guida-5", "top_tube", "stop", "cable", "start", 300.),
+    ]);
+    document = app.engine.operation("assembly.cables", json!({"document":document,"changes":{"guides":guides}})).unwrap();
+    document["accessories"] = json!([]);
+    open(&mut app, document);
+    app
+}
+
+fn picks(app: &mut BikeCraftApp) -> Vec<String> {
+    app.open_command("routing");
+    let form = app.form().unwrap();
+    let field = form.fields.iter().find(|f| f.key == "item").unwrap();
+    let Kind::Choice(options) = &field.kind else { panic!("a picker") };
+    let out = options.iter().map(|(_, label)| label.clone()).collect();
+    app.close_panel();
+    out
+}
+
+#[test]
+fn two_vents_in_one_picker_say_their_tubes() {
+    let mut app = fitted_road(Lang::It);
+    let names = picks(&mut app);
+    assert!(names.contains(&"Foro di sfiato · Orizzontale".to_owned()), "{names:?}");
+    assert!(names.contains(&"Foro di sfiato · Piantone".to_owned()), "{names:?}");
+}
+
+#[test]
+fn a_stop_is_a_stop_in_the_list_and_in_the_tree() {
+    let mut app = fitted_road(Lang::It);
+    let names = picks(&mut app);
+    assert!(names.contains(&"Fermaguaina 5".to_owned()), "{names:?}");
+    let rows = tree(&app);
+    assert!(rows.contains(&"Orizzontale · Fermaguaina 5".to_owned()), "{rows:?}");
+}
+
+#[test]
+fn the_joint_sheet_names_the_filler_as_its_picker_does() {
+    let mut app = app(Lang::It);
+    let mut document = road(&app);
+    document["geometry"]["joining"] = json!({"default":{"method":"tig","filler_alloy":"er4043"}});
+    open(&mut app, document);
+    let report = app.engine.query("frame.workshop", json!({"document":app.doc().document})).unwrap();
+    let (_, rows, _) = crate::forms::officina::joint_sheet(Lang::It, &app.tubes(), &report, "0123456789");
+    assert!(rows.iter().all(|row| row.last().unwrap() == "AWS A5.10 ER4043"), "{rows:?}");
+}
+
+#[test]
+fn the_bom_file_calls_each_part_what_the_screen_does() {
+    let mut app = app(Lang::It);
+    let document = road(&app);
+    let answer = app.engine.query("assembly.mass_properties", json!({"document":document})).unwrap();
+    open(&mut app, answer["document"].clone());
+    let file = crate::forms::esporta::encode(&app, "download_bom").unwrap();
+    let text = String::from_utf8(file.bytes).unwrap();
+    assert!(text.contains(r#""inventory","frame","Telaio""#), "{text}");
+    assert!(text.contains(r#""inventory","front_wheel","Ruota anteriore""#), "{text}");
+}
+
+#[test]
+fn the_cutting_plan_file_calls_each_tube_what_the_print_does() {
+    let mut app = app(Lang::It);
+    let document = road(&app);
+    open(&mut app, document);
+    app.open_command("cut_list");
+    app.form_select("view", "stock".into());
+    let (_, bytes) = crate::forms::officina::export_bytes(&mut app, "download").unwrap().expect("a file");
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.contains("Obliquo ") && !text.contains("down_tube "), "{text}");
+}
+
+/// One word for each main tube in each language, in every text of the app.
+#[test]
+fn a_main_tube_has_one_word_in_each_language() {
+    let rivals: [(&str, &[&str]); 5] = [
+        ("it", &["tubo superiore", "tubo inferiore", "tubo sella", "tubo di sterzo"]),
+        ("de", &["Sattelrohr"]),
+        ("es", &["tubo inferior", "tubo horizontal"]),
+        ("fr", &["tube horizontal", "tube de direction", "tubes de direction", "tube inférieur"]),
+        ("pt", &["tubo inferior", "tubo horizontal"]),
+    ];
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let Some(name) = name.strip_suffix(".json") else { continue };
+        let table: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        // `studio.<code>.json` holds one language, a shell table all six.
+        let own = name.split_once('.').map(|(_, code)| code);
+        for (key, value) in table.as_object().unwrap() {
+            for (code, words) in rivals {
+                let text = match own {
+                    Some(own) if own == code => value.as_str(),
+                    Some(_) => None,
+                    None => value[code].as_str(),
+                };
+                let text = text.unwrap_or_default().to_lowercase();
+                found.extend(words.iter().filter(|word| text.contains(&word.to_lowercase())).map(|word| format!("{name} {key} {code}: {word}")));
+            }
+        }
+    }
+    assert!(found.is_empty(), "{found:#?}");
+}

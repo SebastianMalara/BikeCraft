@@ -293,7 +293,15 @@ pub(crate) fn plan_rows(lang: Lang, tubes: &bikecraft_core::FamilyTubes, plan: &
 /// text]]}`, as typed) for the report's cut list: `{"plan", "csv"}` from the
 /// export worker (at once on native), `None` while it runs.
 fn stock_plan(app: &BikeCraftApp, report: &Value, stock: &Value) -> Option<Result<Value, String>> {
+    // The CSV calls each tube what the printed plan does.
+    let tubes = app.tubes();
+    let names: serde_json::Map<String, Value> = array(&report["cutlist"]["members"])
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .map(|id| (id.to_owned(), member_label(app.lang(), &tubes, id).into()))
+        .collect();
     let request = json!({
+        "names": names,
         "project": report["project"], "members": report["cutlist"]["members"],
         "kerf_mm": stock.get("kerf_mm").unwrap_or(&json!(2.5)), "hand": stock["hand"],
         "unit_mm": app.settings.units.parse(1.0), "inventory": stock["inventory"],

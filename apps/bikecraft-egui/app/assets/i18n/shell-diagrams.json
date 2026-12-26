@@ -30,9 +30,9 @@
   "pt": "Ângulo de direção: eixo da direção em relação à horizontal, medido do lado de trás."
  },
  "diagram.primary.seat_angle": {
-  "it": "Angolo sella: dal centro del movimento alla sommità del tubo sella, rispetto all’orizzontale.",
+  "it": "Angolo sella: dal centro del movimento alla sommità del piantone, rispetto all’orizzontale.",
   "en": "Seat angle: from the BB centre to the seat tube top, against the horizontal.",
-  "de": "Sitzwinkel: von der Tretlagermitte zur Sattelrohr-Oberkante, gegen die Horizontale.",
+  "de": "Sitzwinkel: von der Tretlagermitte zur Sitzrohr-Oberkante, gegen die Horizontale.",
   "es": "Ángulo del tubo del sillín: del centro del pedalier al extremo superior del tubo, con la horizontal.",
   "fr": "Angle du tube de selle : du centre du pédalier au haut du tube de selle, par rapport à l’horizontale.",
   "pt": "Ângulo do tubo do selim: do centro do movimento ao topo do tubo, em relação à horizontal."

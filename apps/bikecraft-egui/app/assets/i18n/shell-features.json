@@ -470,7 +470,7 @@
     "de": "Flaschenhalter-Gewinde M5 · Unterrohr · 64 mm",
     "es": "Roscas de portabidón M5 · tubo diagonal · 64 mm",
     "fr": "Inserts porte-bidon M5 · tube diagonal · 64 mm",
-    "pt": "Roscas de porta-caramanhola M5 · tubo inferior · 64 mm"
+    "pt": "Roscas de porta-caramanhola M5 · tubo diagonal · 64 mm"
   },
   "features.preset.bottle-bosses-m5-64-seat": {
     "it": "Boss borraccia M5 · piantone · 64 mm",
@@ -486,7 +486,7 @@
     "de": "M4-Gewinde · unter dem Unterrohr",
     "es": "Rosca M4 · bajo el tubo diagonal",
     "fr": "Insert M4 · sous le tube diagonal",
-    "pt": "Rosca M4 · sob o tubo inferior"
+    "pt": "Rosca M4 · sob o tubo diagonal"
   },
   "features.preset.rivnut-m5-64": {
     "it": "Inserti filettati M5 · obliquo · 64 mm",
@@ -494,7 +494,7 @@
     "de": "M5-Nietmuttern · Unterrohr · 64 mm",
     "es": "Remaches roscados M5 · tubo diagonal · 64 mm",
     "fr": "Écrous à sertir M5 · tube diagonal · 64 mm",
-    "pt": "Rebites roscados M5 · tubo inferior · 64 mm"
+    "pt": "Rebites roscados M5 · tubo diagonal · 64 mm"
   },
   "features.preset.rack-eyelet-left": {
     "it": "Occhiello portapacchi · fodero alto sinistro",
@@ -526,7 +526,7 @@
     "de": "Kabeleingang · Unterrohr links",
     "es": "Entrada de cable · tubo diagonal izquierda",
     "fr": "Entrée de câble · tube diagonal gauche",
-    "pt": "Entrada de cabo · tubo inferior esquerda"
+    "pt": "Entrada de cabo · tubo diagonal esquerda"
   },
   "features.preset.port-exit-down-tube": {
     "it": "Uscita cavo · obliquo sotto",
@@ -534,7 +534,7 @@
     "de": "Kabelausgang · unter dem Unterrohr",
     "es": "Salida de cable · bajo el tubo diagonal",
     "fr": "Sortie de câble · sous le tube diagonal",
-    "pt": "Saída de cabo · sob o tubo inferior"
+    "pt": "Saída de cabo · sob o tubo diagonal"
   },
   "features.preset.port-electronic-7": {
     "it": "Passaggio cavo elettronico Ø 7",
@@ -558,14 +558,14 @@
     "de": "Zuganschlag · Unterrohr",
     "es": "Tope de funda · tubo diagonal",
     "fr": "Butée de gaine · tube diagonal",
-    "pt": "Batente de bainha · tubo inferior"
+    "pt": "Batente de bainha · tubo diagonal"
   },
   "features.preset.guide-top-tube": {
     "it": "Guida cavo · orizzontale",
     "en": "Cable guide · top tube",
     "de": "Kabelführung · Oberrohr",
     "es": "Guía de cable · tubo superior",
-    "fr": "Guide-câble · tube horizontal",
+    "fr": "Guide-câble · tube supérieur",
     "pt": "Guia de cabo · tubo superior"
   },
   "features.preset.vent-2": {

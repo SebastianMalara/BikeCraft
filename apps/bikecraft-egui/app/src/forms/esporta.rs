@@ -971,7 +971,7 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             if array(&report["inventory"]).is_empty() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&report, &[])))
+            Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&named_report(app, &report), &[])))
         }
         "download_tubes" => tube_file(app),
         "download_bom" => {
@@ -980,7 +980,7 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             if report.is_null() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(FileExport::ready("bikecraft-bom.csv", mass_csv(report, &catalog_evidence(scene, lang))))
+            Ok(FileExport::ready("bikecraft-bom.csv", mass_csv(&named_report(app, report), &catalog_evidence(scene, lang))))
         }
         _ => Err(lang.t("core.exportFailed").into()),
     }
@@ -1110,6 +1110,22 @@ fn push_csv_header(out: &mut String, columns: &[&str]) {
         out.push('"');
     }
     out.push_str("\r\n");
+}
+
+/// The mass report as the app's BOM files list it: `label`, the column people
+/// read, holds each part's name on screen. Every other value is the report's.
+pub fn named_report(app: &BikeCraftApp, report: &Value) -> Value {
+    named_rows(app.lang(), &app.tubes(), &app.doc().document, report)
+}
+
+pub(crate) fn named_rows(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, report: &Value) -> Value {
+    let mut report = report.clone();
+    for key in ["inventory", "orphan_components"] {
+        for row in report[key].as_array_mut().into_iter().flatten() {
+            row["label"] = super::verifiche::mass_name(lang, tubes, document, row).into();
+        }
+    }
+    report
 }
 
 /// studio.js massCsv, including its optional cable and catalogue columns,

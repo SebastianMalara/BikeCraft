@@ -303,9 +303,17 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
         return f;
     };
     let name = |i: &Item| item_name(c.lang, &c.app.doc().document, i.mount, i.id());
-    // Two records that read the same on one tube also show their ids.
+    // Records that read the same on one tube also say the end, or show their ids.
     let shown: Vec<String> = all.iter().map(|i| format!("{} · {}", tube_label(c, i.tube()), name(i))).collect();
-    let picks = all.iter().zip(&shown).map(|(i, text)| (i.key.clone(), bikecraft_core::unique(text.clone(), i.id(), &shown))).collect();
+    let guides = guide_rows(c.lang, &c.app.tubes(), &c.app.doc().document);
+    let picks = all
+        .iter()
+        .zip(&shown)
+        .map(|(i, text)| {
+            let guide = guides.iter().find(|(id, _)| !i.mount && id == i.id());
+            (i.key.clone(), guide.map_or_else(|| bikecraft_core::unique(text.clone(), i.id(), &shown), |g| g.1.clone()))
+        })
+        .collect();
     f.push(c.choice("item", "features.item", picks, &item.key).behaviour(Behaviour::Selector));
     f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
     f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
@@ -362,6 +370,11 @@ pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
                 .unwrap_or_else(|| name(id))
         }
     }
+}
+
+/// Each guide as "tube · name", no two alike: `(id, text)`.
+fn guide_rows(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value) -> Vec<(String, String)> {
+    bikecraft_core::guide_names(lang.index(), tubes, &document["cables"]["guides"], true)
 }
 
 /// A feature's name: a mount's, or a guide record's.
@@ -438,7 +451,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     && g["station_mm"].as_f64() < m["placement"]["station_mm"].as_f64()
                 {
                     let id = g["id"].as_str().unwrap_or_default();
-                    list.push((id.into(), record(c.lang, &c.app.doc().document, Of::Guide, id)));
+                    list.push((id.into(), super::record_names::guide(c.lang, &c.app.tubes(), &c.app.doc().document, id)));
                 }
             }
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
@@ -455,7 +468,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     Kind::Info,
                     format!(
                         "{} · {}° → {bb}",
-                        record(c.lang, &c.app.doc().document, Of::Guide, id),
+                        super::record_names::guide(c.lang, &c.app.tubes(), &c.app.doc().document, id),
                         c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)
                     ),
                 )
@@ -1128,12 +1141,17 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         return Vec::new();
     }
     let lang = app.lang();
+    let guides = guide_rows(lang, &app.tubes(), &app.doc().document);
     let rows: Vec<TreeRow> = items(app)
         .iter()
         .map(|i| {
             let tube = i.tube();
+            let guide = guides.iter().find(|(id, _)| !i.mount && id == i.id());
             TreeRow {
-                label: format!("{} · {}", host_name(lang, &app.tubes(), tube), item_name(lang, &app.doc().document, i.mount, i.id())),
+                label: guide.map_or_else(
+                    || format!("{} · {}", host_name(lang, &app.tubes(), tube), item_name(lang, &app.doc().document, i.mount, i.id())),
+                    |g| g.1.clone(),
+                ),
                 value: lang.t(&format!("features.type.{}", i.kind())).into(),
                 cmd: "features",
                 sel: vec![("item".into(), i.key.clone())],

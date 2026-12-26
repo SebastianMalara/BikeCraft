@@ -238,7 +238,8 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
             &name("drilling.csv"),
             Ok(files.drilling.into_bytes()),
         )?;
-        let stock = bikecraft_stock::plan(&files.project, &files.stock, &Value::Null);
+        let tube = |id: &str| files.names.get(id).cloned().unwrap_or_else(|| id.into());
+        let stock = bikecraft_stock::plan_named(&files.project, &files.stock, &Value::Null, &tube);
         let printed = stock.as_ref().map_err(Clone::clone).and_then(|(plan, _)| {
             let number = |v: &Value| {
                 let text = format!("{:.2}", v.as_f64().unwrap_or_default());

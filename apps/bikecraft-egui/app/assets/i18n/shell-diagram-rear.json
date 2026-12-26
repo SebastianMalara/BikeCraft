@@ -22,7 +22,7 @@
   "pt": "Distância horizontal do centro do eixo traseiro ao centro do movimento pedaleiro."
  },
  "diagram.rear.rear_wheel_gap": {
-  "it": "Spazio minimo tra la gomma posteriore e la superficie più vicina tra tubo sella e scatola del movimento.",
+  "it": "Spazio minimo tra la gomma posteriore e la superficie più vicina tra piantone e scatola del movimento.",
   "en": "Smallest gap from the rear tyre to whichever is nearer: the seat tube or the bottom bracket shell.",
   "de": "Kleinster Abstand vom Hinterreifen zur näheren Oberfläche: Sitzrohr oder Tretlagergehäuse.",
   "es": "Holgura mínima del neumático trasero a la superficie más cercana, sea el tubo del sillín o la caja del pedalier.",
@@ -30,7 +30,7 @@
   "pt": "Folga mínima do pneu traseiro à superfície mais próxima, tubo do selim ou caixa do movimento pedaleiro."
  },
  "diagram.rear.rear_axle_to_seat_tube": {
-  "it": "Dal centro dell’asse posteriore, in perpendicolare al bordo posteriore del tratto rettilineo superiore del tubo sella.",
+  "it": "Dal centro dell’asse posteriore, in perpendicolare al bordo posteriore del tratto rettilineo superiore del piantone.",
   "en": "From the rear axle centre, perpendicular to the rear edge of the upper straight section of the seat tube.",
   "de": "Von der Hinterachsmitte senkrecht zur Hinterkante des oberen geraden Sitzrohrabschnitts.",
   "es": "Desde el centro del eje trasero, perpendicular al borde posterior del tramo recto superior del tubo del sillín.",

@@ -330,6 +330,35 @@ fn files(app: &mut BikeCraftApp, document: &Value, lang: Lang, texts: &mut Vec<(
     }
 }
 
+/// One record, one name: what the routing list calls a guide, port, stop, clip,
+/// vent or drain is what the project tree and the side sheet call it.
+fn one_name_per_fitting(app: &mut BikeCraftApp, document: &Value, lang: Lang) {
+    app.open_command("routing");
+    let form = app.form().expect("the routing panel");
+    let field = form.fields.iter().find(|f| f.key == "item").expect("its element picker");
+    let Kind::Choice(picks) = &field.kind else { panic!("a picker") };
+    let picks: Vec<(String, String)> =
+        picks.iter().filter_map(|(value, label)| Some((value.strip_prefix("g:")?.to_owned(), label.clone()))).collect();
+    app.close_panel();
+    let tree: Vec<(String, String)> = bikecraft_egui::forms::features::tree(app)
+        .into_iter()
+        .flat_map(|group| group.rows)
+        .filter_map(|row| Some((row.sel.first()?.1.strip_prefix("g:")?.to_owned(), row.label)))
+        .collect();
+    let payload = json!({"document":document,"view":"side","settings":{"paper":"a3","orientation":"landscape","language":lang.code()}});
+    let sheet = bikecraft_presentation::sheet::from_payload(&payload, app.engine.resources()).unwrap();
+    let sheet = svg_texts(sheet["svg"].as_str().unwrap());
+    let vents = document["cables"]["guides"].as_array().unwrap().iter().filter(|g| g["fitting"] == "vent").count();
+    assert!(vents > 1 && picks.len() > 5, "{vents} vents, {picks:?}");
+    for (id, name) in &picks {
+        // The tree writes the tube first, the other two after a name that repeats.
+        let kind = name.split(" · ").next().unwrap();
+        let row = &tree.iter().find(|(of, _)| of == id).expect("its tree row").1;
+        assert!(row.split(" · ").any(|part| part == kind), "{id}: the list says {name:?}, the tree {row:?}");
+        assert!(sheet.iter().any(|text| text == name), "{id}: the list says {name:?}, not the side sheet: {sheet:?}");
+    }
+}
+
 /// `text` holds `id` as a word of its own, ignoring letter case.
 fn shows_ci(text: &str, id: &str) -> bool {
     if id.is_empty() {
@@ -497,7 +526,14 @@ fn form_texts(app: &BikeCraftApp, at: &str, out: &mut Vec<(String, String)>) -> 
         add(&field.label);
         field.hint.iter().for_each(|h| add(h));
         match &field.kind {
-            Kind::Choice(options) | Kind::Chips(options) => options.iter().for_each(|(_, label)| add(label)),
+            Kind::Choice(options) | Kind::Chips(options) => {
+                // Two records in one picker never share a name.
+                let mut labels = BTreeSet::new();
+                for (value, label) in options {
+                    assert!(labels.insert(label), "{at} {}: {value} reads like another pick, {label:?}", field.key);
+                    add(label);
+                }
+            }
             Kind::Switch(options) => options.iter().for_each(|(_, label)| add(label)),
             Kind::Table { columns, rows } => columns.iter().chain(rows.iter().flatten()).for_each(|cell| add(cell)),
             Kind::Info => add(&field.value),
@@ -624,6 +660,11 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         let guides = document["cables"]["guides"].as_array_mut().unwrap();
         let vent = guides.iter_mut().find(|g| g["fitting"] == "vent" && g["tube"] != "down_tube").expect("a vent was added");
         vent["id"] = json!("vent-down-tube");
+        // A second vent, on another tube: two records of one kind in every list.
+        let mut second = vent.clone();
+        second["id"] = json!("vent-seat-tube");
+        second["tube"] = json!("seat_tube");
+        guides.push(second);
         // Ensure a guide, stop, clip and drain all exist in the same document.
         let guide_id = guides
             .iter()
@@ -749,6 +790,7 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         read(&cut_h, "workshop(cut_incomplete)", &mut texts);
 
         read(&h, "opened", &mut texts);
+        one_name_per_fitting(on(&mut h), &document, lang);
         let mounts = ids(&document["accessories"]);
         let guides = ids(&document["cables"]["guides"]);
         let routes = ids(&document["cables"]["routes"]);
