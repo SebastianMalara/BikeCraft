@@ -1989,7 +1989,7 @@
   "longtail.error.deckBehind": "Il piano deve estendersi dietro l’asse posteriore: aumenta la lunghezza o arretra l’inizio.",
   "longtail.field.bb_drop": "Drop movimento",
   "longtail.field.chainstay": "Carro (mm)",
-  "longtail.field.deck_front_from_axle_mm": "Inizio piano dall’asse (mm, + avanti)",
+  "longtail.field.deck_front_from_axle_mm": "Inizio piano dall’asse (+ avanti)",
   "longtail.field.deck_length_mm": "Lunghezza piano (mm)",
   "longtail.field.deck_thickness_mm": "Spessore piano (mm)",
   "longtail.field.deck_top_from_axle_mm": "Piano sopra l’asse (mm)",

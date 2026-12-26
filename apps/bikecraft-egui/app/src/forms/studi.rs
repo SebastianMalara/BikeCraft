@@ -19,6 +19,8 @@ const GEOMETRY: &str = "geometry";
 /// The line that says frame and study differ, and its button.
 pub(crate) const NUMBERS: &str = "study.numbers";
 const BSD: &[Number] = &[("front_bsd", Mm), ("rear_bsd", Mm)];
+/// The entry of `Doc::study_numbers` for the last Apply; no study has this name.
+const APPLIED: &str = "applied";
 
 pub(crate) fn persists(cmd: &str) -> bool {
     PROJECT_STUDIES.contains(&cmd) || cmd == "power_unit"
@@ -777,8 +779,11 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     // The numbers in the fields are not readings: a refusal leaves them as they were.
     let config = solved.as_ref().map_or(&inputs[CONFIG], |p| &p.result[CONFIG]);
     let line_row = form.fields.len();
+    // "Updated" answers an Apply made in this panel, not a study found already saved.
+    // The row stays with no text: the draft is kept by row, and the mark comes after its reset.
     if study != Study::Power && study.saved(ctx.app, &study.source(ctx)).is_object() {
-        let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
+        let answered = ctx.app.doc().study_numbers.get(APPLIED) == Some(&applied_mark(ctx.app));
+        let status = if answered && shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
         form.info("study.saved", status, String::new());
     }
     match study {
@@ -924,6 +929,11 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     }
     form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
     form
+}
+
+/// The panel and revision an Apply answered: its "updated" line shows only there.
+fn applied_mark(app: &BikeCraftApp) -> Value {
+    json!([app.panel().map(|panel| panel.opened), app.doc().history.revision()])
 }
 
 /// Which half of a study's inputs a number belongs to.
@@ -1147,6 +1157,8 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             app.doc_mut().study_numbers.insert(study.key().to_owned(), held);
         }
         app.commit_step(next, cmd, "");
+        let mark = applied_mark(app);
+        app.doc_mut().study_numbers.insert(APPLIED.to_owned(), mark);
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }

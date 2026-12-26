@@ -1989,7 +1989,7 @@
   "longtail.error.deckBehind": "A plataforma deve estender-se atrás do eixo traseiro: aumenta-a ou recua o início.",
   "longtail.field.bb_drop": "Rebaixamento do pedaleiro (mm)",
   "longtail.field.chainstay": "Escora (mm)",
-  "longtail.field.deck_front_from_axle_mm": "Início da plataforma desde o eixo (mm, + à frente)",
+  "longtail.field.deck_front_from_axle_mm": "Início da plataforma desde o eixo (+ à frente)",
   "longtail.field.deck_length_mm": "Comprimento da plataforma (mm)",
   "longtail.field.deck_thickness_mm": "Espessura da plataforma (mm)",
   "longtail.field.deck_top_from_axle_mm": "Plataforma acima do eixo (mm)",

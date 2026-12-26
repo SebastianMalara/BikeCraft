@@ -661,6 +661,49 @@ fn the_line_and_its_button_fit_a_phone() {
 }
 
 #[test]
+fn the_updated_line_only_answers_an_apply_made_in_this_panel() {
+    let mut a = with_saved_study("longtail", "deck_width_mm");
+    let saved = |a: &BikeCraftApp| a.form().unwrap().field("study.saved").is_some_and(|line| !line.label.is_empty());
+    assert!(saved(&a), "after Apply");
+    a.close_panel();
+    a.open_command("longtail");
+    assert!(!saved(&a), "opening a saved study");
+    set(&mut a, "deck_width_mm", "171");
+    a.form_action(PREVIEW);
+    assert!(saved(&a), "after the second Apply");
+    a.go_to(a.doc().history.steps().len() - 2);
+    assert!(!saved(&a), "that Apply was undone");
+}
+
+#[test]
+fn the_deck_start_label_keeps_its_direction_and_no_fixed_unit() {
+    for lang in Lang::ALL {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+        assert!(a.load(frame_of("longtail"), None, "opened", true));
+        a.open_command("longtail");
+        let label = a.form().unwrap().field("deck_front_from_axle_mm").unwrap().label.clone();
+        assert!(label.contains("(+ ") && !label.contains("mm"), "{}: {label}", lang.code());
+    }
+}
+
+#[test]
+fn long_john_handles_name_their_numbers_as_the_panel_does() {
+    for lang in Lang::ALL {
+        let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang, ..Settings::default() }, false);
+        assert!(h.state_mut().as_mut().unwrap().load(frame_of("long_john"), None, "opened", true));
+        settle(&mut h);
+        for key in ["fork_length_mm", "fork_offset_mm", "front_tire_radius_mm", "bucket_length_mm", "bucket_height_mm"] {
+            let name = lang.t(&format!("special.bakfiets.{key}")).trim_end_matches(" (mm)").to_owned();
+            let named = h.query_all_by_label_contains(&format!(" · {name} · ")).next().is_some();
+            assert!(named, "{}: no handle named {name}", lang.code());
+        }
+        for raw in ["length mm", "offset mm", "height mm", "radius mm"] {
+            assert!(h.query_all_by_label_contains(raw).next().is_none(), "{}: a raw key, {raw}", lang.code());
+        }
+    }
+}
+
+#[test]
 fn window_apply_saves_the_study_and_cancel_discards_only_unapplied_edits() {
     let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::En, ..Settings::default() }, false);
     {

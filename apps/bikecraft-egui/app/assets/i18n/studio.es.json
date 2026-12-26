@@ -1989,7 +1989,7 @@
   "longtail.error.deckBehind": "La plataforma debe extenderse detrás del eje trasero: alárgala o retrasa su inicio.",
   "longtail.field.bb_drop": "Caída del pedalier (mm)",
   "longtail.field.chainstay": "Vaina (mm)",
-  "longtail.field.deck_front_from_axle_mm": "Inicio plataforma desde el eje (mm, + adelante)",
+  "longtail.field.deck_front_from_axle_mm": "Inicio plataforma desde el eje (+ adelante)",
   "longtail.field.deck_length_mm": "Longitud plataforma (mm)",
   "longtail.field.deck_thickness_mm": "Espesor plataforma (mm)",
   "longtail.field.deck_top_from_axle_mm": "Plataforma sobre el eje (mm)",
