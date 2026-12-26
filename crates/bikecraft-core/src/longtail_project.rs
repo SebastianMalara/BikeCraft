@@ -230,11 +230,24 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         let list = list
             .as_array_mut()
             .ok_or_else(|| CoreError::validation("Invalid longtail topology members"))?;
-        list.retain(|item| !item["id"].as_str().unwrap_or("").starts_with(PREFIX));
-        list.extend(generated[key].as_array().unwrap().clone());
+        let generated = generated[key].as_array().unwrap();
+        if own {
+            // Only the generator's own members change; hand-made ones may share the prefix.
+            for next in generated {
+                match list.iter_mut().find(|item| item["id"] == next["id"]) {
+                    Some(item) => *item = next.clone(),
+                    None => list.push(next.clone()),
+                }
+            }
+        } else {
+            list.retain(|item| !item["id"].as_str().unwrap_or("").starts_with(PREFIX));
+            list.extend(generated.clone());
+        }
     }
     // Ordinary mixte rails must meet declared material, rather than an axle datum.
-    for member in topology["extra_tubes"].as_array_mut().unwrap() {
+    // A Long-tail's own members stay as saved.
+    let rails = topology["extra_tubes"].as_array_mut().unwrap();
+    for member in rails.iter_mut().filter(|_| !own) {
         for end in ["start", "end"] {
             if member[end]["tube"] == "rear_axle" {
                 let left = member[end]["fraction"].as_f64().unwrap_or(0.) >= 0.5;

@@ -499,10 +499,46 @@ fn apply_checks_the_study_it_would_save() {
         } else {
             assert_eq!(held(&after, "longtail", "deck_length_mm").as_f64(), Some(550.0));
             assert_eq!(after["studies"], before["studies"], "the saved study must stay as it was");
+            let said = a.lang().t("diagram.studies.kept");
+            assert!(a.toasts.iter().any(|t| t.text == said), "a kept study is not announced as updated");
         }
         let (said, _) = line(&a).expect("line");
         assert!(said.starts_with(&label(&a, "deck_front_from_axle_mm")), "{command}: {said}");
     }
+}
+
+#[test]
+fn a_study_saved_by_apply_configuration_opens_again() {
+    // 406 wheel, deck top 310, 25 thick, 10 clearance: a 50 tyre on the frame, 60 in the study.
+    let mut a = app();
+    let mut document = a
+        .engine
+        .operation(
+            "project.longtail.apply",
+            json!({"document": frame_of("longtail"),
+                   "configuration": {"deck_top_from_axle_mm": 310, "deck_thickness_mm": 25, "min_tire_clearance_mm": 10},
+                   "geometry": {"rear_tire_height": 50}}),
+        )
+        .unwrap();
+    let study = json!({"configuration": document["geometry"]["longtail"], "geometry": {"rear_tire_height": 60}});
+    document["studies"]["longtail"] = json!({"source": "project", "project": study});
+    assert!(a.load(document, None, "opened", true));
+    a.open_command("longtail");
+    set(&mut a, "deck_top_from_axle_mm", "292");
+    a.form_action("apply_project");
+    assert!(a.panel().is_none_or(|p| p.error.is_none()), "{:?}", a.panel().map(|p| &p.error));
+    assert_eq!(a.doc().document["geometry"]["longtail"]["deck_top_from_axle_mm"].as_f64(), Some(292.0));
+
+    let bytes = bikecraft_host::project::save(&a.doc().document);
+    let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+    let mut b = app();
+    assert!(b.load(reopened, None, "opened", true));
+    b.open_command("longtail");
+    b.form_action(NUMBERS);
+    b.form_action(PREVIEW);
+    assert!(b.panel().unwrap().error.is_none(), "{:?}", b.panel().unwrap().error);
+    assert!(b.form().unwrap().field("study.error").is_none(), "the saved study does not calculate");
+    assert_eq!(shown(&b, "rear_tire_height"), 60.0);
 }
 
 #[test]
@@ -639,7 +675,7 @@ fn change_frame(a: &mut BikeCraftApp, family: &str, key: &str) -> f64 {
                 .collect();
             let payload = json!({"document":document, "family":family, "variant":document["special_frame"]["variant"],
                                  "name":document["geometry"]["name"], "geometry":geometry, "configuration":configuration});
-            // The operation builds the frame anew; an edit of it keeps the saved studies.
+            // The same family and variant: the operation changes only this number. Studies are kept, as a drag keeps them.
             let mut next = a.engine.operation("project.special_frame.apply", payload).unwrap();
             next["studies"] = document["studies"].clone();
             next

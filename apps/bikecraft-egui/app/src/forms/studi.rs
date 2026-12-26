@@ -575,7 +575,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
         }) {
             return hit.preview.clone();
         }
-        let preview = solve(ctx, study, inputs, &source).map(Rc::new);
+        let preview = solve(ctx, study, inputs, &source, &ctx.app.doc().document).map(Rc::new);
         *cache = Some(CachedPreview {
             revision: revision.to_owned(),
             study,
@@ -600,15 +600,15 @@ fn longtail_geometry(geometry: &Value) -> Map<String, Value> {
     held
 }
 
-fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Preview, String> {
+/// `active` is the project the study is read on: the open one, or the one about to be committed.
+fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str, active: &Value) -> Result<Preview, String> {
     let app = ctx.app;
-    let active = &app.doc().document;
     let mut payload = inputs.clone();
     let mut geometry = Map::new();
     if study == Study::Longtail {
         // longtail.js: start, geometryChanges and calculate run project.geometry
         // on the study copy, then ask project.longtail about that candidate.
-        let frame = longtail_frame(app, source);
+        let frame = if source == PRESET { &longtail_preset().0 } else { engine::frame(active) };
         let mut edited = payload.as_object_mut().expect("study inputs").remove("geometry").unwrap_or(Value::Null);
         if let Some(typed) = edited.as_object_mut() {
             // Only real overrides: repeating a number is no redesign.
@@ -620,7 +620,17 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str) -> Result<Previe
         }
         let document = if edited.as_object().is_some_and(|m| !m.is_empty()) {
             // The candidate takes what project.longtail.apply takes: no tyre width.
-            app.engine.operation("project.geometry", json!({"document": frame, "changes": edited}))?
+            let change = |changes: &Value| app.engine.operation("project.geometry", json!({"document": frame, "changes": changes}));
+            change(&edited).or_else(|error| {
+                // A study's wheel may clear its own deck and not the frame's: try the two together.
+                let mut deck = engine::geometry(frame)["longtail"].clone();
+                let (Some(deck_map), Some(study)) = (deck.as_object_mut(), payload[CONFIG].as_object()) else {
+                    return Err(error);
+                };
+                deck_map.extend(study.clone());
+                edited["longtail"] = deck;
+                change(&edited).map_err(|_| error)
+            })?
         } else {
             frame.clone()
         };
@@ -1161,14 +1171,19 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         let mut studies = engine::frame(before)["studies"].clone();
         inputs[CONFIG] = solved.result[CONFIG].clone();
         let stored = if study == Study::Longtail { &studies[cmd][&source] } else { &studies[cmd] };
-        // What is saved must solve too, not only what is shown.
+        // What is saved must solve too, on the frame that is committed, not only what is shown.
+        let mut next = if applying_geometry { apply_project(app, study, &solved)? } else { before.clone() };
         let mut refused = None;
+        let mut kept = false;
         if stored.is_object() {
             let merged = edited_only(stored.clone(), &inputs, &edited);
-            match solve(&ctx, study, &merged, &source) {
+            match solve(&ctx, study, &merged, &source, &next) {
                 Ok(_) => inputs = merged,
                 // The frame still takes what is shown; the study stays as it was.
-                Err(_) if applying_geometry => inputs = stored.clone(),
+                Err(_) if applying_geometry => {
+                    inputs = stored.clone();
+                    kept = true;
+                }
                 Err(error) => refused = Some(error),
             }
         }
@@ -1179,7 +1194,6 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             }
             return Err(app.focus_panel_error(field, shown));
         }
-        let mut next = if applying_geometry { apply_project(app, study, &solved)? } else { before.clone() };
         if study == Study::Longtail {
             studies[cmd][&source] = inputs;
             studies[cmd]["source"] = json!(source);
@@ -1205,7 +1219,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
-        let message = study_text(app.lang(), SAVED, "done");
+        let message = study_text(app.lang(), if kept { "diagram.studies.kept" } else { SAVED }, "done");
         app.toast(message.to_owned(), false);
         app.announcements.status(message);
         return Ok(None);

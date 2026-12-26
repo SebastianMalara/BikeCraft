@@ -235,9 +235,17 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
     {
         return crate::tandem_project::apply(payload, &f, variant, resources);
     }
-    if crate::front_cargo::is_family(family)
-        && !(family == "long_john" && payload["configuration"].get("front_offset_x_mm").is_some())
-    {
+    // The frame's own family and variant: only what was given changes, as with a drag.
+    let marker = &loaded["special_frame"];
+    let own = marker["family"] == family && marker["variant"] == variant;
+    // On its own frame the material route is asked for with one of its cargo dimensions.
+    let asks_material = payload["configuration"].as_object().is_some_and(|c| {
+        c.keys()
+            .any(|k| f["cargo_presets"][0]["inputs"].get(k).is_some())
+    });
+    let marker_frame = family == "long_john"
+        && (payload["configuration"].get("front_offset_x_mm").is_some() || own && !asks_material);
+    if crate::front_cargo::is_family(family) && !marker_frame {
         if payload
             .get("geometry")
             .is_some_and(|g| g.as_object().is_some_and(|o| !o.is_empty()))
@@ -271,10 +279,10 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
     if !changes.is_object() {
         return Err(error("Special frame geometry must be an object"));
     }
-    // The frame's own family and variant: only what was given changes, as with a drag.
-    let marker = &loaded["special_frame"];
-    let own = marker["family"] == family && marker["variant"] == variant;
-    let mut configuration = payload.get("configuration").cloned();
+    let mut configuration = payload
+        .get("configuration")
+        .filter(|v| !v.is_null())
+        .cloned();
     let mut doc = if own {
         let base = bare(loaded);
         if let Some(name) = name {

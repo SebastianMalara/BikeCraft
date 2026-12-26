@@ -38,9 +38,17 @@ attachments can slide along their respective stay and rail.
 ## Canonical application
 
 `project.special_frame.apply` accepts `family`, optional `variant`, `document`,
-`configuration`, numeric `geometry` dimensions and `name`. Omitted variant and
-configuration use catalog/family defaults. It validates and solves the result
-before returning a new document. It never modifies the supplied document.
+`configuration`, numeric `geometry` dimensions and `name`. An omitted variant is
+the family’s default. It validates and solves the result before returning a new
+document. It never modifies the supplied document.
+
+When `document` already is the requested family and variant (a Long-tail, or the
+marker of a long john or tandem), only what is given changes: `configuration` is
+a patch on the saved one, and hand edits stay. A marked long john takes the
+material deck route only when `configuration` names one of its cargo dimensions
+(`deck_length_mm`, `deck_height_mm`, `front_bsd`, `head_angle`). Another family
+or variant, or a call without `document`, builds the frame anew from the
+defaults.
 
 Wizard creation uses the family’s starting preset. A call supplying a source
 document on this path requires an unlocked, unmounted frame.
