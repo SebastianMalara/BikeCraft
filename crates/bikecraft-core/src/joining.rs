@@ -145,8 +145,12 @@ pub const JOINTS: &[&str] = &[
     "seat_bridge_left",
 ];
 
+/// The sentence also travels as refusal data, for a UI that words the joint,
+/// method and material in its own language.
 fn invalid(message: impl Into<String>) -> CoreError {
-    CoreError::new("validation_error", "/geometry/joining", message)
+    let message = message.into();
+    CoreError::new("validation_error", "/geometry/joining", message.clone())
+        .mismatch_words("joining", &message, "", "")
 }
 
 fn numbers(s: &Setting) -> [(&'static str, Option<f64>); 5] {
@@ -800,12 +804,7 @@ pub(crate) fn guard(
         .into_iter()
         .find(|d| !old.contains(d))
     {
-        // The sentence also travels as refusal data, for a UI that words the
-        // method and material in its own language.
-        Some(new) => {
-            let message = new["message"].as_str().unwrap_or_default();
-            Err(invalid(message).mismatch_words("joining", message, "", ""))
-        }
+        Some(new) => Err(invalid(new["message"].as_str().unwrap_or_default())),
         None => Ok(()),
     }
 }

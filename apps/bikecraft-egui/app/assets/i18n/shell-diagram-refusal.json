@@ -55,6 +55,38 @@
     "fr": "Configurez d’abord un frein à disque sur cette roue.",
     "pt": "Configure primeiro um travão de disco nesta roda."
   },
+  "diagram.refusal.jointFiller": {
+    "it": "{joint}: il materiale d’apporto {filler} non si usa con {method}.",
+    "en": "{joint}: filler {filler} is not used with {method}.",
+    "de": "{joint}: Den Zusatzwerkstoff {filler} gibt es nicht für {method}.",
+    "es": "{joint}: el material de aportación {filler} no se usa con {method}.",
+    "fr": "{joint} : le métal d’apport {filler} ne s’emploie pas avec {method}.",
+    "pt": "{joint}: o material de adição {filler} não se usa com {method}."
+  },
+  "diagram.refusal.jointMethod": {
+    "it": "{joint}: ci sono impostazioni senza un metodo. Scegli prima un metodo di giunzione.",
+    "en": "{joint}: some settings have no method. Choose a joining method first.",
+    "de": "{joint}: Einigen Einstellungen fehlt das Verfahren. Wähle zuerst ein Fügeverfahren.",
+    "es": "{joint}: hay ajustes sin método. Elige primero un método de unión.",
+    "fr": "{joint} : des réglages n’ont pas de méthode. Choisissez d’abord une méthode d’assemblage.",
+    "pt": "{joint}: há definições sem método. Escolha primeiro um método de união."
+  },
+  "diagram.refusal.jointRange": {
+    "it": "{joint}, {setting}: per {method} il valore va da {min} a {max}.",
+    "en": "{joint}, {setting}: for {method} the value goes from {min} to {max}.",
+    "de": "{joint}, {setting}: Für {method} liegt der Wert zwischen {min} und {max}.",
+    "es": "{joint}, {setting}: para {method} el valor va de {min} a {max}.",
+    "fr": "{joint}, {setting} : pour {method}, la valeur va de {min} à {max}.",
+    "pt": "{joint}, {setting}: para {method} o valor vai de {min} a {max}."
+  },
+  "diagram.refusal.jointSetting": {
+    "it": "{joint}: «{setting}» non si usa con {method}, ma ha ancora un valore salvato.",
+    "en": "{joint}: “{setting}” is not used with {method}, but still has a saved value.",
+    "de": "{joint}: „{setting}“ gibt es bei {method} nicht, hat aber noch einen gespeicherten Wert.",
+    "es": "{joint}: «{setting}» no se usa con {method}, pero aún tiene un valor guardado.",
+    "fr": "{joint} : « {setting} » ne s’emploie pas avec {method}, mais garde une valeur enregistrée.",
+    "pt": "{joint}: «{setting}» não se usa com {method}, mas ainda tem um valor guardado."
+  },
   "diagram.refusal.joining": {
     "it": "{method}: non adatto a tubi di questo materiale: {material}.",
     "en": "{method}: not suited to tubes of this material: {material}.",

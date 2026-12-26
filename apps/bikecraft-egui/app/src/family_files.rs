@@ -4,7 +4,7 @@ use crate::{
     app::BikeCraftApp,
     engine::frame,
     export_job::{self, Export},
-    forms::{componenti::deferred::Status, esporta, member_mass_door, officina, officina_door},
+    forms::{esporta, member_mass_door, officina, officina_door},
     i18n::Lang,
     io, sheet,
 };
@@ -378,11 +378,16 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
             for m in members {
                 let id = m["id"].as_i64().unwrap();
                 let mut selected = ids.contains(&id);
-                if ui.checkbox(&mut selected, m["label"].as_str().unwrap()).changed() {
+                let tick = ui.checkbox(&mut selected, m["label"].as_str().unwrap());
+                if tick.changed() {
                     doc.sheet.export_notes.1.clear();
                     ids.retain(|n| *n != id);
                     if selected {
                         ids.push(id)
+                    }
+                    // A click focuses nothing: Tab has to go on from the box.
+                    if held.is_some() {
+                        tick.request_focus();
                     }
                 }
             }
@@ -392,25 +397,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
             let label = format!("{} · ZIP ({})", lang.t("run.files"), ids.len());
             let button = ui.add_enabled(held.is_none(), egui::Button::new(label)).on_hover_text(lang.t("run.archive"));
             zip = button.clicked();
-            if !member_mass_door::sizes_wait(&mut app.announcements, ui, lang, &button) {
-                if let Some((state, line)) = &held {
-                    // As `sizes_wait`, which takes over once the module is here.
-                    let id = egui::Id::unique("sizes-held");
-                    let failed = *state == Status::Failed;
-                    let changed = app.announcements.deferred(id, failed, line);
-                    ui.label(line);
-                    if failed {
-                        ui.data_mut(|d| d.insert_temp(id, true));
-                        let retry = bikecraft_ui_kit::widgets::button(ui, lang.t("parts.retry"), bikecraft_ui_kit::widgets::Kind::Quiet, true);
-                        if changed {
-                            retry.request_focus();
-                        }
-                        if retry.clicked() {
-                            member_mass_door::retry();
-                        }
-                    }
-                }
-            }
+            member_mass_door::sizes_wait(&mut app.announcements, ui, lang, &button);
         }
         if zip {
             let archive = archive(app);

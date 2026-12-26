@@ -389,6 +389,9 @@ fn the_sizes_menu_retry_has_the_keyboard_and_the_shared_ring() {
         h.step();
         let header = h.get_by_label(Lang::It.t("run.files")).rect().center();
         tap(&mut h, header);
+        MODULE.set(if module { Status::Loading } else { Status::Ready });
+        TEXTS.set(if module { Status::Ready } else { Status::Loading });
+        settle(&mut h);
         MODULE.set(if module { Status::Failed } else { Status::Ready });
         TEXTS.set(if module { Status::Ready } else { Status::Failed });
         settle(&mut h);
@@ -405,4 +408,147 @@ fn the_sizes_menu_retry_has_the_keyboard_and_the_shared_ring() {
         settle(&mut h);
         assert_eq!(retries(&h), 0, "module={module}");
     }
+}
+
+/// The road sample with `joining` and `materials`, its Joints panel open.
+fn joints_with(joining: serde_json::Value, materials: serde_json::Value) -> Harness<'static, State> {
+    let mut h = carbon_desktop();
+    let mut doc = app(&mut h).doc().document.clone();
+    doc["geometry"]["joining"] = joining;
+    doc["geometry"]["member_materials"] = materials;
+    let what = format!("{} {}", doc["geometry"]["joining"], doc["geometry"]["member_materials"]);
+    assert!(app(&mut h).load(doc, None, "opened", true), "{what}");
+    app(&mut h).open_command("joints");
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn every_refused_joining_edit_says_why() {
+    use serde_json::json;
+    let tig = json!({"default": {"method": "tig"}});
+    let top = |setting: serde_json::Value| json!({"default": {"method": "tig"}, "joints": {"top_head": setting}});
+    // What is done, the document before it, and the words the refusal must use.
+    let cases: [(&str, &str, serde_json::Value, serde_json::Value, &[&str]); 7] = [
+        ("d.filler_alloy", "er4043", tig.clone(), json!({}), &["er4043 non va bene per", "Acciaio"]),
+        ("frame_method", "tig", json!({}), json!({"head_tube": "aluminium"}), &["metalli diversi", "Alluminio, Acciaio"]),
+        ("frame_method", "tig", json!({}), json!({"head_tube": "carbon"}), &["TIG", "Carbonio"]),
+        ("d.fillet_radius_mm", "99", tig.clone(), json!({}), &["Predefinito", "il valore va da 0 mm a 6 mm"]),
+        ("frame_method", "fillet_brazed", top(json!({"filler_alloy": "er70s_2"})), json!({}), &["er70s_2 non si usa con"]),
+        ("frame_method", "", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["Scegli prima un metodo"]),
+        ("frame_method", "bonded", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["non si usa con", "Congiunzioni incollate"]),
+    ];
+    for (key, value, joining, materials, words) in cases {
+        let mut h = joints_with(joining, materials);
+        let before = app(&mut h).doc().document.clone();
+        if key == "frame_method" {
+            app(&mut h).form_instant(key, value);
+        } else {
+            let p = app(&mut h).panel_mut().unwrap();
+            let i = p.draft_keys.iter().position(|k| k == key).expect(key);
+            p.draft[i] = value.into();
+            app(&mut h).apply_panel();
+        }
+        settle(&mut h);
+        let said = app(&mut h).panel().unwrap().error.clone().unwrap_or_default();
+        for word in words {
+            assert!(said.contains(word), "{key}={value}: {word:?} not in {said:?}");
+        }
+        assert_eq!(app(&mut h).doc().document, before, "{key}={value}: saved file");
+        if key != "frame_method" {
+            let p = app(&mut h).panel().unwrap();
+            let i = p.draft_keys.iter().position(|k| k == key).unwrap();
+            assert_eq!(p.draft[i], value, "the choice stays in the panel");
+        }
+    }
+}
+
+#[test]
+fn a_refusal_without_its_texts_stays_general() {
+    let mut h = joints_with(serde_json::json!({"default": {"method": "tig"}}), serde_json::json!({}));
+    TEXTS.set(Status::Loading);
+    let p = app(&mut h).panel_mut().unwrap();
+    let i = p.draft_keys.iter().position(|k| k == "d.filler_alloy").unwrap();
+    p.draft[i] = "er4043".into();
+    app(&mut h).apply_panel();
+    assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(Lang::It.t("refusal.fallback")));
+    TEXTS.set(Status::Ready);
+}
+
+/// The Sizes menu on its own, its size not ticked yet.
+fn sizes_menu() -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(egui::vec2(320.0, 700.0)).with_max_steps(12).build_ui_state(
+        |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| {
+                let mut app = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                app.new_from_starter("metal_endurance_road_m");
+                let run = |v: serde_json::Value, app: &BikeCraftApp| bikecraft_core::size_run::run(&v, app.engine.resources()).unwrap();
+                let preview = run(serde_json::json!({"action":"preview","document":app.doc().document}), &app);
+                let request = serde_json::json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]});
+                let mut result = run(request, &app);
+                app.commit(result["document"].take(), "size_run", "");
+                app
+            });
+            crate::family_files::menu(app, ui);
+        },
+        None,
+    );
+    h.step();
+    let header = h.get_by_label(Lang::It.t("run.files")).rect().center();
+    tap(&mut h, header);
+    h
+}
+
+fn ringed_retry(h: &Harness<'static, State>, what: &str) {
+    let retry = Lang::It.t("parts.retry");
+    assert_focus_on(h, retry, what);
+    let button = h.query_all_by(|n| n.role() == Role::Button && n.label().as_deref() == Some(retry)).next().unwrap().rect();
+    let ringed = h.output().shapes.iter().any(|s| {
+        matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.width == 2.0 && r.rect.contains_rect(button) && r.rect.width() < button.width() + 8.0)
+    });
+    assert!(ringed, "{what}: no ring around {button:?}");
+}
+
+#[test]
+fn a_size_ticked_after_the_failure_keeps_the_keyboard_and_tab_reaches_retry() {
+    for module in [false, true] {
+        MODULE.set(if module { Status::Failed } else { Status::Ready });
+        TEXTS.set(if module { Status::Ready } else { Status::Failed });
+        let mut h = sizes_menu();
+        let size = h.query_all_by(|n| n.role() == Role::CheckBox).next().unwrap().rect().center();
+        tap(&mut h, size);
+        let on_box = h.query_all_by(|n| n.is_focused() && n.role() == Role::CheckBox).count();
+        assert_eq!(on_box, 1, "module={module}: the keyboard stays on the tick box");
+        let retry = Lang::It.t("parts.retry");
+        for _ in 0..8 {
+            h.key_press(egui::Key::Tab);
+            h.run_steps(2);
+            if h.query_all_by(|n| n.is_focused() && n.label().as_deref() == Some(retry)).count() == 1 {
+                break;
+            }
+        }
+        ringed_retry(&h, &format!("present module={module}"));
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Ready);
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+        assert_eq!(retries(&h), 0, "module={module}");
+    }
+}
+
+#[test]
+fn a_wait_that_fails_on_screen_hands_retry_the_keyboard() {
+    for module in [false, true] {
+        MODULE.set(if module { Status::Loading } else { Status::Ready });
+        TEXTS.set(if module { Status::Ready } else { Status::Loading });
+        let mut h = sizes_menu();
+        let size = h.query_all_by(|n| n.role() == Role::CheckBox).next().unwrap().rect().center();
+        tap(&mut h, size);
+        MODULE.set(if module { Status::Failed } else { Status::Ready });
+        TEXTS.set(if module { Status::Ready } else { Status::Failed });
+        settle(&mut h);
+        ringed_retry(&h, &format!("live module={module}"));
+    }
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Ready);
 }

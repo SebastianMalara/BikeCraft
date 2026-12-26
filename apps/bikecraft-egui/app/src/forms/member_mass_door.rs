@@ -12,6 +12,7 @@ use super::{
 };
 use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
+use bikecraft_ui_kit::widgets;
 use crate::i18n::Lang;
 
 /// Joint id to what the core says about it.
@@ -171,11 +172,36 @@ pub(crate) fn chosen(lang: Lang, workshop: &Value, document: &Value, id: &str) -
     gate(status(lang), || lazy_member_mass::chosen(lang, workshop, document, id)).unwrap_or_default()
 }
 
-/// The Sizes menu's wait on the weight texts under its `zip` button. `false`
-/// while the module is not here: the menu then shows its own line and Retry.
+/// The Sizes menu's wait under its `zip` button, module here or not. Retry takes
+/// the keyboard only when a waiting line on screen turns into a failure; `zip`
+/// takes it back.
 #[inline(never)]
-pub(crate) fn sizes_wait(announcements: &mut Announcements, ui: &mut egui::Ui, lang: Lang, zip: &egui::Response) -> bool {
-    gate(deferred::module_status(), || lazy_member_mass::sizes_wait(announcements, ui, lang, hold(lang), zip)).is_some()
+pub(crate) fn sizes_wait(announcements: &mut Announcements, ui: &mut egui::Ui, lang: Lang, zip: &egui::Response) {
+    let id = egui::Id::unique("sizes-held");
+    // The frame the line was last drawn, and whether it offered Retry then.
+    let last = ui.data(|d| d.get_temp::<(u64, bool)>(id));
+    let Some((state, line)) = hold(lang) else {
+        ui.data_mut(|d| d.remove_temp::<(u64, bool)>(id));
+        if last.is_some_and(|(_, offered)| offered) {
+            zip.request_focus();
+        }
+        return;
+    };
+    let failed = state == Status::Failed;
+    let frame = ui.ctx().cumulative_frame_nr();
+    let changed = announcements.deferred(id, failed, &line);
+    let waited = last.is_some_and(|(at, _)| at + 1 >= frame);
+    ui.data_mut(|d| d.insert_temp(id, (frame, failed || last.is_some_and(|(_, offered)| offered))));
+    ui.label(line);
+    if failed {
+        let button = widgets::button(ui, lang.t("parts.retry"), widgets::Kind::Quiet, true);
+        if changed && waited {
+            button.request_focus();
+        }
+        if button.clicked() {
+            retry();
+        }
+    }
 }
 
 /// Why a joint's automatic filler was withheld (screen and PDF).

@@ -4,12 +4,9 @@
 use bikecraft_core::{joining::Cause, member_mass};
 use std::collections::BTreeMap;
 
-use bikecraft_ui_kit::widgets;
 use serde_json::Value;
 
-use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
-use crate::forms::componenti::deferred::{self, Status};
 use crate::forms::member_mass_door::Chosen;
 use crate::forms::officina::{array, member_label};
 use crate::forms::{Ctx, Form};
@@ -210,38 +207,6 @@ pub(super) fn chosen(lang: Lang, workshop: &Value, document: &Value, id: &str) -
         stock_code: text("stock_code"),
         stock_source: text("stock_source"),
         conflict: conflict_summary(lang, &row["conflict"]),
-    }
-}
-
-/// The same announcement and keyboard rules as a waiting panel: said once,
-/// Retry takes the keyboard after a failure, and `zip` takes it back.
-#[inline(never)]
-pub(super) fn sizes_wait(
-    announcements: &mut Announcements,
-    ui: &mut egui::Ui,
-    lang: Lang,
-    held: Option<(Status, String)>,
-    zip: &egui::Response,
-) {
-    let id = egui::Id::unique("sizes-held");
-    let Some((state, line)) = held else {
-        if ui.data_mut(|d| d.remove_temp::<bool>(id)).is_some() {
-            zip.request_focus();
-        }
-        return;
-    };
-    let failed = state == Status::Failed;
-    let changed = announcements.deferred(id, failed, &line);
-    ui.label(line);
-    if failed {
-        ui.data_mut(|d| d.insert_temp(id, true));
-        let retry = widgets::button(ui, lang.t("parts.retry"), widgets::Kind::Quiet, true);
-        if changed {
-            retry.request_focus();
-        }
-        if retry.clicked() {
-            deferred::retry_module();
-        }
     }
 }
 
