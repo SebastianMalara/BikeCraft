@@ -188,16 +188,24 @@ pub(crate) fn mirror_stay_onto_other(rear: &mut Value, role: &str) -> CoreResult
     Ok(())
 }
 
-/// Whether mirroring a start station onto the other side keeps the pair
-/// mirrored. The bottom bracket shell host is reflected (station 1 - f); any
-/// other host that lies across the frame would put both starts on the same
-/// side, and a host the drawing cannot resolve is not known to the mirror.
-pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &str) -> bool {
-    if tube == "bb_shell" {
-        return true;
-    }
+pub(crate) const OFF_CENTRE_HOST_MSG: &str =
+    "This start host is off the centre plane; unlink the stays to edit the station";
+
+/// Endpoints of a stay start host tube in construction coordinates.
+pub(crate) fn stay_host_axis(
+    geometry: &Value,
+    spec: &FrameSpec,
+    tube: &str,
+) -> Option<([f64; 3], [f64; 3])> {
     let points = &geometry["points"];
-    let axis = match tube {
+    match tube {
+        "bb_shell" => {
+            let bb = p(&points["bb"]);
+            Some((
+                [bb[0], -spec.bb_width / 2., bb[2]],
+                [bb[0], spec.bb_width / 2., bb[2]],
+            ))
+        }
         "rear_axle" => {
             let rear = p(&points["rear_axle"]);
             Some((
@@ -217,14 +225,18 @@ pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &s
                     .and_then(|tubes| tubes.iter().find(|t| t["id"].as_str() == Some(tube)))
                     .map(|t| (p(&t["start"]), p(&t["end"])))
             }),
-    };
-    match axis {
-        Some((a, b)) => {
-            let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            !(d[1].abs() > d[0].abs() && d[1].abs() > d[2].abs())
-        }
-        None => false,
     }
+}
+
+/// Whether mirroring a start station onto the other side keeps the pair
+/// mirrored. The bottom bracket shell host is reflected (station 1 - f); any
+/// other host must lie in the bike's centre plane (Y = 0 along the whole tube)
+/// and be resolvable by the drawing.
+pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &str) -> bool {
+    if tube == "bb_shell" {
+        return true;
+    }
+    stay_host_axis(geometry, spec, tube).is_some_and(|(a, b)| a[1].abs() <= 1e-6 && b[1].abs() <= 1e-6)
 }
 
 fn number_field(value: &Value, key: &str) -> CoreResult<Option<f64>> {
@@ -306,10 +318,27 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         }
         return Ok(Some(rear));
     }
-    let link = linked(&rear, family, input);
+    // Like stay attachment drags, set_start_host takes linkage from the
+    // document only and ignores link_stays in the request.
+    let link = if input.get("set_start_host").is_some() {
+        linked(&rear, family, &Value::Null)
+    } else {
+        linked(&rear, family, input)
+    };
     if rear.is_null() {
         rear = implicit_stays(base)?;
     }
+    let other = format!(
+        "{family}_{}",
+        if role.ends_with("_left") {
+            "drive"
+        } else {
+            "left"
+        }
+    );
+    let other_host_tube = rear["stays"][&other]["start_host"]["tube"]
+        .as_str()
+        .map(str::to_owned);
     let stay = &mut rear["stays"][role];
     if !stay.is_object() {
         return Err(CoreError::validation("Unknown stay"));
@@ -382,10 +411,15 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
             .as_str()
             .ok_or_else(|| CoreError::validation("This stay has no host tube"))?
             .to_owned();
-        if link && !mirrored_host_station(&base.geometry, &base.spec, &tube) {
-            return Err(CoreError::geometry(
-                "This start host lies across the frame; unlink the stays to edit the station",
-            ));
+        if link {
+            if other_host_tube.as_deref() != Some(tube.as_str()) {
+                return Err(CoreError::geometry(
+                    "Linked stays must share a start host tube to edit the station",
+                ));
+            }
+            if !mirrored_host_station(&base.geometry, &base.spec, &tube) {
+                return Err(CoreError::geometry(OFF_CENTRE_HOST_MSG));
+            }
         }
         stay["start_host"]["fraction"] = json!(fraction);
     } else if let Some(fit) = input.get("set_catalog_fit") {
