@@ -527,10 +527,6 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         })
         .unwrap_or((headers[0], Vec::new()));
     let (heading, placed, _, mut banner_y) = stack(&mut texts, header, &short);
-    if let Some(heading) = heading {
-        let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
-        crate::a11y::heading(ui, &label, title);
-    }
     for (index, (rect, text)) in placed.iter().enumerate() {
         let response = ui.interact(*rect, ui.unique_id().with(("stay-clearance", index)), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
@@ -577,13 +573,27 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner_y = rect.bottom() + 4.0;
     }
 
+    // What gave way to the clearances comes back wherever room is left, the names first.
+    for (name, shown, bottom) in [("left", header.1, false), ("drive", header.2, true)] {
+        if !shown {
+            texts.side(side_label(name), ink, bottom);
+        }
+    }
+    if let Some(heading) = heading.or_else(|| texts.banner(top, title, ink)) {
+        let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
+        crate::a11y::heading(ui, &label, title);
+    }
+
     let mut placed = texts.placed.clone();
     let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, texts: &texts.placed, placed: &mut placed };
-    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
+    let gaps = || projection.gaps.iter().filter(|gap| gap.drive == (side == "drive"));
+    for gap in gaps() {
+        let others: Vec<Pos2> =
+            gaps().filter(|other| other.ring != gap.ring).map(|other| to_screen([other.at[0] as f32, other.at[1] as f32])).collect();
         let index = usize::from(gap.ring);
         let Some((text, warn)) = clearance_rows.get(index) else { continue };
         let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
-        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
+        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &others, &mut layout);
     }
 
     if fixed || touch_navigation {
@@ -892,7 +902,17 @@ impl BadgeLayout<'_> {
     }
 }
 
-fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, colors: (Color32, Color32), layout: &mut BadgeLayout) {
+#[allow(clippy::too_many_arguments)]
+fn gap_marker(
+    ui: &Ui,
+    painter: &Painter,
+    at: Pos2,
+    badge: &str,
+    text: &str,
+    colors: (Color32, Color32),
+    others: &[Pos2],
+    layout: &mut BadgeLayout,
+) {
     let (ink, bg) = colors;
     let free = layout.free;
     if !free.contains(at) {
@@ -900,10 +920,16 @@ fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, col
     }
     // The circle stays on the gap, and it and the line keep off every text, or all goes.
     let texts = layout.texts;
-    if texts.iter().any(|t| t.expand(5.0).contains(at)) {
+    // The boxes of the markers before this one follow the texts in what is placed.
+    let boxes = layout.placed.iter().skip(texts.len());
+    if texts.iter().chain(boxes).any(|t| t.expand(5.0).contains(at)) {
         return;
     }
     let off_texts = |rect: Rect| {
+        // Nor does the box cover another marker's circle.
+        if others.iter().any(|other| rect.expand(5.0).contains(*other)) {
+            return false;
+        }
         let line = rect.center() - at;
         let steps = (line.length() / 2.0).ceil().max(1.0) as usize;
         !(0..=steps).map(|i| at + line * (i as f32 / steps as f32)).any(|p| texts.iter().any(|t| t.expand(1.0).contains(p)))

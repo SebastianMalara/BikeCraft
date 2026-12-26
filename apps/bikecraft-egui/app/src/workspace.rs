@@ -1328,11 +1328,17 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             }
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
+        // A mouse only drags a tube's handle. It senses clicks for the sake of a first tap,
+        // which assistive tools are not to be told about.
+        let drag_only = !finger && matches!(tap, Some(Tap::Tube(_)));
         // A finger's tap is aimed below; a mouse, a key or a screen reader means this widget.
         if let Some(tap) = tap.filter(|t| !matches!(t, Tap::Tube(_)) && own_click(&resp)) {
             open_tap(app, ui.ctx(), tap);
         }
         resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
+        if drag_only {
+            ui.ctx().accesskit_node_builder(resp.id, |node| node.remove_action(egui::accesskit::Action::Click));
+        }
         let resp = resp.on_hover_text(format!("{name}\n{hint}"));
         if hovered || dragging {
             ui.ctx().set_cursor_icon(if dragging {

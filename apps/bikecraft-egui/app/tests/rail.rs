@@ -7,7 +7,7 @@ use bikecraft_egui::commands::{COMMANDS, Env, Run};
 use bikecraft_egui::forms::Kind;
 use bikecraft_egui::i18n::Lang;
 use bikecraft_egui::io::Action;
-use bikecraft_egui::settings::{Settings, ThemeMode};
+use bikecraft_egui::settings::{Settings, ThemeMode, Units};
 use bikecraft_egui::store::Memory;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Role, TouchPhase, Vec2, vec2};
 use egui_kittest::Harness;
@@ -1119,7 +1119,13 @@ fn a_drop_down_keeps_its_row_when_a_resize_shows_or_hides_the_rail() {
 #[test]
 fn the_plan_captions_keep_clear_of_the_fit_button() {
     // Width, text scale, list, panel: the panel or the list leaves no canvas to write on.
-    const NOWHERE: [(f32, f32, bool, bool); 7] = [
+    // Each width is one window's, so it names the height too.
+    const NOWHERE: [(f32, f32, bool, bool); 11] = [
+        // The open card leaves no height, or the list a strip 40 wide.
+        (320.0, 1.25, false, true),
+        (320.0, 1.25, true, false),
+        (667.0, 1.25, false, true),
+        (844.0, 1.25, false, true),
         (320.0, 1.5, false, true),
         (320.0, 1.5, true, false),
         (390.0, 1.5, true, false),
@@ -1127,6 +1133,39 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
         (667.0, 1.5, false, false),
         (667.0, 1.5, false, true),
         (844.0, 1.5, false, true),
+    ];
+    // The title and the side names that find no room once every clearance is written.
+    const TITLE: usize = 0;
+    const DRIVE: usize = 1;
+    const LEFT: usize = 2;
+    const EVERY: &[Lang] = &[Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
+    type Case = (f32, f32, bool, bool, usize, &'static [Lang]);
+    const LEFT_OUT: &[Case] = &[
+        // 104 wide beside the list: narrower than "Nichtantriebsseite" at 11.
+        (320.0, 1.0, true, false, LEFT, &[Lang::De]),
+        // 192 by 222: the two clearances and the side names fill it.
+        (320.0, 1.25, false, false, TITLE, &[Lang::De, Lang::En, Lang::Es, Lang::It]),
+        // 149 by 147: the values' short line and the side names fill it.
+        (320.0, 1.5, false, false, TITLE, EVERY),
+        // 312 by 183 above the open card: the German clearances take it.
+        (390.0, 1.25, false, true, TITLE, &[Lang::De]),
+        // 96 wide beside the list: narrower than "Nichtantriebsseite".
+        (390.0, 1.25, true, false, LEFT, &[Lang::De]),
+        // 260 by 71 above the open card: room for the values and little else.
+        (390.0, 1.5, false, true, TITLE, EVERY),
+        (390.0, 1.5, false, true, LEFT, &[Lang::De, Lang::Es, Lang::Fr, Lang::It, Lang::Pt]),
+        // 44 wide beside the list: only English fits anything, and not these.
+        (390.0, 1.5, true, false, TITLE, &[Lang::En]),
+        (390.0, 1.5, true, false, DRIVE, &[Lang::En]),
+        // 470 by 40 under the ribbon: two rows, both for the clearances.
+        (667.0, 1.25, false, false, TITLE, EVERY),
+        // 229 by 159 beside the list: the clearances take it.
+        (667.0, 1.5, true, false, TITLE, &[Lang::De, Lang::Es, Lang::It, Lang::Pt]),
+        (667.0, 1.5, true, false, LEFT, &[Lang::De]),
+        (667.0, 1.5, true, false, DRIVE, &[Lang::De, Lang::Fr]),
+        // 499 by 28 under the ribbon: one row, for the values.
+        (844.0, 1.5, false, false, TITLE, EVERY),
+        (844.0, 1.5, false, false, LEFT, &[Lang::De, Lang::Fr, Lang::It]),
     ];
     let doc: serde_json::Value =
         serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");
@@ -1136,7 +1175,7 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
     for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
         for size in sizes {
             for (scale, list, panel) in
-                [1.0, 1.5].into_iter().flat_map(|s| [(s, false, true), (s, false, false), (s, true, true), (s, true, false)])
+                [1.0, 1.25, 1.5].into_iter().flat_map(|s| [(s, false, true), (s, false, false), (s, true, true), (s, true, false)])
             {
                 let mut h = project(size, scale, 0);
                 app(&mut h).settings.lang = lang;
@@ -1177,7 +1216,8 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                 let sides = [lang.t("plan.driveR"), lang.t("plan.leftL")];
                 let title = lang.t("plan.overhead");
                 // The plan's texts are those painted with the title, a side's name or a clearance.
-                let plan = |s: &str| s == title || sides.contains(&s) || s.trim_start_matches("⚠ ").starts_with("H ");
+                let plan =
+                    |s: &str| s == title || sides.contains(&s) || s.trim_start_matches("⚠ ").replace('\u{a0}', " ").starts_with("H ");
                 let Some(clip) = texts.iter().find(|t| plan(t.1.text())).map(|t| t.0) else {
                     if !NOWHERE.contains(&(size.x, scale, list, panel)) {
                         failed.push(format!("{what}: no text at all, free {:?}", layout.free));
@@ -1207,18 +1247,37 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                     })
                     .flat_map(|[a, b]| (0..=40).map(move |i| *a + (*b - *a) * (i as f32 / 40.0)))
                     .collect();
+                let ends: Vec<(Pos2, Pos2)> = h
+                    .output()
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::LineSegment { points, .. } if s.clip_rect == clip && circles.contains(&points[0]) => {
+                            Some((points[0], points[1]))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                for (circle, own) in &ends {
+                    // A box is 24 square around its letter; its own line ends at its centre.
+                    for letter in badges.iter().map(|b| b.center()).filter(|c| c.distance(*own) > 2.0) {
+                        if Rect::from_center_size(letter, vec2(24.0, 24.0)).expand(4.0).contains(*circle) {
+                            failed.push(format!("{what}: the circle at {circle:?} on the box at {letter:?}"));
+                        }
+                    }
+                }
                 let texts: Vec<_> = texts.iter().filter(|t| t.0 == clip && t.1.text().chars().count() > 3).collect();
                 // Both clearances are on screen: each on its full line, or their values on one short
                 // line that reads as the full ones to a screen reader.
-                let shown: Vec<&str> = texts.iter().map(|t| t.1.text().trim_start_matches("⚠ ")).collect();
+                // The short line holds each badge to its value with a non-breaking space.
+                let spaced: Vec<String> = texts.iter().map(|t| t.1.text().replace('\u{a0}', " ")).collect();
+                let shown: Vec<&str> = spaced.iter().map(|t| t.trim_start_matches("⚠ ")).collect();
                 let short: Vec<&&str> =
                     shown.iter().filter(|s| (s.starts_with("H ") || s.starts_with("I ")) && !s[2..].starts_with('·')).collect();
-                let mut cleared = true;
                 for ring in ["H", "I"] {
                     let full = shown.iter().any(|s| s.starts_with(&format!("{ring} · ")));
                     let brief = short.iter().any(|s| s.starts_with(&format!("{ring} ")) || s.contains(&format!("· {ring} ")));
                     if !full && !brief {
-                        cleared = false;
                         // The 44-point strip beside the list has no room even for the short line.
                         if (size.x, scale, list, panel) != (390.0, 1.5, true, false) {
                             failed.push(format!("{what}: no {ring} clearance, free {:?}", layout.free));
@@ -1228,19 +1287,14 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                         failed.push(format!("{what}: the short line does not read {ring} in full"));
                     }
                 }
-                for name in [title, sides[0], sides[1]] {
-                    // The clearances are worth more than a name or the title.
-                    // Too little room for every one: the title goes first, the panel names it.
-                    let spared = match (size.x, scale, list, panel) {
-                        (320.0, 1.5, false, false) | (390.0, 1.5, false, true) | (844.0, 1.5, false, false) => name == title,
-                        // 44 across: one side's name or none.
-                        (390.0, 1.5, true, false) => true,
-                        // 104 across: narrower than this word at 11.
-                        (320.0, 1.0, true, false) => lang == Lang::De && name == sides[1],
-                        _ => false,
-                    };
-                    if !spared && !cleared && !texts.iter().any(|t| t.1.text() == name) {
-                        failed.push(format!("{what}: {name} left out, free {:?}", layout.free));
+                for (which, name) in [(TITLE, title), (DRIVE, sides[0]), (LEFT, sides[1])] {
+                    let spared = LEFT_OUT.iter().any(|&(width, at, listed, open, text, langs)| {
+                        (width, at, listed, open, text) == (size.x, scale, list, panel, which) && langs.contains(&lang)
+                    });
+                    // The list is exact: a text that found room is taken off it.
+                    if texts.iter().any(|t| t.1.text() == name) == spared {
+                        let how = if spared { "listed as left out but shown" } else { "left out" };
+                        failed.push(format!("{what}: {name} {how}, free {:?}", layout.free));
                     }
                 }
                 for (i, (_, galley, rect)) in texts.iter().enumerate().map(|(i, t)| (i, *t)) {
@@ -1410,4 +1464,56 @@ fn an_unfolded_tree_forgets_its_field_with_the_project_or_workspace() {
         press(&mut h, at, Press::Click);
         assert_ne!(h.ctx.memory(|m| m.focused()), Some(field), "{case}: the old field took the focus");
     }
+}
+
+/// The short clearance line never parts a badge from its value, or the last value from its
+/// unit, in any language or unit.
+#[test]
+fn the_short_clearance_line_keeps_each_badge_with_its_value() {
+    let doc: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");
+    let mut failed = Vec::new();
+    let mut seen = 0;
+    for lang in Lang::ALL {
+        for units in [Units::Millimetres, Units::Inches] {
+            let mut h = project(vec2(320.0, 568.0), 1.5, 0);
+            app(&mut h).settings.lang = lang;
+            app(&mut h).settings.units = units;
+            assert!(app(&mut h).load(doc.clone(), None, "test", false));
+            settle(&mut h);
+            app(&mut h).open_command("chainstays");
+            settle(&mut h);
+            app(&mut h).form_select("diagram_view", "plan".into());
+            settle(&mut h);
+            let mut p = app(&mut h).prefs();
+            p.params_collapsed = true;
+            app(&mut h).set_prefs(p);
+            settle(&mut h);
+            for shape in &h.output().shapes {
+                let egui::Shape::Text(t) = &shape.shape else { continue };
+                let text = t.galley.text();
+                // The short line: a badge, then a space and no "·".
+                let mut chars = text.chars();
+                if !matches!(chars.next(), Some('H' | 'I')) || !matches!(chars.next(), Some(' ' | '\u{a0}')) || chars.next() == Some('·') {
+                    continue;
+                }
+                seen += 1;
+                let rows: Vec<String> = t.galley.rows.iter().map(|r| r.row.glyphs.iter().map(|g| g.chr).collect()).collect();
+                let unit = if units == Units::Inches { "in" } else { "mm" };
+                let values: Vec<&str> = text.split(" · ").collect();
+                for (i, value) in values.iter().enumerate() {
+                    // As it must stay: badge, value and, on the last, the unit.
+                    let mut whole = value.replace('\u{a0}', " ");
+                    if i + 1 == values.len() && !whole.ends_with(unit) {
+                        whole = format!("{whole} {unit}");
+                    }
+                    if !rows.iter().any(|row| row.replace('\u{a0}', " ").contains(&whole)) {
+                        failed.push(format!("{lang:?} {units:?}: {whole:?} parted in {rows:?}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(seen > 0, "no short line was seen");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
 }

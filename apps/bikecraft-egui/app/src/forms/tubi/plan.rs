@@ -118,13 +118,15 @@ pub(crate) fn clearance_short(lang: Lang, units: Units, projection: &Plan, drive
         .map(|&index| {
             let ring = index == 1;
             let badge = if ring { "I" } else { "H" };
-            let Some(gap) = projection.gaps.iter().find(|g| g.drive == drive && g.ring == ring) else { return format!("{badge} —") };
+            let Some(gap) = projection.gaps.iter().find(|g| g.drive == drive && g.ring == ring) else {
+                return format!("{badge}\u{a0}—");
+            };
             warn |= gap.lower < if ring { 2.0 } else { 4.0 };
             let (low, high) = (number(gap.lower), number(gap.upper));
-            if low == high { format!("{badge} {low}") } else { format!("{badge} {low}…{high}") }
+            if low == high { format!("{badge}\u{a0}{low}") } else { format!("{badge}\u{a0}{low}…{high}") }
         })
         .collect();
-    (format!("{} {}", values.join(" · "), units.suffix()), warn)
+    (format!("{}\u{a0}{}", values.join(" · "), units.suffix()), warn)
 }
 
 pub(crate) fn clearances(lang: Lang, units: Units, scene: &Value, role: &str) -> Vec<String> {
@@ -175,7 +177,7 @@ fn clearance_label(
         } else {
             "plan.na"
         });
-        return (if canvas { format!("{badge} · {label}: {reason}") } else { format!("{label} · {reason}") }, false);
+        return (format!("{badge} · {label}{} {reason}", if canvas { ":" } else { " ·" }), false);
     };
     let precision = if units == Units::Inches { 3 } else { 1 };
     let number = |mm| lang.number(units.show(mm), precision);
@@ -192,7 +194,7 @@ fn clearance_label(
     let value = if canvas {
         format!("{badge} · {label}: {distance} {}", units.suffix())
     } else {
-        format!("{label} {distance} {}", units.suffix())
+        format!("{badge} · {label} {distance} {}", units.suffix())
     };
     if status.is_empty() { (value, false) } else { (format!("⚠ {value} · {status}"), true) }
 }
@@ -200,6 +202,19 @@ fn clearance_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The panel's note names its clearances with the drawing's letters.
+    #[test]
+    fn the_panel_clearances_carry_the_drawing_letters() {
+        for (ring, badge) in [(false, "H"), (true, "I")] {
+            let (measured, _) = clearance_label(Lang::En, Units::Millimetres, ring, Some([22.0, 23.0]), true, false, false);
+            let (missing, _) = clearance_label(Lang::En, Units::Millimetres, ring, None, true, false, false);
+            let (warned, warn) = clearance_label(Lang::En, Units::Millimetres, ring, Some([-1.0, 2.0]), true, false, false);
+            assert!(measured.starts_with(&format!("{badge} · ")), "{measured}");
+            assert!(missing.starts_with(&format!("{badge} · ")), "{missing}");
+            assert!(warn && warned.starts_with(&format!("⚠ {badge} · ")), "{warned}");
+        }
+    }
 
     #[test]
     fn clearance_text_is_exact_localized_and_startup_safe() {

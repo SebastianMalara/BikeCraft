@@ -11,7 +11,8 @@ use bikecraft_egui::settings::Settings;
 use bikecraft_presentation::standard_dimensions as sd;
 use bikecraft_ui_kit::panels::TreeMode;
 use egui::{Event, Id, Modifiers, PointerButton, Pos2, Rect, TouchDeviceId, TouchId, TouchPhase, Vec2, pos2, vec2};
-use egui_kittest::{Harness, kittest::Queryable as _};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 type State = Option<BikeCraftApp>;
 
@@ -1122,4 +1123,23 @@ fn a_finger_sees_a_smaller_dot_where_no_number_stands() {
         }
     }
     assert!(tubes > 0, "no tube handle was seen");
+}
+
+/// A mouse click does nothing on a tube's handle, so assistive tools are not told it can be
+/// clicked; a finger's tap opens the tube, and there they are.
+#[test]
+fn a_handle_a_mouse_only_drags_offers_no_click() {
+    for finger in [false, true] {
+        let mut h = with_project(vec2(1440.0, 900.0));
+        if finger {
+            mark_touch(&mut h);
+        }
+        let (_, at) = handles(&h).into_iter().find(|(id, _)| id == "top_head_joint").expect("handle");
+        let clicks: Vec<bool> = h
+            .query_all_by_role(egui::accesskit::Role::Slider)
+            .filter(|n| n.rect().center().distance(at) < 1.0)
+            .map(|n| n.accesskit_node().data().supports_action(egui::accesskit::Action::Click))
+            .collect();
+        assert_eq!(clicks, [finger], "finger {finger}");
+    }
 }
