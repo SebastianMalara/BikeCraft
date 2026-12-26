@@ -154,6 +154,21 @@ fn a_failed_download_offers_retry_in_view_in_every_workshop_panel() {
     }
 }
 
+/// In a browser nothing may be drawn between Try again and the arrival.
+#[test]
+fn a_panel_that_arrives_at_once_after_retry_keeps_the_keyboard() {
+    let mut h = phone();
+    app(&mut h).close_panel();
+    settle(&mut h);
+    MODULE.set(Status::Failed);
+    app(&mut h).open_command("frame_bag");
+    settle(&mut h);
+    assert_focus_on(&h, Lang::It.t("parts.retry"), "frame_bag");
+    MODULE.set(Status::Ready);
+    settle(&mut h);
+    assert_focus_on(&h, "Chiudi (Esc)", "frame_bag");
+}
+
 #[test]
 fn a_workshop_panel_refuses_a_value_after_retry_as_the_others_do() {
     let mut h = phone();

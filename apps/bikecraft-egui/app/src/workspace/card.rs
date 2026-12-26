@@ -297,16 +297,15 @@ fn focus_after_pointer(ui: &Ui, target: &egui::Response) {
 pub(crate) fn focus_after_retry(app: &BikeCraftApp, ui: &Ui, close: &egui::Response, form: Option<&crate::forms::Form>) {
     let Some(opened) = app.panel().map(|p| p.opened) else { return };
     let id = egui::Id::NULL.with(("retried", opened));
-    let deferred = form.and_then(|form| form.deferred.as_ref());
-    if deferred.is_some_and(|(failed, _)| *failed) {
+    if form.and_then(|form| form.deferred.as_ref()).is_some_and(|(failed, _)| *failed) {
         ui.data_mut(|d| d.insert_temp(id, true));
-    } else if ui.data(|d| d.get_temp::<bool>(id)).is_some() && !ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
-        if ui.memory(|m| m.focused()).is_none() {
-            close.request_focus();
-            ui.ctx().request_repaint();
-        } else if deferred.is_none() {
+    } else if ui.data(|d| d.get_temp::<bool>(id)).is_some() {
+        focus_after_pointer(ui, close);
+        // A tap still on the screen: ask again once it is gone.
+        if !ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
             ui.data_mut(|d| d.remove_temp::<bool>(id));
         }
+        ui.ctx().request_repaint();
     }
 }
 
