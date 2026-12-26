@@ -352,11 +352,13 @@ impl FrameSpec {
             joining.validate()?;
         }
         crate::bb_shell::check_standard(self)?;
-        for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
-            .into_iter()
-            .flatten()
-        {
-            sleeve.validate()?;
+        for (name, sleeve) in [
+            ("seat_sleeve", &self.seat_sleeve),
+            ("seat_sleeve_lower", &self.seat_sleeve_lower),
+        ] {
+            if let Some(sleeve) = sleeve {
+                sleeve.validate(name)?;
+            }
         }
         if let Some(slot) = &self.seat_slot {
             slot.validate()?;

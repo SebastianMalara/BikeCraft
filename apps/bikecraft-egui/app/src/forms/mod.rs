@@ -959,13 +959,23 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
     // The box is chosen here, so it is the same before the words arrive and after.
-    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal));
+    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal)).map(|field| box_key(app, field));
     let worded = match refusal {
-        Some(refusal) => diagram::refusal(app, refusal, field),
+        Some(refusal) => diagram::refusal(app, refusal, field.as_deref()),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None => None,
     };
-    (field.map(str::to_owned), worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
+    (field, worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
+}
+
+/// The core names a joint's measure "default.x" or "<joint>.x"; the panel has a box
+/// for the frame default ("d.x") and one for the chosen joint ("j.x").
+fn box_key(app: &BikeCraftApp, field: &str) -> String {
+    match field.rsplit_once('.').filter(|_| app.panel().is_some_and(|p| p.cmd == "joints")) {
+        Some(("default", key)) => format!("d.{key}"),
+        Some((_, key)) => format!("j.{key}"),
+        None => field.to_owned(),
+    }
 }
 
 /// The form's key for the box a rule refuses; `None` when it blames no one box.

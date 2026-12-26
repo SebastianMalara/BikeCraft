@@ -163,6 +163,8 @@ impl Record {
         // A measure outside its range, with the box and limits that say so. Masses,
         // volumes and densities are numbers of their own unit, named by the box.
         let outside = |field, low, high| fail().range(field, low, high, true).unit("");
+        // An uncertainty may not exceed the value it is about.
+        let exceeds = |field, other, value| outside(field, 0., value).against(other);
         for (field, value, low, high) in [
             ("mass_g", self.mass_g, 1e-6, 1e7),
             ("mass_uncertainty_g", self.mass_uncertainty_g, 0., 1e7),
@@ -173,11 +175,12 @@ impl Record {
                 return Err(outside(field, low, high));
             }
         }
-        if self
-            .mass_uncertainty_g
-            .is_some_and(|u| self.mass_g.is_none_or(|m| u > m))
-        {
-            return Err(fail());
+        if let Some(u) = self.mass_uncertainty_g {
+            match self.mass_g {
+                None => return Err(fail()),
+                Some(m) if u > m => return Err(exceeds("mass_uncertainty_g", "mass_g", m)),
+                Some(_) => {}
+            }
         }
         if self.basis == "calculated" {
             if self.mass_g.is_some()
@@ -198,16 +201,22 @@ impl Record {
             if !opt(mat.density_uncertainty_g_cm3, 0., 100., false) {
                 return Err(outside("density_uncertainty_g_cm3", 0., 100.));
             }
-            if !valid_text(&mat.name, 120)
-                || !valid_text(&mat.source, 500)
-                || mat
-                    .density_uncertainty_g_cm3
-                    .is_some_and(|v| v > mat.density_g_cm3)
-                || self
-                    .volume_uncertainty_mm3
-                    .is_some_and(|u| u > self.volume_mm3.unwrap())
-            {
+            if !valid_text(&mat.name, 120) || !valid_text(&mat.source, 500) {
                 return Err(fail());
+            }
+            if mat
+                .density_uncertainty_g_cm3
+                .is_some_and(|v| v > mat.density_g_cm3)
+            {
+                return Err(exceeds(
+                    "density_uncertainty_g_cm3",
+                    "density_g_cm3",
+                    mat.density_g_cm3,
+                ));
+            }
+            let volume = self.volume_mm3.unwrap();
+            if self.volume_uncertainty_mm3.is_some_and(|u| u > volume) {
+                return Err(exceeds("volume_uncertainty_mm3", "volume_mm3", volume));
             }
         } else if self.volume_mm3.is_some()
             || self.volume_uncertainty_mm3.is_some()

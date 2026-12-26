@@ -4,7 +4,7 @@
 
 use crate::app::BikeCraftApp;
 use crate::forms::componenti::deferred::{MODULE, Status, TEXTS};
-use crate::forms::{self, Kind};
+use crate::forms::{self, Kind, Unit};
 use crate::i18n::Lang;
 use crate::settings::Settings;
 use egui::accesskit::Role;
@@ -1141,4 +1141,159 @@ fn a_mass_record_with_something_missing_marks_that_box() {
         }
     }
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+// ----- R12b: core limits that were only words ----------------------------------------
+
+/// A box, the value typed in it and the limits the core holds; `set` is chosen first.
+struct Limit {
+    cmd: &'static str,
+    /// Choices made before typing, as (field, value).
+    choose: Vec<(&'static str, &'static str)>,
+    typed: Vec<(&'static str, String)>,
+    key: String,
+    lo: f64,
+    hi: f64,
+    unit: Unit,
+    /// The heading that tells twin boxes apart.
+    group: Option<&'static str>,
+}
+
+/// Presses the panel's button for each case and reads what is said and marked.
+fn refused_on_its_box(cases: Vec<Limit>) {
+    let mut wrong = Vec::new();
+    let mut h = None;
+    for lang in [Lang::It, Lang::De] {
+        for case in &cases {
+            let h = h.insert(harness(egui::vec2(1440.0, 900.0), PROJECTS[0]));
+            app(h).settings.lang = lang;
+            app(h).open_command(case.cmd);
+            h.run_steps(3);
+            for (key, value) in &case.choose {
+                if key.ends_with("method") {
+                    app(h).form_instant(key, value);
+                } else {
+                    app(h).choose_form_selector(key, (*value).into());
+                }
+                h.run_steps(3);
+            }
+            // The boss study needs a bottle mount to study.
+            if case.cmd == "routing" {
+                app(h).choose_form_action("add_bottle_mount");
+                h.run_steps(5);
+            }
+            let typed: Vec<_> = case.typed.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            type_in(h, &typed);
+            if case.cmd == "routing" {
+                app(h).choose_form_action("run_boss");
+            } else {
+                let apply = lang.t("apply");
+                h.get_by_role_and_label(Role::Button, apply).click();
+            }
+            h.run_steps(4);
+            let form = app(h).form().unwrap();
+            let label = |key: &str| form.field(key).map(|f| f.label.clone()).unwrap_or_default();
+            let mut name = label(&case.key);
+            if let Some(group) = case.group {
+                name = format!("{} · {name}", label(group));
+            }
+            let units = app(h).settings.units;
+            let bound = |v: f64, upper: bool| crate::forms::limit_text(lang, units, case.unit, v, upper);
+            let range = lang.f("geometry.range.closed", &[("field", &name), ("min", &bound(case.lo, false)), ("max", &bound(case.hi, true))]);
+            let said = error(h);
+            if said.as_deref() != Some(range.as_str()) || marked(h).as_deref() != Some(case.key.as_str()) {
+                wrong.push(format!("{lang:?} {} {:?}: {said:?} on {:?}, expected {range:?}", case.key, case.typed, marked(h)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+fn limit(cmd: &'static str, typed: &[(&'static str, &str)], key: &str, lo: f64, hi: f64, unit: Unit) -> Limit {
+    let typed = typed.iter().map(|(k, v)| (*k, (*v).to_owned())).collect();
+    Limit { cmd, choose: Vec::new(), typed, key: key.into(), lo, hi, unit, group: None }
+}
+
+#[test]
+fn a_gusset_seat_sleeve_or_slot_limit_names_its_box() {
+    let mut cases = Vec::new();
+    // Several gussets: the refused one is the marked one.
+    let gusset = |key: &'static str, on: &'static str, lo, hi| {
+        limit("sleeves", &[("gusset.top_head.on", "true"), (on, "true"), (key, "9999999")], key, lo, hi, Unit::Mm)
+    };
+    cases.push(gusset("gusset.top_head.length_mm", "gusset.top_head.on", 10., 250.));
+    cases.push(gusset("gusset.down_head.height_mm", "gusset.down_head.on", 10., 250.));
+    cases.push(gusset("gusset.down_bb.thickness_mm", "gusset.down_bb.on", 0.5, 6.));
+    let sleeve = |on: &'static str, key: &'static str, lo, hi| limit("sleeves", &[(on, "true"), (key, "9999999")], key, lo, hi, Unit::Mm);
+    cases.push(sleeve("seat_sleeve.on", "seat_sleeve.length_mm", 5., 300.));
+    cases.push(sleeve("seat_sleeve.on", "seat_sleeve.wall_mm", 0.2, 10.));
+    cases.push(sleeve("seat_sleeve.on", "seat_sleeve.setback_mm", 0., 300.));
+    cases.push(sleeve("seat_sleeve_lower.on", "seat_sleeve_lower.radial_gap_mm", 0., 5.));
+    cases.push(sleeve("seat_slot.on", "seat_slot.length_mm", 10., 150.));
+    cases.push(sleeve("seat_slot.on", "seat_slot.width_mm", 0.5, 8.));
+    cases.push(limit("sleeves", &[("seat_slot.on", "true"), ("seat_slot.angle_deg", "9999999")], "seat_slot.angle_deg", -180., 180., Unit::Deg));
+    refused_on_its_box(cases);
+}
+
+#[test]
+fn a_joint_limit_names_its_box_and_group() {
+    use bikecraft_core::joining::NUMBERS;
+    let mut cases = Vec::new();
+    for &(method, key, _, lo, hi) in NUMBERS {
+        for (choice, prefix, group) in [("frame_method", "d.", "frame_heading"), ("joint_method", "j.", "joint_heading")] {
+            let key = format!("{prefix}{key}");
+            cases.push(Limit {
+                cmd: "joints",
+                choose: vec![(choice, method.id())],
+                typed: vec![(Box::leak(key.clone().into_boxed_str()) as &'static str, "9999999".to_owned())],
+                key,
+                lo,
+                hi,
+                unit: Unit::Mm,
+                group: Some(group),
+            });
+        }
+    }
+    refused_on_its_box(cases);
+}
+
+#[test]
+fn a_mass_uncertainty_above_its_value_names_both() {
+    const RECORD: [(&str, &str); 6] = [("label", "Zaino"), ("category", "cargo"), ("source", "Bilancia"), ("basis", "measured"), ("mass_g", "100"), ("quantity", "1")];
+    const SOLID: [(&str, &str); 8] = [
+        ("basis", "calculated"),
+        ("mass_g", ""),
+        ("qualified", "true"),
+        ("volume_mm3", "1000"),
+        ("volume_source", "CAD"),
+        ("material_name", "Acciaio"),
+        ("material_source", "Scheda"),
+        ("density_g_cm3", "7.8"),
+    ];
+    let case = |extra: &[(&'static str, &str)], key: &'static str, hi: f64| {
+        let mut typed = RECORD.to_vec();
+        typed.retain(|(k, _)| !extra.iter().any(|(other, _)| other == k));
+        typed.extend_from_slice(extra);
+        limit("mass", &typed, key, 0., hi, Unit::Plain)
+    };
+    let solid = |key: &'static str, typed: &'static str, hi: f64| {
+        let mut extra = SOLID.to_vec();
+        extra.push((key, typed));
+        case(&extra, key, hi)
+    };
+    refused_on_its_box(vec![
+        case(&[("mass_uncertainty_g", "200")], "mass_uncertainty_g", 100.),
+        solid("volume_uncertainty_mm3", "2000", 1000.),
+        solid("density_uncertainty_g_cm3", "8", 7.8),
+    ]);
+}
+
+#[test]
+fn a_boss_access_limit_names_its_box() {
+    let case = |key: &'static str, lo, hi| {
+        let mut c = limit("routing", &[(key, "9999999")], key, lo, hi, Unit::Mm);
+        c.choose = vec![("view", "boss")];
+        c
+    };
+    refused_on_its_box(vec![case("b.tool_radius_mm", 1., 30.), case("b.approach_length_mm", 5., 300.)]);
 }

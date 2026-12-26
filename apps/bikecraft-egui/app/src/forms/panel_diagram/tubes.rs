@@ -1460,9 +1460,22 @@ fn run_boss(app: &mut BikeCraftApp) {
         }
         return;
     };
-    if !(1.0..=30.0).contains(&radius) || !(5.0..=300.0).contains(&length) {
+    // The core's limits, said here because the study is not asked outside them.
+    for (key, label, value, lo, hi) in
+        [("b.tool_radius_mm", "bossAccess.radius", radius, 1.0, 30.0), ("b.approach_length_mm", "bossAccess.length", length, 5.0, 300.0)]
+    {
+        if (lo..=hi).contains(&value) {
+            continue;
+        }
+        let bound = |v, upper| crate::forms::limit_text(lang, units, crate::forms::Unit::Mm, v, upper);
+        let (min, max) = (bound(lo, false), bound(hi, true));
+        // The box's own name, as the form shows it.
+        let name = app.form().and_then(|form| form.field(key).map(|field| field.label.clone()));
+        let name = name.unwrap_or_else(|| lang.t(label).to_owned());
+        let said = lang.f("geometry.range.closed", &[("field", &name), ("min", &min), ("max", &max)]);
         if let Some(p) = app.panel_mut() {
-            p.error = Some(lang.t("bossAccess.failed").to_owned());
+            p.error_field = p.draft_keys.iter().position(|k| k == key);
+            p.error = Some(said);
         }
         return;
     }

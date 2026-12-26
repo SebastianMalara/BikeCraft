@@ -69,6 +69,17 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
                         .find(|key| lang.has(key))?)
                     .to_owned(),
             };
+            // The joints panel has the same boxes twice: say which group this one is in.
+            let group = match field.split_once('.') {
+                Some(("d", _)) => Some("frame_heading"),
+                Some(("j", _)) => Some("joint_heading"),
+                _ => None,
+            };
+            let group = group.filter(|_| app.panel().is_some_and(|p| p.cmd == "joints"));
+            let label = match group.and_then(|key| form.as_ref()?.field(key)) {
+                Some(heading) => format!("{} · {label}", heading.label),
+                None => label,
+            };
             // A part's name is written for the middle of a sentence; here it starts one.
             let mut rest = label.chars();
             let label: String = rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default();
