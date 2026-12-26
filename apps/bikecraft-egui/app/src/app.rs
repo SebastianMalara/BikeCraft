@@ -542,7 +542,7 @@ pub struct BikeCraftApp {
     /// Set while a list opened from the rail stands in for the panel ([`Self::rail_list_open`]).
     pub(crate) rail_list: Option<(u64, usize)>,
     /// Where the focus goes when that list closes: the icon that opened it, or the field that had it.
-    rail_from: Option<egui::Id>,
+    rail_from: Option<((u64, usize), egui::Id)>,
     pub(crate) focus_back: Option<egui::Id>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
@@ -854,7 +854,13 @@ impl BikeCraftApp {
             self.relabel();
         } else if !self.applied_module && crate::forms::componenti::deferred::module_here() {
             // The second module arrived on its own, and its rows with it.
-            self.applied_module = true;
+            self.refresh_on_arrival();
+        }
+    }
+
+    /// The second module's rows come into the draft once, by whoever sees it first.
+    pub(crate) fn refresh_on_arrival(&mut self) {
+        if !std::mem::replace(&mut self.applied_module, true) {
             self.refresh_late();
         }
         self.word_late();
@@ -2969,7 +2975,7 @@ impl BikeCraftApp {
     /// saved preference stays. `opener` takes the focus back, unless a field had it.
     pub(crate) fn open_tree(&mut self, forced: bool, opener: egui::Id) {
         let field = self.ctx.memory(|m| m.focused()).filter(|_| self.ctx.text_edit_focused());
-        self.rail_from = Some(field.unwrap_or(opener));
+        self.rail_from = Some((self.rail_list_key(), field.unwrap_or(opener)));
         if forced {
             self.rail_list = Some(self.rail_list_key());
         } else {
@@ -2988,8 +2994,15 @@ impl BikeCraftApp {
 
     pub(crate) fn close_rail_list(&mut self) {
         self.rail_list = None;
-        self.focus_back = Some(self.rail_from.take().unwrap_or(crate::tree::rail_id("expand")));
+        self.focus_back = Some(self.rail_from.take().map_or_else(|| crate::tree::rail_id("expand"), |(_, id)| id));
         self.ctx.request_repaint();
+    }
+
+    /// Another project or workspace ends what was remembered for this one.
+    pub(crate) fn forget_stale_opener(&mut self) {
+        if self.has_doc() && self.rail_from.is_some_and(|(key, _)| key != self.rail_list_key()) {
+            self.rail_from = None;
+        }
     }
 
     fn set_params_collapsed(&mut self, collapsed: bool) {
@@ -3803,6 +3816,13 @@ impl BikeCraftApp {
         // A modal swallows every shortcut that is not its own: nothing behind it may change.
         // Zoom stays: it changes nothing in the project, and helps to read the dialog.
         let modal = ctx.memory(|m| m.top_modal_layer().is_some());
+        let allowed = |app: &Self, id: &str| {
+            !modal
+                || matches!(id, "zoom_in" | "zoom_out")
+                // Fit view also goes to the project: not from another screen behind a dialog.
+                || (id == "fit_view" && app.screen == Screen::Work)
+                || (id == "settings" && app.settings_open)
+        };
         if !colour_popup_open {
             for c in shifted.chain(plain) {
                 let Some(s) = c.shortcut else { continue };
@@ -3812,18 +3832,12 @@ impl BikeCraftApp {
                 if matches!(c.id, "undo" | "redo") {
                     continue;
                 }
-                if ctx.input_mut(|i| i.consume_shortcut(&s.egui()))
-                    && (!modal
-                        || matches!(c.id, "zoom_in" | "zoom_out")
-                        // Fit view also goes to the project: not from another screen behind a dialog.
-                        || (c.id == "fit_view" && self.screen == Screen::Work)
-                        || (c.id == "settings" && self.settings_open))
-                {
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) && allowed(self, c.id) {
                     self.run_command(c.id, ctx);
                 }
             }
             // ⌘+ also arrives as Plus on some layouts.
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) && allowed(self, "zoom_in") {
                 self.run(Action::ZoomIn, ctx);
             }
         }
