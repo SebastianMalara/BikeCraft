@@ -856,6 +856,7 @@ impl BikeCraftApp {
             // The second module arrived on its own, and its rows with it.
             self.refresh_on_arrival();
         }
+        self.word_late();
     }
 
     /// The second module's rows come into the draft once, by whoever sees it first.
@@ -863,7 +864,6 @@ impl BikeCraftApp {
         if !std::mem::replace(&mut self.applied_module, true) {
             self.refresh_late();
         }
-        self.word_late();
     }
 
     /// Words a refusal that came before its wording, once that is here.
