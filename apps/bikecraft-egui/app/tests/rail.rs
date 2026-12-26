@@ -1283,7 +1283,9 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
                             failed.push(format!("{what}: no {ring} clearance, free {:?}", layout.free));
                         }
                     }
-                    if brief && h.query_all_by_label_contains(&format!("{ring} · ")).next().is_none() {
+                    // In the drawing's own words: the panel's note has others.
+                    let words = lang.t(if ring == "H" { "plan.sc2.fittedTyre" } else { "plan.sc2.ring" });
+                    if brief && h.query_all_by_label_contains(&format!("{ring} · {words}")).next().is_none() {
                         failed.push(format!("{what}: the short line does not read {ring} in full"));
                     }
                 }
@@ -1489,6 +1491,11 @@ fn the_short_clearance_line_keeps_each_badge_with_its_value() {
             p.params_collapsed = true;
             app(&mut h).set_prefs(p);
             settle(&mut h);
+            // The panel beside it says what the two letters stand for, in the plan view too.
+            let notes = app(&mut h).form().expect("form").notes.join(" ");
+            for (ring, words) in [("H", "rear.target.tyre"), ("I", "plan.ring")] {
+                assert!(notes.contains(&format!("{ring} · {}", lang.t(words))), "{lang:?}: {notes}");
+            }
             for shape in &h.output().shapes {
                 let egui::Shape::Text(t) = &shape.shape else { continue };
                 let text = t.galley.text();

@@ -455,6 +455,10 @@ fn stays(c: &Ctx, chain: bool) -> Form {
         }
         if f.schematic {
             f.notes.push(plan::clearances(c.lang, c.units, c.scene(), &format!("{family}_{side}")).join(" · "));
+        } else {
+            // The plan leaves the values to the drawing, which may name them only H and I.
+            let ring = if chain { format!(" · I · {}", c.t("plan.ring")) } else { String::new() };
+            f.notes.push(format!("H · {}{ring}", c.t("rear.target.tyre")));
         }
     }
     f
