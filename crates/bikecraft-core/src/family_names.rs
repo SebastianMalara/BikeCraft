@@ -1,10 +1,55 @@
 //! The names of the tubes the frame families add, for the printed templates and
 //! shop sheets. The words are the app's (`shop.memberLabels`), in the order
 //! it, en, de, es, fr, pt. An id that is not here was typed by the user.
+//!
+//! The app's web startup module already has these words in its language file, so
+//! its build of the core asks the app instead of holding a second copy.
+
+/// How the app answers for a family tube: its id and the language index.
+pub type NameLookup = fn(&str, usize) -> Option<&'static str>;
+
+#[cfg(all(
+    target_family = "wasm",
+    feature = "defer-template-files",
+    not(feature = "shop-sheet-data")
+))]
+static HOST: std::sync::OnceLock<NameLookup> = std::sync::OnceLock::new();
+
+/// Gives the web startup module its names. The other builds keep their table.
+pub fn name_families_with(lookup: NameLookup) {
+    #[cfg(all(
+        target_family = "wasm",
+        feature = "defer-template-files",
+        not(feature = "shop-sheet-data")
+    ))]
+    let _ = HOST.set(lookup);
+    let _ = lookup;
+}
+
+/// The ids of the table.
+#[cfg(not(all(
+    target_family = "wasm",
+    feature = "defer-template-files",
+    not(feature = "shop-sheet-data")
+)))]
+pub fn family_ids() -> impl Iterator<Item = &'static str> {
+    NAMES.iter().map(|(id, _)| *id)
+}
 
 /// The name of the family tube `id` in the language at `language`.
 pub fn family_name(id: &str, language: usize) -> Option<&'static str> {
     let id = id.strip_prefix("extra_tube_").unwrap_or(id);
+    #[cfg(all(
+        target_family = "wasm",
+        feature = "defer-template-files",
+        not(feature = "shop-sheet-data")
+    ))]
+    return HOST.get().and_then(|lookup| lookup(id, language));
+    #[cfg(not(all(
+        target_family = "wasm",
+        feature = "defer-template-files",
+        not(feature = "shop-sheet-data")
+    )))]
     NAMES
         .iter()
         .find(|(key, _)| *key == id)
@@ -29,6 +74,11 @@ pub fn numbered_name(id: &str, language: usize) -> Option<String> {
     Some(format!("{} {n}", words[language]))
 }
 
+#[cfg(not(all(
+    target_family = "wasm",
+    feature = "defer-template-files",
+    not(feature = "shop-sheet-data")
+)))]
 const NAMES: &[(&str, [&str; 6])] = &[
     (
         "beam-brace",

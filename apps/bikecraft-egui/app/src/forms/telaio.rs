@@ -236,6 +236,19 @@ pub fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
         .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))
 }
 
+/// Where the core's web startup module gets the name of a family tube: it is in
+/// the language file the app fetched, so the module holds no second copy.
+#[cfg(any(target_family = "wasm", test))]
+pub(crate) fn family_tube_name(id: &str, language: usize) -> Option<&'static str> {
+    // The table's ids with `_` are standard members, which the core names itself.
+    if id.contains('_') {
+        return None;
+    }
+    let lang = *crate::i18n::Lang::ALL.get(language)?;
+    let key = format!("shop.memberLabels.{id}");
+    lang.has(&key).then(|| lang.t(&key))
+}
+
 fn add_tube(c: &Ctx) -> Form {
     super::diagram::add_tube(c)
 }

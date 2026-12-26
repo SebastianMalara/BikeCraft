@@ -226,6 +226,8 @@ pub(crate) struct Starter {
 
 impl Engine {
     pub fn new() -> Result<Self, String> {
+        #[cfg(target_family = "wasm")]
+        bikecraft_core::name_families_with(crate::forms::telaio::family_tube_name);
         #[cfg(not(target_family = "wasm"))]
         let text = CATALOG;
         // The text is parsed once and dropped: the engine keeps what it needs.

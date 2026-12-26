@@ -1290,6 +1290,25 @@ mod tests {
         }
     }
 
+    /// The web startup module has no table of its own: what the app answers
+    /// must be what the other builds of the core print.
+    #[test]
+    fn the_app_names_every_family_tube_as_the_core_prints_it() {
+        let ids: Vec<&str> = bikecraft_core::family_ids().collect();
+        assert_eq!(ids.len(), 44);
+        for id in ids {
+            for (index, lang) in Lang::ALL.into_iter().enumerate() {
+                let app = super::super::telaio::family_tube_name(id, index);
+                assert_eq!(app, bikecraft_core::family_name(id, index), "{} {id}", lang.code());
+            }
+        }
+        let shell: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-telaio.json")).unwrap();
+        for key in shell.as_object().unwrap().keys() {
+            let Some(id) = key.strip_prefix("shop.memberLabels.") else { continue };
+            assert_eq!(super::super::telaio::family_tube_name(id, 0), bikecraft_core::family_name(id, 0), "{id}");
+        }
+    }
+
     #[test]
     fn file_words_follow_studio() {
         assert_eq!(file_word("Obliquo → movimento e piantone a4"), "obliquo-movimento-e-piantone-a4");
