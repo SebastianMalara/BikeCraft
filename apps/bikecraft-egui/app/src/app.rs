@@ -331,11 +331,18 @@ pub struct ViewXf {
 
 impl ViewXf {
     /// Fit a `content` box (drawing units) into `target`, for a canvas filling `work`.
-    pub fn fit(content: [f32; 4], target: Rect, work: Rect) -> Self {
+    pub fn fit(content: [f32; 4], mut target: Rect, work: Rect) -> Self {
         let [x, y, w, h] = content;
+        // In a small window an open panel can leave the drawing almost no room, or none: it then
+        // goes partly under the panel, at a size that can still be read. It stays on the canvas,
+        // clear of its edges: past a low one the toolbar would hide the bicycle.
+        if target.size().min_elem() < 60.0 {
+            let grown = Rect::from_min_max(target.min.min(target.max - egui::Vec2::splat(120.0)), target.max);
+            let room = work.shrink(8.0);
+            target = grown.translate((room.min - grown.min).max(egui::Vec2::ZERO)).intersect(room);
+        }
         let fitted = bikecraft_ui_kit::panels::fit_drawing(target, w, h);
-        // No room left to fit into must not turn the centre into a non-number.
-        let scale = (fitted.width() / w.max(1e-3)).max(1e-3);
+        let scale = (fitted.width() / w.max(1e-3)).max(MIN_SCALE);
         let off = (work.center() - fitted.center()) / scale;
         Self { center: [x + w / 2.0 + off.x, y + h / 2.0 + off.y], scale }
     }
@@ -497,7 +504,7 @@ pub enum Prompt {
 }
 
 pub struct BikeCraftApp {
-    ctx: egui::Context,
+    pub(crate) ctx: egui::Context,
     pub(crate) announcements: crate::a11y::Announcements,
     pub engine: Engine,
     pub settings: Settings,
@@ -514,6 +521,11 @@ pub struct BikeCraftApp {
     pub raster: Raster,
     pub drag: Option<Drag>,
     pub pending_cmd: Option<&'static str>,
+    /// Set while a list opened from the rail stands in for the panel ([`Self::rail_list_open`]).
+    pub(crate) rail_list: Option<(u64, usize)>,
+    /// Where the focus goes when that list closes: the icon that opened it, or the field that had it.
+    rail_from: Option<((u64, usize), egui::Id)>,
+    pub(crate) focus_back: Option<egui::Id>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
     /// The tube to open when `pending_cmd` is "tube_inspector".
@@ -581,7 +593,9 @@ pub struct BikeCraftApp {
     applied_style: Option<(bool, bikecraft_ui_kit::Accent)>,
     applied_lang: Lang,
     /// The fetched-table revision already drawn.
-    applied_i18n: u64,
+    pub(crate) applied_i18n: u64,
+    /// The second module has been seen here.
+    applied_module: bool,
     /// Set after the first frame has been drawn (web: tells the page to drop its loader).
     pub frames: u64,
     /// Frames left in which the text of the S that focused the command search is
@@ -687,6 +701,9 @@ impl BikeCraftApp {
             raster: Raster { texture: None, key: (u64::MAX, 0, 0, 0, [0; 4], false) },
             drag: None,
             pending_cmd: None,
+            rail_list: None,
+            rail_from: None,
+            focus_back: None,
             pending_reading: None,
             pending_tube: None,
             pending_action: None,
@@ -732,6 +749,7 @@ impl BikeCraftApp {
             applied_style: None,
             applied_lang: lang,
             applied_i18n: i18n::revision(),
+            applied_module: false,
             frames: 0,
             search_key_text: 0,
             settings,
@@ -810,15 +828,22 @@ impl BikeCraftApp {
             self.applied_i18n = revision;
             i18n::ensure_loaded(self.settings.lang, ctx);
             self.relabel();
+            // It was in the other language.
+            self.set_panel_error(None);
         } else if self.applied_i18n != revision {
-            // A fetched table arrived: draw again. The panel's error stays, unless it only asked to wait (maybe in a fallback language).
+            // A fetched table arrived: draw again.
             self.applied_i18n = revision;
-            let error = self.panel_mut().and_then(|p| p.error.take());
             self.relabel();
-            let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
-            if !waits.iter().any(|key| Lang::ALL.iter().any(|lang| error.as_deref() == Some(lang.t(key)))) {
-                self.set_panel_error(error);
-            }
+        } else if !self.applied_module && crate::forms::componenti::deferred::module_here() {
+            // The second module arrived on its own, and its rows with it.
+            self.refresh_on_arrival();
+        }
+    }
+
+    /// The second module's rows come into the draft once, by whoever sees it first.
+    pub(crate) fn refresh_on_arrival(&mut self) {
+        if !std::mem::replace(&mut self.applied_module, true) {
+            self.refresh_late();
         }
     }
 
@@ -833,8 +858,8 @@ impl BikeCraftApp {
         for i in 0..self.docs.len() {
             self.redraw_doc(i);
         }
-        // Texts that arrive late (a fetched language, My parts) keep what is typed.
-        self.refresh_draft();
+        // Texts that arrive late (a fetched language, My parts) change nothing the user did.
+        self.refresh_late();
     }
 
     /// Starter projects (id, name, description) in the interface language: Studio's
@@ -1321,6 +1346,36 @@ impl BikeCraftApp {
         }
     }
 
+    /// [`Self::refresh_draft`] for what arrived on its own (the second module, a fetched
+    /// table): typed text, the caret, the text's undo and a refusal stay as they were.
+    pub(crate) fn refresh_late(&mut self) {
+        let waits = ["parts.loading", "plan.loading", "diagram.loading", "diagram.failed"];
+        let asks_to_wait = |e: &String| waits.iter().any(|key| Lang::ALL.iter().any(|lang| e == lang.t(key)));
+        let states: Vec<_> = (self.panel_fields(self.form()).1.into_iter())
+            .filter_map(|(id, _)| egui::TextEdit::load_state(&self.ctx, id).map(|state| (id, state.undoer(), state)))
+            .collect();
+        let Some(p) = self.panel_mut() else { return self.refresh_draft() };
+        let error = p.error.take().filter(|e| !asks_to_wait(e));
+        // The label's and the main dimensions' panels have no keys: their fields stand still.
+        let plain = p.draft_keys.is_empty().then(|| (p.draft_base.clone(), p.draft.clone()));
+        self.refresh_draft();
+        for (id, undoer, mut state) in states {
+            // The copies share one history, which the rebuild has just cleared.
+            state.set_undoer(undoer);
+            egui::TextEdit::store_state(&self.ctx, id, state);
+        }
+        if let Some(p) = self.panel_mut() {
+            if let Some((base, typed)) = plain {
+                for ((draft, base), typed) in p.draft.iter_mut().zip(base).zip(typed) {
+                    if base.trim() != typed.trim() {
+                        *draft = typed;
+                    }
+                }
+            }
+            p.error = error;
+        }
+    }
+
     /// [`Self::reset_draft`] for a form that changed under the typing (a
     /// filter, or texts and fields that arrived later): what was typed or
     /// picked stays on its field while the form has it, a choice while it
@@ -1360,6 +1415,15 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
+        let mut kept = Vec::new();
+        if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
+            for (i, text) in p.draft.iter().enumerate() {
+                if form.fields.get(i).is_some_and(|f| !f.enabled) && p.draft_base.get(i) != Some(text) {
+                    kept.push((i, text.clone()));
+                }
+            }
+        }
         let (keys, fields) = self.panel_fields(form);
         let texts: Vec<_> = fields
             .into_iter()
@@ -1390,6 +1454,9 @@ impl BikeCraftApp {
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
+            for (i, text) in kept {
+                p.draft[i] = text;
+            }
             p.error = None;
             // The study keeps its draft across unrelated edits and reopens when
             // the saved study changes (undo, redo). After its own Apply or
@@ -1548,7 +1615,13 @@ impl BikeCraftApp {
     #[inline(never)]
     pub fn panel_holds(&self) -> bool {
         use crate::forms::componenti::deferred;
-        crate::form_ui::footer_has_pending_apply(self, self.form().as_ref()) || deferred::parked(self)
+        let form = self.form();
+        crate::form_ui::footer_has_pending_apply(self, form.as_ref()) || deferred::parked(self) || self.check_typed(form.as_ref())
+    }
+
+    /// A check holds values typed but not calculated: there is nothing to apply, only to lose.
+    pub(crate) fn check_typed(&self, form: Option<&crate::forms::Form>) -> bool {
+        form.is_some_and(|f| f.read_only && f.transient_draft) && self.typed_panel_pending_in(form)
     }
 
     /// Open a command's panel; with pending changes, ask first (rule 7).
@@ -1644,6 +1717,7 @@ impl BikeCraftApp {
             }
             None => {
                 self.clear_pending();
+                crate::workspace::drop_waiting(&self.ctx);
                 return;
             }
         }
@@ -2695,7 +2769,54 @@ impl BikeCraftApp {
         self.settings.layout.set(WORKSPACES[self.workspace].id, self.class, prefs);
     }
 
+    fn rail_list_key(&self) -> (u64, usize) {
+        (self.doc().id, self.workspace)
+    }
+
+    /// A list opened from the rail stands in for the panel.
+    pub(crate) fn rail_list_open(&self) -> bool {
+        self.has_doc() && self.rail_list == Some(self.rail_list_key())
+    }
+
+    /// Show the tree. With no room for both (`forced`) it is only a state of the moment, and the
+    /// saved preference stays. `opener` takes the focus back, unless a field had it.
+    pub(crate) fn open_tree(&mut self, forced: bool, opener: egui::Id) {
+        let field = self.ctx.memory(|m| m.focused()).filter(|_| self.ctx.text_edit_focused());
+        self.rail_from = Some((self.rail_list_key(), field.unwrap_or(opener)));
+        if forced {
+            self.rail_list = Some(self.rail_list_key());
+        } else {
+            let mut p = self.prefs();
+            p.tree_collapsed = false;
+            self.set_prefs(p);
+        }
+    }
+
+    /// The list ends without being closed: its opener is not wanted back any more.
+    pub(crate) fn drop_rail_list(&mut self) {
+        if self.rail_list.take().is_some() {
+            self.rail_from = None;
+        }
+    }
+
+    pub(crate) fn close_rail_list(&mut self) {
+        self.rail_list = None;
+        self.focus_back = Some(self.rail_from.take().map_or_else(|| crate::tree::rail_id("expand"), |(_, id)| id));
+        self.ctx.request_repaint();
+    }
+
+    /// Another project or workspace ends what was remembered for this one.
+    pub(crate) fn forget_stale_opener(&mut self) {
+        if self.has_doc() && self.rail_from.is_some_and(|(key, _)| key != self.rail_list_key()) {
+            self.rail_from = None;
+        }
+    }
+
     fn set_params_collapsed(&mut self, collapsed: bool) {
+        // A panel that was asked for takes its place back from the list.
+        if !collapsed {
+            self.drop_rail_list();
+        }
         let mut p = self.prefs();
         if p.params_collapsed != collapsed {
             p.params_collapsed = collapsed;
@@ -2881,15 +3002,23 @@ impl BikeCraftApp {
                 self.set_workspace(i);
             }
             Action::ToggleTree => {
-                let mut p = self.prefs();
-                p.tree_collapsed = !p.tree_collapsed;
-                self.set_prefs(p);
+                if self.rail_list_open() {
+                    self.close_rail_list();
+                } else if self.probe.layout.is_some_and(|l| l.forced_rail) {
+                    self.open_tree(true, crate::tree::rail_id("expand"));
+                } else {
+                    let mut p = self.prefs();
+                    p.tree_collapsed = !p.tree_collapsed;
+                    self.set_prefs(p);
+                }
             }
             Action::ToggleParams => {
                 if self.panel().is_none() {
                     self.screen = Screen::Work;
                     self.set_workspace(0);
                     self.open_command("primary");
+                } else if self.rail_list_open() {
+                    self.close_rail_list();
                 } else {
                     let mut p = self.prefs();
                     p.params_collapsed = !p.params_collapsed;
@@ -3491,6 +3620,16 @@ impl BikeCraftApp {
         });
         let shifted = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| s.shift));
         let plain = commands::COMMANDS.iter().filter(|c| c.shortcut.is_some_and(|s| !s.shift));
+        // A modal swallows every shortcut that is not its own: nothing behind it may change.
+        // Zoom stays: it changes nothing in the project, and helps to read the dialog.
+        let modal = ctx.memory(|m| m.top_modal_layer().is_some());
+        let allowed = |app: &Self, id: &str| {
+            !modal
+                || matches!(id, "zoom_in" | "zoom_out")
+                // Fit view also goes to the project: not from another screen behind a dialog.
+                || (id == "fit_view" && app.screen == Screen::Work)
+                || (id == "settings" && app.settings_open)
+        };
         if !colour_popup_open {
             for c in shifted.chain(plain) {
                 let Some(s) = c.shortcut else { continue };
@@ -3500,12 +3639,12 @@ impl BikeCraftApp {
                 if matches!(c.id, "undo" | "redo") {
                     continue;
                 }
-                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) {
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) && allowed(self, c.id) {
                     self.run_command(c.id, ctx);
                 }
             }
             // ⌘+ also arrives as Plus on some layouts.
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) && allowed(self, "zoom_in") {
                 self.run(Action::ZoomIn, ctx);
             }
         }
@@ -3552,7 +3691,10 @@ impl BikeCraftApp {
             } else if self.wizard.is_some() {
                 self.wizard = None;
             } else {
-                if self.pick_request().is_some() {
+                if self.screen == Screen::Work && self.rail_list_open() {
+                    // The list first: it brings the panel back as it was.
+                    self.close_rail_list();
+                } else if self.pick_request().is_some() {
                     // Esc first cancels a point pick, the panel stays.
                     self.cancel_pick();
                 } else if self.has_doc() && self.doc().model.measure.a.is_some() {
@@ -3763,7 +3905,11 @@ impl DialogFocus {
         if self.stack.last().map(|s| s.0) != modal {
             if let Some(layer) = modal.filter(|layer| !self.stack.iter().any(|s| s.0 == *layer)) {
                 self.stack.push((layer, self.opener.take()));
-                if focus.and_then(|id| ctx.read_response(id)).is_none_or(|r| r.layer_id != layer) {
+                // The row of an open list stays: the dialog is the panel it was opened from.
+                if focus
+                    .and_then(|id| ctx.read_response(id))
+                    .is_none_or(|r| r.layer_id != layer && !egui::Popup::is_id_open(ctx, r.layer_id.id))
+                {
                     ctx.memory_mut(|m| {
                         if let Some(id) = focus {
                             m.surrender_focus(id);
@@ -3794,7 +3940,8 @@ impl DialogFocus {
 fn focus_ring(ctx: &egui::Context, params: Option<(egui::Id, Rect)>) {
     let Some(response) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { return };
     let rect = params.filter(|(id, _)| *id == response.id).map_or(response.interact_rect, |(_, rect)| rect);
-    if !rect.is_positive() || !response.enabled() {
+    // A row scrolled out of its list shows a sliver at most: a ring round that reads as a stray bar.
+    if !rect.is_positive() || !response.enabled() || rect.height() < response.rect.height().min(12.0) {
         return;
     }
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::TOP, egui::Id::NULL.with("focus-ring")));
@@ -4028,5 +4175,18 @@ mod tests {
         let c = v.center;
         v.pan(egui::vec2(40.0, -20.0));
         assert!((c[0] - v.center[0] - 1.0).abs() < 1e-4 && (v.center[1] - c[1] - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_drawing_fitted_into_no_room_keeps_a_usable_view() {
+        let work = Rect::from_min_size(egui::pos2(0.0, 36.0), egui::vec2(562.0, 196.0));
+        for target in [
+            Rect::from_min_max(egui::pos2(20.0, 60.0), egui::pos2(-10.0, 180.0)),
+            Rect::from_min_max(egui::pos2(20.0, 160.0), egui::pos2(280.0, 150.0)),
+            Rect::ZERO,
+        ] {
+            let v = ViewXf::fit([0.0, 0.0, 1700.0, 1000.0], target, work);
+            assert!(v.scale > 0.06 && v.center.iter().all(|c| c.is_finite()), "{target:?}: {v:?}");
+        }
     }
 }

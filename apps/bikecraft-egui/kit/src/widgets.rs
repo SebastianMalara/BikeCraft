@@ -184,7 +184,8 @@ pub fn show_menu(popup: egui::Popup<'_>, contents: &mut dyn FnMut(&mut Ui)) -> b
 /// A control that takes the focus out of view scrolls into view, see [`reveal_focus`].
 #[inline(never)]
 pub fn scroll_body(ui: &mut Ui, scroll: egui::ScrollArea, contents: &mut dyn FnMut(&mut Ui)) {
-    scroll.animated(false).show(ui, |ui| {
+    // A low body does without egui's own minimum, or the last row would end under its edge.
+    scroll.animated(false).min_scrolled_height(0.0).show(ui, |ui| {
         contents(ui);
         reveal_focus(ui);
     });
@@ -204,7 +205,7 @@ fn menu_keys(ui: &Ui, trigger: Id) {
     use egui::{Key, Modifiers};
     // The rows as the last pass drew them.
     let rows: Vec<(Id, Rect)> = ui.ctx().viewport(|v| {
-        let rows = v.prev_pass.widgets.get_layer(ui.layer_id()).filter(|w| w.enabled && w.sense.is_focusable());
+        let rows = v.prev_pass.widgets.get_layer(ui.layer_id()).filter(|w| w.enabled && w.sense.is_focusable() && w.id != trigger);
         rows.map(|w| (w.id, w.rect)).collect()
     });
     let Some(focused) = ui.memory(|m| m.focused()) else { return };
@@ -215,7 +216,8 @@ fn menu_keys(ui: &Ui, trigger: Id) {
     let keys = [Key::ArrowDown, Key::ArrowUp, Key::Home, Key::End, Key::PageDown, Key::PageUp];
     let Some(key) = ui.input_mut(|i| keys.into_iter().find(|&key| i.consume_key(Modifiers::NONE, key))) else { return };
     let last = rows.len() - 1;
-    let page = ui.clip_rect().height();
+    // A point or two to spare: a row that shows whole is part of the page.
+    let page = ui.clip_rect().height() + 2.0;
     let next = match (key, current) {
         (Key::End, _) | (Key::ArrowUp, None | Some(0)) => last,
         (Key::ArrowUp, Some(i)) => i - 1,
@@ -249,9 +251,17 @@ pub fn follow_window(ctx: &egui::Context) {
     }
 }
 
-/// Call it last in a scroll area: the control that has just taken the focus, or holds it while
-/// the window changes, scrolls into view, and egui draws the frame again so that it never
-/// shows as focused while hidden.
+/// What a panel holds is about to move by itself: for a few frames the control with the focus is
+/// scrolled back into view, as after a window change.
+pub fn content_moves(ctx: &egui::Context) {
+    let until = ctx.cumulative_frame_nr() + 3;
+    ctx.data_mut(|d| d.insert_temp(window_change_id(), until));
+    ctx.request_repaint();
+}
+
+/// Call it last in a scroll area: the control that has just taken the focus, or holds it while the
+/// window changes (a phone turns, its keyboard opens), scrolls into view, and egui draws the frame
+/// again so that it never shows as focused while hidden.
 #[inline(never)]
 pub fn reveal_focus(ui: &Ui) {
     // A tap on a control at the edge must not move it from under the finger.
@@ -270,13 +280,329 @@ pub fn reveal_focus(ui: &Ui) {
     }
 }
 
-/// Call it first in a drop-down list with names up to `width` wide: they wrap in a narrower window.
+fn drawing_column_id() -> Id {
+    Id::NULL.with("drawing-column")
+}
+
+/// Which opening of a panel the column belongs to.
+fn drawing_opened_id() -> Id {
+    Id::NULL.with("drawing-opened")
+}
+
+/// Where the column's content starts, for [`drawing_room`].
+fn drawing_top_id() -> Id {
+    Id::NULL.with("drawing-top")
+}
+
+/// The column the drawing of the panel in front has beside its fields, while it has one.
 #[inline(never)]
-pub fn fit_list(ui: &mut Ui, width: f32) {
-    let room = ui.ctx().content_rect().width() - 32.0;
-    if room < width {
-        ui.set_max_width(room);
-        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+pub fn drawing_column(ui: &Ui) -> Option<Rect> {
+    ui.data(|d| d.get_temp::<Rect>(drawing_column_id())).filter(|r| r.is_positive())
+}
+
+/// Say where the drawing of the panel being drawn goes, see [`beside_fields`], and which opening
+/// of a panel it is: each one starts with its drawing unscrolled.
+pub fn set_drawing_column(ui: &Ui, column: Option<Rect>, opened: u64) {
+    ui.data_mut(|d| {
+        d.insert_temp(drawing_column_id(), column.unwrap_or(Rect::NOTHING));
+        d.insert_temp(drawing_opened_id(), opened);
+    });
+}
+
+/// Draw a panel's drawing: in its own column when it has one, else in line with the fields.
+#[inline(never)]
+pub fn beside_fields(ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)) {
+    let Some(column) = drawing_column(ui) else { return draw(ui) };
+    let mut left = ui.new_child(egui::UiBuilder::new().id_salt("drawing-column").max_rect(column).layout(Layout::top_down(Align::Min)));
+    left.set_clip_rect(column.expand2(vec2(4.0, 0.0)));
+    let opened = ui.data(|d| d.get_temp::<u64>(drawing_opened_id())).unwrap_or_default();
+    let area = egui::ScrollArea::vertical().id_salt(("drawing-scroll", opened)).auto_shrink([false, false]);
+    // One width with and without the bar: the height follows it, and could call the bar back.
+    let width = column.width() - left.spacing().scroll.allocated_width();
+    scroll_body(&mut left, area, &mut |ui| {
+        let top = ui.cursor().top();
+        ui.data_mut(|d| d.insert_temp(drawing_top_id(), top));
+        ui.set_max_width(width);
+        draw(ui);
+    });
+}
+
+/// The height left in the drawing's column from here down, less a few points to spare.
+#[inline(never)]
+pub fn drawing_room(ui: &Ui) -> Option<f32> {
+    let column = drawing_column(ui)?;
+    let top = ui.data(|d| d.get_temp::<f32>(drawing_top_id()))?;
+    Some(column.height() - (ui.cursor().top() - top) - 4.0)
+}
+
+/// A field beside the drawing that takes the focus gets its `letter` shown. The drawing scrolls
+/// only if that letter is out of view, or the drawing itself has been scrolled away.
+#[inline(never)]
+pub fn show_letter(ui: &Ui, letter: Option<Id>, drawing: Rect) {
+    let Some(column) = drawing_column(ui) else { return };
+    let (last, now) = (Id::NULL.with("drawing-focus"), ui.memory(|m| m.focused()));
+    // In a list open over the panel: the field it was opened from stays the last one.
+    if now.and_then(|id| ui.ctx().read_response(id)).is_some_and(|r| r.layer_id != ui.layer_id()) {
+        return;
+    }
+    let same = now == ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<Option<Id>>(last), now));
+    // The drawing's own letters and chips stand in its column: egui scrolls to those.
+    let field = now.and_then(|id| ui.ctx().read_response(id)).filter(|r| !column.x_range().contains(r.rect.center().x));
+    if same || field.is_none() {
+        return;
+    }
+    let view = ui.clip_rect();
+    let letter = letter.and_then(|id| ui.ctx().read_response(id)).map(|r| r.rect);
+    let least = drawing.height().min(72.0);
+    if drawing.intersect(view).height() < least || letter.is_some_and(|l| !view.contains_rect(l)) {
+        let bottom = letter.map_or(drawing.top(), |l| l.bottom()).max(drawing.top() + least);
+        // A letter too far under the drawing for both takes the top of it out of view, never
+        // its last `least` points.
+        let top = drawing.top().max((bottom - view.height()).min(drawing.bottom() - least));
+        let to = Rect::from_x_y_ranges(drawing.x_range(), top..=bottom.min(top + view.height()));
+        ui.scroll_to_rect_animation(to, None, egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
+}
+
+/// What an open drop-down list remembers, under the id of its popup.
+#[derive(Clone, Default)]
+struct List {
+    /// The frame it opened in: the key that opened it must not pick a row too.
+    opened: u64,
+    /// The chosen row, or the first one, has taken the focus.
+    entered: bool,
+    /// A pointer picked a row, and the focus goes back once egui is done with the release.
+    leaving: bool,
+    /// The last frame it was open or closing in: an older one is of a control that went away.
+    seen: u64,
+    /// The row to give the focus back to after the list was measured again.
+    back: Option<Id>,
+    filter: String,
+}
+
+/// Show `combo` and, while it is open, the rows that `rows` draws in its list ([`list_row`]).
+///
+/// The list stays inside the window: names that are too wide wrap, and its scroll bar shows
+/// that it goes on. The focus starts on the chosen row; the arrows, Home, End and the page keys
+/// walk the rows; Enter and Space pick one, the chosen one too. Picking a row and Escape close
+/// only the list and give the focus back to the control. With `filter`, the hint of its box, the
+/// typed text narrows the rows down: `rows` gets it in lower case.
+#[inline(never)]
+pub fn drop_down(
+    ui: &mut Ui,
+    combo: egui::ComboBox<'_>,
+    filter: Option<&str>,
+    rows: &mut dyn FnMut(&mut Ui, &str),
+) -> egui::InnerResponse<Option<()>> {
+    use egui::Key;
+    let frame = ui.ctx().cumulative_frame_nr();
+    // A list with a filter box stays open on a click inside: on a low window it leaves room for a
+    // finger outside, to close it.
+    let spare = if filter.is_some() { 104.0 } else { 32.0 };
+    let height = (ui.ctx().content_rect().height() - spare).min(300.0);
+    // A click in a list with a filter box does not close it: the box takes it. A picked row
+    // closes the list itself ([`list_row`]).
+    let combo = match filter {
+        Some(_) => combo.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        None => combo,
+    };
+    let out = combo
+        .height(f32::INFINITY)
+        .popup_style(egui::style::StyleModifier::new(|style| {
+            style.spacing.scroll = egui::style::ScrollStyle {
+                bar_width: 6.0,
+                floating_allocated_width: 8.0,
+                foreground_color: true,
+                dormant_handle_opacity: 0.72,
+                fade: egui::style::ScrollFadeStyle { strength: 1.0, size: 20.0 },
+                ..egui::style::ScrollStyle::thin()
+            };
+        }))
+        .show_ui(ui, |ui| {
+            let popup = ui.layer_id().id;
+            let mut list = ui.data(|d| d.get_temp::<List>(popup)).unwrap_or(List { opened: frame, ..List::default() });
+            // The first, invisible pass finds the width: the longest name's, or the window's.
+            let measuring = ui.is_sizing_pass();
+            if measuring {
+                ui.set_max_width(ui.ctx().content_rect().width() - 40.0);
+            }
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            let edit = popup.with("filter");
+            let mut into_rows = false;
+            if let Some(hint) = filter {
+                // Typing narrows the list down wherever its focus is; a space picks the row.
+                let typed = |e: &egui::Event| matches!(e, egui::Event::Text(t) if !t.trim().is_empty());
+                if !ui.memory(|m| m.has_focus(edit)) && ui.input(|i| i.events.iter().any(typed)) {
+                    ui.memory_mut(|m| m.request_focus(edit));
+                }
+                // It takes the width that the names give the list.
+                let width = if measuring { 0.0 } else { f32::INFINITY };
+                // Tab stays with the box, which hands it to the rows as Enter does; Shift+Tab leaves
+                // the list for its control.
+                let typing = ui.memory(|m| m.has_focus(edit));
+                if typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, Key::Tab)) {
+                    ui.close();
+                }
+                let on = typing && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab));
+                let field = egui::TextEdit::singleline(&mut list.filter).id(edit).hint_text(hint).desired_width(width).lock_focus(true);
+                into_rows = ui.add(field).accessible_name(hint).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) || on;
+                ui.add_space(2.0);
+            }
+            let area = egui::ScrollArea::vertical().max_height(height - if filter.is_some() { 32.0 } else { 0.0 });
+            // No key leaves the list for what is behind it: Tab closes it, and a row has no neighbour aside.
+            let typing = ui.memory(|m| m.has_focus(edit));
+            if !typing || ui.input(|i| i.modifiers.shift) {
+                ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            }
+            if !typing && ui.input(|i| i.key_pressed(Key::Tab)) {
+                // From the first row, Shift+Tab goes back to the box.
+                let first = || {
+                    ui.ctx().viewport(|v| {
+                        let mut rows = v.prev_pass.widgets.get_layer(ui.layer_id());
+                        let row = rows.find(|w| w.enabled && w.id != edit && w.sense.is_focusable() && w.sense.senses_click());
+                        row.map(|w| w.id)
+                    })
+                };
+                let focused = ui.memory(|m| m.focused());
+                if filter.is_some()
+                    && focused.is_some()
+                    && focused == first()
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, Key::Tab))
+                {
+                    ui.memory_mut(|m| m.request_focus(edit));
+                } else {
+                    ui.close();
+                }
+            }
+            scroll_body(ui, area, &mut |ui| {
+                // Home and End move the cursor while the filter is being typed.
+                if !(typing && ui.input(|i| i.key_pressed(Key::Home) || i.key_pressed(Key::End))) {
+                    menu_keys(ui, edit);
+                }
+                rows(ui, &list.filter.to_lowercase());
+                if measuring {
+                    // Leave room for the scroll bar.
+                    ui.set_min_width(ui.min_rect().width() + if ui.min_rect().height() > height - 32.0 { 9.0 } else { 1.0 });
+                } else if into_rows || !list.entered {
+                    let chosen =
+                        ui.data_mut(|d| d.remove_temp::<Option<Id>>(Id::NULL.with("list-chosen"))).flatten().filter(|_| !into_rows);
+                    let chosen = list.back.take().or(chosen);
+                    let row = ui.ctx().viewport(|v| {
+                        let mut rows = v.this_pass.widgets.get_layer(ui.layer_id());
+                        let first = |w: &&egui::WidgetRect| w.enabled && w.id != edit && w.sense.is_focusable() && w.sense.senses_click();
+                        rows.find(|w| chosen.map_or(first(w), |id| w.id == id)).map(|w| (w.id, w.rect))
+                    });
+                    if let Some((id, rect)) = row {
+                        ui.memory_mut(|m| m.request_focus(id));
+                        reveal(ui, rect);
+                        list.entered = true;
+                        ui.ctx().request_discard("Show the chosen option");
+                    }
+                }
+            });
+            // The list's bounds are where its rows show: a screen reader clips them by it.
+            let shown = ui.min_rect().expand(2.0);
+            let [x0, y0, x1, y1] = [shown.left(), shown.top(), shown.right(), shown.bottom()].map(f64::from);
+            ui.ctx().accesskit_node_builder(popup, |n| n.set_bounds(egui::accesskit::Rect { x0, y0, x1, y1 }));
+            list.seen = frame;
+            ui.data_mut(|d| d.insert_temp(popup, list));
+        });
+    let popup = out.response.id.with("popup");
+    let open = egui::Popup::is_id_open(ui.ctx(), popup);
+    follow_control(ui, &out.response, popup, open);
+    // In the frame the window changes (a phone turns), measure the list again: egui keeps its width.
+    let changed = ui.ctx().cumulative_frame_nr() + 3 == ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0);
+    if let Some(mut state) = egui::AreaState::load(ui.ctx(), popup).filter(|_| open && changed) {
+        state.size = None;
+        ui.ctx().memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Foreground, popup), state));
+        // The measuring pass draws the rows disabled, and a disabled row drops the focus.
+        let row = focus_and_layer(ui).filter(|f| f.1 == popup);
+        if let (Some((row, _)), Some(mut list)) = (row, ui.data(|d| d.get_temp::<List>(popup))) {
+            (list.back, list.entered) = (Some(row), false);
+            ui.data_mut(|d| d.insert_temp(popup, list));
+        }
+    }
+    // The list has closed: the focus goes back to its control, unless a click elsewhere took it.
+    if !open {
+        if let Some(mut list) = ui.data(|d| d.get_temp::<List>(popup)) {
+            let place = ui.memory(|m| m.area_rect(popup)).unwrap_or(Rect::NOTHING);
+            let (busy, inside) = ui.input(|i| {
+                let released = i.pointer.any_released();
+                (released || i.pointer.any_down(), released && i.pointer.interact_pos().is_some_and(|at| place.contains(at)))
+            });
+            list.leaving |= inside;
+            let current = frame <= list.seen + 2;
+            list.seen = frame;
+            if current && busy && list.leaving {
+                ui.data_mut(|d| d.insert_temp(popup, list));
+                ui.ctx().request_repaint();
+            } else {
+                // Nor if the focus is already on something else outside the list, such as a search field.
+                let elsewhere = focus_and_layer(ui).is_some_and(|f| f.1 != popup);
+                if current && !busy && !elsewhere {
+                    out.response.request_focus();
+                }
+                ui.data_mut(|d| d.remove_temp::<List>(popup));
+            }
+        }
+    }
+    out
+}
+
+/// The control with the focus and the id of the layer it is on.
+#[inline(never)]
+fn focus_and_layer(ui: &Ui) -> Option<(Id, Id)> {
+    let id = ui.memory(|m| m.focused())?;
+    Some((id, ui.ctx().read_response(id)?.layer_id.id))
+}
+
+/// A new layout can give a control another id, and egui then drops its list: put the focus on
+/// the control, found again as the same one in the order of drawing. Its id cannot serve, being
+/// what changed. This assumes a panel draws the same lists in the same order at every size; a
+/// window that does not calls [`leave_focus_to_window`]. One known exception: a phone has no
+/// accessory view picker, and if that was open the list in its place takes the focus. Guarded by the app's
+/// `a_panel_turned_while_open_goes_idle`.
+fn follow_control(ui: &Ui, control: &Response, popup: Id, open: bool) {
+    let (key, frame, pass) = (Id::NULL.with("list-owner"), ui.ctx().cumulative_frame_nr(), ui.ctx().cumulative_pass_nr());
+    let nth = ui.data_mut(|d| {
+        let seen = d.get_temp_mut_or_default::<(u64, usize)>(key.with("drawn"));
+        *seen = if seen.0 == pass { (pass, seen.1 + 1) } else { (pass, 0) };
+        seen.1
+    });
+    let owner = ui.data(|d| d.get_temp::<(usize, Id)>(key));
+    if open {
+        ui.data_mut(|d| d.insert_temp(key, (nth, popup)));
+    } else if let Some((_, old)) = owner.filter(|&(n, _)| n == nth && !egui::Popup::is_any_open(ui.ctx())) {
+        ui.data_mut(|d| d.remove::<(usize, Id)>(key));
+        if old != popup && frame < ui.data(|d| d.get_temp::<u64>(window_change_id())).unwrap_or(0) {
+            control.request_focus();
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
+/// For a window that hands the focus on itself after a new layout: the list just drawn is not
+/// followed. Lists come and go there, so their order of drawing says nothing.
+pub fn leave_focus_to_window(ui: &Ui) {
+    ui.data_mut(|d| d.remove::<(usize, Id)>(Id::NULL.with("list-owner")));
+}
+
+/// Say that a row of a [`drop_down`] is an option, and which one is chosen. Picking it with
+/// the pointer, a key or a screen reader closes the list.
+pub fn list_row(row: &Response, chosen: bool) {
+    row.ctx.accesskit_node_builder(row.id, |n| {
+        n.set_role(egui::accesskit::Role::ListBoxOption);
+        n.set_selected(chosen);
+        n.clear_toggled();
+    });
+    if chosen {
+        row.ctx.data_mut(|d| d.insert_temp(Id::NULL.with("list-chosen"), Some(row.id)));
+    }
+    let popup = row.layer_id.id;
+    let opened = |d: &egui::util::IdTypeMap| d.get_temp::<List>(popup).map(|l| l.opened);
+    if row.clicked() && row.ctx.data(opened).is_some_and(|at| at < row.ctx.cumulative_frame_nr()) {
+        egui::Popup::close_id(&row.ctx, popup);
     }
 }
 
@@ -520,13 +846,26 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, options: &[(T, String)]) -> bool {
     let t = theme::tokens(ui.ctx());
     let widths: Vec<f32> = options.iter().map(|(_, l)| segment_width(ui, l)).collect();
-    let total = segmented_width(ui, options);
-    let (rect, _) = ui.allocate_exact_size(vec2(total, size::CONTROL_HEIGHT), Sense::hover());
+    // Segments that do not fit side by side go on more lines.
+    let room = if ui.layout().main_wrap() { ui.max_rect().width() } else { ui.available_width() } - 4.0;
+    let (mut lines, mut line, mut total) = (1.0, 0.0, 0.0f32);
+    for w in &widths {
+        if line > 0.0 && line + w > room {
+            (lines, line) = (lines + 1.0, 0.0);
+        }
+        line += w;
+        total = total.max(line);
+    }
+    let line_h = size::CONTROL_HEIGHT - 4.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(total, line_h * lines) + Vec2::splat(4.0), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(size::RADIUS_MD), t.panel_header, Stroke::new(1.0, t.control_border), StrokeKind::Inside);
-    let mut x = rect.left() + 2.0;
+    let mut at = rect.min + Vec2::splat(2.0);
     let mut changed = false;
     for ((v, label), w) in options.iter().zip(widths) {
-        let seg = Rect::from_min_size(pos2(x, rect.top() + 2.0), vec2(w, rect.height() - 4.0));
+        if at.x + w > rect.right() {
+            at = pos2(rect.left() + 2.0, at.y + line_h);
+        }
+        let seg = Rect::from_min_size(at, vec2(w, line_h));
         let resp = ui.interact(seg, id.with(label), Sense::click());
         let selected = *v == *value;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, label));
@@ -542,7 +881,7 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, id: Id, value: &mut T, option
             *value = *v;
             changed = true;
         }
-        x += w;
+        at.x += w;
     }
     changed
 }

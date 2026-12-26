@@ -88,6 +88,16 @@ const CHIPS_BELOW: f32 = 240.0;
 /// with them in the chip row; with less room than that and its caption it folds into a strip.
 const MIN_LETTERS: f32 = 134.0;
 const MIN_NARROW: f32 = 100.0;
+/// Beside the fields of a low window it gets no smaller than this to make room for its caption.
+/// `below` counts the longest caption, so a column two lines short of it still tries.
+const COLUMN_MIN: f32 = 72.0;
+
+/// How high a drawing beside the fields may be to leave its caption whole in the column. A column
+/// far too low for both (text at 150 % on a phone on its side) scrolls, the drawing at its size.
+pub(super) fn column_height(ui: &Ui, below: f32) -> Option<f32> {
+    let room = bikecraft_ui_kit::widgets::drawing_room(ui)? - below;
+    (room >= COLUMN_MIN - 24.0).then_some(room.max(COLUMN_MIN))
+}
 
 /// The text of the diagram `id`: `part` is "svg", "marks", "frame" or a field key.
 fn text(lang: Lang, id: &str, part: &str) -> &'static str {
@@ -872,7 +882,10 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
-    let height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    if let Some(column) = column_height(ui, below) {
+        height = height.min(column);
+    }
     // The lit state of the last frame, packed in a usize: hot and focused (index + 1, up to 254
     // slots) and moved.
     let packed = ui.data(|d| d.get_temp::<usize>(state)).unwrap_or_default();
@@ -1061,6 +1074,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             }
         }
     }
+    if let Some(img) = img {
+        bikecraft_ui_kit::widgets::show_letter(ui, focused.map(|i| state.with(slots[i].letter)), img);
+    }
     let now = hot.map_or(0, |h| h + 1) | focused.map_or(0, |f| f + 1) << 8 | usize::from(moved_now) << 16;
     if now != packed {
         ui.data_mut(|d| d.insert_temp(state, now));
@@ -1234,22 +1250,25 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
     let stacked = width < 440.0;
     let combo_w = if stacked { width } else { (width - 140.0).clamp(180.0, 320.0) };
     let draw_preset = |ui: &mut Ui, change: &mut Option<CsvChange>| {
-        egui::ComboBox::from_id_salt("csv-preset")
+        let combo = egui::ComboBox::from_id_salt("csv-preset")
             .selected_text(bikecraft_ui_kit::widgets::elide(ui, &shown, theme::font(size::FONT_BODY), (combo_w - 30.0).max(80.0)))
-            .width(combo_w)
-            .show_ui(ui, |ui| {
-                bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
-                for (id, _) in BUILTIN {
-                    let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
-                    if ui.selectable_label(on, preset_name(id)).clicked() && !on {
-                        *change = Some(CsvChange::Builtin(id));
-                    }
+            .width(combo_w);
+        bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
+            for (id, _) in BUILTIN {
+                let on = matches!(csv.preset, crate::app::CsvPreset::Builtin(p) if p == *id);
+                let row = ui.selectable_label(on, preset_name(id));
+                crate::a11y::option(&row, on);
+                if row.clicked() && !on {
+                    *change = Some(CsvChange::Builtin(id));
                 }
-                if ui.selectable_label(matches!(csv.preset, crate::app::CsvPreset::File(..)), lang.t("import.csvPresetFile")).clicked() {
-                    *change = Some(CsvChange::PickPreset);
-                }
-                bikecraft_ui_kit::widgets::reveal_focus(ui);
-            });
+            }
+            let on = matches!(csv.preset, crate::app::CsvPreset::File(..));
+            let row = ui.selectable_label(on, lang.t("import.csvPresetFile"));
+            crate::a11y::option(&row, on);
+            if row.clicked() {
+                *change = Some(CsvChange::PickPreset);
+            }
+        });
     };
     let draw_unit = |ui: &mut Ui, angle: bool, units: &[&'static str], change: &mut Option<CsvChange>| {
         let current = if angle { csv.angle.clone() } else { csv.length.clone() }
@@ -1402,14 +1421,15 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(lang.t("import.bcadPreset"));
                 let shown = app.starters.iter().find(|s| &s.0 == preset).map_or(preset.as_str(), |s| s.1.as_str());
-                egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown).show_ui(ui, |ui| {
-                    bikecraft_ui_kit::widgets::fit_list(ui, 280.0);
+                let combo = egui::ComboBox::from_id_salt("bcad-preset").selected_text(shown);
+                bikecraft_ui_kit::widgets::drop_down(ui, combo, None, &mut |ui, _| {
                     for (id, name, _) in &app.starters {
-                        if ui.selectable_label(id == preset, name).clicked() && id != preset {
+                        let row = ui.selectable_label(id == preset, name);
+                        crate::a11y::option(&row, id == preset);
+                        if row.clicked() && id != preset {
                             new_preset = Some(id.clone());
                         }
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
                 });
             });
             ui.add(egui::Label::new(egui::RichText::new(lang.t("import.bcadHelp")).size(size::FONT_SMALL).color(t.text_dim)).wrap());

@@ -524,8 +524,10 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                     }
                     app(&mut h).panel_mut().unwrap().draft[index].clone_from(&next);
                     settle(&mut h);
-                    let asks = has_apply(&mut h);
-                    if asks && !mouse {
+                    let applies = has_apply(&mut h);
+                    // A check asks before it loses typed values, with nothing to apply.
+                    let asks = applies || matches!(cmd, "steering" | "lean" | "fork_travel" | "uci");
+                    if applies && !mouse {
                         confirmed.push(cmd);
                     }
                     if mouse {
@@ -548,6 +550,10 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                     let a = app(&mut h);
                     assert_eq!(a.pending_cmd.is_some(), asks, "{size:?} {cmd} mouse={mouse}");
                     assert_eq!(a.panel().is_some(), asks, "{size:?} {cmd} mouse={mouse}");
+                    if asks && !applies {
+                        let count = |key: &str| h.query_all_by_role_and_label(Role::Button, Lang::It.t(key)).count();
+                        assert_eq!((count("apply"), count("discard"), count("panel.stay")), (0, 1, 1), "{size:?} {cmd}: the question");
+                    }
                 }
             }
             for (index, field) in form.fields.iter().enumerate().filter(|(_, f)| {
@@ -571,8 +577,12 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
                 break;
             }
         }
-        for cmd in ["title_block", "paper", "tube_stock", "cut_list", "steering"] {
+        for cmd in ["title_block", "paper", "tube_stock", "cut_list"] {
             assert!(confirmed.contains(&cmd), "{size:?}: {cmd} must offer Apply and keep its changed draft");
+        }
+        // These run from their own button and never change the project.
+        for cmd in ["steering", "lean", "fork_travel", "uci"] {
+            assert!(!confirmed.contains(&cmd), "{size:?}: {cmd} has nothing to apply");
         }
         assert!(coverage.0 >= 30 && coverage.1 >= 8, "{size:?}: {coverage:?}");
         println!("{size:?}: {} dismissal panels and {} numeric refusals", coverage.0, coverage.1);
@@ -950,6 +960,19 @@ fn size_run_asks_for_missing_custom_frame_inputs() {
     let reason = Lang::En.t("run.sizeRun.complete");
     h.get_by_role_and_label(egui::Role::Label, reason);
     h.get_by_role_and_label(egui::Role::Status, reason);
+}
+
+#[test]
+fn size_run_steps_stay_in_one_row_on_a_computer() {
+    for lang in [Lang::It, Lang::En, Lang::De] {
+        let mut h = harness_in(Vec2::new(1440., 900.), lang, false);
+        app(&mut h).open_sample();
+        settle(&mut h);
+        run(&mut h, "size_run");
+        settle(&mut h);
+        let top = |name: String| h.get_by_role_and_label(egui::Role::Label, &name).rect().top();
+        assert_eq!(top("A Stack".into()), top(format!("C {}", lang.t("run.sizeRun.seat"))), "{lang:?}");
+    }
 }
 
 #[test]
@@ -2172,6 +2195,61 @@ fn close_labels_are_distinct_in_all_six_languages() {
     }
 }
 
+/// A panel that only shows, checks or exports has one Close and no Apply, in every state, and
+/// opening and closing it changes neither the project nor its history.
+#[test]
+fn tools_close_and_only_editors_apply() {
+    use bikecraft_egui::forms::{Behaviour, Confirmation, Kind, confirmation};
+    let (mut failed, mut cases) = (Vec::new(), 0);
+    let frame = ("frame only", include_str!("../../../../examples/albarda-custom-m.json"));
+    let complete = ("complete", include_str!("../../../../examples/gravel-drivetrain.json"));
+    // Both projects on a computer, the whole one on a phone in every language too.
+    let runs = [(frame, Vec2::new(1440.0, 900.0), Lang::It), (complete, Vec2::new(1440.0, 900.0), Lang::It)];
+    for ((name, project), size, lang) in runs.into_iter().chain(Lang::ALL.map(|lang| (complete, Vec2::new(390.0, 844.0), lang))) {
+        let mut h = harness_in(size, lang, false);
+        assert!(app(&mut h).load(serde_json::from_str(project).unwrap(), None, name, true));
+        app(&mut h).screen = bikecraft_egui::app::Screen::Work;
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        for cmd in bikecraft_egui::forms::commands() {
+            let before = (app(&mut h).doc().document.clone(), app(&mut h).doc().history.steps().len());
+            app(&mut h).open_command(cmd);
+            settle(&mut h);
+            if app(&mut h).panel().is_none() {
+                continue;
+            }
+            let Some(form) = app(&mut h).form() else { continue };
+            cases += 1;
+            let panel = open_panel(&mut h).expand(2.0);
+            let count = |key: &str| {
+                let buttons = h.query_all_by_role_and_label(egui::accesskit::Role::Button, lang.t(key));
+                buttons.filter(|n| panel.contains_rect(n.rect())).count()
+            };
+            let (close, cancel, apply) = (count("common.close"), count("cancel"), count("apply"));
+            if confirmation(cmd) == Some(Confirmation::Tool) {
+                // Compatibility closes from its header.
+                if (close, cancel, apply) != (usize::from(cmd != "drive_compat"), 0, 0) {
+                    failed.push(format!("{name} {size:?} {lang:?}, {cmd}: {close} Close, {cancel} Cancel, {apply} Apply"));
+                }
+            } else if apply > 0 {
+                let input = |k: &Kind| {
+                    matches!(k, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text)
+                };
+                if !form.fields.iter().any(|f| f.behaviour != Behaviour::Selector && input(&f.kind)) {
+                    let keys: Vec<&str> = form.fields.iter().map(|f| f.key.as_str()).collect();
+                    failed.push(format!("{name}, {cmd}: Apply with nothing to edit in {keys:?}"));
+                }
+            }
+            app(&mut h).close_panel();
+            settle(&mut h);
+            if before != (app(&mut h).doc().document.clone(), app(&mut h).doc().history.steps().len()) {
+                failed.push(format!("{name}, {cmd}: opening and closing changed the project"));
+            }
+        }
+    }
+    assert!(cases > 150 && failed.is_empty(), "{cases} cases:\n{}", failed.join("\n"));
+}
+
 #[test]
 fn read_only_floating_reports_and_form_states_show_expected_footers() {
     let mut h = harness_in(Vec2::new(1440.0, 900.0), Lang::It, false);
@@ -2623,4 +2701,70 @@ fn floating_window_resize_handles_work_without_stealing_footer_clicks() {
     h.event(Event::PointerButton { pos: pt, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
     settle(&mut h);
     assert!(app(&mut h).panel().is_none(), "footer Chiudi click was not stolen by resize edge");
+}
+
+/// A closed card's title ends before its arrow, cut with an ellipsis where it must be, and
+/// screen readers still get the whole name.
+#[test]
+fn a_closed_cards_title_ends_before_its_arrow() {
+    let mut commands = bikecraft_egui::forms::commands();
+    commands.extend([bikecraft_egui::app::KINEMATICS, bikecraft_egui::app::DRIVE_CONFIG, "primary", "size_run"]);
+    commands.sort_unstable();
+    commands.dedup();
+    let mut failed = Vec::new();
+    let mut seen = 0;
+    for lang in Lang::ALL {
+        for scale in [1.0, 1.5] {
+            for size in [Vec2::new(390.0, 844.0), Vec2::new(320.0, 568.0)] {
+                let mut h = harness_in(size, lang, false);
+                app(&mut h).new_from_starter("road");
+                app(&mut h).settings.ui_scale = scale;
+                settle(&mut h);
+                h.set_size(size / scale);
+                settle(&mut h);
+                for cmd in &commands {
+                    app(&mut h).open_command(cmd);
+                    settle(&mut h);
+                    let mut prefs = app(&mut h).prefs();
+                    prefs.params_collapsed = true;
+                    app(&mut h).set_prefs(prefs);
+                    settle(&mut h);
+                    let card = app(&mut h).probe.layout.and_then(|l| l.params);
+                    // A wide panel does not close into its header.
+                    if let Some(card) = card.filter(|c| c.height() <= panels::HEADER_HEIGHT + 1.0) {
+                        let what = format!("{lang:?} {}x{} {scale} {cmd}", size.x, size.y);
+                        let label = format!("{} (⌘E)", lang.t("expand"));
+                        let arrow = h.query_all_by_label(&label).map(|n| n.rect()).find(|r| card.contains(r.center()));
+                        let titles: Vec<_> = h
+                            .output()
+                            .shapes
+                            .iter()
+                            .filter_map(|s| match &s.shape {
+                                egui::Shape::Text(t) => {
+                                    Some((t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2()), s.clip_rect))
+                                }
+                                _ => None,
+                            })
+                            .filter(|(_, at, _)| card.contains(at.center()))
+                            .collect();
+                        for (title, at, clip) in &titles {
+                            seen += 1;
+                            if let Some(arrow) = arrow {
+                                if at.right() > arrow.left() + 0.1 || clip.right() < at.right() - 1.0 {
+                                    failed.push(format!("{what}: “{title}” {:?} runs to the arrow at {}", at.x_range(), arrow.left()));
+                                }
+                            }
+                            if h.query_all_by_role_and_label(egui::accesskit::Role::Heading, title).next().is_none() {
+                                failed.push(format!("{what}: “{title}” has no heading with the whole name"));
+                            }
+                        }
+                    }
+                    app(&mut h).close_panel();
+                    settle(&mut h);
+                }
+            }
+        }
+    }
+    assert!(seen > 500, "only {seen} titles seen");
+    assert!(failed.is_empty(), "{} failures:\n{}", failed.len(), failed.join("\n"));
 }

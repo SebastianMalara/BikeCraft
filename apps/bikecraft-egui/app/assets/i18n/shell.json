@@ -2871,6 +2871,22 @@
     "fr": "Faites glisser la ligne de cote pour la déplacer",
     "pt": "Arraste a linha de cota para a mover"
   },
+  "node_click_hint": {
+    "it": "Fai clic per modificare la quota che lo guida",
+    "en": "Click to edit the dimension that drives it",
+    "de": "Anklicken, um das führende Maß zu bearbeiten",
+    "es": "Haz clic para editar la cota que lo guía",
+    "fr": "Cliquez pour modifier la cote qui le guide",
+    "pt": "Clique para editar a cota que o guia"
+  },
+  "node_tap_hint": {
+    "it": "Tocca per modificare la quota che lo guida",
+    "en": "Tap to edit the dimension that drives it",
+    "de": "Antippen, um das führende Maß zu bearbeiten",
+    "es": "Toca para editar la cota que lo guía",
+    "fr": "Touchez pour modifier la cote qui le guide",
+    "pt": "Toque para editar a cota que o guia"
+  },
   "tree_show": {
     "it": "Mostra",
     "en": "Show",

@@ -752,13 +752,14 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             (lang.t("discard"), widgets::Kind::Secondary, true),
             (lang.t("panel.stay"), widgets::Kind::Quiet, true),
         ];
-        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions, &mut |ui| {
+        let skip = usize::from(app.check_typed(app.form().as_ref()));
+        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions[skip..], &mut |ui| {
             modal_title(ui, lang.t("pending_title"));
             ui.add_space(6.0);
-            ui.label(lang.t("pending_body"));
+            ui.label(lang.t(if skip == 0 { "pending_body" } else { "p4.runInputs" }));
         });
         if let Some(i) = clicked {
-            app.answer_pending([Some(true), Some(false), None][i]);
+            app.answer_pending([Some(true), Some(false), None][i + skip]);
         }
     }
     match app.prompt {

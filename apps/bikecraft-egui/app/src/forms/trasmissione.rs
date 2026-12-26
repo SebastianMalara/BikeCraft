@@ -15,6 +15,7 @@ use drive_grid::{Edit, Grid, MAX_TEETH, MIN_TEETH};
 pub mod lazy_drive;
 pub use lazy_drive as configurator;
 pub(crate) mod drive_door;
+mod lazy_drive_table;
 
 /// Whether the ribbon and the command search offer the drivetrain lab (#183).
 /// Off until the lab says what it does and what Apply changes; its panel and
@@ -99,6 +100,13 @@ fn attach(app: &mut BikeCraftApp, key: &str) -> Outcome {
     }
     app.open_command("drive_wizard");
     Ok(None)
+}
+
+/// What `key` holds in the open panel `cmd`, and what it showed before typing.
+fn typed<'a>(c: &'a Ctx<'_>, cmd: &str, key: &str) -> Option<(&'a str, &'a str)> {
+    let p = c.app.panel().filter(|p| p.cmd == cmd)?;
+    let i = p.draft_keys.iter().position(|k| k == key)?;
+    Some((p.draft.get(i)?, p.draft_base.get(i)?))
 }
 
 fn drive<'a>(c: &'a Ctx<'_>) -> &'a Value {
@@ -724,11 +732,7 @@ fn chain(c: &Ctx) -> Form {
     let mode = sizing["mode"].as_str().unwrap_or("derailleur");
     f.push(c.choice("mode", "sizing.mode", options(c, SIZING), mode));
     f.push(c.num("extra_pairs", "sizing.extra", Unit::Plain, sizing["extra_pairs"].as_f64()).letter('B'));
-    f.push(
-        c.num("belt_pitch_mm", "sizing.pitch", Unit::Mm, sizing["belt_pitch_mm"].as_f64().or(Some(11.0)))
-            .letter('C')
-            .enabled(sizing["gates"].is_null()),
-    );
+    f.push(c.num("belt_pitch_mm", "sizing.pitch", Unit::Mm, sizing["belt_pitch_mm"].as_f64().or(Some(11.0))).letter('C'));
     f.push(
         Field::new(
             "belt_teeth",
@@ -736,9 +740,23 @@ fn chain(c: &Ctx) -> Form {
             Kind::Text,
             array(&sizing["belt_teeth"]).iter().map(value).collect::<Vec<_>>().join(", "),
         )
-        .letter('D')
-        .enabled(sizing["gates"].is_null()),
+        .letter('D'),
     );
+    // The mode chosen in the panel turns fields on and off, and the shared draft reader
+    // skips a field that is off: drawing, checking and applying cannot disagree. A
+    // catalogue belt works in belt mode only (`DriveSizing::validate`), so it locks both.
+    let locked = !sizing["gates"].is_null();
+    let belt = locked || typed(c, "chain", "mode").map_or(mode, |(text, _)| text) == "belt";
+    for field in &mut f.fields {
+        let why = match field.key.as_str() {
+            "mode" | "belt_pitch_mm" | "belt_teeth" if locked => "sizing.locked",
+            "belt_pitch_mm" | "belt_teeth" if !belt => "sizing.beltOnly",
+            "extra_pairs" if belt => "sizing.chainOnly",
+            _ => continue,
+        };
+        field.enabled = false;
+        field.hint = Some(c.t(why));
+    }
     sizing_results(c, &mut f, &c.scene()["drivetrain"]["metrics"]["sizing"]);
     f
 }
@@ -826,31 +844,31 @@ fn apply_chain(d: &Draft) -> Outcome {
     if let Some(pitch) = d.get("chain_pitch_mm") {
         out["chain_pitch_mm"] = pitch.clone();
     }
+    // A refusal is about a value, not about the mode that brought it in.
+    if let Some((field, _)) = d.edits.iter().find(|(f, _)| f.key != "mode") {
+        d.field_error(&field.key, String::new());
+    }
     if d.edits.iter().any(|(f, _)| f.key != "chain_pitch_mm") {
-        let mode = d.text("mode").unwrap_or_default();
         let mut next = if sizing.is_object() {
             sizing.clone()
         } else {
             json!({"mode":"derailleur","extra_pairs":null,"belt_pitch_mm":11,"belt_teeth":[]})
         };
-        next["mode"] = json!(mode);
-        if mode == "belt" && next["gates"].is_null() {
-            if let Some(pitch) = d.get("belt_pitch_mm") {
-                next["belt_pitch_mm"] = pitch.clone();
+        // Only fields of the chosen mode are edits (see `chain`); the others keep their saved values.
+        d.text("mode").into_iter().for_each(|mode| next["mode"] = mode.into()); // no field, no change
+        if let Some(pitch) = d.get("belt_pitch_mm") {
+            next["belt_pitch_mm"] = pitch.clone();
+        }
+        if let Some(text) = d.get("belt_teeth").and_then(Value::as_str) {
+            let counts: Vec<_> =
+                text.split(|c: char| c.is_whitespace() || c == ',' || c == ';').filter(|s| !s.is_empty()).map(str::parse::<u64>).collect();
+            let valid = counts.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
+            if counts.len() != valid.len() || counts.len() > 30 || valid.iter().any(|n| !(8..=1000).contains(n)) {
+                return Err(d.field_error("belt_teeth", d.app.lang().t("sizing.invalidCounts").into()));
             }
-            if let Some(text) = d.get("belt_teeth").and_then(Value::as_str) {
-                let counts: Vec<_> = text
-                    .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
-                    .filter(|s| !s.is_empty())
-                    .map(str::parse::<u64>)
-                    .collect();
-                let valid = counts.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>();
-                if counts.len() != valid.len() || counts.len() > 30 || valid.iter().any(|n| !(8..=1000).contains(n)) {
-                    return Err(d.app.lang().t("sizing.invalidCounts").into());
-                }
-                next["belt_teeth"] = json!(counts.into_iter().flatten().collect::<Vec<_>>());
-            }
-        } else if mode != "belt" && d.get("extra_pairs").is_some() {
+            next["belt_teeth"] = json!(counts.into_iter().flatten().collect::<Vec<_>>());
+        }
+        if d.get("extra_pairs").is_some() {
             next["extra_pairs"] = integer(d.num("extra_pairs", Unit::Plain));
         }
         out["sizing"] = next;
@@ -1136,40 +1154,7 @@ fn gear_table(c: &Ctx) -> Form {
     if !installed(c, &mut f) {
         return f;
     }
-    let drivetrain = drive(c);
-    let metrics = &c.scene()["drivetrain"]["metrics"];
-    let selected = &metrics["selected"];
-    let gear = &selected["internal_gear_index"];
-    let mut columns = vec![c.t("drive.cog")];
-    let rings = array(&drivetrain["chainrings"]);
-    columns.extend(rings.iter().map(|r| c.lang.f("drive.gearTeeth", &[("count", &value(&r["teeth"]))])));
-    let result = array(&metrics["combinations"]);
-    let rows = array(&drivetrain["cassette"])
-        .iter()
-        .enumerate()
-        .map(|(i, cog)| {
-            let mut row = vec![c.lang.f("drive.gearTeeth", &[("count", &value(&cog["teeth"]))])];
-            row.extend((0..rings.len()).map(|r| {
-                let entry = result.iter().find(|e| &e["internal_gear_index"] == gear && e["cog_index"] == i && e["chainring_index"] == r);
-                entry.map_or_else(
-                    || "—".into(),
-                    |e| {
-                        let active = if selected["cog_index"] == i && selected["chainring_index"] == r { "● " } else { "" };
-                        let metres = e["rollout_mm"].as_f64().unwrap_or_default() / 1000.0;
-                        let evidence = if e["internal_ratio_provenance"] == "third_party" {
-                            format!(" · {}", c.t("catalogEvidence.unofficial"))
-                        } else {
-                            String::new()
-                        };
-                        format!("{active}{} · {} m{evidence}", decimal(c.lang, &e["ratio"], 2), c.lang.number(metres, 2))
-                    },
-                )
-            }));
-            row
-        })
-        .collect();
-    f.heading(&c.t("drive.tableCaption"));
-    f.push(Field::new("ratios", "", Kind::Table { columns, rows }, ""));
+    drive_door::gear_table(c, &mut f);
     f
 }
 

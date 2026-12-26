@@ -43,7 +43,7 @@ function tree(page) {
   }));
 }
 
-async function start(browser, { viewport = desktop, theme = 'light', lang = 'it', scale = 1 } = {}, session) {
+async function start(browser, { viewport = desktop, theme = 'light', lang = 'it', scale = 1, query } = {}, session) {
   const mobile = viewport.width < 1000;
   const context = session?.context
     || await browser.newContext({ viewport, screen: desktop, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
@@ -70,7 +70,7 @@ async function start(browser, { viewport = desktop, theme = 'light', lang = 'it'
   const press = async key => { await page.keyboard.press(key); await pause(page); };
   const focus = () => page.locator('#bikecraft_canvas').getAttribute('aria-activedescendant');
   const url = new URL(base);
-  url.search = new URLSearchParams({ lang, theme, scale });
+  url.search = new URLSearchParams({ lang, theme, scale, ...query });
   try {
     await page.goto(url.href);
     await page.waitForFunction(() => window.bikecraftFirstFrame && document.querySelectorAll('#studio-tree [data-node]').length > 10, null, { timeout: 70000 });
@@ -237,7 +237,9 @@ async function settingsMatrix(browser, theme) {
 }
 
 async function settingsPopup(browser, theme) {
-  const s = await start(browser, { viewport: phones[0], lang: 'de', theme, scale: 1.5 });
+  // Lower than a small phone: the shared list is up to 300 points tall, and the nine pages must
+  // still be more than it shows.
+  const s = await start(browser, { viewport: { width: 320, height: 440 }, lang: 'de', theme, scale: 1.5 });
   try {
     await openSettings(s);
     const nav = await findNav(s);
@@ -249,14 +251,17 @@ async function settingsPopup(browser, theme) {
       return shown.length && shown;
     });
     await s.shot('pages-start');
-    assert.ok(first.length && first.length < pageKeys.length, 'Only the visible portion of the page list is exposed');
     const box = await wait(s.page, 'Settings popup listbox bounds', () => s.get(n => n.role === 'listbox' && n.w > 150 && n.h > 20));
     // The trigger sets the popup width. The listbox bounds give its vertical scroll clip.
     const contained = n => n.x >= nav.x && n.x + n.w <= nav.x + nav.w
       && n.y >= box.y - 1 && n.y + n.h <= box.y + box.h + 1;
-    assert.ok(first.every(contained), JSON.stringify({ box, first }));
-    assert.ok(!first.some(n => n.label === s.t('settings.page.privacy')));
-    await s.page.touchscreen.tap(box.x + 30, box.y + box.h + 12);
+    // The shared list also publishes the rows scrolled out of it, so count the ones that show.
+    const showing = first.filter(contained);
+    assert.ok(showing.length && showing.length < pageKeys.length, JSON.stringify({ box, first }));
+    assert.ok(!showing.some(n => n.label === s.t('settings.page.privacy')), JSON.stringify({ box, showing }));
+    // Beside the popup, which is as wide as its selector: the list may end close to the window's
+    // lower edge.
+    await s.page.touchscreen.tap(Math.min(nav.x + nav.w + 12, s.page.viewportSize().width - 3), box.y + box.h / 2);
     await wait(s.page, 'A tap outside the list leaves the current page selected', async () => {
       const current = await findNav(s);
       return !current.expanded && current.label === nav.label;
@@ -271,7 +276,8 @@ async function settingsPopup(browser, theme) {
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await pause(s.page, 450);
-    assert.ok((await options()).every(contained));
+    const end = (await options()).filter(contained).map(n => n.label);
+    assert.ok(end.includes(s.t('settings.page.privacy')) && !end.includes(s.t('general')), JSON.stringify({ box, end }));
     await s.shot('pages-end');
     const revealed = await s.find(s.t('settings.page.privacy'), isPageOption);
     const touchPoints = [{ x: revealed.x + revealed.w / 2, y: revealed.y + revealed.h / 2 }];
@@ -1240,8 +1246,29 @@ async function longPicker(browser, theme) {
   return report;
 }
 
+// egui's hidden text input stays where the last field was: a narrower window must not zoom
+// the page out to reach it.
+async function phoneTyping(browser, theme) {
+  const s = await start(browser, { viewport: phones[1], theme, query: { screen: 'work', panel: 'primary' } });
+  try {
+    await pause(s.page, 1500);
+    const field = (await tree(s.page)).filter(n => n.role === 'textbox' && !n.disabled && n.y > 60 && n.y + n.h < 784).sort((a, b) => b.x - a.x)[0];
+    await s.page.touchscreen.tap(field.x + field.w - 12, field.y + field.h / 2);
+    await pause(s.page, 300);
+    await s.page.keyboard.type('5');
+    await pause(s.page, 300);
+    assert.ok(await s.page.evaluate(() => parseFloat(document.querySelector('body > input').style.left)) > phones[0].width);
+    await s.page.setViewportSize(phones[0]);
+    await pause(s.page, 900);
+    // Before any screenshot: taking one resets the zoom.
+    const page = await s.page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, visualViewport.scale]);
+    await s.shot('phone-typing');
+    assert.deepEqual(page, [phones[0].width, phones[0].width, 1]);
+  } finally { await s.context.close(); }
+}
+
 (async () => {
-  const tests = { picker, settingsMatrix, settingsPopup, checkbox, treeContrast, historyContrast, keyboardMatrix, keyboardLists, reflow, round4Focus, round4Overflow, round4Width, round4Dirty, round4MenuSweep, round4SettingsSweep, round4RibbonSweep, round4Persistent, round4Gutter, round4OverflowActions, phonePending, phoneClose, phoneAbout, longPicker };
+  const tests = { picker, settingsMatrix, settingsPopup, checkbox, treeContrast, historyContrast, keyboardMatrix, keyboardLists, reflow, round4Focus, round4Overflow, round4Width, round4Dirty, round4MenuSweep, round4SettingsSweep, round4RibbonSweep, round4Persistent, round4Gutter, round4OverflowActions, phonePending, phoneClose, phoneAbout, longPicker, phoneTyping };
   const selected = (process.env.SHELL_CHECK || Object.keys(tests).join(',')).split(',');
   const themes = (process.env.SHELL_THEME || 'light,dark').split(',');
   const args = ['--disable-features=MacAppCodeSignClone'];

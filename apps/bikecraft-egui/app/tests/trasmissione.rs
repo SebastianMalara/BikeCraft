@@ -1548,3 +1548,501 @@ fn derailleurs_front_and_rear_badges_support_keyboard_focus_and_activation() {
     h.run_steps(3);
     assert!(h.ctx.memory(|m| m.has_focus(egui::Id::NULL.with(("form-field", "guide_angle_deg")))));
 }
+
+// ----- gear table speed and drive mode (DT3 piece C) ----------------------------
+
+fn table_cell(app: &BikeCraftApp, row: usize, column: usize) -> String {
+    observed_table(app)[row][column].replace('\u{a0}', " ").replace('\n', " · ")
+}
+
+fn headings(app: &BikeCraftApp) -> String {
+    app.form().unwrap().fields.into_iter().filter(|f| f.kind == Kind::Heading).map(|f| f.label).collect::<Vec<_>>().join("\n")
+}
+
+fn typed(app: &BikeCraftApp, key: &str) -> String {
+    let p = app.panel().unwrap();
+    p.draft[p.draft_keys.iter().position(|k| k == key).unwrap()].clone()
+}
+
+/// What Save, Undo and the pending prompt see.
+fn saved_state(app: &BikeCraftApp) -> (Vec<u8>, usize, usize, bool, bool) {
+    let d = app.doc();
+    (bikecraft_host::project::save(&d.document), d.history.steps().len(), d.history.current(), d.dirty(), app.panel_pending())
+}
+
+fn commit_drive(app: &mut BikeCraftApp, changes: Value) {
+    let next = studio(app, "assembly.drivetrain", json!({"document":app.doc().document,"changes":changes}))["document"].clone();
+    app.commit(next, "test", "");
+}
+
+#[test]
+fn gear_table_shows_speed_at_a_local_cadence() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.settings.lang = bikecraft_egui::i18n::Lang::En;
+    app.open_command("gear_table");
+    let before = saved_state(app);
+    assert_eq!(typed(app, "cadence_rpm"), "90");
+    assert!(headings(app).contains("Speed at 90 rpm"), "{}", headings(app));
+    assert!(!headings(app).contains("Internal gear"));
+    assert_eq!(table_cell(app, 0, 1), "3.64 · 8.07 m · 43.6 km/h");
+    assert!(observed_table(app).iter().flatten().any(|cell| cell.starts_with("● ")));
+    for (text, speed, caption) in [
+        ("60", "29 km/h", "Speed at 60 rpm"),
+        ("0", "0 km/h", "Speed at 0 rpm"),
+        ("300", "145.2 km/h", "Speed at 300 rpm"),
+        ("72,5", "35.1 km/h", "Speed at 72.5 rpm"),
+    ] {
+        set(app, "cadence_rpm", text);
+        assert_eq!(table_cell(app, 0, 1), format!("3.64 · 8.07 m · {speed}"));
+        assert!(headings(app).contains(caption), "{}", headings(app));
+        assert!(app.form().unwrap().field("cadence_rpm").unwrap().error.is_none());
+        assert_eq!(saved_state(app), before, "{text}");
+        assert!(app.apply_panel(), "Enter in the field writes nothing");
+        assert_eq!(saved_state(app), before, "{text}");
+        assert_eq!(typed(app, "cadence_rpm"), text);
+    }
+    // Outside the range there is no cadence in effect: no speed, and the field says why.
+    for text in ["-1", "300.5", "abc", ""] {
+        set(app, "cadence_rpm", text);
+        assert_eq!(table_cell(app, 0, 1), "3.64 · 8.07 m · —", "{text:?}");
+        assert!(headings(app).contains("Speed at — rpm"), "{}", headings(app));
+        let error = app.form().unwrap().field("cadence_rpm").unwrap().error.clone().unwrap();
+        assert!(error.contains("0") && error.contains("300"), "{error}");
+        assert_eq!(saved_state(app), before, "{text:?}");
+    }
+    // Nothing to lose: another panel opens at once, and the tab still knows the cadence.
+    set(app, "cadence_rpm", "60");
+    app.open_command("cranks");
+    assert!(app.pending_cmd.is_none());
+    assert_eq!(app.form().unwrap().field("cadence_rpm").unwrap().value, "90");
+    app.open_command("gear_table");
+    assert_eq!(typed(app, "cadence_rpm"), "60");
+    assert_eq!(saved_state(app), before);
+}
+
+#[test]
+fn gear_table_starts_from_the_saved_cadence_and_tells_missing_from_zero() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.settings.lang = bikecraft_egui::i18n::Lang::En;
+    for (saved, speed) in [(0, "0 km/h"), (70, "33.9 km/h")] {
+        commit_drive(app, json!({"cadence_rpm":saved}));
+        app.open_command("gear_table");
+        assert_eq!(typed(app, "cadence_rpm"), saved.to_string());
+        assert_eq!(table_cell(app, 0, 1), format!("3.64 · 8.07 m · {speed}"));
+        app.close_panel();
+    }
+    // Missing results from the core: a dash each, never a zero.
+    app.open_command("gear_table");
+    let first = |app: &mut BikeCraftApp, key: &str, v: Value| {
+        app.doc_mut().drawing.scene["drivetrain"]["metrics"]["combinations"][0][key] = v;
+    };
+    first(app, "speed_kph", Value::Null);
+    assert_eq!(table_cell(app, 0, 1), "3.64 · 8.07 m · —");
+    set(app, "cadence_rpm", "90");
+    assert_eq!(table_cell(app, 0, 1), "3.64 · 8.07 m · 43.6 km/h", "a local cadence needs only the rollout");
+    first(app, "rollout_mm", Value::Null);
+    assert_eq!(table_cell(app, 0, 1), "3.64 · — · —");
+    first(app, "rollout_mm", json!(0));
+    assert_eq!(table_cell(app, 0, 1), "3.64 · 0 m · 0 km/h");
+    // No saved cadence, or one out of range: 90.
+    for value in [Value::Null, json!(301), json!(-1)] {
+        load(app);
+        app.doc_mut().drawing.scene["drivetrain"]["parameters"]["cadence_rpm"] = value;
+        app.open_command("gear_table");
+        assert_eq!(typed(app, "cadence_rpm"), "90");
+    }
+}
+
+#[test]
+fn gear_table_names_the_internal_gear_in_use() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.settings.lang = bikecraft_egui::i18n::Lang::En;
+    let c = configurator(app);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    c.set_ring_count(2);
+    apply_once(app);
+    let mut speeds = Vec::new();
+    for gear in [0, 6, 10] {
+        let mut catalog = app.doc().document["drivetrain"]["catalog"].clone();
+        catalog["internal_drive"]["gear_index"] = json!(gear);
+        commit_drive(app, json!({"catalog":catalog}));
+        app.open_command("gear_table");
+        assert!(headings(app).contains(&format!("Internal gear {}", gear + 1)), "{}", headings(app));
+        let selected = app.doc().drawing.scene["drivetrain"]["metrics"]["selected"].clone();
+        assert_eq!(selected["internal_gear_index"], gear);
+        let speed = format!("{} km/h", app.lang().number(selected["speed_kph"].as_f64().unwrap(), 1));
+        let form = app.form().unwrap();
+        assert_eq!(form.field("speed").unwrap().value.replace('\u{a0}', " "), speed);
+        let active: Vec<_> = observed_table(app).into_iter().flatten().filter(|cell| cell.starts_with("● ")).collect();
+        assert_eq!(active.len(), 1);
+        assert!(active[0].replace('\u{a0}', " ").contains(&speed), "{active:?} {speed}");
+        speeds.push(speed);
+        app.close_panel();
+    }
+    speeds.dedup();
+    assert_eq!(speeds.len(), 3);
+}
+
+#[test]
+fn gear_table_cadence_stays_in_its_tab_through_undo_and_edits() {
+    let mut h = harness();
+    let app = app(&mut h);
+    commit_drive(app, json!({"crank_length_mm":165}));
+    app.open_command("gear_table");
+    set(app, "cadence_rpm", "60");
+    load(app);
+    let (first, second) = (0, app.active);
+    assert_ne!(first, second);
+    app.open_command("gear_table");
+    assert_eq!(typed(app, "cadence_rpm"), "90");
+    set(app, "cadence_rpm", "110");
+    for (tab, cadence) in [(first, "60"), (second, "110"), (first, "60")] {
+        app.switch_to(tab);
+        assert_eq!(app.active, tab, "a local cadence never asks before leaving");
+        app.open_command("gear_table");
+        assert_eq!(typed(app, "cadence_rpm"), cadence);
+        assert!(headings(app).contains(cadence));
+    }
+    // Undo, Redo and an edit from elsewhere redraw the table; the cadence stays.
+    let steps = app.doc().history.steps().len();
+    app.go_to(steps - 2);
+    assert_eq!(typed(app, "cadence_rpm"), "60");
+    app.go_to(steps - 1);
+    assert_eq!(typed(app, "cadence_rpm"), "60");
+    commit_drive(app, json!({"cadence_rpm":80}));
+    assert_eq!(typed(app, "cadence_rpm"), "60");
+    app.refresh_draft();
+    assert_eq!(typed(app, "cadence_rpm"), "60");
+    // An untouched cadence follows the project instead.
+    load(app);
+    commit_drive(app, json!({"cadence_rpm":80}));
+    app.open_command("gear_table");
+    assert_eq!(typed(app, "cadence_rpm"), "80");
+    app.go_to(app.doc().history.current() - 1);
+    assert_eq!(typed(app, "cadence_rpm"), "90");
+}
+
+#[test]
+fn gear_table_links_its_numbers_to_the_drawing() {
+    let mut h = harness();
+    let a = app(&mut h);
+    a.open_command("gear_table");
+    let form = a.form().unwrap();
+    assert!(form.diagram.is_some() && bikecraft_egui::form_ui::panel_has_drawing(a));
+    let lettered: Vec<_> = form.fields.iter().filter_map(|f| Some((f.letter?, f.key.as_str()))).collect();
+    assert_eq!(lettered, [('A', "cadence_rpm"), ('B', "ratio"), ('C', "rollout"), ('D', "speed")]);
+    for _ in 0..4 {
+        h.step();
+    }
+    let name = app(&mut h).form().unwrap().field("speed").unwrap().label.clone();
+    assert!(h.query_all_by(|n| n.label().is_some_and(|l| l.starts_with(&format!("D — {name}")))).count() >= 1);
+    // Unmounted: no drawing without numbers, only the way to add a drivetrain.
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("gear_table");
+    let form = a.form().unwrap();
+    assert!(form.diagram.is_none() && form.field("cadence_rpm").is_none() && form.field("attach").is_some());
+    assert!(!bikecraft_egui::form_ui::panel_has_drawing(a));
+}
+
+const MODES: [&str; 3] = ["derailleur", "single_speed", "belt"];
+/// (field, belt only, valid text, invalid text)
+const SIZED: [(&str, bool, &str, &str); 3] =
+    [("extra_pairs", false, "3", "x"), ("belt_pitch_mm", true, "8", "x"), ("belt_teeth", true, "118, 120", "118, 118")];
+
+fn sizing(app: &BikeCraftApp) -> Value {
+    app.doc().drawing.scene["drivetrain"]["parameters"]["sizing"].clone()
+}
+
+/// Fields drawn, checked and applied agree on the mode chosen in the panel.
+fn assert_mode_fields(app: &BikeCraftApp, mode: &str) {
+    let form = app.form().unwrap();
+    for (key, belt, ..) in SIZED {
+        let field = form.field(key).unwrap();
+        assert_eq!(field.enabled, belt == (mode == "belt"), "{key} in {mode}");
+        assert_eq!(field.hint.as_ref().is_some_and(|h| !h.is_empty()), !field.enabled, "{key} says why it is off in {mode}");
+        assert!(field.letter.is_some());
+    }
+    assert!(form.field("mode").unwrap().enabled && form.field("chain_pitch_mm").unwrap().enabled);
+}
+
+fn seed_sizing(app: &mut BikeCraftApp, mode: &str) -> Value {
+    commit_drive(app, json!({"sizing":{"mode":mode,"extra_pairs":2,"belt_pitch_mm":14,"belt_teeth":[60,62]}}));
+    app.open_command("chain");
+    sizing(app)
+}
+
+#[test]
+fn chain_and_belt_fields_follow_the_chosen_mode_everywhere() {
+    for (saved, target) in MODES.into_iter().flat_map(|a| MODES.map(|b| (a, b))) {
+        for invalid in [false, true] {
+            let context = format!("{saved} → {target}, invalid {invalid}");
+            let mut h = harness();
+            let app = app(&mut h);
+            let before = seed_sizing(app, saved);
+            assert_mode_fields(app, saved);
+            // Type in every field while its mode is on, then settle on the target.
+            for mode in ["belt", "derailleur", target] {
+                set(app, "mode", mode);
+                assert_mode_fields(app, mode);
+                if mode != target {
+                    for (key, belt, good, bad) in SIZED {
+                        if belt == (mode == "belt") && belt != (target == "belt") {
+                            set(app, key, if invalid { bad } else { good });
+                        }
+                    }
+                }
+            }
+            let steps = app.doc().history.steps().len();
+            assert_eq!(app.panel_pending(), saved != target, "{context}");
+            assert!(app.apply_panel(), "{context}: {:?}", app.panel().unwrap().error);
+            assert_eq!(app.doc().history.steps().len(), steps + usize::from(saved != target), "{context}");
+            let mut expected = before.clone();
+            expected["mode"] = json!(target);
+            assert_eq!(sizing(app), expected, "{context}: inactive values keep what was saved");
+            assert!(!app.panel_pending(), "{context}");
+            // Back in the other mode the typed values are still there, and count again.
+            let back = if target == "belt" { "derailleur" } else { "belt" };
+            set(app, "mode", back);
+            assert_mode_fields(app, back);
+            let mut next = expected.clone();
+            next["mode"] = json!(back);
+            for (key, belt, good, bad) in SIZED {
+                if belt == (back == "belt") {
+                    assert_eq!(typed(app, key), if invalid { bad } else { good }, "{context}: {key}");
+                }
+            }
+            let steps = app.doc().history.steps().len();
+            if invalid {
+                let document = app.doc().document.clone();
+                assert!(!app.apply_panel(), "{context}");
+                assert!(app.panel().unwrap().error.is_some());
+                assert_eq!(app.doc().history.steps().len(), steps);
+                assert_eq!(app.doc().document, document);
+                // The refused field, not the mode, takes the focus.
+                let focus = app.panel().unwrap().focus.unwrap();
+                assert!(SIZED.iter().any(|(key, ..)| app.panel().unwrap().draft_keys[focus] == *key), "{context}: focus {focus}");
+                continue;
+            }
+            if back == "belt" {
+                next["belt_pitch_mm"] = json!(8.0);
+                next["belt_teeth"] = json!([118, 120]);
+            } else {
+                next["extra_pairs"] = json!(3);
+            }
+            assert!(app.apply_panel(), "{context}: {:?}", app.panel().unwrap().error);
+            assert_eq!(app.doc().history.steps().len(), steps + 1, "{context}");
+            assert_eq!(sizing(app), next, "{context}");
+            app.go_to(steps - 1);
+            assert_eq!(sizing(app), expected, "{context}: one Undo");
+            assert_mode_fields(app, target);
+        }
+    }
+}
+
+#[test]
+fn values_of_the_other_drive_mode_never_leak_or_ask() {
+    let mut h = harness();
+    let app = app(&mut h);
+    app.settings.lang = bikecraft_egui::i18n::Lang::En;
+    for (saved, other, key, bad) in [("derailleur", "belt", "belt_teeth", "118, 118"), ("belt", "derailleur", "extra_pairs", "99")] {
+        let before = seed_sizing(app, saved);
+        set(app, "mode", other);
+        set(app, key, bad);
+        assert!(!app.apply_panel());
+        assert!(app.panel().unwrap().error.is_some());
+        let focus = app.panel().unwrap().focus.unwrap();
+        assert_eq!(app.panel().unwrap().draft_keys[focus], key);
+        set(app, "mode", saved);
+        let state = saved_state(app);
+        assert!(!state.4, "nothing that applies is pending");
+        // An edit elsewhere, Undo and a visit to another tab keep the typed value.
+        commit_drive(app, json!({"crank_length_mm":165}));
+        assert_eq!(typed(app, key), bad);
+        app.go_to(app.doc().history.current() - 1);
+        assert_eq!(typed(app, key), bad);
+        let tab = app.active;
+        load(app);
+        app.switch_to(tab);
+        assert_eq!(app.active, tab);
+        assert_eq!(typed(app, key), bad);
+        assert_eq!(sizing(app), before);
+        // × and Escape close at once; the next opening shows the project again.
+        app.dismiss_panel();
+        assert!(app.panel().is_none());
+        app.open_command("chain");
+        assert_ne!(typed(app, key), bad);
+        assert_mode_fields(app, saved);
+        app.close_panel();
+    }
+}
+
+#[test]
+fn a_refusal_leaves_with_the_mode_it_was_about() {
+    let mut h = harness();
+    let a = app(&mut h);
+    seed_sizing(a, "derailleur");
+    set(a, "mode", "belt");
+    set(a, "belt_teeth", "118, 118");
+    assert!(!a.apply_panel());
+    for _ in 0..3 {
+        h.step();
+    }
+    let a = app(&mut h);
+    let error = a.panel().unwrap().error.clone().expect("still shown while the field counts");
+    let combo = a.form().unwrap().field("mode").unwrap().label.clone();
+    h.query_all_by_label(&error).next().expect("the refusal is on screen");
+    h.query_all_by(|n| n.label().as_deref() == Some(combo.as_str()) && n.role() == egui::accesskit::Role::ComboBox)
+        .next()
+        .expect("mode picker")
+        .click();
+    for _ in 0..3 {
+        h.step();
+    }
+    let single = app(&mut h).lang().t("sizing.single").to_string();
+    h.query_all_by_label(&single).last().expect("option").click();
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = app(&mut h);
+    assert_eq!(typed(a, "mode"), "single_speed");
+    assert_mode_fields(a, "single_speed");
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(typed(a, "belt_teeth"), "118, 118");
+}
+
+#[test]
+fn a_catalogue_belt_locks_the_mode_and_the_belt_fields() {
+    let mut h = harness();
+    let app = app(&mut h);
+    let c = configurator(app);
+    c.set_line(Line::Belt);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    c.pick("belt_line", "CDX");
+    c.set_tensioner(Tensioner::SlidingDropout);
+    c.state.split = true;
+    apply_once(app);
+    let before = sizing(app);
+    assert!(before["gates"].is_object());
+    app.open_command("chain");
+    let form = app.form().unwrap();
+    for key in ["mode", "extra_pairs", "belt_pitch_mm", "belt_teeth"] {
+        let field = form.field(key).unwrap();
+        assert!(!field.enabled && field.hint.as_ref().is_some_and(|h| !h.is_empty()), "{key}");
+    }
+    assert_eq!(form.field("mode").unwrap().hint, form.field("belt_teeth").unwrap().hint);
+    assert_ne!(form.field("mode").unwrap().hint, form.field("extra_pairs").unwrap().hint);
+    // Its table of lengths stacks where the last column would leave the panel.
+    let status = observed_table(app)[0].last().unwrap().clone();
+    for (width, height) in [(1440.0, 900.0), (390.0, 844.0), (360.0, 740.0), (844.0, 390.0)] {
+        h.set_size(Vec2::new(width, height));
+        for _ in 0..5 {
+            h.step();
+        }
+        let panel = self::app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
+        let cell = h
+            .query_all_by(|n| {
+                n.role() == egui::accesskit::Role::Cell && n.label().is_some_and(|l| l.replace('\u{a0}', " ").contains(&status))
+            })
+            .next()
+            .unwrap()
+            .rect();
+        assert!(cell.left() >= panel.left() && cell.right() <= panel.right(), "{width}x{height}: {cell:?} in {panel:?}");
+    }
+    let app = self::app(&mut h);
+    // Text forced into the locked fields neither applies nor blocks the one that does.
+    for (key, text) in [("mode", "derailleur"), ("extra_pairs", "3"), ("belt_pitch_mm", "8"), ("belt_teeth", "x")] {
+        set(app, key, text);
+    }
+    assert!(!app.panel_pending());
+    let steps = app.doc().history.steps().len();
+    set(app, "chain_pitch_mm", "12.5");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), steps + 1);
+    assert_eq!(sizing(app), before);
+    assert_eq!(app.doc().document["drivetrain"]["chain_pitch_mm"], 12.5);
+}
+
+#[test]
+fn both_panels_stay_readable_on_a_phone() {
+    use egui::accesskit::Role;
+    for (width, height) in [(390.0, 844.0), (360.0, 740.0), (844.0, 390.0)] {
+        let context = format!("{width}x{height}");
+        let mut h = harness();
+        h.set_size(Vec2::new(width, height));
+        for cmd in ["gear_table", "chain"] {
+            app(&mut h).open_command(cmd);
+            for _ in 0..5 {
+                h.step();
+            }
+            let panel = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
+            let letters = h.query_all_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with("A — "))).count();
+            let aside = width > height;
+            assert_eq!(letters, usize::from(aside), "{cmd} at {context}: a strip above the fields, or the whole drawing beside them");
+            if cmd == "chain" {
+                let combo = app(&mut h).form().unwrap().field("mode").unwrap().label.clone();
+                let picker = h.query_all_by(|n| n.role() == Role::ComboBox && n.label().as_deref() == Some(combo.as_str())).next().unwrap();
+                let share = if aside { 0.4 } else { 0.75 };
+                assert!(picker.rect().width() > panel.width() * share, "{context}: the mode fits on one line, {:?}", picker.rect());
+            } else if height > width {
+                let row = h.query_all_by(|n| n.label().is_some_and(|l| l.contains("8,07"))).next().unwrap().rect();
+                assert!(row.bottom() < panel.bottom() - 48.0, "{context}: the first gears show without scrolling, {row:?} in {panel:?}");
+            }
+            if aside {
+                // On a phone on its side the drawing stays where it is while the fields scroll.
+                let letter = |h: &Harness<'static, State>| {
+                    h.query_all_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with("A — "))).next().unwrap().rect()
+                };
+                let first = |h: &Harness<'static, State>| {
+                    let field = |n: &egui_kittest::Node<'_>| {
+                        matches!(n.accesskit_node().role(), Role::ComboBox | Role::TextInput)
+                            && panel.contains(n.rect().center())
+                            && n.rect().left() > panel.center().x - 60.0
+                    };
+                    h.query_all_by(|_| true).filter(field).map(|n| n.rect().top()).fold(f32::INFINITY, f32::min)
+                };
+                let before = (letter(&h), first(&h));
+                h.event(Event::PointerMoved(panel.lerp_inside(Vec2::new(0.8, 0.6))));
+                h.event(Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: Vec2::new(0.0, -20.0),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    modifiers: Modifiers::NONE,
+                });
+                h.run_steps(20);
+                let after = (letter(&h), first(&h));
+                assert!(after.0 == before.0 && after.1 != before.1, "{cmd} at {context}: {before:?} {after:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_phone_on_its_side_names_the_internal_gear_above_the_first_gears() {
+    let mut h = harness();
+    let a = app(&mut h);
+    let c = configurator(a);
+    c.set_rear(Rear::Hub);
+    c.pick("rear_product", "shimano-sg-s7001-11");
+    apply_once(a);
+    h.set_size(Vec2::new(844.0, 390.0));
+    app(&mut h).open_command("gear_table");
+    h.run_steps(5);
+    let mut panel = app(&mut h).probe.layout.as_ref().unwrap().params.unwrap();
+    panel.max.y -= 6.0;
+    let gear = format!("{} ", app(&mut h).lang().t("driveWizard.gear"));
+    for text in [gear.as_str(), "km/h"] {
+        let rect = h
+            .query_all_by(|n| n.label().or_else(|| n.value()).is_some_and(|l| l.contains(text)))
+            .next()
+            .unwrap_or_else(|| panic!("no {text}"))
+            .rect();
+        assert!(panel.contains_rect(rect), "{text}: {rect:?} in {panel:?}");
+    }
+}

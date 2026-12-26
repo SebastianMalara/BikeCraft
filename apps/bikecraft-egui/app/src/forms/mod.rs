@@ -429,10 +429,34 @@ pub fn confirmation(cmd: &str) -> Option<Confirmation> {
     })
 }
 
+/// The tools ([`Confirmation::Tool`]) with something to type or choose, which is not a change to
+/// apply. The others have no such field.
+fn tool_with_inputs(cmd: &str) -> bool {
+    cmd.starts_with("export_")
+        || matches!(
+            cmd,
+            "references"
+                | "standard_dims"
+                | "visible_parts"
+                | "drawing_settings"
+                | "steering"
+                | "lean"
+                | "fork_travel"
+                | "uci"
+                | "orbit"
+                | "generate_step"
+                | "vs_photo"
+                | "vs_revision"
+                | "miters"
+                | "miter_templates"
+        )
+}
+
 #[test]
 fn registered_panels_declare_confirmation() {
     for cmd in commands().into_iter().chain(["primary", "dimension", "size_run", "kinematics"]) {
         assert!(confirmation(cmd).is_some(), "{cmd}");
+        assert!(!tool_with_inputs(cmd) || confirmation(cmd) == Some(Confirmation::Tool), "{cmd}");
     }
 }
 
@@ -546,10 +570,12 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     let c = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
     let Some(p) = panel(cmd) else { return Form::default() };
     let mut form = (p.build)(&c);
-    if form.window
-        && !form.read_only
-        && !window_has_apply_target(&form)
-        && !(cmd == "vents" && form.fields.iter().any(|f| f.key.starts_with("seal:")))
+    // A tool works through its own buttons, and an editor may have nothing to edit yet: neither
+    // has anything to apply.
+    if tool_with_inputs(cmd)
+        || !has_apply_target(&form)
+            && (form.window || !app.staged_panel())
+            && !(cmd == "vents" && form.fields.iter().any(|f| f.key.starts_with("seal:")))
     {
         form.read_only = true;
     }
@@ -597,14 +623,15 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
     form
 }
 
-/// True when a floating window (`form.window`) has an explicit Apply action or at least one
-/// editable draft input; windows without either act through their own buttons or are read-only
-/// reports and show a single Close button instead of Cancel + permanently disabled Apply.
-fn window_has_apply_target(form: &Form) -> bool {
+/// True when a panel has an explicit Apply action or something to edit: a draft input or, outside
+/// a floating window, one that takes effect at once. Without either it shows a single Close button
+/// instead of Cancel + permanently disabled Apply.
+#[inline(never)]
+fn has_apply_target(form: &Form) -> bool {
     form.fields.iter().any(|f| {
         f.key == crate::form_ui::WINDOW_APPLY
-            || (f.behaviour == Behaviour::Draft
-                && matches!(f.kind, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text))
+            || (f.behaviour == Behaviour::Draft || !form.window && f.behaviour != Behaviour::Selector)
+                && matches!(f.kind, Kind::Number { .. } | Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_) | Kind::Text)
     })
 }
 

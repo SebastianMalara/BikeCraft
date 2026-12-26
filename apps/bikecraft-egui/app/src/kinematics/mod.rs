@@ -135,21 +135,22 @@ impl StudyWindow {
         ui.horizontal_wrapped(|ui| {
             let label = ui.label(tr("kinematics.preset"));
             let selected = self.preset;
-            egui::ComboBox::from_id_salt("study-preset")
-                .selected_text(tr(selected.map_or("kinematics.custom", Preset::label)))
-                .show_ui(ui, |ui| {
-                    for preset in Preset::ALL {
-                        if ui.selectable_label(Some(preset) == selected, tr(preset.label())).clicked() && Some(preset) != selected {
-                            self.draft = preset.study();
-                            self.preset = Some(preset);
-                            self.index = 0;
-                            self.resolve();
-                        }
+            let combo =
+                egui::ComboBox::from_id_salt("study-preset").selected_text(tr(selected.map_or("kinematics.custom", Preset::label))).wrap();
+            widgets::drop_down(ui, combo, None, &mut |ui, _| {
+                for preset in Preset::ALL {
+                    let row = ui.selectable_label(Some(preset) == selected, tr(preset.label()));
+                    widgets::list_row(&row, Some(preset) == selected);
+                    if row.clicked() && Some(preset) != selected {
+                        self.draft = preset.study();
+                        self.preset = Some(preset);
+                        self.index = 0;
+                        self.resolve();
                     }
-                    bikecraft_ui_kit::widgets::reveal_focus(ui);
-                })
-                .response
-                .labelled_by(label.id);
+                }
+            })
+            .response
+            .labelled_by(label.id);
         });
         ui.small(tr("kinematics.preset_note"));
         if let Some(error) = &self.apply_error {
@@ -168,6 +169,7 @@ impl StudyWindow {
         ui.add_space(6.0);
 
         let mut drawing_rect = None;
+        let column = widgets::drawing_column(ui);
         let mut changed = false;
         if wide {
             ui.horizontal_top(|ui| {
@@ -183,7 +185,8 @@ impl StudyWindow {
                 });
             });
         } else {
-            drawing_rect = self.drawing_space(ui, tr, 230.0);
+            let height = column.map_or(230.0, |c| (c.height() - 30.0).clamp(150.0, 230.0));
+            widgets::beside_fields(ui, &mut |ui| drawing_rect = self.drawing_space(ui, tr, height));
         }
 
         // Resolve editor changes before painting, so selection, data and cursors
@@ -202,7 +205,9 @@ impl StudyWindow {
                 }
             }
             let pose = &sweep.poses[self.index];
-            drawing::paint(ui, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
+            let mut canvas = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            canvas.set_clip_rect(column.unwrap_or(ui.clip_rect()));
+            drawing::paint(&canvas, rect, &self.draft, sweep, pose, tyre_radius_mm, tr);
             for panel in &panels {
                 panel.paint(ui, sweep, self.index, lang, tr);
             }
@@ -335,8 +340,8 @@ fn readings(ui: &mut Ui, pose: &Pose, sweep: &Sweep, has_drive: bool, lang: Lang
         };
         let width = galley(ui, &label).max(galley(ui, &value)).min(ui.max_rect().width());
         ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.add(egui::Label::new(label).extend());
-            ui.add(egui::Label::new(value).extend());
+            ui.add(egui::Label::new(label).wrap());
+            ui.add(egui::Label::new(value).wrap());
         });
     };
     ui.horizontal_wrapped(|ui| {

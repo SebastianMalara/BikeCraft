@@ -1,6 +1,8 @@
 use bikecraft_core::kinematics::{Attachment, Body, Drive, Idler, Layout, Point, Study, TangentSide};
 use egui::{ComboBox, DragValue, Grid, Ui};
 
+use bikecraft_ui_kit::widgets;
+
 use super::{presets::point, Lang, Text};
 
 pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> bool {
@@ -9,14 +11,8 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> boo
     let mut four_bar = was_four_bar;
     ui.horizontal_wrapped(|ui| {
         let layout = ui.label(tr("kinematics.layout"));
-        ComboBox::from_id_salt("study-layout")
-            .selected_text(tr(if four_bar { "kinematics.four_bar" } else { "kinematics.single_pivot" }))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut four_bar, false, tr("kinematics.single_pivot"));
-                ui.selectable_value(&mut four_bar, true, tr("kinematics.four_bar"));
-            })
-            .response
-            .labelled_by(layout.id);
+        let options = [(false, tr("kinematics.single_pivot")), (true, tr("kinematics.four_bar"))];
+        list(ui, "study-layout", &mut four_bar, &options).labelled_by(layout.id);
     });
     let mut changed = four_bar != was_four_bar;
     if changed {
@@ -24,8 +20,12 @@ pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> boo
     }
 
     ui.small(tr("kinematics.datum"));
+    // The letters say it alone where the two numbers need the room.
+    let title =
+        ui.painter().layout_no_wrap(tr("kinematics.pivot").into(), egui::TextStyle::Body.resolve(ui.style()), ui.visuals().text_color());
+    let narrow = title.size().x + 188.0 > ui.clip_rect().width();
     Grid::new("study-pivots").show(ui, |ui| {
-        ui.label(tr("kinematics.pivot"));
+        ui.label(if narrow { "" } else { tr("kinematics.pivot") });
         ui.label("X (mm)");
         ui.label("Z (mm)");
         ui.end_row();
@@ -98,23 +98,22 @@ fn change_layout(study: &mut Study, four_bar: bool) {
 }
 
 fn section(ui: &mut Ui, key: &str, tr: &Text, add: impl FnOnce(&mut Ui) -> bool) -> bool {
-    egui::CollapsingHeader::new(tr(key)).id_salt(key).show(ui, add).body_returned.unwrap_or(false)
+    egui::CollapsingHeader::new(tr(key)).id_salt(key).wrap_mode(egui::TextWrapMode::Wrap).show(ui, add).body_returned.unwrap_or(false)
 }
 
 fn number(ui: &mut Ui, lang: Lang, value: &mut f64, speed: f64, suffix: &str) -> egui::Response {
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.x = 78.0;
-        ui.add(
-            DragValue::new(value)
-                .speed(speed)
-                .custom_formatter(move |v, digits| lang.number(v, *digits.end()))
-                .custom_parser(|s| {
-                    crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-"))
-                })
-                .suffix(suffix),
-        )
-    })
-    .inner
+    // Not in a scope of its own, which would not go to the next row of a wrapping line.
+    let width = 78.0f32.min((ui.clip_rect().width() - 48.0) / 2.0);
+    let before = std::mem::replace(&mut ui.spacing_mut().interact_size.x, width);
+    let field = ui.add(
+        DragValue::new(value)
+            .speed(speed)
+            .custom_formatter(move |v, digits| lang.number(v, *digits.end()))
+            .custom_parser(|s| crate::forms::parse(crate::settings::Units::Millimetres, crate::forms::Unit::Plain, &s.replace('−', "-")))
+            .suffix(suffix),
+    );
+    ui.spacing_mut().interact_size.x = before;
+    field
 }
 
 fn pivot(ui: &mut Ui, lang: Lang, name: &str, value: &mut Point) -> bool {
@@ -139,17 +138,12 @@ fn edit_attachment(
     ui.push_id(id, |ui| {
         let original = point.body;
         let label = ui.label(name);
-        ComboBox::from_id_salt("body")
-            .selected_text(tr(body_key(point.body)))
-            .show_ui(ui, |ui| {
-                for body in [Body::Frame, Body::Driver, Body::Coupler, Body::Rocker] {
-                    if (body != Body::Frame || !is_axle) && (four_bar || !matches!(body, Body::Coupler | Body::Rocker)) {
-                        ui.selectable_value(&mut point.body, body, tr(body_key(body)));
-                    }
-                }
-            })
-            .response
-            .labelled_by(label.id);
+        let options: Vec<_> = [Body::Frame, Body::Driver, Body::Coupler, Body::Rocker]
+            .into_iter()
+            .filter(|&body| (body != Body::Frame || !is_axle) && (four_bar || !matches!(body, Body::Coupler | Body::Rocker)))
+            .map(|body| (body, tr(body_key(body))))
+            .collect();
+        list(ui, "body", &mut point.body, &options).labelled_by(label.id);
         let coordinates = ui.horizontal_wrapped(|ui| {
             let x = ui.label("X");
             let x_changed = number(ui, lang, &mut point.top_out.x, 0.5, " mm").labelled_by(label.id).labelled_by(x.id).changed();
@@ -214,15 +208,8 @@ fn pitch_circle(ui: &mut Ui, key: &str, radius: &mut f64, side: &mut TangentSide
         .horizontal_wrapped(|ui| {
             let changed =
                 number(ui, lang, radius, 0.25, " mm").labelled_by(label.id).on_hover_text(tr("kinematics.pitch_radius")).changed();
-            ComboBox::from_id_salt(key)
-                .selected_text(tr(if right { "kinematics.side.right" } else { "kinematics.side.left" }))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut right, false, tr("kinematics.side.left"));
-                    ui.selectable_value(&mut right, true, tr("kinematics.side.right"));
-                })
-                .response
-                .labelled_by(label.id)
-                .on_hover_text(tr("kinematics.tangent_side"));
+            let options = [(false, tr("kinematics.side.left")), (true, tr("kinematics.side.right"))];
+            list(ui, key, &mut right, &options).labelled_by(label.id).on_hover_text(tr("kinematics.tangent_side"));
             changed
         })
         .inner;
@@ -230,4 +217,17 @@ fn pitch_circle(ui: &mut Ui, key: &str, radius: &mut f64, side: &mut TangentSide
         *side = if right { TangentSide::Right } else { TangentSide::Left };
     }
     changed || old != right
+}
+
+/// A short list of named options.
+fn list<T: PartialEq + Copy>(ui: &mut Ui, key: &str, value: &mut T, options: &[(T, &str)]) -> egui::Response {
+    let shown = options.iter().find(|(option, _)| option == value).map_or("", |(_, name)| name);
+    let combo = ComboBox::from_id_salt(key).selected_text(shown);
+    widgets::drop_down(ui, combo, None, &mut |ui, _| {
+        for (option, name) in options {
+            let row = ui.selectable_value(value, *option, *name);
+            widgets::list_row(&row, value == option);
+        }
+    })
+    .response
 }

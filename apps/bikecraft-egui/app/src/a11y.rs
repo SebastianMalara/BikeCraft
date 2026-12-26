@@ -38,13 +38,7 @@ pub fn choice(combo: egui::InnerResponse<Option<()>>, label: Id) {
     response.ctx.accesskit_node_builder(response.id, |n| n.set_expanded(combo.inner.is_some()));
 }
 
-pub fn option(response: &egui::Response, selected: bool) {
-    response.ctx.accesskit_node_builder(response.id, |n| {
-        n.set_role(Role::ListBoxOption);
-        n.set_selected(selected);
-        n.clear_toggled();
-    });
-}
+pub use bikecraft_ui_kit::widgets::list_row as option;
 
 #[derive(Default)]
 pub(crate) struct Announcements {

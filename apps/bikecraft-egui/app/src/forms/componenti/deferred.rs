@@ -33,6 +33,14 @@ pub(crate) fn status_for(lang: Lang) -> Status {
     #[cfg(not(target_family = "wasm"))]
     {
         let _ = lang;
+        // As on the web: ready when both are here, failed when either one is not coming.
+        #[cfg(test)]
+        return match (MODULE.get(), TEXTS.get()) {
+            (Status::Ready, Status::Ready) => Status::Ready,
+            (Status::Failed, _) | (_, Status::Failed) => Status::Failed,
+            _ => Status::Loading,
+        };
+        #[cfg(not(test))]
         Status::Ready
     }
 }
@@ -51,7 +59,20 @@ pub(crate) fn module_status() -> Status {
     #[cfg(target_family = "wasm")]
     return web::module_status();
     #[cfg(not(target_family = "wasm"))]
-    Status::Ready
+    {
+        #[cfg(test)]
+        return MODULE.get();
+        #[cfg(not(test))]
+        Status::Ready
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's stand-in for the second module on its way, or not coming.
+    pub(crate) static MODULE: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
+    /// The same for the module with its texts, which a panel's drawing waits for.
+    pub(crate) static TEXTS: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
 }
 
 /// Whether the second module is here, without starting its load.
