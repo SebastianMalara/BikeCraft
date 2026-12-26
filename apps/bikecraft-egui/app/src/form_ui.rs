@@ -2152,7 +2152,7 @@ fn form_diagram(
         } else if grouped && !accessory {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
         } else if id == "wheels" {
-            form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
+            Some(app.lang().t(if form.field("side").is_some_and(|f| f.value == "front") { "componenti.front" } else { "componenti.rear" }))
         } else if id == "chain" && draft_value(form, &draft, "mode") != form.field("mode").map(|field| field.value.as_str()) {
             Some(app.lang().t("diagram.chain.pending"))
         } else if id.starts_with("shoes-") {

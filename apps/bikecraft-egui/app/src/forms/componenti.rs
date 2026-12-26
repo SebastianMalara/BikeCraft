@@ -160,14 +160,27 @@ fn supported(c: &Ctx, form: &mut Form) -> bool {
     }
 }
 
-/// The editable drawing part exposed by Fork or Wheels on special frames that
-/// own their handles here: tandem (fork, both wheels) and long john (rear wheel).
+/// The editable drawing part exposed by Fork or Wheels on marker-based special
+/// frames (`special_frame`): tandem (fork, both wheels) and long john (rear wheel).
+/// Ordinary-geometry special frames (no `special_frame` marker, including wheel
+/// deck, material tandem and material long john) keep the normal Fork/Wheels forms.
 fn special_part(doc: &Value, cmd: &str, side: &str) -> Option<&'static str> {
     match (doc["special_frame"]["family"].as_str()?, cmd, side) {
         ("tandem", "fork", _) => Some("fork"),
         ("tandem", "wheels", "front") => Some("wheel.front"),
         ("tandem" | "long_john", "wheels", "rear") => Some("wheel.rear"),
         _ => None,
+    }
+}
+
+/// Deferred guidance naming the Long John study command on screen without
+/// growing startup texts.
+fn long_john_study_note(c: &Ctx) -> String {
+    let _ = deferred::status_for(c.lang);
+    if c.lang.has("diagram.wheels.longJohnStudy") {
+        c.lang.f("diagram.wheels.longJohnStudy", &[("study", c.lang.t("cmd.long_john"))])
+    } else {
+        c.t("componenti.special")
     }
 }
 
@@ -228,6 +241,10 @@ fn fork(c: &Ctx) -> Form {
             let label = special_field_label(c, &key);
             form.push(c.num(&key, &label, Unit::Mm, Some(value)).letter(letter).enabled(!c.locked()));
         }
+        return form;
+    }
+    if c.app.doc().document["special_frame"]["family"] == "long_john" {
+        form.notes.push(long_john_study_note(c));
         return form;
     }
     if !supported(c, &mut form) {
@@ -719,16 +736,23 @@ pub(super) const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "6
 
 fn wheels(c: &Ctx) -> Form {
     let mut form = Form::default();
-    let side = side(c, &mut form);
+    let long_john = c.app.doc().document["special_frame"]["family"] == "long_john";
+    // On marker-based Long John only the rear wheel is editable here: omit the
+    // front/rear selector so a pending rear draft cannot be parked behind a
+    // read-only refusal view.
+    let side = if long_john { "rear" } else { side(c, &mut form) };
     if let Some(part) = special_part(&c.app.doc().document, "wheels", side) {
         let rows = special_handles(c, part);
         if rows.is_empty() {
-            form.notes.push(c.t("componenti.special"));
+            form.notes.push(if long_john { long_john_study_note(c) } else { c.t("componenti.special") });
             return form;
         }
         form.diagram = Some("wheels");
         if c.locked() {
             form.notes.push(c.t("drawing.sideLocked"));
+        }
+        if long_john {
+            form.notes.push(long_john_study_note(c));
         }
         let has_rim = rows.iter().any(|(k, _)| k == "rim_bsd_mm");
         let anchor = Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" });
@@ -826,7 +850,8 @@ fn wheels(c: &Ctx) -> Form {
 }
 
 fn apply_wheels(d: &Draft<'_>) -> Outcome {
-    if let Some(part) = special_part(d.doc(), "wheels", selected_side(d.sel)) {
+    let side = if d.doc()["special_frame"]["family"] == "long_john" { "rear" } else { selected_side(d.sel) };
+    if let Some(part) = special_part(d.doc(), "wheels", side) {
         return apply_special_component(d, part);
     }
     if let Some(outcome) = super::diagram::cockpit_apply_wheels(d) {
