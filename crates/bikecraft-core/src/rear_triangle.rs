@@ -297,11 +297,9 @@ impl Stay {
             }
         }
         if 2. * self.wall_mm >= self.diameter_mm {
-            return Err(CoreError::validation("Invalid stay dimensions").limit(
-                "below",
-                "wall_mm",
-                self.diameter_mm / 2.,
-            ));
+            return Err(CoreError::validation("Invalid stay dimensions")
+                .limit("below", "wall_mm", self.diameter_mm / 2.)
+                .against("diameter_mm"));
         }
         if self
             .start_offset_mm

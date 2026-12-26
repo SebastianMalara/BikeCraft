@@ -274,7 +274,7 @@ fn a_check_the_buttons_reach_by_another_road_is_worded() {
 }
 
 /// Outcomes per language: refused, saved, accepted without saving.
-const TALLY: (usize, usize, usize) = (1489, 54, 181);
+const TALLY: (usize, usize, usize) = (1493, 54, 177);
 
 /// Engine text on screen: an identifier, the core's English, or the fallback.
 fn leaked(app: &BikeCraftApp) -> Option<String> {

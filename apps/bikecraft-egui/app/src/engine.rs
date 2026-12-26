@@ -534,6 +534,18 @@ impl Engine {
         Fail { text, core }
     }
 
+    /// The whole failure of a call that just gave `result`: a cache keeps it
+    /// beside the result and [`put_back`](Self::put_back) gives it on each hit.
+    pub(crate) fn taken<T>(&self, result: &Result<T, String>) -> Option<Fail> {
+        result.as_ref().err().map(|text| self.failure(text.clone()))
+    }
+
+    pub(crate) fn put_back(&self, fail: &Option<Fail>) {
+        if let Some(fail) = fail {
+            self.restore(fail.clone());
+        }
+    }
+
     /// Put a taken failure back, after calls made only to ask about it.
     pub(crate) fn restore(&self, fail: Fail) {
         if let Ok(mut last) = self.last.lock() {

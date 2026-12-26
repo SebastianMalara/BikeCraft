@@ -193,18 +193,32 @@ fn a_mounted_tyre_outside_its_range_is_told_the_range() {
 #[test]
 fn an_emptied_optional_number_is_not_asked_for_when_another_rule_refuses() {
     for lang in LANGS {
-        // The optional diameter is cleared while the edited chain line is out of range.
-        let mut app = app(lang, Units::Millimetres, PROJECTS[3]);
-        app.open_command("chainrings");
-        app.reset_draft();
-        let panel = app.panel_mut().unwrap();
-        for (key, value) in [("chainline_mm", "150"), ("outer_diameter_mm", "")] {
-            let index = panel.draft_keys.iter().position(|k| k == key).unwrap();
-            panel.draft[index] = value.into();
+        // A saved optional diameter is cleared: with a good chain line it is committed,
+        // with a bad one the chain line is what is refused.
+        for bad in [false, true] {
+            let mut app = app(lang, Units::Millimetres, PROJECTS[3]);
+            assert_eq!(put(&mut app, "chainrings", "outer_diameter_mm", "200"), None, "{lang:?}: seed");
+            let seeded = app.doc().document.clone();
+            app.close_panel();
+            app.open_command("chainrings");
+            app.reset_draft();
+            let panel = app.panel_mut().unwrap();
+            let typed = [("chainline_mm", "150"), ("outer_diameter_mm", "")];
+            for (key, value) in typed.into_iter().skip(usize::from(!bad)) {
+                let index = panel.draft_keys.iter().position(|k| k == key).unwrap();
+                panel.draft[index] = value.into();
+            }
+            assert_eq!(app.apply_panel(), !bad, "{lang:?} {bad}: {:?}", app.panel().and_then(|p| p.error.clone()));
+            if bad {
+                let panel = app.panel().unwrap();
+                let said = panel.error.clone().unwrap();
+                assert_eq!(panel.error_field.map(|i| panel.draft_keys[i].as_str()), Some("chainline_mm"), "{lang:?}: {said}");
+                assert_eq!(limits(lang, &said), vec![(0.0, true), (150.0, false)], "{lang:?}: {said}");
+                assert_eq!(app.doc().document, seeded, "{lang:?}: refused and yet changed");
+            } else {
+                assert_ne!(app.doc().document, seeded, "{lang:?}: the cleared diameter is not saved");
+            }
         }
-        assert!(!app.apply_panel());
-        let said = app.panel().and_then(|p| p.error.clone()).unwrap();
-        assert_eq!(limits(lang, &said), vec![(0.0, true), (150.0, false)], "{lang:?}: {said}");
     }
 }
 
@@ -238,7 +252,13 @@ fn each_reported_limit_is_said_as_the_core_applies_it() {
                     let panel = app.panel_mut().unwrap_or_else(|| panic!("{at}: no panel"));
                     let index = panel.draft_keys.iter().position(|k| k == key);
                     panel.draft[index.unwrap_or_else(|| panic!("{at}: no field in {:?}", panel.draft_keys))] = text.into();
-                    (!app.apply_panel()).then(|| app.panel().and_then(|p| p.error.clone()))?
+                    if app.apply_panel() {
+                        return None;
+                    }
+                    let panel = app.panel()?;
+                    let marked = panel.error_field.map(|i| panel.draft_keys[i].clone());
+                    assert_eq!(marked.as_deref(), Some(key), "{at}: the marked box");
+                    panel.error.clone()
                 };
                 let said = type_in(bad).unwrap_or_else(|| panic!("{at}: {bad} accepted"));
                 let expected = if units == Units::Millimetres { mm } else { inches };
@@ -249,7 +269,9 @@ fn each_reported_limit_is_said_as_the_core_applies_it() {
                     let step = if key.ends_with("count") { 1.0 } else { 0.0001 };
                     let inside = if allowed { number } else if number == 0.0 { step } else { number - step };
                     let again = type_in(&format!("{}", (inside * 1e4).round() / 1e4));
-                    assert!(again.as_ref() != Some(&said), "{at}: {inside} refused as before: {said}");
+                    // The value is taken; the UCI check then asks to be calculated.
+                    let after = (cmd == "uci").then(|| lang.t("p4.runInputs").to_owned());
+                    assert_eq!(again, after, "{at}: {inside} is inside the limits said: {said}");
                 }
             }
         }

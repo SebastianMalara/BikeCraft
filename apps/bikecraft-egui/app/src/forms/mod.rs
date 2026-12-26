@@ -671,6 +671,41 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
 
 type FormError = (Option<usize>, String);
 
+/// Boxes the core reads as integers and would answer with its parser's words or a
+/// sentence that does not say "whole": the box and its allowed counts.
+const WHOLE: [(&str, f64, f64); 11] = [
+    ("extra_pairs", -10., 10.),
+    ("bolts/count", bikecraft_core::CHAINRING_BOLTS.0 as f64, bikecraft_core::CHAINRING_BOLTS.1 as f64),
+    ("guide_teeth", 8., 30.),
+    ("tension_teeth", 8., 30.),
+    ("quantity", 1., 1000.),
+    ("timing_captain_teeth", 12., 100.),
+    ("timing_stoker_teeth", 12., 100.),
+    ("drive_ring_teeth", 12., 100.),
+    ("rear_cog_teeth", 9., 60.),
+    ("channels", 1., 4.),
+    ("channel", 1., 4.),
+];
+
+fn whole_box(app: &BikeCraftApp, key: &str, v: f64) -> Option<String> {
+    let last = key.rsplit('.').next().unwrap_or(key);
+    let &(name, min, max) = WHOLE.iter().find(|(name, ..)| *name == last)?;
+    not_whole(app, key, name, (min, max), v)
+}
+
+/// A count that is not one, or out of range: refused as the core's own rules are,
+/// so that it is worded with them. `key` is the box, `name` its last part.
+pub(crate) fn not_whole(app: &BikeCraftApp, key: &str, name: &'static str, (min, max): (f64, f64), v: f64) -> Option<String> {
+    if v.fract() == 0. && (min..=max).contains(&v) {
+        return None;
+    }
+    let text = format!("{key} must be a whole number from {min} to {max}");
+    let words = Some(Box::new([key.to_owned(), String::new()]));
+    let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
+    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))) });
+    Some(text)
+}
+
 #[inline(never)]
 pub(crate) fn draft_differs(units: Units, unit: Option<Unit>, draft: &str, shown: &str) -> bool {
     draft.trim() != shown.trim()
@@ -699,8 +734,11 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                 } else {
                     let v = parse(units, *unit, text)
                         .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
+                    if let Some(refused) = whole_box(app, &f.key, v) {
+                        return Err((Some(i), refused));
+                    }
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let (a, b) = (limit_text(lang, units, *unit, *lo, false), limit_text(lang, units, *unit, *hi, true));

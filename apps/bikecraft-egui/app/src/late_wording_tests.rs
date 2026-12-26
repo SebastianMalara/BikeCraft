@@ -9,7 +9,7 @@ use crate::i18n::Lang;
 use crate::settings::Settings;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -133,7 +133,11 @@ fn a_failed_download_offers_retry_and_the_refusal_is_worded_after_it() {
                 if !has_retry(&h) {
                     without.insert(cmd);
                 }
-                // The Retry's load comes through.
+                // Retry is pressed, and its load comes through.
+                if has_retry(&h) {
+                    h.query_all_by(|n| n.role() == Role::Button && n.label().as_deref() == Some(Lang::It.t("diagram.retry"))).for_each(|retry| retry.click());
+                    h.run_steps(2);
+                }
                 TEXTS.set(Status::Ready);
                 h.run_steps(8);
                 assert_worded(&mut h, &format!("{size} {cmd}"));
@@ -311,5 +315,217 @@ fn a_bcad_refusal_gets_its_field_and_limits_when_the_dialog_arrives() {
     let worded = said(&mut h);
     assert_ne!(worded, Lang::It.t("refusal.project"));
     assert!(worded.contains("700 mm"), "{worded}");
-    h.get_by_label(&worded);
+    // On the dialog, and in the alert that speaks it.
+    assert!(h.query_all_by(|n| n.role() != Role::Alert && (n.label().as_deref() == Some(&worded) || n.value().as_deref() == Some(&worded))).next().is_some());
+    assert_eq!(alert(&h), worded);
+}
+
+// ----- the second review's sequences (R2-01 to R2-06) ---------------------------------
+
+/// Types `values` into those boxes of the open panel, as a person would.
+fn type_in(h: &mut Harness<'static, State>, values: &[(&str, &str)]) {
+    let panel = app(h).panel().unwrap();
+    let mut draft = panel.draft.clone();
+    for (key, value) in values {
+        let i = panel.draft_keys.iter().position(|k| k == key);
+        draft[i.unwrap_or_else(|| panic!("no {key} in {:?}", panel.draft_keys))] = (*value).into();
+    }
+    app(h).typed(draft);
+    h.run_steps(3);
+}
+
+fn marked(h: &mut Harness<'static, State>) -> Option<String> {
+    let panel = app(h).panel()?;
+    panel.error_field.and_then(|i| panel.draft_keys.get(i).cloned())
+}
+
+/// The alert region's text. A repeat carries a zero-width mark, so a second
+/// alert of the same sentence reads differently.
+fn alert(h: &Harness<'static, State>) -> String {
+    h.query_all_by(|n| n.role() == Role::Alert).filter_map(|n| n.accesskit_node().label()).collect()
+}
+
+fn suspended(h: &mut Harness<'static, State>) {
+    let changes = serde_json::json!({"suspension": {"travel_mm": 120.0, "compression_mm": 23.5}});
+    let request = serde_json::json!({"document": app(h).doc().document.clone(), "changes": changes});
+    let next = app(h).engine.operation("assembly.front_end", request).unwrap();
+    assert!(app(h).load(next, None, "opened", true));
+}
+
+#[test]
+fn the_refused_sprocket_is_the_one_marked_and_named() {
+    for (front, rear, bad) in [("149", "150", "cassette"), ("150", "149", "chainrings"), ("", "150", "cassette"), ("150", "", "chainrings")] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+        app(&mut h).open_command("chainline");
+        h.run_steps(3);
+        let typed: Vec<_> = [("chainrings", front), ("cassette", rear)].into_iter().filter(|(_, v)| !v.is_empty()).collect();
+        type_in(&mut h, &typed);
+        assert!(!app(&mut h).apply_panel(), "{front} {rear}");
+        h.run_steps(4);
+        assert_eq!(marked(&mut h).as_deref(), Some(bad), "{front} {rear}: {:?}", error(&mut h));
+        let label = app(&mut h).form().unwrap().field(bad).unwrap().label.to_lowercase();
+        let said = error(&mut h).unwrap();
+        assert!(said.to_lowercase().starts_with(&label) && said.contains("150"), "{front} {rear}: {said}");
+    }
+}
+
+#[test]
+fn a_count_says_its_range_and_that_it_is_whole() {
+    let whole = Lang::It.t("diagram.refusal.whole");
+    for (cmd, key, typed, low, high) in [
+        ("chain", "extra_pairs", "1.5", "-10", "10"),
+        ("chain", "extra_pairs", "11", "-10", "10"),
+        ("chainrings", "bolts/count", "4.5", "2", "8"),
+        ("derailleurs", "guide_teeth", "11.5", "8", "30"),
+        ("mass", "quantity", "1.5", "1", "1000"),
+    ] {
+        let at = format!("{cmd}.{key} {typed}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[if cmd == "mass" { 0 } else { 3 }]);
+        app(&mut h).open_command(cmd);
+        if cmd == "derailleurs" {
+            app(&mut h).choose_form_selector("side", "rear_derailleur".into());
+        }
+        h.run_steps(3);
+        type_in(&mut h, &[(key, typed)]);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        let said = error(&mut h).unwrap();
+        assert!(said.contains(whole) && said.contains(low) && said.contains(high), "{at}: {said}");
+    }
+    for key in ["timing_captain_teeth", "rear_cog_teeth"] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command("tandem");
+        h.run_steps(3);
+        type_in(&mut h, &[(key, "42.5")]);
+        app(&mut h).form_action("window.apply");
+        h.run_steps(3);
+        let said = error(&mut h).unwrap();
+        assert!(said.contains(whole), "tandem.{key}: {said}");
+    }
+}
+
+/// The Q factor limit comes from the arm thickness: a new thickness takes it away.
+#[test]
+fn a_refusal_goes_when_the_box_behind_its_limit_changes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command("cranks");
+    h.run_steps(3);
+    type_in(&mut h, &[("q_factor_mm", "60"), ("crank_arm_thickness_mm", "35")]);
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(3);
+    let refused = error(&mut h).unwrap();
+    assert!(refused.contains("70 mm"), "{refused}");
+    type_in(&mut h, &[("cadence_rpm", "91")]);
+    assert_eq!(error(&mut h), Some(refused), "an unrelated box");
+    type_in(&mut h, &[("crank_arm_thickness_mm", "40")]);
+    assert_eq!(error(&mut h), None);
+}
+
+#[test]
+fn late_wording_leaves_the_keyboard_where_the_person_put_it() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);
+    TEXTS.set(Status::Loading);
+    assert!(refuse(&mut h, "fork", "9999999") && waits(&mut h));
+    let refused = app(&mut h).panel().unwrap().error_field.unwrap();
+    let boxes: Vec<_> = h.query_all_by(|n| n.role() == Role::TextInput && n.data().invalid().is_none()).map(|n| n.accesskit_node().id()).collect();
+    assert!(boxes.len() > 1, "field {refused}");
+    h.query_all_by(|n| n.role() == Role::TextInput && n.data().invalid().is_none() && n.bounding_box().is_some()).last().unwrap().focus();
+    h.run_steps(4);
+    let before = h.ctx.memory(|m| m.focused());
+    assert!(before.is_some());
+    TEXTS.set(Status::Ready);
+    h.run_steps(8);
+    assert_ne!(error(&mut h).unwrap(), Lang::It.t("refusal.fallback"));
+    assert_eq!(h.ctx.memory(|m| m.focused()), before);
+    assert!(marked(&mut h).is_some());
+}
+
+#[test]
+fn configura_apply_speaks_once_for_each_press() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command(crate::app::DRIVE_CONFIG);
+    h.run_steps(6);
+    app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap().state.cadence = 301.0;
+    h.run_steps(4);
+    let mut heard = Vec::new();
+    for _ in 0..2 {
+        h.get_by_label(Lang::It.t("apply")).click();
+        h.run_steps(8);
+        assert!(app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.is_some(), "refused");
+        heard.push(alert(&h));
+    }
+    assert!(!heard[0].is_empty() && heard[0] != heard[1], "{heard:?}");
+}
+
+#[test]
+fn a_refused_bcad_file_is_spoken_once_and_a_second_one_again() {
+    let text = include_str!("../../../../crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")
+        .replace("FCD textfield\">380<", "FCD textfield\">99999<");
+    for first in [Status::Ready, Status::Loading] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+        MODULE.set(first);
+        let preset = app(&mut h).default_bcad_preset();
+        let mut heard = Vec::new();
+        for _ in 0..2 {
+            app(&mut h).review_bcad("refused.bcad".into(), text.clone(), preset.clone());
+            h.run_steps(4);
+            MODULE.set(Status::Ready);
+            h.run_steps(8);
+            let said = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+            assert!(said.contains("700 mm"), "{said}");
+            heard.push(alert(&h));
+            assert_eq!(heard.last().unwrap().trim_end_matches('\u{200b}'), said, "{first:?}");
+        }
+        assert_ne!(heard[0], heard[1], "{first:?}: the second file is not announced");
+    }
+}
+
+/// The dialog's sentence follows the language and units of the moment.
+#[test]
+fn a_refused_bcad_file_is_worded_in_the_language_on_screen() {
+    let text = include_str!("../../../../crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")
+        .replace("FCD textfield\">380<", "FCD textfield\">99999<");
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    let preset = app(&mut h).default_bcad_preset();
+    app(&mut h).review_bcad("refused.bcad".into(), text, preset);
+    h.run_steps(8);
+    app(&mut h).settings.lang = Lang::En;
+    app(&mut h).settings.units = crate::settings::Units::Inches;
+    h.run_steps(8);
+    let said = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    assert!(said.contains("use a value above") && said.contains(" in"), "{said}");
+}
+
+/// A study refused, another refusal in between, then the same study again: the
+/// kept result still has the data its words come from.
+#[test]
+fn a_cached_refusal_is_worded_as_the_first_time() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    suspended(&mut h);
+    let envelope = |h: &mut Harness<'static, State>| {
+        app(h).open_command("fork_travel");
+        app(h).panel_mut().unwrap().sel.insert("domain".into(), "domain".into());
+        app(h).reset_draft();
+        h.run_steps(3);
+        type_in(h, &[("from_deg", "40"), ("to_deg", "30")]);
+        app(h).form_action("run");
+        h.run_steps(4);
+        error(h).unwrap()
+    };
+    let first = envelope(&mut h);
+    app(&mut h).close_panel();
+    app(&mut h).open_command("cranks");
+    h.run_steps(3);
+    type_in(&mut h, &[("cadence_rpm", "301")]);
+    assert!(!app(&mut h).apply_panel());
+    app(&mut h).close_panel();
+    assert_eq!(envelope(&mut h), first);
+    assert!(!first.contains("from_deg"), "{first}");
+}
+
+#[test]
+fn italian_inches_do_not_read_in_in() {
+    for key in ["diagram.refusal.from", "diagram.refusal.atLeast"] {
+        let said = Lang::It.f(key, &[("field", "X"), ("min", "0 in"), ("max", "5 in")]);
+        assert!(!said.contains("in in"), "{said}");
+    }
 }

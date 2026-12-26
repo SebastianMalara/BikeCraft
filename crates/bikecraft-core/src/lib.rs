@@ -137,6 +137,8 @@ pub struct Refusal {
     pub unit: &'static str,
     /// Only whole numbers are accepted.
     pub whole: bool,
+    /// The sprocket a gear rule is about: on the cassette, and its row.
+    pub sprocket: Option<(bool, usize)>,
 }
 
 impl Eq for Refusal {}
@@ -159,7 +161,15 @@ impl CoreError {
             words: None,
             unit: "mm",
             whole: false,
+            sprocket: None,
         }));
+        self
+    }
+    /// Which ring or cog the rule refused.
+    pub(crate) fn sprocket(mut self, cassette: bool, row: usize) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.sprocket = Some((cassette, row));
+        }
         self
     }
     /// A measure outside `min`..`max`; `closed` when the bounds are allowed.

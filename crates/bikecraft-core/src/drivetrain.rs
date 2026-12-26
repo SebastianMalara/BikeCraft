@@ -449,34 +449,45 @@ impl Drivetrain {
             return Err(out());
         }
         if self.q_factor_mm <= 2. * self.crank_arm_thickness_mm {
-            return Err(out().limit("above", "q_factor_mm", 2. * self.crank_arm_thickness_mm));
+            return Err(out()
+                .limit("above", "q_factor_mm", 2. * self.crank_arm_thickness_mm)
+                .against("crank_arm_thickness_mm"));
         }
         if self.cassette.iter().any(|cog| cog.bolt_heads.is_some()) {
             return Err(CoreError::validation(
                 "Bolt heads are supported only on chainrings",
             ));
         }
-        for list in [&self.chainrings, &self.cassette] {
+        for (cassette, list) in [(false, &self.chainrings), (true, &self.cassette)] {
             for (i, a) in list.iter().enumerate() {
                 if let Some(heads) = &a.bolt_heads {
                     heads.validate()?;
                 }
                 let out = || CoreError::validation("Sprocket dimensions are out of bounds");
                 if !(8..=100).contains(&a.teeth) {
-                    return Err(out().range("teeth_count", 8., 100., true).count());
+                    return Err(out()
+                        .range("teeth_count", 8., 100., true)
+                        .count()
+                        .sprocket(cassette, i));
                 }
                 if !(0. ..150.).contains(&a.chainline_mm) {
-                    return Err(out().range("chainline_mm", 0., 150., false).half_open(true));
+                    return Err(out()
+                        .range("chainline_mm", 0., 150., false)
+                        .half_open(true)
+                        .sprocket(cassette, i));
                 }
                 if !(0. < a.thickness_mm && a.thickness_mm < 20.) {
-                    return Err(out().range("thickness_mm", 0., 20., false));
+                    return Err(out()
+                        .range("thickness_mm", 0., 20., false)
+                        .sprocket(cassette, i));
                 }
                 if let Some(diameter) = a.outer_diameter_mm {
                     if !(0. < diameter && diameter <= 1200.) {
                         return Err(
                             CoreError::validation("Sprocket dimensions are out of bounds")
                                 .range("outer_diameter_mm", 0., 1200., true)
-                                .half_open(false),
+                                .half_open(false)
+                                .sprocket(cassette, i),
                         );
                     }
                     if diameter + 1e-9 < 2. * pitch_radius(self.chain_pitch_mm, a.teeth) {

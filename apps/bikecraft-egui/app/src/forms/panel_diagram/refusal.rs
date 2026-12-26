@@ -54,8 +54,16 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
             (None, lang.f("diagram.refusal.noTube", &[("part", lang.t(&key))]))
         }
         rule => {
-            let field = refusal.words.as_ref().map_or(first, |words| words[0].as_str());
+            let mut field = refusal.words.as_ref().map_or(first, |words| words[0].as_str());
             let form = app.form();
+            // The chain line panel has one box per part, not one per rule: the
+            // sprocket the core refused picks it.
+            if let (Some((cassette, _)), Some(form)) = (refusal.sprocket, &form) {
+                let part = if cassette { "cassette" } else { "chainrings" };
+                if form.field(field).is_none() && form.field(part).is_some() {
+                    field = part;
+                }
+            }
             let label = match form.as_ref().and_then(|form| form.field(field)) {
                 Some(f) => f.label.clone(),
                 None => lang

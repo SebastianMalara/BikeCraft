@@ -1248,7 +1248,8 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_ca
     }
     match outcome {
         Outcome::Apply => {
-            app.apply_drive();
+            // Through the one door every Apply takes: it starts the attempt.
+            app.apply_panel();
         }
         Outcome::Cancel => app.close_panel(),
         Outcome::Dismiss => app.dismiss_panel(),

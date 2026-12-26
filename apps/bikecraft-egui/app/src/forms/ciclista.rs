@@ -84,17 +84,19 @@ fn apply_fit(d: &Draft) -> Outcome {
 }
 
 type Report = Result<Rc<Value>, String>;
+/// A result beside the whole of its failure.
+type Kept = (Value, Report, Option<crate::engine::Fail>);
 
 thread_local! {
     // Forms are built during layout. Keep the last result per named request,
     // including errors, so repeated frames never rerun a core study.
-    static REPORTS: RefCell<BTreeMap<&'static str, (Value, Report)>> = const { RefCell::new(BTreeMap::new()) };
+    static REPORTS: RefCell<BTreeMap<&'static str, Kept>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> Report {
     let doc = &ctx.app.doc().document;
     REPORTS.with_borrow_mut(|reports| {
-        let entry = reports.entry(slot).or_insert_with(|| (Value::Null, Ok(Rc::new(Value::Null))));
+        let entry = reports.entry(slot).or_insert_with(|| (Value::Null, Ok(Rc::new(Value::Null)), None));
         let hits = entry.0["document"] == *doc
             && params.as_object().is_some_and(|p| {
                 entry.0.as_object().is_some_and(|cached| cached.len() == p.len() + 1)
@@ -104,8 +106,10 @@ pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> 
             let mut payload = params;
             payload["document"] = doc.clone();
             let result = ctx.app.engine.query(op, payload.clone()).map(Rc::new);
-            *entry = (payload, result);
+            let fail = ctx.app.engine.taken(&result);
+            *entry = (payload, result, fail);
         }
+        ctx.app.engine.put_back(&entry.2);
         entry.1.clone()
     })
 }

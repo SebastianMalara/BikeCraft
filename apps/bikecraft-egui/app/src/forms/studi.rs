@@ -498,6 +498,7 @@ struct CachedPreview {
     lang: crate::i18n::Lang,
     inputs: Value,
     preview: Result<Rc<Preview>, String>,
+    fail: Option<crate::engine::Fail>,
 }
 
 thread_local! {
@@ -513,6 +514,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
         if let Some(hit) = cache.as_ref().filter(|hit| {
             hit.revision == revision && hit.study == study && hit.source == source && hit.lang == ctx.lang && hit.inputs == *inputs
         }) {
+            ctx.app.engine.put_back(&hit.fail);
             return hit.preview.clone();
         }
         let preview = solve(ctx, study, inputs, &source).map(Rc::new);
@@ -523,6 +525,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
             lang: ctx.lang,
             inputs: inputs.clone(),
             preview: preview.clone(),
+            fail: ctx.app.engine.taken(&preview),
         });
         preview
     })

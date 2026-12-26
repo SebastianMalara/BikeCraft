@@ -55,14 +55,19 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// What a sentence depends on: language, units, and whether its wording is here.
+type Worded = (Lang, crate::settings::Units, bool);
+
 /// Where an import under review came from.
 pub enum ImportSource {
     /// A `.bcad` project file: its text and the preset that fills what it lacks.
     Bcad {
         text: String,
         preset: String,
-        /// A refusal still to be worded ([`BikeCraftApp::word_import`]).
-        late: Option<Box<HostError>>,
+        /// The refusal, kept so that its sentence follows the screen, and the
+        /// language, units and wording module it was last worded with
+        /// ([`BikeCraftApp::word_import`]).
+        refused: Option<Box<(HostError, Worded)>>,
     },
     Bikegeocalc,
     /// A CSV table read with a mapping preset: every row it holds, to open one or
@@ -168,6 +173,13 @@ pub struct ImportReview {
     pub result: Result<Imported, String>,
 }
 
+impl ImportReview {
+    /// Its sentence is the general one while the wording module is on the way.
+    pub(crate) fn wording_due(&self) -> bool {
+        matches!(&self.source, ImportSource::Bcad { refused: Some(refused), .. } if !refused.1 .2)
+    }
+}
+
 struct FileRequest {
     id: u64,
     wizard: Option<u64>,
@@ -216,8 +228,8 @@ pub struct ParamPanel {
     pub drive_waited: bool,
     /// What the last refusal was about, as it was said.
     pub failed: Option<Box<Fail>>,
-    /// It came from the form's Apply, which can be asked again as the draft changes.
-    applied: bool,
+    /// Where the keyboard was once a refusal waiting for its words had settled.
+    given: Option<Option<egui::Id>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
@@ -237,7 +249,22 @@ impl ParamPanel {
         self.error = None;
         self.error_field = None;
         self.failed = None;
-        self.applied = false;
+    }
+
+    /// Whether a change from `old` touches an input the refusal is about: the marked
+    /// box or another its data names. With no data naming boxes, any box does, and
+    /// so for the six main dimensions, which solve together.
+    fn about(&self, old: &[String]) -> bool {
+        let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
+        let named = data.filter(|r| self.cmd != "primary" && !matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube"));
+        let Some(refusal) = named else { return true };
+        let names = |key: &str| {
+            let last = key.rsplit(['.', ':']).next().unwrap_or(key);
+            // `joint_inset` stands for the two insets behind a head tube's limit.
+            refusal.names.iter().any(|n| last == *n || *n == "joint_inset" && last.ends_with(n))
+        };
+        let changed = |i: usize| old.get(i) != self.draft.get(i);
+        self.error_field.is_some_and(changed) || self.draft_keys.iter().enumerate().any(|(i, key)| changed(i) && names(key))
     }
 
     /// The refusal has rule data: the general sentence shown for it is not the last word.
@@ -859,6 +886,7 @@ impl BikeCraftApp {
             self.refresh_on_arrival();
         }
         self.word_late();
+        self.word_import();
     }
 
     /// The second module's rows come into the draft once, by whoever sees it first.
@@ -874,14 +902,23 @@ impl BikeCraftApp {
         let Some(p) = self.panel() else { return };
         let Some(said) = p.error.clone().filter(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) else { return };
         let Some(fail) = p.failed.clone().filter(|_| p.wording_due()) else { return };
+        // Once the panel has moved the keyboard, where it stands is where it was left.
+        let now = self.ctx.memory(|m| m.focused());
+        let moved = p.focus.is_none() && p.given.is_some_and(|given| given != now);
         if deferred::status_for(self.lang()) != deferred::Status::Ready {
+            if let Some(p) = self.panel_mut().filter(|p| p.focus.is_none()) {
+                p.given.get_or_insert(now);
+            }
             return;
         }
         let (named, text) = self.worded(Some(&fail));
         let field = named.or_else(|| self.panel().and_then(|p| p.error_field));
         self.reveal(field);
+        // The keyboard moves to the box only if nothing else took it since the press.
         if let Some(p) = self.panel_mut() {
-            p.focus = field;
+            if !moved {
+                p.focus = field;
+            }
             p.error_field = field;
             p.error.clone_from(&text);
         }
@@ -896,59 +933,10 @@ impl BikeCraftApp {
             return;
         }
         let old = std::mem::replace(&mut p.draft, draft);
-        if p.error.is_none() {
-            return;
-        }
-        let marked = p.error_field.is_some_and(|i| old.get(i) != p.draft.get(i));
-        if p.applied {
-            self.judge_again(marked);
-        } else {
-            // The rule's other input, when its data names one; the six main
-            // dimensions solve together, so any of them may have mended it.
-            let core = p.failed.as_ref().and_then(|f| f.core.as_ref());
-            let other = core.and_then(|r| r.as_ref()).map_or("", |r| r.names[1]);
-            let depends = p.draft_keys.iter().zip(old.iter().zip(&p.draft)).any(|(key, (a, b))| a != b && key == other);
-            if marked || depends || p.cmd == "primary" && core.is_some() {
-                p.clear_error();
-            }
-        }
-    }
-
-    /// Asks a form's rules about the new draft: the refusal stays while they
-    /// give the same reason, goes once they pass, and follows the marked field.
-    fn judge_again(&mut self, marked: bool) {
-        let Some(p) = self.panel() else { return };
-        let (cmd, sel, draft, field) = (p.cmd, p.sel.clone(), p.draft.clone(), p.error_field);
-        let (said, before) = (p.failed.as_ref().map(|f| f.text.clone()), p.error.clone().unwrap_or_default());
-        let form = crate::forms::build(self, cmd, &sel);
-        if draft.len() != form.fields.len() {
-            return;
-        }
-        let again = crate::forms::apply_with_focus(self, cmd, &form, &draft, &sel).map(drop);
-        match again {
-            Ok(()) => {
-                if let Some(p) = self.panel_mut() {
-                    p.clear_error();
-                }
-            }
-            Err((_, text)) if Some(&text) == said.as_ref() => {}
-            // The refused box itself was edited: what it said is about the old text.
-            Err(_) if marked => {
-                if let Some(p) = self.panel_mut() {
-                    p.clear_error();
-                }
-            }
-            // Another box gave the same field a new reason: shown, not spoken.
-            Err((at, text)) => {
-                let fail = Box::new(self.engine.failure(text));
-                let (named, worded) = self.worded(Some(&fail));
-                let Some(p) = self.panel_mut() else { return };
-                if named.or(at) == field {
-                    p.error.clone_from(&worded);
-                    p.failed = Some(fail);
-                    self.announcements.replaced(&before, worded.as_deref().unwrap_or_default());
-                }
-            }
+        // Nothing is judged while typing: an edit to what the refusal is about takes
+        // it away, and the next press says what is true then.
+        if p.error.is_some() && p.about(&old) {
+            p.clear_error();
         }
     }
 
@@ -2092,10 +2080,15 @@ impl BikeCraftApp {
         }
     }
 
-    /// Apply the typed values; false (and an error in the panel) when they do not solve.
-    pub fn apply_panel(&mut self) -> bool {
+    /// A press on a button that submits: what it is told is said, even if told before.
+    fn begin_attempt(&mut self) {
         self.cancel_drag();
         self.announcements.retry();
+    }
+
+    /// Apply the typed values; false (and an error in the panel) when they do not solve.
+    pub fn apply_panel(&mut self) -> bool {
+        self.begin_attempt();
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             if !self.panel_pending() {
@@ -2248,7 +2241,7 @@ impl BikeCraftApp {
             p.error = e;
             p.error_field = field;
             p.failed = fail;
-            p.applied = false;
+            p.given = None;
         }
     }
 
@@ -2287,7 +2280,7 @@ impl BikeCraftApp {
             panel.error_field = field;
             panel.error = error;
             panel.failed = Some(fail);
-            panel.applied = false;
+            panel.given = None;
         }
         self.ctx.request_repaint();
         false
@@ -2462,9 +2455,6 @@ impl BikeCraftApp {
             }
             Err((field, e)) => {
                 self.refuse_panel(field, e);
-                if let Some(p) = self.panel_mut() {
-                    p.applied = true;
-                }
                 false
             }
         }
@@ -2783,8 +2773,7 @@ impl BikeCraftApp {
             self.set_panel_error(Some(message));
             return;
         }
-        self.cancel_drag();
-        self.announcements.retry();
+        self.begin_attempt();
         if key == "edit_profile" {
             let Some(member) = self.panel().and_then(|p| p.sel.get("member")).cloned() else { return };
             let Some(at) = self.form().and_then(|f| f.field(key).map(|field| field.value.clone())) else { return };
@@ -3586,12 +3575,12 @@ impl BikeCraftApp {
         let lang = self.lang();
         // A `.bcad` file carries no project name: the default one is in the user's language.
         let name = Some(lang.t("import.bcadDefaultName"));
-        // A refusal's wording comes with the dialog: keep it until then.
-        let mut late = None;
+        // A refusal is kept with the review: its sentence follows the screen.
+        let mut refused = None;
         let outcome = bcad::import(&text, &preset, name, self.engine.resources());
         let result = outcome.map_err(|e| {
             let said = self.host_error(&e);
-            late = e.refusal.is_some().then(|| Box::new(e));
+            refused = e.refusal.is_some().then(|| Box::new((e, self.worded_now())));
             said
         });
         let result = result.map(|import| {
@@ -3627,20 +3616,32 @@ impl BikeCraftApp {
                 notes,
             }
         });
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, late }, file, result });
+        // A file arriving is an attempt: the same refusal twice is said twice.
+        self.announcements.retry();
+        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result });
     }
 
-    /// Words a `.bcad` refusal that came before its wording, once that is here.
-    pub(crate) fn word_import(&mut self) {
+    fn worded_now(&self) -> Worded {
         use crate::forms::componenti::deferred;
-        if deferred::status_for(self.lang()) != deferred::Status::Ready {
+        (self.lang(), self.settings.units, deferred::status_for(self.lang()) == deferred::Status::Ready)
+    }
+
+    /// Words a kept `.bcad` refusal again when the language, the units or the
+    /// arrival of its wording change the sentence.
+    pub(crate) fn word_import(&mut self) {
+        let Some(ImportReview { source: ImportSource::Bcad { refused: Some(refused), .. }, .. }) = &self.import_review else { return };
+        let now = self.worded_now();
+        if refused.1 == now {
             return;
         }
-        let Some(ImportSource::Bcad { late, .. }) = self.import_review.as_mut().map(|r| &mut r.source) else { return };
-        let Some(refused) = late.take() else { return };
-        let said = self.host_error(&refused);
-        if let Some(review) = self.import_review.as_mut() {
-            review.result = Err(said);
+        let said = self.host_error(&refused.0);
+        let Some(review) = self.import_review.as_mut() else { return };
+        if let ImportSource::Bcad { refused: Some(refused), .. } = &mut review.source {
+            refused.1 = now;
+        }
+        if let Err(old) = std::mem::replace(&mut review.result, Err(said.clone())) {
+            // The same attempt: nothing is said again.
+            self.announcements.reworded(&old, &said);
         }
     }
 

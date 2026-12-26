@@ -319,7 +319,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "below",
             "seat_stay_drop",
             geometry::norm(sub(stoker_top, stoker_bb)) - spec.seat_joint_inset,
-        ));
+        )
+        .against("seat_joint_inset"));
     }
     let stoker_stay_joint = sub(stoker_joint, scale(seat_axis, spec.seat_stay_drop));
     let captain_axis = unit(sub(captain_top, previous))?;

@@ -890,8 +890,12 @@ pub fn morph_payload(app: &BikeCraftApp) -> Result<Value, String> {
     let reference =
         with(app, |c| c.reference.as_ref().map(|r| r.document.clone())).ok_or_else(|| app.lang().t("comparison.captureHelp").to_owned())?;
     let int = |key: &str, default: f64| draft_text(app, key).and_then(|t| t.replace(',', ".").parse::<f64>().ok()).unwrap_or(default);
+    let frames = int("frames", 12.0);
+    if let Some(refused) = super::not_whole(app, "frames", "frames", (2.0, 48.0), frames) {
+        return Err(refused);
+    }
     Ok(json!({
-        "from": reference, "to": app.doc().document, "frame_count": int("frames", 12.0) as i64,
+        "from": reference, "to": app.doc().document, "frame_count": frames as i64,
         "alignment": draft_text(app, "alignment").unwrap_or_else(|| "bb".into()), "language": app.lang().code(),
     }))
 }
