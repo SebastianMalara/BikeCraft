@@ -299,7 +299,7 @@ def test_spanish_miter_print_copy_preserves_machine_geometry(tmp_path):
         output.write_bytes(decode(spanish))
         extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
         assert 'Control de impresión: 100 mm' in extracted
-        assert 'Imprima al 100 %' in extracted
+        assert 'Imprime al 100 %' in extracted
 
 
 

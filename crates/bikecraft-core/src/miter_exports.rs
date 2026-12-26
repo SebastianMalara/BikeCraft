@@ -951,7 +951,7 @@ impl<'a> Template<'a> {
             "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
             "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting.",
             "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen.",
-            "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes.",
+            "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes.",
             "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes.",
             "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."
         ).into();
@@ -2148,7 +2148,7 @@ impl<'a> Template<'a> {
                     "Allinea le croci. Area utile sovrapposta: 15 mm.",
                     "Align crosses. Content overlap: 15 mm.",
                     "Passkreuze ausrichten. Druckbereich überlappt um 15 mm.",
-                    "Alinee las cruces. Solape del área útil: 15 mm.",
+                    "Alinea las cruces. Solape del área útil: 15 mm.",
                     "Alignez les croix. Zone utile superposée : 15 mm.",
                     "Alinhe as cruzes. Sobreposição da área útil: 15 mm.",
                 ),

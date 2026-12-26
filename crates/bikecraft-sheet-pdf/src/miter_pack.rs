@@ -148,7 +148,7 @@ fn words(language: &str) -> Words {
             top: "OBEN",
             bottom: "UNTEN",
             no_pages: "—",
-            shop: "Rohr-Werkstattblätter: Seiten {range}",
+            shop: "Rohr-Werkstattzeichnungen: Seiten {range}",
             square: [
                 "Tretlagergehäuse · Gerader Schnitt · siehe Zuschnittliste",
                 "Sitzrohr · Ende 2 · Gerader Schnitt",
@@ -163,7 +163,7 @@ fn words(language: &str) -> Words {
             contents: "Contenido",
             page: "Página {page} de {total}",
             tile: "Mosaico fila {row} de {rows}, columna {column} de {columns}",
-            print: "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes.",
+            print: "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes.",
             print_check: "Control de impresión: 100 mm",
             align: "Alinea las cruces. Solape del contenido: {overlap} mm.",
             joint: "Unión",
@@ -176,7 +176,7 @@ fn words(language: &str) -> Words {
             top: "ARRIBA",
             bottom: "ABAJO",
             no_pages: "—",
-            shop: "Hojas de taller de los tubos: páginas {range}",
+            shop: "Planos de taller de tubos: páginas {range}",
             square: [
                 "Caja de pedalier · Corte recto · ver lista de corte",
                 "Tubo del sillín · Extremo 2 · Corte recto",
@@ -204,7 +204,7 @@ fn words(language: &str) -> Words {
             top: "HAUT",
             bottom: "BAS",
             no_pages: "—",
-            shop: "Fiches d’atelier des tubes : pages {range}",
+            shop: "Fiches de coupe des tubes : pages {range}",
             square: [
                 "Boîtier de pédalier · Coupe droite · voir liste de coupe",
                 "Tube de selle · Extrémité 2 · Coupe droite",
@@ -260,7 +260,7 @@ fn words(language: &str) -> Words {
             top: "ALTO",
             bottom: "BASSO",
             no_pages: "—",
-            shop: "Schede d’officina dei tubi: pagine {range}",
+            shop: "Schede di taglio dei tubi: pagine {range}",
             square: [
                 "Scatola movimento · Taglio dritto · vedi lista di taglio",
                 "Piantone · Estremità 2 · Taglio dritto",
@@ -1335,13 +1335,13 @@ fn footer_note(svg: &mut String, ink: &Ink, paper: [f64; 2], note: &str) {
 fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
     let y = paper[1] - 19.;
     svg.push_str(&format!(
-        r#"<path d="M9 {y} v-100 h2 h-4" stroke="{}" stroke-width=".35" fill="none"/>"#,
+        r#"<path d="M8 {y} v-100 h2 h-4" stroke="{}" stroke-width=".35" fill="none"/>"#,
         ink.text
     ));
     svg.push_str(&format!(
-        r#"<path d="M9 {y:.3} h100 M9 {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
+        r#"<path d="M8 {y:.3} h100 M8 {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
         y - 2.,
-        109.,
+        108.,
         y - 2.,
         ink.text
     ));
@@ -1543,7 +1543,7 @@ mod tests {
         );
         for (index, sheet) in a4.iter().chain(&a3).enumerate() {
             assert!(
-                sheet.svg.contains(r#"d="M9 "#) && sheet.svg.contains(" h100"),
+                sheet.svg.contains(r#"d="M8 "#) && sheet.svg.contains(" h100"),
                 "page {}: 100 mm bar",
                 index + 1
             );
@@ -1621,6 +1621,57 @@ mod tests {
         }
     }
 
+    /// The 100 mm bar, with its end ticks, keeps clear of every line of text.
+    #[test]
+    fn no_text_touches_the_100_mm_bar() {
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            for paper in ["a4", "a3"] {
+                let mut pack = pack(paper, vec![(120., 90.); 30]);
+                pack.language = language.into();
+                for (page, sheet) in pages(&pack).unwrap().iter().enumerate() {
+                    let at = |tag: &str, name: &str| -> f64 {
+                        let from = tag.find(&format!(" {name}=\"")).unwrap() + name.len() + 3;
+                        tag[from..].split('"').next().unwrap().parse().unwrap()
+                    };
+                    // The upright bar: `M{x} {y} v-100 h2 h-4`.
+                    let end = sheet.svg.find(" v-100 h2 h-4").expect("the bar");
+                    let start = sheet.svg[..end].rfind("d=\"M").unwrap() + 4;
+                    let (x, y) = sheet.svg[start..end].split_once(' ').unwrap();
+                    let (x, y): (f64, f64) = (x.parse().unwrap(), y.parse().unwrap());
+                    for text in sheet.svg.split("<text ").skip(1) {
+                        let tag = format!(" {}", text.split('>').next().unwrap());
+                        if tag.contains("text-anchor") {
+                            continue;
+                        }
+                        let (left, base, size) = (at(&tag, "x"), at(&tag, "y"), at(&tag, "font-size"));
+                        let (top, bottom) = (base - size, base + 0.3 * size);
+                        let words = text.split('>').nth(1).unwrap_or_default();
+                        let upright = bottom > y - 101. && top < y && left < x + 2. + 1.5;
+                        let level = bottom > y - 2.5 && top < y + 2.5 && left < x + 101.;
+                        assert!(!upright && !level, "{language} {paper} page {}: {left} {base} {words}", page + 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The pack calls the shop sheets what the app calls them, and in Spanish it
+    /// addresses the reader as the app does.
+    #[test]
+    fn the_pack_uses_the_apps_words() {
+        let table: Value = serde_json::from_str(include_str!("../../../apps/bikecraft-egui/app/assets/i18n/shell-officina.json")).unwrap();
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            let name = table["shop.tubeSheets"][language].as_str().unwrap();
+            assert!(words(language).shop.starts_with(name), "{language}: {} is not {name}", words(language).shop);
+        }
+        for source in [include_str!("miter_pack.rs"), include_str!("shop.rs"), include_str!("../../bikecraft-core/src/miter_exports.rs")] {
+            // Formal forms that are no Portuguese word.
+            for formal in [concat!("Mi", "da "), concat!("Desac", "tive "), concat!("Ali", "nee "), concat!("Compr", "uebe ")] {
+                assert!(!source.contains(formal), "{formal}");
+            }
+        }
+    }
+
     /// The pack tells how to print with the words the single wrap uses.
     #[test]
     fn the_pack_print_note_is_the_wraps() {
@@ -1628,7 +1679,7 @@ mod tests {
             ("it", "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi."),
             ("en", "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting."),
             ("de", "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen."),
-            ("es", "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes."),
+            ("es", "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes."),
             ("fr", "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes."),
             ("pt", "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."),
         ] {

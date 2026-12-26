@@ -229,9 +229,21 @@ fn clauses(text: &str) -> Vec<Vec<String>> {
     out
 }
 
+/// One name per language for the tube shop sheets.
+const OTHER_SHEET_NAMES: [(&str, &[&str]); 4] = [
+    ("de", &["werkstattblatt", "werkstattblätter"]),
+    ("es", &["hoja de taller", "hojas de taller"]),
+    ("fr", &["fiche d atelier", "fiches d atelier"]),
+    ("it", &["scheda officina", "schede officina", "scheda d officina", "schede d officina"]),
+];
+
 /// The phrase that must not be there, if one is.
 fn wrong(lang: &str, text: &str) -> Option<&'static str> {
     let all = words(text);
+    let sheets = OTHER_SHEET_NAMES.iter().filter(|(l, _)| *l == lang).flat_map(|(_, names)| names.iter());
+    if let Some(name) = sheets.into_iter().find(|name| holds(&all, name)) {
+        return Some(name);
+    }
     let banned: &[&str] = match lang {
         "es" => &[
             "de la pipa",
@@ -436,6 +448,15 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         })
         .collect();
     assert!(found.is_empty(), "{}:\n{}", found.len(), found.join("\n"));
+}
+
+/// The tail of a longtail has one name in French, on every page that lists it.
+#[test]
+fn the_french_tail_tubes_share_one_name() {
+    for part in ["rail-left", "rail-drive", "cross-front", "cross-back", "brace-left", "brace-drive"] {
+        let name = Lang::Fr.t(&format!("shop.memberLabels.longtail-{part}"));
+        assert!(name.ends_with(" de queue") && !name.contains("avant arrière"), "{part}: {name}");
+    }
 }
 
 // ---- Drawing handles (fix round 1) ----
