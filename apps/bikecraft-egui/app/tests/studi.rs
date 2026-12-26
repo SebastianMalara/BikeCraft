@@ -874,7 +874,8 @@ fn the_line_and_its_button_fit_a_phone() {
 #[test]
 fn the_line_after_apply_says_what_its_message_says() {
     // Study: deck starts 580 ahead of the axle. 550 long suits only the frame, so the study is kept.
-    for (length, key) in [("550", "diagram.studies.kept"), ("800", "diagram.studies.saved")] {
+    // 800 is what the frame and the study already hold.
+    for (length, key) in [("550", "diagram.studies.kept"), ("800", "diagram.studies.unchanged"), ("820", "diagram.studies.saved")] {
         let mut a = lt_with_study(&[("deck_front_from_axle_mm", 580.0), ("deck_width_mm", 170.0)], Value::Null);
         let line = |a: &BikeCraftApp| a.form().unwrap().field("study.saved").unwrap().label.clone();
         set(&mut a, "deck_length_mm", length);
@@ -891,6 +892,82 @@ fn the_line_after_apply_says_what_its_message_says() {
         a.go_to(a.doc().history.steps().len() - 2);
         assert_eq!(line(&a), "", "{length}: that Apply was undone");
     }
+}
+
+/// 406 wheel, deck top 310, 25 thick, 10 clearance, a 50 tyre on the frame: a study
+/// saved with `deck` and a 60 tyre, then deck 292 applied to the frame.
+fn study_after_deck_292(deck: f64) -> BikeCraftApp {
+    let mut a = app();
+    let mut document = a
+        .engine
+        .operation(
+            "project.longtail.apply",
+            json!({"document": frame_of("longtail"),
+                   "configuration": {"deck_top_from_axle_mm": 310, "deck_thickness_mm": 25, "min_tire_clearance_mm": 10},
+                   "geometry": {"rear_tire_height": 50}}),
+        )
+        .unwrap();
+    let mut configuration = document["geometry"]["longtail"].clone();
+    configuration["deck_top_from_axle_mm"] = json!(deck);
+    let study = json!({"configuration": configuration, "geometry": {"rear_tire_height": 60}});
+    document["studies"]["longtail"] = json!({"source": "project", "project": study});
+    assert!(a.load(document, None, "opened", true));
+    a.open_command("longtail");
+    set(&mut a, "deck_top_from_axle_mm", "292");
+    a.form_action("apply_project");
+    assert!(a.panel().is_none_or(|p| p.error.is_none()), "{:?}", a.panel().map(|p| &p.error));
+    assert_eq!(a.doc().document["geometry"]["longtail"]["deck_top_from_axle_mm"].as_f64(), Some(292.0));
+    a
+}
+
+#[test]
+fn a_saved_study_calculates_under_the_study_s_rules() {
+    // Deck 292 with the 60 tyre is a tight clearance; deck 310 is a clear one.
+    for deck in [292.0, 310.0] {
+        let a = study_after_deck_292(deck);
+        let bytes = bikecraft_host::project::save(&a.doc().document);
+        let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+        let mut b = app();
+        assert!(b.load(reopened, None, "opened", true));
+        b.open_command("longtail");
+        b.form_action(NUMBERS);
+        b.form_action(PREVIEW);
+        assert!(b.panel().unwrap().error.is_none(), "{deck}: {:?}", b.panel().unwrap().error);
+        assert!(b.form().unwrap().field("study.error").is_none(), "{deck}: the saved study does not calculate");
+        assert_eq!(shown(&b, "rear_tire_height"), 60.0, "{deck}");
+    }
+}
+
+#[test]
+fn the_frame_still_refuses_a_deck_its_tyre_touches() {
+    let mut a = study_after_deck_292(310.0);
+    a.open_command("longtail");
+    let before = a.doc().document.clone();
+    set(&mut a, "deck_top_from_axle_mm", "260");
+    a.form_action("apply_project");
+    assert!(a.panel().unwrap().error.is_some());
+    assert_eq!(a.doc().document, before);
+}
+
+/// A saved study no frame can calculate (its deck ends ahead of the rear axle) is
+/// kept as it is, and both the message and the calculation name that limit.
+#[test]
+fn a_kept_study_that_cannot_be_calculated_says_why() {
+    let mut a = lt_with_study(&[("deck_front_from_axle_mm", 580.0), ("deck_length_mm", 550.0)], Value::Null);
+    let saved = a.doc().document["studies"].clone();
+    let why = a.lang().t("longtail.error.deckBehind");
+    set(&mut a, "deck_width_mm", "171");
+    a.form_action("apply_project");
+    assert!(a.panel().is_none_or(|p| p.error.is_none()), "{:?}", a.panel().map(|p| &p.error));
+    assert_eq!(a.doc().document["geometry"]["longtail"]["deck_width_mm"].as_f64(), Some(171.0));
+    assert_eq!(a.doc().document["studies"], saved);
+    let said = format!("{} {why}", a.lang().t("diagram.studies.keptBroken"));
+    assert!(a.toasts.iter().any(|t| t.text == said), "{:?}", a.toasts.iter().map(|t| &t.text).collect::<Vec<_>>());
+    assert_eq!(a.form().unwrap().field("study.saved").unwrap().label, said);
+    a.form_action(NUMBERS);
+    a.form_action(PREVIEW);
+    let error = a.panel().unwrap().error.clone().expect("the study cannot be calculated");
+    assert!(error.contains(why), "{error}");
 }
 
 #[test]

@@ -38,14 +38,18 @@ attachments can slide along their respective stay and rail.
 ## Canonical application
 
 `project.special_frame.apply` accepts `family`, optional `variant`, `document`,
-`configuration`, numeric `geometry` dimensions and `name`. An omitted variant is
-the family’s default. It validates and solves the result before returning a new
-document. It never modifies the supplied document.
+`configuration`, numeric `geometry` dimensions and `name`. An omitted or `null`
+variant is the loaded `document`’s own when it already is the requested family,
+and the family’s default otherwise. It validates and solves the result before
+returning a new document. It never modifies the supplied document.
 
-When `document` already is the requested family and variant (a Long-tail, or the
-marker of a long john or tandem), only what is given changes: `configuration` is
-a patch on the saved one, and hand edits stay. A marked long john takes the
-material deck route only when `configuration` names one of its cargo dimensions
+When `document` already is the requested family and variant (the marker of a long
+john or tandem), only what is given changes: `configuration` is a patch on the
+saved one, and hand edits stay. A Long-tail is updated on its own frame with
+`project.longtail.apply`; this operation builds its topology anew.
+
+To rebuild a marked frame, name another `variant`, leave `document` out, or, for
+a long john, name one of the material deck dimensions in `configuration`
 (`deck_length_mm`, `deck_height_mm`, `front_bsd`, `head_angle`). Another family
 or variant, or a call without `document`, builds the frame anew from the
 defaults.

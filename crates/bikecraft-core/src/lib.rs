@@ -2507,6 +2507,83 @@ mod member_materials_tests {
         assert_eq!(material["geometry"]["front_cargo"]["family"], "long_john");
     }
 
+    /// An omitted variant is the loaded frame's, so hand edits stay; a material
+    /// dimension or another variant still builds the frame anew.
+    #[test]
+    fn special_frame_apply_without_a_variant_keeps_a_marked_frame() {
+        let res = resources();
+        for (family, fixture, key, value) in [
+            (
+                "tandem",
+                include_str!("../../../examples/tandem-two-station-study.json"),
+                "boom_x_mm",
+                745.0,
+            ),
+            (
+                "long_john",
+                include_str!("../../../examples/bakfiets-long-john-study.json"),
+                "bucket_length_mm",
+                700.0,
+            ),
+        ] {
+            let configuration: Value = serde_json::from_str(fixture).unwrap();
+            let mut doc = call(
+                "project.special_frame.apply",
+                json!({"family": family, "variant": "mixte", "configuration": configuration}),
+                &res,
+            )["document"]
+                .clone();
+            assert_eq!(doc["special_frame"]["variant"], "mixte", "{family}");
+            doc["geometry"]["head_od"] = json!(56.0);
+            doc["geometry"]["down_tube"]["trim_start"] = json!(9.0);
+            let doc =
+                call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+            let request = |extra: &Value| {
+                let mut p = json!({"document": doc, "family": family});
+                p.as_object_mut()
+                    .unwrap()
+                    .extend(extra.as_object().unwrap().clone());
+                call("project.special_frame.apply", p, &res)["document"].clone()
+            };
+            for configuration in [
+                json!({}),
+                json!({"configuration": null}),
+                json!({"configuration": {key: value}}),
+            ] {
+                for variant in [
+                    json!({}),
+                    json!({"variant": null}),
+                    json!({"variant": "mixte"}),
+                ] {
+                    let mut extra = configuration.clone();
+                    extra
+                        .as_object_mut()
+                        .unwrap()
+                        .extend(variant.as_object().unwrap().clone());
+                    let next = request(&extra);
+                    assert_eq!(next["geometry"], doc["geometry"], "{family} {extra}");
+                    assert_eq!(
+                        next["special_frame"]["variant"], "mixte",
+                        "{family} {extra}"
+                    );
+                }
+            }
+            let other = request(&json!({"variant": "step-through"}));
+            // Without a configuration a long john is rebuilt on the material deck, unmarked.
+            let built = if other["special_frame"].is_null() {
+                &other["geometry"]["front_cargo"]
+            } else {
+                &other["special_frame"]
+            };
+            assert_eq!(built["variant"], "step-through", "{family}");
+            assert_ne!(other["geometry"]["head_od"], 56.0, "{family}");
+            if family == "long_john" {
+                let material = request(&json!({"configuration": {"deck_length_mm": 750.0}}));
+                assert_eq!(material["geometry"]["front_cargo"]["variant"], "mixte");
+            }
+        }
+    }
+
     #[test]
     fn special_frame_apply_on_its_own_frame_changes_only_what_is_given() {
         let res = resources();

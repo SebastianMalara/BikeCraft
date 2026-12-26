@@ -38,3 +38,30 @@ fn reapplying_a_long_john_from_the_command_line_keeps_hand_edits() {
     let next = run(dir.path(), "project.special_frame.apply", payload);
     assert_eq!(next["geometry"], document["geometry"]);
 }
+
+#[test]
+fn reapplying_without_a_variant_keeps_a_non_default_long_john() {
+    let dir = tempfile::tempdir().unwrap();
+    let configuration: Value = serde_json::from_str(include_str!(
+        "../../../examples/bakfiets-long-john-study.json"
+    ))
+    .unwrap();
+    let mut document = run(
+        dir.path(),
+        "project.special_frame.apply",
+        json!({"family": "long_john", "variant": "mixte", "configuration": configuration}),
+    );
+    document["geometry"]["head_od"] = json!(56.0);
+    let document = run(
+        dir.path(),
+        "document.normalize",
+        json!({"document": document}),
+    );
+    let next = run(
+        dir.path(),
+        "project.special_frame.apply",
+        json!({"family": "long_john", "document": document}),
+    );
+    assert_eq!(next["geometry"], document["geometry"]);
+    assert_eq!(next["special_frame"]["variant"], "mixte");
+}

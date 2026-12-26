@@ -622,12 +622,13 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str, active: &Value) 
             // The candidate takes what project.longtail.apply takes: no tyre width.
             let change = |changes: &Value| app.engine.operation("project.geometry", json!({"document": frame, "changes": changes}));
             change(&edited).or_else(|error| {
-                // A study's wheel may clear its own deck and not the frame's: try the two together.
+                // A study is not the frame: its tyre may touch a deck, which the results say and only
+                // the frame's apply refuses. So try with the deck raised above every tyre; the study
+                // reads its own deck from the payload.
                 let mut deck = engine::geometry(frame)["longtail"].clone();
-                let (Some(deck_map), Some(study)) = (deck.as_object_mut(), payload[CONFIG].as_object()) else {
-                    return Err(error);
-                };
-                deck_map.extend(study.clone());
+                let Some(raised) = deck.as_object_mut() else { return Err(error) };
+                raised.insert("deck_top_from_axle_mm".to_owned(), json!(700));
+                raised.insert("min_tire_clearance_mm".to_owned(), json!(0));
                 edited["longtail"] = deck;
                 change(&edited).map_err(|_| error)
             })?
@@ -809,11 +810,11 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     if study != Study::Power && study.saved(ctx.app, &study.source(ctx)).is_object() {
         // The mark also holds which message that Apply gave; the line says the same.
         let answer = ctx.app.doc().study_numbers.get(APPLIED).filter(|mark| mark[0] == applied_mark(ctx.app));
-        let status = match answer.and_then(|mark| mark[1].as_str()) {
-            Some(key) if shown_error.is_none() => study_text(ctx.lang, key, "done"),
-            _ => "",
+        let status = match answer.and_then(|mark| Some((mark[1].as_str()?, mark[2].as_str()))) {
+            Some((key, why)) if shown_error.is_none() => outcome(ctx.lang, key, why),
+            _ => String::new(),
         };
-        form.info("study.saved", status, String::new());
+        form.info("study.saved", &status, String::new());
         // The line's row, with or without a line: typed text is kept by row.
         form.push(Field::new(NUMBERS, "", Kind::Info, "").behaviour(Behaviour::Instant));
     }
@@ -1047,6 +1048,39 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
     result_table(ctx, form, "study.results", &["study.metric", "study.value"], rows);
 }
 
+/// What an Apply did, in one sentence, with the limit that fails when there is one.
+fn outcome(lang: crate::i18n::Lang, key: &str, why: Option<&str>) -> String {
+    let said = study_text(lang, key, "done");
+    why.map_or_else(|| said.to_owned(), |why| format!("{said} {why}"))
+}
+
+/// The limit a refused study fails, in words, where the engine or the panel knows it.
+fn limit(app: &BikeCraftApp, error: &str) -> Option<String> {
+    if error.contains("behind the rear axle") {
+        return Some(app.lang().t("longtail.error.deckBehind").to_owned());
+    }
+    let refusal = app.engine.failure(error.to_owned()).core??;
+    super::diagram::refusal(app, &refusal).map(|(_, text)| text)
+}
+
+fn study_refusal(app: &BikeCraftApp, form: &Form, error: &str) -> String {
+    let shown = super::diagram::study_error(app.lang(), form, error);
+    match limit(app, error) {
+        Some(limit) => format!("{shown} {limit}"),
+        None => shown,
+    }
+}
+
+/// Equal as a person reads them: 800 and 800.0 are one number.
+fn same(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b)),
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w))),
+        _ => a == b,
+    }
+}
+
 /// What the user edited: a saved study takes that and keeps the rest of itself.
 fn edited_only(mut saved: Value, shown: &Value, edited: &[String]) -> Value {
     for key in edited {
@@ -1157,7 +1191,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     } else {
         let inputs = edited_inputs(&ctx, study, edits)?;
         preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
-            if study == Study::Power { engine_error(&ctx, &error) } else { super::diagram::study_error(ctx.lang, &form, &error) }
+            if study == Study::Power { engine_error(&ctx, &error) } else { study_refusal(app, &form, &error) }
         })
     };
     let (solved, mut inputs) = match solved {
@@ -1176,9 +1210,23 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         inputs[CONFIG] = solved.result[CONFIG].clone();
         let stored = if study == Study::Longtail { &studies[cmd][&source] } else { &studies[cmd] };
         // What is saved must solve too, on the frame that is committed, not only what is shown.
-        let mut next = if applying_geometry { apply_project(app, study, &solved)? } else { before.clone() };
+        let mut next = before.clone();
+        if applying_geometry {
+            match apply_project(app, study, &solved) {
+                Ok(document) => next = document,
+                // The frame stays strict about its own deck; name that field.
+                Err(error) if error.contains("rear tyre clearance") => {
+                    let shown = super::diagram::study_error(ctx.lang, &form, "deck underside");
+                    return Err(app.focus_panel_error(field, shown));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        let framed = !same(before, &next);
+        let saved_before = studies.clone();
         let mut refused = None;
-        let mut kept = false;
+        // Why a study the frame's apply left as it was cannot be calculated on that frame.
+        let mut broken = None;
         if stored.is_object() {
             let merged = edited_only(stored.clone(), &inputs, &edited);
             match solve(&ctx, study, &merged, &source, &next) {
@@ -1186,13 +1234,15 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 // The frame still takes what is shown; the study stays as it was.
                 Err(_) if applying_geometry => {
                     inputs = stored.clone();
-                    kept = true;
+                    broken = solve(&ctx, study, &inputs, &source, &next)
+                        .err()
+                        .map(|error| limit(app, &error).unwrap_or_else(|| super::diagram::study_error(ctx.lang, &form, &error)));
                 }
                 Err(error) => refused = Some(error),
             }
         }
         if let Some(error) = refused {
-            let shown = super::diagram::study_error(ctx.lang, &form, &error);
+            let shown = study_refusal(app, &form, &error);
             if let Some(panel) = app.panel_mut() {
                 panel.sel.insert(REFUSED.to_owned(), error);
             }
@@ -1204,6 +1254,14 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         } else {
             studies[cmd] = inputs;
         }
+        // "Updated" only for a study that is not what it was.
+        let said = match (!same(&saved_before, &studies), framed, &broken) {
+            (true, ..) => SAVED,
+            (false, false, _) => "diagram.studies.unchanged",
+            (false, true, None) => "diagram.studies.kept",
+            (false, true, Some(_)) => "diagram.studies.keptBroken",
+        };
+        let why = broken.filter(|_| said == "diagram.studies.keptBroken");
         let frame = if next.get("assembly_version").is_some() { &mut next["frame"] } else { &mut next };
         frame["studies"] = studies;
         if let Some(panel) = app.panel_mut() {
@@ -1218,15 +1276,14 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             app.doc_mut().study_numbers.insert(study.key().to_owned(), memory);
         }
         app.commit_step(next, cmd, "");
-        let said = if kept { "diagram.studies.kept" } else { SAVED };
-        let mark = json!([applied_mark(app), said]);
+        let mark = json!([applied_mark(app), said, why]);
         app.doc_mut().study_numbers.insert(APPLIED.to_owned(), mark);
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
-        let message = study_text(app.lang(), said, "done");
-        app.toast(message.to_owned(), false);
-        app.announcements.status(message);
+        let message = outcome(app.lang(), said, why.as_deref());
+        app.toast(message.clone(), false);
+        app.announcements.status(&message);
         return Ok(None);
     }
     inputs[CONFIG] = solved.result[CONFIG].clone();

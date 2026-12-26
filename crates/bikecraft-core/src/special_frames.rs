@@ -183,13 +183,6 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
         .iter()
         .find(|f| f["id"] == family)
         .ok_or_else(|| error("Unknown special frame family"))?;
-    let variant = match payload.get("variant") {
-        None => family_def["default_variant"].as_str().unwrap(),
-        Some(v) => v
-            .as_str()
-            .ok_or_else(|| error("Special frame variant must be text"))?,
-    };
-    let (f, v) = definition(family, variant)?;
     if let Some(source) = payload.get("document") {
         if source.get("assembly_version").is_some() {
             return Err(error(
@@ -208,6 +201,20 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
         }
         *loaded = source;
     }
+    // An omitted variant is the loaded frame's in the same family, else the default.
+    let variant = match payload.get("variant").filter(|v| !v.is_null()) {
+        None => [&loaded["special_frame"], &loaded["geometry"]["front_cargo"]]
+            .into_iter()
+            .find(|own| own["family"] == family)
+            .map(|own| &own["variant"])
+            .or_else(|| (family == "tandem").then(|| &loaded["geometry"]["tandem_variant"]))
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| family_def["default_variant"].as_str().unwrap()),
+        Some(v) => v
+            .as_str()
+            .ok_or_else(|| error("Special frame variant must be text"))?,
+    };
+    let (f, v) = definition(family, variant)?;
     if let Some(geometry) = payload.get("geometry") {
         if !geometry
             .as_object()
