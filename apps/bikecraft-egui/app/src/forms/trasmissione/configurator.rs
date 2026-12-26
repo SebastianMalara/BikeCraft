@@ -62,6 +62,8 @@ pub struct DriveConfig {
     initial: State,
     pub scale: Scale,
     pub error: Option<String>,
+    /// The box an engine refusal is about, and the choices it judged.
+    refused: Option<(usize, State)>,
     /// The frame's nominal centre distance (bottom bracket to rear axle), mm.
     pub centre_mm: f64,
     /// The rear wheel's outer diameter, mm.
@@ -240,6 +242,7 @@ impl DriveConfig {
             state,
             scale: Scale::Speed,
             error: None,
+            refused: None,
             centre_mm,
             wheel_mm,
         };
@@ -764,8 +767,14 @@ pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
         }
         Err(e) => {
             // The engine's refusal in the window's language, as every panel words it.
-            let e = crate::forms::localize_refusal(app, &app.engine.failure(e)).1;
+            let (field, e) = crate::forms::localize_refusal(app, &app.engine.failure(e));
+            let key = match field.as_deref() {
+                Some("crank_length_mm") => Some(CRANK),
+                Some("cadence_rpm") => Some(CADENCE),
+                _ => None,
+            };
             if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
+                drive.refused = key.map(|key| (key, drive.state.clone()));
                 drive.error = Some(e);
             }
             false
@@ -1205,9 +1214,13 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
+        // A choice changed since the engine refused: what it said may be untrue now.
+        if config.refused.as_ref().is_some_and(|(_, state)| *state != config.state) {
+            (config.refused, config.error) = (None, None);
+        }
         // Mark the refused input, as the other panels do.
-        let rejected = config.error.as_ref().and(config.rejected_input());
-        if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
+        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().map(|(key, _)| *key));
+        if let Some(field) = config.error.as_ref().and(rejected).and_then(|key| ui.ctx().read_response(Id::NULL.with(key))) {
             ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
                 field.rect.expand(3.0),
                 CornerRadius::same(size::RADIUS_SM),
