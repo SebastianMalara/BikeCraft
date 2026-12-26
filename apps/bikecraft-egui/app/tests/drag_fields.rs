@@ -44,15 +44,6 @@ const KNOWN_GAPS: &[(&str, &str)] = &[
     ("long-john::component/wheel.front/front_tire_radius_mm", "step 2 (3.5)"),
     ("component/guide:g1/distance_mm", "step 2 (3.5)"),
     ("component/route:r1/diameter_mm", "step 2 (3.5)"),
-    // Step 3: Special frames — Fork and Wheels panels
-    ("tandem::component/fork/fork_length", "step 3 (3.6)"),
-    ("tandem::component/fork/fork_offset", "step 3 (3.6)"),
-    ("tandem::component/wheel.front/front_bsd", "step 3 (3.6)"),
-    ("tandem::component/wheel.front/front_tire_height", "step 3 (3.6)"),
-    ("tandem::component/wheel.rear/rear_bsd", "step 3 (3.6)"),
-    ("tandem::component/wheel.rear/rear_tire_height", "step 3 (3.6)"),
-    ("long-john::component/wheel.rear/rear_bsd", "step 3 (3.6)"),
-    ("long-john::component/wheel.rear/rear_tire_height", "step 3 (3.6)"),
     // Step 6: Stay attachment ends.
     // On longtail/hosted-stays, chain_*:start is hosted on bb_shell and aliases to bb (passes).
     ("two-bridges::stay:chain_left:start", "step 6 (3.2)"),

@@ -1458,3 +1458,229 @@ fn frame_only_card_opens_with_notice_mount_and_shis_legend() {
     let legend = form.field("headset_shis_legend").unwrap().label.clone();
     assert!(legend.contains("SHIS") && !legend.contains("diagram."), "legend text: {legend}");
 }
+
+fn special_doc(a: &BikeCraftApp, family: &str, config: Value) -> Value {
+    a.engine
+        .operation("project.special_frame.apply", json!({"family": family, "variant": "diamond", "configuration": config}))
+        .unwrap_or_else(|e| panic!("{family}: {e}"))
+}
+
+fn tandem_doc(a: &BikeCraftApp) -> Value {
+    let cfg: Value = serde_json::from_str(include_str!("../../../../examples/tandem-two-station-study.json")).unwrap();
+    special_doc(a, "tandem", cfg)
+}
+
+fn long_john_doc(a: &BikeCraftApp) -> Value {
+    special_doc(a, "long_john", json!({"front_offset_x_mm": 720.0}))
+}
+
+#[test]
+fn special_frame_fork_and_wheel_fields_match_drag_and_undo() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let tandem = tandem_doc(a);
+    let long_john = long_john_doc(a);
+
+    // Tandem: fork (fork_length, fork_offset) and both wheels (bsd, tire_height).
+    assert!(a.load(tandem.clone(), None, "tandem", true));
+    for (cmd, side, part, want_keys) in [
+        ("fork", None, "fork", vec![("fork_length", 'A'), ("fork_offset", 'B')]),
+        ("wheels", Some("front"), "wheel.front", vec![("front_bsd", 'A'), ("front_tire_height", 'B')]),
+        ("wheels", Some("rear"), "wheel.rear", vec![("rear_bsd", 'A'), ("rear_tire_height", 'B')]),
+    ] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some(cmd), "{cmd} {side:?}");
+        assert!(form.notes.iter().all(|n| n != a.lang().t("componenti.special")), "{cmd} {side:?}");
+        let shown: Vec<(&str, char)> = form
+            .fields
+            .iter()
+            .filter(|f| f.unit().is_some())
+            .map(|f| (f.key.as_str(), f.letter.expect("letter")))
+            .collect();
+        assert_eq!(shown, want_keys, "{cmd} {side:?}");
+        for (key, _) in &want_keys {
+            let before = a.doc().document.clone();
+            let node = format!("component/{part}/{key}");
+            let dragged = bikecraft_presentation::component_edit::change(
+                &json!({"document": before, "view": "side", "node": node, "increment": 1}),
+                a.engine.resources(),
+            )
+            .unwrap()["document"]
+                .clone();
+            let old = a.doc().drawing.scene["editable_parts"][part]["primary"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["key"] == *key)
+                .unwrap()["value"]
+                .as_f64()
+                .unwrap();
+            set(a, key, &(old + 1.0).to_string());
+            assert_undo(a, &dragged, |a| assert!(a.apply_panel(), "{part}/{key}: {:?}", a.panel().unwrap().error));
+        }
+    }
+
+    // Two edits in one Apply = one Undo step.
+    a.open_command("fork");
+    let before = a.doc().document.clone();
+    let idx = a.doc().history.current();
+    let fl = a.doc().drawing.scene["editable_parts"]["fork"]["primary"][0]["value"].as_f64().unwrap();
+    let fo = a.doc().drawing.scene["editable_parts"]["fork"]["primary"][1]["value"].as_f64().unwrap();
+    set(a, "fork_length", &(fl + 2.0).to_string());
+    set(a, "fork_offset", &(fo + 2.0).to_string());
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), idx + 1);
+    a.go_to(idx);
+    assert_eq!(a.doc().document, before);
+
+    // Range refusals name the field and limit on special frames.
+    for (cmd, side, key, bad, limit_text) in [
+        ("fork", None, "fork_length", "100", "200"),
+        ("wheels", Some("front"), "front_bsd", "50", "100"),
+    ] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let label = a.form().unwrap().field(key).unwrap().label.clone();
+        let before = a.doc().document.clone();
+        set(a, key, bad);
+        assert!(!a.apply_panel(), "{key} should refuse {bad}");
+        let err = a.panel().unwrap().error.clone().unwrap_or_default();
+        assert!(err.contains(&label) && err.contains(limit_text), "{key}: {err}");
+        assert_eq!(a.doc().document, before);
+        a.close_panel();
+    }
+
+    // Locked tandem disables all fields.
+    let mut locked_tandem = tandem;
+    locked_tandem["constraints"]["frame_locked"] = json!(true);
+    assert!(a.load(locked_tandem, None, "tandem-locked", true));
+    for (cmd, side) in [("fork", None), ("wheels", Some("front")), ("wheels", Some("rear"))] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let form = a.form().unwrap();
+        assert!(form.fields.iter().filter(|f| f.unit().is_some()).all(|f| !f.enabled), "{cmd} {side:?} must disable when locked");
+    }
+
+    // Long john: rear wheel editable and matches drag; front wheel and fork still refused.
+    assert!(a.load(long_john.clone(), None, "long-john", true));
+    a.open_command("fork");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, None);
+    assert!(form.notes.iter().any(|n| n == a.lang().t("componenti.special")));
+    assert!(form.fields.iter().all(|f| f.unit().is_none()));
+    a.open_command("wheels");
+    choose(a, "side", "front");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, None);
+    assert!(form.notes.iter().any(|n| n == a.lang().t("componenti.special")));
+    assert!(form.fields.iter().all(|f| f.unit().is_none()));
+    choose(a, "side", "rear");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("wheels"));
+    let shown: Vec<(&str, char)> = form
+        .fields
+        .iter()
+        .filter(|f| f.unit().is_some())
+        .map(|f| (f.key.as_str(), f.letter.expect("letter")))
+        .collect();
+    assert_eq!(shown, vec![("rear_bsd", 'A'), ("rear_tire_height", 'B')]);
+    for key in ["rear_bsd", "rear_tire_height"] {
+        let before = a.doc().document.clone();
+        let node = format!("component/wheel.rear/{key}");
+        let dragged = bikecraft_presentation::component_edit::change(
+            &json!({"document": before, "view": "side", "node": node, "increment": 1}),
+            a.engine.resources(),
+        )
+        .unwrap()["document"]
+            .clone();
+        let old = a.doc().drawing.scene["editable_parts"]["wheel.rear"]["primary"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["key"] == key)
+            .unwrap()["value"]
+            .as_f64()
+            .unwrap();
+        set(a, key, &(old + 1.0).to_string());
+        assert_undo(a, &dragged, |a| assert!(a.apply_panel(), "long_john/{key}: {:?}", a.panel().unwrap().error));
+    }
+    let label = a.form().unwrap().field("rear_tire_height").unwrap().label.clone();
+    let before = a.doc().document.clone();
+    set(a, "rear_tire_height", "5");
+    assert!(!a.apply_panel());
+    let err = a.panel().unwrap().error.clone().unwrap_or_default();
+    assert!(err.contains(&label) && err.contains("10"), "long_john rear_tire_height: {err}");
+    assert_eq!(a.doc().document, before);
+    a.close_panel();
+
+    // Locked long john disables rear wheel fields.
+    let mut locked_lj = long_john;
+    locked_lj["constraints"]["frame_locked"] = json!(true);
+    assert!(a.load(locked_lj, None, "long-john-locked", true));
+    a.open_command("wheels");
+    choose(a, "side", "rear");
+    assert!(a.form().unwrap().fields.iter().filter(|f| f.unit().is_some()).all(|f| !f.enabled));
+
+    // Other frames remain unchanged: wheel_deck has no special_frame marker, so
+    // Fork and Wheels keep their normal full forms (steerer, wheel_size, etc.).
+    let wheel_deck = special_doc(a, "wheel_deck", json!({}));
+    assert!(wheel_deck["special_frame"].is_null());
+    assert!(a.load(wheel_deck, None, "wheel-deck", true));
+    a.open_command("fork");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, Some("fork"));
+    assert!(form.field("steerer_diameter_mm").is_some(), "wheel_deck fork keeps its normal form");
+    a.open_command("wheels");
+    for side in ["front", "rear"] {
+        choose(a, "side", side);
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some("wheels"), "wheel_deck wheels {side}");
+        assert!(form.field("wheel_size").is_some(), "wheel_deck wheels {side} keeps its normal form");
+    }
+}
+
+#[test]
+fn special_frame_fork_and_wheels_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_DRAG_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (lang, code) in [(Lang::It, "it"), (Lang::De, "de")] {
+        for (size, tag) in [(Vec2::new(1440.0, 900.0), "1440x900"), (Vec2::new(390.0, 844.0), "390x844")] {
+            let settings = Settings { theme: ThemeMode::Light, ui_scale: 1.0, lang, ..Settings::default() };
+            let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, app: &mut State| {
+                    let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+                    app.ui(ui);
+                },
+                None,
+            );
+            h.step();
+            let tandem = tandem_doc(app(&mut h));
+            let long_john = long_john_doc(app(&mut h));
+            for (family, doc, panels) in [
+                ("tandem", tandem, vec![("fork", None), ("wheels", Some("rear"))]),
+                ("long_john", long_john, vec![("fork", None), ("wheels", Some("rear"))]),
+            ] {
+                assert!(app(&mut h).load(doc, None, family, true));
+                for (cmd, side) in panels {
+                    app(&mut h).open_command(cmd);
+                    if let Some(side) = side {
+                        choose(app(&mut h), "side", side);
+                    }
+                    for _ in 0..6 {
+                        h.step();
+                    }
+                    let shot = h.render().expect("render");
+                    shot.save(format!("{dir}/{family}-{cmd}-{tag}-{code}.png")).unwrap();
+                }
+            }
+        }
+    }
+}
