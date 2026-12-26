@@ -403,10 +403,14 @@ fn omit_tube_defaults(geometry: &mut Value) {
 
 fn snapshot_matches(saved: &Value, doc: &Value, id: &str) -> bool {
     let mut current = snapshot(doc, id);
-    if json_equal(saved, &current) {
+    let mut saved = saved.clone();
+    // Recorded before the map was left out of snapshots: ignore it there too.
+    if let Some(geometry) = saved.get_mut("geometry").and_then(Value::as_object_mut) {
+        geometry.remove("member_materials");
+    }
+    if json_equal(&saved, &current) {
         return true;
     }
-    let mut saved = saved.clone();
     if let Some(geometry) = saved.get_mut("geometry").filter(|v| v.is_object()) {
         omit_tube_defaults(geometry);
     }
