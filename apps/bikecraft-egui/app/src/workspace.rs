@@ -2197,7 +2197,7 @@ mod late_module_tests {
         panel.draft[before] = "abc".into();
         panel.error = Some("refused".into());
         panel.error_field = Some(before);
-        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())) }));
+        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())), boxed: false }));
         set(Status::Ready);
         app(&mut h).applied_i18n = u64::MAX;
         app(&mut h).refresh_late();

@@ -252,9 +252,14 @@ impl ParamPanel {
     }
 
     /// Whether a change from `old` touches an input the refusal is about: the marked
-    /// box or another its data names. With no data naming boxes, any box does, and
-    /// so for the six main dimensions, which solve together.
+    /// box or another its data names. A refusal the form made of one box is about
+    /// that box. With no box named otherwise, any box does, and so for the core's
+    /// refusals of the six main dimensions, which solve together.
     fn about(&self, old: &[String]) -> bool {
+        let changed = |i: usize| old.get(i) != self.draft.get(i);
+        if self.failed.as_ref().is_some_and(|f| f.boxed) {
+            return self.error_field.is_some_and(changed);
+        }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
         let named = data.filter(|r| self.cmd != "primary" && !matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube"));
         let Some(refusal) = named else { return true };
@@ -263,7 +268,6 @@ impl ParamPanel {
             // `joint_inset` stands for the two insets behind a head tube's limit.
             refusal.names.iter().any(|n| last == *n || *n == "joint_inset" && last.ends_with(n))
         };
-        let changed = |i: usize| old.get(i) != self.draft.get(i);
         self.error_field.is_some_and(changed) || self.draft_keys.iter().enumerate().any(|(i, key)| changed(i) && names(key))
     }
 
@@ -1114,7 +1118,9 @@ impl BikeCraftApp {
             }
             k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
             k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
-            "validation_error" | "geometry_error" => self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()) }),
+            "validation_error" | "geometry_error" => {
+                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), boxed: false })
+            }
             _ => e.message.clone(),
         }
     }
@@ -2135,6 +2141,7 @@ impl BikeCraftApp {
             }
             let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, text) else {
                 let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
+                self.engine.boxed(&msg);
                 return self.refuse_panel(Some(index), msg);
             };
             let unit = if f.angle { "°" } else { self.settings.units.suffix() };
@@ -2424,6 +2431,7 @@ impl BikeCraftApp {
                 p.focus = Some(index);
                 p.error_field = Some(index);
                 p.error.clone_from(&field.error);
+                p.failed = field.error.clone().map(|text| Box::new(Fail { text, core: None, boxed: true }));
             }
             return false;
         }

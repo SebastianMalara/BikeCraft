@@ -704,10 +704,37 @@ impl DriveConfig {
         }
         self.sync();
     }
+    /// How many chainrings or cogs the stage takes: (min, max).
+    fn teeth_room(&self, rings: bool) -> (usize, usize) {
+        let plan = &self.state.plan;
+        if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
+    }
+
+    /// Why a typed list is not taken: too many sprockets, or a text that is not a
+    /// list of whole teeth counts in the core's range.
+    fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
+        let rings = key == RINGS_INPUT;
+        let (min, max) = self.teeth_room(rings);
+        if parse_teeth(text).is_some_and(|list| list.len() > max) {
+            let count = match (rings, self.state.plan.line) {
+                (false, _) => "driveConfig.mix.cogCount",
+                (true, Line::Belt) => "driveConfig.mix.beltOneRing",
+                (true, _) => "driveConfig.mix.ringCount",
+            };
+            return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+        }
+        let range = lang.f("geometry.range.closed", &[("field", lang.t(INPUT_LABELS[key])), ("min", "8"), ("max", "100")]);
+        format!("{range} {}", lang.t("diagram.refusal.whole"))
+    }
+
     /// Teeth typed by hand: rings or cogs, "50 / 34".
     pub fn set_teeth(&mut self, rings: bool, text: &str) -> bool {
         let Some(mut list) = parse_teeth(text) else { return false };
         list.dedup();
+        // More sprockets than the stage takes are refused, not cut short.
+        if list.len() > self.teeth_room(rings).1 {
+            return false;
+        }
         if rings {
             self.state.plan.rings = list;
             self.state.crankset.clear();
@@ -789,6 +816,9 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
         let label = lang.t(INPUT_LABELS[key]);
         let trimmed = text.trim();
+        if key == RINGS_INPUT || key == COGS_INPUT {
+            return Err(config.teeth_refusal(lang, key, trimmed));
+        }
         if trimmed.is_empty() && input_range(key).is_some() {
             return Err(lang.f("refusal.empty", &[("field", label)]));
         }

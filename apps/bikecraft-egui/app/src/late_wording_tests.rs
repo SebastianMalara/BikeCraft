@@ -327,7 +327,8 @@ fn type_in(h: &mut Harness<'static, State>, values: &[(&str, &str)]) {
     let panel = app(h).panel().unwrap();
     let mut draft = panel.draft.clone();
     for (key, value) in values {
-        let i = panel.draft_keys.iter().position(|k| k == key);
+        // The main dimensions' boxes are not a form's: they are named by their list.
+        let i = panel.draft_keys.iter().position(|k| k == key).or_else(|| crate::app::PRIMARY.iter().position(|f| f.key == *key));
         draft[i.unwrap_or_else(|| panic!("no {key} in {:?}", panel.draft_keys))] = (*value).into();
     }
     app(h).typed(draft);
@@ -520,6 +521,35 @@ fn a_cached_refusal_is_worded_as_the_first_time() {
     app(&mut h).close_panel();
     assert_eq!(envelope(&mut h), first);
     assert!(!first.contains("from_deg"), "{first}");
+}
+
+/// A refusal the form made about one box carries no rule data: it is about that
+/// box only, and an edit elsewhere leaves it (R7-02).
+#[test]
+fn a_form_s_own_refusal_stays_until_its_box_changes() {
+    for (cmd, typed, key, other, value) in [
+        ("sections", vec![("seat_od", "26"), ("seat_wall", "14")], "seat_wall", "head_od", "50"),
+        ("cranks", vec![("q_factor_mm", "abc")], "q_factor_mm", "cadence_rpm", "91"),
+        ("primary", vec![("reach", "abc")], "reach", "stack", "600"),
+        ("chain", vec![("mode", "belt"), ("belt_teeth", "1")], "belt_teeth", "belt_pitch_mm", "14"),
+    ] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(3);
+        type_in(&mut h, &typed);
+        assert!(!app(&mut h).apply_panel(), "{cmd}: accepted");
+        h.run_steps(3);
+        let said = error(&mut h).unwrap();
+        let primary = crate::app::PRIMARY.iter().position(|f| f.key == key);
+        match primary.filter(|_| cmd == "primary") {
+            Some(i) => assert_eq!(app(&mut h).panel().unwrap().error_field, Some(i), "{cmd}: {said}"),
+            None => assert_eq!(marked(&mut h).as_deref(), Some(key), "{cmd}: {said}"),
+        }
+        type_in(&mut h, &[(other, value)]);
+        assert_eq!(error(&mut h), Some(said), "{cmd}: an unrelated box");
+        type_in(&mut h, &[(key, "1.2")]);
+        assert_eq!(error(&mut h), None, "{cmd}: its own box");
+    }
 }
 
 #[test]

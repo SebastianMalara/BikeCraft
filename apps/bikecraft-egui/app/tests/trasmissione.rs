@@ -2047,6 +2047,70 @@ fn a_phone_on_its_side_names_the_internal_gear_above_the_first_gears() {
     }
 }
 
+/// Types `text` into a typed teeth list and leaves the box, as a person would.
+fn type_teeth(h: &mut Harness<'static, State>, name: &str, text: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).focus();
+    h.run_steps(2);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(Event::Text(text.to_owned()));
+    h.run_steps(2);
+    h.key_press(Key::Tab);
+    h.run_steps(3);
+}
+
+/// R7-01: a typed list that is refused says the range of one sprocket and that
+/// numbers are whole; one with too many entries is not cut short unsaid.
+#[test]
+fn configurator_typed_teeth_lists_say_the_range_and_whole_numbers() {
+    use bikecraft_egui::i18n::Lang;
+    let many: Vec<String> = (11..=25).map(|n| n.to_string()).collect();
+    let many = many.join(" / ");
+    let mut wrong = Vec::new();
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        for (rings, typed) in [
+            (true, "50 / 34.5"),
+            (true, "50 / abc"),
+            (true, "50 / 101"),
+            (false, "11 / 12.5"),
+            (false, "7 / 11"),
+            (true, "50 / 40 / 34 / 26"),
+            (false, many.as_str()),
+        ] {
+            let mut h = harness();
+            app(&mut h).settings.lang = lang;
+            h.run_steps(4);
+            let c = configurator(app(&mut h));
+            c.set_front(Front::Rings);
+            c.set_rear(Rear::Cassette);
+            h.run_steps(4);
+            let name = lang.t(match rings {
+                true => "driveConfig.ringTeeth",
+                false => "driveConfig.cogTeeth",
+            });
+            let before = app(&mut h).doc().document.clone();
+            type_teeth(&mut h, name, typed);
+            let accepted = app(&mut h).apply_panel();
+            h.run_steps(4);
+            let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+            let at = format!("{lang:?} {typed:?} accepted={accepted} {said:?}");
+            println!("TEETH {at}");
+            let whole = lang.t("diagram.refusal.whole");
+            // One of too many is told how many the stage takes; anything else, the
+            // range of one sprocket.
+            let entries = typed.split(" / ").count();
+            let worded = match (rings, entries) {
+                (true, 4..) => said == lang.f("driveConfig.mix.ringCount", &[("max", "3")]),
+                (false, 15..) => said == lang.f("driveConfig.mix.cogCount", &[("min", "2"), ("max", "14")]),
+                _ => said.starts_with(name) && said.contains("100") && said.ends_with(whole),
+            };
+            if accepted || !worded || app(&mut h).doc().document != before {
+                wrong.push(at);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
 /// The boxes keep typed values inside the engine's limits, so the draft is set
 /// past one: what the engine then refuses is worded, marked and said once.
 #[test]

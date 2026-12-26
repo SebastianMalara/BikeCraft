@@ -702,7 +702,7 @@ pub(crate) fn not_whole(app: &BikeCraftApp, key: &str, name: &'static str, (min,
     let text = format!("{key} must be a whole number from {min} to {max}");
     let words = Some(Box::new([key.to_owned(), String::new()]));
     let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
-    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))) });
+    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
     Some(text)
 }
 
@@ -885,7 +885,8 @@ pub(crate) fn apply_with_focus(
     sel: &BTreeMap<String, String>,
 ) -> Result<Applied, (Option<usize>, String)> {
     let Some(p) = panel(cmd) else { return Ok(None) };
-    let edits = changed_with_focus(app, form, draft)?;
+    // What the values themselves refuse is about the one box.
+    let edits = changed_with_focus(app, form, draft).inspect_err(|(_, message)| app.engine.boxed(message))?;
     let add_tube = cmd == "add_tube";
     // D11: a saved catalogue selection stays eligible only while the catalogue
     // mode wins the draft (D6); a manual edit gates the reapply out.
@@ -899,15 +900,16 @@ pub(crate) fn apply_with_focus(
     Ok((p.apply)(&d)
         .map_err(|message| {
             // Taken first: finding the field may ask the engine again.
-            let fail = app.engine.failure(message.clone());
+            let mut fail = app.engine.failure(message.clone());
+            // A box named by the engine's path, or blamed by the form for its own
+            // words, is all the refusal is about. Any other field is a guess.
+            let path = (cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
+            fail.boxed |= path.is_some() || fail.core.is_none() && d.error_field.get().is_some();
             let field = d
                 .error_field
                 .get()
-                .or_else(|| match cmd {
-                    "sleeves" => tubi::sleeve_error_field(&d, &message),
-                    "headset" => diagram::cockpit_headset_error_field(&d, &message),
-                    _ => None,
-                })
+                .or(path)
+                .or_else(|| (cmd == "headset").then(|| diagram::cockpit_headset_error_field(&d, &message)).flatten())
                 .or_else(|| d.first_edit());
             // An emptied number the engine cannot read: name the field, not its parser.
             let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
@@ -920,7 +922,11 @@ pub(crate) fn apply_with_focus(
                 (!matches!(again, Err((_, other)) if other == message)).then_some((index, f))
             });
             match blamed {
-                Some((index, f)) => (Some(index), app.lang().f("refusal.empty", &[("field", &f.label)])),
+                Some((index, f)) => {
+                    let said = app.lang().f("refusal.empty", &[("field", &f.label)]);
+                    app.engine.boxed(&said);
+                    (Some(index), said)
+                }
                 None => {
                     app.engine.restore(fail);
                     (field, message)

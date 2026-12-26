@@ -59,6 +59,24 @@ fn edit_stack(app: &mut BikeCraftApp) {
 /// `comparison::from_payload` with Studio's payload, and the GIF has
 /// `studio.gif`'s bytes. No step is added and the document is untouched.
 #[test]
+fn a_fraction_of_a_gif_frame_is_refused_and_not_truncated() {
+    let mut h = harness();
+    let a = app(&mut h);
+    edit_stack(a);
+    let before = (pretty(&a.doc().document), a.doc().history.steps().len());
+    a.open_command("vs_revision");
+    a.form_action("use_history");
+    settle(&mut h);
+    let a = app(&mut h);
+    edit(a, "frames", "3.5");
+    a.form_action("gif");
+    let said = a.panel().and_then(|p| p.error.clone()).expect("refused");
+    assert!(said.contains(Lang::En.t("diagram.refusal.whole")) && said.contains('2') && said.contains("48"), "{said}");
+    assert!(confronta::file(a, "gif").is_err(), "no file from a fraction");
+    assert_eq!((pretty(&a.doc().document), a.doc().history.steps().len()), before);
+}
+
+#[test]
 fn history_comparison_matches_studio_compare_and_gif() {
     let mut h = harness();
     let a = app(&mut h);

@@ -2682,3 +2682,31 @@ fn slider_picker_localizes_every_variant_and_keeps_fixture_spacing_distinct() {
         }
     }
 }
+
+/// A cable guide's channels and a waypoint's channel are counts: a fraction is
+/// refused with the range, never rounded or saved.
+#[test]
+fn a_fraction_of_a_cable_channel_is_refused_and_not_rounded() {
+    for key in ["g.channels", "w0.channel"] {
+        let mut h = with_sample();
+        app(&mut h).open_command("routing");
+        app(&mut h).form_action("add_guide");
+        if key == "w0.channel" {
+            app(&mut h).form_action("add_route");
+            settle(&mut h);
+            set(app(&mut h), "w0.type", "guide");
+        }
+        settle(&mut h);
+        let before = (app(&mut h).doc().document.clone(), steps(app(&mut h)));
+        set(app(&mut h), key, "1.5");
+        settle(&mut h);
+        assert!(!app(&mut h).apply_panel(), "{key}: accepted");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        let said = app(&mut h).panel().unwrap().error.clone().unwrap();
+        assert!(said.contains(lang.t("diagram.refusal.whole")) && said.contains('1') && said.contains('4'), "{key}: {said}");
+        let panel = app(&mut h).panel().unwrap();
+        assert_eq!(panel.error_field.map(|i| panel.draft_keys[i].as_str()), Some(key), "{said}");
+        assert_eq!((app(&mut h).doc().document.clone(), steps(app(&mut h))), before, "{key}");
+    }
+}
