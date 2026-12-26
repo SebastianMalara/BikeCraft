@@ -773,6 +773,18 @@ pub struct Draft<'a> {
 
 impl Draft<'_> {
     /// Keep a field-specific validation error with its input.
+    /// Refuses `value` outside the closed range of box `key`, naming both.
+    #[inline(never)]
+    pub(super) fn in_range(&self, key: &str, unit: Unit, value: f64, lo: f64, hi: f64) -> Result<(), String> {
+        if value >= lo - 1e-9 && value <= hi + 1e-9 {
+            return Ok(());
+        }
+        let (lang, units) = (self.app.lang(), self.app.settings.units);
+        let label = self.form.field(key).map_or(key, |field| field.label.as_str());
+        let (a, b) = (limit_text(lang, units, unit, lo, false), limit_text(lang, units, unit, hi, true));
+        Err(self.field_error(key, lang.f("geometry.range.closed", &[("field", label), ("min", &a), ("max", &b)])))
+    }
+
     pub(super) fn field_error(&self, key: &str, message: String) -> String {
         self.error_field.set(self.form.fields.iter().position(|field| field.key == key));
         message
@@ -910,7 +922,7 @@ pub(crate) fn apply_with_focus(
                 .get()
                 .or(path)
                 .or_else(|| (cmd == "headset").then(|| diagram::cockpit_headset_error_field(&d, &message)).flatten())
-                .or_else(|| d.first_edit());
+                .or_else(|| (!app.about_no_box(&message)).then(|| d.first_edit()).flatten());
             // An emptied number the engine cannot read: name the field, not its parser.
             let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
             // The box is to blame only if its saved value back in it changes the answer.

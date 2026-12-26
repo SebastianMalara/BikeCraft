@@ -320,13 +320,8 @@ fn save_profile(d: &Draft) -> Outcome {
             && previous["estimated_fields"].as_array().is_some_and(|fields| fields.iter().any(|f| f == key));
         if let Some(value) = if from_prefill { prefill[key].as_f64() } else { draft.as_f64() } {
             if !(lo..=hi).contains(&value) {
-                return Err(assisted::range(
-                    d.app.lang(),
-                    d.app.lang().t(&format!("riderProfile.field.{key}")),
-                    d.app.settings.units,
-                    lo,
-                    hi,
-                ));
+                let said = assisted::range(d.app.lang(), d.app.lang().t(&format!("riderProfile.field.{key}")), d.app.settings.units, lo, hi);
+                return Err(d.field_error(key, said));
             }
             body.insert(key.into(), json!(value));
             if from_prefill || old_estimate {
@@ -968,8 +963,20 @@ fn save_shoes(d: &Draft) -> Outcome {
             d.app.reference_frame,
             Map::from_iter([("drivetrain_changes".into(), json!({"pedal_fit":pedal_fit}))]),
         )
-        .map_err(|e| localize_rider_error(d.app, e))
+        .map_err(|e| shoe_refusal(d, localize_rider_error(d.app, e)))
         .map(Some)
+}
+
+/// The box a shoe sentence is about: the axle's own, or the only measure changed.
+fn shoe_refusal(d: &Draft, said: String) -> String {
+    if said == d.app.lang().t("diagram.shoes.err_reference") {
+        return d.field_error("fore_aft_mm", said);
+    }
+    let mut measures = d.edits.iter().filter(|(f, _)| SHOE.iter().any(|row| row.0 == f.key));
+    match (measures.next(), measures.next()) {
+        (Some((f, _)), None) => d.field_error(&f.key, said),
+        _ => said,
+    }
 }
 
 fn visibility(ctx: &Ctx) -> Form {

@@ -944,6 +944,7 @@
   "construction.group.ground": "Cotas respecto al suelo",
   "construction.group.wheels": "Horquilla y ruedas",
   "core.exportFailed": "No se pudo completar la exportación.",
+  "core.fileUnreadable": "No se ha podido leer el archivo.",
   "detached.title": "Vista de dibujo separada",
   "diagram.advanced": "Avanzadas",
   "diagram.contact": "Ajustes del punto de agarre",

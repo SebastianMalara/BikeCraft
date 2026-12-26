@@ -115,6 +115,8 @@ const OTHER_RULES: &[(&str, &str)] = &[
     ("bottles", "exceeds the usable tube length"),
     // A deck behind the rear axle and a frame that closes compare several values.
     ("longtail", "The study could not be calculated."),
+    // Tolerances need their source too.
+    ("tolerances", "Enter a source and all tolerances"),
     ("chainrings", "bolt heads overlap"),
     ("chainrings", "envelopes overlap axially"),
     ("chainrings", "must cover its pitch circle"),
@@ -305,7 +307,9 @@ fn each_reported_limit_is_said_as_the_core_applies_it() {
                     }
                     let panel = app.panel()?;
                     let marked = panel.error_field.map(|i| panel.draft_keys[i].clone());
-                    assert_eq!(marked.as_deref(), Some(key), "{at}: the marked box");
+                    // "Calculate first" is about no box.
+                    let about = (panel.error.as_deref() != Some(lang.t("p4.runInputs"))).then_some(key);
+                    assert_eq!(marked.as_deref(), about, "{at}: the marked box");
                     panel.error.clone()
                 };
                 let said = type_in(bad).unwrap_or_else(|| panic!("{at}: {bad} accepted"));

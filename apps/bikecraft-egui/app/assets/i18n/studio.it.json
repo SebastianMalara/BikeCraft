@@ -944,6 +944,7 @@
   "construction.group.ground": "Quote a terra",
   "construction.group.wheels": "Forcella e ruote",
   "core.exportFailed": "Non è stato possibile completare l’esportazione.",
+  "core.fileUnreadable": "Non è stato possibile leggere il file.",
   "detached.title": "Vista disegno separata",
   "diagram.advanced": "Avanzate",
   "diagram.contact": "Correzioni del punto di presa",

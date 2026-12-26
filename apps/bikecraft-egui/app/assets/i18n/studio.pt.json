@@ -944,6 +944,7 @@
   "construction.group.ground": "Cotas em relação ao solo",
   "construction.group.wheels": "Forqueta e rodas",
   "core.exportFailed": "Não foi possível concluir a exportação.",
+  "core.fileUnreadable": "Não foi possível ler o ficheiro.",
   "detached.title": "Vista de desenho separada",
   "diagram.advanced": "Avançadas",
   "diagram.contact": "Ajustes do ponto de contacto",

@@ -944,6 +944,7 @@
   "construction.group.ground": "Ground dimensions",
   "construction.group.wheels": "Fork and wheels",
   "core.exportFailed": "The export could not be completed.",
+  "core.fileUnreadable": "The file could not be read.",
   "detached.title": "Separate drawing view",
   "diagram.advanced": "Advanced",
   "diagram.contact": "Hand contact offsets",

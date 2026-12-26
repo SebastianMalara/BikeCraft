@@ -944,6 +944,7 @@
   "construction.group.ground": "Bodenmaße",
   "construction.group.wheels": "Gabel und Laufräder",
   "core.exportFailed": "Der Export konnte nicht abgeschlossen werden.",
+  "core.fileUnreadable": "Die Datei konnte nicht gelesen werden.",
   "detached.title": "Separate Zeichnungsansicht",
   "diagram.advanced": "Erweitert",
   "diagram.contact": "Versatz des Griffpunkts",

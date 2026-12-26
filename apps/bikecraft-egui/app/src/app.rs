@@ -198,6 +198,10 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    /// The box the action under way says its refusal is about.
+    aim: Option<usize>,
+    /// The keys of the boxes changed for the press that was last refused.
+    pressed: Vec<String>,
     transient_draft: bool,
     pending_in_background: bool,
     pub(crate) annotation_baseline: Vec<(String, String)>,
@@ -251,18 +255,30 @@ impl ParamPanel {
         self.failed = None;
     }
 
-    /// Whether a change from `old` touches an input the refusal is about: the marked
-    /// box or another its data names. A refusal the form made of one box is about
-    /// that box. With no box named otherwise, any box does, and so for the core's
-    /// refusals of the six main dimensions, which solve together.
+    fn note_press(&mut self) {
+        let edited = |(i, key): (usize, &String)| (self.draft.get(i) != self.draft_base.get(i)).then(|| key.clone());
+        self.pressed = self.draft_keys.iter().enumerate().filter_map(edited).collect();
+    }
+
+    /// Whether a change from `old` touches an input the refusal is about. A refusal
+    /// the form made of one box is about that box. One with data is about the marked
+    /// box and those the data names. One with no data is about the marked box and
+    /// those changed for the press, or about any box when it marks none. The core's
+    /// refusals of the six main dimensions, which solve together, are about any box.
     fn about(&self, old: &[String]) -> bool {
         let changed = |i: usize| old.get(i) != self.draft.get(i);
         if self.failed.as_ref().is_some_and(|f| f.boxed) {
             return self.error_field.is_some_and(changed);
         }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
-        let named = data.filter(|r| self.cmd != "primary" && !matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube"));
-        let Some(refusal) = named else { return true };
+        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
+            return true;
+        }
+        let Some(refusal) = data else {
+            let Some(marked) = self.error_field else { return true };
+            let pressed = |(i, key): (usize, &String)| changed(i) && (i == marked || self.pressed.contains(key));
+            return self.draft_keys.iter().enumerate().any(pressed);
+        };
         let names = |key: &str| {
             let last = key.rsplit(['.', ':']).next().unwrap_or(key);
             // `joint_inset` stands for the two insets behind a head tube's limit.
@@ -2250,9 +2266,15 @@ impl BikeCraftApp {
         // A generic error has no field, unless the refused rule names one.
         let fail = e.map(|e| Box::new(self.engine.failure(e)));
         let (named, e) = self.worded(fail.as_deref());
-        let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
+        let aim = self.panel_mut().and_then(|p| p.aim.take()).filter(|_| e.is_some());
+        let mut fail = fail;
+        if let (Some(fail), Some(_)) = (&mut fail, aim) {
+            fail.boxed |= fail.core.is_none();
+        }
+        let field = named.or(aim).or_else(|| e.as_deref().and_then(|e| self.guessed(e)));
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
+            p.note_press();
             p.error = e;
             p.error_field = field;
             p.failed = fail;
@@ -2283,15 +2305,32 @@ impl BikeCraftApp {
         p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
+    /// Whether a sentence is about no box, so that none is to be marked.
+    #[inline(never)]
+    pub(crate) fn about_no_box(&self, said: &str) -> bool {
+        let lang = self.lang();
+        // The shoe sentence loads with the drawings: look before asking for it.
+        let shoes = lang.has("diagram.shoes.err_bounds") && said == lang.t("diagram.shoes.err_bounds");
+        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs")
+    }
+
+    /// The box to mark when neither the rule nor the form names one.
+    fn guessed(&self, said: &str) -> Option<usize> {
+        (!self.about_no_box(said)).then(|| self.first_edited()).flatten()
+    }
+
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
         // The refused rule's own field wins over the caller's guess.
         let fail = Box::new(self.engine.failure(error));
         let (named, error) = self.worded(Some(&fail));
-        let field = named.or(field).or_else(|| self.first_edited());
-        self.reveal(field);
+        let field = named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)));
+        // With no box to mark, the keyboard stays on the one being edited.
+        let focus = field.or_else(|| self.first_edited());
+        self.reveal(focus);
         if let Some(panel) = self.panel_mut() {
-            panel.focus = field;
+            panel.note_press();
+            panel.focus = focus;
             panel.error_field = field;
             panel.error = error;
             panel.failed = Some(fail);
@@ -2305,6 +2344,17 @@ impl BikeCraftApp {
     pub(crate) fn invalid_panel_field(&mut self, key: &str, error: String) -> String {
         let field = self.panel().and_then(|p| p.draft_keys.iter().position(|name| name == key));
         self.focus_panel_error(field, error)
+    }
+
+    /// [`Self::invalid_panel_field`] whose box is also the one marked: for a
+    /// sentence that reaches the panel's error line with no field of its own.
+    #[cold]
+    pub(crate) fn mark_panel_field(&mut self, key: &str, error: String) -> String {
+        let error = self.invalid_panel_field(key, error);
+        if let Some(panel) = self.panel_mut() {
+            panel.aim = panel.focus;
+        }
+        error
     }
 
     #[cold]
@@ -4016,6 +4066,8 @@ impl BikeCraftApp {
 
     /// Draw one frame into `ui` (the whole window).
     pub fn ui(&mut self, ui: &mut Ui) {
+        #[cfg(target_family = "wasm")]
+        crate::io::set_lang(self.lang());
         let ctx = ui.ctx().clone();
         bikecraft_ui_kit::widgets::follow_window(&ctx);
         // The window's close button or ⌘Q: ask first when projects have unsaved changes.

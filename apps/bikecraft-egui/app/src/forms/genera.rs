@@ -283,8 +283,21 @@ fn apply_decals(d: &Draft) -> Outcome {
             }
             next["color"] = json!(colour.to_ascii_lowercase());
         }
-        for &(field, _) in PLACEMENT {
+        for &(field, unit) in PLACEMENT {
             if let Some(value) = d.get(&mark_key(mark, field)) {
+                let (lo, hi) = match field {
+                    "station_pct" => (0., 100.),
+                    "offset_mm" => (-60., 60.),
+                    "size_mm" => (4., 120.),
+                    _ => (-180., 180.),
+                };
+                // The station is typed in percent; its parsed value is a fraction.
+                let key = mark_key(mark, field);
+                match value.as_f64() {
+                    Some(v) if field == "station_pct" => d.in_range(&key, Unit::Percent, v * 100., lo, hi)?,
+                    Some(v) => d.in_range(&key, unit, v, lo, hi)?,
+                    None => {}
+                }
                 next[field] = if field == "station_pct" {
                     // The form's percentage parser yields a fraction; Studio
                     // sends the exact percentage typed into its input.

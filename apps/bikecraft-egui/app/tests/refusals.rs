@@ -169,7 +169,12 @@ fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
                 if target.cmd == "primary" {
                     assert_eq!(panel.focus, Some(target.index), "{at}: field");
                 } else {
-                    assert_eq!(panel.error_field, Some(target.index), "{at}: marked field");
+                    // A note with no text is refused for the text, whatever else was typed.
+                    let text = target.cmd == "add_note" && panel.error.as_deref() == Some(app.lang().t("annotation.errorText"));
+                    // And some sentences are about no box at all: none is marked.
+                    let none = ["inspection.empty", "p4.runInputs"].iter().any(|key| panel.error.as_deref() == Some(app.lang().t(key)));
+                    let about = if text { panel.draft_keys.iter().position(|k| k == "label") } else { (!none).then_some(target.index) };
+                    assert_eq!(panel.error_field, about, "{at}: marked field");
                 }
             }
         }

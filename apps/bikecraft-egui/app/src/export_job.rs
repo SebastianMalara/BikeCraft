@@ -368,9 +368,9 @@ export function fetch_fonts() {
                     }
                 }
                 Err(error) if error.is_empty() => {}
-                Err(error) => {
-                    let lang = app.lang();
-                    let text = lang.f("export.worker.failed", &[("file", &pending.name), ("error", &error)]);
+                Err(_) => {
+                    // The worker's and the browser's own words are not for the person.
+                    let text = format!("{}: {}", pending.name, app.lang().t("core.exportFailed"));
                     if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
                         panel.error = Some(text);
                     } else {

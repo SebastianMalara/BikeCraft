@@ -378,17 +378,23 @@ fn tolerances(ctx: &Ctx) -> Form {
 fn save_tolerances(d: &Draft) -> Outcome {
     let current = &d.doc()["mass_properties"]["ground_uncertainty"];
     let err = || d.app.lang().t("massSupport.invalid").to_string();
+    // What is typed wrong is said before what is still empty.
+    for (field, ..) in SUPPORT {
+        if let Some(value) = d.get(field).and_then(Value::as_f64) {
+            d.in_range(field, Unit::Mm, value, 0., 500.)?;
+        }
+    }
     let mut values = Vec::with_capacity(SUPPORT.len());
     for (field, _, key, index) in SUPPORT {
         let value = d
             .get(field)
             .unwrap_or_else(|| support_value(current, key, index))
             .as_f64()
-            .filter(|v| (0. ..=500.).contains(v))
-            .ok_or_else(err)?;
+            .ok_or_else(|| d.field_error(field, err()))?;
+        d.in_range(field, Unit::Mm, value, 0., 500.)?;
         values.push(value);
     }
-    let source = d.text("source").filter(|s| !s.is_empty()).ok_or_else(err)?;
+    let source = d.text("source").filter(|s| !s.is_empty()).ok_or_else(|| d.field_error("source", err()))?;
     // mass-support.js submit, including axial tolerance order.
     mass_edit(
         d.app,

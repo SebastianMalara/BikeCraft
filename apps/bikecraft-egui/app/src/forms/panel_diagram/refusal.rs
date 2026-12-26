@@ -4,7 +4,7 @@
 
 use bikecraft_core::Refusal;
 
-use crate::app::BikeCraftApp;
+use crate::app::{BikeCraftApp, PRIMARY};
 use crate::forms::{Unit, format, limit_text, with_unit};
 
 #[inline(never)]
@@ -55,8 +55,14 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         rule => {
             let field = field?;
             let form = app.form();
+            // The main dimensions have no form: their boxes are named by their own list.
+            let primary = app.panel().filter(|p| p.cmd == "primary").and_then(|_| PRIMARY.iter().find(|f| f.key == field));
             let label = match form.as_ref().and_then(|form| form.field(field)) {
                 Some(f) => f.label.clone(),
+                // The box shows the horizontal chainstay; the limit is the direct one's.
+                None if field == "chainstay" && primary.is_some() => {
+                    format!("{} ({})", primary?.label(lang), lang.t("geometry.field.chainstay"))
+                }
                 None => lang
                     .t(&[format!("geometry.field.{field}"), format!("diagram.refusal.part.{field}")]
                         .into_iter()

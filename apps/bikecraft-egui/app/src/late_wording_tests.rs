@@ -955,3 +955,139 @@ fn other_choice(h: &mut Harness<'static, State>, key: &str) -> String {
     };
     values.into_iter().find(|value| *value != field.value).unwrap()
 }
+
+/// Refusals with no data: an edit to a box that played no part keeps them.
+#[test]
+fn an_edit_to_a_box_that_played_no_part_keeps_the_sentence() {
+    const PANELS: [(&str, &str, &str); 8] = [
+        ("features", "offset_mm", "angle_deg"),
+        ("features", "angle_deg", "offset_mm"),
+        ("features", "spacing_mm", "offset_mm"),
+        ("rider_profile", "height_mm", "inseam_mm"),
+        ("rider_profile", "torso_mm", "height_mm"),
+        ("wheels", "rim_internal_width_mm", "hub_old_mm"),
+        ("add_tube", "start_fraction", "diameter_mm"),
+        ("chainrings", "teeth", "chainline_mm"),
+    ];
+    let mut wrong = Vec::new();
+    for (cmd, refused, other) in PANELS {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(3);
+        if cmd == "features" {
+            app(&mut h).form_select("preset", "bottle-bosses-m5-64".into());
+            app(&mut h).form_action("add");
+            h.run_steps(3);
+        }
+        type_in(&mut h, &[(refused, "9999999")]);
+        let accepted = app(&mut h).apply_panel();
+        h.run_steps(3);
+        let said = error(&mut h);
+        if accepted || said.is_none() || marked(&mut h).as_deref() != Some(refused) {
+            wrong.push(format!("{cmd}.{refused}: {accepted} {said:?} on {:?}", marked(&mut h)));
+            continue;
+        }
+        // Two keystrokes in the other box.
+        for text in ["1", "12"] {
+            type_in(&mut h, &[(other, text)]);
+            if error(&mut h) != said || marked(&mut h).as_deref() != Some(refused) {
+                wrong.push(format!("{cmd}.{refused}: {other}={text} {:?} on {:?}", error(&mut h), marked(&mut h)));
+                break;
+            }
+        }
+        type_in(&mut h, &[(refused, "1")]);
+        if error(&mut h).is_some() {
+            wrong.push(format!("{cmd}.{refused}: corrected, still {:?}", error(&mut h)));
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// The marked box is the one the sentence is about; with none to name, none.
+#[test]
+fn the_marked_box_is_the_one_the_sentence_is_about() {
+    let mut wrong = Vec::new();
+    // Panel, what is typed, the button, the box to mark.
+    type Row = (&'static str, &'static [(&'static str, &'static str)], Option<&'static str>, Option<&'static str>);
+    const ROWS: [Row; 6] = [
+        ("add_note", &[("offset", "20")], Some("save"), Some("label")),
+        ("add_note", &[("label", "x"), ("offset", "9999999")], Some("save"), Some("offset")),
+        ("inspection", &[("t:reach", "9999999")], None, None),
+        ("posture", &[("phase_deg", "1.5")], None, None),
+        ("shoes", &[("mounting", "clipless"), ("fore_aft_mm", "9999999")], None, Some("fore_aft_mm")),
+        ("shoes", &[("mounting", "clipless"), ("lateral_offset_mm", "9999999")], None, Some("lateral_offset_mm")),
+    ];
+    for (cmd, typed, button, expected) in ROWS {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(3);
+        type_in(&mut h, typed);
+        match button {
+            Some(action) => app(&mut h).choose_form_action(action),
+            None => drop(app(&mut h).apply_panel()),
+        }
+        h.run_steps(3);
+        if error(&mut h).is_none() || marked(&mut h).as_deref() != expected {
+            wrong.push(format!("{cmd} {typed:?}: {:?} on {:?}", error(&mut h), marked(&mut h)));
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// Mass, saved decals and support tolerances name the box and its limits.
+#[test]
+fn a_plain_range_names_its_box_and_limits() {
+    const ROWS: [(&str, &str); 11] = [
+        ("mass", "mass_g"),
+        ("mass", "mass_uncertainty_g"),
+        ("mass", "center_x"),
+        ("mass", "center_z"),
+        ("mass", "uncertainty_x"),
+        ("mass", "uncertainty_z"),
+        ("tolerances", "front_x"),
+        ("tolerances", "rear_radius"),
+        ("decals", "name:station_pct"),
+        ("decals", "name:offset_mm"),
+        ("decals", "name:size_mm"),
+    ];
+    let appearance: serde_json::Value = serde_json::from_str(include_str!("../../../../examples/appearance-study.json")).unwrap();
+    let mut wrong = Vec::new();
+    for units in [crate::settings::Units::Millimetres, crate::settings::Units::Inches] {
+        for (cmd, key) in ROWS {
+            let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+            app(&mut h).settings.units = units;
+            app(&mut h).doc_mut().document["frame"]["appearance"] = appearance.clone();
+            app(&mut h).open_command(cmd);
+            h.run_steps(3);
+            if cmd == "mass" {
+                app(&mut h).choose_form_selector("item", "load:rider-demo".into());
+                h.run_steps(3);
+            }
+            let label = app(&mut h).form().unwrap().field(key).unwrap_or_else(|| panic!("no {cmd}.{key}")).label.clone();
+            type_in(&mut h, &[(key, "99999999")]);
+            let accepted = app(&mut h).apply_panel();
+            h.run_steps(3);
+            let said = error(&mut h).unwrap_or_default();
+            let inches = units == crate::settings::Units::Inches && said.contains(" mm");
+            if accepted || !said.contains(&label) || !said.contains("usa un valore") || inches || marked(&mut h).as_deref() != Some(key) {
+                wrong.push(format!("{units:?} {cmd}.{key}: {accepted} {said:?} on {:?}", marked(&mut h)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// A main dimension's refusal names the box that was changed.
+#[test]
+fn a_main_dimension_is_refused_by_its_box_s_name() {
+    for (key, name) in [("stack", "Stack"), ("reach", "Reach"), ("chainstay", "Foderi orizzontali")] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command("primary");
+        h.run_steps(3);
+        type_in(&mut h, &[(key, "9999999")]);
+        let accepted = app(&mut h).apply_panel();
+        h.run_steps(3);
+        let said = error(&mut h).unwrap_or_default();
+        assert!(!accepted && said.starts_with(name), "{key}: {said:?}");
+    }
+}

@@ -944,6 +944,7 @@
   "construction.group.ground": "Cotes par rapport au sol",
   "construction.group.wheels": "Fourche et roues",
   "core.exportFailed": "Impossible de terminer l’exportation.",
+  "core.fileUnreadable": "Impossible de lire le fichier.",
   "detached.title": "Vue de dessin séparée",
   "diagram.advanced": "Avancé",
   "diagram.contact": "Décalages du point de prise",

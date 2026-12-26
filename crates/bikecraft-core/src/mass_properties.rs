@@ -160,12 +160,18 @@ impl Record {
                     }
             })
         };
-        if !opt(self.mass_g, 1e-6, 1e7, false)
-            || !opt(self.mass_uncertainty_g, 0., 1e7, false)
-            || !opt(self.volume_mm3, 1e-6, 1e9, false)
-            || !opt(self.volume_uncertainty_mm3, 0., 1e9, false)
-        {
-            return Err(fail());
+        // A measure outside its range, with the box and limits that say so. Masses,
+        // volumes and densities are numbers of their own unit, named by the box.
+        let outside = |field, low, high| fail().range(field, low, high, true).unit("");
+        for (field, value, low, high) in [
+            ("mass_g", self.mass_g, 1e-6, 1e7),
+            ("mass_uncertainty_g", self.mass_uncertainty_g, 0., 1e7),
+            ("volume_mm3", self.volume_mm3, 1e-6, 1e9),
+            ("volume_uncertainty_mm3", self.volume_uncertainty_mm3, 0., 1e9),
+        ] {
+            if !opt(value, low, high, false) {
+                return Err(outside(field, low, high));
+            }
         }
         if self
             .mass_uncertainty_g
@@ -186,10 +192,14 @@ impl Record {
                 return Err(fail());
             }
             let mat = self.material.as_ref().ok_or_else(fail)?;
+            if !opt(Some(mat.density_g_cm3), 1e-6, 100., false) {
+                return Err(outside("density_g_cm3", 1e-6, 100.));
+            }
+            if !opt(mat.density_uncertainty_g_cm3, 0., 100., false) {
+                return Err(outside("density_uncertainty_g_cm3", 0., 100.));
+            }
             if !valid_text(&mat.name, 120)
                 || !valid_text(&mat.source, 500)
-                || !opt(Some(mat.density_g_cm3), 1e-6, 100., false)
-                || !opt(mat.density_uncertainty_g_cm3, 0., 100., false)
                 || mat
                     .density_uncertainty_g_cm3
                     .is_some_and(|v| v > mat.density_g_cm3)
@@ -208,8 +218,12 @@ impl Record {
             return Err(fail());
         }
         if let Some(c) = self.center_mm {
-            if c.iter().any(|v| !v.is_finite() || v.abs() > 1e6)
-                || !self
+            for (field, v) in ["center_x", "center_y", "center_z"].into_iter().zip(c) {
+                if !v.is_finite() || v.abs() > 1e6 {
+                    return Err(fail().range(field, -1e6, 1e6, true));
+                }
+            }
+            if !self
                     .center_basis
                     .as_deref()
                     .is_some_and(|x| ["measured", "declared", "assumed"].contains(&x))
@@ -226,11 +240,12 @@ impl Record {
         {
             return Err(fail());
         }
-        if self
-            .center_uncertainty_mm
-            .is_some_and(|c| c.iter().any(|v| !v.is_finite() || *v < 0. || *v > 1e6))
-        {
-            return Err(fail());
+        if let Some(c) = self.center_uncertainty_mm {
+            for (field, v) in ["uncertainty_x", "uncertainty_y", "uncertainty_z"].into_iter().zip(c) {
+                if !v.is_finite() || !(0. ..=1e6).contains(&v) {
+                    return Err(fail().range(field, 0., 1e6, true));
+                }
+            }
         }
         Ok(())
     }
