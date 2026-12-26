@@ -639,7 +639,7 @@ pub(crate) fn compose(
         joint_table(
             &mut svg,
             &titled,
-            width - MARGIN - table_w + 3.,
+            [width - MARGIN - table_w + 3., bottom],
             family,
             style,
         );
@@ -655,7 +655,9 @@ pub(crate) fn compose(
 
 /// #236: each joint's effective method, gap, fillet radius and socket depth or
 /// overlap (drawing units, no unit suffix), as the joint sheet lists them.
-fn joint_table(svg: &mut String, joints: &[(String, &Effective)], left: f64, family: &str, style: Style) {
+/// Out of line: inlined into the sheet it grows the web startup module.
+#[inline(never)]
+fn joint_table(svg: &mut String, joints: &[(String, &Effective)], [left, bottom]: [f64; 2], family: &str, style: Style) {
     let language = style.language;
     let header = [
         language.choose(
@@ -685,9 +687,12 @@ fn joint_table(svg: &mut String, joints: &[(String, &Effective)], left: f64, fam
             "Encaixe",
         ),
     ];
+    // A long list closes up its lines, so that it ends above the footer.
+    let pitch = 3_f64.min((bottom - MARGIN - 7.) / (2 * joints.len() + 1) as f64);
     write!(
         svg,
-        r##"<g id="joint-table" font-family="{family}" font-size="1.8" fill="#1c302a">"##
+        r##"<g id="joint-table" font-family="{family}" font-size="{:.1}" fill="#1c302a">"##,
+        0.6 * pitch
     )
     .unwrap();
     let columns = [0., 22., 52., 60., 67.];
@@ -723,7 +728,7 @@ fn joint_table(svg: &mut String, joints: &[(String, &Effective)], left: f64, fam
             )
             .unwrap();
         }
-        y += 3.;
+        y += pitch;
     };
     line(&header.map(str::to_owned), r#" font-weight="600""#);
     // A joint's title is wider than a column: it has a line of its own.

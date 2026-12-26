@@ -354,6 +354,38 @@ fn a_refusal_writes_its_sizes_with_the_languages_decimal_mark() {
     }
 }
 
+/// A frame with many added tubes has many joints: their table still ends above
+/// the footer of the smallest sheet.
+#[test]
+fn a_long_joint_table_stays_above_the_footer() {
+    let (resources, documents) = (resources(), documents());
+    let mut document = documents[0].1.clone();
+    let tubes: Vec<_> = (1..=12)
+        .map(|n| {
+            let at = 0.1 + 0.06 * f64::from(n);
+            json!({"id":format!("aggiuntivo-{n}"),"start":{"tube":"top_tube","fraction":at},
+                "end":{"tube":"down_tube","fraction":at},"diameter_mm":16.,"wall_mm":1.,"material":"steel"})
+        })
+        .collect();
+    document["accessories"] = json!([]);
+    document["cables"] = json!({"guides":[],"routes":[]});
+    let geometry = &mut document["frame"]["geometry"];
+    geometry["topology"] = json!({"extra_tubes":tubes});
+    geometry["joining"] = json!({"default":{"method":"tig"}});
+    let settings = json!({"paper":"a4","orientation":"landscape","language":"en","scale":20});
+    let sheet = sheet(&document, "side", settings, &resources).expect("1:20 fits A4");
+    let svg = sheet["svg"].as_str().unwrap();
+    let table = &svg[svg.find("<g id=\"joint-table\"").expect("a joint table")..];
+    let lowest = table[..table.find("</g>").unwrap()]
+        .split(" y=\"")
+        .skip(1)
+        .map(|part| part.split('"').next().unwrap().parse::<f64>().unwrap())
+        .fold(0., f64::max);
+    // The footer's rule is 34 mm above the bottom of a 210 mm page.
+    let rule = svg.split("<path d=\"M10 ").nth(1).unwrap().split('h').next().unwrap();
+    assert!(lowest < rule.parse().unwrap(), "{lowest} is under the rule at {rule}");
+}
+
 /// A tag reads the fitting's whole name; one that would repeat also says which
 /// tube it is on, so no two tags of a sheet read the same.
 #[test]
