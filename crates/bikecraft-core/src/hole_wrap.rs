@@ -3,6 +3,7 @@
 //! wall and a caption with its size, thread and tool angle, in a wrap's
 //! coordinates: x around the outline from the wrap's seam in its own
 //! quarter-turn sense, y along the member from the wrap's datum.
+use crate::family_names::FamilyTubes;
 use crate::{
     geometry::{dot, sub},
     interfaces::{cross, scale, vector, Vector},
@@ -10,7 +11,6 @@ use crate::{
     CoreError, CoreResult,
 };
 use serde_json::{json, Value};
-use std::borrow::Cow;
 use std::f64::consts::TAU;
 
 type Point = [f64; 2];
@@ -43,15 +43,12 @@ pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
             }
             let mut row = b["placement"].clone();
             row["id"] = row["feature_id"].clone();
+            row["feature"] = m["id"].clone();
             row["side"] = b["side"].clone();
             row["developed_mm"] = b["developed_mm"].clone();
             row["flat_deg"] = m["trunnions"]["flat_deg"].clone();
 
-            row["braze"] = json!(format!(
-                "{project} / Rev {:.10} / {}",
-                revision,
-                m["id"].as_str().unwrap_or_default()
-            ));
+            row["braze"] = json!(format!("{project} / Rev {revision:.10}"));
             rows.push(row);
         }
     }
@@ -137,29 +134,66 @@ fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)
 }
 
+/// A printed number with the language's decimal mark.
+fn decimal(text: String, language: Language) -> String {
+    if matches!(language, Language::En) {
+        text
+    } else {
+        text.replace('.', ",")
+    }
+}
+
+/// The fitting a row belongs to, in words; the plain-letter caption drops the
+/// accents its fonts lack.
+fn name(row: &Value, id: &str, ascii: bool, language: Language) -> String {
+    let owner = row["feature"].as_str().unwrap_or(id);
+    let tube = row["tube"].as_str().or(row["host"].as_str()).unwrap_or_default();
+    let name = crate::family_names::fitting_name(language as usize, owner, tube, id);
+    if !ascii {
+        return name;
+    }
+    name.chars()
+        .map(|c| match c {
+            'ä' | 'á' | 'à' | 'â' | 'ã' => 'a',
+            'é' | 'è' | 'ê' => 'e',
+            'í' | 'ì' => 'i',
+            'ö' | 'ó' | 'ô' | 'õ' => 'o',
+            'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            '’' => '\'',
+            '·' => '-',
+            c => c,
+        })
+        .collect()
+}
+
 /// The size, thread and tool angle a hole's caption shows.
 fn caption(row: &Value, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
         let side = if row["side"] == "right" { "R" } else { "L" };
         return format!(
-            "{side} {:+.1}{}",
-            number(&row["flat_deg"]),
+            "{side} {}{}",
+            decimal(
+                format!("{:+.1}", number(&row["flat_deg"])),
+                language
+            ),
             if ascii { " deg" } else { "°" }
         );
     }
-    let mut text = row["id"].as_str().unwrap_or_default().to_owned();
+    let mut text = name(row, row["id"].as_str().unwrap_or_default(), ascii, language);
     let (diameter, by, angle, degree) = if ascii {
         ("D", "x", " tool ", "deg")
     } else {
         ("Ø", "×", " ∠", "°")
     };
     match row["diameter_mm"].as_f64() {
-        Some(d) => text += &format!(" {diameter}{d}"),
+        Some(d) => text += &format!(" {diameter}{}", decimal(d.to_string(), language)),
         None => {
             text += &format!(
                 " {}{by}{}",
-                number(&row["length_mm"]),
-                number(&row["width_mm"])
+                decimal(number(&row["length_mm"]).to_string(), language),
+                decimal(number(&row["width_mm"]).to_string(), language)
             )
         }
     }
@@ -167,16 +201,16 @@ fn caption(row: &Value, ascii: bool, language: Language) -> String {
         text += &format!(" {}", thread.replace('_', " "));
     }
     if let Some(a) = row["tool_angle_deg"].as_f64().filter(|a| *a > 0.05) {
-        text += &format!("{angle}{a:.1}{degree}");
+        text += &format!("{angle}{}{degree}", decimal(format!("{a:.1}"), language));
     }
     if row["length_mm"] != row["width_mm"] {
         if let Some(rotation) = row["slot_angle_deg"].as_f64() {
             let slot = language.choose("asola", "slot", "Langloch", "ranura", "fente", "rasgo");
-            text += &format!(" {slot} {rotation:.1}{degree}");
+            text += &format!(" {slot} {}{degree}", decimal(format!("{rotation:.1}"), language));
         }
     }
     if let Some(clock) = row["angle_deg"].as_f64() {
-        text += &format!(" {clock:.1}{degree}");
+        text += &format!(" {}{degree}", decimal(format!("{clock:.1}"), language));
     }
     text
 }
@@ -267,7 +301,10 @@ pub(crate) fn place(
             }
         }
         out.push(WrapHole {
-            braze: row["braze"].as_str().map(str::to_owned),
+            braze: row["braze"].as_str().map(|mark| {
+                let id = row["feature"].as_str().unwrap_or_default();
+                format!("{mark} / {}", name(row, id, true, language))
+            }),
             drive_first: sense > 0.,
             head_at_top: along < 0.,
             id: row["id"].as_str().unwrap_or_default().to_owned(),
@@ -309,12 +346,23 @@ pub(crate) fn valid_host(host: &str) -> bool {
     ) || crate::topology::valid_member_id(host.strip_prefix("extra_tube_").unwrap_or(host))
 }
 
-pub(crate) fn host_name(language: Language, host: &str) -> Cow<'_, str> {
-    crate::family_names::numbered_name(host, language as usize)
-        .map_or_else(|| Cow::Borrowed(named_host(language, host)), Cow::Owned)
+/// A host's name on paper: a standard member, a tube a family made, a numbered
+/// one, or else the id the person typed.
+/// [`host_name`] by language number, for the drawing's tables.
+pub fn tube_name(language: usize, tubes: &FamilyTubes, host: &str) -> String {
+    use Language::*;
+    host_name([It, En, De, Es, Fr, Pt][language], tubes, host)
 }
 
-fn named_host(language: Language, host: &str) -> &str {
+pub(crate) fn host_name(language: Language, tubes: &FamilyTubes, host: &str) -> String {
+    let host = host.strip_prefix("extra_tube_").unwrap_or(host);
+    tubes.distinct(host, |id| {
+        crate::family_names::numbered_name(id, language as usize)
+            .unwrap_or_else(|| named_host(language, tubes, id).to_owned())
+    })
+}
+
+fn named_host<'a>(language: Language, tubes: &FamilyTubes, host: &'a str) -> &'a str {
     match host {
         "top_tube" => language.choose(
             "Orizzontale",
@@ -380,81 +428,6 @@ fn named_host(language: Language, host: &str) -> &str {
             "Hauban gauche",
             "Escora superior esquerda",
         ),
-        "stoker-upper" => language.choose(
-            "Orizzontale posteriore",
-            "Stoker top tube",
-            "Stoker-Oberrohr",
-            "Tubo superior trasero",
-            "Tube supérieur arrière",
-            "Tubo superior traseiro",
-        ),
-        "timing-boom" => language.choose(
-            "Tubo di sincronizzazione",
-            "Timing boom",
-            "Synchronrohr",
-            "Tubo de sincronización",
-            "Tube de synchronisation",
-            "Tubo de sincronização",
-        ),
-        "output-arm" => language.choose(
-            "Braccio di sterzo",
-            "Steering arm",
-            "Lenkhebel",
-            "Brazo de dirección",
-            "Bras de direction",
-            "Braço de direção",
-        ),
-        "steering-rod" => language.choose(
-            "Asta di sterzo",
-            "Steering rod",
-            "Lenkstange",
-            "Barra de dirección",
-            "Biellette de direction",
-            "Barra de direção",
-        ),
-        "captain-seat" => language.choose(
-            "Piantone anteriore",
-            "Captain seat tube",
-            "Kapitän-Sitzrohr",
-            "Tubo de sillín delantero",
-            "Tube de selle avant",
-            "Tubo do selim dianteiro",
-        ),
-        "stoker-seat" => language.choose(
-            "Piantone posteriore",
-            "Stoker seat tube",
-            "Stoker-Sitzrohr",
-            "Tubo de sillín trasero",
-            "Tube de selle arrière",
-            "Tubo do selim traseiro",
-        ),
-        "captain-bb" => language.choose(
-            "Movimento anteriore",
-            "Captain BB",
-            "Vorderes Tretlager",
-            "Pedalier delantero",
-            "Pédalier avant",
-            "Movimento dianteiro",
-        ),
-        "steering-column" => language.choose(
-            "Colonna sterzo",
-            "Steering column",
-            "Lenksäule",
-            "Columna de dirección",
-            "Colonne de direction",
-            "Coluna de direção",
-        ),
-        "cargo-spine" => language.choose(
-            "Trave di carico",
-            "Cargo spine",
-            "Lastenträger",
-            "Viga de carga",
-            "Poutre de charge",
-            "Viga de carga",
-        ),
-        "brace" => language.choose(
-            "Rinforzo", "Brace", "Strebe", "Refuerzo", "Renfort", "Reforço",
-        ),
         "bb_shell" => language.choose(
             "Scatola movimento",
             "BB shell",
@@ -463,8 +436,11 @@ fn named_host(language: Language, host: &str) -> &str {
             "Boîtier de pédalier",
             "Caixa do pedaleiro",
         ),
-        _ => crate::family_names::family_name(host, language as usize)
-            .unwrap_or_else(|| host.strip_prefix("extra_tube_").unwrap_or(host)),
+        _ => tubes
+            .made(host)
+            .then(|| crate::family_names::family_name(host, language as usize))
+            .flatten()
+            .unwrap_or(host),
     }
 }
 
@@ -475,6 +451,7 @@ pub(crate) fn drill_study(
     host: &str,
     rows: &[Value],
     geometry: &Value,
+    tubes: &FamilyTubes,
     output: &Options,
 ) -> CoreResult<Value> {
     if !valid_host(host) {
@@ -525,7 +502,7 @@ pub(crate) fn drill_study(
     let language = output.language;
     let braze = holes.iter().any(|h| h.braze.is_some());
     let label = if braze {
-        host_name(language, host).into_owned()
+        host_name(language, tubes, host)
     } else {
         format!(
             "{} · {}",
@@ -537,7 +514,7 @@ pub(crate) fn drill_study(
                 "Gabarit de perçage",
                 "Molde de furação",
             ),
-            host_name(language, host)
+            host_name(language, tubes, host)
         )
     };
     let template = Template::drill(&label, language, length, datum == "end")
@@ -581,10 +558,11 @@ mod tests {
 
     #[test]
     fn the_head_tube_host_has_the_app_name() {
-        assert_eq!(host_name(Language::It, "head_tube"), "Tubo sterzo");
-        assert_eq!(host_name(Language::Pt, "head_tube"), "Tubo da direção");
+        let none = FamilyTubes::default();
+        assert_eq!(host_name(Language::It, &none, "head_tube"), "Tubo sterzo");
+        assert_eq!(host_name(Language::Pt, &none, "head_tube"), "Tubo da direção");
         assert_eq!(
-            host_name(Language::De, "extra_tube_aggiuntivo-2"),
+            host_name(Language::De, &none, "extra_tube_aggiuntivo-2"),
             "Zusatzrohr 2"
         );
     }

@@ -14,6 +14,7 @@
 //! the startup download needs: the Disegno tree group, the all-templates pack run
 //! driven from `app.rs` every frame, the shared helpers and the joint sheet.
 
+use bikecraft_core::FamilyTubes;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use serde_json::{json, Value};
@@ -42,7 +43,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         .map(|m| {
             let id = m["id"].as_str().unwrap_or_default();
             TreeRow {
-                label: member_label(lang, id),
+                label: member_label(lang, &app.tubes(), id),
                 value: length(lang, &m["developed_length_mm"]),
                 cmd: "cut_list",
                 sel: vec![("view".into(), "cutlist".into()), ("member".into(), id.into())],
@@ -133,20 +134,13 @@ pub(crate) fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
     lang.find(key).filter(|text| !text.is_empty()).unwrap_or(fallback).to_string()
 }
 
-pub(crate) fn member_label(lang: Lang, id: &str) -> String {
-    let full = label_or(lang, &format!("shop.memberLabels.{id}"), "");
-    if !full.is_empty() {
-        return full;
-    }
-    if let Some(slug) = id.strip_prefix("extra_tube_") {
-        let label = label_or(lang, &format!("shop.memberLabels.{slug}"), "");
-        if !label.is_empty() {
-            return label;
-        }
-    }
+pub(crate) fn member_label(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     let slug = id.strip_prefix("extra_tube_").unwrap_or(id);
-    let name = super::telaio::extra_tube_label(lang, slug);
-    if name != slug { name } else { id.to_string() }
+    if slug == id && !tubes.added(id) {
+        let full = label_or(lang, &format!("shop.memberLabels.{id}"), "");
+        return if full.is_empty() { id.to_string() } else { full };
+    }
+    super::telaio::extra_tube_label(lang, tubes, slug)
 }
 
 /// Studio's `fileWord` (`i18n.js`): ASCII words joined by hyphens.
@@ -265,20 +259,20 @@ pub(crate) fn check_cut(app: &BikeCraftApp, key: &str) -> Result<(), String> {
         let setup = if workshop { setup_of(&panel.sel) } else { default_setup() };
         let report = cached(app, "workshop", "frame.workshop", &json!({"setup":setup}))?;
         if let Some(d) = array(&report["cutlist"]["diagnostics"]).first() {
-            return Err(cut_diagnostic(app.lang(), d));
+            return Err(cut_diagnostic(app.lang(), &app.tubes(), d));
         }
     }
     Ok(())
 }
 
-pub(crate) fn cut_diagnostic(lang: Lang, d: &Value) -> String {
-    let member = member_label(lang, d["member"].as_str().unwrap_or_default());
+pub(crate) fn cut_diagnostic(lang: Lang, tubes: &FamilyTubes, d: &Value) -> String {
+    let member = member_label(lang, tubes, d["member"].as_str().unwrap_or_default());
     match d["code"].as_str() {
         Some("tube_intersection") => {
             return format!(
                 "{} · {member} / {}",
                 lang.t("run.tube_intersection"),
-                member_label(lang, d["other"].as_str().unwrap_or_default())
+                member_label(lang, tubes, d["other"].as_str().unwrap_or_default())
             )
         }
         Some("stock_short") => return format!("{} · {member} · {} mm", lang.t("run.stock_short"), number(lang, &d["shortfall_mm"])),
@@ -303,7 +297,7 @@ pub(crate) fn default_setup() -> Value {
     json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0})
 }
 
-pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<String>>) {
+pub(crate) fn fixture_rows(lang: Lang, tubes: &FamilyTubes, report: &Value) -> (Vec<String>, Vec<Vec<String>>) {
     let rows = array(&report["fixture"]["points"])
         .iter()
         .map(|p| {
@@ -311,7 +305,7 @@ pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<
             // The ends of an added tube come as `extra_tube_<id>_<start|end>`.
             let name = match id.strip_prefix("extra_tube_").and_then(|s| s.rsplit_once('_')) {
                 Some((tube, end)) => {
-                    format!("{} · {}", super::telaio::extra_tube_label(lang, tube), lang.t(&format!("cables.guide.{end}")))
+                    format!("{} · {}", super::telaio::extra_tube_label(lang, tubes, tube), lang.t(&format!("cables.guide.{end}")))
                 }
                 None => label_or(lang, &format!("shop.pointLabels.{id}"), id),
             };
@@ -329,7 +323,7 @@ pub(crate) fn plan_columns(lang: Lang) -> Vec<String> {
 }
 
 /// #241: one label per cut tube end: tube, end (its joint), side and cut length.
-pub(crate) fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
+pub(crate) fn tube_labels(lang: Lang, tubes: &FamilyTubes, members: &Value) -> Vec<[String; 4]> {
     let mut out = Vec::new();
     for m in array(members) {
         let id = m["id"].as_str().unwrap_or_default();
@@ -338,7 +332,7 @@ pub(crate) fn tube_labels(lang: Lang, members: &Value) -> Vec<[String; 4]> {
         let cut = if m["lengths"]["cut_mm"].is_null() { &m["developed_length_mm"] } else { &m["lengths"]["cut_mm"] };
         for joint in array(&m["cuts"]).iter().filter_map(|c| c["joint"].as_str()) {
             let end = label_or(lang, &format!("miter.joint.{joint}"), joint);
-            out.push([member_label(lang, id), end, side.clone(), format!("{}: {}", lang.t("shop.cutLength"), length(lang, cut))]);
+            out.push([member_label(lang, tubes, id), end, side.clone(), format!("{}: {}", lang.t("shop.cutLength"), length(lang, cut))]);
         }
     }
     out
@@ -349,7 +343,7 @@ type Notes = Vec<(bool, String)>;
 /// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
 /// show it: columns, one row per joint, then notes (`true` for a material
 /// diagnostic, `false` for a fabrication note, jig note or the guidance line).
-pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revision: &str) -> (Vec<String>, Vec<Vec<String>>, Notes) {
     let t = |k: &str| lang.t(k).to_string();
     let joints = array(&report["joints"]["joints"]);
     let rows = joints
@@ -357,7 +351,7 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
         .map(|j| {
             let p = &j["parameters"];
             let mut row = vec![
-                joint_name(lang, j["id"].as_str().unwrap_or_default()),
+                joint_name(lang, tubes, j["id"].as_str().unwrap_or_default()),
                 j["method"].as_str().map_or_else(|| t("joints.unset"), |m| t(&format!("joints.method.{m}"))),
             ];
             // Gap (or bondline), fillet radius, socket depth (or overlap).
@@ -451,24 +445,24 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
         }
         notes.push((false, t("pair.sequence")));
     }
-    notes.extend(joint_findings(lang, report));
+    notes.extend(joint_findings(lang, tubes, report));
     (columns, rows, notes)
 }
 
-fn joint_name(lang: Lang, id: &str) -> String {
+fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
-        Some((tube, end)) => format!("{tube} · {}", lang.t(&format!("cables.guide.{end}"))),
+        Some((tube, end)) => format!("{} · {}", super::telaio::extra_tube_label(lang, tubes, tube), lang.t(&format!("cables.guide.{end}"))),
         None => lang.t(&format!("miter.joint.{id}")).to_string(),
     }
 }
 
 /// The joint sheet's material diagnostics (`true`) and fabrication notes, also
 /// listed by Project checks.
-fn joint_findings(lang: Lang, report: &Value) -> Notes {
+fn joint_findings(lang: Lang, tubes: &FamilyTubes, report: &Value) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
         out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
-        let joint = joint_name(lang, j["id"].as_str().unwrap_or_default());
+        let joint = joint_name(lang, tubes, j["id"].as_str().unwrap_or_default());
         for n in array(&j["notes"]) {
             let key = format!("joints.note.{}", n["code"].as_str().unwrap_or_default());
             out.push((false, lang.f(&key, &[("joint", &joint), ("value", &number(lang, &n["value"]))])));
@@ -488,14 +482,14 @@ pub fn joint_checks(app: &BikeCraftApp) -> Notes {
     let doc = &app.doc().document;
     let geometry = if doc["frame"].is_object() { &doc["frame"]["geometry"] } else { &doc["geometry"] };
     match geometry.get("joining").map(|_| cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()}))) {
-        Some(Ok(report)) => joint_findings(app.lang(), &report),
+        Some(Ok(report)) => joint_findings(app.lang(), &app.tubes(), &report),
         _ => Vec::new(),
     }
 }
 
-pub(crate) fn joint_table(lang: Lang, report: &Value, revision: &str) -> Table {
+pub(crate) fn joint_table(lang: Lang, tubes: &FamilyTubes, report: &Value, revision: &str) -> Table {
     let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, report, revision);
+    let (columns, rows, notes) = joint_sheet(lang, tubes, report, revision);
     Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
 }
 
@@ -519,6 +513,7 @@ pub(crate) fn scene_joints(lang: Lang, scene: &Value, document: &Value) -> Vec<(
 }
 
 fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) -> Vec<(String, String)> {
+    let tubes = &super::telaio::tubes_of(document);
     let topology = &scene["effective_geometry"]["topology"];
     let mut out: Vec<(String, String)> = MAIN_JOINTS
         .iter()
@@ -554,7 +549,7 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
     }
     let mut extra = |id: &str, dimensions: String| {
         for end in ["start", "end"] {
-            let name = if id == "stoker-seat" { stoker.to_string() } else { super::telaio::extra_tube_label(lang, id) };
+            let name = if id == "stoker-seat" { stoker.to_string() } else { super::telaio::extra_tube_label(lang, tubes, id) };
             let mut label = format!("{name} · {}", lang.t(&format!("cables.guide.{end}")));
             if show_stock {
                 label.push_str(&format!(" · {dimensions}"));
@@ -574,7 +569,7 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
         }
     }
     for host in drill_hosts(scene) {
-        let tube = pack_tube_label(lang, host, "");
+        let tube = pack_tube_label(lang, tubes, host, "");
         let label = if host == "down_tube" && array(&scene["accessories"]["mounts"]).iter().any(|m| m["trunnions"].is_object()) {
             lang.t("pair.wrap").to_owned()
         } else {
@@ -813,18 +808,20 @@ fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
 /// the tube's material. `printed` keeps only the tubes that got a template.
 pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, String)], printed: Option<&[Value]>) -> Option<String> {
     let added = array(&app.doc().drawing.scene["effective_geometry"]["topology"]["extra_tubes"]);
-    let mut names: Vec<String> = Vec::new();
+    // By tube id: two tubes may share a label, one tube has two ends.
+    let mut ids: Vec<&str> = Vec::new();
     for (joint, _) in joints {
         let Some((id, _)) = joint.strip_prefix("extra:").and_then(|s| s.rsplit_once(':')) else { continue };
         // A tandem's stoker seat tube is its seat tube, which has a sheet.
         if id == "stoker-seat" || added.iter().any(|t| t["id"] == id && t["material"].is_string()) {
             continue;
         }
-        let name = super::telaio::extra_tube_label(lang, id);
-        if !names.contains(&name) && printed.is_none_or(|p| p.iter().any(|t| t["tube"] == name.as_str())) {
-            names.push(name);
+        if !ids.contains(&id) && printed.is_none_or(|p| p.iter().any(|t| t["tube_id"] == id)) {
+            ids.push(id);
         }
     }
+    let tubes = app.tubes();
+    let names: Vec<String> = ids.iter().map(|id| super::telaio::extra_tube_label(lang, &tubes, id)).collect();
     (!names.is_empty()).then(|| lang.f("officina.noShopSheet", &[("tubes", &names.join(", "))]))
 }
 
@@ -955,8 +952,12 @@ fn document_name(document: &Value) -> String {
     frame["geometry"]["name"].as_str().unwrap_or_default().to_string()
 }
 
-pub(crate) fn skipped_holes(lang: Lang, report: &Value) -> Option<String> {
-    let ids: Vec<_> = array(&report["skipped_holes"]).iter().filter_map(|h| h["id"].as_str()).collect();
+pub(crate) fn skipped_holes(lang: Lang, document: &Value, report: &Value) -> Option<String> {
+    let ids: Vec<_> = array(&report["skipped_holes"])
+        .iter()
+        .filter_map(|h| h["id"].as_str())
+        .map(|id| super::features::fitting_label(lang, document, id))
+        .collect();
     (!ids.is_empty()).then(|| lang.f("miter.drill.skipped", &[("holes", &ids.join(", "))]))
 }
 
@@ -968,7 +969,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
     let lang = run.lang;
     let payload = pack_request(lang, joint, run.head);
     let result = template_study(app, "pack_joint", &payload, &run.document, &run.revision)?;
-    let (mut tube, spec, end) = pack_tube(lang, joint, result.as_ref().ok());
+    let (mut tube, spec, end) = pack_tube(lang, &super::telaio::tubes_of(&run.document), joint, result.as_ref().ok());
     if joint == "seat_bb" && run.document["geometry"]["tandem_variant"].is_string() {
         tube = lang.t("tandem.connectivity.tandem_stoker_seat").into();
     }
@@ -979,7 +980,7 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
             let role = report["source"]["role"].as_str().unwrap_or_default();
             let host = role.strip_prefix("extra_tube_").unwrap_or(role);
             let marked = run.marked.entry(host.into()).or_default();
-            let skipped = skipped_holes(lang, &report);
+            let skipped = skipped_holes(lang, &run.document, &report);
             if joint.starts_with("drill:")
                 && skipped.is_none()
                 && !holes.is_empty()
@@ -1001,7 +1002,8 @@ fn prepare_joint(app: &BikeCraftApp, run: &mut PackRun) -> Option<()> {
                 } else {
                     "miter.pack.ready"
                 };
-                let mut template = json!({"row": index, "joint": label, "tube": tube, "end": end});
+                let tube_id = joint.strip_prefix("extra:").and_then(|s| s.rsplit_once(':')).map(|(id, _)| id);
+                let mut template = json!({"row": index, "joint": label, "tube": tube, "tube_id": tube_id, "end": end});
                 template["geometry"] = report["template_geometry"].take();
                 run.templates.push(template);
                 (status, None)
@@ -1073,7 +1075,7 @@ pub(crate) fn miter_status_key(joint: &str, result: &Value) -> &'static str {
 }
 
 /// The tube's name, section and the end the joint cuts, for the contents page.
-fn pack_tube(lang: Lang, joint: &str, result: Option<&Value>) -> (String, String, String) {
+fn pack_tube(lang: Lang, tubes: &FamilyTubes, joint: &str, result: Option<&Value>) -> (String, String, String) {
     let mut end = pack_end(lang, joint);
     let (_, n) = bikecraft_core::bench::order(joint);
     if n > 0 {
@@ -1086,7 +1088,7 @@ fn pack_tube(lang: Lang, joint: &str, result: Option<&Value>) -> (String, String
     let Some(result) = result else { return (dash(), dash(), end) };
     let source = &result["source"];
     let role = source["role"].as_str().unwrap_or_default();
-    let tube = if role.is_empty() { dash() } else { pack_tube_label(lang, role, joint) };
+    let tube = if role.is_empty() { dash() } else { pack_tube_label(lang, tubes, role, joint) };
     let mut spec = pack_spec(lang, source);
     if spec == dash() {
         if let Some(wrap) = result["wrap_mm"].as_f64() {
@@ -1096,10 +1098,10 @@ fn pack_tube(lang: Lang, joint: &str, result: Option<&Value>) -> (String, String
     (tube, spec, end)
 }
 
-fn pack_tube_label(lang: Lang, role: &str, joint: &str) -> String {
+fn pack_tube_label(lang: Lang, tubes: &FamilyTubes, role: &str, joint: &str) -> String {
     if let Some(extra) = joint.strip_prefix("extra:") {
         if let Some((id, _)) = extra.rsplit_once(':') {
-            return super::telaio::extra_tube_label(lang, id);
+            return super::telaio::extra_tube_label(lang, tubes, id);
         }
     }
     let role = match role {
@@ -1109,7 +1111,7 @@ fn pack_tube_label(lang: Lang, role: &str, joint: &str) -> String {
         "chain_drive" => "chainstay_drive",
         other => other,
     };
-    member_label(lang, role.strip_prefix("extra_tube_").unwrap_or(role))
+    member_label(lang, tubes, role.strip_prefix("extra_tube_").unwrap_or(role))
 }
 
 fn pack_spec(lang: Lang, source: &Value) -> String {
@@ -1175,7 +1177,10 @@ mod tests {
         std::fs::write(&path, bytes).unwrap();
         let out = std::process::Command::new("pdftotext").arg(&path).arg("-").output().expect("this test needs pdftotext");
         std::fs::remove_file(path).unwrap();
-        (name, String::from_utf8(out.stdout).unwrap())
+        assert!(out.status.success(), "pdftotext: {}", String::from_utf8_lossy(&out.stderr));
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(!text.trim().is_empty(), "no text in {name}");
+        (name, text)
     }
 
     #[test]
@@ -1203,6 +1208,9 @@ mod tests {
             let project = project_name(&app);
             let expected = file_name(lang, "file.miterPackName", &[("project", &project), ("paper", "A4")], "pdf");
             assert_eq!(name, expected, "{}", lang.code());
+            // The contents heading, so a pack in no language at all cannot pass.
+            let heading = ["Contenuti", "Contents", "Inhalt", "Contenido", "Sommaire", "Conteúdo"][lang.index()];
+            assert!(text.contains(heading), "{}: no {heading} in {text}", lang.code());
             if lang == Lang::En {
                 assert!(text.contains("All miter templates") && text.contains("Host round"), "{text}");
                 continue;
@@ -1226,7 +1234,7 @@ mod tests {
     fn tubes_without_a_shop_sheet_are_named_before_and_in_the_pack() {
         for lang in Lang::ALL {
             let mut app = longtail(lang);
-            let rail = super::super::telaio::extra_tube_label(lang, "longtail-rail-left");
+            let rail = super::super::telaio::extra_tube_label(lang, &app.tubes(), "longtail-rail-left");
             let lead = lang.f("officina.noShopSheet", &[("tubes", "|")]);
             let lead = lead.split('|').next().unwrap().to_owned();
             app.open_command("miter_templates");
@@ -1251,7 +1259,7 @@ mod tests {
         for lang in Lang::ALL {
             let app = longtail(lang);
             let report = app.engine.query("frame.workshop", json!({"document": app.doc().document})).unwrap();
-            let rows = fixture_rows(lang, &report).1;
+            let rows = fixture_rows(lang, &app.tubes(), &report).1;
             let raw: Vec<_> = rows.iter().map(|r| &r[0]).filter(|name| name.contains('_') || name.contains("longtail-")).collect();
             assert!(raw.is_empty(), "{}: {raw:?}", lang.code());
         }
@@ -1295,22 +1303,23 @@ mod tests {
     #[test]
     fn the_app_names_every_family_tube_as_the_core_prints_it() {
         let ids: Vec<&str> = bikecraft_core::family_ids().collect();
-        assert_eq!(ids.len(), 44);
+        assert_eq!(ids.len(), 53);
         for id in ids {
             for (index, lang) in Lang::ALL.into_iter().enumerate() {
                 let app = super::super::telaio::family_tube_name(id, index);
                 assert_eq!(app, bikecraft_core::family_name(id, index), "{} {id}", lang.code());
             }
         }
-        // The app names more ids than the core's table: these the core words
-        // itself (`hole_wrap`), before it asks for a family name.
-        const WORDED_BY_THE_CORE: [&str; 8] =
-            ["captain-bb", "captain-seat", "cargo-spine", "output-arm", "steering-column", "steering-rod", "stoker-upper", "timing-boom"];
         let shell: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-telaio.json")).unwrap();
+        // Every name the app has, the core has too, bare or prefixed.
+        let all = FamilyTubes::of(&json!({"longtail":{},"front_cargo":{},"tandem_variant":"diamond"}), &Value::Null);
         for key in shell.as_object().unwrap().keys() {
             let Some(id) = key.strip_prefix("shop.memberLabels.") else { continue };
-            if !WORDED_BY_THE_CORE.contains(&id) {
-                assert_eq!(super::super::telaio::family_tube_name(id, 0), bikecraft_core::family_name(id, 0), "{id}");
+            for (index, lang) in Lang::ALL.into_iter().enumerate() {
+                assert_eq!(super::super::telaio::family_tube_name(id, index), bikecraft_core::family_name(id, index), "{id}");
+                if all.made(id) {
+                    assert_eq!(Some(member_label(lang, &all, &format!("extra_tube_{id}")).as_str()), bikecraft_core::family_name(id, index), "{id}");
+                }
             }
         }
     }
@@ -1341,9 +1350,9 @@ mod tests {
 
     #[test]
     fn extra_member_labels_keep_unrelated_fallbacks() {
-        assert_eq!(member_label(Lang::It, "extra_tube_captain-bb"), "Movimento anteriore");
-        assert_eq!(member_label(Lang::En, "custom_id"), "custom_id");
-        assert_eq!(member_label(Lang::En, "extra_tube_custom-id"), "extra_tube_custom-id");
+        assert_eq!(member_label(Lang::It, &FamilyTubes::of(&json!({"tandem_variant":"diamond"}), &Value::Null), "extra_tube_captain-bb"), "Movimento anteriore");
+        assert_eq!(member_label(Lang::En, &Default::default(), "custom_id"), "custom_id");
+        assert_eq!(member_label(Lang::En, &Default::default(), "extra_tube_custom-id"), "custom-id");
     }
 
     #[test]
@@ -1359,7 +1368,7 @@ mod tests {
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
                 "contact":true, "gap_mm":-0.04, "lever_deg":10., "steering_deg":-2.}
         }]});
-        let table = joint_table(Lang::It, &report, "abcdef012345");
+        let table = joint_table(Lang::It, &Default::default(), &report, "abcdef012345");
         let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
         let svg = &pages[0].svg;
         for value in ["112,5 mm", "-21,3 mm", "13 mm", "4,2 mm", "-3,5 mm"] {
@@ -1379,7 +1388,7 @@ mod tests {
         let stock = json!({"kerf_mm": 2, "pieces": [{"spec": "ZONL12670", "length_mm": 670, "location": "wall"}]});
         let report = engine.query("frame.workshop", json!({"document": doc})).unwrap();
         let (plan, csv) = bikecraft_stock::plan("Road", &report["cutlist"]["members"], &stock).unwrap();
-        let sheets = crate::sheet_pdf::workshop::cut_plan_sheets("Cut plan", "Kerf", &plan_columns(Lang::En), &plan_rows(Lang::En, &plan));
+        let sheets = crate::sheet_pdf::workshop::cut_plan_sheets("Cut plan", "Kerf", &plan_columns(Lang::En), &plan_rows(Lang::En, &Default::default(), &plan));
         let svg: String = sheets.iter().map(|s| s.svg.as_str()).collect();
         let rows: Vec<Vec<&str>> = csv.lines().skip(1).map(|l| l.trim_matches('"').split("\",\"").collect()).collect();
         let pieces: Vec<_> = rows.iter().filter(|r| !r[1].is_empty()).collect();
@@ -1415,9 +1424,9 @@ mod tests {
             let seam = svg.split(r#"y="78" text-anchor="middle">"#).nth(1).and_then(|s| s.split('<').next()).unwrap();
             let word = lang.t("shop.labelSeam");
             assert_eq!(seam, format!("{word} 0°"), "{code}: the printed template marks the label's zero angle");
-            let labels = tube_labels(lang, members);
+            let labels = tube_labels(lang, &Default::default(), members);
             let top = labels.iter().find(|l| l[1] == lang.t("miter.joint.top_head")).expect("a label on the top tube's head end");
-            assert_eq!(top[0], member_label(lang, "top_tube"));
+            assert_eq!(top[0], member_label(lang, &Default::default(), "top_tube"));
             for paper in ["a4", "letter"] {
                 let sheets = crate::sheet_pdf::workshop::label_sheets(paper, &format!("0° {word}"), &labels);
                 let arrows: usize = sheets.iter().map(|s| s.svg.matches(&format!(">0° {word}<")).count()).sum();

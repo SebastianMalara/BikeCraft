@@ -1,4 +1,5 @@
 {
+  "features.bbShort": {"it": "MC", "en": "BB", "de": "TL", "es": "Ped.", "fr": "Péd.", "pt": "MC"},
   "cmd.features": {
     "it": "Elementi del telaio",
     "en": "Frame features",

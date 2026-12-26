@@ -1,16 +1,24 @@
 //! Cable paths and the port schedule are shared by Studio previews and printable sheets.
 use super::{drawing_copy, esc, n, p, project, Style};
+use bikecraft_core::FamilyTubes;
 use serde_json::Value;
 use std::{fmt::Write, sync::OnceLock};
 
-pub(super) fn lines(svg: &mut String, layout: &Value, side: bool, extent: &mut Vec<(f64, f64)>) {
+pub(super) fn lines(
+    svg: &mut String,
+    layout: &Value,
+    side: bool,
+    style: Style,
+    extent: &mut Vec<(f64, f64)>,
+) {
     for g in layout["guides"].as_array().unwrap() {
         let (x, y) = project(p(&g["surface_mm"]), side);
         let id = esc(g["id"].as_str().unwrap());
         if g["kind"] == "port" {
             write!(svg,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
         }
-        tag(svg, x, y, &id, extent);
+        let name = fitting(g["id"].as_str().unwrap(), "", &g["id"]);
+        tag(svg, x, y, style, &name, extent);
     }
     for r in layout["routes"].as_array().unwrap() {
         let id = esc(r["id"].as_str().unwrap());
@@ -42,19 +50,52 @@ pub(super) fn lines(svg: &mut String, layout: &Value, side: bool, extent: &mut V
             write!(svg,r#"<polyline data-cable-route="{id}" data-routing="{mode}" points="{coords}" fill="none" stroke="{color}" stroke-width="{width:.3}"{dash}/>"#).unwrap();
         }
         let (x, y) = project(p(&r["points_mm"][0]), side);
-        tag(svg, x, y + 16., &id, extent);
+        let id = r["id"].as_str().unwrap();
+        let name = match id.strip_prefix("percorso-") {
+            Some(n) => label("line").map(|word| format!("{word} {n}")),
+            None => raw(id),
+        };
+        tag(svg, x, y + 16., style, &name, extent);
     }
 }
 
-fn tag(svg: &mut String, x: f64, y: f64, id: &str, extent: &mut Vec<(f64, f64)>) {
+fn tag(
+    svg: &mut String,
+    x: f64,
+    y: f64,
+    style: Style,
+    name: &Cell,
+    extent: &mut Vec<(f64, f64)>,
+) {
+    let (visible, attrs) = drawing_copy(style, name.each_ref().map(String::as_str), "text");
     write!(
         svg,
-        r##"<text x="{}" y="{}" font-size="10" fill="#303832">{id}</text>"##,
+        r##"<text x="{}" y="{}" font-size="10" fill="#303832"{attrs}>{visible}</text>"##,
         x + 6.,
         y - 4.
     )
     .unwrap();
-    extent.extend([(x, y - 15.), (x + 7. * id.len() as f64 + 6., y)]);
+    extent.extend([(x, y - 15.), (x + 7. * visible.chars().count() as f64 + 6., y)]);
+}
+
+/// A mount, guide or part of one in words; a name the person typed stays.
+fn fitting(owner: &str, tube: &str, id: &Value) -> Cell {
+    let id = id.as_str().unwrap_or_default();
+    std::array::from_fn(|language| bikecraft_core::fitting_name(language, owner, tube, id))
+}
+
+/// A host: the schedule's own word, or the added tube's name.
+fn host(tubes: &FamilyTubes, id: &str) -> Cell {
+    if tubes.added(id.strip_prefix("extra_tube_").unwrap_or(id)) {
+        std::array::from_fn(|language| bikecraft_core::tube_name(language, tubes, id))
+    } else {
+        label(id)
+    }
+}
+
+/// The app's `percorso-<n>` reads as its number under the line column.
+fn line(id: &str) -> Cell {
+    raw(id.strip_prefix("percorso-").unwrap_or(id))
 }
 
 type Cell = [String; 6];
@@ -159,7 +200,13 @@ fn status(hole: &Value) -> Cell {
     cell
 }
 
-pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &mut [f64; 4]) {
+pub(super) fn schedule(
+    svg: &mut String,
+    layout: &Value,
+    style: Style,
+    tubes: &FamilyTubes,
+    bounds: &mut [f64; 4],
+) {
     let holes = layout["drillings"].as_array().unwrap();
     let routes = layout["routes"].as_array().unwrap();
     let internal = routes
@@ -214,11 +261,11 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                 refs.as_slice()
             } {
                 rows.push(vec![
-                    raw(h["id"].as_str().unwrap()),
-                    raw(r["id"].as_str().unwrap_or("—")),
+                    fitting(h["id"].as_str().unwrap(), "", &h["id"]),
+                    line(r["id"].as_str().unwrap_or("—")),
                     label(r["purpose"].as_str().unwrap_or("—")),
                     label(r["routing"].as_str().unwrap_or("—")),
-                    label(h["tube"].as_str().unwrap()),
+                    host(tubes, h["tube"].as_str().unwrap()),
                     raw(&format!("{:.1}", n(&h["station_mm"]))),
                     angle(clock),
                     raw(&tool["tool_angle_deg"]
@@ -244,16 +291,25 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
+                .map(|id| {
+                    std::array::from_fn::<_, 6, _>(|language| {
+                        bikecraft_core::fitting_name(language, id, "", id)
+                    })
+                })
                 .collect();
-            rows.push(vec![
-                raw(r["id"].as_str().unwrap()),
-                label(r["purpose"].as_str().unwrap()),
-                label(r["routing"].as_str().unwrap()),
-                raw(&if fittings.is_empty() {
+            let fittings: Cell = std::array::from_fn(|language| {
+                if fittings.is_empty() {
                     "—".to_owned()
                 } else {
-                    fittings.join(", ")
-                }),
+                    let names: Vec<_> = fittings.iter().map(|f| f[language].as_str()).collect();
+                    names.join(", ")
+                }
+            });
+            rows.push(vec![
+                line(r["id"].as_str().unwrap()),
+                label(r["purpose"].as_str().unwrap()),
+                label(r["routing"].as_str().unwrap()),
+                fittings,
                 raw(&r["length_mm"]
                     .as_f64()
                     .map_or("—".to_owned(), |v| format!("{v:.1}"))),
@@ -268,7 +324,13 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
 /// The holes to drill (#230): every boss and port with its type, host,
 /// station from the host's start, angle from the top, size, thread and tool
 /// angle, under the drawing and any port schedule.
-pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bounds: &mut [f64; 4]) {
+pub(super) fn hole_table(
+    svg: &mut String,
+    resolved: &Value,
+    style: Style,
+    tubes: &FamilyTubes,
+    bounds: &mut [f64; 4],
+) {
     let holes = bikecraft_core::drill_rows(resolved);
     let pairs: Vec<_> = resolved["accessories"]["mounts"]
         .as_array()
@@ -299,9 +361,13 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
             _ => "port",
         };
         rows.push(vec![
-            raw(h["id"].as_str().unwrap_or("")),
+            fitting(
+                h["feature"].as_str().or(h["id"].as_str()).unwrap_or_default(),
+                h["host"].as_str().unwrap_or_default(),
+                &h["id"],
+            ),
             label(kind),
-            label(h["host"].as_str().unwrap_or("")),
+            host(tubes, h["host"].as_str().unwrap_or("")),
             raw(&number(&h["station_mm"], "")),
             angle(h["angle_deg"].as_f64()),
             raw(&h["diameter_mm"].as_f64().map_or_else(
@@ -331,7 +397,11 @@ pub(super) fn hole_table(svg: &mut String, resolved: &Value, style: Style, bound
         for b in pair["bosses"].as_array().into_iter().flatten() {
             let at = &b["placement"];
             rows.push(vec![
-                raw(at["feature_id"].as_str().unwrap_or_default()),
+                fitting(
+                    pair["id"].as_str().unwrap_or_default(),
+                    "down_tube",
+                    &at["feature_id"],
+                ),
                 label("boss"),
                 label("down_tube"),
                 raw(&number(&at["station_mm"], "")),

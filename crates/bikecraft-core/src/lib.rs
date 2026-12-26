@@ -44,8 +44,12 @@ pub mod ground;
     feature = "defer-template-files",
     not(feature = "shop-sheet-data")
 )))]
-pub use family_names::family_ids;
-pub use family_names::{family_name, name_families_with, numbered_name, NameLookup};
+pub use family_names::{family_ids, fitting_words};
+pub use hole_wrap::tube_name;
+pub use family_names::{
+    family_name, fitting_name, fitting_owner, name_families_with, numbered_name, FamilyTubes,
+    NameLookup,
+};
 mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;
@@ -662,7 +666,8 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
         if let Some(host) = drill {
             let solved = solved?;
             let rows = hole_wrap::rows(&solved, &spec.name, p);
-            return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+            let tubes = FamilyTubes::of_spec(&spec);
+            return hole_wrap::drill_study(host, &rows, &solved["geometry"], &tubes, &output);
         }
         output.holes = solved
             .map(|s| hole_wrap::rows(&s, &spec.name, p))

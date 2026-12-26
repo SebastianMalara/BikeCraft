@@ -10,7 +10,7 @@ use crate::forms::telaio::{extra_tube_label, host_label_for, tidy_topology, STAN
 use crate::forms::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
 use crate::i18n::Lang;
 
-pub(super) fn caption(lang: Lang, ends: [(&str, f32); 2], slot: Option<&Slot>) -> Cow<'static, str> {
+pub(super) fn caption(lang: Lang, ends: [(&str, f32); 2], names: [&str; 2], slot: Option<&Slot>) -> Cow<'static, str> {
     let Some(slot) = slot else { return Cow::Borrowed(text(lang, "add_tube", "legend")) };
     let end = match slot.key {
         "start" | "start_fraction" => 0,
@@ -25,8 +25,7 @@ pub(super) fn caption(lang: Lang, ends: [(&str, f32); 2], slot: Option<&Slot>) -
         "bb_shell" | "rear_axle" => "right",
         _ => "other",
     };
-    let host = host_label_for(lang, host);
-    Cow::Owned(format!("{host} · {}", text(lang, "add_tube", datum)))
+    Cow::Owned(format!("{} · {}", names[end], text(lang, "add_tube", datum)))
 }
 
 /// The stock section is the same one used for the circular seatstay in Sections.
@@ -117,12 +116,12 @@ pub(in crate::forms) fn form(c: &Ctx) -> Form {
     let id = tube["id"].as_str().unwrap_or("");
     if !tubes.is_empty() {
         let options = std::iter::once((String::new(), c.t("extraTube.new")))
-            .chain(tubes.iter().filter_map(|t| t["id"].as_str()).map(|id| (id.into(), extra_tube_label(c.lang, id))))
+            .chain(tubes.iter().filter_map(|t| t["id"].as_str()).map(|id| (id.into(), extra_tube_label(c.lang, &c.app.tubes(), id))))
             .collect();
         f.push(c.choice("member", "extraTube.member", options, &member).behaviour(Behaviour::Selector));
     }
     if c.sel.contains_key("remove") {
-        f.notes.push(c.lang.f("extraTube.removing", &[("id", &extra_tube_label(c.lang, id))]));
+        f.notes.push(c.lang.f("extraTube.removing", &[("id", &extra_tube_label(c.lang, &c.app.tubes(), id))]));
         return f;
     }
     if tubes.is_empty() {
@@ -138,11 +137,11 @@ pub(in crate::forms) fn form(c: &Ctx) -> Form {
             .iter()
             .filter_map(|t| t["id"].as_str())
             .filter(|host| *host != id)
-            .map(|host| (host.into(), extra_tube_label(c.lang, host)))
-            .chain(STANDARD_HOSTS.iter().copied().filter(|id| available_host(topo, id)).map(|id| (id.into(), host_label_for(c.lang, id))))
+            .map(|host| (host.into(), extra_tube_label(c.lang, &c.app.tubes(), host)))
+            .chain(STANDARD_HOSTS.iter().copied().filter(|id| available_host(topo, id)).map(|id| (id.into(), host_label_for(c.lang, &c.app.tubes(), id))))
             .collect();
         if !options.iter().any(|(id, _)| id == host) {
-            options.push((host.into(), host_label_for(c.lang, host)));
+            options.push((host.into(), host_label_for(c.lang, &c.app.tubes(), host)));
         }
         f.push(c.choice(host_key, host_label, options, host).letter(a));
         f.push(c.num(position_key, position_label, Unit::Pct, tube[end]["fraction"].as_f64()).letter(b));
@@ -150,7 +149,7 @@ pub(in crate::forms) fn form(c: &Ctx) -> Form {
     f.push(c.num("diameter_mm", "extraTube.diameter", Unit::Mm, tube["diameter_mm"].as_f64()).letter('E'));
     f.push(c.num("wall_mm", "library.field.wall_mm", Unit::Mm, tube["wall_mm"].as_f64()).letter('F'));
     if saved.is_some() {
-        f.push(Field::new("remove", c.lang.f("topology.remove", &[("id", &extra_tube_label(c.lang, id))]), Kind::Button, ""));
+        f.push(Field::new("remove", c.lang.f("topology.remove", &[("id", &extra_tube_label(c.lang, &c.app.tubes(), id))]), Kind::Button, ""));
     }
     f.notes.push(c.t("topology.originHelp"));
     f.notes.push(c.t("topology.help"));
@@ -217,7 +216,8 @@ pub(in crate::forms) fn history(d: &Draft, next: &Value) -> String {
         return d.app.lang().t(if d.sel.contains_key("remove") { "extraTube.removed" } else { "extraTube.edited" }).into();
     };
     let lang = d.app.lang();
-    let host = |end: &str| host_label_for(lang, tube[end]["tube"].as_str().unwrap_or(""));
+    let tubes = crate::forms::telaio::tubes_of(next);
+    let host = |end: &str| host_label_for(lang, &tubes, tube[end]["tube"].as_str().unwrap_or(""));
     lang.f("extraTube.added", &[("start", &host("start")), ("end", &host("end"))])
 }
 

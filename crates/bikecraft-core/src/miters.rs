@@ -1477,18 +1477,11 @@ fn study_output(
         });
         let host = t[format!("{end}_host")].as_str().or(anchor).unwrap_or("");
         let id = t["id"].as_str().unwrap();
-        let name = crate::hole_wrap::host_name(language, id);
+        let tubes = crate::FamilyTubes::of_spec(spec);
+        let name = crate::hole_wrap::host_name(language, &tubes, id);
+        // A tube the person named keeps its id apart; the title is the general one.
         let name = if name == id {
-            language
-                .choose(
-                    "Tubo aggiuntivo",
-                    "Extra tube",
-                    "Zusatzrohr",
-                    "Tubo adicional",
-                    "Tube supplémentaire",
-                    "Tubo adicional",
-                )
-                .into()
+            language.extra_tube().into()
         } else {
             name
         };
@@ -1499,7 +1492,7 @@ fn study_output(
         };
         extra_label = format!(
             "{name} → {}",
-            crate::hole_wrap::host_name(language, host_id)
+            crate::hole_wrap::host_name(language, &tubes, host_id)
         );
         label = &extra_label;
         host_surface(host, None)?

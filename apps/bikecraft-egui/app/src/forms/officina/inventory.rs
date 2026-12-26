@@ -111,7 +111,7 @@ pub(super) fn view(ctx: &Ctx, form: &mut Form, report: &Value) {
         let (Some(code), Some(mm)) = (stock["code"].as_str(), stock["length_mm"].as_f64()) else { continue };
         let id = member["id"].as_str().unwrap_or_default();
         let spec = if code == "CUSTOM" { format!("CUSTOM {}", stock["source"].as_str().unwrap_or_default()) } else { code.to_owned() };
-        options.push((id.into(), format!("{} · {} · {} mm", member_label(ctx.lang, id), spec, mm)));
+        options.push((id.into(), format!("{} · {} · {} mm", member_label(ctx.lang, &ctx.app.tubes(), id), spec, mm)));
         if selected == id {
             values[0] = spec;
             values[1] = mm.to_string();
@@ -244,7 +244,7 @@ pub(super) fn comparison(ctx: &Ctx, form: &mut Form, result: &Value) {
                 ctx.t("inventory.buy")
             };
             rows.push(vec![
-                member_label(ctx.lang, member),
+                member_label(ctx.lang, &ctx.app.tubes(), member),
                 bikecraft_core::parts::label(piece["spec"].as_str().unwrap_or_default()).into(),
                 status,
             ]);

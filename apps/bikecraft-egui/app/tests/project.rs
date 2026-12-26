@@ -230,7 +230,7 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     let id = part.id.clone();
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );
@@ -261,7 +261,7 @@ fn clicking_an_open_stays_row_keeps_its_highlight() {
     let part = a.doc().drawing.parts.iter().find(|p| p.id == "chainstay_drive").expect("chainstay_drive part").clone();
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("stay length"), lang),
         units.suffix()
     );
@@ -298,7 +298,7 @@ fn tree_groups_collapse_and_expand_per_tab() {
     let part = &a.doc().drawing.parts[0];
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );

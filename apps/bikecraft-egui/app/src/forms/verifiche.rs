@@ -870,7 +870,7 @@ fn member(ctx: &Ctx, id: &str) -> String {
         "rear_axle" => "annotation.datum.rear_axle",
         "rear_dropout_reference_left" => "shop.pointLabels.dropout_left_reference",
         "rear_dropout_reference_drive" => "shop.pointLabels.dropout_drive_reference",
-        _ => return super::telaio::extra_tube_label(ctx.lang, id),
+        _ => return super::telaio::extra_tube_label(ctx.lang, &ctx.app.tubes(), id),
     };
     ctx.t(key)
 }
@@ -939,7 +939,7 @@ fn connections(ctx: &Ctx) -> Form {
                 .into_iter()
                 .flatten()
                 .filter_map(|row| row["id"].as_str())
-                .map(|id| super::modello::body_label(ctx.lang, id))
+                .map(|id| super::modello::body_label(ctx.lang, &ctx.app.tubes(), id))
                 .collect::<Vec<_>>()
                 .join(", ");
             if !proxies.is_empty() {

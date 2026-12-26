@@ -189,10 +189,15 @@ fn presets(app: &BikeCraftApp) -> &'static [Value] {
 }
 
 pub(super) fn tube_label(c: &Ctx, tube: &str) -> String {
+    host_name(c.lang, &c.app.tubes(), tube)
+}
+
+/// A feature's host: a frame or fork tube, else an added one.
+pub(crate) fn host_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, tube: &str) -> String {
     if !TUBES.contains(&tube) {
-        return super::telaio::extra_tube_label(c.lang, tube);
+        return super::telaio::extra_tube_label(lang, tubes, tube);
     }
-    c.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") })
+    lang.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") }).to_owned()
 }
 
 fn options(c: &Ctx, prefix: &str, values: &[&str]) -> Vec<(String, String)> {
@@ -217,7 +222,7 @@ fn tube_options(c: &Ctx, mount: bool, current: &str) -> Vec<(String, String)> {
         .map(|t| ((*t).into(), tube_label(c, t)))
         .chain(topo["extra_tubes"].as_array().into_iter().flatten().filter_map(|tube| {
             let id = tube["id"].as_str()?;
-            Some((format!("extra_tube_{id}"), super::telaio::extra_tube_label(c.lang, id)))
+            Some((format!("extra_tube_{id}"), super::telaio::extra_tube_label(c.lang, &c.app.tubes(), id)))
         }))
         .collect()
 }
@@ -237,12 +242,24 @@ fn mm(c: &Ctx, v: &Value) -> String {
     c.mm(v.as_f64())
 }
 
+/// How a mount, a fitting or a part of one reads (`attacco-1_right_linked`):
+/// its record is looked up in the document, a name the person typed stays.
+pub(crate) fn fitting_label(lang: crate::i18n::Lang, document: &Value, id: &str) -> String {
+    let records: Vec<&Value> =
+        [&document["accessories"], &document["cables"]["guides"]].into_iter().filter_map(Value::as_array).flatten().collect();
+    let owner = bikecraft_core::fitting_owner(records.iter().filter_map(|r| r["id"].as_str()), id);
+    // A hole of a mount the list no longer holds is still a part of it.
+    let owner = if owner == id { id.split_once("_boss_").map_or(id, |(mount, _)| mount) } else { owner };
+    let tube = records.iter().find(|r| r["id"] == owner).and_then(|r| r["tube"].as_str());
+    bikecraft_core::fitting_name(lang.index(), owner, tube.unwrap_or_default(), id)
+}
+
 /// A short reading of a placement, for the panels that show it without editing it.
 pub fn summary(c: &Ctx, p: &Value) -> String {
     let reference = p["reference"].as_str().unwrap_or("start");
     let mut at = c.t(&format!("features.ref.{reference}"));
     match reference {
-        "joint" => at = format!("{at} {}", p["joint"].as_str().unwrap_or("")),
+        "joint" => at = format!("{at} {}", p["joint"].as_str().map_or(String::new(), |id| joint_label(c.lang, id))),
         "percent" => at = format!("{at} {} %", super::format(c.lang, c.units, Unit::Plain, p["percent"].as_f64().unwrap_or(0.0))),
         _ => {}
     }
@@ -281,7 +298,7 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
             let p = &i.report["placement"];
             vec![
                 tube_label(c, i.tube()),
-                i.id().into(),
+                fitting_label(c.lang, &c.app.doc().document, i.id()),
                 c.t(&format!("features.type.{}", i.kind())),
                 mm(c, &p["station_mm"]),
                 p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))),
@@ -296,7 +313,8 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
         f.notes.push(c.t("features.empty"));
         return f;
     };
-    let picks = all.iter().map(|i| (i.key.clone(), format!("{} · {}", tube_label(c, i.tube()), i.id()))).collect();
+    let name = |id: &str| fitting_label(c.lang, &c.app.doc().document, id);
+    let picks = all.iter().map(|i| (i.key.clone(), format!("{} · {}", tube_label(c, i.tube()), name(i.id())))).collect();
     f.push(c.choice("item", "features.item", picks, &item.key).behaviour(Behaviour::Selector));
     f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
     f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
@@ -337,19 +355,23 @@ fn feature_letter(key: &str) -> Option<char> {
 }
 
 pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let name = |mount: &str| bikecraft_core::fitting_name(lang.index(), mount, "", mount);
     match id {
         "fork_crown" => lang.t("annotation.datum.fork_crown").into(),
         "front_tyre" => lang.t("useVariant.frontTire").into(),
         _ => {
             if let Some(mount) = id.strip_suffix("_bottle") {
-                return lang.f("bossAccess.bottle", &[("id", mount)]);
+                return lang.f("bossAccess.bottle", &[("id", &name(mount))]);
             }
             for suffix in ["_cage_1", "_cage_2", "_rail"] {
                 if let Some(mount) = id.strip_suffix(suffix) {
-                    return format!("{} · {mount}", lang.t("attachment.cage"));
+                    return format!("{} · {}", lang.t("attachment.cage"), name(mount));
                 }
             }
-            id.into()
+            match id.split_once("_boss_") {
+                Some((mount, _)) => bikecraft_core::fitting_name(lang.index(), mount, "", id),
+                None => name(id),
+            }
         }
     }
 }
@@ -422,15 +444,14 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     && g["station_mm"].as_f64() < m["placement"]["station_mm"].as_f64()
                 {
                     let id = g["id"].as_str().unwrap_or_default();
-                    list.push((id.into(), id.into()));
+                    list.push((id.into(), fitting_label(c.lang, &c.app.doc().document, id)));
                 }
             }
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
         }
         let entries = m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number());
         // The drawings' short bottom bracket word; their table may still be on its way on the web.
-        let short = "diagram.cable_route.bb_short";
-        let bb = if c.lang.has(short) { c.lang.t(short) } else { "BB" };
+        let bb = c.lang.t("features.bbShort");
         for (letter, run) in ('U'..).zip(entries) {
             let id = run["fittings"][0].as_str().unwrap_or_default();
             f.push(
@@ -438,7 +459,11 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     format!("r.{id}"),
                     c.t("pair.entry"),
                     Kind::Info,
-                    format!("{id} · {}° → {bb}", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+                    format!(
+                        "{} · {}° → {bb}",
+                        fitting_label(c.lang, &c.app.doc().document, id),
+                        c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)
+                    ),
                 )
                 .letter(letter),
             );
@@ -967,7 +992,10 @@ pub(super) fn panel_diagram_vents(c: &Ctx) -> Form {
         f.notes.push(c.t("features.vents.unavailable"));
         return f;
     };
-    let ids = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+    let ids = |v: &Value| {
+        let named = v.as_array().into_iter().flatten().filter_map(Value::as_str);
+        named.map(|id| fitting_label(c.lang, &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
+    };
     let rows = tubes
         .iter()
         .map(|r| {
@@ -1110,9 +1138,8 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         .iter()
         .map(|i| {
             let tube = i.tube();
-            let label = lang.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") });
             TreeRow {
-                label: format!("{label} · {}", i.id()),
+                label: format!("{} · {}", host_name(lang, &app.tubes(), tube), fitting_label(lang, &app.doc().document, i.id())),
                 value: lang.t(&format!("features.type.{}", i.kind())).into(),
                 cmd: "features",
                 sel: vec![("item".into(), i.key.clone())],
@@ -1248,7 +1275,8 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
     painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
     painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
     let units = app.settings.units;
-    let mut text = format!("{} · {} {}", item.id(), units.format(station, app.lang()), units.suffix());
+    let name = fitting_label(app.lang(), &app.doc().document, item.id());
+    let mut text = format!("{name} · {} {}", units.format(station, app.lang()), units.suffix());
     if !item.cuts_wall() {
         text.push_str(" · ");
         text.push_str(app.lang().t("section.marker"));

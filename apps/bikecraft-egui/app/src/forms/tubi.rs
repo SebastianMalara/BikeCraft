@@ -255,14 +255,14 @@ fn sections(c: &Ctx) -> Form {
     f.heading(&c.t("tube.role.seat_tube"));
     f.push(c.geo("seat_od", Unit::Mm).letter('A'));
     f.push(c.geo("seat_wall", Unit::Mm).letter('B'));
-    f.heading(&crate::workspace::part_label(c.lang, "head_tube"));
+    f.heading(&crate::workspace::part_label(c.lang, &c.app.tubes(), "head_tube"));
     f.push(c.geo("head_od", Unit::Mm).letter('C'));
     f.push(c.geo("head_id", Unit::Mm).letter('D'));
     let upper = c.geometry()["head_upper_od"].is_number();
     if upper {
         f.push(c.geo("head_upper_od", Unit::Mm).letter('E'));
     }
-    f.heading(&crate::workspace::part_label(c.lang, "bb_shell"));
+    f.heading(&crate::workspace::part_label(c.lang, &c.app.tubes(), "bb_shell"));
     f.push(c.geo("bb_od", Unit::Mm).letter('F'));
     if c.geometry()["bb_bore"].is_number() {
         f.push(c.geo("bb_bore", Unit::Mm).letter('G'));
@@ -275,7 +275,7 @@ fn sections(c: &Ctx) -> Form {
         let wall = end_wall(d).map_or(String::new(), |w| format!(" × {}", c.units.format(w, c.lang)));
         f.info(
             member,
-            &crate::workspace::part_label(c.lang, member),
+            &crate::workspace::part_label(c.lang, &c.app.tubes(), member),
             format!("Ø{}{wall} {}", c.units.format(od, c.lang), c.units.suffix()),
         );
     }
@@ -421,7 +421,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
     f.dimension_view(if chain { "chainstay_section" } else { "seatstay_section" });
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
-    f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
+    f.info("length", &crate::workspace::part_label(c.lang, &c.app.tubes(), &member), c.mm(length));
     f.push(c.num("diameter_mm", "rear.field.stayDiameter", Unit::Mm, d["diameters"][0].as_f64()).letter('A'));
     f.push(c.num("wall_mm", "rear.field.stayWall", Unit::Mm, end_wall(d)).letter('B'));
     // A schematic yoke has no stays of its own to edit (the core refuses).
@@ -1779,7 +1779,13 @@ fn opts(c: &Ctx, prefix: &str, ids: &[&str]) -> Vec<(String, String)> {
 }
 
 fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
-    c.lang.f("cables.item", &[("kind", &c.t(kind_key)), ("id", id)])
+    let kind = c.t(kind_key);
+    // The app's own `guida-<n>` and `percorso-<n>` read as the kind's number.
+    let made = ["guida-", "percorso-"].iter().find_map(|p| id.strip_prefix(p)).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    match made {
+        Some(n) => format!("{kind} {n}"),
+        None => c.lang.f("cables.item", &[("kind", &kind), ("id", &super::features::fitting_label(c.lang, &c.app.doc().document, id))]),
+    }
 }
 
 fn routing(c: &Ctx) -> Form {
@@ -1814,7 +1820,7 @@ fn lines_view(c: &Ctx, f: &mut Form) {
         let id = g["id"].as_str().unwrap_or("");
         let solved = report["guides"].as_array().into_iter().flatten().find(|r| r["id"] == id);
         let marker = if solved.is_some_and(|s| s["port_status"] == "marker_only") { c.t("cables.guide.marker") } else { String::new() };
-        let tube = c.t(&format!("cables.tube.{}", g["tube"].as_str().unwrap_or("")));
+        let tube = super::features::host_name(c.lang, &c.app.tubes(), g["tube"].as_str().unwrap_or(""));
         let station = solved.and_then(|s| s["placement"]["station_mm"].as_f64());
         let distance = c.lang.number(g["distance_mm"].as_f64().or(station).unwrap_or(0.0), 1);
         rows.push(vec![
@@ -1886,7 +1892,7 @@ fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
     let mut tubes = opts(c, "cables.tube.", &guide_tubes(c));
     let tube = g["tube"].as_str().unwrap_or("down_tube");
     if !tubes.iter().any(|(k, _)| k == tube) {
-        tubes.push((tube.to_string(), c.t(&format!("cables.tube.{tube}"))));
+        tubes.push((tube.to_string(), super::features::host_name(c.lang, &c.app.tubes(), tube)));
     }
     f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube).letter('T'));
     // A feature placement (#225) is edited in the Features panel; the legacy

@@ -248,6 +248,7 @@ pub(crate) fn guide(ui: &mut Ui, options: &usvg::Options<'_>, l: Lang, id: &str,
         frame: false,
         context: None,
         tube_ends: None,
+        tube_hosts: [""; 2],
         open: true,
         state: "",
     };
@@ -381,7 +382,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     }
                 }
             }
-            state.comparison(ui, lang, app.engine.svg_options());
+            state.comparison(ui, lang, &app.tubes(), app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
                 let rect = focused.rect;

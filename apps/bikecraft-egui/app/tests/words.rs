@@ -29,13 +29,13 @@ fn every_fitting_joint_has_a_name() {
 fn the_bridges_have_a_name() {
     for lang in Lang::ALL {
         for id in ["rear_chain_bridge", "rear_seat_bridge"] {
-            let label = body_label(lang, id);
+            let label = body_label(lang, &Default::default(), id);
             // English is the id in words; the others must not be.
             assert!(lang == Lang::En || !label.eq_ignore_ascii_case(&id.replace('_', " ")), "{} {id}: {label}", lang.code());
         }
     }
-    assert_eq!(body_label(Lang::It, "rear_chain_bridge"), "Ponticello foderi bassi");
-    assert_eq!(body_label(Lang::En, "rear_seat_bridge"), "Seatstay bridge");
+    assert_eq!(body_label(Lang::It, &Default::default(), "rear_chain_bridge"), "Ponticello foderi bassi");
+    assert_eq!(body_label(Lang::En, &Default::default(), "rear_seat_bridge"), "Seatstay bridge");
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn no_3d_body_is_named_by_its_id() {
     let mut raw = Vec::new();
     for id in body_ids() {
         for lang in Lang::ALL {
-            let label = body_label(lang, &id);
+            let label = body_label(lang, &Default::default(), &id);
             let english = lang == Lang::En && !id.starts_with("envelope_") && !id.starts_with("feature_") && !id.starts_with("extra_");
             if label.contains('_')
                 || label.contains("ENVELOPE")
@@ -394,7 +394,7 @@ fn every_drawn_part_of_every_starter_has_a_name() {
         for part in &app.doc().drawing.parts {
             seen += 1;
             for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
-                let label = part_label(lang, &part.id);
+                let label = part_label(lang, &app.tubes(), &part.id);
                 if is_raw(&label, &part.id) || label.contains('_') {
                     raw.insert(format!("{} {}: {label}", lang.code(), part.id));
                 }
@@ -533,7 +533,7 @@ fn no_drawing_handle_is_named_by_its_id() {
     let mut raw = Vec::new();
     for lang in Lang::ALL {
         for driver in geometry_drivers() {
-            match driver_label(lang, "joint:a", &driver) {
+            match driver_label(lang, &Default::default(), "joint:a", &driver) {
                 Some(label) if !label.contains('_') && !label.contains('/') && !label.contains('{') => {}
                 other => raw.push(format!("{} {driver}: {other:?}", lang.code())),
             }
@@ -553,11 +553,16 @@ fn no_drawing_handle_is_named_by_its_id() {
 #[test]
 fn the_mixte_stays_have_their_name_on_the_drawing() {
     for lang in Lang::ALL {
+        // The mixte's own pair, as its preset draws it; alone, an id is the person's.
+        let topology = serde_json::json!({"topology": {"omit_top_tube": true,
+            "extra_tubes": [{"id": "longherone-drive"}, {"id": "longherone-left"}]}});
+        let mixte = bikecraft_core::FamilyTubes::of(&topology, &serde_json::Value::Null);
         for id in ["longherone-left", "longherone-drive"] {
-            assert_eq!(extra_tube_name(lang, id), lang.t(&format!("shop.memberLabels.{id}")), "{}", lang.code());
+            assert_eq!(extra_tube_name(lang, &mixte, id), lang.t(&format!("shop.memberLabels.{id}")), "{}", lang.code());
+            assert_eq!(extra_tube_name(lang, &Default::default(), id), id, "a typed name stays as typed");
         }
-        assert_eq!(extra_tube_name(lang, "aggiuntivo-2"), lang.f("extraTube.name", &[("n", "2")]));
-        assert_eq!(extra_tube_name(lang, "my_tube"), "my_tube", "a typed name stays as typed");
+        assert_eq!(extra_tube_name(lang, &mixte, "aggiuntivo-2"), lang.f("extraTube.name", &[("n", "2")]));
+        assert_eq!(extra_tube_name(lang, &mixte, "my_tube"), "my_tube", "a typed name stays as typed");
     }
 }
 
@@ -636,7 +641,7 @@ fn the_3d_list_of_fitted_projects_is_all_words() {
     let mut raw = Vec::new();
     for id in &ids {
         for lang in Lang::ALL {
-            let label = body_label(lang, id);
+            let label = body_label(lang, &Default::default(), id);
             let typed = id.contains("porta-attrezzi");
             if typed != label.contains("porta-attrezzi")
                 || label.contains('_')

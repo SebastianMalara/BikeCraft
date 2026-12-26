@@ -154,7 +154,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
             _ => format!("{} · {}", c.t("section.catalog"), bikecraft_core::parts::label(s)),
         },
     );
-    f.heading(&format!("{} · {source}", part_label(c.lang, id)));
+    f.heading(&format!("{} · {source}", part_label(c.lang, &c.app.tubes(), id)));
     let rows = length.filter(|v| *v > 0.).map(|l| samples(c, id, l)).unwrap_or_default();
     let pick = c.sel("station", "0");
     let selected = pick.parse::<usize>().ok().filter(|&i| i < rows.len()).unwrap_or_default();

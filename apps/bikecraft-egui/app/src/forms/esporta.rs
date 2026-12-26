@@ -395,7 +395,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         }
         let line = TubeLine {
             members: vec![id.to_owned()],
-            label: crate::workspace::part_label(lang, id),
+            label: crate::workspace::part_label(lang, &super::telaio::tubes_of(document), id),
             material,
             stock_code: stock["code"].as_str().unwrap_or_default().to_owned(),
             stock_source: stock["source"].as_str().unwrap_or_default().to_owned(),
@@ -928,7 +928,8 @@ fn construction_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     // construction-export.js sends the selected column ids in UI order.
     let payload = json!({"documents": [&app.doc().document], "fields": fields});
     let result = construction::from_payload(&payload, app.engine.resources()).map_err(|error| error.message)?;
-    Ok(FileExport::ready(result["filename"].as_str().unwrap_or_default(), result["csv"].as_str().unwrap_or_default()))
+    // The app's own download name; the core's stays for the CLI, MCP and older Studio.
+    Ok(FileExport::ready("construction-dimensions.csv", result["csv"].as_str().unwrap_or_default()))
 }
 
 /// The selected format's file: encoded here (native, tests) for parity checks.

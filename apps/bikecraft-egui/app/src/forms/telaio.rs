@@ -2,6 +2,7 @@
 //! step-through layout), Aggiungi tubo, Blocca telaio, Modi di calcolo, Importa
 //! geometria, Fonti delle quote (U2c); Telai speciali (U3 P1).
 
+use bikecraft_core::FamilyTubes;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -216,35 +217,54 @@ fn topology(c: &Ctx) -> Form {
 
 pub(super) const STANDARD_HOSTS: &[&str] = &["seat_tube", "down_tube", "head_tube", "top_tube", "bb_shell", "rear_axle"];
 
-/// An added tube's or joint's name: a family's own have one, the numbered ones
-/// are translated, a typed one stays as typed.
-pub fn extra_tube_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let id = id.strip_prefix("joint:").unwrap_or(id);
-    let id = id.strip_prefix("extra_tube_").unwrap_or(id);
-    for key in [format!("shop.memberLabels.{id}"), format!("mine.joint.{id}")] {
-        if lang.has(&key) {
-            return lang.t(&key).to_owned();
-        }
+impl BikeCraftApp {
+    pub fn tubes(&self) -> FamilyTubes {
+        tubes_of(&self.doc().document)
     }
-    // Joint names come with the deferred texts: the first ask starts the load
-    // (native embeds them), and the next frame has the name.
-    if id.contains('-') {
-        crate::forms::componenti::deferred::status_for(lang);
-    }
-    id.strip_prefix("aggiuntivo-")
-        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))
 }
 
-/// Where the core's web startup module gets the name of a family tube: it is in
-/// the language file the app fetched, so the module holds no second copy.
+/// What the families made in this document: only those carry a family name.
+pub fn tubes_of(document: &Value) -> FamilyTubes {
+    FamilyTubes::of(engine::geometry(document), &engine::frame(document)["special_frame"])
+}
+
+/// An added tube's or joint's name: a family's own have one, the numbered ones
+/// are translated, a typed one stays as typed.
+pub fn extra_tube_label(lang: crate::i18n::Lang, tubes: &FamilyTubes, id: &str) -> String {
+    let id = id.strip_prefix("joint:").unwrap_or(id);
+    tubes.distinct(id, |id| {
+        if tubes.made(id) {
+            for key in [format!("shop.memberLabels.{id}"), format!("mine.joint.{id}")] {
+                if lang.has(&key) {
+                    return lang.t(&key).to_owned();
+                }
+            }
+            // Joint names come with the deferred texts: the first ask starts
+            // the load (native embeds them), and until then a general word.
+            if tubes.joint(id) {
+                crate::forms::componenti::deferred::status_for(lang);
+                return lang.t("extraTube.joint").to_owned();
+            }
+        }
+        id.strip_prefix("aggiuntivo-")
+            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))
+    })
+}
+
+/// Where the core's web startup module gets the name of a family tube, or a
+/// fitting's word (`@<key>`): both are in the language file the app fetched,
+/// so the module holds no second copy.
 #[cfg(any(target_family = "wasm", test))]
 pub(crate) fn family_tube_name(id: &str, language: usize) -> Option<&'static str> {
+    let lang = *crate::i18n::Lang::ALL.get(language)?;
+    if let Some(key) = id.strip_prefix('@') {
+        return lang.find(key);
+    }
     // The table's ids with `_` are standard members, which the core names itself.
     if id.contains('_') {
         return None;
     }
-    let lang = *crate::i18n::Lang::ALL.get(language)?;
     let key = format!("shop.memberLabels.{id}");
     lang.has(&key).then(|| lang.t(&key))
 }
@@ -253,14 +273,14 @@ fn add_tube(c: &Ctx) -> Form {
     super::diagram::add_tube(c)
 }
 
-pub(super) fn host_label_for(lang: crate::i18n::Lang, host: &str) -> String {
+pub(crate) fn host_label_for(lang: crate::i18n::Lang, tubes: &FamilyTubes, host: &str) -> String {
     if host == "rear_axle" {
         return lang.t("annotation.datum.rear_axle").into();
     }
     if STANDARD_HOSTS.contains(&host) {
-        crate::workspace::part_label(lang, host)
+        crate::workspace::part_label(lang, tubes, host)
     } else {
-        extra_tube_label(lang, host)
+        extra_tube_label(lang, tubes, host)
     }
 }
 

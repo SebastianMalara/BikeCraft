@@ -1234,7 +1234,7 @@ fn hole_templates_keep_the_pdf_calibration_and_tiling() {
     assert_eq!(holes["overlap_mm"], 15.);
     let text = decoded(&holes);
     assert!(text.contains("Print check: 100 mm"));
-    assert!(text.contains("bottle_boss_1 D"), "caption");
+    assert!(text.contains("bottle - boss 1 D"), "caption");
     assert_eq!(
         text.matches("Print check: 100 mm").count() as u64,
         holes["pages"].as_u64().unwrap()
@@ -1842,7 +1842,7 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let text = decoded(&it["template_export"]);
     let geometry = &it["template_geometry"];
     for side in ["DX", "SX"] {
-        let caption = format!("{side} +15.0 deg");
+        let caption = format!("{side} +15,0 deg");
         assert!(text.contains(&caption));
         let label = geometry["hole_labels"]
             .as_array()
@@ -2023,6 +2023,7 @@ fn loose_extra_wraps_name_both_hosts() {
     for (end, label) in [("start", "End 1 · Seat tube"), ("end", "End 2 · Head tube")] {
         let study = miter(&doc, &format!("extra:brace:{end}"), json!({}), &r);
         let svg = study["template_svg"].as_str().unwrap();
-        assert!(svg.contains("BRACE") && svg.contains(label), "{label}");
+        // "brace" is the person's own id: the general title, the id beside it.
+        assert!(svg.contains("EXTRA TUBE") && svg.contains(">brace<") && svg.contains(label), "{label}");
     }
 }

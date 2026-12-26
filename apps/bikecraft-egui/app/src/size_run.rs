@@ -261,7 +261,7 @@ impl Editor {
         None
     }
 
-    fn comparison(&mut self, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
+    fn comparison(&mut self, ui: &mut Ui, l: Lang, tubes: &bikecraft_core::FamilyTubes, options: &usvg::Options<'_>) {
         use egui::{Key, Modifiers};
         let Some(rows) = self.reply["rows"].as_array().filter(|rows| !rows.is_empty()) else { return };
         let row_focus = ui.make_persistent_id("size-run-row");
@@ -598,7 +598,7 @@ impl Editor {
                 });
                 crate::forms::diagram::size_run_guide(ui, options, l, "size_run_rider", &fields);
                 inspectors::fit(ui, l, options, row, cell, &mut self.destination);
-                inspectors::diagnostics(ui, l, row, &mut self.destination);
+                inspectors::diagnostics(ui, l, tubes, row, &mut self.destination);
             });
         });
     }

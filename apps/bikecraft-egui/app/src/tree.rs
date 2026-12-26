@@ -229,7 +229,7 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         if open { app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect() } else { Vec::new() };
     for (id, length) in tubes {
         let value = length.map_or(String::new(), |l| format!("{} {}", units.format(l, lang), units.suffix()));
-        if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
+        if tree_row(ui, t, None, &part_label(lang, &app.tubes(), &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
             // A second click on the row of a tube whose panel is open changes
             // nothing (panel and highlight stay); with no panel it deselects.
             if selected.as_deref() != Some(id.as_str()) {

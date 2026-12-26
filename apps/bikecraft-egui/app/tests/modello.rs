@@ -809,10 +809,10 @@ fn mounted_preview_body_labels_use_each_language() {
         for id in ids {
             let key = format!("m3d.body.{id}");
             assert!(lang.has(&key), "{lang:?}: {id}");
-            assert_eq!(body_label(lang, id), lang.t(&key));
-            assert_eq!(body_label(lang, &format!("{id}#2")), lang.t(&key));
+            assert_eq!(body_label(lang, &Default::default(), id), lang.t(&key));
+            assert_eq!(body_label(lang, &Default::default(), &format!("{id}#2")), lang.t(&key));
             if id.contains("_handlebar_") {
-                assert_eq!(body_label(lang, &format!("{id}_03")), format!("{} · 03", lang.t(&key)));
+                assert_eq!(body_label(lang, &Default::default(), &format!("{id}_03")), format!("{} · 03", lang.t(&key)));
             }
         }
     }

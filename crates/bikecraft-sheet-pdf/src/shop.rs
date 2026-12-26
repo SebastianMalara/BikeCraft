@@ -7,7 +7,7 @@ use bikecraft_core::{
     bench::{self, EndView},
     bench_profile, documents, geometry, joining,
     models::frame_spec,
-    resolved_workshop_members, Resources,
+    resolved_workshop_members, FamilyTubes, Resources,
 };
 use serde_json::Value;
 
@@ -57,9 +57,23 @@ fn language_index(language: &str) -> usize {
     CODES.iter().position(|code| *code == language).unwrap_or(1)
 }
 
-fn member_label(id: &str, language: usize) -> std::borrow::Cow<'_, str> {
-    bikecraft_core::numbered_name(id, language)
-        .map_or_else(|| fixed_label(id, language).into(), Into::into)
+/// A member's printed name: a numbered or standard one, a family's own where
+/// the family made the tube, else the id the person typed.
+fn member_label(tubes: &FamilyTubes, id: &str, language: usize) -> String {
+    let id = id.strip_prefix("extra_tube_").unwrap_or(id);
+    tubes.distinct(id, |id| {
+        bikecraft_core::numbered_name(id, language).unwrap_or_else(|| {
+            match fixed_label(id, language) {
+                fixed if fixed != id => fixed,
+                _ => tubes
+                    .made(id)
+                    .then(|| bikecraft_core::family_name(id, language))
+                    .flatten()
+                    .unwrap_or(id),
+            }
+            .to_owned()
+        })
+    })
 }
 
 fn fixed_label(id: &str, language: usize) -> &str {
@@ -160,22 +174,6 @@ fn fixed_label(id: &str, language: usize) -> &str {
             "Pontet de haubans",
             "Ponte das escoras superiores",
         ],
-        "longherone-destro" | "extra_tube_longherone-destro" => [
-            "Longherone destro",
-            "Right mixte stay",
-            "Rechte Mixte-Strebe",
-            "Larguero derecho",
-            "Hauban mixte droit",
-            "Longarina direita",
-        ],
-        "longherone-sinistro" | "extra_tube_longherone-sinistro" => [
-            "Longherone sinistro",
-            "Left mixte stay",
-            "Linke Mixte-Strebe",
-            "Larguero izquierdo",
-            "Hauban mixte gauche",
-            "Longarina esquerda",
-        ],
         "dropout" => [
             "Forcellino",
             "Dropout",
@@ -199,10 +197,7 @@ fn fixed_label(id: &str, language: usize) -> &str {
         "carbon" => [
             "Carbonio", "Carbon", "Carbon", "Carbono", "Carbone", "Carbono",
         ],
-        _ => {
-            return bikecraft_core::family_name(id, language)
-                .unwrap_or_else(|| id.strip_prefix("extra_tube_").unwrap_or(id))
-        }
+        _ => return id,
     };
     labels[language]
 }
@@ -720,6 +715,7 @@ fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, copy: CopyText) {
 struct TubeSheet<'a> {
     project: &'a str,
     member: &'a str,
+    tubes: &'a FamilyTubes,
     specification: String,
     row: &'a Value,
     ends: [End; 2],
@@ -759,7 +755,7 @@ impl TubeSheet<'_> {
             ])
         };
         text(svg, x, 48., 4.4, heading);
-        let joint = member_label(&end.joint, copy.0);
+        let joint = member_label(self.tubes, &end.joint, copy.0);
         let timing = match end.report["joint"].as_str() {
             Some("down_bb_seat") => t([
                 " · Dopo aver montato il piantone",
@@ -1248,7 +1244,7 @@ impl TubeSheet<'_> {
         let mid = w / 2.;
         let width = mid - 21.;
         write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
-        let mut name = member_label(self.member, lang).to_uppercase();
+        let mut name = member_label(self.tubes, self.member, lang).to_uppercase();
         if self.member.ends_with("_drive") {
             name.push_str(t([
                 " (lato trasmissione)",
@@ -1587,6 +1583,7 @@ pub(crate) fn drawings(
     }
     .map_err(|error| error.message)?;
     let spec = frame_spec(&input).map_err(|error| error.message)?;
+    let tubes = FamilyTubes::of(&input, &document["special_frame"]);
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
     let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
     let lang = language_index(language);
@@ -1662,6 +1659,7 @@ pub(crate) fn drawings(
             TubeSheet {
                 project: &spec.name,
                 member: role,
+                tubes: &tubes,
                 specification,
                 row,
                 ends,
@@ -1969,6 +1967,7 @@ mod tests {
         TubeSheet {
             project: "Albarda",
             member,
+            tubes: &Default::default(),
             specification: String::new(),
             row: &row,
             ends,
@@ -2233,6 +2232,7 @@ mod tests {
                 let sheet = TubeSheet {
                     project: "Albarda",
                     member: "top_tube",
+                    tubes: &Default::default(),
                     specification: String::new(),
                     row: &row,
                     ends: [empty(), empty()],

@@ -374,14 +374,6 @@
   "fr": "Péd. (0,0,0)",
   "pt": "MC (0,0,0)"
  },
- "diagram.cable_route.bb_short": {
-  "it": "MC",
-  "en": "BB",
-  "de": "TL",
-  "es": "Ped.",
-  "fr": "Péd.",
-  "pt": "MC"
- },
  "diagram.cable_route.left": {
   "it": "Sx",
   "en": "Left",

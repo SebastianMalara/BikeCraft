@@ -537,29 +537,30 @@ pub(crate) fn part_reading(part: &str) -> Option<&'static str> {
 }
 
 /// A part's name in the interface language (Studio's workshop member labels).
-pub fn part_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let extra = id.strip_prefix("extra_tube_");
-    let slug = extra.unwrap_or(id);
-    let key = format!("shop.memberLabels.{slug}");
+pub fn part_label(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, id: &str) -> String {
+    // An added tube, with or without its prefix: the document says whose it is.
+    let extra = id.strip_prefix("extra_tube_").or_else(|| tubes.added(id).then_some(id));
+    if let Some(extra) = extra {
+        return crate::forms::telaio::extra_tube_label(lang, tubes, extra);
+    }
+    let key = format!("shop.memberLabels.{id}");
     if [lang, crate::i18n::Lang::En, crate::i18n::Lang::It].into_iter().any(|l| l.has(&key)) {
         lang.t(&key).to_string()
-    } else if let Some(extra) = extra {
-        crate::forms::telaio::extra_tube_label(lang, extra)
     } else {
-        slug.replace('_', " ")
+        id.replace('_', " ")
     }
 }
 
 /// A node's dimensions in words, for its tooltip ("Reach / Stack").
-pub fn node_name(lang: crate::i18n::Lang, node: &Node) -> String {
+pub fn node_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, node: &Node) -> String {
     if let Some((id, end)) = node.id.strip_prefix("extra:").and_then(|id| id.rsplit_once(':')) {
-        let tube = crate::forms::telaio::extra_tube_label(lang, id);
+        let tube = crate::forms::telaio::extra_tube_label(lang, tubes, id);
         let position = lang.t(if end == "start" { "topology.startPosition" } else { "topology.endPosition" });
         return format!("{tube} · {position}");
     }
     node.drivers
         .iter()
-        .map(|d| driver_label(lang, &node.id, d).unwrap_or_else(|| d.replace('_', " ")))
+        .map(|d| driver_label(lang, tubes, &node.id, d).unwrap_or_else(|| d.replace('_', " ")))
         .collect::<Vec<_>>()
         .join(" / ")
 }
@@ -567,11 +568,11 @@ pub fn node_name(lang: crate::i18n::Lang, node: &Node) -> String {
 pub use crate::forms::telaio::extra_tube_label as extra_tube_name;
 
 /// One dimension behind a drawing node, in words. `None` when no label exists.
-pub fn driver_label(lang: crate::i18n::Lang, node: &str, driver: &str) -> Option<String> {
+pub fn driver_label(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, node: &str, driver: &str) -> Option<String> {
     let short = |m: &str| lang.has(m).then(|| lang.t(m).split(" (").next().unwrap_or_default().to_string());
     let axis = |n: &str| ["X", "Y", "Z"].get(n.parse::<usize>().ok()?).copied();
     let of = |part: String, what: String| Some(format!("{part} · {what}"));
-    let joint = || extra_tube_name(lang, node.strip_prefix("joint:").unwrap_or(node));
+    let joint = || extra_tube_name(lang, tubes, node.strip_prefix("joint:").unwrap_or(node));
     let path: Vec<&str> = driver.strip_prefix("v/").unwrap_or(driver).split('/').collect();
     match path[..] {
         [field] => short(&format!("geometry.field.{field}")),
@@ -609,8 +610,8 @@ pub fn driver_label(lang: crate::i18n::Lang, node: &str, driver: &str) -> Option
             };
             of(short(&format!("rear.part.{bridge}"))?, short(what)?)
         }
-        ["tube_overrides", tube, "bends", _, "fraction"] => of(part_label(lang, tube), short("rear.field.bendPosition")?),
-        ["tube_overrides", tube, "bends", _, "offset_mm"] => of(part_label(lang, tube), short("tube.offset")?),
+        ["tube_overrides", tube, "bends", _, "fraction"] => of(part_label(lang, tubes, tube), short("rear.field.bendPosition")?),
+        ["tube_overrides", tube, "bends", _, "offset_mm"] => of(part_label(lang, tubes, tube), short("tube.offset")?),
         _ => None,
     }
 }
@@ -1348,7 +1349,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") }.to_string();
             (title, hint, egui::Role::Button)
         } else {
-            let names = node_name(lang, node);
+            let names = node_name(lang, &app.tubes(), node);
             let mut hint = lang.t(if movable { "node_hint" } else { "drawing.sideLocked" }).to_string();
             if opens {
                 hint = format!("{hint}\n{}", lang.t(if finger { "node_tap_hint" } else { "node_click_hint" }));
@@ -1729,7 +1730,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
-                node.component.as_deref().map_or_else(|| node_name(lang, node), |id| component_name(lang, id))
+                node.component.as_deref().map_or_else(|| node_name(lang, &app.tubes(), node), |id| component_name(lang, id))
             })
         }
     };

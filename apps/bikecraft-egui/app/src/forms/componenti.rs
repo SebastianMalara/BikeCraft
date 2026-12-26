@@ -1199,7 +1199,7 @@ fn bottles(c: &Ctx) -> Form {
     options.extend(mounts(doc).into_iter().filter(|row| !row["trunnions"].is_object()).filter_map(|row| {
         let id = row["id"].as_str()?;
         let tube = row["tube"].as_str()?;
-        Some((id.into(), format!("{id} · {}", super::features::tube_label(c, tube))))
+        Some((id.into(), format!("{} · {}", super::features::fitting_label(c.lang, doc, id), super::features::tube_label(c, tube))))
     }));
     let pick = selector(c, "mount", "componenti.mount", options, "");
     let subject = pick.value.clone();

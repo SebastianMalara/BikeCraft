@@ -18,7 +18,7 @@ use super::officina::{
     array, button, cached, check_cut, choices, clear_error, cut_diagnostic, decimal, dropout_offered, dropout_role, file_name,
     fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_sheet, joint_table, label_or, length, line, member_label, miter_error,
     miter_joint, miter_joints, miter_preview_svg, miter_print_palette, miter_report, miter_request, miter_saved, miter_status_key, number,
-    no_sheet_note, pack_cancel, pack_joints, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
+    no_sheet_note, pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, DROPOUT_JOINTS, MAIN_JOINTS,
 };
 use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
@@ -147,7 +147,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
     }
     if view == "fixture" {
         form.push(line("fixture.title", ctx.t("shop.fixtureTitle"), ctx.t("shop.coordinates")));
-        let (columns, rows) = fixture_rows(lang, &report);
+        let (columns, rows) = fixture_rows(lang, &ctx.app.tubes(), &report);
         form.push(Field::new("fixture.points", ctx.t("shop.table"), Kind::Table { columns, rows }, ""));
         form.heading(&ctx.t("shop.angles"));
         for (i, s) in array(&report["fixture"]["settings"]).iter().enumerate() {
@@ -163,7 +163,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
     } else if view == "joints" {
-        let (columns, rows, notes) = joint_sheet(lang, &report, ctx.app.doc().history.revision());
+        let (columns, rows, notes) = joint_sheet(lang, &ctx.app.tubes(), &report, ctx.app.doc().history.revision());
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
         form.push(button("pdf", ctx.t("joints.pdf")));
@@ -194,7 +194,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
             .iter()
             .map(|m| {
                 let id = m["id"].as_str().unwrap_or_default();
-                let mut row = vec![member_label(lang, id)];
+                let mut row = vec![member_label(lang, &ctx.app.tubes(), id)];
                 let lengths = &m["lengths"];
                 row.extend(
                     [
@@ -216,7 +216,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         );
         // #235: where a butted tube's thin middle reaches a joint, or sockets leave no tube.
         for d in array(&report["cutlist"]["diagnostics"]) {
-            form.notes.push(format!("⚠ {}", cut_diagnostic(lang, d)));
+            form.notes.push(format!("⚠ {}", cut_diagnostic(lang, &ctx.app.tubes(), d)));
         }
         // `render`: keep the inspected tube, else the down tube, else the first.
         let ids: Vec<&str> = members.iter().filter_map(|m| m["id"].as_str()).collect();
@@ -224,7 +224,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         let chosen = chosen.or_else(|| ids.iter().copied().find(|id| *id == "down_tube")).or_else(|| ids.first().copied());
         if let Some(id) = chosen {
             form.heading(&ctx.t("shop.detail"));
-            let options = ids.iter().map(|id| (id.to_string(), member_label(lang, id))).collect();
+            let options = ids.iter().map(|id| (id.to_string(), member_label(lang, &ctx.app.tubes(), id))).collect();
             form.push(selector("member", &ctx.t("shop.member"), options, id));
             let row = members.iter().find(|m| m["id"] == id).expect("chosen member");
             for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
@@ -256,7 +256,7 @@ fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
         .iter()
         .filter(|row| !array(&row["cuts"]).is_empty())
         .filter_map(|row| row["id"].as_str())
-        .map(|id| (id.to_owned(), member_label(ctx.lang, id)))
+        .map(|id| (id.to_owned(), member_label(ctx.lang, &ctx.app.tubes(), id)))
         .collect();
     let selected = ctx.sel("member", "top_tube");
     let Some((id, _)) = choices.iter().find(|(id, _)| id == &selected).or_else(|| choices.first()) else {
@@ -280,11 +280,11 @@ fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
 
 /// #240: one row per stock piece with its cuts and offcut (what the CSV and the
 /// printed plan list).
-pub(crate) fn plan_rows(lang: Lang, plan: &Value) -> Vec<Vec<String>> {
+pub(crate) fn plan_rows(lang: Lang, tubes: &bikecraft_core::FamilyTubes, plan: &Value) -> Vec<Vec<String>> {
     crate::sheet_pdf::workshop::plan_rows(
         plan,
         |v| number(lang, v),
-        |id| member_label(lang, id),
+        |id| member_label(lang, tubes, id),
         |source| lang.t(&format!("shop.source.{source}")).into(),
     )
 }
@@ -354,7 +354,7 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
             .hint(ctx.t("shop.inHandHelp")),
     );
     form.push(button(WINDOW_APPLY, ctx.t("shop.apply")));
-    let rows = plan_rows(lang, plan);
+    let rows = plan_rows(lang, &ctx.app.tubes(), plan);
     form.push(
         Field::new("stock.pieces", ctx.t("shop.plan"), Kind::Table { columns: plan_columns(lang), rows }, "").hint(ctx.t("shop.planHelp")),
     );
@@ -606,7 +606,7 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
-    let table = joint_table(lang, &report, app.doc().history.revision());
+    let table = joint_table(lang, &app.tubes(), &report, app.doc().history.revision());
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 
@@ -620,7 +620,7 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
     if key == "labels" {
         let paper = sel.get("labels.paper").map_or("a4", String::as_str).into();
         let seam = format!("0° {}", lang.t("shop.labelSeam"));
-        let job = Job::Labels { paper, seam, labels: tube_labels(lang, &report["cutlist"]["members"]) };
+        let job = Job::Labels { paper, seam, labels: tube_labels(lang, &app.tubes(), &report["cutlist"]["members"]) };
         return Ok(Some(Export::encode(file_name(lang, "file.tubeLabels", &[], "pdf"), job)));
     }
     let shown = (sel.get("view").is_some_and(|v| v == "stock")).then(|| shown_plan(app, &sel, &report).1);
@@ -633,7 +633,7 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
         let plan = &result["plan"];
         let title = format!("{} · {}", lang.t("shop.plan"), report["project"].as_str().unwrap_or_default());
         let kerf = format!("{}: {}", lang.t("shop.kerf"), length(lang, &plan["kerf_mm"]));
-        let job = Job::CutPlan { title, kerf, header: plan_columns(lang), rows: plan_rows(lang, plan) };
+        let job = Job::CutPlan { title, kerf, header: plan_columns(lang), rows: plan_rows(lang, &app.tubes(), plan) };
         return Ok(Some(Export::encode(file_name(lang, "file.stockPlan", &[], "pdf"), job)));
     }
     // `workshop.js`: the button exports the view on screen.
@@ -784,7 +784,7 @@ fn miter_body(ctx: &Ctx) -> Form {
             [hole] => lang.f("miter.drill.single", &[("wrap", &wrap), ("hole", hole["caption"].as_str().unwrap_or_default())]),
             holes => lang.f("miter.drill.summary", &[("wrap", &wrap), ("holes", &holes.len().to_string())]),
         };
-        if let Some(reason) = skipped_holes(lang, &result) {
+        if let Some(reason) = skipped_holes(lang, &app.doc().document, &result) {
             form.notes.push(reason);
         }
         let title = if array(&result["placements"]).is_empty() { "miter.drill.title" } else { "pair.wrap" };
@@ -1068,7 +1068,12 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 fn push_pack(ctx: &Ctx, form: &mut Form) {
     let lang = ctx.lang;
     if ctx.sel.get("head_override").map(String::as_str) != Some("true") {
-        form.notes.extend(no_sheet_note(ctx.app, lang, &pack_joints(ctx.app), None));
+        // The note reads only the ids, which the joint selector already holds.
+        let joints = match form.fields.iter().find(|f| f.key == "joint").map(|f| &f.kind) {
+            Some(Kind::Choice(options)) => options.clone(),
+            _ => Vec::new(),
+        };
+        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None));
     }
     if let Some((done, total)) = pack_progress(ctx.app) {
         let done = done.max(1);

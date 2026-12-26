@@ -702,6 +702,8 @@
   "shop.memberLabels.captain-seat": {"it": "Piantone anteriore", "en": "Captain seat tube", "de": "Kapitän-Sitzrohr", "es": "Tubo de sillín delantero", "fr": "Tube de selle avant", "pt": "Tubo do selim dianteiro"},
   "shop.memberLabels.timing-boom": {"it": "Tubo di sincronizzazione", "en": "Timing boom", "de": "Synchronrohr", "es": "Tubo de sincronización", "fr": "Tube de synchronisation", "pt": "Tubo de sincronização"},
   "shop.memberLabels.stoker-upper": {"it": "Orizzontale posteriore", "en": "Stoker top tube", "de": "Stoker-Oberrohr", "es": "Tubo superior trasero", "fr": "Tube supérieur arrière", "pt": "Tubo superior traseiro"},
+  "extraTube.joint": {"it": "Punto del telaio", "en": "Frame point", "de": "Rahmenpunkt", "es": "Punto del cuadro", "fr": "Point du cadre", "pt": "Ponto do quadro"},
+  "shop.memberLabels.stoker-seat": {"it": "Piantone posteriore", "en": "Stoker seat tube", "de": "Stoker-Sitzrohr", "es": "Tubo de sillín trasero", "fr": "Tube de selle arrière", "pt": "Tubo do selim traseiro"},
   "shop.memberLabels.stoker-diagonal": {"it": "Diagonale interna", "en": "Rear diagonal tube", "de": "Diagonalrohr", "es": "Tubo diagonal interior", "fr": "Tube diagonal intérieur", "pt": "Tubo diagonal interior"},
   "shop.memberLabels.captain-down": {"it": "Obliquo anteriore", "en": "Captain down tube", "de": "Kapitän-Unterrohr", "es": "Tubo diagonal delantero", "fr": "Tube diagonal avant", "pt": "Tubo diagonal dianteiro"},
   "shop.memberLabels.captain-top": {"it": "Orizzontale anteriore", "en": "Captain top tube", "de": "Kapitän-Oberrohr", "es": "Tubo superior delantero", "fr": "Tube supérieur avant", "pt": "Tubo superior dianteiro"},

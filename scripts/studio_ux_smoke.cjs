@@ -8040,7 +8040,7 @@ async function exerciseConstructionTable(page) {
     await page.route('**/wasm/bikecraft_sheet_pdf*', route => route.abort());
     await page.route('**/api/**', route => route.abort());
     const [file] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
-    assert.equal(file.suggestedFilename(),'construction-dimensions.csv');
+    assert.equal(file.suggestedFilename(),'quote-costruzione.csv');
     const csv = await fs.readFile(await file.path(),'utf8');
     assert.match(csv,/^project,revision,.*wheelbase_frame_mm/);
     assert.match(csv,/"Strada","[0-9a-f]{64}"/);

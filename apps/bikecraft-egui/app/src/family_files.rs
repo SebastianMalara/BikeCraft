@@ -169,9 +169,9 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
     let scene = app.engine.side(&d, lang.code())?.scene;
     let members = &shop["cutlist"]["members"];
-    let blocked = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, d)).collect();
+    let blocked = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, &crate::forms::telaio::tubes_of(document), d)).collect();
     let templates = officina::scene_joints(lang, &scene, &d).into_iter().map(|j| j.0).collect();
-    let mut labels = officina::tube_labels(lang, members);
+    let mut labels = officina::tube_labels(lang, &crate::forms::telaio::tubes_of(document), members);
     for row in &mut labels {
         row[2] = format!("{size} ({id}) · r{} · {}", &hash[..12], row[2]);
     }
@@ -187,7 +187,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
-    let joints = officina::joint_table(lang, &shop, &hash);
+    let joints = officina::joint_table(lang, &crate::forms::telaio::tubes_of(document), &shop, &hash);
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![
@@ -215,7 +215,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
                     .collect::<Vec<_>>()
                     .join(" / ");
                 vec![
-                    crate::workspace::part_label(lang, m["id"].as_str().unwrap_or_default()),
+                    crate::workspace::part_label(lang, &app.tubes(), m["id"].as_str().unwrap_or_default()),
                     m["stock"]["code"].as_str().map_or("—", bikecraft_core::parts::label).into(),
                     officina::number(lang, &m["developed_length_mm"]),
                     officina::number(lang, &m["lengths"]["cut_mm"]),
@@ -225,7 +225,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
             .collect(),
         notes: vec![(false, format!("mm · {}", lang.t("run.review")))],
     };
-    let (columns, rows) = officina::fixture_rows(lang, &shop);
+    let (columns, rows) = officina::fixture_rows(lang, &crate::forms::telaio::tubes_of(document), &shop);
     let fixture_sheet = Table {
         title: title("shop.fixture"),
         columns,
@@ -258,7 +258,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         .into_iter()
         .flatten()
         .filter_map(|m| m["id"].as_str())
-        .map(|id| (id.to_owned(), officina::member_label(lang, id)))
+        .map(|id| (id.to_owned(), officina::member_label(lang, &crate::forms::telaio::tubes_of(document), id)))
         .chain(["buy", "no_stock", "special_order"].map(|s| (s.to_owned(), lang.t(&format!("shop.source.{s}")).into())))
         .collect();
     Ok(family::Files {

@@ -1447,12 +1447,13 @@ fn cable_projection(
     m: &mut String,
     cables: Option<&Value>,
     side: bool,
+    style: Style,
 ) -> CoreResult<Vec<(f64, f64)>> {
     let Some(cables) = cables else {
         return Ok(vec![]);
     };
     let mut extent = mechanical_projection(m, Some(cables), side, "cable-guide")?;
-    cable_drawing::lines(m, cables, side, &mut extent);
+    cable_drawing::lines(m, cables, side, style, &mut extent);
     Ok(extent)
 }
 
@@ -2207,7 +2208,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
-            .chain(cable_projection(&mut m, cables, true)?)
+            .chain(cable_projection(&mut m, cables, true, style)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], true)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2352,7 +2353,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
-            .chain(cable_projection(&mut m, cables, false)?)
+            .chain(cable_projection(&mut m, cables, false, style)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2413,7 +2414,8 @@ fn render(
     layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
-        cable_drawing::schedule(&mut m, layout, style, &mut bounds);
+        let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+        cable_drawing::schedule(&mut m, layout, style, &tubes, &mut bounds);
     }
     if !style.overlay
         && view != "seat_plan"
@@ -2421,7 +2423,8 @@ fn render(
     {
         let resolved = serde_json::json!({"accessories": accessories, "cables": cables,
             "geometry": {"seat_slot": g["seat_slot"]}});
-        cable_drawing::hole_table(&mut m, &resolved, style, &mut bounds);
+        let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+        cable_drawing::hole_table(&mut m, &resolved, style, &tubes, &mut bounds);
     }
     m.push_str(&layer.svg);
     let labels = if side {
@@ -3795,7 +3798,7 @@ mod tests {
             .split_once("data-hole-table")
             .unwrap()
             .1;
-        for text in ["shift_right", "shift_left", "90.0°", "-90.0°"] {
+        for text in ["shift · Right", "shift · Left", "90.0°", "-90.0°"] {
             assert!(table.contains(text), "{text}");
         }
         assert_eq!(table.matches("Braze only").count(), 2);
@@ -4291,7 +4294,7 @@ mod tests {
                 .unwrap();
             assert!(size / scale >= 2.5);
         }
-        assert!(holes.contains("bottle_boss_2"));
+        assert!(holes.contains("bottle · boss 2"));
         assert_eq!(holes.matches(">Marker<").count(), 2);
         assert!(holes.contains(">CAD cut<"));
     }

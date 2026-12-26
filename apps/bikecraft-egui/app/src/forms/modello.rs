@@ -25,7 +25,7 @@ fn no_apply(_: &Draft) -> Outcome {
 
 /// A body's name in the interface: Studio's member label when it has one, else
 /// the plan's id in words.
-pub fn body_label(lang: Lang, id: &str) -> String {
+pub fn body_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, id: &str) -> String {
     let base = id.split('#').next().unwrap_or(id);
     let label = match base {
         "rear_chain_drive" => lang.t("shop.memberLabels.chainstay_drive").to_owned(),
@@ -48,7 +48,7 @@ pub fn body_label(lang: Lang, id: &str) -> String {
                 let name = lang.t(&key);
                 segment.map_or_else(|| name.to_owned(), |number| format!("{name} · {number}"))
             } else {
-                generated_label(lang, base).unwrap_or_else(|| crate::workspace::part_label(lang, base))
+                generated_label(lang, tubes, base).unwrap_or_else(|| crate::workspace::part_label(lang, tubes, base))
             }
         }
     };
@@ -60,7 +60,7 @@ pub fn body_label(lang: Lang, id: &str) -> String {
 }
 
 /// Bodies the core names by a pattern: fittings, joint beads and extra tubes.
-fn generated_label(lang: Lang, id: &str) -> Option<String> {
+fn generated_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, id: &str) -> Option<String> {
     if let Some(fitting) = id.strip_prefix("envelope_") {
         return Some(lang.f("m3d.body.envelope", &[("name", &fitting_name(lang, fitting))]));
     }
@@ -75,21 +75,18 @@ fn generated_label(lang: Lang, id: &str) -> Option<String> {
     // `cad/studies.rs` writes an extra tube's id with "_" for "-".
     let tube = id.strip_prefix("extra_")?;
     let tube = tube.strip_prefix("tube_").unwrap_or(tube).replace('_', "-");
-    Some(crate::workspace::part_label(lang, &format!("extra_tube_{tube}")))
+    Some(crate::workspace::part_label(lang, tubes, &format!("extra_tube_{tube}")))
 }
 
 /// `<mount>_<part>`: a mount's bottle, adapter, rail, bosses and cage rings, a
 /// cable guide's base and per-channel parts, or an id alone. Ids are saved and
-/// may be typed: only the generated `attacco-<n>` is translated.
+/// may be typed: only the generated `attacco-<n>` and `guida-<n>` are translated.
 fn fitting_name(lang: Lang, id: &str) -> String {
     let mount = |id: &str| {
         // A shifter pair's two sides.
         let side = [("_left", "pair.left"), ("_right", "pair.right")].into_iter().find_map(|(s, key)| Some((id.strip_suffix(s)?, key)));
         let (id, side) = side.map_or((id, None), |(id, key)| (id, Some(key)));
-        let name = match id.strip_prefix("attacco-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
-            Some(n) => lang.f("m3d.body.mount", &[("n", n)]),
-            None => id.to_owned(),
-        };
+        let name = bikecraft_core::fitting_name(lang.index(), id, "", id);
         side.map_or_else(|| name.clone(), |key| format!("{name} · {}", lang.t(key)))
     };
     let of = |owner: &str, part: &str| format!("{} · {part}", mount(owner));
@@ -117,8 +114,8 @@ fn fitting_name(lang: Lang, id: &str) -> String {
 
 /// Studio's body options (`resetMeasurement`): unnamed bodies numbered,
 /// repeated names followed by their number.
-fn body_options(lang: Lang, m: &Model) -> Vec<(String, String)> {
-    let labels: Vec<String> = m.bodies.iter().map(|b| body_label(lang, &b.id)).collect();
+fn body_options(lang: Lang, tubes: &bikecraft_core::FamilyTubes, m: &Model) -> Vec<(String, String)> {
+    let labels: Vec<String> = m.bodies.iter().map(|b| body_label(lang, tubes, &b.id)).collect();
     labels
         .iter()
         .enumerate()
@@ -197,7 +194,7 @@ fn build_view(c: &Ctx) -> Form {
     views.extend(VIEWS.iter().map(|(id, ..)| (id.to_string(), c.t(&format!("m3d_view_{id}")))));
     form.push(c.choice("view", "m3d_view", views, st.standard_view().unwrap_or("")).behaviour(Behaviour::Instant));
     let mut bodies = vec![(String::new(), c.t("m3d_body_none"))];
-    bodies.extend(m.bodies.iter().zip(body_options(c.lang, &m)).map(|(b, (_, l))| (b.id.clone(), l)));
+    bodies.extend(m.bodies.iter().zip(body_options(c.lang, &c.app.tubes(), &m)).map(|(b, (_, l))| (b.id.clone(), l)));
     let body = c.sel("body", "");
     form.push(c.choice("body", "m3d_body", bodies, &body).behaviour(Behaviour::Selector));
     if let Some(b) = m.bodies.iter().find(|b| b.id == body) {
@@ -214,17 +211,17 @@ fn build_view(c: &Ctx) -> Form {
     // What the preview leaves out comes first, where a short panel still shows it.
     form.notes.extend(omitted_note(c.lang, &m.omitted));
     form.notes.push(c.t("m3d_orbit_help"));
-    form.notes.extend(m.limitations.iter().map(|note| limitation(c.lang, note)));
+    form.notes.extend(m.limitations.iter().map(|note| limitation(c.lang, &c.app.tubes(), note)));
     form
 }
 
-fn limitation(lang: Lang, note: &str) -> String {
+fn limitation(lang: Lang, tubes: &bikecraft_core::FamilyTubes, note: &str) -> String {
     if let Some((id, reason)) = note.split_once(": ") {
         if reason.starts_with("no complete miter template") {
             return lang.f("genera.copeIncomplete", &[("joint", lang.t(&format!("miter.joint.{id}")))]);
         }
         if reason.starts_with("ends not coped") {
-            return lang.f("genera.copeUnsupported", &[("tube", &body_label(lang, id))]);
+            return lang.f("genera.copeUnsupported", &[("tube", &body_label(lang, tubes, id))]);
         }
     }
     note.to_owned()
@@ -324,7 +321,7 @@ fn build_measure(c: &Ctx) -> Form {
     let st = state(c);
     form.heading(&c.t("cadPreview.measure.title"));
     let mut bodies = vec![(String::new(), c.t("cadPreview.measure.whole"))];
-    bodies.extend(body_options(c.lang, &m));
+    bodies.extend(body_options(c.lang, &c.app.tubes(), &m));
     let extremes = |picked: bool| {
         let mut v = vec![(String::new(), "—".to_string())];
         v.extend(
@@ -457,7 +454,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let rows = m
         .bodies
         .iter()
-        .zip(body_options(lang, m))
+        .zip(body_options(lang, &app.tubes(), m))
         .map(|(b, (_, label))| TreeRow {
             label,
             value: if st.hidden.contains(&b.id) { lang.t("m3d_hidden").to_string() } else { String::new() },

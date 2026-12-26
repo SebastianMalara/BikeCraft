@@ -60,6 +60,18 @@ impl Language {
         }
     }
 
+    /// The title of a tube the person added with their own id.
+    pub(crate) fn extra_tube(self) -> &'static str {
+        self.choose(
+            "Tubo aggiuntivo",
+            "Extra tube",
+            "Zusatzrohr",
+            "Tubo adicional",
+            "Tube supplémentaire",
+            "Tubo adicional",
+        )
+    }
+
     pub(crate) fn label<'a>(self, joint: &str, original: &'a str) -> &'a str {
         if joint == "stoker_bb" {
             return self.choose(
@@ -922,7 +934,7 @@ impl<'a> Template<'a> {
             .strip_prefix("extra:")
             .and_then(|s| s.split(':').next())
             // Only a name the user typed: the app's own ids are named in the title.
-            .filter(|id| crate::hole_wrap::host_name(l, id) == *id)
+            .filter(|_| title.starts_with(&format!("{} / ", l.extra_tube())))
         {
             label(112., 14., 9., id.into());
         }

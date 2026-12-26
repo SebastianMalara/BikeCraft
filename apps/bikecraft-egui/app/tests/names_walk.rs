@@ -14,9 +14,8 @@ use bikecraft_egui::settings::Settings;
 use bikecraft_egui::workspace::{extra_tube_name, node_name, part_label};
 use serde_json::{json, Value};
 
-/// Family tubes the printed templates already named before `family_name`.
-const PRINTED_BY_HOST_NAME: [&str; 8] =
-    ["captain-seat", "captain-bb", "stoker-upper", "timing-boom", "steering-column", "steering-rod", "output-arm", "cargo-spine"];
+/// Families the catalogue describes and cannot build.
+const NOT_APPLIED: [&str; 4] = ["beam", "power_unit", "seatless", "free_graph"];
 
 /// Every preset, and every variant of every family that can be applied.
 fn documents(engine: &Engine) -> Vec<(String, Value)> {
@@ -34,7 +33,10 @@ fn documents(engine: &Engine) -> Vec<(String, Value)> {
         .collect();
     let base = out.iter().find(|(id, _)| id.starts_with("road")).unwrap_or(&out[0]).1.clone();
     for family in bikecraft_core::special_frames::catalog()["families"].as_array().unwrap() {
+        let id = family["id"].as_str().unwrap();
+        // Nothing to build: listed by name, so a new one is seen.
         if family["apply"] != true {
+            assert!(NOT_APPLIED.contains(&id), "{id} cannot be applied and is not listed");
             continue;
         }
         for variant in family["variants"].as_array().unwrap() {
@@ -91,10 +93,10 @@ fn shows(text: &str, id: &str) -> bool {
 fn shown(app: &mut BikeCraftApp, lang: Lang) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let drawing = app.doc().drawing.clone();
-    out.extend(drawing.parts.iter().map(|p| ("tree".to_owned(), part_label(lang, &p.id))));
-    out.extend(drawing.nodes.iter().map(|n| ("handle".to_owned(), node_name(lang, n))));
+    out.extend(drawing.parts.iter().map(|p| ("tree".to_owned(), part_label(lang, &app.tubes(), &p.id))));
+    out.extend(drawing.nodes.iter().map(|n| ("handle".to_owned(), node_name(lang, &app.tubes(), n))));
     if let Ok(mesh) = bikecraft_core::cad::preview_mesh(&app.doc().document, bikecraft_core::cad::Space::Ground, app.engine.resources()) {
-        out.extend(mesh.bodies.iter().map(|b| ("3d".to_owned(), body_label(lang, &b.id))));
+        out.extend(mesh.bodies.iter().map(|b| ("3d".to_owned(), body_label(lang, &app.tubes(), &b.id))));
     }
     for command in COMMANDS {
         app.open_command(command.id);
@@ -125,7 +127,7 @@ fn shown(app: &mut BikeCraftApp, lang: Lang) -> Vec<(String, String)> {
 #[test]
 fn an_added_tube_prints_the_name_the_panels_show() {
     for (index, lang) in Lang::ALL.into_iter().enumerate() {
-        let shown = extra_tube_name(lang, "aggiuntivo-2");
+        let shown = extra_tube_name(lang, &Default::default(), "aggiuntivo-2");
         assert_eq!(bikecraft_core::numbered_name("extra_tube_aggiuntivo-2", index), Some(shown));
     }
     assert_eq!(bikecraft_core::numbered_name("aggiuntivo-x", 0), None);
@@ -145,13 +147,14 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
         // Names no panel happens to show today, the printed ones included.
         let mut tubes = BTreeSet::new();
         tube_ids(&document, &mut tubes);
+        let made = bikecraft_egui::forms::telaio::tubes_of(&document);
         for id in &all {
             for (index, lang) in Lang::ALL.into_iter().enumerate() {
-                let label = extra_tube_name(lang, id);
+                let label = extra_tube_name(lang, &made, id);
                 if label == *id {
                     raw.insert(format!("{id} has no {} name", lang.code()));
                 }
-                let printed = tubes.contains(id) && !PRINTED_BY_HOST_NAME.contains(&id.as_str());
+                let printed = tubes.contains(id);
                 if printed && bikecraft_core::family_name(id, index) != Some(label.as_str()) {
                     raw.insert(format!("{id} prints another {} name than the app's {label}", lang.code()));
                 }
@@ -159,6 +162,7 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
         }
         // The printed templates of the added tubes. An end with nothing to cope
         // has none.
+        let before = printed;
         for id in &tubes {
             for end in ["start", "end"] {
                 let request = json!({"contract_version":1,"operation":"frame.miter",
@@ -170,6 +174,10 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
                     raw.extend(all.iter().filter(|id| shows(text, id)).map(|id| format!("{id} @ template")));
                 }
             }
+        }
+        // A frame with added tubes must print a template for at least one.
+        if !tubes.is_empty() && printed == before {
+            raw.insert(format!("{name}: none of {tubes:?} printed a template"));
         }
         for lang in [Lang::It, Lang::De] {
             let settings = Settings { lang, ..Settings::default() };

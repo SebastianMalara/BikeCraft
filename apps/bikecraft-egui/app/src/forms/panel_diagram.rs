@@ -209,12 +209,16 @@ fn cable_guide_state<'a>(spec: &Spec<'a>) -> (&'a str, &'a str) {
     }
 }
 
-fn cable_tube_name(lang: Lang, tube: &str) -> String {
+/// The guide's host: a frame tube by its own word, an added one by the name the
+/// panel reads (`Spec::tube_hosts`).
+fn cable_tube_name(lang: Lang, spec: &Spec, tube: &str) -> String {
     let key = format!("cables.tube.{tube}");
     if lang.has(&key) {
         lang.t(&key).to_owned()
-    } else {
+    } else if spec.tube_hosts[0].is_empty() {
         tube.to_owned()
+    } else {
+        spec.tube_hosts[0].to_owned()
     }
 }
 
@@ -243,7 +247,7 @@ fn cable_guide_svg(lang: Lang, spec: &Spec) -> String {
     crate::i18n::fill(
         &filtered,
         &[
-            ("tube", &cable_tube_name(lang, tube)),
+            ("tube", &cable_tube_name(lang, spec, tube)),
             ("start_end", &start_end),
             ("end_end", &end_end),
             ("drive", text(lang, "cable_guide", "drive")),
@@ -260,7 +264,7 @@ fn cable_route_svg(lang: Lang) -> String {
         text(lang, "cable_route", "svg"),
         &[
             ("bb", text(lang, "cable_route", "bb")),
-            ("bb_short", text(lang, "cable_route", "bb_short")),
+            ("bb_short", lang.t("features.bbShort")),
             ("left", text(lang, "cable_route", "left")),
             ("drive", text(lang, "cable_guide", "drive")),
             ("channel_title", lang.t("cables.point.channel")),
@@ -538,7 +542,7 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
         let end_joint = if end_full.is_empty() { lang.t("section.end") } else { text(lang, "cable_guide", end_full) };
         return match slot.key {
             "g.tube" => Cow::Owned(
-                lang.f("diagram.cable_guide.g.tube", &[("tube", &cable_tube_name(lang, tube)), ("start", start_joint), ("end", end_joint)]),
+                lang.f("diagram.cable_guide.g.tube", &[("tube", &cable_tube_name(lang, spec, tube)), ("start", start_joint), ("end", end_joint)]),
             ),
             "g.reference" | "g.distance_mm" => {
                 let (from, joint) =
@@ -612,7 +616,7 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     }
 
     if let Some(ends) = spec.tube_ends {
-        return add_tube::caption(lang, ends, slot);
+        return add_tube::caption(lang, ends, spec.tube_hosts, slot);
     }
     if spec.id.starts_with("seatpost-") {
         if let Some(slot) = slot {
@@ -1605,6 +1609,7 @@ fn show_import_review(
             frame: false,
             context,
             tube_ends: None,
+                tube_hosts: [""; 2],
             open: diagram_open,
             state,
         };
@@ -2004,6 +2009,7 @@ mod tests {
                 frame: false,
                 context: None,
                 tube_ends: None,
+                tube_hosts: [""; 2],
                 open: true,
                 state,
             }
@@ -2435,6 +2441,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state,
                 };
@@ -2561,6 +2568,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state: st,
                 };
@@ -2690,6 +2698,7 @@ mod tests {
                         frame: false,
                         context: None,
                         tube_ends: None,
+                tube_hosts: [""; 2],
                         open: true,
                         state,
                     };
@@ -2918,6 +2927,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state,
                 };

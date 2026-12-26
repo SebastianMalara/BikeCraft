@@ -165,8 +165,8 @@ pub(crate) fn finding_text(lang: crate::i18n::Lang, units: crate::settings::Unit
             };
             with_part("projectChecks.cargo", part)
         }
-        "cage_boss_count" => lang.f("projectChecks.cageNeedsBosses", &[("id", subject)]),
-        "cage_boss_misalignment" => lang.f("projectChecks.cageMisaligned", &[("id", subject)]),
+        "cage_boss_count" => lang.f("projectChecks.cageNeedsBosses", &[("id", &bikecraft_core::fitting_name(lang.index(), subject, "", subject))]),
+        "cage_boss_misalignment" => lang.f("projectChecks.cageMisaligned", &[("id", &bikecraft_core::fitting_name(lang.index(), subject, "", subject))]),
         "rear_member_tire_overlap" => with_part("projectChecks.rearTyre", lang.t(&format!("rear.part.{subject}"))),
         "stay_drivetrain_overlap" => with_part("projectChecks.rearDrivetrain", lang.t(&format!("rear.part.{subject}"))),
         "rear_wheel_side_overlap" => {

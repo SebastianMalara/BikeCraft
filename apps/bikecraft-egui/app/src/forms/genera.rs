@@ -1152,7 +1152,7 @@ fn bodies_form(c: &Ctx) -> Form {
         }
     };
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
-    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &b.id))).collect();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &c.app.tubes(), &b.id))).collect();
     form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
@@ -1389,7 +1389,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         ));
         for name in &b.output.bodies {
             let value = if b.output.body_steps.is_empty() { "OBJ" } else { "STEP" };
-            rows.push(row(super::modello::body_label(lang, name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
+            rows.push(row(super::modello::body_label(lang, &app.tubes(), name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
         }
     }
     for (program, cmd) in [(Program::SolidCraft, "open_solidcraft"), (Program::FreeCad, "open_freecad")] {

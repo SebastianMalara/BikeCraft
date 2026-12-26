@@ -528,7 +528,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     }
     let fields: Vec<_> = fields.into_iter().map(describe).collect();
     Ok(
-        json!({"filename":"construction-dimensions.csv","content_type":"text/csv","fields":fields,"rows":rows,"csv":csv}),
+        json!({"filename":"quote-costruzione.csv","content_type":"text/csv","fields":fields,"rows":rows,"csv":csv}),
     )
 }
 
