@@ -474,12 +474,17 @@ impl FrameSpec {
         let above = |field: &'static str, limit: f64| invalid().limit("above", field, limit);
         for (field, x, min, max) in ranges {
             if !x.is_finite() || x <= min || x >= max {
-                return Err(invalid().range(field, min, max, false));
+                let unit = if matches!(field, "head_angle" | "seat_angle") {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(invalid().range(field, min, max, false).unit(unit));
             }
         }
         for (field, x, max) in inclusive_zero {
             if !x.is_finite() || x < 0. || x >= max {
-                return Err(invalid().range(field, 0., max, true));
+                return Err(invalid().range(field, 0., max, false).half_open(true));
             }
         }
         if !self.seat_bend_offset.is_finite() || self.seat_bend_offset.abs() >= 70. {

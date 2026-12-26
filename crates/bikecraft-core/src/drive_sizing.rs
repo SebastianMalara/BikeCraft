@@ -175,12 +175,9 @@ impl DriveSizing {
         let (min, max) = EXTRA_PAIRS;
         if self.extra_pairs.is_some_and(|n| !(min..=max).contains(&n)) {
             return Err(
-                CoreError::validation("Extra chain pairs must be between -10 and 10").range(
-                    "extra_pairs",
-                    min.into(),
-                    max.into(),
-                    true,
-                ),
+                CoreError::validation("Extra chain pairs must be between -10 and 10")
+                    .range("extra_pairs", min.into(), max.into(), true)
+                    .count(),
             );
         }
         if self.belt_teeth.len() > 30

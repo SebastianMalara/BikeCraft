@@ -132,6 +132,11 @@ pub struct Refusal {
     pub nums: [Option<f64>; 2],
     /// What the two parts declare when it is a word, or the field when only the request names it.
     pub words: Option<Box<[String; 2]>>,
+    /// What the numbers count: "mm", "deg", "rpm", "pct" (0 to 100), "fraction" (0 to 1,
+    /// typed as a percentage), "count", or "" for a bare number.
+    pub unit: &'static str,
+    /// Only whole numbers are accepted.
+    pub whole: bool,
 }
 
 impl Eq for Refusal {}
@@ -152,6 +157,8 @@ impl CoreError {
             names: [first, second],
             nums: [a, b],
             words: None,
+            unit: "mm",
+            whole: false,
         }));
         self
     }
@@ -159,6 +166,28 @@ impl CoreError {
     pub fn range(self, field: &'static str, min: f64, max: f64, closed: bool) -> Self {
         let rule = if closed { "closed" } else { "open" };
         self.refused(rule, field, "", Some(min), Some(max))
+    }
+    /// A range with one end allowed: "from" `min`, or up to and with `max`.
+    pub(crate) fn half_open(mut self, min_allowed: bool) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.rule = if min_allowed { "from" } else { "after" };
+        }
+        self
+    }
+    /// The refused numbers are not millimetres: say what they are.
+    pub(crate) fn unit(mut self, unit: &'static str) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.unit = unit;
+        }
+        self
+    }
+    /// A number of things: no unit, whole numbers only.
+    pub(crate) fn count(mut self) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.unit = "count";
+            refusal.whole = true;
+        }
+        self
     }
     /// [`range`](Self::range) with its bounds allowed, for a field only the request names.
     #[cold]
@@ -173,6 +202,13 @@ impl CoreError {
     /// A measure that has to stay below, or above, `limit`.
     pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
         self.refused(rule, field, "", Some(limit), None)
+    }
+    /// The other input the refused rule reads: changing it may mend the refusal.
+    pub(crate) fn against(mut self, other: &'static str) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.names[1] = other;
+        }
+        self
     }
     /// Ground dimensions that cannot be met: `field` is the first one asked for.
     pub(crate) fn unreachable(self, field: Option<&String>) -> Self {
@@ -1439,6 +1475,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             "angle_deg must be between 0 and 80",
                         )
                         .range("angle_deg", 0., lean::LIMIT_DEG, true)
+                        .unit("deg")
                     })?,
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
@@ -1457,6 +1494,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("{key} must be between {min} and {max}"),
                         )
                         .range(key, min, max, true)
+                        .unit(study_unit(key))
                     }),
             };
             let from = number("from_deg", -110., 110., -30.)?;
@@ -1467,7 +1505,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "/payload",
                     "from_deg must be less than to_deg",
                 )
-                .limit("below", "from_deg", to));
+                .limit("below", "from_deg", to)
+                .against("to_deg")
+                .unit("deg"));
             }
             fork_travel::steering_domain(
                 &solve_steering_document(object_member(p, "document")?, resources)?,
@@ -1491,6 +1531,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("{key} must be between {min} and {max}"),
                         )
                         .range(key, min, max, true)
+                        .unit(study_unit(key))
                     }),
             };
             let step = number("max_step_mm", 2.5, 25., 5.)?;
@@ -1565,6 +1606,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("{key} must be between {min} and {max}"),
                         )
                         .range(key, min, max, true)
+                        .unit(study_unit(key))
                     })
             };
             let angle = if p.get("angle_deg").is_some() {
@@ -1941,9 +1983,19 @@ pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<
             "/payload/angle_deg",
             format!("angle_deg must be between -{limit} and {limit}"),
         )
-        .range("angle_deg", -limit, limit, true));
+        .range("angle_deg", -limit, limit, true)
+        .unit("deg"));
     }
     steering::analyze(solved, angle_deg, None, 1., front)
+}
+
+/// What a study's refused input counts.
+fn study_unit(key: &str) -> &'static str {
+    match key {
+        "from_deg" | "to_deg" | "max_step_deg" | "steering_angle_deg" | "angle_deg"
+        | "step_deg" => "deg",
+        _ => "mm",
+    }
 }
 
 /// [`execute`] for a Rust caller: the result, or the error with its refusal data.
