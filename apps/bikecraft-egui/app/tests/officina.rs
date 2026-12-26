@@ -1049,7 +1049,7 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     let (name, bytes) = file(&mut a, "download");
     assert!(name.ends_with(".svg") && String::from_utf8(bytes).unwrap().contains("data-feature=\"drain\""), "{name}");
     compute_miter(&mut a, "miter_templates", "down_bb");
-    assert!(texts(&a).iter().any(|t| t == "bottle_boss_1, bottle_boss_2, port"), "{:?}", texts(&a));
+    assert!(texts(&a).iter().any(|t| t == "bottle · boss 1, bottle · boss 2, port"), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
 }
 
