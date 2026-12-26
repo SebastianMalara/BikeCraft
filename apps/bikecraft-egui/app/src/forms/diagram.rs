@@ -313,7 +313,7 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
-fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
+pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
     let t = theme::tokens(ui.ctx());
     let failed = status == Status::Failed;
     let mut retry = None;

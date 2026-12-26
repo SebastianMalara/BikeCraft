@@ -444,7 +444,7 @@ fn posture_report(ctx: &Ctx) -> Report {
 
 fn localize_rider_error(app: &BikeCraftApp, error: String) -> String {
     // A refusal that names its limit is worded with the field (`localize_refusal`).
-    if matches!(app.engine.refusal(&error), Some(Some(_))) {
+    if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
         return error;
     }
     let lang = app.lang();
