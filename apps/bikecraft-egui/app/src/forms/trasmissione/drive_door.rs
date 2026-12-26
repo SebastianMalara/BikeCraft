@@ -192,6 +192,33 @@ mod tests {
         }
     }
 
+    /// Try again in the waiting window, then the arrival: the keyboard still ends on the
+    /// wizard's bottom button.
+    #[test]
+    fn a_retried_wizard_arrives_with_its_bottom_button_focused() {
+        use egui_kittest::kittest::NodeT as _;
+        for size in [Vec2::new(390.0, 844.0), Vec2::new(1440.0, 900.0)] {
+            for drawn_while_loading in [true, false] {
+                deferred::MODULE.set(Status::Failed);
+                let mut h = harness(size, Lang::En);
+                app(&mut h).open_sample();
+                h.run_steps(4);
+                open(&mut h, crate::app::DRIVE_CONFIG);
+                let (retry, cancel) = (app(&mut h).lang().t("parts.retry"), app(&mut h).lang().t("cancel"));
+                h.get_by_role_and_label(Role::Button, retry).click();
+                h.run_steps(2);
+                if drawn_while_loading {
+                    deferred::MODULE.set(Status::Loading);
+                    h.run_steps(4);
+                }
+                deferred::MODULE.set(Status::Ready);
+                h.run_steps(8);
+                let focused = h.query_all_by_label(cancel).any(|n| n.accesskit_node().is_focused());
+                assert!(focused, "{size:?} {drawn_while_loading}: Cancel is not focused");
+            }
+        }
+    }
+
     #[test]
     fn a_refusal_is_read_whole_beside_its_field_on_a_phone() {
         for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {

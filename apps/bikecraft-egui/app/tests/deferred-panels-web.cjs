@@ -53,7 +53,7 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
                 await page.waitForFunction(() => {
                     const canvas = document.querySelector('canvas');
                     const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
-                    return active?.getAttribute('aria-label')?.startsWith('Close');
+                    return active?.getAttribute('aria-label') === 'Cancel';
                 });
             }
             if (query === 'configure') {
@@ -86,7 +86,7 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
             await page.waitForFunction(() => {
                 const canvas = document.querySelector('canvas');
                 const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
-                return active?.getAttribute('aria-label')?.startsWith('Close');
+                return active?.getAttribute('aria-label') === 'Cancel';
             });
             await first.close();
         }
