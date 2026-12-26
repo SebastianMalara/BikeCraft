@@ -2046,3 +2046,34 @@ fn a_phone_on_its_side_names_the_internal_gear_above_the_first_gears() {
         assert!(panel.contains_rect(rect), "{text}: {rect:?} in {panel:?}");
     }
 }
+
+/// The boxes keep typed values inside the engine's limits, so the draft is set
+/// past one: what the engine then refuses is worded, marked and said once.
+#[test]
+fn configurator_words_an_engine_refusal_marks_its_box_and_says_it_once() {
+    use bikecraft_egui::i18n::Lang;
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::NodeT as _;
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let mut h = harness();
+        app(&mut h).settings.lang = lang;
+        h.run_steps(4);
+        configurator(app(&mut h)).state.cadence = 301.0;
+        h.run_steps(4);
+        let before = app(&mut h).doc().document.clone();
+        assert!(!app(&mut h).apply_panel(), "{lang:?}: accepted");
+        h.run_steps(8);
+        assert_eq!(app(&mut h).doc().document, before, "{lang:?}: changed");
+        let said = configurator(app(&mut h)).error.clone().unwrap();
+        let label = lang.t("diagram.refusal.part.cadence_rpm");
+        let expected = lang.f("geometry.range.closed", &[("field", label), ("min", "0 rpm"), ("max", "300 rpm")]);
+        assert_eq!(said, expected, "{lang:?}");
+        let alerts = h.query_all_by(|n| n.role() == Role::Alert && n.label().is_some_and(|l| l == said)).count();
+        assert_eq!(alerts, 1, "{lang:?}: alerts");
+        let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label()).collect();
+        assert_eq!(marked, [Some(lang.t("driveConfig.cadence").to_owned())], "{lang:?}: marked box");
+        configurator(app(&mut h)).state.cadence = 90.0;
+        h.run_steps(4);
+        assert_eq!(configurator(app(&mut h)).error, None, "{lang:?}: stays after the value changed");
+    }
+}

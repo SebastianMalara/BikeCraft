@@ -311,6 +311,22 @@
     "fr": "épaisseur de la roue dentée",
     "pt": "espessura da roda dentada"
   },
+  "diagram.refusal.part.cadence_rpm": {
+    "it": "Cadenza",
+    "en": "Cadence",
+    "de": "Trittfrequenz",
+    "es": "Cadencia",
+    "fr": "Cadence",
+    "pt": "Cadência"
+  },
+  "diagram.refusal.part.crank_length_mm": {
+    "it": "Lunghezza delle pedivelle",
+    "en": "Crank length",
+    "de": "Kurbellänge",
+    "es": "Longitud de biela",
+    "fr": "Longueur de manivelle",
+    "pt": "Comprimento do pedivela"
+  },
   "diagram.refusal.part.teeth_count": {
     "it": "numero di denti",
     "en": "tooth count",

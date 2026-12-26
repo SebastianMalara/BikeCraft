@@ -100,10 +100,7 @@ fn arrives(h: &mut Harness<'static, State>, cmd: &str, what: &str) {
     // Drawn, not only built: the loading line is gone from the panel.
     let drawn = h.query_all_by(|n| n.role() == Role::Label && n.value().as_deref() == Some(Lang::It.t("officina.loading"))).count();
     assert_eq!(drawn, 0, "{what}: still says loading");
-    // Known gap, older than this test: the frame bag's arrival drops the keyboard.
-    if cmd != "frame_bag" {
-        assert_focus_on(h, "Chiudi (Esc)", what);
-    }
+    assert_focus_on(h, "Chiudi (Esc)", what);
     assert_focus_in_view(h, what);
 }
 
@@ -155,6 +152,21 @@ fn a_failed_download_offers_retry_in_view_in_every_workshop_panel() {
     for cmd in WORKSHOP {
         retried(&mut h, cmd);
     }
+}
+
+/// In a browser nothing may be drawn between Try again and the arrival.
+#[test]
+fn a_panel_that_arrives_at_once_after_retry_keeps_the_keyboard() {
+    let mut h = phone();
+    app(&mut h).close_panel();
+    settle(&mut h);
+    MODULE.set(Status::Failed);
+    app(&mut h).open_command("frame_bag");
+    settle(&mut h);
+    assert_focus_on(&h, Lang::It.t("parts.retry"), "frame_bag");
+    MODULE.set(Status::Ready);
+    settle(&mut h);
+    assert_focus_on(&h, "Chiudi (Esc)", "frame_bag");
 }
 
 #[test]
