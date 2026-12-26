@@ -15,6 +15,30 @@
     "fr": "{field} : utilisez une valeur supérieure à {limit}.",
     "pt": "{field}: use um valor superior a {limit}."
   },
+  "diagram.refusal.from": {
+    "it": "{field}: usa un valore da {min} in su, ma minore di {max}.",
+    "en": "{field}: use a value from {min} up to, but below, {max}.",
+    "de": "{field}: Verwende einen Wert ab {min}, aber unter {max}.",
+    "es": "{field}: usa un valor desde {min}, pero menor que {max}.",
+    "fr": "{field} : utilisez une valeur à partir de {min}, mais inférieure à {max}.",
+    "pt": "{field}: use um valor a partir de {min}, mas inferior a {max}."
+  },
+  "diagram.refusal.after": {
+    "it": "{field}: usa un valore maggiore di {min}, fino a {max}.",
+    "en": "{field}: use a value above {min}, up to {max}.",
+    "de": "{field}: Verwende einen Wert über {min} bis {max}.",
+    "es": "{field}: usa un valor mayor que {min}, hasta {max}.",
+    "fr": "{field} : utilisez une valeur supérieure à {min}, jusqu’à {max}.",
+    "pt": "{field}: use um valor superior a {min}, até {max}."
+  },
+  "diagram.refusal.whole": {
+    "it": "Solo numeri interi.",
+    "en": "Whole numbers only.",
+    "de": "Nur ganze Zahlen.",
+    "es": "Solo números enteros.",
+    "fr": "Nombres entiers uniquement.",
+    "pt": "Apenas números inteiros."
+  },
   "diagram.refusal.mismatch": {
     "it": "Le misure non combaciano: {first} {a}, {second} {b}. Imposta la stessa misura o scegli parti compatibili.",
     "en": "These sizes do not match: {first} {a}, {second} {b}. Set the same size or choose compatible parts.",
@@ -283,8 +307,8 @@
     "it": "spessore della ruota dentata",
     "en": "sprocket thickness",
     "de": "Ritzeldicke",
-    "es": "grosor de la corona",
-    "fr": "épaisseur de la couronne",
+    "es": "grosor de la rueda dentada",
+    "fr": "épaisseur de la roue dentée",
     "pt": "espessura da roda dentada"
   },
   "diagram.refusal.part.teeth_count": {
