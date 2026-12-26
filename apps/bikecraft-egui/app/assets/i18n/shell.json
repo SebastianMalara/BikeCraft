@@ -3135,6 +3135,14 @@
     "fr": "Vos modifications sont encore dans le panneau. Vérifiez les valeurs et réessayez.",
     "pt": "As alterações ainda estão no painel. Verifique os valores e tente novamente."
   },
+  "refusal.project": {
+    "it": "Il progetto contiene dati non validi e non si può disegnare.",
+    "en": "The project holds invalid data and cannot be drawn.",
+    "de": "Das Projekt enthält ungültige Daten und kann nicht gezeichnet werden.",
+    "es": "El proyecto contiene datos no válidos y no se puede dibujar.",
+    "fr": "Le projet contient des données non valides et ne peut pas être dessiné.",
+    "pt": "O projeto contém dados inválidos e não pode ser desenhado."
+  },
   "refusal.editToApply": {
     "it": "Modifica un valore per applicare.",
     "en": "Edit a value to apply.",

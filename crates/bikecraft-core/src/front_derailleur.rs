@@ -65,9 +65,15 @@ impl FrontDerailleur {
         ];
         for (field, value, min, max) in bounds {
             if !(min..=max).contains(&value) {
+                let unit = if matches!(field, "cage_angle_deg" | "cage_yaw_deg") {
+                    "deg"
+                } else {
+                    "mm"
+                };
                 return Err(
                     CoreError::validation("Front derailleur dimensions are out of bounds")
-                        .range(field, min, max, true),
+                        .range(field, min, max, true)
+                        .unit(unit),
                 );
             }
         }

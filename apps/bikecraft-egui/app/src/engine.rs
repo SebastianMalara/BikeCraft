@@ -197,9 +197,18 @@ pub struct CatalogTube {
 pub const REFERENCE_FIELDS: &[&str] =
     &["reach", "stack", "head_angle", "seat_angle", "bb_drop", "effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal"];
 
+/// Why an operation did not happen: its sentence and, for one the engine
+/// refused, the rule's data where the rule gives any.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Fail {
+    pub text: String,
+    /// `Some` for an engine message.
+    pub core: Option<Option<Box<bikecraft_core::Refusal>>>,
+}
+
 pub struct Engine {
-    /// Messages of refused engine calls, with their rule data.
-    refusals: std::sync::Mutex<Vec<(String, Option<Box<bikecraft_core::Refusal>>)>>,
+    /// The last refused call, until the panel takes it: one, never a list.
+    last: std::sync::Mutex<Option<Fail>>,
     resources: Resources,
     tubes: Vec<CatalogTube>,
     options: usvg::Options<'static>,
@@ -260,7 +269,7 @@ impl Engine {
         db.load_font_data(drawing_font().to_vec());
         db.set_sans_serif_family("DejaVu Sans");
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
-        Ok(Self { refusals: Default::default(), resources, tubes, options })
+        Ok(Self { last: Default::default(), resources, tubes, options })
     }
 
     pub fn sample_document() -> Value {
@@ -512,18 +521,24 @@ impl Engine {
         e.message
     }
 
-    fn remember(&self, message: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
-        if let Ok(mut known) = self.refusals.lock() {
-            match known.iter_mut().find(|(said, _)| *said == message) {
-                Some(entry) => entry.1 = refusal,
-                None => known.push((message, refusal)),
-            }
+    fn remember(&self, text: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
+        if let Ok(mut last) = self.last.lock() {
+            *last = Some(Fail { text, core: Some(refusal) });
         }
     }
 
-    /// `None` when `message` is not engine text.
-    pub fn refusal(&self, message: &str) -> Option<Option<Box<bikecraft_core::Refusal>>> {
-        self.refusals.lock().ok()?.iter().find(|(said, _)| said == message).map(|(_, refusal)| refusal.clone())
+    /// The failure whose sentence is `text`, with the data of the call that
+    /// gave it. Take it where the call returns: the next refusal replaces it.
+    pub fn failure(&self, text: String) -> Fail {
+        let core = self.last.lock().ok().and_then(|last| last.as_ref().filter(|f| f.text == text).and_then(|f| f.core.clone()));
+        Fail { text, core }
+    }
+
+    /// Put a taken failure back, after calls made only to ask about it.
+    pub(crate) fn restore(&self, fail: Fail) {
+        if let Ok(mut last) = self.last.lock() {
+            *last = Some(fail);
+        }
     }
 
     /// Run a core operation and return its whole `result` (reports, tables,
@@ -629,8 +644,7 @@ impl Engine {
 
     /// The document as Studio holds it after opening or creating a project.
     pub fn normalize(&self, document: &Value) -> Result<Value, bikecraft_host::HostError> {
-        bikecraft_host::project::normalize(document, &self.resources)
-            .inspect_err(|e| self.remember(e.message.clone(), e.refusal.clone()))
+        bikecraft_host::project::normalize(document, &self.resources).inspect_err(|e| self.remember(e.message.clone(), e.refusal.clone()))
     }
 }
 

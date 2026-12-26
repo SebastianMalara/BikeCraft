@@ -121,7 +121,7 @@ fn targets() -> Vec<Target> {
 /// neutral fallback.
 fn assert_worded(app: &BikeCraftApp, error: &str, at: &str) {
     assert!(!error.trim().is_empty(), "{at}: no reason");
-    assert!(app.engine.refusal(error).is_none(), "{at}: engine text on screen: {error}");
+    assert!(app.engine.failure(error.into()).core.is_none(), "{at}: engine text on screen: {error}");
     assert_ne!(error, app.lang().t("refusal.fallback"), "{at}: the rule's detail is lost");
     assert!(!error.contains("refusal.") && !error.contains(concat!("geometry", ".")) && !error.contains('{'), "{at}: missing text: {error}");
 }
@@ -281,7 +281,9 @@ fn leaked(app: &BikeCraftApp) -> Option<String> {
     let error = app.panel()?.error.clone()?;
     // The app's own English also says "must": only identifiers give the core away there.
     let english = app.lang() != Lang::En && (error.contains(" must ") || error.contains("out of"));
-    let raw = english || error.contains('_') || error.contains('{');
+    // Word for word the last thing the engine said, in any language's window.
+    let echoed = app.engine.failure(error.clone()).core.is_some();
+    let raw = echoed || english || error.contains('_') || error.contains('{');
     // The prerequisite or the neutral sentence, where the core knows the limit.
     let general = [app.lang().t("refusal.fallback"), app.lang().t("p4.runInputs")].contains(&error.as_str());
     (raw || general).then_some(error)
@@ -627,6 +629,7 @@ fn an_empty_box_is_never_quoted() {
                     continue;
                 }
                 let error = app.panel().and_then(|p| p.error.clone()).unwrap_or_default();
+                assert_worded(&app, &error, &format!("{lang:?} {} {blank:?}", target.name()));
                 if error.replace(' ', "").contains(nothing) {
                     quoted.insert(format!("{lang:?} {} {error}", target.cmd));
                 }

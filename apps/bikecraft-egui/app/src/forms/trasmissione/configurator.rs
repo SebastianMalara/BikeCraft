@@ -763,6 +763,8 @@ pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
             true
         }
         Err(e) => {
+            // The engine's refusal in the window's language, as every panel words it.
+            let e = crate::forms::localize_refusal(app, &app.engine.failure(e)).1;
             if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
                 drive.error = Some(e);
             }

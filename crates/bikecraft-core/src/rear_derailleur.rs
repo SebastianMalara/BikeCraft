@@ -39,10 +39,13 @@ impl RearDerailleur {
             ("tension_teeth", f64::from(self.tension_teeth), 8., 30.),
         ] {
             if !(min..=max).contains(&value) {
-                return Err(
-                    CoreError::validation("Rear derailleur dimensions are out of bounds")
-                        .range(field, min, max, true),
-                );
+                let error = CoreError::validation("Rear derailleur dimensions are out of bounds")
+                    .range(field, min, max, true);
+                return Err(match field {
+                    "guide_teeth" | "tension_teeth" => error.count(),
+                    "guide_angle_deg" | "cage_angle_deg" => error.unit("deg"),
+                    _ => error,
+                });
             }
         }
         Ok(())

@@ -91,8 +91,14 @@ impl Fenders {
             }
             for (field, n, min, max) in fields {
                 if !(min..=max).contains(&n) {
+                    let unit = if matches!(field, "start_deg" | "sweep_deg" | "angle_deg") {
+                        "deg"
+                    } else {
+                        "mm"
+                    };
                     return Err(CoreError::validation("Invalid fender dimensions")
-                        .range(field, min, max, true));
+                        .range(field, min, max, true)
+                        .unit(unit));
                 }
             }
         }

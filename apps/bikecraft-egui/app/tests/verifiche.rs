@@ -679,6 +679,22 @@ fn inspection_refuses_impossible_measurements_and_keeps_legacy_records() {
     assert!(records.is_array() && !records.as_array().unwrap().is_empty(), "record saved");
     let measured = records[0]["readings"].as_array().unwrap().iter().find(|r| r["id"] == "head_angle").unwrap()["measured"].as_f64().unwrap();
     assert_eq!(measured, 80.0, "out-of-tolerance value recorded as measured");
+
+    // A record from before the rule holds a value that would be refused today.
+    let mut legacy = app.doc().document.clone();
+    let root = if legacy.get("assembly_version").is_some() { &mut legacy["frame"] } else { &mut legacy };
+    let reading = root["inspection"]["records"][0]["readings"].as_array_mut().unwrap().iter_mut().find(|r| r["id"] == "head_angle").unwrap();
+    reading["measured"] = 999.0.into();
+    let readings = root["inspection"]["records"][0]["readings"].clone();
+    app.close_panel();
+    assert!(app.load(legacy, None, "opened", true));
+    app.open_command("inspection");
+    set(&mut app, "note", "checked again");
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let saved = &app.doc().document;
+    let root = if saved.get("assembly_version").is_some() { &saved["frame"] } else { saved };
+    assert_eq!(root["inspection"]["records"][0]["note"], "checked again");
+    assert_eq!(root["inspection"]["records"][0]["readings"], readings, "the old readings are kept");
 }
 
 #[test]

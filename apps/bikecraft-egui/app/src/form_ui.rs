@@ -1329,9 +1329,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             ui.ctx().accesskit_node_builder(id, |n| n.push_described_by(caption.accesskit_id()));
         }
     }
-    if let Some(p) = app.panel_mut() {
-        p.typed(draft);
-    }
+    app.typed(draft);
     // After the rows, so the request is read on the next frame, not on the click's own.
     if let Some(i) = shown.clicked {
         focus_next_frame(app, ui, i);
@@ -1376,13 +1374,11 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     } else {
         widgets::value_row(ui, row.label, &format!("{draft} {unit}"), label_w);
     }
-    if let Some(p) = app.panel_mut() {
-        let mut boxes = p.draft.clone();
-        if let Some(d) = boxes.first_mut() {
-            *d = draft;
-        }
-        p.typed(boxes);
+    let mut boxes = app.panel().map(|p| p.draft.clone()).unwrap_or_default();
+    if let Some(d) = boxes.first_mut() {
+        *d = draft;
     }
+    app.typed(boxes);
     if commit {
         app.apply_panel();
     }
@@ -2315,6 +2311,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     // Without a pinned drawing, the first one among the fields takes the column beside them.
     let aside = form.diagram.is_none() && !form.schematic && !pinned && widgets::drawing_column(ui).is_some();
     let aside = aside.then(|| form.fields.iter().position(|f| inline_drawing(&f.kind))).flatten();
+    // A panel with no drawing of the module's has nowhere else to offer the refusal's words again.
+    {
+        use crate::forms::componenti::deferred;
+        let due = form.diagram.is_none() && !form.schematic && !pinned && app.panel().is_some_and(|p| p.wording_due());
+        if due && deferred::status_for(app.lang()) == deferred::Status::Failed {
+            diagram::waiting(ui, app.lang(), deferred::Status::Failed);
+        }
+    }
     for (i, f) in form.fields.iter().enumerate() {
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
@@ -2932,8 +2936,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             p.error = None;
             p.sel.remove("pack_status");
         }
-        p.typed(draft);
     }
+    app.typed(draft);
     if let Some((old_ref, new_ref)) = shoe_ref_change {
         crate::forms::ciclista::on_shoe_reference_change(app, form, &old_ref, &new_ref);
     }

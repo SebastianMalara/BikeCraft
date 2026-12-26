@@ -829,6 +829,10 @@ pub(crate) fn apply_wheels(d: &Draft<'_>) -> Outcome {
     let mut extra = Map::from_iter([("wheel_changes".into(), json!({(side):changes}))]);
     keep_cockpit_targets(d.scene(), &mut extra);
     geometry(d.app, &[], extra).map_err(|error| {
+        // A rule that names its field and limit is worded from its data (`localize_refusal`).
+        if matches!(d.app.engine.failure(error.clone()).core, Some(Some(_))) {
+            return error;
+        }
         let translations = [
             ("Wheel label or dimensions are out of bounds", "diagram.wheels.bounds"),
             ("Tire BSD differs from rim BSD", "diagram.wheels.mismatch"),

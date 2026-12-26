@@ -61,15 +61,17 @@ fn error(h: &mut Harness<'static, State>) -> Option<String> {
 
 /// The general sentence is on screen and the engine's refusal waits for its words.
 fn waits(h: &mut Harness<'static, State>) -> bool {
-    app(h).panel().is_some_and(|p| p.late.is_some()) && error(h).as_deref() == Some(Lang::It.t("refusal.fallback"))
+    app(h).panel().is_some_and(|p| p.wording_due()) && error(h).as_deref() == Some(Lang::It.t("refusal.fallback"))
 }
 
 /// Worded in full: said, announced once, and its field marked and in view.
 fn assert_worded(h: &mut Harness<'static, State>, at: &str) {
     let said = error(h).unwrap_or_default();
     assert!(!said.is_empty() && said != Lang::It.t("refusal.fallback"), "{at}: {said:?}");
-    assert!(app(h).engine.refusal(&said).is_none(), "{at}: engine text: {said}");
-    let alerts = h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(said.as_str())).count();
+    assert!(app(h).engine.failure(said.clone()).core.is_none(), "{at}: engine text: {said}");
+    // Once for the attempt: the general sentence if it was spoken before these words came.
+    let general = Lang::It.t("refusal.fallback");
+    let alerts = h.query_all_by(|n| n.role() == Role::Alert && n.label().is_some_and(|l| l == said || l == general)).count();
     assert_eq!(alerts, 1, "{at}: announced once: {said}");
     let visible = app(h).probe.window.or_else(|| app(h).probe.layout.and_then(|l| l.params)).expect("a panel");
     let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some()).map(|n| n.rect()).collect();
@@ -80,6 +82,9 @@ fn assert_worded(h: &mut Harness<'static, State>, at: &str) {
 fn has_retry(h: &Harness<'static, State>) -> bool {
     h.query_all_by(|n| n.role() == Role::Button && n.label().as_deref() == Some(Lang::It.t("diagram.retry"))).count() > 0
 }
+
+/// Every panel the sweep refuses before its words are here; one going missing fails.
+const LATE: [&str; 21] = ["assisted_fit", "bags", "bottles", "chainline", "chainstays", "cranks", "fenders", "fork", "fork_travel", "lean", "pedals", "posture", "power_unit", "pump", "rack", "saddle", "seatpost", "seatstays", "steering", "stem", "uci"];
 
 /// Every panel that can refuse before the wording is here, on a desktop and a phone.
 #[test]
@@ -101,7 +106,7 @@ fn a_refusal_is_worded_when_its_wording_arrives() {
                 late.insert(cmd);
             }
         }
-        assert!(late.len() > 10 && late.contains("fork"), "{size}: {late:?}");
+        assert_eq!(late.into_iter().collect::<Vec<_>>(), LATE, "{size}");
     }
 }
 
@@ -166,7 +171,8 @@ fn a_material_for_an_absent_tube_is_refused_in_every_language() {
     let mut seen = std::collections::BTreeSet::new();
     for lang in Lang::ALL {
         app(&mut h).settings.lang = lang;
-        let (field, said) = forms::localize_refusal(app(&mut h), message.clone());
+        let fail = app(&mut h).engine.failure(message.clone());
+        let (field, said) = forms::localize_refusal(app(&mut h), &fail);
         assert!(field.is_none() && said != message && said != lang.t("refusal.fallback"), "{lang:?}: {said}");
         seen.insert(said);
     }
@@ -181,7 +187,7 @@ fn a_refusal_corrected_or_closed_before_its_wording_does_not_come_back() {
         assert!(refuse(&mut h, "fork", "9999999") && waits(&mut h), "{way}");
         let before = app(&mut h).panel().unwrap().draft_base.clone();
         if way == "corrected" {
-            app(&mut h).panel_mut().unwrap().draft = before;
+            app(&mut h).typed(before);
         } else {
             app(&mut h).close_panel();
             app(&mut h).open_command("fork");
@@ -191,6 +197,80 @@ fn a_refusal_corrected_or_closed_before_its_wording_does_not_come_back() {
         h.run_steps(8);
         let said = error(&mut h);
         assert!(said.is_none_or(|said| said == Lang::It.t("refusal.fallback")), "{way}");
-        assert!(app(&mut h).panel().unwrap().late.is_none(), "{way}");
+        assert!(!app(&mut h).panel().unwrap().wording_due(), "{way}");
     }
+}
+
+/// The steering envelope's From is judged against To: a new To takes the refusal
+/// with it, another box leaves it.
+#[test]
+fn a_refusal_goes_when_the_other_input_of_its_rule_changes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    let changes = serde_json::json!({"suspension": {"travel_mm": 120.0, "compression_mm": 23.5}});
+    let request = serde_json::json!({"document": app(&mut h).doc().document.clone(), "changes": changes});
+    let suspended = app(&mut h).engine.operation("assembly.front_end", request).unwrap();
+    assert!(app(&mut h).load(suspended, None, "opened", true));
+    app(&mut h).open_command("fork_travel");
+    app(&mut h).panel_mut().unwrap().sel.insert("domain".into(), "domain".into());
+    app(&mut h).reset_draft();
+    let index = |h: &mut Harness<'static, State>, key: &str| app(h).panel().unwrap().draft_keys.iter().position(|k| k == key).unwrap();
+    let edit = |h: &mut Harness<'static, State>, key: &str, value: &str| {
+        let i = index(h, key);
+        let mut draft = app(h).panel().unwrap().draft.clone();
+        draft[i] = value.into();
+        app(h).typed(draft);
+        h.run_steps(2);
+    };
+    edit(&mut h, "from_deg", "40");
+    edit(&mut h, "to_deg", "30");
+    app(&mut h).form_action("run");
+    h.run_steps(4);
+    let refused = error(&mut h).expect("From is not below To");
+    edit(&mut h, "max_step_mm", "9");
+    assert_eq!(error(&mut h), Some(refused), "an unrelated box");
+    edit(&mut h, "to_deg", "50");
+    assert_eq!(error(&mut h), None, "the limit came from To");
+}
+
+/// The words may come after the general sentence has been spoken, or after a
+/// failed download: the screen takes them up, and the attempt keeps its one alert.
+#[test]
+fn a_wording_later_than_the_alert_is_shown_and_not_spoken_again() {
+    let general = Lang::It.t("refusal.fallback");
+    for first in [Status::Loading, Status::Failed] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);
+        TEXTS.set(first);
+        assert!(refuse(&mut h, "fork", "9999999") && waits(&mut h));
+        h.run_steps(16);
+        let alert = |h: &Harness<'static, State>, text: &str| h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(text)).count();
+        assert_eq!(alert(&h, general), 1);
+        TEXTS.set(Status::Ready);
+        h.run_steps(8);
+        let said = error(&mut h).unwrap();
+        assert_ne!(said, general, "the screen has the rule's own sentence");
+        assert_eq!(alert(&h, &said), 0, "not a second alert");
+        // Another Apply is another attempt, and is spoken.
+        assert!(!app(&mut h).apply_panel());
+        h.run_steps(8);
+        assert_eq!(alert(&h, &said) + alert(&h, &format!("{said}\u{200b}")), 1);
+    }
+}
+
+/// An edit the refusal does not depend on keeps it, and its wording still arrives.
+#[test]
+fn an_unrelated_edit_keeps_the_refusal_and_its_late_wording() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);
+    TEXTS.set(Status::Loading);
+    assert!(refuse(&mut h, "fork", "9999999") && waits(&mut h));
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    let marked = app(&mut h).panel().unwrap().error_field.unwrap();
+    let fields = app(&mut h).form().unwrap().fields;
+    let other = fields.iter().enumerate().position(|(i, f)| i != marked && f.enabled && matches!(f.kind, Kind::Number { .. })).unwrap();
+    draft[other] = "1".into();
+    app(&mut h).typed(draft);
+    h.run_steps(2);
+    assert!(waits(&mut h), "kept");
+    TEXTS.set(Status::Ready);
+    h.run_steps(8);
+    assert_worded(&mut h, "after an unrelated edit");
 }

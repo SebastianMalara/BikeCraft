@@ -349,12 +349,14 @@ impl Configuration {
         ];
         for (field, value, min, max) in ranges {
             if !(min..=max).contains(&value) {
+                let unit = if field == "torso_deg" { "deg" } else { "mm" };
                 return Err(CoreError::new(
                     "validation_error",
                     "/payload/configuration",
                     "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
                 )
-                .range(field, min, max, true));
+                .range(field, min, max, true)
+                .unit(unit));
             }
         }
         if self.foot_motion.is_some_and(|m| {
@@ -381,7 +383,13 @@ impl Configuration {
                 if !((min..=max).contains(&value)
                     || field.starts_with("phase") && value < 360. && value > 0.)
                 {
-                    return Err(error.range(field, min, max, true));
+                    // A phase stops short of a full turn: 359.95° passes.
+                    let error = if field.starts_with("phase") {
+                        error.range(field, min, 360., false).half_open(true)
+                    } else {
+                        error.range(field, min, max, true)
+                    };
+                    return Err(error.unit("deg"));
                 }
             }
             return Err(error);
@@ -790,6 +798,7 @@ pub fn study(
                         "La fase deve essere fra 0° e 360°.",
                     )
                     .range("phase_deg", 0., 360., true)
+                    .unit("deg")
                 })
         })
         .transpose()?;

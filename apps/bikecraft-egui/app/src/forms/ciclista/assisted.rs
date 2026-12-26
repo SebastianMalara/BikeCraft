@@ -62,8 +62,8 @@ fn number(text: &Texts, before: &Value, units: Units, lang: Lang, i: usize) -> R
 }
 
 pub fn range(lang: Lang, field: &str, units: Units, lo: f64, hi: f64) -> String {
-    let dim = |v| format!("{} {}", units.format(v, lang), units.suffix());
-    lang.f("geometry.range.closed", &[("field", field), ("min", &dim(lo)), ("max", &dim(hi))])
+    let dim = |v, upper| crate::forms::limit_text(lang, units, Unit::Mm, v, upper);
+    lang.f("geometry.range.closed", &[("field", field), ("min", &dim(lo, false)), ("max", &dim(hi, true))])
 }
 
 fn legs(text: &Texts, before: &Value, units: Units, lang: Lang) -> Result<Option<(f64, f64)>, String> {

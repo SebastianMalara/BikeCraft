@@ -217,12 +217,25 @@ impl FrontEnd {
         let out = || CoreError::validation("Front-end dimensions are out of bounds");
         for (field, value, min, max) in exclusive {
             if !(min < value && value < max) {
-                return Err(out().range(field, min, max, false));
+                let unit = if field == "stem_angle_deg" {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(out().range(field, min, max, false).unit(unit));
             }
         }
         for (field, value, max) in nonnegative {
             if !(0. ..max).contains(&value) {
-                return Err(out().range(field, 0., max, true));
+                let unit = if matches!(field, "drop_flare_deg" | "handlebar_sweep_deg") {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(out()
+                    .range(field, 0., max, false)
+                    .half_open(true)
+                    .unit(unit));
             }
         }
         for (field, offset) in [

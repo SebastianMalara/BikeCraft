@@ -449,7 +449,7 @@ fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static s
         if !value.is_some_and(|v| v <= limit && (v > 0. || (field == "corner_radius_mm" && v == 0.))) {
             return Err((
                 field,
-                lang.f("geometry.range.closed", &[("field", lang.t("tube.section")), ("min", "0"), ("max", &ctx(d).mm(Some(limit)))]),
+                lang.f("geometry.range.closed", &[("field", lang.t("tube.section")), ("min", "0"), ("max", &crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true))]),
             ));
         }
     }

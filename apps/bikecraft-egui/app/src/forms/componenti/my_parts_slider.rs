@@ -144,10 +144,10 @@ fn view(c: &Ctx, f: &mut Form, s: &Value, binding: &Value, picker: bool) {
                 let i = p.draft_keys.iter().position(|k| k == key)?;
                 p.draft.get(i).filter(|v| *v != &item.value)
             }) {
-                let read = |x| format!("{} {}", c.lang.number(c.units.show(x), 6), c.units.suffix());
+                let read = |x, upper| crate::forms::limit_text(c.lang, c.units, Unit::Mm, x, upper);
                 item.error = match crate::forms::parse(c.units, Unit::Mm, text) {
                     Some(v) if (b..=end).contains(&v) => None,
-                    _ => Some(c.lang.f("geometry.range.closed", &[("field", &item.label), ("min", &read(b)), ("max", &read(end))])),
+                    _ => Some(c.lang.f("geometry.range.closed", &[("field", &item.label), ("min", &read(b, false)), ("max", &read(end, true))])),
                 };
             }
         }

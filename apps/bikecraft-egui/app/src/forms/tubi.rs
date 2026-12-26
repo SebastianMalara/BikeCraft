@@ -110,8 +110,8 @@ pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64,
     };
     if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
         d.error_field.set(Some(index));
-        let read = |v| crate::forms::with_unit(units, unit, format(lang, units, unit, v));
-        let (a, b) = (read(range.0), read(range.1));
+        let read = |v, upper| crate::forms::limit_text(lang, units, unit, v, upper);
+        let (a, b) = (read(range.0, false), read(range.1, true));
         return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
     }
     Ok(v)
