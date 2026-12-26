@@ -116,6 +116,13 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
     }
 }
 
+/// Say what a weight counts, for a tube outside the report (its alloy is the
+/// catalogue's): the words join the number once the deferred texts are here.
+#[inline(never)]
+pub(crate) fn scope(lang: Lang, estimate: &mut String) {
+    gate(status(lang), || lazy_member_mass::with_scope(lang, estimate));
+}
+
 /// Find a single member row in the report (mapping workshop cut-list IDs for `document`).
 #[inline(never)]
 pub(crate) fn find_row<'a>(lang: Lang, report: &'a Value, document: &Value, id: &str) -> Option<&'a Value> {

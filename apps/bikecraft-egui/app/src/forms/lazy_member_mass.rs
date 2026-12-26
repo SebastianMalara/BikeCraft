@@ -45,6 +45,13 @@ fn weight(lang: Lang, grams: f64, decimals: usize) -> String {
     }
 }
 
+/// What a tube weight counts, after the number: the same words whether the
+/// alloy was chosen or deduced.
+#[inline(never)]
+pub(super) fn with_scope(lang: Lang, estimate: &mut String) {
+    estimate.push_str(&format!(" · {}", lang.t("diagram.mass.scope")));
+}
+
 /// The alloy, and whether the user chose it or it comes from the tube.
 fn alloy_label(lang: Lang, row: &Value) -> Option<String> {
     let material = row["material"].as_str()?;
@@ -91,7 +98,8 @@ pub(super) fn fill_workshop_mass(ctx: &Ctx, role: &str, rep: &Value, form: &mut 
     let value = match row["mass_g"].as_f64() {
         Some(g) => {
             let alloy = alloy_label(lang, row).unwrap_or_default();
-            let mut value = format!("{} · {alloy} · {}", weight(lang, g, 1), lang.t("diagram.mass.scope"));
+            let mut value = format!("{} · {alloy}", weight(lang, g, 1));
+            with_scope(lang, &mut value);
             if row["material"] == "carbon" {
                 value = format!("{value} · {}", lang.t("diagram.mass.nominal_carbon"));
             }
@@ -113,7 +121,8 @@ pub(super) fn fill_inspector_mass(c: &Ctx, role: &str, rep: &Value, estimate: &m
     if let Some(g) = row["mass_g"].as_f64() {
         *estimate = weight(c.lang, g, 0);
         if let Some(alloy) = alloy_label(c.lang, row) {
-            estimate.push_str(&format!(" · {alloy} · {}", c.lang.t("diagram.mass.scope")));
+            estimate.push_str(&format!(" · {alloy}"));
+            with_scope(c.lang, estimate);
         }
     } else if let Some(reason) = row["unavailable_reason"].as_str() {
         *estimate = format!("{} · {}", c.lang.t("diagram.mass.unavailable"), reason_label(c.lang, reason));

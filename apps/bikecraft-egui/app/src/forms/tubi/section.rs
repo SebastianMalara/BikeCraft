@@ -236,6 +236,8 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
     let mut conflict_note = None;
     if in_mass_report && custom.is_null() {
         crate::forms::member_mass_door::inspector_mass(c, mass_role, &mut estimate, &mut conflict_note, &mut f);
+    } else if mass.is_some() {
+        crate::forms::member_mass_door::scope(c.lang, &mut estimate);
     }
     let mass_label = c.lang.find("diagram.mass.label").unwrap_or_else(|| c.lang.t("strip.loads"));
     f.info("mass", mass_label, estimate);
@@ -449,7 +451,14 @@ fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static s
         if !value.is_some_and(|v| v <= limit && (v > 0. || (field == "corner_radius_mm" && v == 0.))) {
             return Err((
                 field,
-                lang.f("geometry.range.closed", &[("field", lang.t("tube.section")), ("min", "0"), ("max", &crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true))]),
+                lang.f(
+                    "geometry.range.closed",
+                    &[
+                        ("field", lang.t("tube.section")),
+                        ("min", "0"),
+                        ("max", &crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true)),
+                    ],
+                ),
             ));
         }
     }
