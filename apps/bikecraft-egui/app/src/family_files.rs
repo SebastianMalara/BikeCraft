@@ -4,7 +4,8 @@ use crate::{
     app::BikeCraftApp,
     engine::frame,
     export_job::{self, Export},
-    forms::{esporta, officina},
+    forms::{componenti::deferred::Status, esporta, member_mass_door, officina},
+    i18n::Lang,
     io, sheet,
 };
 use bikecraft_core::{
@@ -12,7 +13,7 @@ use bikecraft_core::{
     size_run::{activate, active, single},
 };
 use bikecraft_sheet_pdf::{batch, family, job::Job, table::Table};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 fn prefix(doc: &Value) -> Option<String> {
     let member = active(doc)?;
@@ -56,7 +57,11 @@ fn check_label(lang: crate::i18n::Lang, code: &str) -> &'static str {
         name => name,
     };
     let key = format!("run.{name}");
-    if lang.has(&key) { lang.t(&key) } else { lang.t("run.review") }
+    if lang.has(&key) {
+        lang.t(&key)
+    } else {
+        lang.t("run.review")
+    }
 }
 
 fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (Table, String) {
@@ -134,7 +139,11 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
 
 fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
     let (table, csv) = family_table(app, app.doc().history.document(), None);
-    if pdf { Ok(Export::encode("family.pdf", Job::Table { table })) } else { Ok(Export::ready("family.csv", csv)) }
+    if pdf {
+        Ok(Export::encode("family.pdf", Job::Table { table }))
+    } else {
+        Ok(Export::ready("family.csv", csv))
+    }
 }
 
 fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
@@ -145,7 +154,12 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     let hash = revision(&single(&d));
     let label = prefix(&d).ok_or_else(|| lang.t("run.failed").to_owned())?;
     let view = doc.sheet.view;
-    let shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    let mut shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    // The web build's workshop report has no tube weights: ask the deferred
+    // module for this size's, as the procurement CSV does for the open one.
+    if member_mass_door::has_member_materials(&d) && shop.get("member_masses").is_none() {
+        shop["member_masses"] = member_mass_door::report_of(app, &d).ok_or_else(|| waiting(lang))??;
+    }
     // Private references and free notes stay in the document. Stamp the
     // drawing with the revision of the actual member, before redaction.
     d.as_object_mut().unwrap().remove("rider");
@@ -187,7 +201,8 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
-    let joints = officina::joint_table(lang, &shop, &hash);
+    let causes = member_mass_door::joint_causes(app, &d).ok_or_else(|| waiting(lang))?;
+    let joints = officina::joint_table(lang, &shop, &causes, &hash);
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![
@@ -210,7 +225,11 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
                     .filter_map(|c| c["joint"].as_str())
                     .map(|id| {
                         let key = format!("shop.jointLabels.{id}");
-                        if lang.has(&key) { lang.t(&key) } else { id }
+                        if lang.has(&key) {
+                            lang.t(&key)
+                        } else {
+                            id
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join(" / ");
@@ -282,7 +301,16 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     })
 }
 
+/// The line about tube weights that holds the archive back.
+fn waiting(lang: Lang) -> String {
+    member_mass_door::hold(lang).map(|(_, line)| line).unwrap_or_default()
+}
+
 fn archive(app: &BikeCraftApp) -> Result<Export, String> {
+    // Every size's joint sheet takes the deferred texts: the same rule as its PDF.
+    if member_mass_door::hold(app.lang()).is_some() {
+        return Err(waiting(app.lang()));
+    }
     let mut options = sheet::Options::for_app(app);
     let lang = app.lang();
     options.title.clear();
@@ -344,9 +372,19 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
                 }
             }
         });
-        if !ids.is_empty()
-            && ui.button(format!("{} · ZIP ({})", lang.t("run.files"), ids.len())).on_hover_text(lang.t("run.archive")).clicked()
-        {
+        let held = member_mass_door::hold(lang);
+        let mut zip = false;
+        if !ids.is_empty() {
+            let label = format!("{} · ZIP ({})", lang.t("run.files"), ids.len());
+            zip = ui.add_enabled(held.is_none(), egui::Button::new(label)).on_hover_text(lang.t("run.archive")).clicked();
+            if let Some((state, line)) = &held {
+                ui.label(line);
+                if *state == Status::Failed && ui.button(lang.t("parts.retry")).clicked() {
+                    member_mass_door::retry();
+                }
+            }
+        }
+        if zip {
             let archive = archive(app);
             if let Ok(Export::Encode { job: Job::FamilyArchive { package }, .. }) = &archive {
                 let mut notes = Vec::new();

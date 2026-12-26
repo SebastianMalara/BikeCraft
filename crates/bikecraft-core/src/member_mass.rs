@@ -6,12 +6,12 @@
 //! kept behind the deferred door on WASM and called on native `frame.workshop`
 //! and PDF exports.
 
-use std::f64::consts::PI;
+use std::{collections::BTreeMap, f64::consts::PI};
 
 use serde_json::{json, Value};
 
 use crate::{
-    assembly, documents, geometry,
+    assembly, documents, geometry, joining,
     models::{self, FrameSpec, Tube},
     parts, special_frames,
     tubing::TubeMaterial,
@@ -611,9 +611,11 @@ pub fn report(
     })
 }
 
-/// Compute the canonical eight-member mass report for a frame, assembly, or
-/// legacy `special_frame` document.
-pub fn report_for_document(document: &Value, resources: &Resources) -> CoreResult<Value> {
+/// The frame `document` describes, with its legacy `special_frame` study if any.
+fn document_spec(
+    document: &Value,
+    resources: &Resources,
+) -> CoreResult<(FrameSpec, Option<Value>)> {
     let (geometry, special) = if document["special_frame"].is_object() {
         let normalized = documents::load_document(document)?;
         let resolved = special_frames::resolve(&normalized, resources)?;
@@ -627,9 +629,27 @@ pub fn report_for_document(document: &Value, resources: &Resources) -> CoreResul
             None,
         )
     };
-    let spec = models::frame_spec(&geometry)?;
+    Ok((models::frame_spec(&geometry)?, special))
+}
+
+/// Compute the canonical eight-member mass report for a frame, assembly, or
+/// legacy `special_frame` document.
+pub fn report_for_document(document: &Value, resources: &Resources) -> CoreResult<Value> {
+    let (spec, special) = document_spec(document, resources)?;
     let frame = geometry::solve(&spec, resources)?;
     Ok(report(&spec, &frame, special.as_ref(), resources))
+}
+
+/// Why each joint's diagnostics and withheld filler are what they are, by joint.
+pub fn joint_causes(
+    document: &Value,
+    resources: &Resources,
+) -> CoreResult<BTreeMap<String, joining::Cause>> {
+    let (spec, _) = document_spec(document, resources)?;
+    Ok(joining::resolve(&spec, resources)
+        .into_iter()
+        .map(|row| (row.id, row.cause))
+        .collect())
 }
 
 #[cfg(test)]

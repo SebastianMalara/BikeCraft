@@ -1,7 +1,7 @@
 //! Disegno exports, following Studio's drawing-export.js, drawing-sheet.js,
 //! construction-export.js and component-export.js.
 
-use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{componenti::deferred::Status, member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::preview::paper_svg;
 use crate::{
     app::BikeCraftApp,
@@ -284,18 +284,16 @@ fn bom_form(c: &Ctx) -> Form {
             .behaviour(Behaviour::Selector)
             .hint(c.t("tubeBom.allowanceHint")),
     );
-    form.push(button(c, "download_tubes", "tubeBom.download", true));
-    if crate::forms::member_mass_door::has_member_materials(&c.app.doc().document) {
-        let state = crate::forms::member_mass_door::status(c.lang);
-        if state != crate::forms::componenti::deferred::Status::Ready {
-            let msg = crate::forms::member_mass_door::waiting_text(c.lang, state);
-            if c.app.panel().and_then(|p| p.error.as_deref()) != Some(msg.as_str()) {
-                form.notes.push(msg);
-            }
-            if state == crate::forms::componenti::deferred::Status::Failed {
+    // A chosen material needs the tube weights: the file waits, with the reason beside it.
+    let download = button(c, "download_tubes", "tubeBom.download", true);
+    match member_mass_door::hold(c.lang).filter(|_| member_mass_door::has_member_materials(&c.app.doc().document)) {
+        Some((state, line)) => {
+            form.push(download.enabled(false).hint(line));
+            if state == Status::Failed {
                 form.push(button(c, "parts.retry", "parts.retry", true));
             }
         }
+        None => form.push(download),
     }
     form.notes.push(c.t("tubeBom.note"));
     form
@@ -499,16 +497,17 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         push_csv_row(&mut out, &row);
     }
     #[cfg(not(target_family = "wasm"))]
-    filler_lines(&mut out, workshop);
+    filler_lines(&mut out, workshop, lang);
     out
 }
 
 /// #234: one line per filler alloy of the modelled fillets and beads, after
 /// the tubes: its joints, the alloy and, as the basis, its nominal mass. The
 /// filler lies outside the tubes, so no tube material is counted twice.
+/// Joints with no automatic alloy get one more line: their names, no mass and why.
 /// Native builds only (Q170): the web report has no fillers.
 #[cfg(not(target_family = "wasm"))]
-fn filler_lines(out: &mut String, workshop: &Value) {
+fn filler_lines(out: &mut String, workshop: &Value, lang: Lang) {
     let mut alloys: Vec<(&str, &str, Vec<&str>, f64)> = Vec::new();
     for joint in array(&workshop["fillers"]["joints"]) {
         let filler = &joint["filler"];
@@ -532,6 +531,20 @@ fn filler_lines(out: &mut String, workshop: &Value) {
         out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
         out.push_str("\r\n");
     }
+    let missing: Vec<&str> = array(&workshop["fillers"]["joints"])
+        .iter()
+        .filter(|joint| joint["filler_unavailable_reason"].is_string())
+        .filter_map(|joint| joint["joint"].as_str())
+        .collect();
+    if !missing.is_empty() {
+        let mut row = vec![Value::Null; TUBE_COLUMNS.len()];
+        row[0] = json!(format!("filler:{}", missing.join("+")));
+        row[1] = json!(missing.iter().map(|id| super::officina::joint_name(lang, id)).collect::<Vec<_>>().join(" + "));
+        row[2] = json!(missing.len());
+        row[15] = json!(lang.t("diagram.mass.filler.line"));
+        out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
+        out.push_str("\r\n");
+    }
 }
 
 /// The tube procurement file of the open project.
@@ -548,14 +561,13 @@ fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
         .engine
         .query("frame.workshop", json!({"document": &doc.document, "setup": setup, "fillers": true}))
         .map_err(|_| lang.t("shop.failure").to_owned())?;
-    if crate::forms::member_mass_door::has_member_materials(&doc.document) && workshop.get("member_masses").is_none() {
-        match crate::forms::member_mass_door::report(app) {
-            Some(Ok(rep)) => workshop["member_masses"] = (*rep).clone(),
-            Some(Err(err)) => return Err(err),
-            None => {
-                let state = crate::forms::member_mass_door::status(lang);
-                return Err(crate::forms::member_mass_door::waiting_text(lang, state));
-            }
+    // A chosen material takes deferred texts into the file, on the web also its weights.
+    if member_mass_door::has_member_materials(&doc.document) {
+        if let Some((_, line)) = member_mass_door::hold(lang) {
+            return Err(line);
+        }
+        if workshop.get("member_masses").is_none() {
+            workshop["member_masses"] = (*member_mass_door::report(app).ok_or_else(|| lang.t("shop.failure").to_owned())??).clone();
         }
     }
     let csv = tube_purchase_csv(&workshop, &doc.drawing.scene["tube_details"], &doc.document, allowance, lang);

@@ -288,6 +288,21 @@ pub struct Effective {
     /// Every parameter that applies to the method: key → {value, source}.
     pub parameters: BTreeMap<&'static str, Value>,
     pub diagnostics: Vec<Value>,
+    /// Never serialised: hosts keep `code` and `message`.
+    #[serde(skip)]
+    pub cause: Cause,
+}
+
+/// Why a joint's diagnostics say what they say, for a UI that words them in its
+/// own language.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cause {
+    /// One per diagnostic, in order: the material that does not suit, the member
+    /// with no known material, or the base metal the filler misses.
+    pub subjects: Vec<String>,
+    /// Why no filler was chosen automatically: `incompatible`, `dissimilar`,
+    /// `unknown` or `carbon`.
+    pub withheld: Option<&'static str>,
 }
 
 impl Effective {
@@ -580,6 +595,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                 method,
                 parameters: BTreeMap::new(),
                 diagnostics: Vec::new(),
+                cause: Cause::default(),
             };
             if let Some(method) = method {
                 let frame = (default.method == Some(method)).then_some(&default);
@@ -609,7 +625,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     row.parameters.insert("socket_cut", param(value, from));
                 }
                 if affected {
-                    row.diagnostics = incompatibilities(method, &row);
+                    diagnose(method, &mut row);
                 }
                 if uses_filler(method) && !row.parameters.contains_key("filler_alloy") {
                     // Unaffected joints preserve the 62d6dc7f behavior: always
@@ -618,7 +634,18 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                         && (has_unknown
                             || row.materials.contains(&"carbon")
                             || !row.diagnostics.is_empty());
-                    if !suppress_auto {
+                    if suppress_auto {
+                        let has = |code| row.diagnostics.iter().any(|d| d["code"] == code);
+                        row.cause.withheld = Some(if has("incompatible_material") {
+                            "incompatible"
+                        } else if has("dissimilar_metals") {
+                            "dissimilar"
+                        } else if has_unknown {
+                            "unknown"
+                        } else {
+                            "carbon"
+                        });
+                    } else {
                         let base = row.materials.first().copied().unwrap_or("steel");
                         // Brazing has one documented default; TIG follows the tube metal.
                         let fallback = match method {
@@ -636,7 +663,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     }
                 }
                 if !affected {
-                    row.diagnostics = incompatibilities(method, &row);
+                    diagnose(method, &mut row);
                 }
                 for (member, mat) in row.members.iter().zip(participant_mats) {
                     // Affected joints report every unknown participant;
@@ -649,6 +676,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     if unknown {
                         row.diagnostics.push(json!({"joint": row.id, "code": UNKNOWN_MATERIAL,
                             "message": format!("{}: the {member} has no known material, so its compatibility is not checked", row.id)}));
+                        row.cause.subjects.push(member.clone());
                     }
                 }
             }
@@ -658,15 +686,19 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
 }
 
 /// Documented incompatible combinations of method, tube materials and filler.
-fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
+fn diagnose(method: Method, row: &mut Effective) {
     let mut out = Vec::new();
-    let mut add = |code: &str, message: String| {
-        out.push(json!({"joint": row.id, "code": code, "message": message}))
+    let mut add = |code: &str, subject: &str, message: String| {
+        out.push((
+            json!({"joint": row.id, "code": code, "message": message}),
+            subject.to_owned(),
+        ))
     };
     for material in &row.materials {
         if !method.materials().contains(material) {
             add(
                 "incompatible_material",
+                material,
                 format!("{}: {} cannot join {material} tubes", row.id, method.id()),
             );
         }
@@ -675,6 +707,7 @@ fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
     if method == Tig && metals > 1 {
         add(
             "dissimilar_metals",
+            "",
             format!(
                 "{}: TIG cannot fuse {} to each other",
                 row.id,
@@ -695,11 +728,12 @@ fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
         {
             add(
                 "filler_mismatch",
+                base,
                 format!("{}: filler {alloy} does not match {base} tubes", row.id),
             );
         }
     }
-    out
+    (row.diagnostics, row.cause.subjects) = out.into_iter().unzip();
 }
 
 /// The joining report: the stored settings, every joint's effective method and

@@ -22,6 +22,131 @@ fn bridge_doc() -> Value {
     serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/bridge_miters.json")).unwrap()
 }
 
+/// The cells of one procurement line: quoted text or bare numbers.
+fn cells(line: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut quoted = false;
+    for c in line.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ',' if !quoted => out.push(String::new()),
+            _ => out.last_mut().unwrap().push(c),
+        }
+    }
+    out
+}
+
+fn procurement(a: &BikeCraftApp, lang: Lang) -> String {
+    let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+    let workshop = a.engine.query("frame.workshop", json!({"document": &a.doc().document, "setup": setup, "fillers": true})).unwrap();
+    esporta::tube_purchase_csv(&workshop, &a.doc().drawing.scene["tube_details"], &a.doc().document, 10.0, lang)
+}
+
+fn filler_rows(csv: &str) -> Vec<Vec<String>> {
+    csv.lines().filter(|l| l.starts_with("\"filler:")).map(cells).collect()
+}
+
+fn loaded(lang: Lang, doc: Value) -> BikeCraftApp {
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+    assert!(a.load(doc, None, "opened", true));
+    a
+}
+
+#[test]
+fn procurement_file_names_the_joints_without_a_filler_amount() {
+    let mut doc = bridge_doc();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
+    let steel = procurement(&loaded(Lang::It, doc.clone()), Lang::It);
+    let complete = filler_rows(&steel);
+    assert!(!complete.is_empty() && complete.iter().all(|r| !r[3].is_empty()), "nothing missing, no extra line: {complete:?}");
+
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    let rows = filler_rows(&procurement(&loaded(Lang::It, doc), Lang::It));
+    let (missing, filled): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r[3].is_empty());
+    assert_eq!(filled.len(), 1, "{filled:?}");
+    let alloy = &filled[0];
+    assert_eq!(
+        (alloy[0].as_str(), alloy[2].as_str(), alloy[3].as_str(), alloy[15].as_str()),
+        (
+            "filler:seat_bb+down_bb_seat+chain_bridge_drive+chain_bridge_left",
+            "4",
+            "er70s_2",
+            "filler 3.5 g: nominal fillet volume × alloy density"
+        )
+    );
+    assert_eq!(missing.len(), 1, "{missing:?}");
+    let line = &missing[0];
+    assert_eq!(line[0], "filler:top_head+down_head");
+    assert_eq!(line[1], format!("{} + {}", Lang::It.t("miter.joint.top_head"), Lang::It.t("miter.joint.down_head")));
+    assert_eq!(line[2], "2");
+    assert!(line[15].starts_with("Apporto non calcolato: "), "{line:?}");
+    assert!(line[4..15].iter().all(String::is_empty), "{line:?}");
+}
+
+#[test]
+fn dropouts_and_the_long_john_column_are_named_in_every_language() {
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/dropout_miters.json")).unwrap();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+    doc["geometry"]["member_materials"] = json!({"chain_left": "steel"});
+    let names = ["Forcellino sinistro", "Left dropout", "Linkes Ausfallende", "Puntera izquierda", "Patte gauche", "Ponteira esquerda"];
+    for (lang, name) in Lang::ALL.into_iter().zip(names) {
+        let mut a = loaded(lang, doc.clone());
+        a.open_command("cut_list");
+        a.form_select("view", "joints".into());
+        let notes = a.form().unwrap().notes;
+        assert!(notes.iter().any(|n| n.contains(name)), "{lang:?}: {notes:?}");
+        assert!(!notes.iter().any(|n| n.contains("dropout_")), "{lang:?}: {notes:?}");
+    }
+}
+
+#[test]
+fn tube_sheet_prints_chosen_materials_and_the_column_in_the_persons_language() {
+    let road: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+    let a = app();
+    let long_john =
+        a.engine.query("project.special_frame.apply", json!({"document": road, "family": "long_john", "variant": "diamond"})).unwrap();
+    let mut doc = long_john["document"].clone();
+    doc["geometry"]["member_materials"] = json!({"steering_column": "carbon"});
+    let cases = [
+        ("it", "COLONNA STERZO", "Carbonio", "Titanio"),
+        ("en", "STEERING COLUMN", "Carbon", "Titanium"),
+        ("de", "LENKSÄULE", "Carbon", "Titan"),
+        ("es", "COLUMNA DE DIRECCIÓN", "Carbono", "Titanio"),
+        ("fr", "COLONNE DE DIRECTION", "Carbone", "Titane"),
+        ("pt", "COLUNA DE DIREÇÃO", "Carbono", "Titânio"),
+    ];
+    let mut titanium_stay = bridge_doc();
+    titanium_stay["geometry"]["member_materials"] = json!({"chain_left": "titanium"});
+    let page = |doc: &Value, lang: &str, member: &str| {
+        sheet_pdf::shop::sheets(doc, a.engine.resources(), lang, [297., 210.], Some(member), "").unwrap().remove(0).svg
+    };
+    for (lang, column, carbon, titanium) in cases {
+        let svg = page(&doc, lang, "extra_tube_steering-column");
+        assert!(svg.contains(&format!(">{column}<")) && svg.contains(&format!("· {carbon}")), "{lang}: {svg}");
+        let svg = page(&titanium_stay, lang, "chainstay_left");
+        assert!(svg.contains(&format!("· {titanium}")), "{lang}: {svg}");
+    }
+}
+
+#[test]
+fn inspector_and_cut_list_say_the_alloy_and_what_the_weight_counts() {
+    let road: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+    let mut doc = road;
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    let mut a = loaded(Lang::It, doc);
+    a.open_tube("head_tube");
+    let mass = a.form().unwrap().field("mass").unwrap().value.clone();
+    assert_eq!(mass, "≈ 131 g (stima) · Carbonio, scelta tua · solo tubo grezzo, senza giunti né vernice");
+    a.open_command("cut_list");
+    a.form_select("view", "cutlist".into());
+    a.form_select("member", "head_tube".into());
+    let detail = a.form().unwrap().field("member.mass").unwrap().value.clone();
+    assert_eq!(
+        detail,
+        "≈ 130,9 g (stima) · Carbonio, scelta tua · solo tubo grezzo, senza giunti né vernice · composito nominale, non un laminato"
+    );
+}
+
 #[test]
 fn section_inspector_uses_closed_catalog_alloy_table_for_unpinned_stock() {
     let cases = [
@@ -115,10 +240,9 @@ fn conflict_shows_both_alloys_and_unchanged_sku_across_outputs_and_suppresses_fi
     assert!(cl_line.contains("carbon") && cl_line.contains("Carbon"), "{cl_line}");
     assert!(cl_line.contains("Steel"), "{cl_line}");
     assert!(cl_line.contains("ZON114V10425"), "{cl_line}");
-    assert!(
-        !csv.contains("filler:top_head") && !csv.contains("filler:down_head"),
-        "suppressed carbon joints must not appear in filler export:\n{csv}"
-    );
+    for line in csv.lines().filter(|l| l.contains("top_head") || l.contains("down_head")) {
+        assert_eq!(cells(line).get(3).map(String::as_str), Some(""), "a suppressed carbon joint has no alloy row: {line}");
+    }
 }
 
 #[test]
@@ -291,19 +415,6 @@ fn joint_diagnostics_and_suppressed_fillers_are_localized_across_all_six_languag
     lug_doc["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
 
     let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
-    let mut dis_doc = bridge_doc();
-    dis_doc["geometry"]["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
-    dis_doc["geometry"]["member_materials"] = json!({"head_tube": "aluminium"});
-
-    let mut mm_doc = bridge_doc();
-    mm_doc["geometry"]["joining"] = json!({
-        "default": {"method": "tig"},
-        "joints": {"top_head": {"filler_alloy": "er4043"}}
-    });
-
-    let mut lug_doc = bridge_doc();
-    lug_doc["geometry"]["top_tube"]["code"] = json!("MTO317T101");
-    lug_doc["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
 
     let core_rep = a.engine.query("frame.workshop", json!({"document": &a.doc().document, "setup": setup})).unwrap();
     // Core contract stays untouched (original English code + message).

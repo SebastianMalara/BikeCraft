@@ -1,0 +1,54 @@
+//! The joint sheet and the files that carry its notes, opened before the tube
+//! weight texts have arrived.
+use crate::app::BikeCraftApp;
+use crate::forms::componenti::deferred::{Status, MODULE, TEXTS};
+use crate::forms::{esporta, officina, Kind};
+use crate::i18n::Lang;
+use crate::settings::Settings;
+use serde_json::{json, Value};
+
+/// A TIG frame with a carbon head tube: material notes and withheld fillers.
+fn app() -> BikeCraftApp {
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/bridge_miters.json")).unwrap();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(doc, None, "opened", true));
+    a
+}
+
+fn joints(a: &mut BikeCraftApp) -> crate::forms::Form {
+    a.open_command("cut_list");
+    a.form_select("view", "joints".into());
+    a.form().unwrap()
+}
+
+#[test]
+fn joint_sheet_and_procurement_file_wait_for_the_weight_texts() {
+    MODULE.set(Status::Ready);
+    for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+        TEXTS.set(state);
+        let line = Lang::It.t(key);
+        let mut a = app();
+        let form = joints(&mut a);
+        let Some(Kind::Table { rows, .. }) = form.field("joints.rows").map(|f| &f.kind) else { panic!("no joint table") };
+        assert!(rows.len() > 4, "geometry and settings stay usable: {rows:?}");
+        assert!(!form.notes.iter().any(|n| n.contains("cannot join")), "{key}: {:?}", form.notes);
+        let pdf = form.field("pdf").unwrap();
+        assert_eq!((pdf.enabled, pdf.hint.as_deref()), (false, Some(line)), "{key}");
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
+        assert_eq!(officina::export(&mut a, "pdf").err().as_deref(), Some(line), "{key}");
+
+        a.open_command("export_bom");
+        let form = a.form().unwrap();
+        let download = form.field("download_tubes").unwrap();
+        assert_eq!((download.enabled, download.hint.as_deref()), (false, Some(line)), "{key}");
+        assert_eq!(esporta::export(&a, "download_tubes").err().as_deref(), Some(line), "{key}");
+    }
+    TEXTS.set(Status::Ready);
+    let mut a = app();
+    let form = joints(&mut a);
+    let pdf = form.field("pdf").unwrap();
+    assert_eq!((pdf.enabled, pdf.hint.as_deref()), (true, None));
+    assert!(officina::export(&mut a, "pdf").unwrap().is_some());
+}

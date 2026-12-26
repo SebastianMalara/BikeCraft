@@ -1,8 +1,9 @@
 //! Guard the canonical eight-member mass report until the shared deferred web
 //! module and its localized texts are ready. Ordinary preview, the Disegno tree,
 //! and shared WASM core dispatch never reach `lazy_member_mass::report` (§10 text 5).
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
+use bikecraft_core::joining::Cause;
 use serde_json::Value;
 
 use super::{
@@ -11,6 +12,9 @@ use super::{
 };
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
+
+/// Joint id to what the core says about it.
+pub(crate) type JointCauses = BTreeMap<String, Cause>;
 
 type CachedReport = (String, Result<Rc<Value>, String>);
 
@@ -58,7 +62,7 @@ fn cached(app: &BikeCraftApp) -> Result<Rc<Value>, String> {
                 return out.clone();
             }
         }
-        let out = lazy_member_mass::report(app).map(Rc::new);
+        let out = lazy_member_mass::report(app, &app.doc().document).map(Rc::new);
         *slot = Some((revision.to_owned(), out.clone()));
         out
     })
@@ -124,17 +128,37 @@ pub(crate) fn conflict_summary(lang: Lang, conflict: &Value) -> Option<String> {
     gate(status(lang), || lazy_member_mass::conflict_summary(lang, conflict)).flatten()
 }
 
-/// Localize a joining diagnostic for display in the joint sheet and its PDF.
+/// The mass report of another document than the open one (a size of a family).
 #[inline(never)]
-pub(crate) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value) -> String {
-    gate(status(lang), || lazy_member_mass::joint_diagnostic(lang, joint, diag))
-        .unwrap_or_else(|| diag["message"].as_str().unwrap_or_default().to_owned())
+pub(crate) fn report_of(app: &BikeCraftApp, document: &Value) -> Option<Result<Value, String>> {
+    gate(status(app.lang()), || lazy_member_mass::report(app, document))
 }
 
-/// Reason a joint's automatic filler was suppressed (screen and PDF).
+/// What the core says each joint's diagnostics are about. `None` until the
+/// module and its texts are here: the joint sheet's notes and fillers are then
+/// neither worded nor exported.
 #[inline(never)]
-pub(crate) fn filler_reason(lang: Lang, joint: &Value) -> Option<String> {
-    gate(status(lang), || lazy_member_mass::filler_reason(lang, joint)).flatten()
+pub(crate) fn joint_causes(app: &BikeCraftApp, document: &Value) -> Option<JointCauses> {
+    gate(status(app.lang()), || lazy_member_mass::joint_causes(app, document))
+}
+
+/// The loading or failure line about tube weights, while they are not here.
+pub(crate) fn hold(lang: Lang) -> Option<(Status, String)> {
+    let state = status(lang);
+    (state != Status::Ready).then(|| (state, waiting_text(lang, state)))
+}
+
+/// Word a joining diagnostic for the joint sheet and its PDF. Reached only
+/// with [`JointCauses`] in hand, so the module is here.
+#[inline(never)]
+pub(crate) fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> Option<String> {
+    gate(status(lang), || lazy_member_mass::joint_diagnostic(lang, joint, diag, subject))
+}
+
+/// Why a joint's automatic filler was withheld (screen and PDF).
+#[inline(never)]
+pub(crate) fn filler_reason(lang: Lang, withheld: &str) -> Option<String> {
+    gate(status(lang), || lazy_member_mass::filler_reason(lang, withheld))
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use serde_json::{json, Value};
 
+use super::member_mass_door::{self, JointCauses};
 use super::{parse, Behaviour, Field, Kind, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
@@ -134,22 +135,18 @@ pub(crate) fn label_or(lang: Lang, key: &str, fallback: &str) -> String {
 }
 
 pub(crate) fn member_label(lang: Lang, id: &str) -> String {
+    // The report's short names, and the Long John column, under Studio's labels.
     let lookup = match id {
         "chain_left" => "chainstay_left",
         "chain_drive" => "chainstay_drive",
         "seat_left" => "seatstay_left",
         "seat_drive" => "seatstay_drive",
+        "steering_column" => "steering-column",
         other => other,
     };
     let full = label_or(lang, &format!("shop.memberLabels.{lookup}"), "");
     if !full.is_empty() {
         return full;
-    }
-    if matches!(id, "steering_column" | "extra_tube_steering-column") {
-        let label = label_or(lang, "diagram.mass.member.steering_column", "");
-        if !label.is_empty() {
-            return label;
-        }
     }
     if let Some(slug) = id.strip_prefix("extra_tube_") {
         let label = label_or(lang, &format!("shop.memberLabels.{slug}"), "");
@@ -353,7 +350,14 @@ type Notes = Vec<(bool, String)>;
 /// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
 /// show it: columns, one row per joint, then notes (`true` for a material
 /// diagnostic, `false` for a fabrication note, jig note or the guidance line).
-pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+/// Without `causes` (the tube weight texts are not here yet) the material
+/// diagnostics and withheld fillers are left out, and the sheet is not for export.
+pub(crate) fn joint_sheet(
+    lang: Lang,
+    report: &Value,
+    causes: Option<&JointCauses>,
+    revision: &str,
+) -> (Vec<String>, Vec<Vec<String>>, Notes) {
     let t = |k: &str| lang.t(k).to_string();
     let joints = array(&report["joints"]["joints"]);
     let rows = joints
@@ -372,7 +376,10 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
                 p["filler_alloy"]["value"]
                     .as_str()
                     .map(str::to_owned)
-                    .or_else(|| crate::forms::member_mass_door::filler_reason(lang, j))
+                    .or_else(|| {
+                        let withheld = causes?.get(j["id"].as_str()?)?.withheld?;
+                        member_mass_door::filler_reason(lang, withheld)
+                    })
                     .unwrap_or_else(|| "—".into()),
             );
             row
@@ -461,25 +468,32 @@ pub(crate) fn joint_sheet(lang: Lang, report: &Value, revision: &str) -> (Vec<St
         }
         notes.push((false, t("pair.sequence")));
     }
-    notes.extend(joint_findings(lang, report));
+    notes.extend(joint_findings(lang, report, causes));
     (columns, rows, notes)
 }
 
 pub(super) fn joint_name(lang: Lang, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
-        Some((tube, end)) => format!("{tube} · {}", lang.t(&format!("cables.guide.{end}"))),
+        Some((tube, end)) => {
+            // The Long John column is a part of the frame, not a name the user gave.
+            let tube = if tube == "steering-column" { member_label(lang, tube) } else { tube.to_owned() };
+            format!("{tube} · {}", lang.t(&format!("cables.guide.{end}")))
+        }
         None => lang.t(&format!("miter.joint.{id}")).to_string(),
     }
 }
 
 /// The joint sheet's material diagnostics (`true`) and fabrication notes, also
 /// listed by Project checks.
-fn joint_findings(lang: Lang, report: &Value) -> Notes {
+fn joint_findings(lang: Lang, report: &Value, causes: Option<&JointCauses>) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
-        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, crate::forms::member_mass_door::joint_diagnostic(lang, j, d))));
+        let cause = causes.and_then(|c| c.get(j["id"].as_str()?));
+        for (d, subject) in array(&j["diagnostics"]).iter().zip(cause.iter().flat_map(|c| &c.subjects)) {
+            out.extend(member_mass_door::joint_diagnostic(lang, j, d, subject).map(|text| (true, text)));
+        }
         for conflict in array(&j["material_conflicts"]) {
-            if let Some(note) = crate::forms::member_mass_door::conflict_summary(lang, conflict) {
+            if let Some(note) = member_mass_door::conflict_summary(lang, conflict) {
                 let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
                 out.push((true, format!("{member}: {note}")));
             }
@@ -504,14 +518,23 @@ pub fn joint_checks(app: &BikeCraftApp) -> Notes {
     let doc = &app.doc().document;
     let geometry = if doc["frame"].is_object() { &doc["frame"]["geometry"] } else { &doc["geometry"] };
     match geometry.get("joining").map(|_| cached(app, "tree", "frame.workshop", &json!({"setup": default_setup()}))) {
-        Some(Ok(report)) => joint_findings(app.lang(), &report),
+        Some(Ok(report)) => {
+            let causes = member_mass_door::joint_causes(app, doc);
+            let mut notes = joint_findings(app.lang(), &report, causes.as_ref());
+            // Diagnostics that cannot be worded yet are announced, not dropped.
+            let unworded = array(&report["joints"]["joints"]).iter().any(|j| !array(&j["diagnostics"]).is_empty());
+            if let Some((_, line)) = member_mass_door::hold(app.lang()).filter(|_| unworded) {
+                notes.insert(0, (true, line));
+            }
+            notes
+        }
         _ => Vec::new(),
     }
 }
 
-pub(crate) fn joint_table(lang: Lang, report: &Value, revision: &str) -> Table {
+pub(crate) fn joint_table(lang: Lang, report: &Value, causes: &JointCauses, revision: &str) -> Table {
     let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, report, revision);
+    let (columns, rows, notes) = joint_sheet(lang, report, Some(causes), revision);
     Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
 }
 
@@ -1195,7 +1218,7 @@ mod tests {
             "clearance":{"status":"contact", "side":"left", "obstacle":"frame",
                 "contact":true, "gap_mm":-0.04, "lever_deg":10., "steering_deg":-2.}
         }]});
-        let table = joint_table(Lang::It, &report, "abcdef012345");
+        let table = joint_table(Lang::It, &report, &Default::default(), "abcdef012345");
         let pages = bikecraft_sheet_pdf::table::pages(&table).unwrap();
         let svg = &pages[0].svg;
         for value in ["112,5 mm", "-21,3 mm", "13 mm", "4,2 mm", "-3,5 mm"] {

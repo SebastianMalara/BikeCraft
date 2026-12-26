@@ -21,7 +21,7 @@ use super::officina::{
     pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, DROPOUT_JOINTS, MAIN_JOINTS,
 };
-use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
+use super::{componenti::deferred::Status, format, member_mass_door, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
@@ -163,10 +163,21 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
     } else if view == "joints" {
-        let (columns, rows, notes) = joint_sheet(lang, &report, ctx.app.doc().history.revision());
+        let causes = member_mass_door::joint_causes(ctx.app, &ctx.app.doc().document);
+        let (columns, rows, notes) = joint_sheet(lang, &report, causes.as_ref(), ctx.app.doc().history.revision());
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
-        form.push(button("pdf", ctx.t("joints.pdf")));
+        // The PDF waits for the notes and fillers, with the reason beside it.
+        let pdf = button("pdf", ctx.t("joints.pdf"));
+        match member_mass_door::hold(lang) {
+            Some((state, line)) => {
+                if state == Status::Failed {
+                    form.push(button("parts.retry", ctx.t("parts.retry")));
+                }
+                form.push(pdf.enabled(false).hint(line));
+            }
+            None => form.push(pdf),
+        }
     } else if view == "tube_sheets" {
         tube_sheets_view(ctx, &mut form, &report);
     } else if view == "stock" {
@@ -232,7 +243,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
             }
             let role = bikecraft_core::member_mass::member_role_id_for_document(&ctx.app.doc().document, id);
             if bikecraft_core::member_mass::REPORT_ORDER.contains(&role) {
-                crate::forms::member_mass_door::workshop_mass(ctx, role, &mut form);
+                member_mass_door::workshop_mass(ctx, role, &mut form);
             }
         }
         form.push(button("download", ctx.t("shop.downloadCutlist")));
@@ -610,7 +621,9 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
-    let table = joint_table(lang, &report, app.doc().history.revision());
+    let causes = member_mass_door::joint_causes(app, &app.doc().document)
+        .ok_or_else(|| member_mass_door::hold(lang).map(|(_, line)| line).unwrap_or_default())?;
+    let table = joint_table(lang, &report, &causes, app.doc().history.revision());
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 
