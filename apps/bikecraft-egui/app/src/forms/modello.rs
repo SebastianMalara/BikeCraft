@@ -90,6 +90,11 @@ fn fitting_name(lang: Lang, id: &str) -> String {
         side.map_or_else(|| name.clone(), |key| format!("{name} · {}", lang.t(key)))
     };
     let of = |owner: &str, part: &str| format!("{} · {part}", mount(owner));
+    // The app's gusset id is its joint's key.
+    let gusset = id.strip_prefix("gusset_").map(|joint| format!("gusset.add.{joint}"));
+    if let Some(key) = gusset.filter(|key| lang.has(key)) {
+        return lang.t(&key).to_owned();
+    }
     let guide_part = [("_clip", "features.type.clip"), ("_sleeve", "m3d.body.sleeve"), ("_stop", "features.type.stop")]
         .into_iter()
         .find_map(|(s, key)| Some((id.strip_suffix(s)?.rsplit_once('_')?, key)));

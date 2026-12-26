@@ -2040,7 +2040,7 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
 }
 
 /// Studio's `cableError`: the core's cable messages in the user's words.
-fn cable_error(lang: crate::i18n::Lang, message: &str) -> String {
+fn cable_error(lang: crate::i18n::Lang, document: &Value, message: &str) -> String {
     let key = match message {
         "Cable guides require unique IDs and at most 32 entries." => Some("cables.error.guideLimit"),
         "Cable routes require unique IDs and at most 12 entries." => Some("cables.error.routeLimit"),
@@ -2066,7 +2066,7 @@ fn cable_error(lang: crate::i18n::Lang, message: &str) -> String {
         ("Cable route ", " has coincident consecutive waypoints.", "cables.error.coincidentPoints"),
     ] {
         if let Some(id) = message.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix)).filter(|id| !id.contains(' ')) {
-            return lang.f(key, &[("id", id)]);
+            return lang.f(key, &[("id", &super::features::id_in_text(lang, document, id))]);
         }
     }
     message.to_string()
@@ -2078,7 +2078,7 @@ fn cables_edit(app: &BikeCraftApp, kind: &str, values: Vec<Value>) -> Outcome {
     app.engine
         .operation("assembly.cables", json!({"document": app.doc().document, "changes": changes}))
         .map(Some)
-        .map_err(|e| cable_error(app.lang(), &e))
+        .map_err(|e| cable_error(app.lang(), &app.doc().document, &e))
 }
 
 /// Studio's `nextId`: `guida-N` / `percorso-N`.

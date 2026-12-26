@@ -57,7 +57,16 @@ fn mass_label(ctx: &Ctx, row: &Value) -> String {
     let id = row["id"].as_str().unwrap_or("");
     let label = localized(ctx, "mass.part.", id);
     if label == id {
-        row["label"].as_str().unwrap_or(id).to_string()
+        let label = row["label"].as_str().unwrap_or(id);
+        // The core labels a cable line by its id: it reads as its number.
+        match (id.strip_prefix("cable_route:"), label.strip_prefix(id)) {
+            (Some(route), Some(rest)) => {
+                let shown = super::features::id_in_text(ctx.lang, &ctx.app.doc().document, route);
+                let sep = if route.ends_with(&format!("-{shown}")) { " " } else { " · " };
+                [ctx.lang.t("cables.route.title"), sep, &shown, rest].concat()
+            }
+            _ => label.to_string(),
+        }
     } else {
         label
     }
@@ -416,7 +425,7 @@ fn clearance_rows(ctx: &Ctx, results: &Value) -> Vec<Vec<String>> {
             let part = if let Some((moving, fixed)) = id.split_once(':') {
                 let part = localized(ctx, "steering.part.", moving);
                 if let Some(id) = fixed.strip_suffix("_bottle") {
-                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", id)])
+                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", &super::features::id_in_text(ctx.lang, &ctx.app.doc().document, id))])
                 } else {
                     let item = if fixed == "frame_bag" { ctx.t("cargo.bag.title") } else { localized(ctx, "steering.fixed.", fixed) };
                     format!("{part} · {item}")

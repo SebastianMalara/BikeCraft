@@ -1531,7 +1531,7 @@ fn clearance_table(c: &Ctx, form: &mut Form, report: &Value, targets: &str, stat
         .map(|(id, result)| {
             let label = match (c.lang.find(&format!("{targets}{id}")), id.strip_suffix("_bottle")) {
                 (Some(label), _) => label.into(),
-                (None, Some(mount)) => c.lang.f("cargo.target.bottle", &[("id", mount)]),
+                (None, Some(mount)) => c.lang.f("cargo.target.bottle", &[("id", &super::features::id_in_text(c.lang, &c.app.doc().document, mount))]),
                 (None, None) => id.clone(),
             };
             let lower = result["lower_mm"].as_f64();
@@ -2179,7 +2179,10 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             cmd,
             label: selector
                 .filter(|(key, _)| *key == "mount")
-                .map_or_else(|| lang.t(label).into(), |(_, id)| format!("{} · {id}", lang.t(label))),
+                .map_or_else(
+                    || lang.t(label).into(),
+                    |(_, id)| format!("{} · {}", lang.t(label), super::features::fitting_label(lang, doc, id)),
+                ),
             value: value.map_or_else(String::new, |v| format!("{} {}", units.format(v, lang), units.suffix())),
             sel: selector.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
             eye: None,

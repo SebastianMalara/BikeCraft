@@ -194,3 +194,200 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
     assert!(raw.is_empty(), "{raw:#?}");
     assert!(printed > 20, "only {printed} templates were read");
 }
+
+/// One of each id the app makes for the things a person adds.
+const MADE: [&str; 11] =
+    ["attacco-", "guida-", "percorso-", "aggiuntivo-", "decal-", "vent-", "drain-", "top_head", "_boss_", "_linked", "extra_tube_"];
+/// What the person typed: a mount, a line and a tube.
+const TYPED: [&str; 3] = ["portaborraccia-mia", "linea-mia", "traverso-mio"];
+
+type Screen = egui_kittest::Harness<'static, Option<BikeCraftApp>>;
+
+fn screen(lang: Lang, document: Value) -> Screen {
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1650., 962.)).build_ui_state(
+        move |ui, app: &mut Option<BikeCraftApp>| {
+            app.get_or_insert_with(|| {
+                let mut app = BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false);
+                let opened = app.load(document.clone(), None, "opened", true);
+                assert!(opened, "the fixture opens: {:?}", app.toasts.iter().map(|t| &t.text).collect::<Vec<_>>());
+                app
+            })
+            .ui(ui);
+        },
+        None,
+    );
+    settle(&mut h);
+    h
+}
+
+fn on(h: &mut Screen) -> &mut BikeCraftApp {
+    h.state_mut().as_mut().unwrap()
+}
+
+fn open(h: &Screen) -> &BikeCraftApp {
+    h.state().as_ref().unwrap()
+}
+
+fn settle(h: &mut Screen) {
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+/// Every name, value and hint on the screen: tree, handles, panel, notices.
+fn read(h: &Screen, at: &str, out: &mut Vec<(String, String)>) {
+    use egui_kittest::kittest::NodeT;
+    for node in h.root().children_recursive() {
+        let node = node.accesskit_node();
+        let texts = [node.label(), node.value(), node.data().description().map(str::to_owned)];
+        out.extend(texts.into_iter().flatten().map(|t| (at.to_owned(), t)));
+    }
+    let history = open(h).doc().history.steps();
+    out.extend(history.iter().map(|s| (format!("{at} history"), s.detail.clone())));
+    out.extend(open(h).toasts.iter().map(|t| (format!("{at} notice"), t.text.clone())));
+}
+
+/// Adds a boss mount, a shifter pair, a port, the vents and a cable line with
+/// the panels' own buttons, reading each notice on the way.
+fn add_each_kind(h: &mut Screen, out: &mut Vec<(String, String)>) {
+    for preset in ["bottle-bosses-m5-64", "down-tube-shifters", "port-entry-down-tube"] {
+        let app = on(h);
+        app.open_command("features");
+        app.form_select("preset", preset.into());
+        app.form_action("add");
+        settle(h);
+        read(h, "add feature", out);
+        on(h).apply_panel();
+        on(h).close_panel();
+    }
+    for (command, action) in [("vents", "add_vents"), ("routing", "add_route")] {
+        on(h).open_command(command);
+        on(h).form_action(action);
+        settle(h);
+        read(h, action, out);
+        on(h).apply_panel();
+        on(h).close_panel();
+    }
+    on(h).open_command("decals");
+    on(h).form_action("add_text");
+    settle(h);
+    read(h, "add decal", out);
+    on(h).apply_panel();
+    on(h).close_panel();
+    settle(h);
+}
+
+/// The fixture with a tube of the app's, one the person named and a gusset.
+fn start() -> Value {
+    let mut document: Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-m.json")).unwrap();
+    let tube = |id: &str, a: f64, b: f64| {
+        json!({"id":id,"start":{"tube":"seat_tube","fraction":a},"end":{"tube":"down_tube","fraction":b},
+            "diameter_mm":25.0,"wall_mm":1.0})
+    };
+    document["geometry"]["topology"] = json!({"extra_tubes":[tube("aggiuntivo-1", 0.6, 0.5), tube("traverso-mio", 0.3, 0.75)]});
+    document["geometry"]["gussets"] = json!([{"id":"top_head","joint":"top_head","form":"plate",
+        "length_mm":60.0,"height_mm":40.0,"thickness_mm":2.0,"outline":"triangle"}]);
+    document
+}
+
+#[test]
+fn no_generated_id_is_shown_and_typed_names_stay() {
+    let mut raw = BTreeSet::new();
+    let mut typed_seen: BTreeSet<&str> = BTreeSet::new();
+    for lang in [Lang::It, Lang::De] {
+        let engine = Engine::new().unwrap();
+        let mut texts = Vec::new();
+        let mut h = screen(lang, start());
+        add_each_kind(&mut h, &mut texts);
+        let mut document = open(&h).doc().document.clone();
+        let ids = |v: &Value| v.as_array().into_iter().flatten().filter_map(|r| r["id"].as_str()).map(str::to_owned).collect::<Vec<_>>();
+        let all = [ids(&document["accessories"]), ids(&document["cables"]["guides"]), ids(&document["cables"]["routes"])].concat();
+        for made in ["attacco-1", "guida-1", "percorso-1", "vent-"] {
+            assert!(all.iter().any(|id| id.starts_with(made)), "no {made} was added: {all:?}");
+        }
+        // Copies under names the person typed.
+        let mut mount = document["accessories"][0].clone();
+        mount["id"] = json!(TYPED[0]);
+        // Further along its tube, clear of the one it copies.
+        let at = if mount["placement"].is_object() { &mut mount["placement"]["offset_mm"] } else { &mut mount["distance_mm"] };
+        *at = json!(at.as_f64().unwrap_or(0.0) + 150.0);
+        document["accessories"].as_array_mut().unwrap().push(mount);
+        let mut line = document["cables"]["routes"][0].clone();
+        line["id"] = json!(TYPED[1]);
+        document["cables"]["routes"].as_array_mut().unwrap().push(line);
+
+        let mut h = screen(lang, document.clone());
+        read(&h, "opened", &mut texts);
+        let mounts = ids(&document["accessories"]);
+        let guides = ids(&document["cables"]["guides"]);
+        let routes = ids(&document["cables"]["routes"]);
+        let items: Vec<String> = mounts
+            .iter()
+            .map(|id| format!("m:{id}"))
+            .chain(guides.iter().map(|id| format!("g:{id}")))
+            .collect();
+        let lines: Vec<String> = guides.iter().map(|id| format!("g:{id}")).chain(routes.iter().map(|id| format!("r:{id}"))).collect();
+        for command in COMMANDS {
+            let (key, picks) = match command.id {
+                "features" => ("item", items.clone()),
+                "routing" => ("item", lines.clone()),
+                "bottles" => ("mount", mounts.clone()),
+                _ => ("", vec![String::new()]),
+            };
+            for pick in picks {
+                on(&mut h).open_command(command.id);
+                if !key.is_empty() {
+                    on(&mut h).form_select(key, pick);
+                }
+                if open(&h).form().is_none() {
+                    continue;
+                }
+                settle(&mut h);
+                read(&h, command.id, &mut texts);
+                let form = open(&h).form().unwrap();
+                for field in &form.fields {
+                    let mut add = |t: &str| texts.push((format!("{} {}", command.id, field.key), t.to_owned()));
+                    add(&field.label);
+                    match &field.kind {
+                        Kind::Choice(options) | Kind::Chips(options) => options.iter().for_each(|(_, label)| add(label)),
+                        Kind::Table { rows, .. } => rows.iter().flatten().for_each(|cell| add(cell)),
+                        Kind::Info => add(&field.value),
+                        Kind::Svg { svg, .. } => svg.split('>').filter_map(|part| part.split('<').next()).for_each(&mut add),
+                        _ => {}
+                    }
+                }
+                on(&mut h).close_panel();
+            }
+        }
+        // The gusset's flat pattern.
+        let request = json!({"contract_version":1,"operation":"frame.miter",
+            "payload":{"document":document,"joint":"gusset:top_head","template_language":lang.code()}});
+        let report = bikecraft_core::execute_typed(&request, engine.resources()).expect("the gusset develops");
+        let svg = report["template_svg"].as_str().unwrap();
+        texts.extend(svg.split('>').filter_map(|part| part.split('<').next()).map(|t| ("gusset sheet".into(), t.to_owned())));
+        // Removing a line and a mount names what went.
+        on(&mut h).open_command("routing");
+        on(&mut h).form_select("item", "r:percorso-1".into());
+        on(&mut h).form_action("remove_item");
+        settle(&mut h);
+        read(&h, "remove line", &mut texts);
+        on(&mut h).apply_panel();
+        on(&mut h).close_panel();
+        on(&mut h).open_command("bottles");
+        on(&mut h).form_select("mount", "attacco-1".into());
+        on(&mut h).form_action("remove");
+        settle(&mut h);
+        read(&h, "remove mount", &mut texts);
+
+        assert!(texts.len() > 1000, "only {} texts", texts.len());
+        for (at, text) in texts {
+            typed_seen.extend(TYPED.iter().filter(|name| text.contains(**name)));
+            // A document or command id in a saved field is data, not a label.
+            if MADE.iter().any(|id| text.contains(id)) {
+                raw.insert(format!("{} {at}: {}", lang.code(), text.chars().take(160).collect::<String>()));
+            }
+        }
+    }
+    assert_eq!(typed_seen.len(), TYPED.len(), "typed names lost: {typed_seen:?}");
+    assert!(raw.is_empty(), "{} leaks: {raw:#?}", raw.len());
+}

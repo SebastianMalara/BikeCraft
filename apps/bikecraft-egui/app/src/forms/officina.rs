@@ -580,7 +580,10 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
     // #244: each gusset's flat 1:1 pattern.
     for item in array(&scene["gussets"]["items"]) {
         let id = item["id"].as_str().unwrap_or_default();
-        out.push((format!("gusset:{id}"), lang.f("miter.gusset.joint", &[("id", id)])));
+        // The app's id is the joint's key: its label says which gusset.
+        let named = format!("gusset.add.{id}");
+        let label = if lang.has(&named) { lang.t(&named).to_owned() } else { lang.f("miter.gusset.joint", &[("id", id)]) };
+        out.push((format!("gusset:{id}"), label));
     }
     out
 }

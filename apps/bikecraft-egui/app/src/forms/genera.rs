@@ -239,7 +239,8 @@ fn decal_fields(c: &Ctx, form: &mut Form, mark: &Mark, new: bool) {
         Art::Vector { .. } => None,
     };
     let legend = if text.is_some() { "appearance.textLegend" } else { "appearance.logoLegend" };
-    form.heading(&c.lang.f(legend, &[("id", &mark.id)]));
+    // The app's own `decal-<n>` reads as its number.
+    form.heading(&c.lang.f(legend, &[("id", mark.id.strip_prefix("decal-").unwrap_or(&mark.id))]));
     if let Some(text) = text {
         form.push(Field::new(mark_key(mark, "text"), c.t("appearance.decalText"), Kind::Text, text.trim()));
     }

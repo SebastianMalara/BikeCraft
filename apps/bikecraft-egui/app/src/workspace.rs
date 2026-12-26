@@ -823,7 +823,7 @@ fn component_panel(id: &str) -> Option<(&'static str, Selectors)> {
     Some((cmd, selectors.iter().map(|(key, value)| (*key, (*value).to_owned())).collect()))
 }
 
-fn component_name(lang: crate::i18n::Lang, id: &str) -> String {
+fn component_name(lang: crate::i18n::Lang, document: &serde_json::Value, id: &str) -> String {
     // Studio's component-inspector.js `componentName`.
     let (kind, instance) = id.split_once(':').unwrap_or((id, ""));
     let label = match kind {
@@ -851,7 +851,12 @@ fn component_name(lang: crate::i18n::Lang, id: &str) -> String {
     };
     match kind {
         "chainring" | "cassette" => format!("{} {}", lang.t(label), instance.parse::<usize>().unwrap_or_default() + 1),
-        "guide" | "route" | "accessory" => format!("{} · {instance}", lang.t(label)),
+        "guide" | "route" | "accessory" => {
+            // The app's own ids read as the kind's number; a typed one stays.
+            let shown = crate::forms::features::id_in_text(lang, document, instance);
+            let numbered = instance.ends_with(&format!("-{shown}"));
+            [lang.t(label), if numbered { " " } else { " · " }, &shown].concat()
+        }
         _ => lang.t(label).to_owned(),
     }
 }
@@ -1343,7 +1348,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         }
         let Some(resp) = response else { continue };
         let (name, hint, role) = if let Some(id) = component {
-            let name = component_name(lang, id);
+            let name = component_name(lang, &app.doc().document, id);
             let key = node.id.rsplit('/').next().unwrap_or("");
             let title = component_tooltip(app, &name, id, key);
             let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") }.to_string();
@@ -1700,7 +1705,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
                     _ => "",
                 };
                 let message = if key.is_empty() { error } else { lang.t(key).to_owned() };
-                let text = format!("{} · {message}", component_name(lang, part));
+                let text = format!("{} · {message}", component_name(lang, &app.doc().document, part));
                 if let Some((cmd, _)) = component_panel(part) {
                     if let Some(panel) = app.panel_mut().filter(|p| p.cmd == cmd) {
                         panel.error = Some(text.clone());
@@ -1730,7 +1735,10 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
         DragTarget::Node(id) => {
             let drawing = &app.doc().drawing;
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
-                node.component.as_deref().map_or_else(|| node_name(lang, &app.tubes(), node), |id| component_name(lang, id))
+                node.component.as_deref().map_or_else(
+                    || node_name(lang, &app.tubes(), node),
+                    |id| component_name(lang, &app.doc().document, id),
+                )
             })
         }
     };

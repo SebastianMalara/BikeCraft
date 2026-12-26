@@ -1129,14 +1129,15 @@ pub(in crate::forms) fn decorate(app: &BikeCraftApp, mode: &str, pending_base: O
         let dr = len_of(&cur["cables"]["routes"]).saturating_sub(len_of(&base["cables"]["routes"]));
         let db = len_of(&cur["accessories"]).saturating_sub(len_of(&base["accessories"]));
         let added = dg + dr + db;
+        let named = |id: &str| crate::forms::features::id_in_text(lang, cur, id);
         let note = if added > 1 {
             crate::i18n::fill(text(lang, "routing", "pending_multi"), &[("count", &added.to_string())])
         } else if dg == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", last_id(&cur["cables"]["guides"]))])
+            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", &named(last_id(&cur["cables"]["guides"])))])
         } else if dr == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", last_id(&cur["cables"]["routes"]))])
+            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", &named(last_id(&cur["cables"]["routes"])))])
         } else if db == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_bottle"), &[("id", last_id(&cur["accessories"]))])
+            crate::i18n::fill(text(lang, "routing", "pending_bottle"), &[("id", &named(last_id(&cur["accessories"])))])
         } else {
             crate::i18n::fill(text(lang, "routing", "pending_removed"), &[("id", "")])
         };
@@ -1254,7 +1255,7 @@ fn boss_view(app: &BikeCraftApp, f: &mut Form) {
         } else if let Some(t) = pair["tube_id"].as_str() {
             lang.t(&["attachment.tube.", t].concat()).to_owned()
         } else {
-            lang.f("bossAccess.bottle", &[("id", pair["bottle_id"].to_string().trim_matches('"'))])
+            lang.f("bossAccess.bottle", &[("id", &crate::forms::features::id_in_text(lang, &app.doc().document, pair["bottle_id"].as_str().unwrap_or_default()))])
         }
     };
     let xyz = |v: &Value| {
@@ -1403,7 +1404,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
             lang.f(
                 "cableStudy.summary",
                 &[
-                    ("id", id),
+                    ("id", &crate::forms::features::id_in_text(lang, &app.doc().document, id)),
                     ("feasible", &route["feasible_pose_count"].as_u64().unwrap_or(0).to_string()),
                     ("failed", &route["failed_pose_count"].as_u64().unwrap_or(0).to_string()),
                 ],

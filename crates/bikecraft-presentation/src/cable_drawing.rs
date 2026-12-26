@@ -17,7 +17,11 @@ pub(super) fn lines(
         if g["kind"] == "port" {
             write!(svg,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
         }
-        let name = fitting(g["id"].as_str().unwrap(), "", &g["id"]);
+        let name = fitting(
+            g["id"].as_str().unwrap(),
+            g["tube"].as_str().unwrap_or_default(),
+            &g["id"],
+        );
         tag(svg, x, y, style, &name, extent);
     }
     for r in layout["routes"].as_array().unwrap() {
@@ -261,7 +265,11 @@ pub(super) fn schedule(
                 refs.as_slice()
             } {
                 rows.push(vec![
-                    fitting(h["id"].as_str().unwrap(), "", &h["id"]),
+                    fitting(
+                        h["id"].as_str().unwrap(),
+                        h["tube"].as_str().unwrap_or_default(),
+                        &h["id"],
+                    ),
                     line(r["id"].as_str().unwrap_or("—")),
                     label(r["purpose"].as_str().unwrap_or("—")),
                     label(r["routing"].as_str().unwrap_or("—")),

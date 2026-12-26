@@ -254,6 +254,17 @@ pub(crate) fn fitting_label(lang: crate::i18n::Lang, document: &Value, id: &str)
     bikecraft_core::fitting_name(lang.index(), owner, tube.unwrap_or_default(), id)
 }
 
+/// An id the app made, inside a text that already names its kind: the number
+/// alone (`percorso-2` in "Route {id} added"). Anything else reads as
+/// [`fitting_label`] does.
+pub(crate) fn id_in_text(lang: crate::i18n::Lang, document: &Value, id: &str) -> String {
+    let made = ["attacco-", "guida-", "percorso-"].iter().find_map(|p| id.strip_prefix(p));
+    match made.filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+        Some(n) => n.to_owned(),
+        None => fitting_label(lang, document, id),
+    }
+}
+
 /// A short reading of a placement, for the panels that show it without editing it.
 pub fn summary(c: &Ctx, p: &Value) -> String {
     let reference = p["reference"].as_str().unwrap_or("start");
