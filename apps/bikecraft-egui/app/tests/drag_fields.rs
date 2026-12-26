@@ -39,15 +39,15 @@ enum Gap {
     Differs(&'static str),
 }
 
-/// Drag writes `special_frame`; the panel's Apply only saves the study.
-const BUCKET_HEIGHT: Gap = Gap::Differs("special_frame.configuration.bucket_height_mm studies");
-const BUCKET_LENGTH: Gap = Gap::Differs("special_frame.configuration.bucket_length_mm studies");
-/// Drag writes the frame's deck; the panel's Apply only saves the study.
+/// Drag writes `special_frame`; the panel's Apply saves that one study number.
+const BUCKET_HEIGHT: Gap = Gap::Differs("special_frame.configuration.bucket_height_mm studies.long_john.configuration.bucket_height_mm");
+const BUCKET_LENGTH: Gap = Gap::Differs("special_frame.configuration.bucket_length_mm studies.long_john.configuration.bucket_length_mm");
+/// Drag writes the frame's deck; the panel's Apply saves that one study number.
 const DECK_BACK: Gap = Gap::Differs(
-    "evidence.longtail.note evidence.topology.note geometry.longtail.deck_length_mm geometry.topology.joints.2.position_mm.0 geometry.topology.joints.3.position_mm.0 studies",
+    "evidence.longtail.note evidence.topology.note geometry.longtail.deck_length_mm geometry.topology.joints.2.position_mm.0 geometry.topology.joints.3.position_mm.0 studies.longtail.project.configuration.deck_length_mm",
 );
 const DECK_FRONT: Gap = Gap::Differs(
-    "evidence.longtail.note evidence.topology.note geometry.longtail.deck_front_from_axle_mm geometry.topology.joints.0.position_mm.0 geometry.topology.joints.1.position_mm.0 geometry.topology.joints.2.position_mm.0 geometry.topology.joints.3.position_mm.0 studies",
+    "evidence.longtail.note evidence.topology.note geometry.longtail.deck_front_from_axle_mm geometry.topology.joints.0.position_mm.0 geometry.topology.joints.1.position_mm.0 geometry.topology.joints.2.position_mm.0 geometry.topology.joints.3.position_mm.0 studies.longtail.project.configuration.deck_front_from_axle_mm",
 );
 /// Drag writes rim and tyre size together; the rim typed alone is refused.
 const RIM: Gap = Gap::Refused("diagram.refusal.mismatch");
@@ -245,6 +245,16 @@ struct Fixture {
     must: &'static [&'static str],
 }
 
+/// The frame with its study already saved, so a later Apply shows which number it wrote.
+fn with_study(mut document: Value, family: &str) -> Value {
+    document["studies"][family] = if family == "longtail" {
+        json!({"source": "project", "project": {"configuration": document["geometry"]["longtail"]}})
+    } else {
+        json!({"configuration": document["special_frame"]["configuration"], "handlebar_deg": 0.0})
+    };
+    document
+}
+
 fn fixtures(engine: &Engine) -> Vec<Fixture> {
     let fixture = |group, name, doc, must| Fixture { name, group, doc, rider: false, must };
     let gravel_mass = example("gravel-mass");
@@ -363,7 +373,7 @@ fn fixtures(engine: &Engine) -> Vec<Fixture> {
         fixture(
             1,
             "longtail",
-            example("longtail-wizard-project"),
+            with_study(example("longtail-wizard-project"), "longtail"),
             &[
                 "joint:longtail-back-drive",
                 "joint:longtail-back-left",
@@ -393,7 +403,7 @@ fn fixtures(engine: &Engine) -> Vec<Fixture> {
         fixture(
             1,
             "long-john",
-            long_john,
+            with_study(long_john, "long_john"),
             &[
                 "component/bucket/bucket_height_mm",
                 "component/bucket/bucket_length_mm",
@@ -844,6 +854,16 @@ fn write_gap(a: &mut BikeCraftApp, node_id: &str, want: &Target, what: &str) -> 
     let gap = if a.apply_panel() {
         let mut paths = Vec::new();
         differences(&a.doc().document, &expected, "", tolerance, &mut paths);
+        // A saved study takes the typed number, the one the drag put in the frame.
+        for path in paths.iter().filter(|p| p.starts_with("studies.")) {
+            let key = path.rsplit('.').next().unwrap();
+            let number = |document: &Value, path: String| document.pointer(&path).and_then(Value::as_f64);
+            let saved = number(&a.doc().document, format!("/{}", path.replace('.', "/")));
+            let dragged = number(&expected, format!("/geometry/longtail/{key}"))
+                .or_else(|| number(&expected, format!("/special_frame/configuration/{key}")));
+            let (saved, dragged) = (saved.expect(what), dragged.expect(what));
+            assert!((saved - dragged).abs() <= tolerance(saved, dragged), "{what}: {path} holds {saved}, typed {dragged}");
+        }
         (!paths.is_empty()).then(|| Gap::Differs(leak(paths.join(" "))))
     } else {
         let error = a.panel().and_then(|p| p.error.clone()).unwrap_or_else(|| panic!("{what}: refused without a message"));
@@ -899,6 +919,11 @@ fn check_fixture_group(group: u8) {
                         None => Gap::NoField(cmd),
                     },
                 };
+                if gap == Gap::OpensNothing {
+                    // A handle that opens nothing must still be one the pointer can reach.
+                    let target = h.ctx.read_response(Id::NULL.with(("node", id.as_str())));
+                    assert!(target.is_some_and(|r| r.contains_pointer()), "{name}::{id}: no hit target under the pointer");
+                }
                 observed.insert(id.clone(), gap);
                 continue;
             }
@@ -1039,6 +1064,8 @@ fn inventory_plan_bends() {
                     .map(|(i, _)| i)
                     .collect();
                 assert_eq!(expected, vec![0, 1], "{label}::{role} should expose both bends");
+                // Every handle the plan view registered is one of them, whatever its index.
+                assert_eq!(app(&mut h).probe.handles.len(), expected.len(), "{label}::{role}: registered handles");
                 // Exactly those bends, of this family and side.
                 let doc_id = app(&mut h).doc().id;
                 for (other_family, other_side) in [("chain", "drive"), ("chain", "left"), ("seat", "drive"), ("seat", "left")] {

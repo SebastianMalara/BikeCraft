@@ -14,9 +14,20 @@ fn differences(ctx: &Ctx, study: Study, fields: &[Field]) -> Vec<(usize, Unit, V
     if !saved.is_object() || held.is_null() {
         return Vec::new();
     }
+    // A number typed and not applied is left alone, and out of the line.
+    let panel = ctx.app.panel();
+    let typed = |key: &str| {
+        panel.is_some_and(|p| {
+            let row = p.draft_keys.iter().position(|k| k == key);
+            row.and_then(|i| p.draft.get(i).zip(p.draft_base.get(i))).is_some_and(|(text, base)| text.trim() != base.trim())
+        })
+    };
     let mut rows = Vec::new();
     for (row, field) in fields.iter().enumerate() {
         let key = field.key.as_str();
+        if typed(key) {
+            continue;
+        }
         let section = studi::section(key);
         let Some(frame) = held[section].get(key) else { continue };
         // A load size the study left empty differs too; any other absent number is not the study's.
@@ -28,6 +39,19 @@ fn differences(ctx: &Ctx, study: Study, fields: &[Field]) -> Vec<(usize, Unit, V
             rows.push((row, unit, frame.clone(), kept));
         }
     }
+    // After a refused save, a number that takes part in the refusal is the example.
+    let refused = ctx.sel.get(studi::REFUSED).map(String::as_str).unwrap_or_default();
+    let partner = if refused.contains("deck must extend") {
+        "deck_front_from_axle_mm"
+    } else if refused.contains("deck underside") {
+        "deck_thickness_mm"
+    } else {
+        ""
+    };
+    rows.sort_by_key(|(row, ..)| {
+        let key = fields[*row].key.as_str();
+        !(key == partner || refused.contains(key) || refused.contains("A deck ahead") && key == "deck_front_from_axle_mm")
+    });
     rows
 }
 
@@ -67,9 +91,19 @@ pub(in crate::forms) fn other_numbers(ctx: &Ctx, study: Study, fields: &[Field])
         .into_iter()
         .map(|(row, unit, frame, saved)| {
             let value = if saved_shown { frame } else { saved }.as_f64();
+            // The exact number: more decimals than usual when the shown ones would round it.
+            let exact = |v: f64| {
+                let shown = crate::forms::format(ctx.lang, ctx.units, unit, v);
+                let raw = if unit == Unit::Mm { ctx.units.show(v) } else { v };
+                let reads = |text: &String| crate::forms::parse(ctx.units, unit, text) == Some(v);
+                if reads(&shown) {
+                    return shown;
+                }
+                (1..=12).map(|d| ctx.lang.number(raw, d)).find(reads).unwrap_or_else(|| ctx.lang.number(raw, 12))
+            };
             let text = match fields[row].kind {
                 Kind::Choice(_) => value.map(|v| v.to_string()),
-                _ => value.map(|v| crate::forms::format(ctx.lang, ctx.units, unit, v)),
+                _ => value.map(exact),
             };
             (row, text.unwrap_or_default())
         })

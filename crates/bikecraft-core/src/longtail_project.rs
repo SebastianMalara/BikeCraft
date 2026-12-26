@@ -194,7 +194,21 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .map_err(|e| CoreError::new("validation_error", "/payload/configuration", e.to_string()))?;
     parsed.validate()?;
     let configuration = serde_json::to_value(parsed).unwrap();
-    let generated = layout(&configuration)?;
+    // On a frame that is already a Long-tail, what was changed by hand stays.
+    let own = payload.get("document").is_some() && source["geometry"]["longtail"].is_object();
+    let mut generated = layout(&configuration)?;
+    if own {
+        for member in generated["extra_tubes"].as_array_mut().unwrap() {
+            let saved = source["geometry"]["topology"]["extra_tubes"].as_array();
+            if let Some(saved) = saved
+                .into_iter()
+                .flatten()
+                .find(|m| m["id"] == member["id"])
+            {
+                preserve_member_settings(member, saved);
+            }
+        }
+    }
     let mut topology = payload
         .get("topology")
         .cloned()
@@ -255,7 +269,9 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         // The default low chord needs the catalog blank's full usable length.
         g.get_mut("top_tube").expect("longtail stock assignment")["trim_start"] = json!(0.);
     }
-    material_rear(g);
+    if !(own && g.get("rear_triangle").is_some_and(Value::is_object)) {
+        material_rear(g);
+    }
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());
     // The rebuilt rear has no bridges.

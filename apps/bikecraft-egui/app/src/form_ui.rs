@@ -2395,7 +2395,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         events.push(FormEvent::Action(format!("slide.move.{position}")));
                     }
                 }
-                Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error") => {
+                Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error" | crate::forms::studi::NUMBERS) => {
                     let ink = if f.key == "study.error" { t.error } else { t.success };
                     if !f.label.is_empty() {
                         ui.label(egui::RichText::new(&f.label).size(size::FONT_SMALL).color(ink));

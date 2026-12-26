@@ -2347,6 +2347,118 @@ mod member_materials_tests {
         call("project.new", json!({"preset": "road"}), resources)["document"].clone()
     }
 
+    /// A Long-tail with a brace station, a wall and a rear stay changed by hand.
+    fn hand_edited_longtail(res: &Resources, wall: f64) -> Value {
+        let mut doc = call("project.longtail.apply", json!({}), res)["document"].clone();
+        for tube in doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+        {
+            match tube["id"].as_str().unwrap() {
+                "longtail-brace-drive" => tube["start"]["fraction"] = json!(0.7),
+                "longtail-rail-left" => tube["wall_mm"] = json!(wall),
+                _ => {}
+            }
+        }
+        doc["geometry"]["rear_triangle"]["stays"]["chain_drive"]["diameter_mm"] = json!(22.0);
+        doc
+    }
+
+    #[test]
+    fn longtail_apply_keeps_the_hand_edits_of_a_longtail_frame() {
+        let res = resources();
+        let doc = hand_edited_longtail(&res, 1.4);
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_width_mm": 165.0}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(next["geometry"]["longtail"]["deck_width_mm"], 165.0);
+        assert_eq!(
+            next["geometry"]["rear_triangle"],
+            doc["geometry"]["rear_triangle"]
+        );
+        for id in ["longtail-brace-drive", "longtail-rail-left"] {
+            let tube = |d: &Value| {
+                let list = d["geometry"]["topology"]["extra_tubes"].as_array().unwrap();
+                list.iter().find(|t| t["id"] == id).unwrap().clone()
+            };
+            assert_eq!(tube(&next), tube(&doc), "{id}");
+        }
+    }
+
+    #[test]
+    fn longtail_apply_refuses_a_kept_wall_the_new_deck_cannot_hold() {
+        let res = resources();
+        let doc = hand_edited_longtail(&res, 4.0);
+        call_err(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_thickness_mm": 7.0}}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn special_frame_apply_on_its_own_frame_changes_only_what_is_given() {
+        let res = resources();
+        for (family, fixture, key, value) in [
+            (
+                "tandem",
+                include_str!("../../../examples/tandem-two-station-study.json"),
+                "boom_x_mm",
+                745.0,
+            ),
+            (
+                "long_john",
+                include_str!("../../../examples/bakfiets-long-john-study.json"),
+                "bucket_length_mm",
+                700.0,
+            ),
+        ] {
+            let mut configuration: Value = serde_json::from_str(fixture).unwrap();
+            let mut doc = call(
+                "project.special_frame.apply",
+                json!({"family": family, "variant": "diamond", "configuration": configuration}),
+                &res,
+            )["document"]
+                .clone();
+            doc["geometry"]["down_tube"]["trim_start"] = json!(9.0);
+            // A Tandem cannot hold a custom rear triangle: its study then has no member graph.
+            if family == "long_john" {
+                let geometry = doc["geometry"].as_object_mut().unwrap();
+                crate::longtail_project::material_rear(geometry);
+                for stay in geometry["rear_triangle"]["stays"]
+                    .as_object_mut()
+                    .unwrap()
+                    .values_mut()
+                {
+                    stay.as_object_mut().unwrap().remove("start_host");
+                }
+                geometry["rear_triangle"]["stays"]["chain_drive"]["diameter_mm"] = json!(22.0);
+            }
+            let doc =
+                call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+            configuration[key] = json!(value);
+            let request = |doc: &Value| {
+                json!({"document": doc, "family": family, "variant": "diamond",
+                       "name": doc["geometry"]["name"], "configuration": configuration,
+                       "geometry": {"reach": doc["geometry"]["reach"]}})
+            };
+            let next = call("project.special_frame.apply", request(&doc), &res)["document"].clone();
+            assert_eq!(next["geometry"], doc["geometry"], "{family}");
+            assert_eq!(
+                next["special_frame"]["configuration"][key], value,
+                "{family}"
+            );
+
+            // A tube the variant does not have cannot be resolved: refused, not dropped.
+            let mut extra = doc.clone();
+            extra["geometry"]["topology"] = json!({"omit_top_tube": true});
+            call_err("project.special_frame.apply", request(&extra), &res);
+        }
+    }
+
     fn frame_and_stays() -> Value {
         json!({"head_tube": "steel", "chain_left": "carbon", "chain_drive": "titanium",
                "seat_left": "aluminium", "seat_drive": "steel"})

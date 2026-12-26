@@ -1306,6 +1306,10 @@ impl BikeCraftApp {
         }
         let changed = self.doc_mut().history.commit(document, kind, detail);
         self.recorded(changed);
+        if changed {
+            let doc = self.doc_mut();
+            crate::forms::studi::forget_stale(doc.history.document(), &mut doc.study_numbers);
+        }
         changed
     }
 

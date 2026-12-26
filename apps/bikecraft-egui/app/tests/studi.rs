@@ -436,7 +436,182 @@ fn close_to(got: f64, want: f64, what: &str) {
 
 /// The line and the button's label, when the frame and the study differ.
 fn line(a: &BikeCraftApp) -> Option<(String, String)> {
-    a.form().unwrap().field(NUMBERS).map(|f| (f.value.clone(), f.label.clone()))
+    a.form().unwrap().field(NUMBERS).filter(|f| !f.value.is_empty()).map(|f| (f.value.clone(), f.label.clone()))
+}
+
+/// A Long-tail frame opened from disk with a saved study that holds other numbers.
+fn lt_with_study(configuration: &[(&str, f64)], geometry: Value) -> BikeCraftApp {
+    let mut document = frame_of("longtail");
+    let mut saved = document["geometry"]["longtail"].clone();
+    for (key, value) in configuration {
+        saved[*key] = json!(value);
+    }
+    let mut study = json!({"configuration": saved});
+    if !geometry.is_null() {
+        study["geometry"] = geometry;
+    }
+    document["studies"]["longtail"] = json!({"source": "project", "project": study});
+    let mut a = app();
+    assert!(a.load(document, None, "opened", true));
+    a.open_command("longtail");
+    a
+}
+
+fn label(a: &BikeCraftApp, key: &str) -> String {
+    a.form().unwrap().field(key).unwrap().label.trim_end_matches(" (mm)").to_owned()
+}
+
+#[test]
+fn the_study_button_leaves_typed_numbers_alone() {
+    let mut a = lt_with_study(&[("deck_length_mm", 830.0), ("deck_width_mm", 170.0)], json!({"fork_length": 455}));
+    let fork = shown(&a, "fork_length");
+    set(&mut a, "deck_length_mm", "815");
+    set(&mut a, "fork_length", &(fork + 2.0).to_string());
+    let (said, _) = line(&a).expect("the width still differs");
+    assert!(said.starts_with(&label(&a, "deck_width_mm")) && !said.contains("815"), "{said}");
+    a.form_action(NUMBERS);
+    assert_eq!((shown(&a, "deck_length_mm"), shown(&a, "deck_width_mm")), (815.0, 170.0));
+    assert_eq!(shown(&a, "fork_length"), fork + 2.0, "a typed number of the other group");
+    assert_eq!(line(&a), None, "no untouched number differs");
+    assert!(a.form().unwrap().field(NUMBERS).is_some(), "the row stays: typed text is kept by row");
+
+    // The same on the way back to the frame's numbers.
+    a.form_action(PREVIEW);
+    assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
+    set(&mut a, "deck_length_mm", "822");
+    a.form_action(NUMBERS);
+    assert_eq!(shown(&a, "deck_length_mm"), 822.0);
+}
+
+#[test]
+fn apply_checks_the_study_it_would_save() {
+    // Frame: deck starts 515 ahead of the axle. Study: 580. 550 long suits only the frame.
+    for command in [PREVIEW, "apply_project"] {
+        let mut a = lt_with_study(&[("deck_front_from_axle_mm", 580.0), ("deck_width_mm", 170.0)], Value::Null);
+        let before = a.doc().document.clone();
+        set(&mut a, "deck_length_mm", "550");
+        a.form_action(command);
+        let after = a.doc().document.clone();
+        if command == PREVIEW {
+            assert_eq!(after, before, "a study that cannot be solved was saved");
+            assert!(a.panel().unwrap().error.is_some(), "no refusal");
+            assert_eq!(text(&a, "deck_length_mm"), "550", "the draft was lost");
+        } else {
+            assert_eq!(held(&after, "longtail", "deck_length_mm").as_f64(), Some(550.0));
+            assert_eq!(after["studies"], before["studies"], "the saved study must stay as it was");
+        }
+        let (said, _) = line(&a).expect("line");
+        assert!(said.starts_with(&label(&a, "deck_front_from_axle_mm")), "{command}: {said}");
+    }
+}
+
+#[test]
+fn a_saved_view_is_forgotten_when_the_frame_changes_or_the_panel_closes() {
+    let mut a = with_saved_study("longtail", "deck_width_mm");
+    change_frame(&mut a, "longtail", "deck_length_mm");
+    a.form_action(PREVIEW);
+    a.close_panel();
+    a.open_command("longtail");
+    close_to(shown(&a, "deck_length_mm"), held(&a.doc().document, "longtail", "deck_length_mm").as_f64().unwrap(), "reopened");
+
+    // Saved view, then an ordinary edit away and another one back.
+    set(&mut a, "deck_width_mm", "172");
+    a.form_action(PREVIEW);
+    let old = kept(&a.doc().document, "longtail", "deck_length_mm").as_f64().unwrap();
+    close_to(shown(&a, "deck_length_mm"), old, "saved view");
+    let here = a.doc().document.clone();
+    let live = change_frame(&mut a, "longtail", "deck_length_mm");
+    assert_ne!(live, old);
+    a.commit(here.clone(), "edit", "");
+    close_to(shown(&a, "deck_length_mm"), held(&here, "longtail", "deck_length_mm").as_f64().unwrap(), "back again");
+}
+
+#[test]
+fn numbers_that_look_the_same_keep_the_frame_s_exact_value() {
+    let payload = json!({"document": frame_of("longtail"), "configuration": {"deck_length_mm": 790.04}});
+    let resized = app().engine.operation("project.longtail.apply", payload).unwrap();
+    let mut saved = resized["geometry"]["longtail"].clone();
+    saved["deck_length_mm"] = json!(790.0);
+    saved["deck_width_mm"] = json!(170.04);
+    let mut document = resized;
+    document["studies"]["longtail"] = json!({"source": "project", "project": {"configuration": saved, "geometry": {"front_bsd": 600}}});
+    let mut a = app();
+    assert!(a.load(document, None, "opened", true));
+    a.open_command("longtail");
+    // Save: the saved numbers stay in sight, all but the one that reads like the frame's.
+    set(&mut a, "deck_thickness_mm", "26");
+    a.form_action(PREVIEW);
+    a.form_action("apply_project");
+    assert_eq!(held(&a.doc().document, "longtail", "deck_length_mm").as_f64(), Some(790.04));
+    // The button copies the study's number, not its rounded text, and names a custom wheel.
+    a.form_action(NUMBERS);
+    let field = a.form().unwrap().field("front_bsd").unwrap().clone();
+    let forms::Kind::Choice(options) = &field.kind else { panic!("front_bsd") };
+    let chosen = text(&a, "front_bsd");
+    assert!(options.iter().any(|(value, label)| *value == chosen && label.ends_with("mm")), "{chosen}: {options:?}");
+    close_to(shown(&a, "deck_width_mm"), 170.04, "button");
+    a.form_action("apply_project");
+    let width = held(&a.doc().document, "longtail", "deck_width_mm").as_f64().unwrap();
+    assert!((width - 170.04).abs() < 1e-9, "{width}");
+}
+
+#[test]
+fn a_locked_rear_tyre_width_does_not_stop_a_height_the_frame_takes() {
+    let mut document = frame_of("longtail");
+    document["geometry"]["rear_tire_height"] = json!(50.0);
+    document["geometry"]["rear_tire_width"] = json!(80.0);
+    document["constraints"]["locked_fields"] = json!(["rear_tire_width"]);
+    let configuration = document["geometry"]["longtail"].clone();
+    document["studies"]["longtail"] =
+        json!({"source": "project", "project": {"configuration": configuration, "geometry": {"rear_tire_height": 50.0}}});
+    let mut a = app();
+    assert!(a.load(document, None, "opened", true));
+    a.open_command("longtail");
+    for (field, value, command) in [("deck_width_mm", "165", PREVIEW), ("rear_tire_height", "52", "apply_project")] {
+        set(&mut a, field, value);
+        a.form_action(command);
+        assert!(a.panel().unwrap().error.is_none(), "{field}: {:?}", a.panel().unwrap().error);
+    }
+    let geometry = &a.doc().document["geometry"];
+    assert_eq!((geometry["rear_tire_height"].as_f64(), geometry["rear_tire_width"].as_f64()), (Some(52.0), Some(80.0)));
+}
+
+#[test]
+fn apply_configuration_on_a_long_john_keeps_hand_edits_and_ends_as_a_drag_does() {
+    let mut document = frame_of("long_john");
+    document["geometry"]["down_tube"]["trim_start"] = json!(9.0);
+    let mut a = app();
+    assert!(a.load(document, None, "opened", true));
+    let before = a.doc().document.clone();
+    let scene = a.doc().drawing.scene.clone();
+    let length = held(&before, "long_john", "bucket_length_mm").as_f64().unwrap() + 20.0;
+    let dragged = a.engine.change_component(&before, &scene, "bucket", "bucket_length_mm", length).unwrap();
+    a.open_command("long_john");
+    set(&mut a, "bucket_length_mm", &length.to_string());
+    a.form_action("apply_project");
+    let typed = &a.doc().document;
+    assert_eq!(typed["geometry"], dragged["geometry"]);
+    assert_eq!(typed["special_frame"], dragged["special_frame"]);
+    a.go_to(a.doc().history.steps().len() - 2);
+    assert_eq!(a.doc().document, before, "one Undo");
+}
+
+#[test]
+fn the_row_without_a_line_is_never_an_edit() {
+    let mut a = with_saved_study("longtail", "deck_width_mm");
+    change_frame(&mut a, "longtail", "deck_length_mm");
+    let typed = shown(&a, "deck_length_mm") + 1.0;
+    set(&mut a, "deck_length_mm", &typed.to_string());
+    set(&mut a, "deck_width_mm", "161");
+    assert_eq!(line(&a), None);
+    a.close_panel();
+    a.open_command("longtail");
+    assert!(!a.panel_pending(), "opening is not an edit");
+}
+
+#[test]
+fn the_portuguese_fork_length_is_feminine() {
+    assert_eq!(Lang::Pt.t("special.bakfiets.fork_length_mm"), "Comprimento da forqueta (mm)");
 }
 
 /// The frame changed elsewhere (a drag of its handle, another edit), as one step.
