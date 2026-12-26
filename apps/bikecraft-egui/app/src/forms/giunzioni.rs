@@ -217,7 +217,8 @@ fn build(c: &Ctx) -> Form {
     let columns = ["joints.joint", "joints.method", "joints.parameters"].iter().map(|k| c.t(k)).collect();
     f.push(Field::new("table", c.t("joints.all"), Kind::Table { columns, rows: table }, ""));
     for d in r["diagnostics"].as_array().into_iter().flatten() {
-        f.notes.push(format!("⚠ {}", d["message"].as_str().unwrap_or_default()));
+        let row = rows.iter().find(|row| row["id"] == d["joint"]).unwrap_or(&Value::Null);
+        f.notes.push(format!("⚠ {}", super::officina::joint_warning(c.lang, &c.app.tubes(), row, d)));
     }
     let inactive: Vec<&str> = r["inactive_overrides"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if !inactive.is_empty() {

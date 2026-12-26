@@ -47,7 +47,9 @@ pub mod ground;
 pub use family_names::{family_ids, fitting_words};
 pub use hole_wrap::tube_name;
 pub use family_names::{
-    family_name, fitting_name, fitting_owner, name_families_with, numbered_name, FamilyTubes,
+    family_name, generated_number, guide_named, linked_name, name_families_with,
+    numbered_name, part_name, row_name,
+    record_name, unique, FamilyTubes, Named,
     NameLookup,
 };
 mod hole_wrap;

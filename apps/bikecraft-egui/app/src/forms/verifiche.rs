@@ -1,5 +1,6 @@
 //! Mass and support edits, and read-only engineering reports.
 
+use super::record_names::Of;
 use serde_json::{json, Map, Value};
 
 use super::ciclista::{button, cached, choices, context, draft_values, run_with_button, setting, store, table, unchanged};
@@ -62,9 +63,9 @@ fn mass_label(ctx: &Ctx, row: &Value) -> String {
         match id.split_once(':') {
             Some((family, key)) if family.starts_with("cable_") => {
                 let name = if family == "cable_route" {
-                    super::features::titled_id(ctx.lang, &ctx.app.doc().document, "cables.route.title", key)
+                    super::record_names::titled(ctx.lang, &ctx.app.doc().document, "cables.route.title", Of::Route, key)
                 } else {
-                    super::features::fitting_label(ctx.lang, &ctx.app.doc().document, key)
+                    super::record_names::record(ctx.lang, &ctx.app.doc().document, Of::Guide, key)
                 };
                 // Keep any preset/length/status suffix and localize route values.
                 let mut rest = label.strip_prefix(id).unwrap_or("").to_owned();
@@ -441,7 +442,7 @@ fn clearance_rows(ctx: &Ctx, results: &Value) -> Vec<Vec<String>> {
             let part = if let Some((moving, fixed)) = id.split_once(':') {
                 let part = localized(ctx, "steering.part.", moving);
                 if let Some(id) = fixed.strip_suffix("_bottle") {
-                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", &super::features::id_in_text(ctx.lang, &ctx.app.doc().document, id))])
+                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", &super::record_names::id_in_text(ctx.lang, &ctx.app.doc().document, Of::Mount, id))])
                 } else {
                     let item = if fixed == "frame_bag" { ctx.t("cargo.bag.title") } else { localized(ctx, "steering.fixed.", fixed) };
                     format!("{part} · {item}")
@@ -964,7 +965,7 @@ fn connections(ctx: &Ctx) -> Form {
                 .into_iter()
                 .flatten()
                 .filter_map(|row| row["id"].as_str())
-                .map(|id| super::modello::body_label(ctx.lang, &ctx.app.tubes(), id))
+                .map(|id| super::modello::body_label(ctx.lang, &ctx.app.tubes(), &ctx.app.doc().document, &ctx.app.doc().drawing.scene, id))
                 .collect::<Vec<_>>()
                 .join(", ");
             if !proxies.is_empty() {

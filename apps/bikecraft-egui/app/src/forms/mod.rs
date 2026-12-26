@@ -29,6 +29,7 @@ pub(crate) mod diagram;
 #[cfg(not(target_family = "wasm"))]
 pub use diagram::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_joint};
 pub mod features;
+pub(crate) mod record_names;
 pub mod giunzioni;
 pub mod ispezione;
 mod panel_diagram;

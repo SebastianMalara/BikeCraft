@@ -10,6 +10,7 @@ use super::tubi::section;
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use egui::{Pos2, Stroke};
+use super::record_names::{record, Of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -242,37 +243,6 @@ fn mm(c: &Ctx, v: &Value) -> String {
     c.mm(v.as_f64())
 }
 
-/// How a mount, a fitting or a part of one reads (`attacco-1_right_linked`):
-/// its record is looked up in the document, a name the person typed stays.
-pub(crate) fn fitting_label(lang: crate::i18n::Lang, document: &Value, id: &str) -> String {
-    let records: Vec<&Value> =
-        [&document["accessories"], &document["cables"]["guides"]].into_iter().filter_map(Value::as_array).flatten().collect();
-    let owner = bikecraft_core::fitting_owner(records.iter().filter_map(|r| r["id"].as_str()), id);
-    // A hole of a mount the list no longer holds is still a part of it.
-    let owner = if owner == id { id.split_once("_boss_").map_or(id, |(mount, _)| mount) } else { owner };
-    let tube = records.iter().find(|r| r["id"] == owner).and_then(|r| r["tube"].as_str());
-    bikecraft_core::fitting_name(lang.index(), owner, tube.unwrap_or_default(), id)
-}
-
-/// An id the app made, inside a text that already names its kind: the number
-/// alone (`percorso-2` in "Route {id} added"). Anything else reads as
-/// [`fitting_label`] does.
-pub(crate) fn id_in_text(lang: crate::i18n::Lang, document: &Value, id: &str) -> String {
-    let made = ["attacco-", "guida-", "percorso-"].iter().find_map(|p| id.strip_prefix(p));
-    match made.filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
-        Some(n) => n.to_owned(),
-        None => fitting_label(lang, document, id),
-    }
-}
-
-/// An item of a list whose kind `title` names: `percorso-2` reads "Cable
-/// route 2", a name the person typed follows the title.
-pub(crate) fn titled_id(lang: crate::i18n::Lang, document: &Value, title: &str, id: &str) -> String {
-    let shown = id_in_text(lang, document, id);
-    let sep = if id.ends_with(&format!("-{shown}")) { " " } else { " · " };
-    [lang.t(title), sep, &shown].concat()
-}
-
 /// A short reading of a placement, for the panels that show it without editing it.
 pub fn summary(c: &Ctx, p: &Value) -> String {
     let reference = p["reference"].as_str().unwrap_or("start");
@@ -317,7 +287,7 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
             let p = &i.report["placement"];
             vec![
                 tube_label(c, i.tube()),
-                fitting_label(c.lang, &c.app.doc().document, i.id()),
+                item_name(c.lang, &c.app.doc().document, i.mount, i.id()),
                 c.t(&format!("features.type.{}", i.kind())),
                 mm(c, &p["station_mm"]),
                 p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))),
@@ -332,8 +302,10 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
         f.notes.push(c.t("features.empty"));
         return f;
     };
-    let name = |id: &str| fitting_label(c.lang, &c.app.doc().document, id);
-    let picks = all.iter().map(|i| (i.key.clone(), format!("{} · {}", tube_label(c, i.tube()), name(i.id())))).collect();
+    let name = |i: &Item| item_name(c.lang, &c.app.doc().document, i.mount, i.id());
+    // Two records that read the same on one tube also show their ids.
+    let shown: Vec<String> = all.iter().map(|i| format!("{} · {}", tube_label(c, i.tube()), name(i))).collect();
+    let picks = all.iter().zip(&shown).map(|(i, text)| (i.key.clone(), bikecraft_core::unique(text.clone(), i.id(), &shown))).collect();
     f.push(c.choice("item", "features.item", picks, &item.key).behaviour(Behaviour::Selector));
     f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
     f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
@@ -373,8 +345,9 @@ fn feature_letter(key: &str) -> Option<char> {
     })
 }
 
+/// What the clearance check hits: a datum, or a part of a mount.
 pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
-    let name = |mount: &str| bikecraft_core::fitting_name(lang.index(), mount, "", mount);
+    let name = |mount: &str| bikecraft_core::record_name(lang.index(), bikecraft_core::Named::Mount(mount));
     match id {
         "fork_crown" => lang.t("annotation.datum.fork_crown").into(),
         "front_tyre" => lang.t("useVariant.frontTire").into(),
@@ -382,17 +355,18 @@ pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
             if let Some(mount) = id.strip_suffix("_bottle") {
                 return lang.f("bossAccess.bottle", &[("id", &name(mount))]);
             }
-            for suffix in ["_cage_1", "_cage_2", "_rail"] {
-                if let Some(mount) = id.strip_suffix(suffix) {
-                    return format!("{} · {}", lang.t("attachment.cage"), name(mount));
-                }
-            }
-            match id.split_once("_boss_") {
-                Some((mount, _)) => bikecraft_core::fitting_name(lang.index(), mount, "", id),
-                None => name(id),
-            }
+            ["_cage_", "_rail", "_boss_", "_right", "_left"]
+                .iter()
+                .filter_map(|part| id.rfind(part))
+                .find_map(|at| super::record_names::mount_part(lang, &id[..at], &id[at..]))
+                .unwrap_or_else(|| name(id))
         }
     }
+}
+
+/// A feature's name: a mount's, or a guide record's.
+fn item_name(lang: crate::i18n::Lang, document: &Value, mount: bool, id: &str) -> String {
+    record(lang, document, if mount { Of::Mount } else { Of::Guide }, id)
 }
 
 fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
@@ -434,8 +408,9 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     f.push(controls("flat_deg", Unit::Deg));
     let shape = if pair["style"] == "square" { "M-24 -24h48v48h-48Z" } else { "M-18 -24H18A30 30 0 0 1 18 24H-18A30 30 0 0 1 -18 -24Z" };
     let angle = -pair["flat_deg"].as_f64().unwrap_or_default();
+    let bb = c.t("features.bbShort");
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="11" y="48">BB</text><text x="226" y="48">HT</text><text x="121" y="48">M5</text></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="11" y="48">{bb}</text><text x="226" y="48">HT</text><text x="121" y="48">M5</text></svg>"#
     );
     f.push(Field::new("r.face", c.t("pair.outside"), Kind::Diagram { svg, height: 93., marks: vec![] }, ""));
     for (key, label) in [("boss_diameter_mm", "attachment.bossDiameter"), ("boss_height_mm", "attachment.bossHeight")] {
@@ -463,7 +438,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     && g["station_mm"].as_f64() < m["placement"]["station_mm"].as_f64()
                 {
                     let id = g["id"].as_str().unwrap_or_default();
-                    list.push((id.into(), fitting_label(c.lang, &c.app.doc().document, id)));
+                    list.push((id.into(), record(c.lang, &c.app.doc().document, Of::Guide, id)));
                 }
             }
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
@@ -480,7 +455,7 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     Kind::Info,
                     format!(
                         "{} · {}° → {bb}",
-                        fitting_label(c.lang, &c.app.doc().document, id),
+                        record(c.lang, &c.app.doc().document, Of::Guide, id),
                         c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)
                     ),
                 )
@@ -1013,7 +988,7 @@ pub(super) fn panel_diagram_vents(c: &Ctx) -> Form {
     };
     let ids = |v: &Value| {
         let named = v.as_array().into_iter().flatten().filter_map(Value::as_str);
-        named.map(|id| fitting_label(c.lang, &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
+        named.map(|id| super::record_names::part(c.lang, &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
     };
     let rows = tubes
         .iter()
@@ -1158,7 +1133,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         .map(|i| {
             let tube = i.tube();
             TreeRow {
-                label: format!("{} · {}", host_name(lang, &app.tubes(), tube), fitting_label(lang, &app.doc().document, i.id())),
+                label: format!("{} · {}", host_name(lang, &app.tubes(), tube), item_name(lang, &app.doc().document, i.mount, i.id())),
                 value: lang.t(&format!("features.type.{}", i.kind())).into(),
                 cmd: "features",
                 sel: vec![("item".into(), i.key.clone())],
@@ -1294,7 +1269,7 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
     painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
     painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
     let units = app.settings.units;
-    let name = fitting_label(app.lang(), &app.doc().document, item.id());
+    let name = item_name(app.lang(), &app.doc().document, item.mount, item.id());
     let mut text = format!("{name} · {} {}", units.format(station, app.lang()), units.suffix());
     if !item.cuts_wall() {
         text.push_str(" · ");
@@ -1335,7 +1310,7 @@ mod obstacle_tests {
             assert_eq!(obstacle_label(lang, "fork_crown"), lang.t("annotation.datum.fork_crown"));
             assert_eq!(obstacle_label(lang, "front_tyre"), lang.t("useVariant.frontTire"));
             assert_eq!(obstacle_label(lang, "water_bottle"), lang.f("bossAccess.bottle", &[("id", "water")]));
-            assert!(obstacle_label(lang, "my_water_cage_2").ends_with("my_water"));
+            assert_eq!(obstacle_label(lang, "my_water_cage_2"), format!("my_water · {} 2", lang.t("attachment.cage")));
             assert_eq!(obstacle_label(lang, "custom"), "custom");
         }
     }

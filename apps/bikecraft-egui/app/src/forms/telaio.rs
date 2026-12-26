@@ -232,8 +232,11 @@ pub fn tubes_of(document: &Value) -> FamilyTubes {
 /// are translated, a typed one stays as typed.
 pub fn extra_tube_label(lang: crate::i18n::Lang, tubes: &FamilyTubes, id: &str) -> String {
     let id = id.strip_prefix("joint:").unwrap_or(id);
+    // A tube and a family's joint may share an id: a tube of the frame wins.
+    let tube = id.strip_prefix("extra_tube_").unwrap_or(id);
+    let joint = !tubes.added(tube) && tubes.joint(tube);
     tubes.distinct(id, |id| {
-        if tubes.made(id) {
+        if joint || tubes.made(id) {
             for key in [format!("shop.memberLabels.{id}"), format!("mine.joint.{id}")] {
                 if lang.has(&key) {
                     return lang.t(&key).to_owned();
@@ -241,7 +244,7 @@ pub fn extra_tube_label(lang: crate::i18n::Lang, tubes: &FamilyTubes, id: &str) 
             }
             // Joint names come with the deferred texts: the first ask starts
             // the load (native embeds them), and until then a general word.
-            if tubes.joint(id) {
+            if joint {
                 crate::forms::componenti::deferred::status_for(lang);
                 return lang.t("extraTube.joint").to_owned();
             }

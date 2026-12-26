@@ -526,5 +526,13 @@
     "es": "Radio del cordón TIG",
     "fr": "Rayon du cordon TIG",
     "pt": "Raio do cordão TIG"
-  }
+  },
+  "joints.warn.unknown_material": {"it": "{joint}: {value} non ha un materiale noto, quindi la compatibilità non è verificata", "en": "{joint}: {value} has no known material, so its compatibility is not checked", "de": "{joint}: {value} hat keinen bekannten Werkstoff, daher wird die Verträglichkeit nicht geprüft", "es": "{joint}: {value} no tiene un material conocido, así que no se comprueba la compatibilidad", "fr": "{joint} : {value} n’a pas de matériau connu, sa compatibilité n’est donc pas vérifiée", "pt": "{joint}: {value} não tem material conhecido, por isso a compatibilidade não é verificada"},
+  "joints.warn.incompatible_material": {"it": "{joint}: {method} non può unire tubi in {value}", "en": "{joint}: {method} cannot join {value} tubes", "de": "{joint}: {method} kann Rohre aus {value} nicht verbinden", "es": "{joint}: {method} no puede unir tubos de {value}", "fr": "{joint} : {method} ne peut pas assembler des tubes en {value}", "pt": "{joint}: {method} não pode unir tubos de {value}"},
+  "joints.warn.dissimilar_metals": {"it": "{joint}: il TIG non può fondere tra loro {value}", "en": "{joint}: TIG cannot fuse {value} to each other", "de": "{joint}: WIG kann {value} nicht miteinander verschmelzen", "es": "{joint}: TIG no puede fundir entre sí {value}", "fr": "{joint} : le TIG ne peut pas fusionner {value}", "pt": "{joint}: o TIG não pode fundir entre si {value}"},
+  "joints.warn.filler_mismatch": {"it": "{joint}: il materiale d’apporto {alloy} non è adatto a tubi in {value}", "en": "{joint}: filler {alloy} does not match {value} tubes", "de": "{joint}: Zusatzwerkstoff {alloy} passt nicht zu Rohren aus {value}", "es": "{joint}: el aporte {alloy} no corresponde a tubos de {value}", "fr": "{joint} : le métal d’apport {alloy} ne convient pas aux tubes en {value}", "pt": "{joint}: o material de adição {alloy} não corresponde a tubos de {value}"},
+  "joints.material.steel": {"it": "acciaio", "en": "steel", "de": "Stahl", "es": "acero", "fr": "acier", "pt": "aço"},
+  "joints.material.aluminium": {"it": "alluminio", "en": "aluminium", "de": "Aluminium", "es": "aluminio", "fr": "aluminium", "pt": "alumínio"},
+  "joints.material.titanium": {"it": "titanio", "en": "titanium", "de": "Titan", "es": "titanio", "fr": "titane", "pt": "titânio"},
+  "joints.material.carbon": {"it": "carbonio", "en": "carbon", "de": "Carbon", "es": "carbono", "fr": "carbone", "pt": "carbono"}
 }

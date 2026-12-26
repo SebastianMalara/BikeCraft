@@ -1780,12 +1780,13 @@ fn opts(c: &Ctx, prefix: &str, ids: &[&str]) -> Vec<(String, String)> {
 }
 
 fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
+    use super::record_names::Of;
     let kind = c.t(kind_key);
+    let (of, prefix) = if kind_key.starts_with("cables.purpose.") { (Of::Route, "percorso-") } else { (Of::Guide, "guida-") };
     // The app's own `guida-<n>` and `percorso-<n>` read as the kind's number.
-    let made = ["guida-", "percorso-"].iter().find_map(|p| id.strip_prefix(p)).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-    match made {
+    match bikecraft_core::generated_number(id, prefix) {
         Some(n) => format!("{kind} {n}"),
-        None => c.lang.f("cables.item", &[("kind", &kind), ("id", &super::features::fitting_label(c.lang, &c.app.doc().document, id))]),
+        None => c.lang.f("cables.item", &[("kind", &kind), ("id", &super::record_names::record(c.lang, &c.app.doc().document, of, id))]),
     }
 }
 
@@ -2067,7 +2068,8 @@ fn cable_error(lang: crate::i18n::Lang, document: &Value, message: &str) -> Stri
         ("Cable route ", " has coincident consecutive waypoints.", "cables.error.coincidentPoints"),
     ] {
         if let Some(id) = message.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix)).filter(|id| !id.contains(' ')) {
-            return lang.f(key, &[("id", &super::features::id_in_text(lang, document, id))]);
+            let of = if prefix.starts_with("Cable route") { super::record_names::Of::Route } else { super::record_names::Of::Guide };
+            return lang.f(key, &[("id", &super::record_names::id_in_text(lang, document, of, id))]);
         }
     }
     message.to_string()

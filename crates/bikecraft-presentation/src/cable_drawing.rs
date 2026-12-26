@@ -10,21 +10,36 @@ pub(super) fn lines(
     side: bool,
     style: Style,
     extent: &mut Vec<(f64, f64)>,
+    tubes: &FamilyTubes,
 ) {
-    for g in layout["guides"].as_array().unwrap() {
+    let guides = layout["guides"].as_array().unwrap();
+    let routes = layout["routes"].as_array().unwrap();
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let tags = told_apart(
+        guides
+            .iter()
+            .map(|g| {
+                let name = std::array::from_fn(|l| bikecraft_core::guide_named(l, g));
+                let tube = text(&g["tube"]);
+                let tube = if tube.is_empty() { raw("") } else { host(tubes, &tube) };
+                (name, tube, text(&g["id"]))
+            })
+            .chain(routes.iter().map(|r| {
+                let id = text(&r["id"]);
+                (route_name(&id), raw(""), id)
+            }))
+            .collect(),
+    );
+    let mut tags = tags.iter();
+    for g in guides {
         let (x, y) = project(p(&g["surface_mm"]), side);
         let id = esc(g["id"].as_str().unwrap());
         if g["kind"] == "port" {
             write!(svg,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
         }
-        let name = fitting(
-            g["id"].as_str().unwrap(),
-            g["tube"].as_str().unwrap_or_default(),
-            &g["id"],
-        );
-        tag(svg, x, y, style, &name, extent);
+        tag(svg, x, y, style, tags.next().unwrap(), extent);
     }
-    for r in layout["routes"].as_array().unwrap() {
+    for r in routes {
         let id = esc(r["id"].as_str().unwrap());
         let width = n(&r["diameter_mm"]).max(2.);
         let all = std::slice::from_ref(r);
@@ -54,12 +69,7 @@ pub(super) fn lines(
             write!(svg,r#"<polyline data-cable-route="{id}" data-routing="{mode}" points="{coords}" fill="none" stroke="{color}" stroke-width="{width:.3}"{dash}/>"#).unwrap();
         }
         let (x, y) = project(p(&r["points_mm"][0]), side);
-        let id = r["id"].as_str().unwrap();
-        let name = match id.strip_prefix("percorso-") {
-            Some(n) => label("line").map(|word| format!("{word} {n}")),
-            None => raw(id),
-        };
-        tag(svg, x, y + 16., style, &name, extent);
+        tag(svg, x, y + 16., style, tags.next().unwrap(), extent);
     }
 }
 
@@ -126,10 +136,39 @@ fn room(value: &Cell, style: Style, flat: f64) -> f64 {
     }
 }
 
-/// A mount, guide or part of one in words; a name the person typed stays.
-fn fitting(owner: &str, tube: &str, id: &Value) -> Cell {
-    let id = id.as_str().unwrap_or_default();
-    std::array::from_fn(|language| bikecraft_core::fitting_name(language, owner, tube, id))
+/// A route's supports, by their records.
+fn fitted(guides: &Value, id: &str) -> Cell {
+    std::array::from_fn(|l| bikecraft_core::linked_name(l, guides, id))
+}
+
+/// Each tag's text. One that would repeat says which tube it is on; if it
+/// still repeats, or it has no tube, its id.
+fn told_apart(tags: Vec<(Cell, Cell, String)>) -> Vec<Cell> {
+    (0..tags.len())
+        .map(|i| {
+            let (name, host, id) = &tags[i];
+            std::array::from_fn(|l| {
+                let same = |other: &&(Cell, Cell, String)| other.0[l] == name[l];
+                if tags.iter().filter(same).count() < 2 {
+                    return name[l].clone();
+                }
+                let here = |other: &&(Cell, Cell, String)| same(other) && other.1[l] == host[l];
+                let mut text = name[l].clone();
+                if !host[l].is_empty() {
+                    text = format!("{text} · {}", host[l]);
+                }
+                if tags.iter().filter(here).count() > 1 {
+                    text = format!("{text} ({id})");
+                }
+                text
+            })
+        })
+        .collect()
+}
+
+/// A route in full: the app's `percorso-<n>` in words.
+fn route_name(id: &str) -> Cell {
+    std::array::from_fn(|l| bikecraft_core::record_name(l, bikecraft_core::Named::Route(id)))
 }
 
 /// A host: the schedule's own word, or the added tube's name.
@@ -143,7 +182,7 @@ fn host(tubes: &FamilyTubes, id: &str) -> Cell {
 
 /// The app's `percorso-<n>` reads as its number under the line column.
 fn line(id: &str) -> Cell {
-    raw(id.strip_prefix("percorso-").unwrap_or(id))
+    raw(bikecraft_core::generated_number(id, "percorso-").unwrap_or(id))
 }
 
 type Cell = [String; 6];
@@ -377,11 +416,7 @@ pub(super) fn schedule(
                 refs.as_slice()
             } {
                 rows.push(vec![
-                    fitting(
-                        h["id"].as_str().unwrap(),
-                        h["tube"].as_str().unwrap_or_default(),
-                        &h["id"],
-                    ),
+                    fitted(&layout["guides"], h["id"].as_str().unwrap()),
                     line(r["id"].as_str().unwrap_or("—")),
                     label(r["purpose"].as_str().unwrap_or("—")),
                     label(r["routing"].as_str().unwrap_or("—")),
@@ -412,9 +447,7 @@ pub(super) fn schedule(
                 .flatten()
                 .filter_map(Value::as_str)
                 .map(|id| {
-                    std::array::from_fn::<_, 6, _>(|language| {
-                        bikecraft_core::fitting_name(language, id, "", id)
-                    })
+                    fitted(&layout["guides"], id)
                 })
                 .collect();
             let fittings: Cell = std::array::from_fn(|language| {
@@ -480,12 +513,21 @@ pub(super) fn hole_table(
             }
             _ => "port",
         };
+        // Two records may read the same on one tube: then each shows its id.
+        let name: Cell = std::array::from_fn(|l| {
+            let name = bikecraft_core::row_name(l, h);
+            let clash = holes.iter().any(|other| {
+                other["feature"] != h["feature"]
+                    && other["host"] == h["host"]
+                    && bikecraft_core::row_name(l, other) == name
+            });
+            match h["feature"].as_str() {
+                Some(id) if clash => format!("{name} ({id})"),
+                _ => name,
+            }
+        });
         rows.push(vec![
-            fitting(
-                h["feature"].as_str().or(h["id"].as_str()).unwrap_or_default(),
-                h["host"].as_str().unwrap_or_default(),
-                &h["id"],
-            ),
+            name,
             label(kind),
             host(tubes, h["host"].as_str().unwrap_or("")),
             decimal(&number(&h["station_mm"], "")),
@@ -516,12 +558,14 @@ pub(super) fn hole_table(
     for pair in pairs {
         for b in pair["bosses"].as_array().into_iter().flatten() {
             let at = &b["placement"];
+            let mount = pair["id"].as_str().unwrap_or_default();
+            let part = at["feature_id"].as_str().unwrap_or_default();
+            let part = part.strip_prefix(mount).unwrap_or("");
             rows.push(vec![
-                fitting(
-                    pair["id"].as_str().unwrap_or_default(),
-                    "down_tube",
-                    &at["feature_id"],
-                ),
+                std::array::from_fn(|l| {
+                    let mount = bikecraft_core::Named::Mount(mount);
+                    bikecraft_core::part_name(l, mount, part).unwrap_or_else(|| part.to_owned())
+                }),
                 label("boss"),
                 label("down_tube"),
                 decimal(&number(&at["station_mm"], "")),

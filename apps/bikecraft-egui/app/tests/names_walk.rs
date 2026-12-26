@@ -96,7 +96,7 @@ fn shown(app: &mut BikeCraftApp, lang: Lang) -> Vec<(String, String)> {
     out.extend(drawing.parts.iter().map(|p| ("tree".to_owned(), part_label(lang, &app.tubes(), &p.id))));
     out.extend(drawing.nodes.iter().map(|n| ("handle".to_owned(), node_name(lang, &app.tubes(), n))));
     if let Ok(mesh) = bikecraft_core::cad::preview_mesh(&app.doc().document, bikecraft_core::cad::Space::Ground, app.engine.resources()) {
-        out.extend(mesh.bodies.iter().map(|b| ("3d".to_owned(), body_label(lang, &app.tubes(), &b.id))));
+        out.extend(mesh.bodies.iter().map(|b| ("3d".to_owned(), body_label(lang, &app.tubes(), &app.doc().document, &app.doc().drawing.scene, &b.id))));
     }
     for command in COMMANDS {
         app.open_command(command.id);

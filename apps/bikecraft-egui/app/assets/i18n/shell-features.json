@@ -281,12 +281,12 @@
     "pt": "Deslocamento na face"
   },
   "features.type.boss": {
-    "it": "Boss",
+    "it": "Boccola",
     "en": "Boss",
-    "de": "Gewindeöse",
-    "es": "Casquillo roscado",
-    "fr": "Insert",
-    "pt": "Inserto roscado"
+    "de": "Gewindebuchse",
+    "es": "Inserto roscado",
+    "fr": "Insert fileté",
+    "pt": "Insert roscado"
   },
   "features.type.rivnut": {
     "it": "Inserto a rivetto",
@@ -1335,5 +1335,7 @@
     "es": "Herrajes superpuestos",
     "fr": "Fixations superposées",
     "pt": "Peças sobrepostas"
-  }
+  },
+  "features.type.slot": {"it": "Taglio del piantone", "en": "Seat slot", "de": "Sitzrohrschlitz", "es": "Ranura del tubo del sillín", "fr": "Fente du tube de selle", "pt": "Ranhura do tubo do selim"},
+  "features.type.relief": {"it": "Foro di scarico tensioni", "en": "Relief hole", "de": "Entlastungsbohrung", "es": "Agujero de alivio", "fr": "Trou de décharge", "pt": "Furo de alívio"}
 }

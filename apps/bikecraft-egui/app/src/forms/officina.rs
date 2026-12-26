@@ -377,7 +377,8 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
         let pair_length =
             |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
         let feature = m["id"].as_str().unwrap_or_default();
-        let feature = bikecraft_core::fitting_name(lang.index(), feature, "", feature);
+        let mount = feature;
+        let feature = bikecraft_core::record_name(lang.index(), bikecraft_core::Named::Mount(mount));
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
         notes.push((
@@ -414,10 +415,16 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
             .iter()
             .filter(|r| r["entry_deg"].is_number())
             .filter_map(|r| r["fittings"][0].as_str())
-            .map(|id| bikecraft_core::fitting_name(lang.index(), id, "", id))
+            .map(|id| {
+                // A saved stop, else the one this mount's side brings with it.
+                match id.strip_prefix(mount).filter(|rest| matches!(*rest, "_right_linked" | "_left_linked")) {
+                    Some(rest) => super::record_names::mount_part(lang, mount, rest).unwrap_or_else(|| id.to_owned()),
+                    None => super::record_names::record(lang, &Value::Null, super::record_names::Of::Guide, id),
+                }
+            })
             .collect::<Vec<_>>()
             .join(" / ");
-        notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
+        notes.push((false, format!("{} · {links} → {}", key(&hw["routing"]), t("features.bbShort"))));
         if m["coaxial"] == false {
             notes.push((true, t("pair.axes")));
         }
@@ -459,12 +466,37 @@ pub(super) fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     }
 }
 
+/// A material warning in words, from its code and the joint's own data. The
+/// core's message, with its ids, stays as it is for programs.
+pub(crate) fn joint_warning(lang: Lang, tubes: &FamilyTubes, row: &Value, diagnostic: &Value) -> String {
+    let message = diagnostic["message"].as_str().unwrap_or_default();
+    let code = diagnostic["code"].as_str().unwrap_or_default();
+    let material = |id: &str| label_or(lang, &format!("joints.material.{id}"), id);
+    let materials: Vec<&str> = array(&row["materials"]).iter().filter_map(Value::as_str).collect();
+    let value = match code {
+        "unknown_material" => array(&row["members"])
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|member| message.contains(&format!("the {member} has")))
+            .map(|member| member_label(lang, tubes, member)),
+        "incompatible_material" => materials.iter().find(|m| message.ends_with(&format!("join {m} tubes"))).map(|m| material(m)),
+        "dissimilar_metals" => Some(materials.iter().map(|m| material(m)).collect::<Vec<_>>().join(" + ")),
+        "filler_mismatch" => materials.first().map(|m| material(m)),
+        _ => None,
+    };
+    let Some(value) = value else { return message.to_owned() };
+    let joint = joint_name(lang, tubes, row["id"].as_str().unwrap_or_default());
+    let method = label_or(lang, &format!("joints.method.{}", row["method"].as_str().unwrap_or_default()), "");
+    let alloy = row["parameters"]["filler_alloy"]["value"].as_str().unwrap_or_default();
+    lang.f(&format!("joints.warn.{code}"), &[("joint", &joint), ("value", &value), ("method", &method), ("alloy", alloy)])
+}
+
 /// The joint sheet's material diagnostics (`true`) and fabrication notes, also
 /// listed by Project checks.
 fn joint_findings(lang: Lang, tubes: &FamilyTubes, report: &Value) -> Notes {
     let mut out = Vec::new();
     for j in array(&report["joints"]["joints"]) {
-        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, d["message"].as_str().unwrap_or_default().to_string())));
+        out.extend(array(&j["diagnostics"]).iter().map(|d| (true, joint_warning(lang, tubes, j, d))));
         let joint = joint_name(lang, tubes, j["id"].as_str().unwrap_or_default());
         for n in array(&j["notes"]) {
             let key = format!("joints.note.{}", n["code"].as_str().unwrap_or_default());
@@ -552,7 +584,7 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
     }
     let mut extra = |id: &str, dimensions: String| {
         for end in ["start", "end"] {
-            let name = if id == "stoker-seat" { stoker.to_string() } else { super::telaio::extra_tube_label(lang, tubes, id) };
+            let name = if id == "stoker-seat" && tubes.made(id) { stoker.to_string() } else { super::telaio::extra_tube_label(lang, tubes, id) };
             let mut label = format!("{name} · {}", lang.t(&format!("cables.guide.{end}")));
             if show_stock {
                 label.push_str(&format!(" · {dimensions}"));
@@ -583,10 +615,7 @@ fn joint_choices(lang: Lang, scene: &Value, document: &Value, show_stock: bool) 
     // #244: each gusset's flat 1:1 pattern.
     for item in array(&scene["gussets"]["items"]) {
         let id = item["id"].as_str().unwrap_or_default();
-        // The app's id is the joint's key: its label says which gusset.
-        let named = format!("gusset.add.{id}");
-        let label = if lang.has(&named) { lang.t(&named).to_owned() } else { lang.f("miter.gusset.joint", &[("id", id)]) };
-        out.push((format!("gusset:{id}"), label));
+        out.push((format!("gusset:{id}"), super::record_names::gusset(lang, tubes, item)));
     }
     out
 }
@@ -819,7 +848,7 @@ pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, S
     for (joint, _) in joints {
         let Some((id, _)) = joint.strip_prefix("extra:").and_then(|s| s.rsplit_once(':')) else { continue };
         // A tandem's stoker seat tube is its seat tube, which has a sheet.
-        if id == "stoker-seat" || added.iter().any(|t| t["id"] == id && t["material"].is_string()) {
+        if (id == "stoker-seat" && app.tubes().made(id)) || added.iter().any(|t| t["id"] == id && t["material"].is_string()) {
             continue;
         }
         if !ids.contains(&id) && printed.is_none_or(|p| p.iter().any(|t| t["tube_id"] == id)) {
@@ -962,7 +991,7 @@ pub(crate) fn skipped_holes(lang: Lang, document: &Value, report: &Value) -> Opt
     let ids: Vec<_> = array(&report["skipped_holes"])
         .iter()
         .filter_map(|h| h["id"].as_str())
-        .map(|id| super::features::fitting_label(lang, document, id))
+        .map(|id| super::record_names::part(lang, document, id))
         .collect();
     (!ids.is_empty()).then(|| lang.f("miter.drill.skipped", &[("holes", &ids.join(", "))]))
 }

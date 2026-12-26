@@ -123,7 +123,7 @@ fn incompatible_pairs_are_refused_and_existing_ones_reported() {
     road["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
     let a = open(road);
     let notes = a.form().unwrap().notes;
-    assert!(notes.iter().any(|n| n.contains("top_head: lugged_brazed cannot join titanium")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("Top tube → head tube: Lugged brazing cannot join titanium tubes")), "{notes:?}");
 }
 
 /// #233: lugged and bonded settings choose how the socket end is cut.

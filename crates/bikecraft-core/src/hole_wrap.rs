@@ -48,6 +48,7 @@ pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
             row["developed_mm"] = b["developed_mm"].clone();
             row["flat_deg"] = m["trunnions"]["flat_deg"].clone();
 
+            row["several_pairs"] = json!(pairs(solved).count() > 1);
             row["braze"] = json!(format!("{project} / Rev {revision:.10}"));
             rows.push(row);
         }
@@ -145,10 +146,8 @@ fn decimal(text: String, language: Language) -> String {
 
 /// The fitting a row belongs to, in words; the plain-letter caption drops the
 /// accents its fonts lack.
-fn name(row: &Value, id: &str, ascii: bool, language: Language) -> String {
-    let owner = row["feature"].as_str().unwrap_or(id);
-    let tube = row["tube"].as_str().or(row["host"].as_str()).unwrap_or_default();
-    let name = crate::family_names::fitting_name(language as usize, owner, tube, id);
+fn name(row: &Value, ascii: bool, language: Language) -> String {
+    let name = crate::family_names::row_name(language as usize, row);
     if !ascii {
         return name;
     }
@@ -172,8 +171,16 @@ fn name(row: &Value, id: &str, ascii: bool, language: Language) -> String {
 fn caption(row: &Value, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
         let side = if row["side"] == "right" { "R" } else { "L" };
+        // With more than one pair on the frame, each mark says which.
+        let pair = if row["several_pairs"] == true {
+            let mount = row["feature"].as_str().unwrap_or_default();
+            let mount = crate::family_names::Named::Mount(mount);
+            format!("{} {side}", crate::family_names::record_name(language as usize, mount))
+        } else {
+            side.to_owned()
+        };
         return format!(
-            "{side} {}{}",
+            "{pair} {}{}",
             decimal(
                 format!("{:+.1}", number(&row["flat_deg"])),
                 language
@@ -181,7 +188,7 @@ fn caption(row: &Value, ascii: bool, language: Language) -> String {
             if ascii { " deg" } else { "°" }
         );
     }
-    let mut text = name(row, row["id"].as_str().unwrap_or_default(), ascii, language);
+    let mut text = name(row, ascii, language);
     let (diameter, by, angle, degree) = if ascii {
         ("D", "x", " tool ", "deg")
     } else {
@@ -302,8 +309,7 @@ pub(crate) fn place(
         }
         out.push(WrapHole {
             braze: row["braze"].as_str().map(|mark| {
-                let id = row["feature"].as_str().unwrap_or_default();
-                format!("{mark} / {}", name(row, id, true, language))
+                format!("{mark} / {}", name(row, true, language))
             }),
             drive_first: sense > 0.,
             head_at_top: along < 0.,
@@ -355,15 +361,22 @@ pub fn tube_name(language: usize, tubes: &FamilyTubes, host: &str) -> String {
 }
 
 pub(crate) fn host_name(language: Language, tubes: &FamilyTubes, host: &str) -> String {
-    let host = host.strip_prefix("extra_tube_").unwrap_or(host);
-    tubes.distinct(host, |id| {
+    let bare = host.strip_prefix("extra_tube_");
+    // An added tube may take a standard member's id: it stays its own.
+    let added = bare.is_some() || tubes.added(host);
+    tubes.distinct(bare.unwrap_or(host), |id| {
         crate::family_names::numbered_name(id, language as usize)
-            .unwrap_or_else(|| named_host(language, tubes, id).to_owned())
+            .unwrap_or_else(|| named_host(language, tubes, id, added).to_owned())
     })
 }
 
-fn named_host<'a>(language: Language, tubes: &FamilyTubes, host: &'a str) -> &'a str {
-    match host {
+fn named_host<'a>(
+    language: Language,
+    tubes: &FamilyTubes,
+    host: &'a str,
+    added: bool,
+) -> &'a str {
+    match if added { "" } else { host } {
         "top_tube" => language.choose(
             "Orizzontale",
             "Top tube",

@@ -87,9 +87,17 @@ impl FamilyTubes {
         self.ids.iter().any(|own| own == id)
     }
 
-    /// Whether `id` is a joint a family made.
+    /// Whether `id` is a nominal joint a family placed. A tube of the same id
+    /// is the person's own: the two are different records.
     pub fn joint(&self, id: &str) -> bool {
-        JOINTS.contains(&id) && self.made(id)
+        let of = |prefixes: &[&str]| prefixes.iter().any(|p| id.starts_with(p));
+        JOINTS.contains(&id)
+            && ((self.longtail && of(&["longtail-"]))
+                || (self.cargo
+                    && (of(&["deck-", "column-", "beam-", "steering-", "fork-", "rod-"])
+                        || matches!(id, "mixte-left" | "mixte-right")))
+                || (self.tandem
+                    && (of(&["captain-"]) || matches!(id, "mixte-left" | "mixte-drive"))))
     }
 
     /// The tube's label, from `name`. Where another tube of the frame would
@@ -107,16 +115,9 @@ impl FamilyTubes {
     /// Whether a family made the tube `id` (bare or `extra_tube_<id>`).
     pub fn made(&self, id: &str) -> bool {
         let id = id.strip_prefix("extra_tube_").unwrap_or(id);
-        let joint = |prefix: &[&str]| JOINTS.contains(&id) && prefix.iter().any(|p| id.starts_with(p));
-        (self.longtail && (LONGTAIL.contains(&id) || joint(&["longtail-"])))
-            || (self.cargo
-                && (CARGO.contains(&id)
-                    || joint(&["deck-", "column-", "beam-", "steering-", "fork-", "rod-"])
-                    || matches!(id, "mixte-left" | "mixte-right")))
-            || (self.tandem
-                && (TANDEM.contains(&id)
-                    || joint(&["captain-"])
-                    || matches!(id, "mixte-left" | "mixte-drive")))
+        (self.longtail && LONGTAIL.contains(&id))
+            || (self.cargo && CARGO.contains(&id))
+            || (self.tandem && TANDEM.contains(&id))
             || self.mixte.is_some_and(|pair| MIXTE[pair].contains(&id))
             || (self.branched && BRANCHED.contains(&id))
             || (self.bridge && id == "step-through-bridge")
@@ -246,83 +247,197 @@ pub fn family_ids() -> impl Iterator<Item = &'static str> {
     NAMES.iter().map(|(id, _)| *id)
 }
 
-/// The mount or fitting `id` belongs to: the longest of `owners` it is, or
-/// starts with. A part's id is `<owner>_<part>`.
-pub fn fitting_owner<'a>(owners: impl IntoIterator<Item = &'a str>, id: &'a str) -> &'a str {
-    owners
-        .into_iter()
-        .filter(|o| {
-            id.strip_prefix(o)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
-        })
-        .max_by_key(|o| o.len())
-        .unwrap_or(id)
+/// What a fitted name is for. The caller knows which record it holds and says
+/// so; nothing here guesses the kind from the id's text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Named<'a> {
+    /// An accessory mount: the app makes `attacco-<n>`.
+    Mount(&'a str),
+    /// A cable guide, port or stop: the app makes `guida-<n>`, the venting
+    /// proposals `vent-<tube>[-<n>]` and `drain-<tube>[-<n>]`.
+    Guide {
+        id: &'a str,
+        fitting: &'a str,
+        tube: &'a str,
+    },
+    /// A cable route: the app makes `percorso-<n>`.
+    Route(&'a str),
+    /// The seat slot's own parts, with ids of the core's.
+    SeatSlot(&'a str),
 }
 
-/// How a fitted feature reads: the app's `attacco-<n>`, `guida-<n>` and vent
-/// ids in words, a name the person typed as typed, and the part of it `id`
-/// names (side, boss number, linked stop). `owner` is the saved record's id and
-/// `tube` its host.
-pub fn fitting_name(language: usize, owner: &str, tube: &str, id: &str) -> String {
-    let numbered = |prefix: &str| {
-        owner
-            .strip_prefix(prefix)
-            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+/// The `<n>` of a generator: decimal, from 1, with no leading zero.
+pub fn generated_number<'a>(id: &'a str, prefix: &str) -> Option<&'a str> {
+    id.strip_prefix(prefix).filter(|n| {
+        !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
+    })
+}
+
+/// How a record reads: a generated id in words, anything else as typed.
+pub fn record_name(language: usize, named: Named) -> String {
+    let numbered = |key: &str, n: &str| format!("{} {n}", word(key, language));
+    match named {
+        Named::Mount(id) => generated_number(id, "attacco-").map_or_else(
+            || id.to_owned(),
+            |n| word("@m3d.body.mount", language).replace("{n}", n),
+        ),
+        Named::Route(id) => generated_number(id, "percorso-").map_or_else(
+            || id.to_owned(),
+            |n| numbered("@cables.route.title", n),
+        ),
+        Named::Guide { id, fitting, tube } => {
+            if let Some(n) = generated_number(id, "guida-") {
+                return numbered("@features.type.guide", n);
+            }
+            drilled(language, id, fitting, tube).unwrap_or_else(|| id.to_owned())
+        }
+        Named::SeatSlot(id) => match id {
+            "seat_slot" => word("@features.type.slot", language).to_owned(),
+            "seat_slot_relief" => word("@features.type.relief", language).to_owned(),
+            "seat_collar" => word("@m3d.body.collar", language).to_owned(),
+            _ => generated_number(id, "seat_binder_").map_or_else(
+                || id.to_owned(),
+                |n| numbered("@m3d.body.binder", n),
+            ),
+        },
+    }
+}
+
+/// `venting.rs`'s own ids for a vent or drain fitting: the tube it was
+/// proposed for, hyphenated, then `-<n>` from the second one.
+fn drilled(language: usize, id: &str, fitting: &str, tube: &str) -> Option<String> {
+    let (prefix, key) = match fitting {
+        "vent" => ("vent-", "@features.type.vent"),
+        "drain" => ("drain-", "@features.type.drain"),
+        _ => return None,
     };
-    // The vent and drain ids `venting.rs` makes, wherever the hole is drilled:
-    // (kind, number, the tube the id names).
-    let drilled = ["vent", "drain"].into_iter().find_map(|kind| {
-        let rest = owner.strip_prefix(kind)?.strip_prefix('-')?;
-        [tube, "bb_shell"]
-            .into_iter()
-            .chain(crate::venting::TUBES)
-            .filter(|named| !named.is_empty())
-            .find_map(|named| {
-                let n = rest.strip_prefix(named.replace('_', "-").as_str())?;
-                let n = n.strip_prefix('-').unwrap_or(n);
-                n.bytes()
-                    .all(|b| b.is_ascii_digit())
-                    .then_some((kind, n, named))
-            })
-    });
-    let mut name = if let Some(n) = numbered("attacco-") {
-        word("@m3d.body.mount", language).replace("{n}", n)
-    } else if let Some(n) = numbered("guida-") {
-        format!("{} {n}", word("@features.type.guide", language))
-    } else if let Some((kind, n, named)) = drilled {
-        let key = if kind == "vent" {
-            "@features.type.vent"
-        } else {
-            "@features.type.drain"
-        };
-        let mut name = format!("{} {n}", word(key, language))
+    let rest = id.strip_prefix(prefix)?;
+    let (named, n) = [tube, "bb_shell"]
+        .into_iter()
+        .chain(crate::venting::TUBES)
+        .filter(|named| !named.is_empty())
+        .find_map(|named| {
+            let tail = rest.strip_prefix(named.replace('_', "-").as_str())?;
+            let n = if tail.is_empty() {
+                tail
+            } else {
+                generated_number(tail, "-")?
+            };
+            Some((named, n))
+        })?;
+    let mut name = format!("{} {n}", word(key, language))
+        .trim_end()
+        .to_owned();
+    // Drilled away from the tube the id names: say which one it serves.
+    if !tube.is_empty() && named != tube {
+        let served = crate::hole_wrap::tube_name(language, &Default::default(), named);
+        name = format!("{name} · {served}");
+    }
+    Some(name)
+}
+
+/// The words of a part, by its token in the part's id.
+const PARTS: &[(&str, &str)] = &[
+    ("right", "@pair.right"),
+    ("left", "@pair.left"),
+    ("linked", "@features.type.stop"),
+    ("boss", "@features.type.boss"),
+    ("cage", "@attachment.cage"),
+    ("rail", "@m3d.body.rail"),
+    ("bottle", "@m3d.body.bottle"),
+    ("adapter", "@m3d.body.adapter"),
+    ("base", "@run.base"),
+    ("clip", "@features.type.clip"),
+    ("sleeve", "@m3d.body.sleeve"),
+    ("stop", "@features.type.stop"),
+];
+
+/// A part of a record, by what follows the record's id in the part's: a
+/// mount's `_boss_2`, `_cage_1`, `_right`, `_left_linked_1_stop`, a guide's
+/// `_1_clip` or `_base`. `None` when it is none of these.
+pub fn part_name(language: usize, named: Named, suffix: &str) -> Option<String> {
+    let mut name = record_name(language, named);
+    if suffix.is_empty() {
+        return Some(name);
+    }
+    let mut tokens = suffix.strip_prefix('_')?.split('_');
+    while let Some(mut token) = tokens.next() {
+        // A channel's number comes before its part, a boss's or a cage's after.
+        let mut n = "";
+        if generated_number(token, "").is_some() {
+            (n, token) = (token, tokens.next()?);
+        } else if matches!(token, "boss" | "cage") {
+            n = tokens.next().filter(|n| generated_number(n, "").is_some())?;
+        }
+        let key = PARTS.iter().find(|(part, _)| *part == token)?.1;
+        name = format!("{name} · {} {n}", word(key, language))
             .trim_end()
             .to_owned();
-        // Drilled away from the tube the id names: say which one it serves.
-        if !tube.is_empty() && named != tube {
-            let served = crate::hole_wrap::tube_name(language, &Default::default(), named);
-            name = format!("{name} · {served}");
-        }
-        name
-    } else {
-        owner.to_owned()
-    };
-    let mut rest = id.strip_prefix(owner).unwrap_or("").trim_start_matches('_');
-    for (side, key) in [("left", "@pair.left"), ("right", "@pair.right")] {
-        if let Some(tail) = rest.strip_prefix(side) {
-            name = format!("{name} · {}", word(key, language));
-            rest = tail.trim_start_matches('_');
-        }
     }
-    if rest == "linked" {
-        format!("{name} · {}", word("@features.type.stop", language))
-    } else if let Some(n) = rest.strip_prefix("boss_") {
-        let boss = word("@m3d.body.boss", language).replace("{n}", n);
-        format!("{name} · {boss}")
-    } else if rest.is_empty() {
-        name
+    Some(name)
+}
+
+/// A saved or resolved cable guide record.
+pub fn guide_named(language: usize, guide: &Value) -> String {
+    let text = |key: &str| guide[key].as_str().unwrap_or_default();
+    record_name(
+        language,
+        Named::Guide {
+            id: text("id"),
+            fitting: text("fitting"),
+            tube: text("tube"),
+        },
+    )
+}
+
+/// The fitting a cable route or a shifter pair points at: one of `guides`, or
+/// the stop a mount's `<mount>_<side>_linked` pair brings with it.
+pub fn linked_name(language: usize, guides: &Value, id: &str) -> String {
+    let records = guides.as_array().into_iter().flatten();
+    if let Some(guide) = records.into_iter().find(|g| g["id"] == id) {
+        return guide_named(language, guide);
+    }
+    ["_right_linked", "_left_linked"]
+        .into_iter()
+        .find_map(|suffix| {
+            let mount = id.strip_suffix(suffix)?;
+            part_name(language, Named::Mount(mount), suffix)
+        })
+        .unwrap_or_else(|| id.to_owned())
+}
+
+/// A row of the drill list (a boss, a port, the seat slot or a brazing mark),
+/// by the record that made it.
+pub fn row_name(language: usize, row: &Value) -> String {
+    let text = |key: &str| row[key].as_str().unwrap_or_default();
+    let id = text("id");
+    let owner = row["feature"].as_str().unwrap_or(id);
+    let suffix = id.strip_prefix(owner).unwrap_or("");
+    match text("kind") {
+        "slot" | "relief" => record_name(language, Named::SeatSlot(id)),
+        "port" => {
+            let tube = row["host"].as_str().or(row["tube"].as_str());
+            record_name(
+                language,
+                Named::Guide {
+                    id: owner,
+                    fitting: text("fitting"),
+                    tube: tube.unwrap_or_default(),
+                },
+            )
+        }
+        _ => part_name(language, Named::Mount(owner), suffix).unwrap_or_else(|| id.to_owned()),
+    }
+}
+
+/// `name`, with the id in brackets when another record of the same list or
+/// sheet reads the same. `others` are the names of all the records, this one
+/// included.
+pub fn unique(name: String, id: &str, others: &[String]) -> String {
+    if others.iter().filter(|other| **other == name).count() > 1 {
+        format!("{name} ({id})")
     } else {
-        format!("{name} · {rest}")
+        name
     }
 }
 
@@ -365,8 +480,20 @@ pub fn fitting_words() -> impl Iterator<Item = (&'static str, [&'static str; 6])
 )))]
 const FITTING_WORDS: &[(&str, [&str; 6])] = &[
     ("@m3d.body.mount", ["Attacco {n}", "Mount {n}", "Halterung {n}", "Anclaje {n}", "Fixation {n}", "Fixação {n}"]),
-    ("@m3d.body.boss", ["boss {n}", "boss {n}", "Gewindeöse {n}", "casquillo {n}", "insert {n}", "inserto {n}"]),
+    ("@m3d.body.collar", ["Collare sella", "Seat collar", "Sattelklemme", "Abrazadera de sillín", "Collier de selle", "Abraçadeira de selim"]),
+    ("@m3d.body.binder", ["Boccola di serraggio", "Binder boss", "Klemmbuchse", "Casquillo de apriete", "Bossage de serrage", "Bucha de aperto"]),
+    ("@cables.route.title", ["Percorso cavo", "Cable route", "Zugverlauf", "Recorrido de cable", "Parcours de câble", "Percurso do cabo"]),
+    ("@features.type.boss", ["Boccola", "Boss", "Gewindebuchse", "Inserto roscado", "Insert fileté", "Insert roscado"]),
+    ("@features.type.slot", ["Taglio del piantone", "Seat slot", "Sitzrohrschlitz", "Ranura del tubo del sillín", "Fente du tube de selle", "Ranhura do tubo do selim"]),
+    ("@features.type.relief", ["Foro di scarico tensioni", "Relief hole", "Entlastungsbohrung", "Agujero de alivio", "Trou de décharge", "Furo de alívio"]),
     ("@features.type.guide", ["Guida cavo", "Cable guide", "Kabelführung", "Guía de cable", "Guide de câble", "Guia de cabo"]),
+    ("@features.type.clip", ["Clip", "Clip", "Clip", "Clip", "Clip", "Clip"]),
+    ("@attachment.cage", ["Gabbia", "Cage", "Flaschenhalter", "Portabidón", "Porte-bidon", "Suporte de bidão"]),
+    ("@m3d.body.rail", ["piastrina", "rail", "Schiene", "raíl", "rail", "calha"]),
+    ("@m3d.body.bottle", ["borraccia", "bottle", "Trinkflasche", "bidón", "bidon", "garrafa"]),
+    ("@m3d.body.adapter", ["adattatore", "adapter", "Adapter", "adaptador", "adaptateur", "adaptador"]),
+    ("@m3d.body.sleeve", ["manicotto", "sleeve", "Hülse", "manguito", "manchon", "manga"]),
+    ("@run.base", ["Base", "Base", "Basis", "Base", "Base", "Base"]),
     ("@features.type.stop", ["Fermaguaina", "Cable stop", "Zuganschlag", "Tope de funda", "Arrêt de gaine", "Batente de bainha"]),
     ("@features.type.vent", ["Foro di sfiato", "Vent hole", "Entlüftungsbohrung", "Orificio de ventilación", "Trou d’évent", "Furo de ventilação"]),
     ("@features.type.drain", ["Foro di scarico", "Drain hole", "Ablaufbohrung", "Orificio de drenaje", "Trou de drainage", "Furo de drenagem"]),
@@ -1044,26 +1171,26 @@ mod tests {
     }
 
     #[test]
-    fn a_fitting_reads_by_its_mount_and_part() {
+    fn a_fitting_reads_by_the_kind_its_caller_names() {
+        let guide = |id, fitting, tube| Named::Guide { id, fitting, tube };
         let cases = [
-            (("attacco-1", "seat_tube", "attacco-1_boss_1"), "Halterung 1 · Gewindeöse 1"),
-            (("attacco-1", "down_tube", "attacco-1_right"), "Halterung 1 · Rechts"),
-            (("attacco-1", "down_tube", "attacco-1_right_linked"), "Halterung 1 · Rechts · Zuganschlag"),
-            (("guida-2", "top_tube", "guida-2"), "Kabelführung 2"),
-            (("vent-top-tube-2", "top_tube", "vent-top-tube-2"), "Entlüftungsbohrung 2"),
-            (
-                ("vent-down-tube", "bb_shell", "vent-down-tube"),
-                "Entlüftungsbohrung · Unterrohr",
-            ),
-            (("drain-bb-shell", "bb_shell", "drain-bb-shell"), "Ablaufbohrung"),
-            // Typed by the person: as typed, its parts still in words.
-            (("my_left", "top_tube", "my_left_boss_2"), "my_left · Gewindeöse 2"),
-            (("vent-hole", "top_tube", "vent-hole"), "vent-hole"),
+            (Named::Mount("attacco-1"), "_boss_1", "Halterung 1 · Gewindebuchse 1"),
+            (Named::Mount("attacco-1"), "_right_linked", "Halterung 1 · Rechts · Zuganschlag"),
+            (guide("attacco-1", "cable", "top_tube"), "", "attacco-1"),
+            (Named::Mount("guida-1"), "", "guida-1"),
+            (guide("guida-2", "cable", "top_tube"), "", "Kabelführung 2"),
+            (guide("vent-top-tube-2", "vent", "top_tube"), "", "Entlüftungsbohrung 2"),
+            (guide("vent-top-tube-2", "cable", "top_tube"), "", "vent-top-tube-2"),
+            (guide("vent-top-tube2", "vent", "top_tube"), "", "vent-top-tube2"),
+            (guide("vent-down-tube", "vent", "bb_shell"), "", "Entlüftungsbohrung · Unterrohr"),
+            (Named::Route("percorso-2"), "", "Zugverlauf 2"),
+            (Named::Route("percorso-rear-brake"), "", "percorso-rear-brake"),
+            (Named::Mount("my_left"), "_boss_2", "my_left · Gewindebuchse 2"),
+            (Named::SeatSlot("seat_slot_relief"), "", "Entlastungsbohrung"),
         ];
-        for ((owner, tube, id), expected) in cases {
-            assert_eq!(fitting_name(2, owner, tube, id), expected, "{id}");
+        for (named, suffix, expected) in cases {
+            assert_eq!(part_name(2, named, suffix).as_deref(), Some(expected), "{named:?}{suffix}");
         }
-        assert_eq!(fitting_owner(["my", "my_left"], "my_left_boss_1"), "my_left");
-        assert_eq!(fitting_owner(["my"], "mystery"), "mystery");
+        assert_eq!(unique("A".into(), "x", &["A".into(), "A".into()]), "A (x)");
     }
 }

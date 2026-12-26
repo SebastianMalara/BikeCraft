@@ -60,11 +60,13 @@ fn language_index(language: &str) -> usize {
 /// A member's printed name: a numbered or standard one, a family's own where
 /// the family made the tube, else the id the person typed.
 fn member_label(tubes: &FamilyTubes, id: &str, language: usize) -> String {
-    let id = id.strip_prefix("extra_tube_").unwrap_or(id);
-    tubes.distinct(id, |id| {
+    let bare = id.strip_prefix("extra_tube_");
+    // An added tube may take a standard word as its id: it stays its own.
+    let added = bare.is_some() || tubes.added(id);
+    tubes.distinct(bare.unwrap_or(id), |id| {
         bikecraft_core::numbered_name(id, language).unwrap_or_else(|| {
             match fixed_label(id, language) {
-                fixed if fixed != id => fixed,
+                fixed if fixed != id && !added => fixed,
                 _ => tubes
                     .made(id)
                     .then(|| bikecraft_core::family_name(id, language))
@@ -2387,5 +2389,20 @@ mod tests {
         .unwrap()
         .remove(0);
         assert_eq!(page.svg.matches("data-cope").count(), 2);
+    }
+}
+
+#[cfg(test)]
+mod added_tube_names {
+    use super::*;
+
+    #[test]
+    fn an_added_tube_keeps_its_id_when_it_spells_a_word_of_the_app() {
+        let geometry = serde_json::json!({"topology":{"extra_tubes":[{"id":"steel"},{"id":"dropout"}]}});
+        let tubes = FamilyTubes::of(&geometry, &serde_json::Value::Null);
+        for id in ["steel", "dropout"] {
+            assert_eq!(member_label(&tubes, &format!("extra_tube_{id}"), 0), id);
+            assert_eq!(member_label(&tubes, id, 0), id);
+        }
     }
 }

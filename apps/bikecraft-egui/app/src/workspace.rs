@@ -852,7 +852,13 @@ fn component_name(lang: crate::i18n::Lang, document: &serde_json::Value, id: &st
     match kind {
         "chainring" | "cassette" => format!("{} {}", lang.t(label), instance.parse::<usize>().unwrap_or_default() + 1),
         "guide" | "route" | "accessory" => {
-            crate::forms::features::titled_id(lang, document, label, instance)
+            use crate::forms::record_names::Of;
+            let of = match kind {
+                "guide" => Of::Guide,
+                "route" => Of::Route,
+                _ => Of::Mount,
+            };
+            crate::forms::record_names::titled(lang, document, label, of, instance)
         }
         _ => lang.t(label).to_owned(),
     }

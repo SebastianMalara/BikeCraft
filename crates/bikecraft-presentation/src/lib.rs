@@ -1448,12 +1448,14 @@ fn cable_projection(
     cables: Option<&Value>,
     side: bool,
     style: Style,
+    spec: &bikecraft_core::models::FrameSpec,
 ) -> CoreResult<Vec<(f64, f64)>> {
     let Some(cables) = cables else {
         return Ok(vec![]);
     };
     let mut extent = mechanical_projection(m, Some(cables), side, "cable-guide")?;
-    cable_drawing::lines(m, cables, side, style, &mut extent);
+    let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+    cable_drawing::lines(m, cables, side, style, &mut extent, &tubes);
     Ok(extent)
 }
 
@@ -2208,7 +2210,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
-            .chain(cable_projection(&mut m, cables, true, style)?)
+            .chain(cable_projection(&mut m, cables, true, style, spec)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], true)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2353,7 +2355,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
-            .chain(cable_projection(&mut m, cables, false, style)?)
+            .chain(cable_projection(&mut m, cables, false, style, spec)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -4294,7 +4296,7 @@ mod tests {
                 .unwrap();
             assert!(size / scale >= 2.5);
         }
-        assert!(holes.contains("bottle · boss 2"));
+        assert!(holes.contains("bottle · Boss 2"));
         assert_eq!(holes.matches(">Marker<").count(), 2);
         assert!(holes.contains(">CAD cut<"));
     }

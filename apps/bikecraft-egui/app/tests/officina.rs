@@ -998,8 +998,8 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
     let svg = preview_field(&a).unwrap();
     assert!(svg.contains(&label.to_uppercase()));
     assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 60.3 mm") && t.contains("nominal 59.69 mm")));
-    assert!(svg.contains("rack · boss 1") && svg.contains("Ø5") && svg.contains("65.0°"));
-    assert!(texts(&a).iter().any(|t| t.contains("rack · boss 1") && t.contains("65.0°")));
+    assert!(svg.contains("rack · Boss 1") && svg.contains("Ø5") && svg.contains("65.0°"));
+    assert!(texts(&a).iter().any(|t| t.contains("rack · Boss 1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();
     let row = pack["rows"].as_array().unwrap().iter().find(|r| r["joint"] == label).unwrap();
     assert_eq!(row["status"], "On end wrap");
@@ -1023,9 +1023,9 @@ fn a_drill_wrap_lists_holes_that_need_a_different_perimeter() {
     let doc = bikecraft_core::assembly::set_accessories(&doc, &mounts, a.engine.resources()).unwrap();
     open(&mut a, doc);
     compute_miter(&mut a, "miter_templates", "drill:chain_drive");
-    assert!(texts(&a).iter().any(|t| t.contains("rear · boss 1") && t.contains("omitted")));
+    assert!(texts(&a).iter().any(|t| t.contains("rear · Boss 1") && t.contains("omitted")));
     let pack = officina::pack_preview(&a).unwrap();
-    assert!(pack["notes"].to_string().contains("rear · boss 1"));
+    assert!(pack["notes"].to_string().contains("rear · Boss 1"));
 }
 
 /// #230: a host with holes and no miter template (the BB shell here) has a
@@ -1049,7 +1049,7 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     let (name, bytes) = file(&mut a, "download");
     assert!(name.ends_with(".svg") && String::from_utf8(bytes).unwrap().contains("data-feature=\"drain\""), "{name}");
     compute_miter(&mut a, "miter_templates", "down_bb");
-    assert!(texts(&a).iter().any(|t| t == "bottle · boss 1, bottle · boss 2, port"), "{:?}", texts(&a));
+    assert!(texts(&a).iter().any(|t| t == "bottle · Boss 1, bottle · Boss 2, port"), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
 }
 
@@ -1405,9 +1405,11 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         a.open_command("cut_list");
         a.form_select("view", "joints".into());
         let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
-        for text in [warning, "Fixture-A", "shift_right_linked", "+15°", &revision] {
+        let stop = ["shift", lang.t("pair.right"), lang.t("features.type.stop")].join(" · ");
+        for text in [warning, "Fixture-A", &stop, "+15°", &revision] {
             assert!(table.notes.iter().any(|(_, note)| note.contains(text)), "{text}: {:?}", table.notes);
         }
+        assert!(!table.notes.iter().any(|(_, note)| note.contains("_linked")), "{:?}", table.notes);
         let pages = sheet_pdf::table::pages(&table).unwrap();
         assert!(sheet_pdf::encode(&pages).unwrap().starts_with(b"%PDF-"));
         compute_miter(&mut a, "miters", "down_head");

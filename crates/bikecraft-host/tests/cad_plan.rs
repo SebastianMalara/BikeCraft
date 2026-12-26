@@ -647,9 +647,9 @@ fn drawing_sheet_lists_the_holes_to_drill() {
     let table = &table[..table.find("</g>").unwrap()];
     // One column per hole, each under a name of its own.
     for name in [
-        "bottle · boss 1",
-        "bottle · boss 2",
-        "guide-bolt · boss 1",
+        "bottle · Boccola 1",
+        "bottle · Boccola 2",
+        "guide-bolt · Boccola 1",
         "port",
         "vent",
         "drain",

@@ -240,7 +240,7 @@ fn decal_fields(c: &Ctx, form: &mut Form, mark: &Mark, new: bool) {
     };
     let legend = if text.is_some() { "appearance.textLegend" } else { "appearance.logoLegend" };
     // The app's own `decal-<n>` reads as its number.
-    form.heading(&c.lang.f(legend, &[("id", mark.id.strip_prefix("decal-").unwrap_or(&mark.id))]));
+    form.heading(&c.lang.f(legend, &[("id", bikecraft_core::generated_number(&mark.id, "decal-").unwrap_or(&mark.id))]));
     if let Some(text) = text {
         form.push(Field::new(mark_key(mark, "text"), c.t("appearance.decalText"), Kind::Text, text.trim()));
     }
@@ -1153,7 +1153,7 @@ fn bodies_form(c: &Ctx) -> Form {
         }
     };
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
-    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &c.app.tubes(), &b.id))).collect();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &c.app.tubes(), &c.app.doc().document, &c.app.doc().drawing.scene, &b.id))).collect();
     form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
@@ -1390,7 +1390,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         ));
         for name in &b.output.bodies {
             let value = if b.output.body_steps.is_empty() { "OBJ" } else { "STEP" };
-            rows.push(row(super::modello::body_label(lang, &app.tubes(), name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
+            rows.push(row(super::modello::body_label(lang, &app.tubes(), &app.doc().document, &app.doc().drawing.scene, name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
         }
     }
     for (program, cmd) in [(Program::SolidCraft, "open_solidcraft"), (Program::FreeCad, "open_freecad")] {

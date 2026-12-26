@@ -29,13 +29,13 @@ fn every_fitting_joint_has_a_name() {
 fn the_bridges_have_a_name() {
     for lang in Lang::ALL {
         for id in ["rear_chain_bridge", "rear_seat_bridge"] {
-            let label = body_label(lang, &Default::default(), id);
+            let label = body_label(lang, &Default::default(), &Default::default(), &Default::default(), id);
             // English is the id in words; the others must not be.
             assert!(lang == Lang::En || !label.eq_ignore_ascii_case(&id.replace('_', " ")), "{} {id}: {label}", lang.code());
         }
     }
-    assert_eq!(body_label(Lang::It, &Default::default(), "rear_chain_bridge"), "Ponticello foderi bassi");
-    assert_eq!(body_label(Lang::En, &Default::default(), "rear_seat_bridge"), "Seatstay bridge");
+    assert_eq!(body_label(Lang::It, &Default::default(), &Default::default(), &Default::default(), "rear_chain_bridge"), "Ponticello foderi bassi");
+    assert_eq!(body_label(Lang::En, &Default::default(), &Default::default(), &Default::default(), "rear_seat_bridge"), "Seatstay bridge");
 }
 
 #[test]
@@ -100,10 +100,13 @@ fn body_ids() -> Vec<String> {
 
 #[test]
 fn no_3d_body_is_named_by_its_id() {
+    // The records that own the fitting bodies listed below.
+    let document = serde_json::json!({"accessories": [{"id":"attacco-1"}, {"id":"attacco-2"}],
+        "cables": {"guides": [{"id":"guide-1"}]}});
     let mut raw = Vec::new();
     for id in body_ids() {
         for lang in Lang::ALL {
-            let label = body_label(lang, &Default::default(), &id);
+            let label = body_label(lang, &Default::default(), &document, &Default::default(), &id);
             let english = lang == Lang::En && !id.starts_with("envelope_") && !id.starts_with("feature_") && !id.starts_with("extra_");
             if label.contains('_')
                 || label.contains("ENVELOPE")
@@ -633,15 +636,15 @@ fn the_3d_list_of_fitted_projects_is_all_words() {
         // The mesh the 3D view lists.
         let mesh = bikecraft_core::cad::preview_mesh(document, bikecraft_core::cad::Space::Ground, engine.resources())
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-        ids.extend(mesh.bodies.into_iter().map(|b| b.id));
+        ids.extend(mesh.bodies.into_iter().map(|b| (b.id, document.clone())));
     }
     for part in ["Drive_yoke_", "rear_kickstand_plate", "fillet_", "envelope_attacco-1", "feature_attacco-1", "porta-attrezzi"] {
-        assert!(ids.iter().any(|id| id.contains(part)), "no {part} body in {ids:?}");
+        assert!(ids.iter().any(|(id, _)| id.contains(part)), "no {part} body");
     }
     let mut raw = Vec::new();
-    for id in &ids {
+    for (id, document) in &ids {
         for lang in Lang::ALL {
-            let label = body_label(lang, &Default::default(), id);
+            let label = body_label(lang, &Default::default(), document, &Default::default(), id);
             let typed = id.contains("porta-attrezzi");
             if typed != label.contains("porta-attrezzi")
                 || label.contains('_')

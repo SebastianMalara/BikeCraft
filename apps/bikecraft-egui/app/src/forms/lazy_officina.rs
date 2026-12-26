@@ -882,7 +882,7 @@ fn miter_body(ctx: &Ctx) -> Form {
     let holes: Vec<String> = array(&result["holes"])
         .iter()
         .filter_map(|h| h["id"].as_str())
-        .map(|id| super::features::fitting_label(ctx.lang, &ctx.app.doc().document, id))
+        .map(|id| super::record_names::part(ctx.lang, &ctx.app.doc().document, id))
         .collect();
     if !holes.is_empty() {
         form.push(line("holes", ctx.t("miter.holes.title"), holes.join(", ")));

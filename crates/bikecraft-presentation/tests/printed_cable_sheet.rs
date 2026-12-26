@@ -278,8 +278,8 @@ fn sheets_that_round_7_gained_still_export() {
     }
 }
 
-/// A tag reads the fitting's whole name, so two vents drilled on other tubes
-/// are told apart. (Two on their own tubes are both just "Vent hole".)
+/// A tag reads the fitting's whole name; one that would repeat also says which
+/// tube it is on, so no two tags of a sheet read the same.
 #[test]
 fn tags_keep_their_full_names() {
     let options = options();
@@ -293,12 +293,13 @@ fn tags_keep_their_full_names() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|g| {
-                let [id, tube] = ["id", "tube"].map(|k| g[k].as_str().unwrap());
-                bikecraft_core::fitting_name(index, id, tube, id)
-            })
+            .map(|g| bikecraft_core::guide_named(index, g))
             .collect();
         let read: std::collections::BTreeSet<_> = tags.iter().map(|t| &t.value).collect();
-        assert!(fittings.iter().all(|f| read.contains(f)), "{name} {language}: {fittings:?} read {read:?}");
+        assert!(
+            fittings.iter().all(|f| read.iter().any(|r| r.starts_with(f.as_str()))),
+            "{name} {language}: {fittings:?} read {read:?}"
+        );
+        assert_eq!(read.len(), tags.len(), "{name} {language}: a tag repeats");
     }
 }

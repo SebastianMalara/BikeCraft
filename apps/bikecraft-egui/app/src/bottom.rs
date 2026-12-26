@@ -112,6 +112,11 @@ fn table_column(ui: &mut Ui, rect: Rect, id: &str, title: &str, content: impl Fn
     ScrollArea::vertical().auto_shrink([false, false]).show(&mut child, content);
 }
 
+/// A cage notice already names the mount: the number alone for the app's ids.
+fn cage(mount: &str) -> String {
+    bikecraft_core::generated_number(mount, "attacco-").unwrap_or(mount).to_owned()
+}
+
 fn metric_label(key: &str, lang: crate::i18n::Lang) -> String {
     let k = match key {
         "wheelbase_mm" => "wheelbase",
@@ -165,8 +170,8 @@ pub(crate) fn finding_text(lang: crate::i18n::Lang, units: crate::settings::Unit
             };
             with_part("projectChecks.cargo", part)
         }
-        "cage_boss_count" => lang.f("projectChecks.cageNeedsBosses", &[("id", &bikecraft_core::fitting_name(lang.index(), subject, "", subject))]),
-        "cage_boss_misalignment" => lang.f("projectChecks.cageMisaligned", &[("id", &bikecraft_core::fitting_name(lang.index(), subject, "", subject))]),
+        "cage_boss_count" => lang.f("projectChecks.cageNeedsBosses", &[("id", &cage(subject))]),
+        "cage_boss_misalignment" => lang.f("projectChecks.cageMisaligned", &[("id", &cage(subject))]),
         "rear_member_tire_overlap" => with_part("projectChecks.rearTyre", lang.t(&format!("rear.part.{subject}"))),
         "stay_drivetrain_overlap" => with_part("projectChecks.rearDrivetrain", lang.t(&format!("rear.part.{subject}"))),
         "rear_wheel_side_overlap" => {

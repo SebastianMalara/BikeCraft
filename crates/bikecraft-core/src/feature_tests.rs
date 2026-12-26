@@ -1234,7 +1234,7 @@ fn hole_templates_keep_the_pdf_calibration_and_tiling() {
     assert_eq!(holes["overlap_mm"], 15.);
     let text = decoded(&holes);
     assert!(text.contains("Print check: 100 mm"));
-    assert!(text.contains("bottle - boss 1 D"), "caption");
+    assert!(text.contains("bottle - Boss 1 D"), "caption");
     assert_eq!(
         text.matches("Print check: 100 mm").count() as u64,
         holes["pages"].as_u64().unwrap()
@@ -1529,7 +1529,7 @@ fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
             "{hole}"
         );
     }
-    assert!(decoded(&wrap["template_export"]).contains("seat_slot 30x2"));
+    assert!(decoded(&wrap["template_export"]).contains("Seat slot 30x2"));
     let clearance = solved["geometry"]["seat_clamp"]["clearance_mm"]
         .as_f64()
         .unwrap();
@@ -1637,7 +1637,7 @@ fn gussets_sit_in_the_joint_corner_and_export_flat_at_full_size() {
     assert!(wrap["template_svg"]
         .as_str()
         .unwrap()
-        .contains("Gusset · bb"));
+        .contains("Gusset · Down tube–Seat tube · bb"));
     for bad in [
         json!([{"id":"a","joint":"seat_stay","length_mm":60,"height_mm":40,"thickness_mm":1}]),
         json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1},
