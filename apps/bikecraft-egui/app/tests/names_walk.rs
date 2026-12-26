@@ -277,6 +277,80 @@ fn add_each_kind(h: &mut Screen, out: &mut Vec<(String, String)>) {
     settle(h);
 }
 
+/// Every text of the open panel's form.
+fn form_texts(app: &BikeCraftApp, at: &str, out: &mut Vec<(String, String)>) -> String {
+    let Some(form) = app.form() else { return String::new() };
+    let mut seen = String::new();
+    for field in &form.fields {
+        if matches!(field.kind, Kind::Hidden) {
+            continue;
+        }
+        let mut add = |t: &str| {
+            seen.push_str(t);
+            out.push((format!("{at} {}", field.key), t.to_owned()));
+        };
+        add(&field.label);
+        field.hint.iter().for_each(|h| add(h));
+        match &field.kind {
+            Kind::Choice(options) | Kind::Chips(options) => options.iter().for_each(|(_, label)| add(label)),
+            Kind::Switch(options) => options.iter().for_each(|(_, label)| add(label)),
+            Kind::Table { columns, rows } => columns.iter().chain(rows.iter().flatten()).for_each(|cell| add(cell)),
+            Kind::Info => add(&field.value),
+            // The text of a drawing, not its attributes.
+            Kind::Svg { svg, .. } => svg.split('>').filter_map(|part| part.split('<').next()).for_each(&mut add),
+            _ => {}
+        }
+    }
+    for note in &form.notes {
+        seen.push_str(note);
+        out.push((format!("{at} note"), note.clone()));
+    }
+    seen
+}
+
+/// Opens `command` on `pick` and visits every view its choices, chips and
+/// switches lead to, two picks deep, running each study on the way.
+fn every_view(h: &mut Screen, command: &'static str, pick: &[(String, String)], out: &mut Vec<(String, String)>) {
+    let mut queue = vec![pick.to_vec()];
+    let mut visited = BTreeSet::new();
+    while let Some(path) = queue.pop() {
+        on(h).open_command(command);
+        for (key, value) in &path {
+            on(h).form_select(key, value.clone());
+        }
+        if open(h).form().is_none() {
+            on(h).close_panel();
+            continue;
+        }
+        if visited.insert(form_texts(open(h), command, out)) {
+            let form = open(h).form().unwrap();
+            for field in &form.fields {
+                if path.len() < pick.len() + 2 && path.iter().all(|(key, _)| *key != field.key) {
+                    let values: Vec<&str> = match &field.kind {
+                        Kind::Choice(options) | Kind::Chips(options) => options.iter().map(|(v, _)| v.as_str()).collect(),
+                        Kind::Switch(options) => options.iter().map(|(v, _)| *v).collect(),
+                        _ => Vec::new(),
+                    };
+                    for value in values {
+                        let mut next = path.clone();
+                        next.push((field.key.to_string(), value.to_owned()));
+                        queue.push(next);
+                    }
+                }
+            }
+            for field in &form.fields {
+                if matches!(field.kind, Kind::Button) && field.key.starts_with("run") {
+                    on(h).form_action(&field.key);
+                    settle(h);
+                    read(h, &format!("{command} {}", field.key), out);
+                    form_texts(open(h), command, out);
+                }
+            }
+        }
+        on(h).close_panel();
+    }
+}
+
 /// The fixture with a tube of the app's, one the person named and a gusset.
 fn start() -> Value {
     let mut document: Value = serde_json::from_str(include_str!("../../../../examples/albarda-custom-m.json")).unwrap();
@@ -291,10 +365,19 @@ fn start() -> Value {
 }
 
 #[test]
-fn no_generated_id_is_shown_and_typed_names_stay() {
+fn no_generated_id_is_shown_in_italian() {
+    no_generated_id_is_shown_and_typed_names_stay(Lang::It);
+}
+
+#[test]
+fn no_generated_id_is_shown_in_german() {
+    no_generated_id_is_shown_and_typed_names_stay(Lang::De);
+}
+
+fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
     let mut raw = BTreeSet::new();
     let mut typed_seen: BTreeSet<&str> = BTreeSet::new();
-    for lang in [Lang::It, Lang::De] {
+    {
         let engine = Engine::new().unwrap();
         let mut texts = Vec::new();
         let mut h = screen(lang, start());
@@ -315,18 +398,20 @@ fn no_generated_id_is_shown_and_typed_names_stay() {
         let mut line = document["cables"]["routes"][0].clone();
         line["id"] = json!(TYPED[1]);
         document["cables"]["routes"].as_array_mut().unwrap().push(line);
+        // The app's vent for one tube, drilled on another: renamed, as the
+        // bottom bracket's `vent-down-tube` is.
+        let guides = document["cables"]["guides"].as_array_mut().unwrap();
+        let vent = guides.iter_mut().find(|g| g["fitting"] == "vent" && g["tube"] != "down_tube").expect("a vent was added");
+        vent["id"] = json!("vent-down-tube");
 
         let mut h = screen(lang, document.clone());
         read(&h, "opened", &mut texts);
         let mounts = ids(&document["accessories"]);
         let guides = ids(&document["cables"]["guides"]);
         let routes = ids(&document["cables"]["routes"]);
-        let items: Vec<String> = mounts
-            .iter()
-            .map(|id| format!("m:{id}"))
-            .chain(guides.iter().map(|id| format!("g:{id}")))
-            .collect();
+        let items: Vec<String> = mounts.iter().map(|id| format!("m:{id}")).chain(guides.iter().map(|id| format!("g:{id}"))).collect();
         let lines: Vec<String> = guides.iter().map(|id| format!("g:{id}")).chain(routes.iter().map(|id| format!("r:{id}"))).collect();
+        let mut joints = BTreeSet::new();
         for command in COMMANDS {
             let (key, picks) = match command.id {
                 "features" => ("item", items.clone()),
@@ -335,30 +420,34 @@ fn no_generated_id_is_shown_and_typed_names_stay() {
                 _ => ("", vec![String::new()]),
             };
             for pick in picks {
-                on(&mut h).open_command(command.id);
-                if !key.is_empty() {
-                    on(&mut h).form_select(key, pick);
-                }
-                if open(&h).form().is_none() {
-                    continue;
-                }
-                settle(&mut h);
+                let pick = if key.is_empty() { Vec::new() } else { vec![(key.to_owned(), pick)] };
+                every_view(&mut h, command.id, &pick, &mut texts);
+                assert!(open(&h).lang() == lang, "{} changed the language", command.id);
+            }
+            on(&mut h).open_command(command.id);
+            settle(&mut h);
+            if let Some(form) = open(&h).form() {
                 read(&h, command.id, &mut texts);
-                let form = open(&h).form().unwrap();
                 for field in &form.fields {
-                    let mut add = |t: &str| texts.push((format!("{} {}", command.id, field.key), t.to_owned()));
-                    add(&field.label);
-                    match &field.kind {
-                        Kind::Choice(options) | Kind::Chips(options) => options.iter().for_each(|(_, label)| add(label)),
-                        Kind::Table { rows, .. } => rows.iter().flatten().for_each(|cell| add(cell)),
-                        Kind::Info => add(&field.value),
-                        Kind::Svg { svg, .. } => svg.split('>').filter_map(|part| part.split('<').next()).for_each(&mut add),
-                        _ => {}
+                    if let Kind::Choice(options) = &field.kind {
+                        joints.extend(options.iter().map(|(v, _)| v.clone()).filter(|v| v.contains(':') || v.contains("_bb")));
                     }
                 }
-                on(&mut h).close_panel();
             }
+            on(&mut h).close_panel();
         }
+        joints.extend(["bb_shell", "seat_tube", "down_tube", "top_tube", "head_tube"].map(|tube| format!("drill:{tube}")));
+        // Every page the miter pack can print.
+        let mut printed = 0;
+        for joint in &joints {
+            let request = json!({"contract_version":1,"operation":"frame.miter",
+                "payload":{"document":document,"joint":joint,"template_language":lang.code()}});
+            let Ok(report) = bikecraft_core::execute_typed(&request, engine.resources()) else { continue };
+            let Some(svg) = report["template_svg"].as_str() else { continue };
+            printed += 1;
+            texts.extend(svg.split('>').filter_map(|part| part.split('<').next()).map(|t| (format!("pack {joint}"), t.to_owned())));
+        }
+        assert!(printed > 10, "{printed} pages of {joints:?}");
         // The gusset's flat pattern.
         let request = json!({"contract_version":1,"operation":"frame.miter",
             "payload":{"document":document,"joint":"gusset:top_head","template_language":lang.code()}});
@@ -383,7 +472,7 @@ fn no_generated_id_is_shown_and_typed_names_stay() {
         for (at, text) in texts {
             typed_seen.extend(TYPED.iter().filter(|name| text.contains(**name)));
             // A document or command id in a saved field is data, not a label.
-            if MADE.iter().any(|id| text.contains(id)) {
+            if MADE.iter().any(|id| text.contains(id)) || text.contains("· feasible") || text.contains("Traverso-mio") {
                 raw.insert(format!("{} {at}: {}", lang.code(), text.chars().take(160).collect::<String>()));
             }
         }

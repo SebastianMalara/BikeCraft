@@ -269,24 +269,41 @@ pub fn fitting_name(language: usize, owner: &str, tube: &str, id: &str) -> Strin
             .strip_prefix(prefix)
             .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
     };
-    let host = tube.replace('_', "-");
+    // The vent and drain ids `venting.rs` makes, wherever the hole is drilled:
+    // (kind, number, the tube the id names).
     let drilled = ["vent", "drain"].into_iter().find_map(|kind| {
         let rest = owner.strip_prefix(kind)?.strip_prefix('-')?;
-        let rest = rest.strip_prefix(host.as_str())?;
-        let n = rest.strip_prefix('-').unwrap_or(rest);
-        (!host.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then_some((kind, n))
+        [tube, "bb_shell"]
+            .into_iter()
+            .chain(crate::venting::TUBES)
+            .filter(|named| !named.is_empty())
+            .find_map(|named| {
+                let n = rest.strip_prefix(named.replace('_', "-").as_str())?;
+                let n = n.strip_prefix('-').unwrap_or(n);
+                n.bytes()
+                    .all(|b| b.is_ascii_digit())
+                    .then_some((kind, n, named))
+            })
     });
     let mut name = if let Some(n) = numbered("attacco-") {
         word("@m3d.body.mount", language).replace("{n}", n)
     } else if let Some(n) = numbered("guida-") {
         format!("{} {n}", word("@features.type.guide", language))
-    } else if let Some((kind, n)) = drilled {
+    } else if let Some((kind, n, named)) = drilled {
         let key = if kind == "vent" {
             "@features.type.vent"
         } else {
             "@features.type.drain"
         };
-        format!("{} {n}", word(key, language)).trim_end().to_owned()
+        let mut name = format!("{} {n}", word(key, language))
+            .trim_end()
+            .to_owned();
+        // Drilled away from the tube the id names: say which one it serves.
+        if !tube.is_empty() && named != tube {
+            let served = crate::hole_wrap::tube_name(language, &Default::default(), named);
+            name = format!("{name} · {served}");
+        }
+        name
     } else {
         owner.to_owned()
     };
@@ -347,7 +364,7 @@ pub fn fitting_words() -> impl Iterator<Item = (&'static str, [&'static str; 6])
     not(feature = "shop-sheet-data")
 )))]
 const FITTING_WORDS: &[(&str, [&str; 6])] = &[
-    ("@m3d.body.mount", ["Attacco {n}", "Mount {n}", "Befestigung {n}", "Anclaje {n}", "Fixation {n}", "Fixação {n}"]),
+    ("@m3d.body.mount", ["Attacco {n}", "Mount {n}", "Halterung {n}", "Anclaje {n}", "Fixation {n}", "Fixação {n}"]),
     ("@m3d.body.boss", ["boss {n}", "boss {n}", "Gewindeöse {n}", "casquillo {n}", "insert {n}", "inserto {n}"]),
     ("@features.type.guide", ["Guida cavo", "Cable guide", "Kabelführung", "Guía de cable", "Guide de câble", "Guia de cabo"]),
     ("@features.type.stop", ["Fermaguaina", "Cable stop", "Zuganschlag", "Tope de funda", "Arrêt de gaine", "Batente de bainha"]),
@@ -1029,11 +1046,15 @@ mod tests {
     #[test]
     fn a_fitting_reads_by_its_mount_and_part() {
         let cases = [
-            (("attacco-1", "seat_tube", "attacco-1_boss_1"), "Befestigung 1 · Gewindeöse 1"),
-            (("attacco-1", "down_tube", "attacco-1_right"), "Befestigung 1 · Rechts"),
-            (("attacco-1", "down_tube", "attacco-1_right_linked"), "Befestigung 1 · Rechts · Zuganschlag"),
+            (("attacco-1", "seat_tube", "attacco-1_boss_1"), "Halterung 1 · Gewindeöse 1"),
+            (("attacco-1", "down_tube", "attacco-1_right"), "Halterung 1 · Rechts"),
+            (("attacco-1", "down_tube", "attacco-1_right_linked"), "Halterung 1 · Rechts · Zuganschlag"),
             (("guida-2", "top_tube", "guida-2"), "Kabelführung 2"),
             (("vent-top-tube-2", "top_tube", "vent-top-tube-2"), "Entlüftungsbohrung 2"),
+            (
+                ("vent-down-tube", "bb_shell", "vent-down-tube"),
+                "Entlüftungsbohrung · Unterrohr",
+            ),
             (("drain-bb-shell", "bb_shell", "drain-bb-shell"), "Ablaufbohrung"),
             // Typed by the person: as typed, its parts still in words.
             (("my_left", "top_tube", "my_left_boss_2"), "my_left · Gewindeöse 2"),

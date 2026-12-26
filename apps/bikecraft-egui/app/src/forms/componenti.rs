@@ -1785,7 +1785,7 @@ fn family(slot: &str) -> &str {
 
 fn slot_label(c: &Ctx, slot: &str) -> String {
     if let Some((_, id)) = slot.split_once(':') {
-        return id.into();
+        return super::features::fitting_label(c.lang, &c.app.doc().document, id);
     }
     let library = format!("library.family.{slot}");
     let translated = c.t(&library);

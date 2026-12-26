@@ -393,7 +393,10 @@ fn inspection_view(ctx: &Ctx, form: &mut Form, report: &Value) {
     let lang = ctx.lang;
     let mut rows = Vec::new();
     for record in array(&report["inspection"]["records"]) {
-        let name = format!("{} · {}", record["id"].as_str().unwrap_or_default(), record["measured_on"].as_str().unwrap_or("—"));
+        // The app numbers its records `m<n>`.
+        let id = record["id"].as_str().unwrap_or_default();
+        let shown = id.strip_prefix('m').filter(|n| n.parse::<u32>().is_ok()).unwrap_or(id);
+        let name = format!("{shown} · {}", record["measured_on"].as_str().unwrap_or("—"));
         for r in array(&record["readings"]) {
             let unit = if r["unit"] == "deg" { "°" } else { " mm" };
             let value = |key: &str| format!("{}{unit}", number(lang, &r[key]));
@@ -876,7 +879,11 @@ fn miter_body(ctx: &Ctx) -> Form {
         }
         form.push(line("cut", ctx.t("miter.cut.title"), parts.join(" · ")));
     }
-    let holes: Vec<&str> = array(&result["holes"]).iter().filter_map(|h| h["id"].as_str()).collect();
+    let holes: Vec<String> = array(&result["holes"])
+        .iter()
+        .filter_map(|h| h["id"].as_str())
+        .map(|id| super::features::fitting_label(ctx.lang, &ctx.app.doc().document, id))
+        .collect();
     if !holes.is_empty() {
         form.push(line("holes", ctx.t("miter.holes.title"), holes.join(", ")));
     }

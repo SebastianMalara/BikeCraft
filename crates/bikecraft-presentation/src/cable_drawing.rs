@@ -106,6 +106,17 @@ type Cell = [String; 6];
 fn raw(s: &str) -> Cell {
     std::array::from_fn(|_| s.to_owned())
 }
+/// A number as each language's drawing writes it: a decimal comma in German,
+/// Spanish, French and Portuguese, as the dimensions have it.
+fn decimal(s: &str) -> Cell {
+    std::array::from_fn(|language| {
+        if language < 2 {
+            s.to_owned()
+        } else {
+            s.replace('.', ",")
+        }
+    })
+}
 fn label(key: &str) -> Cell {
     static WORDS: OnceLock<std::collections::HashMap<String, Cell>> = OnceLock::new();
     WORDS
@@ -168,7 +179,7 @@ pub fn boss_cuts_wall(host: &str, section: &Value) -> bool {
 }
 
 fn angle(degrees: Option<f64>) -> Cell {
-    raw(&degrees.map_or("—".into(), |a| format!("{a:.1}")))
+    decimal(&degrees.map_or("—".into(), |a| format!("{a:.1}")))
 }
 
 fn schedule_font(style: Style) -> f64 {
@@ -274,12 +285,12 @@ pub(super) fn schedule(
                     label(r["purpose"].as_str().unwrap_or("—")),
                     label(r["routing"].as_str().unwrap_or("—")),
                     host(tubes, h["tube"].as_str().unwrap()),
-                    raw(&format!("{:.1}", n(&h["station_mm"]))),
+                    decimal(&format!("{:.1}", n(&h["station_mm"]))),
                     angle(clock),
-                    raw(&tool["tool_angle_deg"]
+                    decimal(&tool["tool_angle_deg"]
                         .as_f64()
                         .map_or("—".into(), |a| format!("{a:.1}°"))),
-                    raw(&size(h)),
+                    decimal(&size(h)),
                     status(h),
                 ]);
             }
@@ -318,7 +329,7 @@ pub(super) fn schedule(
                 label(r["purpose"].as_str().unwrap()),
                 label(r["routing"].as_str().unwrap()),
                 fittings,
-                raw(&r["length_mm"]
+                decimal(&r["length_mm"]
                     .as_f64()
                     .map_or("—".to_owned(), |v| format!("{v:.1}"))),
             ]);
@@ -376,14 +387,14 @@ pub(super) fn hole_table(
             ),
             label(kind),
             host(tubes, h["host"].as_str().unwrap_or("")),
-            raw(&number(&h["station_mm"], "")),
+            decimal(&number(&h["station_mm"], "")),
             angle(h["angle_deg"].as_f64()),
-            raw(&h["diameter_mm"].as_f64().map_or_else(
+            decimal(&h["diameter_mm"].as_f64().map_or_else(
                 || format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"])),
                 |d| format!("Ø{d}"),
             )),
             raw(&h["thread"].as_str().unwrap_or("—").replace('_', " ")),
-            raw(&number(&h["tool_angle_deg"], "°")),
+            decimal(&number(&h["tool_angle_deg"], "°")),
             match kind {
                 "boss"
                     if !boss_cuts_wall(

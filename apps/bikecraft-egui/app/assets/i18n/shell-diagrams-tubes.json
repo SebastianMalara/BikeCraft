@@ -363,7 +363,7 @@
   "en": "Illustrative schematic (example bend; a new route starts with two collinear points). Free-point origin: bottom bracket (0, 0, 0).",
   "de": "Schemazeichnung (Beispielbogen; neue Linien starten mit zwei kollinearen Punkten). Ursprung freier Punkte: Tretlager (0, 0, 0).",
   "es": "Esquema ilustrativo (curva de ejemplo; una ruta nueva parte con dos puntos alineados). Origen de puntos libres: pedalier (0, 0, 0).",
-  "fr": "Schéma illustratif (courbe d’exemple ; un nouveau trajet démarre avec deux points alignés). Origine des points libres : pédalier (0, 0, 0).",
+  "fr": "Schéma illustratif (courbe d’exemple ; un nouveau parcours de câble démarre avec deux points alignés). Origine des points libres : pédalier (0, 0, 0).",
   "pt": "Esquema ilustrativo (curva de exemplo; um novo percurso começa com dois pontos alinhados). Origem dos pontos livres: movimento central (0, 0, 0)."
  },
  "diagram.cable_route.bb": {
@@ -395,7 +395,7 @@
   "en": "Minimum centreline radius R of the tangent arc cutting inside free corner P (example bend; a new route starts with two collinear points).",
   "de": "Minimaler Mittellinienradius R des Tangentenbogens innen am freien Scheitel P (Beispielbogen; neue Linien starten mit zwei kollinearen Punkten).",
   "es": "Radio mínimo R en el eje del arco tangente que recorta por dentro el vértice libre P (curva de ejemplo; una ruta nueva parte con dos puntos alineados).",
-  "fr": "Rayon minimal R sur l’axe de l’arc tangent qui passe à l’intérieur du sommet libre P (courbe d’exemple ; un nouveau trajet démarre avec deux points alignés).",
+  "fr": "Rayon minimal R sur l’axe de l’arc tangent qui passe à l’intérieur du sommet libre P (courbe d’exemple ; un nouveau parcours de câble démarre avec deux points alignés).",
   "pt": "Raio mínimo R no eixo do arco tangente que corta pelo interior do vértice livre P (curva de exemplo; um novo percurso começa com dois pontos alinhados)."
  },
  "diagram.cable_route.route_x": {

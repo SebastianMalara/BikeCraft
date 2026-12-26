@@ -292,6 +292,13 @@ pub(in crate::forms) fn draft_state(app: &BikeCraftApp, id: &str, form: &Form, d
         .split_once('→')
         .map(|(a, b)| (a.trim().to_owned(), b.trim().to_owned()))
         .unwrap_or_else(|| (joint_label.clone(), String::new()));
+    // A gusset's full name is in the selector above: the drawing, too narrow
+    // for it beside the diameter, says what it is.
+    let coping_name = if joint.starts_with("gusset:") {
+        lang.t("miter.gusset.joint").split('{').next().unwrap_or_default().trim().to_owned()
+    } else {
+        coping_name
+    };
     let (src_role, tgt_role) = joint_roles(joint);
     let coping_od = format_od(lang, tube_od(scene, src_role));
     let head_on = draft_of(form, draft, "head_override") == "true";
@@ -630,6 +637,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         let mut rad_pts = Vec::new();
         let mut clr_pts = Vec::new();
         let mut len_pts = Vec::new();
+        let route = crate::forms::features::titled_id(lang, &app.doc().document, "cables.route.title", id);
         for p in poses {
             let Some(ang) = p["angle_deg"].as_f64() else { continue };
             if p["status"].as_str().unwrap_or("") != "feasible" {
@@ -652,7 +660,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if !rad_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_radius")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_radius")].concat(),
                 colour: base_col,
                 dashed: false,
                 points: rad_pts,
@@ -664,7 +672,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if !clr_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_clearance")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_clearance")].concat(),
                 colour: t.success,
                 dashed: true,
                 points: clr_pts,
@@ -672,7 +680,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if series.is_empty() && !len_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_length")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_length")].concat(),
                 colour: base_col,
                 dashed: false,
                 points: len_pts,
@@ -1183,7 +1191,7 @@ fn boss_view(app: &BikeCraftApp, f: &mut Form) {
         return;
     }
     let last: Value = sel.get("boss.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_owned(), id.to_owned())).collect();
+    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_owned(), crate::forms::features::fitting_label(lang, &app.doc().document, id))).collect();
     let mount = last["mount"].as_str().map(str::to_owned).filter(|m| ids.iter().any(|(k, _)| k == m)).unwrap_or_else(|| ids[0].0.clone());
     f.push(crate::forms::Field::new("b.mount", lang.t("bossAccess.mount"), crate::forms::Kind::Choice(ids), &mount));
     let num_field = |key: &str, label: &str, unit: crate::forms::Unit, v: f64| {
@@ -1341,7 +1349,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
     for r in routes {
         let id = r["id"].as_str().unwrap_or("");
         let purpose = lang.t(&["cables.purpose.", r["purpose"].as_str().unwrap_or("other")].concat());
-        f.heading(&[purpose, " · ", id].concat());
+        f.heading(&[purpose, " · ", &crate::forms::features::titled_id(lang, &app.doc().document, "cables.route.title", id)].concat());
         let wps = r["waypoints"].as_array().map(Vec::as_slice).unwrap_or(&[]);
         let last_free = wps.iter().rposition(Value::is_array);
         for (i, p) in wps.iter().enumerate() {
@@ -1364,7 +1372,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
                 let channel = p["channel"].as_u64().unwrap_or(1).to_string();
                 f.info(
                     &["fixed:", id, ":", &index].concat(),
-                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", p["guide"].as_str().unwrap_or("")), ("channel", &channel)]),
+                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", &crate::forms::features::id_in_text(lang, &app.doc().document, p["guide"].as_str().unwrap_or(""))), ("channel", &channel)]),
                     String::new(),
                 );
             }

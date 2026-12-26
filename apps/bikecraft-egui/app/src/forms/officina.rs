@@ -280,7 +280,8 @@ pub(crate) fn cut_diagnostic(lang: Lang, tubes: &FamilyTubes, d: &Value) -> Stri
             return lang.t(&format!("run.{code}")).into()
         }
         Some("cut_incomplete") => {
-            return format!("{} · {member} · {}", lang.t("run.cut_incomplete"), d["joint"].as_str().unwrap_or_default())
+            let joint = joint_name(lang, tubes, d["joint"].as_str().unwrap_or_default());
+            return format!("{} · {member} · {joint}", lang.t("run.cut_incomplete"))
         }
         _ => (),
     }
@@ -376,6 +377,7 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
         let pair_length =
             |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
         let feature = m["id"].as_str().unwrap_or_default();
+        let feature = bikecraft_core::fitting_name(lang.index(), feature, "", feature);
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
         notes.push((

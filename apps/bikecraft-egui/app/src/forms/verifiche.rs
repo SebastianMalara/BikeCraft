@@ -61,9 +61,19 @@ fn mass_label(ctx: &Ctx, row: &Value) -> String {
         // The core labels a cable line by its id: it reads as its number.
         match (id.strip_prefix("cable_route:"), label.strip_prefix(id)) {
             (Some(route), Some(rest)) => {
-                let shown = super::features::id_in_text(ctx.lang, &ctx.app.doc().document, route);
-                let sep = if route.ends_with(&format!("-{shown}")) { " " } else { " · " };
-                [ctx.lang.t("cables.route.title"), sep, &shown, rest].concat()
+                let name = super::features::titled_id(ctx.lang, &ctx.app.doc().document, "cables.route.title", route);
+                // The core writes the length and status in English.
+                let mut rest = rest.to_owned();
+                if let Some(v) = row["nominal_length_mm"].as_f64() {
+                    rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", ctx.lang.number(v, 1)));
+                }
+                if let Some(status) = row["route_status"].as_str() {
+                    let key = format!("cableStudy.status.{status}");
+                    if ctx.lang.has(&key) {
+                        rest = rest.replace(status, ctx.lang.t(&key));
+                    }
+                }
+                [name, rest].concat()
             }
             _ => label.to_string(),
         }

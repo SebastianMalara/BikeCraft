@@ -197,9 +197,9 @@
  "diagram.cable_overview.idle": {
   "it": "Aggiungi una guida sul tubo o un percorso tra punti (origine MC 0,0,0) per definire cavi, guaine e raggio minimo R.",
   "en": "Add a tube guide or a route between points (BB origin 0,0,0) to define cables, housings and minimum radius R.",
-  "de": "Füge eine Rohrführung oder eine Leitungsstrecke (Ursprung TL 0,0,0) hinzu, um Züge und Mindestradius R festzulegen.",
+  "de": "Füge eine Rohrführung oder einen Zugverlauf (Ursprung TL 0,0,0) hinzu, um Züge und Mindestradius R festzulegen.",
   "es": "Añade una guía en el tubo o una ruta entre puntos (origen pedalier 0,0,0) para definir cables y radio mínimo R.",
-  "fr": "Ajoutez un guide sur tube ou un trajet entre points (origine pédalier 0,0,0) pour définir gaines et rayon minimal R.",
+  "fr": "Ajoutez un guide sur tube ou un parcours de câble entre points (origine pédalier 0,0,0) pour définir gaines et rayon minimal R.",
   "pt": "Adicione um guia no tubo ou um percurso entre pontos (origem MC 0,0,0) para definir cabos e raio mínimo R."
  },
  "diagram.boss_access.svg": {
@@ -337,17 +337,17 @@
  "diagram.cable_steering.no_free_waypoints": {
   "it": "I percorsi presenti usano solo guide fisse: aggiungi un punto libero sul percorso o creane uno nuovo per studiare la sterzata.",
   "en": "Existing routes only use fixed guides: add a free point to a route or create a new route to study steering.",
-  "de": "Vorhandene Leitungen nutzen nur feste Führungen: füge einen freien Punkt hinzu oder lege eine neue Leitung an.",
+  "de": "Vorhandene Zugverläufe nutzen nur feste Führungen: füge einen freien Punkt hinzu oder lege einen neuen Zugverlauf an.",
   "es": "Las rutas actuales solo usan guías fijas: añade un punto libre o crea una ruta nueva para estudiar la dirección.",
-  "fr": "Les trajets existants n’utilisent que des guides fixes : ajoutez un point libre ou créez un trajet pour étudier la direction.",
+  "fr": "Les parcours de câble existants n’utilisent que des guides fixes : ajoutez un point libre ou créez un parcours de câble pour étudier la direction.",
   "pt": "Os percursos existentes só usam guias fixos: adicione um ponto livre ou crie um novo percurso para estudar a direção."
  },
  "diagram.cable_steering.go_to_route": {
   "it": "Vai al percorso",
   "en": "Go to route",
-  "de": "Zur Leitung",
+  "de": "Zum Zugverlauf",
   "es": "Ir a la ruta",
-  "fr": "Aller au trajet",
+  "fr": "Aller au parcours de câble",
   "pt": "Ir para o percurso"
  },
  "diagram.cable_steering.plot_title": {
@@ -449,9 +449,9 @@
  "diagram.routing.pending_route": {
   "it": "Percorso {id} aggiunto: premi Applica per tenerlo.",
   "en": "Route {id} added: press Apply to keep it.",
-  "de": "Leitung {id} hinzugefügt: zum Behalten Anwenden drücken.",
+  "de": "Zugverlauf {id} hinzugefügt: zum Behalten Anwenden drücken.",
   "es": "Ruta {id} añadida: pulsa Aplicar para conservarla.",
-  "fr": "Trajet {id} ajouté : cliquez sur Appliquer pour le conserver.",
+  "fr": "Parcours de câble {id} ajouté : cliquez sur Appliquer pour le conserver.",
   "pt": "Percurso {id} adicionado: prima Aplicar para o manter."
  },
  "diagram.routing.pending_bottle": {

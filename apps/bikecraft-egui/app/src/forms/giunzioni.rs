@@ -38,7 +38,7 @@ fn report(app: &BikeCraftApp) -> Report {
 
 fn joint_label(c: &Ctx, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
-        Some((tube, end)) => format!("{tube} · {}", c.t(&format!("cables.guide.{end}"))),
+        Some((tube, end)) => format!("{} · {}", super::telaio::extra_tube_label(c.lang, &c.app.tubes(), tube), c.t(&format!("cables.guide.{end}"))),
         None => c.t(&format!("miter.joint.{id}")),
     }
 }
@@ -221,7 +221,8 @@ fn build(c: &Ctx) -> Form {
     }
     let inactive: Vec<&str> = r["inactive_overrides"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if !inactive.is_empty() {
-        f.notes.push(c.lang.f("joints.inactive", &[("ids", &inactive.join(", "))]));
+        let names: Vec<String> = inactive.iter().map(|id| joint_label(c, id)).collect();
+        f.notes.push(c.lang.f("joints.inactive", &[("ids", &names.join(", "))]));
     }
     f.notes.push(c.t("joints.help"));
     f.notes.push(c.t("joints.cutHelp"));

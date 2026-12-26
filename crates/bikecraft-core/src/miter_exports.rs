@@ -954,7 +954,11 @@ impl<'a> Template<'a> {
                 "Extrémité",
                 "Extremidade",
             );
-            let line = format!("{word} {end} · {target}");
+            let line = if target.is_empty() {
+                format!("{word} {end}")
+            } else {
+                format!("{word} {end} · {target}")
+            };
             // A long line reaches the wall thickness beside it (x 112).
             wall_y = if line.chars().count() > 46 { 25.5 } else { 21. };
             label(12., 21., 11., line);

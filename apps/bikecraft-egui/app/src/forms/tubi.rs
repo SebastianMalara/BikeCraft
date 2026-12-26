@@ -1670,7 +1670,8 @@ fn material(c: &Ctx) -> Form {
         let id = t["id"].as_str().unwrap_or("").to_string();
         let current = t["material"].as_str().unwrap_or("").to_string();
         let options = FITTED_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
-        f.push(Field::new(format!("xmat.{i}"), id.clone(), Kind::Choice(options), current.clone()));
+        let name = super::telaio::extra_tube_label(c.lang, &c.app.tubes(), &id);
+        f.push(Field::new(format!("xmat.{i}"), name, Kind::Choice(options), current.clone()));
         let fab = solved.iter().find(|s| s["id"] == id.as_str()).map(|s| s["fabrication"].clone()).unwrap_or(Value::Null);
         let mass = fab["estimated_mass_g"].as_f64();
         total += mass.unwrap_or(0.0);

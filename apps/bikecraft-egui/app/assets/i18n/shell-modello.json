@@ -334,7 +334,7 @@
   "m3d.body.fillet": {"it": "Cordone · {joint}", "en": "Fillet · {joint}", "de": "Naht · {joint}", "es": "Filete · {joint}", "fr": "Congé · {joint}", "pt": "Filete · {joint}"},
   "m3d.body.envelope": {"it": "Ingombro · {name}", "en": "Envelope · {name}", "de": "Hüllkörper · {name}", "es": "Volumen · {name}", "fr": "Encombrement · {name}", "pt": "Volume · {name}"},
   "m3d.body.feature": {"it": "Dettaglio · {name}", "en": "Fitting · {name}", "de": "Anbauteil · {name}", "es": "Detalle · {name}", "fr": "Détail · {name}", "pt": "Detalhe · {name}"},
-  "m3d.body.mount": {"it": "Attacco {n}", "en": "Mount {n}", "de": "Befestigung {n}", "es": "Anclaje {n}", "fr": "Fixation {n}", "pt": "Fixação {n}"},
+  "m3d.body.mount": {"it": "Attacco {n}", "en": "Mount {n}", "de": "Halterung {n}", "es": "Anclaje {n}", "fr": "Fixation {n}", "pt": "Fixação {n}"},
   "m3d.body.bottle": {"it": "borraccia", "en": "bottle", "de": "Trinkflasche", "es": "bidón", "fr": "bidon", "pt": "bidão"},
   "m3d.body.boss": {"it": "boss {n}", "en": "boss {n}", "de": "Gewindeöse {n}", "es": "casquillo {n}", "fr": "insert {n}", "pt": "inserto {n}"},
   "m3d.body.adapter": {"it": "adattatore", "en": "adapter", "de": "Adapter", "es": "adaptador", "fr": "adaptateur", "pt": "adaptador"},

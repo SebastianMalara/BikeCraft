@@ -265,6 +265,14 @@ pub(crate) fn id_in_text(lang: crate::i18n::Lang, document: &Value, id: &str) ->
     }
 }
 
+/// An item of a list whose kind `title` names: `percorso-2` reads "Cable
+/// route 2", a name the person typed follows the title.
+pub(crate) fn titled_id(lang: crate::i18n::Lang, document: &Value, title: &str, id: &str) -> String {
+    let shown = id_in_text(lang, document, id);
+    let sep = if id.ends_with(&format!("-{shown}")) { " " } else { " · " };
+    [lang.t(title), sep, &shown].concat()
+}
+
 /// A short reading of a placement, for the panels that show it without editing it.
 pub fn summary(c: &Ctx, p: &Value) -> String {
     let reference = p["reference"].as_str().unwrap_or("start");

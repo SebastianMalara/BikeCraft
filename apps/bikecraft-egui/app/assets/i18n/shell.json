@@ -3239,6 +3239,22 @@
     "fr": "Couleur non valide : saisissez #RRGGBB.",
     "pt": "Cor inválida: escreva #RRGGBB."
   },
+  "cmdOld.bottles": {
+    "it": "Attacco sul tubo",
+    "en": "Tube mount",
+    "de": "Rohrhalterung Befestigung Halter",
+    "es": "Soporte de tubo",
+    "fr": "Fixation sur tube",
+    "pt": "Fixação ao tubo"
+  },
+  "cmdOld.routing": {
+    "it": "Percorso cavo",
+    "en": "Cable route",
+    "de": "Leitung Leitungsstrecke",
+    "es": "Recorrido de cable",
+    "fr": "Trajet",
+    "pt": "Percurso do cabo"
+  },
   "cmdOld.topology": {
     "it": "Topologie",
     "en": "Topologies",

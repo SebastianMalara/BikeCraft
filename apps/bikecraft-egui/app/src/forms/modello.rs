@@ -52,6 +52,10 @@ pub fn body_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, id: &str) -> 
             }
         }
     };
+    // A tube the person named reads as typed.
+    if base.starts_with("extra_") && base.replace('_', "-").ends_with(label.as_str()) {
+        return label;
+    }
     let mut c = label.chars();
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
@@ -450,7 +454,10 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     });
     // Frame features the model only marks, with the reason (#231).
     let marked = m.markers.iter().map(|(id, reason)| TreeRow {
-        label: id.clone(),
+        label: {
+            let name = super::features::fitting_label(lang, &app.doc().document, id);
+            if name == *id { body_label(lang, &app.tubes(), id) } else { name }
+        },
         value: lang.t(&format!("m3d_marker_{reason}")).to_string(),
         cmd: "orbit",
         sel: Vec::new(),

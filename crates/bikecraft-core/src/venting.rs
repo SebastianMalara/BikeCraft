@@ -18,7 +18,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 
-const TUBES: [&str; 8] = [
+pub(crate) const TUBES: [&str; 8] = [
     "top_tube",
     "down_tube",
     "seat_tube",

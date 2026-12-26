@@ -852,10 +852,7 @@ fn component_name(lang: crate::i18n::Lang, document: &serde_json::Value, id: &st
     match kind {
         "chainring" | "cassette" => format!("{} {}", lang.t(label), instance.parse::<usize>().unwrap_or_default() + 1),
         "guide" | "route" | "accessory" => {
-            // The app's own ids read as the kind's number; a typed one stays.
-            let shown = crate::forms::features::id_in_text(lang, document, instance);
-            let numbered = instance.ends_with(&format!("-{shown}"));
-            [lang.t(label), if numbered { " " } else { " · " }, &shown].concat()
+            crate::forms::features::titled_id(lang, document, label, instance)
         }
         _ => lang.t(label).to_owned(),
     }

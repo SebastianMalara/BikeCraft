@@ -9,7 +9,7 @@ pub(crate) const LABELS: &[(&str, [&str; 6])] = &[
         [
             "Attacco sul tubo",
             "Tube mount",
-            "Rohrhalterung",
+            "Halterung",
             "Soporte de tubo",
             "Fixation sur tube",
             "Fixação ao tubo",
