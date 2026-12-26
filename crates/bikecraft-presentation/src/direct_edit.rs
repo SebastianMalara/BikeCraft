@@ -474,59 +474,65 @@ fn predict_stay_xy(
     })
 }
 
-/// Converge candidate driver values `q` onto `target` using the cheap forward
-/// prediction function (finite differences, backtracking line search, clamped
-/// host fraction). Enforces no silent shortfall for reachable targets.
-fn solve_stay_prediction(
-    q: &mut [f64],
-    original: &[f64],
-    target: [f64; 2],
+/// Finite-difference Jacobian of the cheap forward prediction at `cur`.
+fn stay_jac(
+    cur: &[f64],
+    pos: [f64; 2],
     bounds: Option<[f64; 2]>,
-    predict: impl Fn(&[f64]) -> CoreResult<[f64; 2]>,
-) -> CoreResult<()> {
-    let one = q.len() == 1;
-    let jac = |cur: &[f64], pos: [f64; 2]| -> CoreResult<[[f64; 2]; 2]> {
-        let mut cols = [[0.; 2]; 2];
-        for i in 0..cur.len() {
-            let mut hi_q = cur.to_vec();
-            let mut lo_q = cur.to_vec();
-            let (mut a, mut b) = (pos, pos);
-            let span = if let Some([lo, hi]) = bounds {
-                let h = (1e-6 * (hi - lo).min(1.)).max(1e-8);
-                if cur[i] + h <= hi && cur[i] - h >= lo {
-                    hi_q[i] += h;
-                    lo_q[i] -= h;
-                    a = predict(&lo_q)?;
-                    b = predict(&hi_q)?;
-                    2. * h
-                } else if cur[i] + h <= hi {
-                    hi_q[i] += h;
-                    b = predict(&hi_q)?;
-                    h
-                } else {
-                    lo_q[i] -= h;
-                    a = predict(&lo_q)?;
-                    h
-                }
-            } else {
-                let h = 1e-3;
+    predict: &impl Fn(&[f64]) -> CoreResult<[f64; 2]>,
+) -> CoreResult<[[f64; 2]; 2]> {
+    let mut cols = [[0.; 2]; 2];
+    for i in 0..cur.len() {
+        let mut hi_q = cur.to_vec();
+        let mut lo_q = cur.to_vec();
+        let (mut a, mut b) = (pos, pos);
+        let span = if let Some([lo, hi]) = bounds {
+            let h = (1e-6 * (hi - lo).min(1.)).max(1e-8);
+            if cur[i] + h <= hi && cur[i] - h >= lo {
                 hi_q[i] += h;
                 lo_q[i] -= h;
                 a = predict(&lo_q)?;
                 b = predict(&hi_q)?;
                 2. * h
-            };
-            cols[i] = [(b[0] - a[0]) / span, (b[1] - a[1]) / span];
-        }
-        Ok(cols)
-    };
+            } else if cur[i] + h <= hi {
+                hi_q[i] += h;
+                b = predict(&hi_q)?;
+                h
+            } else {
+                lo_q[i] -= h;
+                a = predict(&lo_q)?;
+                h
+            }
+        } else {
+            let h = 1e-3;
+            hi_q[i] += h;
+            lo_q[i] -= h;
+            a = predict(&lo_q)?;
+            b = predict(&hi_q)?;
+            2. * h
+        };
+        cols[i] = [(b[0] - a[0]) / span, (b[1] - a[1]) / span];
+    }
+    Ok(cols)
+}
+
+/// Newton iteration on the cheap forward prediction (backtracking line
+/// search, clamped host fraction). Leaves `q` at the converged point and
+/// returns the predicted position there. Applies no refusal rules.
+fn newton_stay(
+    q: &mut [f64],
+    target: [f64; 2],
+    bounds: Option<[f64; 2]>,
+    predict: &impl Fn(&[f64]) -> CoreResult<[f64; 2]>,
+) -> CoreResult<[f64; 2]> {
+    let one = q.len() == 1;
     let mut pos = predict(q)?;
     for _ in 0..24 {
         let r = [target[0] - pos[0], target[1] - pos[1]];
         if dot(r, r) < 1e-12 {
             break;
         }
-        let cols = jac(q, pos)?;
+        let cols = stay_jac(q, pos, bounds, predict)?;
         let delta = if one {
             let col = cols[0];
             let cc = dot(col, col);
@@ -583,32 +589,131 @@ fn solve_stay_prediction(
         q.copy_from_slice(&next_q);
         pos = next_pos;
     }
+    Ok(pos)
+}
+
+/// Two-driver stay handles: converge both drivers onto the target and refuse
+/// any silent shortfall.
+fn solve_stay_prediction(
+    q: &mut [f64],
+    target: [f64; 2],
+    bounds: Option<[f64; 2]>,
+    predict: impl Fn(&[f64]) -> CoreResult<[f64; 2]>,
+) -> CoreResult<()> {
+    let pos = newton_stay(q, target, bounds, &predict)?;
     let r = [target[0] - pos[0], target[1] - pos[1]];
-    if one {
-        let col = jac(q, pos)?[0];
-        let norm = col[0].hypot(col[1]);
-        if norm < 1e-6 {
-            return Err(CoreError::geometry(
-                "Node is fixed in this projection by its attachment",
-            ));
+    if dot(r, r) >= 0.0004 {
+        return Err(CoreError::geometry(
+            "Stay drag did not converge to the requested position",
+        ));
+    }
+    Ok(())
+}
+
+/// One-driver (hosted) stay handles: move the handle to the point of the host
+/// nearest to the pointer over the whole allowed range. The predicted curve
+/// is sampled by developed length, the Newton iteration starts from the
+/// current position and the best sample basins, and the nearest result wins;
+/// ties within 1e-5 mm keep the earlier start, so a folded projection keeps
+/// the continuous branch. A start whose Newton fails contributes no
+/// candidate. The existing one-driver refusals apply to the kept point.
+fn solve_host_nearest(
+    q: &mut [f64],
+    original: &[f64],
+    target: [f64; 2],
+    bounds: [f64; 2],
+    step: f64,
+    predict: impl Fn(&[f64]) -> CoreResult<[f64; 2]>,
+) -> CoreResult<()> {
+    let [lo, hi] = bounds;
+    let n = ((hi - lo) / step.max(1e-6)).ceil().clamp(8., 32.) as usize;
+    let mut dist = Vec::with_capacity(n + 1);
+    for i in 0..=n {
+        let f = lo + (hi - lo) * i as f64 / n as f64;
+        let d = predict(&[f])
+            .map(|pos| (target[0] - pos[0]).hypot(target[1] - pos[1]))
+            .unwrap_or(f64::INFINITY);
+        dist.push((f, d));
+    }
+    // Starts: the current position first, then the best sample and the best
+    // other local minimum of the sampled distance.
+    let mut starts = vec![q[0]];
+    let best_i = (0..=n)
+        .min_by(|&a, &b| {
+            dist[a]
+                .1
+                .partial_cmp(&dist[b].1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .unwrap();
+    if dist[best_i].1.is_finite() && (dist[best_i].0 - q[0]).abs() > 1e-12 {
+        starts.push(dist[best_i].0);
+    }
+    let mut second = None;
+    for i in 0..=n {
+        if (i as isize - best_i as isize).abs() < 3 || !dist[i].1.is_finite() {
+            continue;
         }
-        let along = dot(r, col) / norm;
-        if q == original && along.abs() < 1e-6 {
-            return Err(CoreError::geometry(
-                "Motion is perpendicular to the active driving dimension",
-            ));
+        let left = if i == 0 { f64::INFINITY } else { dist[i - 1].1 };
+        let right = if i == n { f64::INFINITY } else { dist[i + 1].1 };
+        if dist[i].1 <= left
+            && dist[i].1 <= right
+            && second.is_none_or(|j: usize| dist[i].1 < dist[j].1)
+        {
+            second = Some(i);
         }
-        if along.abs() > 0.02 {
-            if let Some([lo, hi]) = bounds {
-                if (q[0] >= hi - 1e-12 && along > 0.02) || (q[0] <= lo + 1e-12 && along < -0.02) {
-                    return Err(CoreError::validation("Invalid stay start host"));
+    }
+    if let Some(i) = second {
+        if (dist[i].0 - q[0]).abs() > 1e-12 && (dist[i].0 - dist[best_i].0).abs() > 1e-12 {
+            starts.push(dist[i].0);
+        }
+    }
+    const TIE_MM: f64 = 1e-5;
+    let mut kept: Option<([f64; 2], f64)> = None;
+    let mut kept_q = q[0];
+    let mut first_err = None;
+    for &s in &starts {
+        let mut cand = [s];
+        match newton_stay(&mut cand, target, Some([lo, hi]), &predict) {
+            Ok(pos) => {
+                let d = (target[0] - pos[0]).hypot(target[1] - pos[1]);
+                if kept.is_none_or(|(_, kd)| d < kd - TIE_MM) {
+                    kept = Some((pos, d));
+                    kept_q = cand[0];
                 }
             }
-            return Err(CoreError::geometry(
-                "Stay drag did not converge to the requested position",
-            ));
+            Err(e) => {
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
         }
-    } else if dot(r, r) >= 0.0004 {
+    }
+    let Some((pos, _)) = kept else {
+        return Err(first_err.unwrap_or_else(|| {
+            CoreError::geometry("Stay drag did not converge to the requested position")
+        }));
+    };
+    q[0] = kept_q;
+    // Existing one-driver refusals, applied to the kept nearest point.
+    let col = stay_jac(q, pos, Some([lo, hi]), &predict)?[0];
+    let norm = col[0].hypot(col[1]);
+    if norm < 1e-6 {
+        return Err(CoreError::geometry(
+            "Node is fixed in this projection by its attachment",
+        ));
+    }
+    let r = [target[0] - pos[0], target[1] - pos[1]];
+    let along = dot(r, col) / norm;
+    if q == original && along.abs() < 1e-6 {
+        return Err(CoreError::geometry(
+            "Motion is perpendicular to the active driving dimension",
+        ));
+    }
+    if along.abs() > 0.02 {
+        if (q[0] >= hi - 1e-12 && along > 0.02) || (q[0] <= lo + 1e-12 && along < -0.02) {
+            return Err(CoreError::validation("Invalid stay start host"));
+        }
         return Err(CoreError::geometry(
             "Stay drag did not converge to the requested position",
         ));
@@ -980,12 +1085,25 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             } else {
                 None
             };
-            solve_stay_prediction(&mut q, &cur_orig, target, bounds, |cand| {
-                predict_stay_xy(
-                    &cur_geom, &cur_spec, view, family, role, end, is_linked, host_tube, &drivers,
-                    &cur_orig, cand,
-                )
-            })?;
+            if hosted {
+                // One-driver handle on a host tube: go to the host point
+                // nearest the pointer over the whole allowed range.
+                let [lo, hi] = bounds.unwrap_or([0., 1.]);
+                let step = 4.0 / scales[0].max(1e-9);
+                solve_host_nearest(&mut q, &cur_orig, target, [lo, hi], step, |cand| {
+                    predict_stay_xy(
+                        &cur_geom, &cur_spec, view, family, role, end, is_linked, host_tube,
+                        &drivers, &cur_orig, cand,
+                    )
+                })?;
+            } else {
+                solve_stay_prediction(&mut q, target, bounds, |cand| {
+                    predict_stay_xy(
+                        &cur_geom, &cur_spec, view, family, role, end, is_linked, host_tube,
+                        &drivers, &cur_orig, cand,
+                    )
+                })?;
+            }
             let pred_pos = predict_stay_xy(
                 &cur_geom, &cur_spec, view, family, role, end, is_linked, host_tube, &drivers,
                 &cur_orig, &q,
@@ -1002,6 +1120,13 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 // the nearest point on the curve and the real trial matches it.
                 converged = true;
                 break;
+            }
+        }
+        if !converged {
+            // The last real trial may already sit within tolerance.
+            let r = [target[0] - pos[0], target[1] - pos[1]];
+            if dot(r, r) < 0.0004 {
+                converged = true;
             }
         }
         if !converged {
@@ -2502,19 +2627,40 @@ mod tests {
         ];
         let r = &r;
         let start_time = std::time::Instant::now();
-        let results: Vec<(usize, usize, Vec<String>)> = std::thread::scope(|scope| {
+        type SweepResult = (
+            usize,
+            usize,
+            Vec<String>,
+            Vec<(String, String, String)>,
+            usize,
+        );
+        let results: Vec<SweepResult> = std::thread::scope(|scope| {
             let handles: Vec<_> = docs
                 .iter()
                 .map(|(name, doc)| {
                     scope.spawn(move || {
                         let (mut checked, mut ok_count) = (0usize, 0usize);
-                        let mut lines = Vec::new();
+                        let (mut oracle_count, mut lines, mut skips) =
+                            (0usize, Vec::new(), Vec::new());
                         for view in ["side", "top", "seat_plan"] {
-                            let Ok(base) = super::super::preview(doc, view, r) else {
-                                continue;
+                            let base = match super::super::preview(doc, view, r) {
+                                Ok(b) => b,
+                                Err(e) => {
+                                    skips.push((
+                                        name.to_string(),
+                                        view.to_string(),
+                                        format!("preview refused: {}", e.message),
+                                    ));
+                                    continue;
+                                }
                             };
                             let vals = values_of(&base);
                             let Some(nodes_obj) = base["drawing_nodes"].as_object() else {
+                                skips.push((
+                                    name.to_string(),
+                                    view.to_string(),
+                                    "no drawing nodes".to_string(),
+                                ));
                                 continue;
                             };
                             let stay_nodes: Vec<String> = nodes_obj
@@ -2524,6 +2670,14 @@ mod tests {
                                 })
                                 .map(|(k, _)| k.clone())
                                 .collect();
+                            if stay_nodes.is_empty() {
+                                skips.push((
+                                    name.to_string(),
+                                    view.to_string(),
+                                    "no stay handles".to_string(),
+                                ));
+                                continue;
+                            }
                             for node in stay_nodes {
                                 let xy = [
                                     nodes_obj[&node]["xy"][0].as_f64().unwrap(),
@@ -2550,80 +2704,113 @@ mod tests {
                                                     "{name}/{view}/{node}/{delta:?}: radial error {dist:.6} mm"
                                                 );
                                             } else if dist >= 0.02 {
-                                                let solved =
-                                                    solve_drawing(&res["document"], r).unwrap();
+                                                // Hosted handle that did not reach the pointer:
+                                                // compare against an independent minimum over
+                                                // typed stations read back from solved documents
+                                                // (never the drag predictor).
                                                 let (_, rest) = node.split_once(':').unwrap();
-                                                let (role, end) = rest.split_once(':').unwrap();
+                                                let (role, _) = rest.split_once(':').unwrap();
                                                 let family = role.split('_').next().unwrap();
-                                                let g = &frame(&res["document"])["geometry"];
-                                                let tube = g["rear_triangle"]["stays"][role]
+                                                let solved0 = solve_drawing(doc, r).unwrap();
+                                                let g0 = &frame(&solved0.doc)["geometry"];
+                                                let tube = g0["rear_triangle"]["stays"][role]
                                                     ["start_host"]["tube"]
-                                                    .as_str();
-                                                let f = g["rear_triangle"]["stays"][role]
-                                                    ["start_host"]["fraction"]
-                                                    .as_f64()
-                                                    .unwrap();
+                                                    .as_str()
+                                                    .map(str::to_owned);
                                                 let linked = super::super::tube_bend::linked(
-                                                    &g["rear_triangle"],
+                                                    &g0["rear_triangle"],
                                                     family,
                                                     &Value::Null,
                                                 );
-                                                let dlist =
-                                                    vec![drivers[0].as_str().unwrap().to_owned()];
-                                                let lo = if tube == Some("seat_tube")
-                                                    && solved.spec.seat_stay_drop > 0.
+                                                let lo = if tube.as_deref() == Some("seat_tube")
+                                                    && solved0.spec.seat_stay_drop > 0.
                                                 {
                                                     let len =
                                                         bikecraft_core::geometry::stay_host_length(
                                                             "seat_tube",
-                                                            &solved.geometry,
-                                                            &solved.spec,
+                                                            &solved0.geometry,
+                                                            &solved0.spec,
                                                         )
                                                         .unwrap();
-                                                    (solved.spec.seat_stay_drop / len + 1e-9)
+                                                    (solved0.spec.seat_stay_drop / len + 1e-9)
                                                         .min(1.)
                                                 } else {
                                                     0.
                                                 };
-                                                let h = 1e-6;
-                                                let (fa, fb) = ((f - h).max(lo), (f + h).min(1.));
-                                                let pa = predict_stay_xy(
-                                                    &solved.geometry,
-                                                    &solved.spec,
-                                                    view,
-                                                    family,
-                                                    role,
-                                                    end,
-                                                    linked,
-                                                    tube,
-                                                    &dlist,
-                                                    &[f],
-                                                    &[fa],
-                                                )
-                                                .unwrap();
-                                                let pb = predict_stay_xy(
-                                                    &solved.geometry,
-                                                    &solved.spec,
-                                                    view,
-                                                    family,
-                                                    role,
-                                                    end,
-                                                    linked,
-                                                    tube,
-                                                    &dlist,
-                                                    &[f],
-                                                    &[fb],
-                                                )
-                                                .unwrap();
-                                                let t = [pb[0] - pa[0], pb[1] - pa[1]];
-                                                let tnorm = t[0].hypot(t[1]);
-                                                assert!(tnorm > 1e-9, "{name}/{view}/{node}");
-                                                let along = ((target[0] - got[0]) * t[0]
-                                                    + (target[1] - got[1]) * t[1])
-                                                    / tnorm;
+                                                let c0 = frame(&solved0.doc)["constraints"].clone();
+                                                let rear0 = g0["rear_triangle"].clone();
+                                                let read_station = |f: f64| -> Option<f64> {
+                                                    let mut rear = rear0.clone();
+                                                    rear["stays"][role]["start_host"]["fraction"] =
+                                                        json!(f);
+                                                    if linked {
+                                                        let other = peer_role(role);
+                                                        let peer_f =
+                                                            if tube.as_deref() == Some("bb_shell") {
+                                                                1. - f
+                                                            } else {
+                                                                f
+                                                            };
+                                                        rear["stays"][&other]["start_host"]
+                                                            ["fraction"] = json!(peer_f);
+                                                    }
+                                                    let payload = json!({
+                                                        "changes": {"rear_triangle": rear},
+                                                        "mode": c0["mode"],
+                                                        "values": vals
+                                                    });
+                                                    let updated = assembly::apply_geometry(
+                                                        &solved0.doc,
+                                                        &payload,
+                                                        r,
+                                                    )
+                                                    .ok()?;
+                                                    let s2 = solve_drawing(&updated, r).ok()?;
+                                                    let pos = nodes(
+                                                        &s2.doc,
+                                                        &s2.spec,
+                                                        &s2.geometry,
+                                                        view,
+                                                    )
+                                                    .ok()?;
+                                                    let xy = pos[format!("stay:{role}:start")]["xy"]
+                                                        .as_array()?;
+                                                    Some(
+                                                        (xy[0].as_f64()? - target[0])
+                                                            .hypot(xy[1].as_f64()? - target[1]),
+                                                    )
+                                                };
+                                                let n = 12;
+                                                let mut best = (f64::INFINITY, lo);
+                                                for i in 0..=n {
+                                                    let f = lo + (1. - lo) * i as f64 / n as f64;
+                                                    if let Some(d) = read_station(f) {
+                                                        if d < best.0 {
+                                                            best = (d, f);
+                                                        }
+                                                    }
+                                                }
+                                                let (mut bd, mut bf) = best;
+                                                for k in 1..=6 {
+                                                    for s in [-1f64, 1.] {
+                                                        let f = bf
+                                                            + s * k as f64 * (1. - lo) / n as f64
+                                                                * 0.25;
+                                                        if !(lo..=1.).contains(&f) {
+                                                            continue;
+                                                        }
+                                                        if let Some(d) = read_station(f) {
+                                                            if d < bd {
+                                                                bd = d;
+                                                                bf = f;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                oracle_count += 1;
                                                 assert!(
-                                                    along.abs() < 0.02,
-                                                    "{name}/{view}/{node}/{delta:?}: shortfall along curve {along:.6} mm (dist {dist:.4})"
+                                                    dist <= bd + 0.1,
+                                                    "{name}/{view}/{node}/{delta:?}: drag stopped {dist:.4} mm from the pointer but typed stations reach {bd:.4} mm at fraction {bf:.5}"
                                                 );
                                             }
                                             lines.push(String::new());
@@ -2659,22 +2846,430 @@ mod tests {
                                 }
                             }
                         }
-                        (checked, ok_count, lines)
+                        (checked, ok_count, lines, skips, oracle_count)
                     })
                 })
                 .collect();
             handles.into_iter().map(|h| h.join().unwrap()).collect()
         });
-        let (mut checked, mut ok_count, mut err_count) = (0usize, 0usize, 0usize);
-        for (c, o, lines) in results {
+        let (mut checked, mut ok_count, mut err_count, mut oracle_total) =
+            (0usize, 0usize, 0usize, 0usize);
+        let mut all_skips: Vec<(String, String, String)> = Vec::new();
+        for (c, o, lines, skips, oracle) in results {
             checked += c;
             ok_count += o;
             err_count += lines.iter().filter(|l| !l.is_empty()).count();
+            all_skips.extend(skips);
+            oracle_total += oracle;
         }
+        // Every skipped fixture/view, with its reason: this list fails if it
+        // changes (R4-S2).
+        const BEAM_REAR: &str = "preview refused: unknown field `study_document_version`, expected one of `name`, `reach`, `stack`, `head_angle`, `head_length`, `seat_angle`, `seat_length`, `chainstay`, `bb_drop`, `rear_old`, `bb_width`, `bb_od`, `bb_bore`, `bb_standard`, `chainstay_layout`, `head_od`, `head_upper_od`, `head_id`, `seat_od`, `seat_wall`, `seat_bend_height`, `seat_bend_offset`, `seat_joint_inset`, `seat_stay_drop`, `top_joint_inset`, `down_joint_inset`, `fork_length`, `fork_offset`, `lower_headset_stack`, `front_bsd`, `front_tire_height`, `rear_bsd`, `rear_tire_height`, `rear_tire_width`, `top_tube`, `down_tube`, `tube_overrides`, `seat_sleeve`, `seat_sleeve_lower`, `seat_slot`, `gussets`, `rear_triangle`, `topology`, `longtail`, `front_cargo`, `tandem_variant`, `joining`, `member_materials`, `parts_used`, `source_id`";
+        let mut expected_skips: Vec<(String, String, String)> = [
+            ("albarda", "side", "no stay handles"),
+            ("albarda", "seat_plan", "no stay handles"),
+            ("albarda", "top", "no stay handles"),
+            ("beam_rear", "side", BEAM_REAR),
+            ("beam_rear", "seat_plan", BEAM_REAR),
+            ("beam_rear", "top", BEAM_REAR),
+        ]
+        .iter()
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        .collect();
+        all_skips.sort();
+        expected_skips.sort();
+        assert_eq!(
+            all_skips, expected_skips,
+            "skipped fixture/view list changed"
+        );
         eprintln!(
-            "all_stay_handles_sweep: {checked} drags ({ok_count} ok, {err_count} refused) in {:.2}s",
+            "all_stay_handles_sweep: {checked} drags ({ok_count} ok, {err_count} refused, {oracle_total} hosted oracle checks) in {:.2}s",
             start_time.elapsed().as_secs_f64()
         );
         assert_eq!(checked, 416);
+    }
+
+    // ===== Fix round 4 witnesses (R4-M1) =====
+    fn r4_override(stock: f64, bends: Value) -> Value {
+        json!({ "seat_tube": {
+            "stock_length_mm": stock, "trim_start_mm": 0., "roll_deg": 0., "reverse": false,
+            "source": "probe",
+            "stations": [
+                {"s_mm":0., "kind":"round", "width_mm":28.6, "height_mm":28.6, "wall_mm":0.8, "corner_radius_mm":0.},
+                {"s_mm":stock, "kind":"round", "width_mm":28.6, "height_mm":28.6, "wall_mm":0.8, "corner_radius_mm":0.}
+            ],
+            "bends": bends
+        }})
+    }
+
+    fn r4_xy(doc: &Value, node: &str, view: &str, r: &Resources) -> Option<[f64; 2]> {
+        let b = super::super::preview(doc, view, r).ok()?;
+        let xy = b["drawing_nodes"].get(node)?.get("xy")?.as_array()?;
+        if xy.len() != 2 {
+            return None;
+        }
+        Some([xy[0].as_f64()?, xy[1].as_f64()?])
+    }
+
+    /// Fixture for the fix-round-4 witnesses: a longtail whose seat stays are
+    /// hosted on a bent seat tube declared through tube_overrides.
+    fn r4_bent_doc(bends: Value) -> Value {
+        let mut doc = longtail_doc();
+        doc["geometry"]["seat_stay_drop"] = json!(0.);
+        doc["geometry"]["tube_overrides"] = r4_override(800., bends);
+        doc
+    }
+
+    /// Independent nearest-point search on the seat_tube host: type stations
+    /// along the host and read the handle back from each solved document,
+    /// then golden-section refine every coarse local minimum. Never uses the
+    /// drag predictor. Returns (distance mm, fraction).
+    fn r4_independent_min(doc: &Value, view: &str, target: [f64; 2], r: &Resources) -> (f64, f64) {
+        let read = |f: f64| -> Option<f64> {
+            type_stay(
+                doc,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":f}}),
+                r,
+            )
+            .ok()
+            .and_then(|t| r4_xy(&t["document"], "stay:seat_drive:start", view, r))
+            .map(|xy| (xy[0] - target[0]).hypot(xy[1] - target[1]))
+        };
+        let n = 40;
+        let mut dist = Vec::with_capacity(n + 1);
+        for i in 0..=n {
+            dist.push(read(i as f64 / n as f64).unwrap_or(f64::INFINITY));
+        }
+        let gr = (5f64.sqrt() - 1.) / 2.;
+        let mut best = (f64::INFINITY, 0f64);
+        for i in 0..=n {
+            let left = if i == 0 { f64::INFINITY } else { dist[i - 1] };
+            let right = if i == n { f64::INFINITY } else { dist[i + 1] };
+            if !dist[i].is_finite() || dist[i] > left || dist[i] > right {
+                continue;
+            }
+            // Golden-section refine the basin bracketed by the coarse neighbours.
+            let (mut a, mut b) = (
+                (i as f64 - 1.).max(0.) / n as f64,
+                (i as f64 + 1.).min(n as f64) / n as f64,
+            );
+            let (mut c, mut d) = (b - gr * (b - a), a + gr * (b - a));
+            let (mut fc, mut fd) = (
+                read(c).unwrap_or(f64::INFINITY),
+                read(d).unwrap_or(f64::INFINITY),
+            );
+            for _ in 0..24 {
+                if fc < fd {
+                    b = d;
+                    d = c;
+                    fd = fc;
+                    c = b - gr * (b - a);
+                    fc = read(c).unwrap_or(f64::INFINITY);
+                } else {
+                    a = c;
+                    c = d;
+                    fc = fd;
+                    d = a + gr * (b - a);
+                    fd = read(d).unwrap_or(f64::INFINITY);
+                }
+            }
+            let (bd, bf) = if fc < fd { (fc, c) } else { (fd, d) };
+            if bd < best.0 {
+                best = (bd, bf);
+            }
+        }
+        best
+    }
+
+    /// R4-M1 witness A, side view: a 200 mm bend offset at the 5% station.
+    /// The target is the handle position read back from the typed station
+    /// 0.48728818. On the old solver the drag stopped on the incoming leg at
+    /// fraction 0.23280146, 143.57 mm from the pointer; the nearest host
+    /// point is the typed target station itself.
+    #[test]
+    fn bent_host_drag_takes_nearest_point_side() {
+        let r = resources();
+        // Time of one drag on the bent host (release, native), printed first
+        // for the before/after comparison of fix round 4.
+        let doc = r4_bent_doc(json!([{"fraction":0.05,"offset_mm":200.,"radius_mm":25.}]));
+        let doc_start = type_stay(
+            &doc,
+            "seatstay_drive",
+            json!({"set_start_host":{"fraction":0.21578625}}),
+            &r,
+        )
+        .unwrap()["document"]
+            .clone();
+        let typed_target = type_stay(
+            &doc,
+            "seatstay_drive",
+            json!({"set_start_host":{"fraction":0.48728818}}),
+            &r,
+        )
+        .unwrap();
+        let target_xy = node_xy(
+            &typed_target["document"],
+            "stay:seat_drive:start",
+            "side",
+            &r,
+        );
+        let base = super::super::preview(&doc_start, "side", &r).unwrap();
+        let req = json!({
+            "document": doc_start, "node": "stay:seat_drive:start", "view": "side",
+            "values": values_of(&base), "target": target_xy
+        });
+        let t0 = std::time::Instant::now();
+        let reps = 20;
+        for _ in 0..reps {
+            let _ = preview(&req, &r).unwrap();
+        }
+        eprintln!(
+            "bent host drag timing: {:.3} ms/drag",
+            t0.elapsed().as_secs_f64() * 1000.0 / reps as f64
+        );
+        for free in [false, true] {
+            let mut doc = r4_bent_doc(json!([{"fraction":0.05,"offset_mm":200.,"radius_mm":25.}]));
+            if free {
+                doc["geometry"]["rear_triangle"]["seat_stays_per_side"] = json!(true);
+            }
+            let what = format!("witness A side free={free}");
+            let solved = solve_drawing(&doc, &r).unwrap();
+            let dev = bikecraft_core::geometry::stay_host_length(
+                "seat_tube",
+                &solved.geometry,
+                &solved.spec,
+            )
+            .unwrap();
+            let doc_start = type_stay(
+                &doc,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":0.21578625}}),
+                &r,
+            )
+            .unwrap()["document"]
+                .clone();
+            let typed_target = type_stay(
+                &doc,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":0.48728818}}),
+                &r,
+            )
+            .unwrap();
+            let target_xy = node_xy(
+                &typed_target["document"],
+                "stay:seat_drive:start",
+                "side",
+                &r,
+            );
+            let dragged = run_drag(
+                &doc_start,
+                "stay:seat_drive:start",
+                "side",
+                target_xy,
+                json!({}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what}: {}", e.message));
+            assert_reached(&dragged, target_xy, &what);
+            let f = stays(&dragged["document"])["seat_drive"]["start_host"]["fraction"]
+                .as_f64()
+                .unwrap();
+            assert!(
+                (f - 0.48728818).abs() * dev < 0.05,
+                "{what}: fraction {f:.8} vs typed target 0.48728818 (developed length {dev:.4} mm)"
+            );
+            let typed = type_stay(
+                &doc_start,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":f}}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what} typed: {}", e.message));
+            assert_eq!(typed["document"], dragged["document"], "{what}: typed");
+            let peer = stays(&dragged["document"])["seat_left"]["start_host"]["fraction"].clone();
+            if free {
+                assert_eq!(
+                    peer,
+                    stays(&doc_start)["seat_left"]["start_host"]["fraction"],
+                    "{what}: peer moved"
+                );
+            } else {
+                assert_eq!(peer, json!(f), "{what}: mirror");
+            }
+        }
+    }
+
+    /// R4-M1 witness B, side view: a midpoint bend (75 mm offset, 20 mm
+    /// radius). The start is 9 mm before the virtual corner; the pointer is
+    /// 7 mm back along the incoming tangent and 24 mm toward the bend normal
+    /// (a 24.08 mm drag). The old solver stayed on the incoming leg at
+    /// 24.00 mm error; the outgoing leg offers 23.72 mm.
+    #[test]
+    fn bent_host_drag_offset_pointer_takes_nearer_leg() {
+        let r = resources();
+        for free in [false, true] {
+            let mut doc = r4_bent_doc(json!([{"fraction":0.5,"offset_mm":75.,"radius_mm":20.}]));
+            if free {
+                doc["geometry"]["rear_triangle"]["seat_stays_per_side"] = json!(true);
+            }
+            let what = format!("witness B side free={free}");
+            let solved = solve_drawing(&doc, &r).unwrap();
+            let dev = bikecraft_core::geometry::stay_host_length(
+                "seat_tube",
+                &solved.geometry,
+                &solved.spec,
+            )
+            .unwrap();
+            let bb = p(&solved.geometry["points"]["bb"]);
+            let top = p(&solved.geometry["points"]["seat_top"]);
+            let d3 = [top[0] - bb[0], top[1] - bb[1], top[2] - bb[2]];
+            let dl = d3[0].hypot(d3[1]).hypot(d3[2]).max(1e-9);
+            let dir = [d3[0] / dl, d3[1] / dl, d3[2] / dl];
+            let t3 = [dir[2], 0., -dir[0]];
+            let tn = t3[0].hypot(t3[1]).hypot(t3[2]).max(1e-9);
+            let tr = [t3[0] / tn, t3[1] / tn, t3[2] / tn];
+            let corner = [
+                bb[0] + d3[0] * 0.5 + tr[0] * 75.,
+                bb[1] + d3[1] * 0.5 + tr[1] * 75.,
+                bb[2] + d3[2] * 0.5 + tr[2] * 75.,
+            ];
+            let ic = [corner[0] - bb[0], corner[1] - bb[1], corner[2] - bb[2]];
+            let il = ic[0].hypot(ic[1]).hypot(ic[2]).max(1e-9);
+            let incoming = [ic[0] / il, ic[1] / il, ic[2] / il];
+            let n3 = [incoming[2], 0., -incoming[0]];
+            let nn = n3[0].hypot(n3[1]).hypot(n3[2]).max(1e-9);
+            let nrm = [n3[0] / nn, n3[1] / nn, n3[2] / nn];
+            let f_start = (il - 9.) / dev;
+            let target3 = [
+                corner[0] - incoming[0] * 7. - nrm[0] * 24.,
+                corner[1] - incoming[1] * 7. - nrm[1] * 24.,
+                corner[2] - incoming[2] * 7. - nrm[2] * 24.,
+            ];
+            let pose = side_pose(&doc, &r);
+            let pt = pose.place(target3);
+            let target_xy = [pt[0], -pt[2]];
+            let doc_start = type_stay(
+                &doc,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":f_start}}),
+                &r,
+            )
+            .unwrap()["document"]
+                .clone();
+            let dragged = run_drag(
+                &doc_start,
+                "stay:seat_drive:start",
+                "side",
+                target_xy,
+                json!({}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what}: {}", e.message));
+            let got = [
+                dragged["handle_position"][0].as_f64().unwrap(),
+                dragged["handle_position"][1].as_f64().unwrap(),
+            ];
+            let dist = (got[0] - target_xy[0]).hypot(got[1] - target_xy[1]);
+            let (min_d, min_f) = r4_independent_min(&doc, "side", target_xy, &r);
+            assert!(
+                dist <= min_d + 0.05,
+                "{what}: drag stopped {dist:.4} mm from the pointer but typed stations reach {min_d:.4} mm at fraction {min_f:.5}"
+            );
+            assert!(
+                dist >= min_d - 0.05,
+                "{what}: drag reached {dist:.4} mm, better than the independent minimum {min_d:.4} mm"
+            );
+            let f = stays(&dragged["document"])["seat_drive"]["start_host"]["fraction"]
+                .as_f64()
+                .unwrap();
+            assert!(
+                (f - min_f).abs() * dev < 0.5,
+                "{what}: fraction {f:.6} vs independent argmin {min_f:.6} (developed length {dev:.4} mm)"
+            );
+            let typed = type_stay(
+                &doc_start,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":f}}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what} typed: {}", e.message));
+            assert_eq!(typed["document"], dragged["document"], "{what}: typed");
+            let peer = stays(&dragged["document"])["seat_left"]["start_host"]["fraction"].clone();
+            if free {
+                assert_eq!(
+                    peer,
+                    stays(&doc_start)["seat_left"]["start_host"]["fraction"],
+                    "{what}: peer moved"
+                );
+            } else {
+                assert_eq!(peer, json!(f), "{what}: mirror");
+            }
+        }
+    }
+
+    /// R4-M1 witness A in a plan view: the seat_plan projection of the bent
+    /// host folds into two humps (screen x peaks at 173.41 near fraction
+    /// 0.30, valleys at 108.72 near 0.65, then rises to 189.02 at fraction
+    /// 1). A pointer at screen x=180 is reachable only on the second hump
+    /// (fraction ~0.983); the old solver refused the drag. In the free
+    /// (per-side) document the first hump still reaches x=180, so both solvers
+    /// succeed there; that case pins the screen contract and typing equality.
+    #[test]
+    fn bent_host_drag_takes_nearest_point_seat_plan() {
+        let r = resources();
+        for free in [false, true] {
+            let mut doc = r4_bent_doc(json!([{"fraction":0.05,"offset_mm":200.,"radius_mm":25.}]));
+            if free {
+                doc["geometry"]["rear_triangle"]["seat_stays_per_side"] = json!(true);
+            }
+            let what = format!("witness A seat_plan free={free}");
+            let doc_start = type_stay(
+                &doc,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":0.21578625}}),
+                &r,
+            )
+            .unwrap()["document"]
+                .clone();
+            let target_xy = [180.0, 0.0];
+            let dragged = run_drag(
+                &doc_start,
+                "stay:seat_drive:start",
+                "seat_plan",
+                target_xy,
+                json!({}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what}: {}", e.message));
+            assert_reached(&dragged, target_xy, &what);
+            let f = stays(&dragged["document"])["seat_drive"]["start_host"]["fraction"]
+                .as_f64()
+                .unwrap();
+            if !free {
+                assert!(
+                    f > 0.65,
+                    "{what}: fraction {f:.6} is not on the second hump of the folded projection"
+                );
+            }
+            let typed = type_stay(
+                &doc_start,
+                "seatstay_drive",
+                json!({"set_start_host":{"fraction":f}}),
+                &r,
+            )
+            .unwrap_or_else(|e| panic!("{what} typed: {}", e.message));
+            assert_eq!(typed["document"], dragged["document"], "{what}: typed");
+            let peer = stays(&dragged["document"])["seat_left"]["start_host"]["fraction"].clone();
+            if free {
+                assert_eq!(
+                    peer,
+                    stays(&doc_start)["seat_left"]["start_host"]["fraction"],
+                    "{what}: peer moved"
+                );
+            } else {
+                assert_eq!(peer, json!(f), "{what}: mirror");
+            }
+        }
     }
 }
