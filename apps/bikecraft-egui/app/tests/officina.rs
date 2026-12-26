@@ -236,7 +236,7 @@ fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
     let request = json!({"document": document, "joint": "top_head", "template_language": "it", "print_date": bikecraft_egui::app::date(bikecraft_egui::app::unix_now()), "head_diameters_mm": [36.0, 44.0]});
     let result = studio(&a.engine, "frame.miter", request);
     let (name, bytes) = file(&mut a, "download");
-    assert_eq!(name, "sgolatura-orizzontale-sterzo.svg");
+    assert_eq!(name, "sgolatura-orizzontale-tubo-sterzo.svg");
     assert_eq!(bytes, bikecraft_egui::preview::paper_svg(&a, result["template_svg"].as_str().unwrap()).unwrap().as_bytes());
     let study = a.lang().f("miter.measure.studyHead", &[("diameters", "36 / 44")]);
     assert!(texts(&a).iter().any(|t| t.contains(&study)), "{:?}", texts(&a));
@@ -703,11 +703,15 @@ fn letter_pack_includes_drilling_and_flat_gussets_after_the_copes() {
     a.open_command("export_miter_pack");
     a.form_select("paper", "letter".into());
     let data = officina::pack_preview(&a).unwrap();
-    // The fallback also localises dynamic rows (drill, gusset), not just fixed joints.
+    // Dynamic rows (drill, gusset) follow the language too, not just fixed joints.
     a.settings.lang = Lang::De;
-    let fallback = officina::pack_preview(&a).unwrap();
-    assert_eq!(fallback["language"], "en");
-    assert_eq!(fallback["rows"], data["rows"]);
+    let german = officina::pack_preview(&a).unwrap();
+    assert_eq!(german["language"], "de");
+    let (rows, english) = (german["rows"].as_array().unwrap(), data["rows"].as_array().unwrap());
+    assert_eq!(rows.len(), english.len());
+    for (row, other) in rows.iter().zip(english) {
+        assert_ne!(row["joint"], other["joint"]);
+    }
     let templates = data["templates"].as_array().unwrap();
     let (earlier, gussets) = templates.split_at(templates.len() - 3);
     assert!(gussets.iter().all(|t| t["geometry"]["flat"] == true));

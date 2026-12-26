@@ -895,6 +895,7 @@ impl<'a> Template<'a> {
         let mut label = |x, y, size, s: String| notes.labels.push((x, y, size, s));
         let end = crate::bench::order(&self.joint).1;
         let title = self.label.replace('→', "/");
+        let mut wall_y = 21.;
         let (tube, target) = title.split_once(" / ").unwrap_or((&title, ""));
         let side = if self.joint.contains("_left_") {
             l.choose("SINISTRO", "LEFT", "LINKS", "IZQ.", "GAUCHE", "ESQ.")
@@ -941,7 +942,10 @@ impl<'a> Template<'a> {
                 "Extrémité",
                 "Extremidade",
             );
-            label(12., 21., 11., format!("{word} {end} · {target}"));
+            let line = format!("{word} {end} · {target}");
+            // A long line reaches the wall thickness beside it (x 112).
+            wall_y = if line.chars().count() > 46 { 25.5 } else { 21. };
+            label(12., 21., 11., line);
         }
         notes.print = l.choose(
             "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
@@ -957,7 +961,7 @@ impl<'a> Template<'a> {
         }
         if let Some(wall) = self.wall {
             let name = l.choose("Parete", "Wall", "Wand", "Pared", "Paroi", "Parede");
-            label(112., 21., 9., format!("{name} {} mm", l.number(wall, 2)));
+            label(112., wall_y, 9., format!("{name} {} mm", l.number(wall, 2)));
         }
         let [top, left, ..] = self.quarters();
         let quarter = if self.sides[0].is_empty() {
@@ -1014,7 +1018,7 @@ impl<'a> Template<'a> {
         };
         label(12., 30., 14., format!("{extent} {} mm", n(length)));
         label(
-            82.,
+            86.,
             30.,
             9.,
             format!("{od} + {paper} {} mm", l.number(crate::bench::PAPER_MM, 2)),
@@ -1507,7 +1511,7 @@ impl<'a> Template<'a> {
         if !self.flat {
             for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && self.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };
@@ -2068,7 +2072,7 @@ impl<'a> Template<'a> {
         if !self.flat {
             for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && self.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };

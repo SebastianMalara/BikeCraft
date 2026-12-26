@@ -1059,9 +1059,9 @@ fn study_output(
     let extra_role;
     let (role, label, rear) = match joint {
         "seat_bb" => ("seat_tube", "Piantone → movimento", false),
-        "top_head" => ("top_tube", "Orizzontale → sterzo", false),
+        "top_head" => ("top_tube", "Orizzontale → tubo sterzo", false),
         "top_seat" => ("top_tube", "Orizzontale → piantone", false),
-        "down_head" => ("down_tube", "Obliquo → sterzo", false),
+        "down_head" => ("down_tube", "Obliquo → tubo sterzo", false),
         "down_bb" => ("down_tube", "Obliquo → movimento", false),
         "down_bb_seat" => ("down_tube", "Obliquo → movimento e piantone", false),
         "seat_left_seat" => ("seat_left", "Fodero alto sinistro → piantone", true),

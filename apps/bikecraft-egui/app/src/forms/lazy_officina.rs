@@ -18,7 +18,7 @@ use super::officina::{
     array, button, cached, check_cut, choices, clear_error, cut_diagnostic, decimal, dropout_offered, dropout_role, file_name,
     fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_sheet, joint_table, label_or, length, line, member_label, miter_error,
     miter_joint, miter_joints, miter_preview_svg, miter_print_palette, miter_report, miter_request, miter_saved, miter_status_key, number,
-    pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
+    no_sheet_note, pack_cancel, pack_joints, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, DROPOUT_JOINTS, MAIN_JOINTS,
 };
 use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
@@ -1067,6 +1067,9 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 /// footer area: disabled with the progress while preparing, with Cancel beside it.
 fn push_pack(ctx: &Ctx, form: &mut Form) {
     let lang = ctx.lang;
+    if ctx.sel.get("head_override").map(String::as_str) != Some("true") {
+        form.notes.extend(no_sheet_note(ctx.app, lang, &pack_joints(ctx.app), None));
+    }
     if let Some((done, total)) = pack_progress(ctx.app) {
         let done = done.max(1);
         let label = lang.f("miter.pack.preparing", &[("done", &done.to_string()), ("total", &total.to_string())]);

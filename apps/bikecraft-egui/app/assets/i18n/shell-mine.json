@@ -1844,5 +1844,13 @@
   "mine.joint.steering-output": {"it": "Perno del braccio di sterzo", "en": "Steering arm pivot", "de": "Drehpunkt des Lenkhebels", "es": "Pivote del brazo de dirección", "fr": "Pivot du bras de direction", "pt": "Pivô do braço de direção"},
   "mine.joint.fork-arm-mount": {"it": "Attacco del braccio forcella", "en": "Fork arm mount", "de": "Befestigung des Gabelhebels", "es": "Anclaje del brazo de la horquilla", "fr": "Fixation du bras de fourche", "pt": "Fixação do braço da forqueta"},
   "mine.joint.fork-lever-pin": {"it": "Perno della leva forcella", "en": "Fork lever pin", "de": "Bolzen des Gabelhebels", "es": "Perno de la palanca de la horquilla", "fr": "Axe du levier de fourche", "pt": "Pino da alavanca da forqueta"},
-  "mine.joint.rod-bend": {"it": "Piega dell’asta di sterzo", "en": "Steering rod bend", "de": "Knick der Lenkstange", "es": "Codo de la barra de dirección", "fr": "Coude de la biellette de direction", "pt": "Curva da barra de direção"}
+  "mine.joint.rod-bend": {"it": "Piega dell’asta di sterzo", "en": "Steering rod bend", "de": "Knick der Lenkstange", "es": "Codo de la barra de dirección", "fr": "Coude de la biellette de direction", "pt": "Curva da barra de direção"},
+  "mine.noShopSheet": {
+    "it": "Questi tubi hanno la sagoma ma non la scheda di taglio: {tubes}.",
+    "en": "These tubes have a template but no shop sheet: {tubes}.",
+    "de": "Diese Rohre haben eine Schablone, aber keine Werkstattzeichnung: {tubes}.",
+    "es": "Estos tubos tienen plantilla pero no plano de taller: {tubes}.",
+    "fr": "Ces tubes ont un gabarit mais pas de fiche de coupe : {tubes}.",
+    "pt": "Estes tubos têm molde, mas não têm folha de oficina: {tubes}."
+  }
 }

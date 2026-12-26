@@ -1099,7 +1099,7 @@ fn template_sheet(
             let bottom = map([0., geometry.depth + 5.])[1].min(TOP + viewport[1]);
             for (i, (line, word)) in geometry.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && geometry.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };

@@ -308,7 +308,14 @@ pub(crate) fn fixture_rows(lang: Lang, report: &Value) -> (Vec<String>, Vec<Vec<
         .iter()
         .map(|p| {
             let id = p["id"].as_str().unwrap_or_default();
-            let mut row = vec![label_or(lang, &format!("shop.pointLabels.{id}"), id)];
+            // The ends of an added tube come as `extra_tube_<id>_<start|end>`.
+            let name = match id.strip_prefix("extra_tube_").and_then(|s| s.rsplit_once('_')) {
+                Some((tube, end)) => {
+                    format!("{} · {}", super::telaio::extra_tube_label(lang, tube), lang.t(&format!("cables.guide.{end}")))
+                }
+                None => label_or(lang, &format!("shop.pointLabels.{id}"), id),
+            };
+            let mut row = vec![name];
             row.extend(array(&p["point_mm"]).iter().map(|v| number(lang, v)));
             row
         })
@@ -731,7 +738,7 @@ pub(crate) fn print_date() -> String {
 
 /// Every joint the window offers, in build order.
 pub fn pack_joints(app: &BikeCraftApp) -> Vec<(String, String)> {
-    let mut joints = joint_choices(pack_language(app), &app.doc().drawing.scene, &app.doc().document, false);
+    let mut joints = joint_choices(app.lang(), &app.doc().drawing.scene, &app.doc().document, false);
     // Keep the two ends of each extra together in declaration order.
     joints.sort_by_key(|(id, _)| match bikecraft_core::bench::order(id) {
         (9, _) => (9, 0),
@@ -802,16 +809,27 @@ fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
     Ok(sel_of(app, "head_diameters").and_then(|d| serde_json::from_str(&d).ok()))
 }
 
-fn pack_language(app: &BikeCraftApp) -> Lang {
-    if app.lang() == Lang::It {
-        Lang::It
-    } else {
-        Lang::En
+/// The added tubes the pack has a template for but no shop sheet: a sheet needs
+/// the tube's material. `printed` keeps only the tubes that got a template.
+pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, String)], printed: Option<&[Value]>) -> Option<String> {
+    let added = array(&app.doc().drawing.scene["effective_geometry"]["topology"]["extra_tubes"]);
+    let mut names: Vec<String> = Vec::new();
+    for (joint, _) in joints {
+        let Some((id, _)) = joint.strip_prefix("extra:").and_then(|s| s.rsplit_once(':')) else { continue };
+        // A tandem's stoker seat tube is its seat tube, which has a sheet.
+        if id == "stoker-seat" || added.iter().any(|t| t["id"] == id && t["material"].is_string()) {
+            continue;
+        }
+        let name = super::telaio::extra_tube_label(lang, id);
+        if !names.contains(&name) && printed.is_none_or(|p| p.iter().any(|t| t["tube"] == name.as_str())) {
+            names.push(name);
+        }
     }
+    (!names.is_empty()).then(|| lang.f("mine.noShopSheet", &[("tubes", &names.join(", "))]))
 }
 
 fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
-    let lang = pack_language(app);
+    let lang = app.lang();
     let head = pack_head(app)?;
     let joints = pack_joints(app);
     if joints.is_empty() {
@@ -1006,6 +1024,10 @@ fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
     if run.head.is_some() {
         notes.push(run.lang.t("miter.pack.customHead").into());
     }
+    // With study head diameters the pack has no shop sheets at all.
+    if run.head.is_none() {
+        notes.extend(no_sheet_note(app, run.lang, &run.joints, Some(&run.templates)));
+    }
     let mut data = json!({
         "project": document_name(&run.document),
         "stamp": bikecraft_core::bench::stamp(&run.document, &print_date()),
@@ -1135,6 +1157,119 @@ fn pack_end(lang: Lang, joint: &str) -> String {
 mod tests {
     use super::*;
     use crate::forms::lazy_officina::plan_rows;
+
+    /// An app in `lang` with a longtail open (its added tubes have no material).
+    fn longtail(lang: Lang) -> BikeCraftApp {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), crate::settings::Settings { lang, ..Default::default() }, false);
+        let project =
+            app.engine.query("project.special_frame.apply", json!({"family": "longtail", "variant": "diamond"})).unwrap();
+        assert!(app.load(project["document"].clone(), None, "opened", true));
+        app
+    }
+
+    /// The text of the pages of what the panel's own button writes (poppler).
+    fn pack_text(app: &mut BikeCraftApp) -> (String, String) {
+        app.open_command("miter_templates");
+        let (name, bytes) = export_bytes(app, "pack").unwrap().expect("a file");
+        let path = std::env::temp_dir().join(format!("bikecraft-pack-{}-{}.pdf", std::process::id(), app.lang().code()));
+        std::fs::write(&path, bytes).unwrap();
+        let out = std::process::Command::new("pdftotext").arg(&path).arg("-").output().expect("this test needs pdftotext");
+        std::fs::remove_file(path).unwrap();
+        (name, String::from_utf8(out.stdout).unwrap())
+    }
+
+    #[test]
+    fn the_pack_button_prints_in_the_apps_language() {
+        const ENGLISH: [&str; 14] = [
+            "All miter templates",
+            "Contents",
+            "Page 1 of",
+            "Print at 100",
+            "Print check",
+            "Tile row",
+            "Skipped joints",
+            "shop sheet",
+            "Host round",
+            "Square cut",
+            "WASTE",
+            "BOTTOM",
+            "Seat tube",
+            "Head tube",
+        ];
+        let mut wrong = Vec::new();
+        for lang in Lang::ALL {
+            let mut app = longtail(lang);
+            let (name, text) = pack_text(&mut app);
+            let project = project_name(&app);
+            let expected = file_name(lang, "file.miterPackName", &[("project", &project), ("paper", "A4")], "pdf");
+            assert_eq!(name, expected, "{}", lang.code());
+            if lang == Lang::En {
+                assert!(text.contains("All miter templates") && text.contains("Host round"), "{text}");
+                continue;
+            }
+            wrong.extend(ENGLISH.iter().filter(|w| text.contains(*w)).map(|w| format!("{}: {w}", lang.code())));
+            // A decimal point before a millimetre sign.
+            let words: Vec<&str> = text.split_whitespace().collect();
+            wrong.extend(
+                words
+                    .windows(2)
+                    .filter(|w| w[1].starts_with("mm") && w[0].contains('.') && w[0].parse::<f64>().is_ok())
+                    .map(|w| format!("{}: {} mm", lang.code(), w[0])),
+            );
+        }
+        wrong.sort();
+        wrong.dedup();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn tubes_without_a_shop_sheet_are_named_before_and_in_the_pack() {
+        for lang in Lang::ALL {
+            let mut app = longtail(lang);
+            let rail = super::super::telaio::extra_tube_label(lang, "longtail-rail-left");
+            let lead = lang.f("mine.noShopSheet", &[("tubes", "|")]);
+            let lead = lead.split('|').next().unwrap().to_owned();
+            app.open_command("miter_templates");
+            let notes = app.form().unwrap().notes;
+            assert!(notes.iter().any(|n| n.starts_with(&lead) && n.contains(&rail)), "{}: {notes:?}", lang.code());
+            let data = pack_preview(&app).unwrap();
+            let printed = data["notes"].to_string();
+            assert!(printed.contains(&lead) && printed.contains(&rail), "{}: {printed}", lang.code());
+        }
+        let mut app = BikeCraftApp::new(&egui::Context::default(), crate::settings::Settings::default(), false);
+        let document: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
+        assert!(app.load(document, None, "opened", true));
+        app.open_command("miter_templates");
+        let lead = Lang::It.f("mine.noShopSheet", &[("tubes", "|")]);
+        let lead = lead.split('|').next().unwrap();
+        assert!(app.form().unwrap().notes.iter().all(|n| !n.starts_with(lead)));
+        assert!(!pack_preview(&app).unwrap()["notes"].to_string().contains(lead));
+    }
+
+    #[test]
+    fn the_fixture_table_names_tube_ends() {
+        for lang in Lang::ALL {
+            let app = longtail(lang);
+            let report = app.engine.query("frame.workshop", json!({"document": app.doc().document})).unwrap();
+            let rows = fixture_rows(lang, &report).1;
+            let raw: Vec<_> = rows.iter().map(|r| &r[0]).filter(|name| name.contains('_') || name.contains("longtail-")).collect();
+            assert!(raw.is_empty(), "{}: {raw:?}", lang.code());
+        }
+    }
+
+    #[test]
+    fn the_italian_head_tube_is_tubo_sterzo_in_every_joint_name() {
+        for key in ["miter.joint.top_head", "miter.joint.down_head", "shop.jointLabels.top_head", "shop.jointLabels.down_head"] {
+            assert!(Lang::It.t(key).ends_with("→ tubo sterzo"), "{key}: {}", Lang::It.t(key));
+        }
+        let engine = crate::engine::Engine::new().unwrap();
+        let road: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        for joint in ["top_head", "down_head"] {
+            let report = engine.query("frame.miter", json!({"document": road, "joint": joint, "template_language": "it"})).unwrap();
+            let svg = report["template_svg"].as_str().unwrap();
+            assert!(svg.to_lowercase().contains("tubo sterzo") && !svg.contains("→ sterzo"), "{joint}");
+        }
+    }
 
     #[test]
     fn file_words_follow_studio() {
