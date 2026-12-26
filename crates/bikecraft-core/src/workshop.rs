@@ -1364,6 +1364,14 @@ pub(crate) fn analyze(
             "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
             "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."]
     });
+    // Canonical eight-member mass report, from the same solve as the lengths.
+    // Native only, so the WASM startup module and Disegno tree cannot reach it.
+    #[cfg(not(target_family = "wasm"))]
+    let report = {
+        let mut report = report;
+        report["member_masses"] = crate::member_mass::report(spec, &frame, None, resources);
+        report
+    };
     #[cfg(feature = "stock-plan")]
     let report = with_stock_plan(report, &spec.name, stock)?;
     #[cfg(not(feature = "stock-plan"))]

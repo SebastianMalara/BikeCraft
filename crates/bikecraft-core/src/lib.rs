@@ -1252,17 +1252,6 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 } else {
                     None
                 };
-                // Canonical eight-member mass report: native only in `dispatch` so the
-                // WASM startup module and Disegno tree cannot reach it (§10 text 5).
-                #[cfg(not(target_family = "wasm"))]
-                {
-                    let frame_value = match &solved {
-                        Some(s) => s["geometry"].clone(),
-                        None => geometry::solve(&spec, resources)?,
-                    };
-                    report["member_masses"] =
-                        member_mass::report(&spec, &frame_value, None, resources);
-                }
                 let rows = solved
                     .as_ref()
                     .map(bb_shell::drill_rows)
