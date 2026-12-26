@@ -275,31 +275,34 @@ pub fn generated_number<'a>(id: &'a str, prefix: &str) -> Option<&'a str> {
 
 /// How a record reads: a generated id in words, anything else as typed.
 pub fn record_name(language: usize, named: Named) -> String {
-    let numbered = |key: &str, n: &str| format!("{} {n}", word(key, language));
-    match named {
-        Named::Mount(id) => generated_number(id, "attacco-").map_or_else(
-            || id.to_owned(),
-            |n| word("@m3d.body.mount", language).replace("{n}", n),
-        ),
-        Named::Route(id) => generated_number(id, "percorso-").map_or_else(
-            || id.to_owned(),
-            |n| numbered("@cables.route.title", n),
-        ),
-        Named::Guide { id, fitting, tube } => {
-            if let Some(n) = generated_number(id, "guida-") {
-                return numbered("@features.type.guide", n);
+    // The word for the kind, and the number after it ("" for a part with none).
+    let (id, key, n) = match named {
+        Named::Mount(id) => (id, "@m3d.body.mount", generated_number(id, "attacco-")),
+        Named::Route(id) => (id, "@cables.route.title", generated_number(id, "percorso-")),
+        Named::Guide { id, fitting, tube } => match generated_number(id, "guida-") {
+            None => {
+                return drilled(language, id, fitting, tube).unwrap_or_else(|| id.to_owned())
             }
-            drilled(language, id, fitting, tube).unwrap_or_else(|| id.to_owned())
-        }
-        Named::SeatSlot(id) => match id {
-            "seat_slot" => word("@features.type.slot", language).to_owned(),
-            "seat_slot_relief" => word("@features.type.relief", language).to_owned(),
-            "seat_collar" => word("@m3d.body.collar", language).to_owned(),
-            _ => generated_number(id, "seat_binder_").map_or_else(
-                || id.to_owned(),
-                |n| numbered("@m3d.body.binder", n),
-            ),
+            n => (id, "@features.type.guide", n),
         },
+        Named::SeatSlot(id) => match id {
+            "seat_slot" => (id, "@features.type.slot", Some("")),
+            "seat_slot_relief" => (id, "@features.type.relief", Some("")),
+            "seat_collar" => (id, "@m3d.body.collar", Some("")),
+            _ => (id, "@m3d.body.binder", generated_number(id, "seat_binder_")),
+        },
+    };
+    n.map_or_else(|| id.to_owned(), |n| numbered(language, key, n))
+}
+
+/// A word and its number; the mount's text key already holds the place for it.
+fn numbered(language: usize, key: &str, n: &str) -> String {
+    let word = word(key, language);
+    let word = word.strip_suffix(" {n}").unwrap_or(word);
+    if n.is_empty() {
+        word.to_owned()
+    } else {
+        format!("{word} {n}")
     }
 }
 
@@ -325,9 +328,7 @@ fn drilled(language: usize, id: &str, fitting: &str, tube: &str) -> Option<Strin
             };
             Some((named, n))
         })?;
-    let mut name = format!("{} {n}", word(key, language))
-        .trim_end()
-        .to_owned();
+    let mut name = numbered(language, key, n);
     // Drilled away from the tube the id names: say which one it serves.
     if !tube.is_empty() && named != tube {
         let served = crate::hole_wrap::tube_name(language, &Default::default(), named);
@@ -370,9 +371,7 @@ pub fn part_name(language: usize, named: Named, suffix: &str) -> Option<String> 
             n = tokens.next().filter(|n| generated_number(n, "").is_some())?;
         }
         let key = PARTS.iter().find(|(part, _)| *part == token)?.1;
-        name = format!("{name} · {} {n}", word(key, language))
-            .trim_end()
-            .to_owned();
+        name = format!("{name} · {}", numbered(language, key, n));
     }
     Some(name)
 }

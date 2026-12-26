@@ -161,14 +161,19 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
             }
         }
         // The printed templates of the added tubes. An end with nothing to cope
-        // has none.
+        // has none: those are the skips that stay, listed per document.
         let before = printed;
+        let mut skipped = Vec::new();
         for id in &tubes {
             for end in ["start", "end"] {
                 let request = json!({"contract_version":1,"operation":"frame.miter",
                     "payload":{"document":document,"joint":format!("extra:{id}:{end}"),"template_language":"de"}});
-                let Ok(report) = bikecraft_core::execute_typed(&request, engine.resources()) else { continue };
-                let Some(svg) = report["template_svg"].as_str() else { continue };
+                let report = bikecraft_core::execute_typed(&request, engine.resources());
+                let Some(svg) = report.as_ref().ok().and_then(|report| report["template_svg"].as_str()) else {
+                    let why = report.as_ref().map_or_else(|e| e.message.clone(), |r| r["status"].to_string());
+                    skipped.push(format!("{id}:{end} ({why})"));
+                    continue;
+                };
                 printed += 1;
                 for text in svg.split('>').filter_map(|part| part.split('<').next()) {
                     raw.extend(all.iter().filter(|id| shows(text, id)).map(|id| format!("{id} @ template")));
@@ -183,7 +188,26 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
             let settings = Settings { lang, ..Settings::default() };
             let mut app = BikeCraftApp::new(&egui::Context::default(), settings, false);
             assert!(app.load(document.clone(), None, "opened", true), "{name} does not open");
-            for (at, text) in shown(&mut app, lang) {
+            let texts = shown(&mut app, lang);
+            let count = |at: &str| texts.iter().filter(|(found, _)| found == at).count();
+            println!(
+                "REACHED {name} {}: tree {}, 3d {}, panels {}, templates {} of {}; skipped {skipped:?}",
+                lang.code(),
+                count("tree"),
+                count("3d"),
+                texts.len() - count("tree") - count("3d") - count("handle"),
+                printed - before,
+                2 * tubes.len(),
+            );
+            assert!(count("tree") > 0, "{name}: the tree was not reached");
+            if count("3d") == 0 {
+                let mesh = bikecraft_core::cad::preview_mesh(&document, bikecraft_core::cad::Space::Ground, engine.resources());
+                let why = mesh.err().map(|e| e.message).unwrap_or_default();
+                println!("SKIPPED {name} {}: no 3D bodies: {why}", lang.code());
+                // The one skip that stays: front cargo with no steering pivots has no CAD.
+                assert!(why == "Front cargo CAD requires modeled steering linkage pivots", "{name}: no 3D list: {why}");
+            }
+            for (at, text) in texts {
                 raw.extend(all.iter().filter(|id| shows(&text, id)).map(|id| format!("{id} @ {at}")));
             }
         }
@@ -196,7 +220,10 @@ fn no_tube_or_joint_of_any_family_is_shown_by_its_id() {
 }
 
 /// One of each id prefix the app and core make for generated items.
-const MADE: [&str; 17] = [
+const MADE: [&str; 20] = [
+    "seat_slot",
+    "seat_collar",
+    "seat_binder",
     "attacco-",
     "guida-",
     "percorso-",
@@ -240,8 +267,68 @@ const KEY_NAMESPACES: [&str; 22] = [
     "brake:",
     "fender:",
 ];
-/// What the person typed: a mount, a line and a tube.
-const TYPED: [&str; 3] = ["portaborraccia-mia", "linea-mia", "traverso-mio"];
+/// What the person typed: a mount, a line, a tube and a gusset.
+const TYPED: [&str; 4] = ["portaborraccia-mia", "linea-mia", "traverso-mio", "rinforzo-mio"];
+
+/// One output of the walk: it must have held some text to have been reached.
+fn reach(lang: Lang, output: &str, found: Vec<String>, texts: &mut Vec<(String, String)>) {
+    assert!(!found.is_empty(), "{output} was not reached");
+    println!("REACHED fitted {} {output}: {} texts", lang.code(), found.len());
+    texts.extend(found.into_iter().map(|t| (output.to_owned(), t)));
+}
+
+/// The `<text>` contents of an SVG: neither attributes nor metadata.
+fn svg_texts(svg: &str) -> Vec<String> {
+    let inner = |part: &str| part.split_once('>')?.1.split_once("</text>").map(|(text, _)| text.to_owned());
+    svg.split("<text").skip(1).filter_map(inner).collect()
+}
+
+/// Every string a job carries; an embedded drawing gives its texts alone.
+fn strings(value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::String(s) if s.starts_with('<') => out.extend(svg_texts(s)),
+        Value::String(s) => out.push(s.clone()),
+        Value::Array(rows) => rows.iter().for_each(|v| strings(v, out)),
+        // Ids kept for the program, and the document the shop sheets solve.
+        Value::Object(map) => map
+            .iter()
+            .filter(|(key, _)| !matches!(key.as_str(), "id" | "joint" | "tube_id" | "shop_sheets" | "ink"))
+            .for_each(|(_, v)| strings(v, out)),
+        _ => {}
+    }
+}
+
+/// The files the panels never show: the combined pack and its tube sheets, the
+/// joint sheet's PDF, and the cable sheet.
+fn files(app: &mut BikeCraftApp, document: &Value, lang: Lang, texts: &mut Vec<(String, String)>) {
+    use bikecraft_egui::forms::officina;
+    use bikecraft_egui::sheet_pdf::{self, job::Job};
+    app.open_command("miter_templates");
+    let (_, pdf) = officina::export_bytes(app, "pack").unwrap().expect("the pack is a file");
+    assert!(pdf.starts_with(b"%PDF"));
+    let data = officina::pack_preview(app).unwrap();
+    let mut found = Vec::new();
+    strings(&data, &mut found);
+    reach(lang, "combined pack", found, texts);
+    let request = &data["shop_sheets"];
+    let catalog = bikecraft_core::Resources::from_catalog(&request["catalog"]).unwrap();
+    let sheets = bikecraft_sheet_pdf::shop::sheets(&request["document"], &catalog, lang.code(), [210., 297.], None, "").unwrap();
+    reach(lang, "tube sheets", sheets.iter().flat_map(|s| svg_texts(&s.svg)).collect(), texts);
+    app.close_panel();
+    app.open_command("cut_list");
+    app.form_select("view", "joints".into());
+    let Some(bikecraft_egui::export_job::Export::Encode { job: Job::Table { table }, .. }) = officina::export(app, "pdf").unwrap() else {
+        panic!("the joint sheet is a table job")
+    };
+    let pages = sheet_pdf::table::pages(&table).unwrap();
+    reach(lang, "joint sheet pdf", pages.iter().flat_map(|s| svg_texts(&s.svg)).collect(), texts);
+    app.close_panel();
+    for view in ["side", "top"] {
+        let payload = json!({"document":document,"view":view,"settings":{"paper":"a3","orientation":"landscape","language":lang.code()}});
+        let sheet = bikecraft_presentation::sheet::from_payload(&payload, app.engine.resources()).unwrap();
+        reach(lang, &format!("cable sheet {view}"), svg_texts(sheet["svg"].as_str().unwrap()), texts);
+    }
+}
 
 /// `text` holds `id` as a word of its own, ignoring letter case.
 fn shows_ci(text: &str, id: &str) -> bool {
@@ -479,7 +566,9 @@ fn start() -> Value {
     };
     document["geometry"]["topology"] = json!({"extra_tubes":[tube("aggiuntivo-1", 0.35, 0.45), tube("traverso-mio", 0.65, 0.7)]});
     document["geometry"]["gussets"] = json!([{"id":"top_head","joint":"top_head","form":"plate",
-        "length_mm":60.0,"height_mm":40.0,"thickness_mm":2.0,"outline":"triangle"}]);
+        "length_mm":60.0,"height_mm":40.0,"thickness_mm":2.0,"outline":"triangle"},
+        {"id":"rinforzo-mio","joint":"down_bb","form":"plate","length_mm":60.0,"height_mm":40.0,"thickness_mm":2.0}]);
+    document["geometry"]["seat_slot"] = json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":"binder_bosses"});
     document["inspection"] = json!({
         "records": [{
             "id": "m1",
@@ -517,6 +606,9 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         for made in ["attacco-1", "guida-1", "percorso-1", "vent-"] {
             assert!(all.iter().any(|id| id.starts_with(made)), "no {made} was added: {all:?}");
         }
+        // The shifter pair brings its linked stops.
+        let pair = document["accessories"].as_array_mut().unwrap().iter_mut().find(|m| m["trunnions"].is_object());
+        pair.expect("a shifter pair was added")["trunnions"]["routing"] = json!("stops");
         // Copies under names the person typed.
         let mut mount = document["accessories"][0].clone();
         mount["id"] = json!(TYPED[0]);
@@ -634,7 +726,9 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
 
         let mut h = screen(lang, document.clone());
         // Read the 3D Bodies tree including omitted sections and 3D markers (F-R7-02).
-        if let Ok(mesh) = bikecraft_core::cad::preview_mesh(&document, bikecraft_core::cad::Space::Ground, engine.resources()) {
+        {
+            let mesh = bikecraft_core::cad::preview_mesh(&document, bikecraft_core::cad::Space::Ground, engine.resources())
+                .expect("the CAD bodies build");
             on(&mut h).doc_mut().model.model = Some(bikecraft_egui::model3d::Model::from_preview(mesh).unwrap().into());
             for group in bikecraft_egui::forms::modello::tree(open(&h)) {
                 texts.push(("3d tree".to_owned(), group.label));
@@ -697,12 +791,14 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
             texts.extend(svg.split('>').filter_map(|part| part.split('<').next()).map(|t| (format!("pack {joint}"), t.to_owned())));
         }
         assert!(printed > 10, "{printed} pages of {joints:?}");
-        // The gusset's flat pattern.
-        let request = json!({"contract_version":1,"operation":"frame.miter",
-            "payload":{"document":document,"joint":"gusset:top_head","template_language":lang.code()}});
-        let report = bikecraft_core::execute_typed(&request, engine.resources()).expect("the gusset develops");
-        let svg = report["template_svg"].as_str().unwrap();
-        texts.extend(svg.split('>').filter_map(|part| part.split('<').next()).map(|t| ("gusset sheet".into(), t.to_owned())));
+        // Each gusset's flat pattern.
+        for id in ["top_head", "rinforzo-mio"] {
+            let request = json!({"contract_version":1,"operation":"frame.miter",
+                "payload":{"document":document,"joint":format!("gusset:{id}"),"template_language":lang.code()}});
+            let report = bikecraft_core::execute_typed(&request, engine.resources()).expect("the gusset develops");
+            reach(lang, &format!("gusset sheet of {id}"), svg_texts(report["template_svg"].as_str().unwrap()), &mut texts);
+        }
+        files(on(&mut h), &document, lang, &mut texts);
         // Removing a line and a mount names what went.
         on(&mut h).open_command("routing");
         on(&mut h).form_select("item", "r:percorso-1".into());

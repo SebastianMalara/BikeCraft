@@ -386,7 +386,7 @@ pub(crate) fn revision_field(value: &Value, path: &str) -> CoreResult<String> {
 
 pub(crate) fn compose(
     doc: &Value,
-    name: &str,
+    spec: &bikecraft_core::models::FrameSpec,
     view: &str,
     settings: &Settings,
     joints: &[Effective],
@@ -490,7 +490,7 @@ pub(crate) fn compose(
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
         let available = format!("{fit_w:.1} × {available_h:.1} mm");
-        let (required, available) = if matches!(settings.feedback_language, Language::De | Language::Es | Language::Fr | Language::Pt) {
+        let (required, available) = if !matches!(settings.feedback_language, Language::En) {
             (required.replace('.', ","), available.replace('.', ","))
         } else {
             (required, available)
@@ -515,7 +515,7 @@ pub(crate) fn compose(
         }
     });
     let title = if settings.title.trim().is_empty() {
-        name
+        &spec.name
     } else {
         settings.title.trim()
     };
@@ -632,9 +632,13 @@ pub(crate) fn compose(
         height - 2. * MARGIN,
     );
     if !joints.is_empty() {
+        let titled: Vec<_> = joints
+            .iter()
+            .map(|j| (bikecraft_core::joint_title(language as usize, spec, &j.id), j))
+            .collect();
         joint_table(
             &mut svg,
-            joints,
+            &titled,
             width - MARGIN - table_w + 3.,
             family,
             style,
@@ -651,7 +655,7 @@ pub(crate) fn compose(
 
 /// #236: each joint's effective method, gap, fillet radius and socket depth or
 /// overlap (drawing units, no unit suffix), as the joint sheet lists them.
-fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, style: Style) {
+fn joint_table(svg: &mut String, joints: &[(String, &Effective)], left: f64, family: &str, style: Style) {
     let language = style.language;
     let header = [
         language.choose(
@@ -687,7 +691,7 @@ fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, 
     )
     .unwrap();
     let columns = [0., 22., 52., 60., 67.];
-    let cells = |row: &Effective| {
+    let cells = |(_, row): &(String, &Effective)| {
         let value = |keys: &[&str]| {
             keys.iter()
                 .find_map(|k| row.number(k))
@@ -701,20 +705,16 @@ fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, 
                 })
         };
         [
-            row.id.clone(),
+            String::new(),
             method_label(language, row.method).to_owned(),
             value(&["gap_mm", "adhesive_gap_mm"]),
             value(&["fillet_radius_mm"]),
             value(&["socket_depth_mm", "overlap_mm"]),
         ]
     };
-    for (i, row) in std::iter::once(header.map(str::to_owned))
-        .chain(joints.iter().map(cells))
-        .enumerate()
-    {
-        let y = MARGIN + 6. + 3. * i as f64;
-        let weight = if i == 0 { r#" font-weight="600""# } else { "" };
-        for (cell, dx) in row.iter().zip(columns) {
+    let mut y = MARGIN + 6.;
+    let mut line = |row: &[String], weight: &str| {
+        for (cell, dx) in row.iter().zip(columns).filter(|(cell, _)| !cell.is_empty()) {
             write!(
                 svg,
                 r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#,
@@ -723,6 +723,13 @@ fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, 
             )
             .unwrap();
         }
+        y += 3.;
+    };
+    line(&header.map(str::to_owned), r#" font-weight="600""#);
+    // A joint's title is wider than a column: it has a line of its own.
+    for joint in joints {
+        line(std::slice::from_ref(&joint.0), "");
+        line(&cells(joint), "");
     }
     svg.push_str("</g>");
 }

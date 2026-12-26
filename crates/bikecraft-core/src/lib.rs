@@ -68,6 +68,7 @@ mod miter_cnc;
 mod miter_exports;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
+pub use miters::joint_title;
 pub use miter_exports::prepared_template_file;
 mod miters;
 pub mod parts;

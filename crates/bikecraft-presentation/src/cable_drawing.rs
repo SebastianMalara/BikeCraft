@@ -505,7 +505,11 @@ pub(super) fn hole_table(
     rows.push(second_line);
     let number =
         |v: &Value, unit: &str| v.as_f64().map_or("—".into(), |x| format!("{x:.1}{unit}"));
-    for h in &holes {
+    let names: Vec<Cell> = holes
+        .iter()
+        .map(|h| std::array::from_fn(|l| bikecraft_core::row_name(l, h)))
+        .collect();
+    for (h, plain) in holes.iter().zip(&names) {
         let kind = match h["fitting"].as_str() {
             Some(fitting @ ("vent" | "drain")) => fitting,
             _ if matches!(h["kind"].as_str(), Some("boss" | "slot" | "relief")) => {
@@ -515,15 +519,12 @@ pub(super) fn hole_table(
         };
         // Two records may read the same on one tube: then each shows its id.
         let name: Cell = std::array::from_fn(|l| {
-            let name = bikecraft_core::row_name(l, h);
-            let clash = holes.iter().any(|other| {
-                other["feature"] != h["feature"]
-                    && other["host"] == h["host"]
-                    && bikecraft_core::row_name(l, other) == name
+            let clash = holes.iter().zip(&names).any(|(other, its)| {
+                other["feature"] != h["feature"] && other["host"] == h["host"] && its[l] == plain[l]
             });
             match h["feature"].as_str() {
-                Some(id) if clash => format!("{name} ({id})"),
-                _ => name,
+                Some(id) if clash => format!("{} ({id})", plain[l]),
+                _ => plain[l].clone(),
             }
         });
         rows.push(vec![

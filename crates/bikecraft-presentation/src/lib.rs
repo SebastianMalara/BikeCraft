@@ -2369,6 +2369,11 @@ fn render(
             x1 = x1.max(x + 25.);
             half = half.max(y.abs() + 25.);
         }
+        // The BB label is centred on the shell: at 1:100 half of it is wider
+        // than the stays reach behind it.
+        if style.scale.is_some() {
+            x0 = x0.min(-font * 0.35 * (value.chars().count() + 3) as f64);
+        }
         if let Some(drive) = drivetrain.filter(|_| style.interactive()) {
             let label_base = (spec.rear_old / 2. + 24.).max(spec.bb_width / 2. + 44.);
             half = half.max(plan_chainline(&mut m, drive, rear[0], label_base, style));
@@ -3081,7 +3086,7 @@ fn preview_inner(
         } else {
             Vec::new()
         };
-        return sheet::compose(&doc, &spec.name, view, settings, &joints, draw);
+        return sheet::compose(&doc, &spec, view, settings, &joints, draw);
     }
     let (Drawing { svg, .. }, drawing) = draw(style)?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -3411,11 +3416,11 @@ mod tests {
             texts.chunks(5).collect::<Vec<_>>(),
             [
                 ["Joints", "Method", "Gap", "r", "Socket"],
-                ["seat_bb", "TIG", "0.1", "2", "—"],
-                ["top_head", "Fillet brazing", "0", "8", "—"],
-                ["top_seat", "TIG", "0.1", "2", "—"],
-                ["down_head", "Lugged brazing", "0.05", "—", "22"],
-                ["down_bb_seat", "TIG", "0.1", "2", "—"],
+                ["Seat tube → bottom bracket", "TIG", "0.1", "2", "—"],
+                ["Top tube → head tube", "Fillet brazing", "0", "8", "—"],
+                ["Top tube → seat tube", "TIG", "0.1", "2", "—"],
+                ["Down tube → head tube", "Lugged brazing", "0.05", "—", "22"],
+                ["Down tube → bottom bracket and seat tube", "TIG", "0.1", "2", "—"],
             ]
         );
         // The other views keep the whole sheet for the drawing.

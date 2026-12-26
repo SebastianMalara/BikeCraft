@@ -471,20 +471,23 @@ pub(super) fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
 pub(crate) fn joint_warning(lang: Lang, tubes: &FamilyTubes, row: &Value, diagnostic: &Value) -> String {
     let message = diagnostic["message"].as_str().unwrap_or_default();
     let code = diagnostic["code"].as_str().unwrap_or_default();
-    let material = |id: &str| label_or(lang, &format!("joints.material.{id}"), id);
-    let materials: Vec<&str> = array(&row["materials"]).iter().filter_map(Value::as_str).collect();
-    let value = match code {
-        "unknown_material" => array(&row["members"])
-            .iter()
-            .filter_map(Value::as_str)
-            .find(|member| message.contains(&format!("the {member} has")))
-            .map(|member| member_label(lang, tubes, member)),
-        "incompatible_material" => materials.iter().find(|m| message.ends_with(&format!("join {m} tubes"))).map(|m| material(m)),
-        "dissimilar_metals" => Some(materials.iter().map(|m| material(m)).collect::<Vec<_>>().join(" + ")),
-        "filler_mismatch" => materials.first().map(|m| material(m)),
-        _ => None,
-    };
-    let Some(value) = value else { return message.to_owned() };
+    // What the sentence is about: the member of an unknown material, the one
+    // material a method cannot join, else the joint's materials.
+    let (list, unknown) = if code == "unknown_material" { (&row["members"], true) } else { (&row["materials"], false) };
+    let value = array(list)
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|id| match code {
+            "unknown_material" => message.contains(&format!("the {id} has")),
+            "incompatible_material" => message.ends_with(&format!("join {id} tubes")),
+            _ => true,
+        })
+        .map(|id| if unknown { member_label(lang, tubes, id) } else { label_or(lang, &format!("joints.material.{id}"), id) })
+        .collect::<Vec<_>>()
+        .join(" + ");
+    if value.is_empty() {
+        return message.to_owned();
+    }
     let joint = joint_name(lang, tubes, row["id"].as_str().unwrap_or_default());
     let method = label_or(lang, &format!("joints.method.{}", row["method"].as_str().unwrap_or_default()), "");
     let alloy = row["parameters"]["filler_alloy"]["value"].as_str().unwrap_or_default();

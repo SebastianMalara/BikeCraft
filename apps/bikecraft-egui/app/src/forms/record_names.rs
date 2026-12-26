@@ -15,11 +15,6 @@ pub(crate) enum Of {
     Route,
 }
 
-fn records<'a>(document: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
-    let list = if key == "guides" { &document["cables"]["guides"] } else { &document[key] };
-    list.as_array().into_iter().flatten()
-}
-
 /// A record's name in full.
 pub(crate) fn record(lang: Lang, document: &Value, of: Of, id: &str) -> String {
     match of {
@@ -56,31 +51,21 @@ pub(crate) fn mount_part(lang: Lang, mount: &str, suffix: &str) -> Option<String
 /// A hole or a CAD part by its id: the record of the document that owns it, or
 /// the seat slot's own parts, else the id as written.
 pub(crate) fn part(lang: Lang, document: &Value, id: &str) -> String {
-    if let Some(guide) = records(document, "guides").find(|g| g["id"] == id) {
-        return bikecraft_core::guide_named(lang.index(), guide);
-    }
-    if records(document, "accessories").any(|m| m["id"] == id) {
-        return bikecraft_core::record_name(lang.index(), Named::Mount(id));
-    }
-    let seat = bikecraft_core::record_name(lang.index(), Named::SeatSlot(id));
-    if seat != id {
-        return seat;
-    }
-    // The longest record id that the part's id extends by a part's grammar.
-    let owned = |record: &Value, mount: bool| {
-        let own = record["id"].as_str()?;
-        let suffix = id.strip_prefix(own)?;
-        let named = if mount {
-            Named::Mount(own)
-        } else {
+    // The record itself, or the longest record id that the part's id extends by
+    // a part's grammar. A guide comes before a mount of the same id.
+    let mut best = (0, bikecraft_core::record_name(lang.index(), Named::SeatSlot(id)));
+    for (list, mount) in [(&document["cables"]["guides"], false), (&document["accessories"], true)] {
+        for record in list.as_array().into_iter().flatten() {
             let text = |key: &str| record[key].as_str().unwrap_or_default();
-            Named::Guide { id: own, fitting: text("fitting"), tube: text("tube") }
-        };
-        Some((own.len(), bikecraft_core::part_name(lang.index(), named, suffix)?))
-    };
-    let mounts = records(document, "accessories").filter_map(|m| owned(m, true));
-    let guides = records(document, "guides").filter_map(|g| owned(g, false));
-    mounts.chain(guides).max_by_key(|(len, _)| *len).map_or_else(|| id.to_owned(), |(_, name)| name)
+            let own = text("id");
+            let Some(suffix) = id.strip_prefix(own).filter(|_| own.len() > best.0) else { continue };
+            let named = if mount { Named::Mount(own) } else { Named::Guide { id: own, fitting: text("fitting"), tube: text("tube") } };
+            if let Some(name) = bikecraft_core::part_name(lang.index(), named, suffix) {
+                best = (own.len(), name);
+            }
+        }
+    }
+    best.1
 }
 
 /// A gusset by the joint it is on and the tubes it was resolved against; an id

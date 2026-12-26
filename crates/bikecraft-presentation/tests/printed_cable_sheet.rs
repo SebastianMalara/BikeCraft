@@ -7,6 +7,8 @@ use std::{
 };
 
 const LANGUAGES: [&str; 6] = ["it", "en", "de", "es", "fr", "pt"];
+/// The two typefaces a sheet prints in, with the suffix their sheets carry.
+const FACES: [(&str, &str); 2] = [("sans", ""), ("mono", " mono")];
 const PAPERS: [(&str, &str); 4] =
     [("a4", "portrait"), ("a4", "landscape"), ("a3", "portrait"), ("a3", "landscape")];
 
@@ -90,22 +92,29 @@ fn export() -> Vec<(String, &'static str, Option<Value>)> {
     for (name, document) in documents() {
         for view in ["side", "top"] {
             for (paper, orientation) in PAPERS {
-                for language in LANGUAGES {
-                    let payload = json!({"document":document,"view":view,"settings":
-                        {"paper":paper,"orientation":orientation,"language":language}});
-                    let sheet = match bikecraft_presentation::sheet::from_payload(&payload, &resources) {
-                        Ok(sheet) => Some(sheet),
-                        Err(error) => {
-                            assert_eq!(error.code, "sheet_does_not_fit", "{error:?}");
-                            None
-                        }
-                    };
-                    all.push((format!("{name} {view} {paper} {orientation}"), language, sheet));
+                for (face, suffix) in FACES {
+                    for language in LANGUAGES {
+                        let settings = json!({"paper":paper,"orientation":orientation,"language":language,"font":face});
+                        let sheet = sheet(&document, view, settings, &resources);
+                        all.push((format!("{name} {view} {paper} {orientation}{suffix}"), language, sheet));
+                    }
                 }
             }
         }
     }
     all
+}
+
+/// The export's answer: the sheet, or `None` when it does not fit.
+fn sheet(document: &Value, view: &str, settings: Value, resources: &bikecraft_core::Resources) -> Option<Value> {
+    let payload = json!({"document":document,"view":view,"settings":settings});
+    match bikecraft_presentation::sheet::from_payload(&payload, resources) {
+        Ok(sheet) => Some(sheet),
+        Err(error) => {
+            assert_eq!(error.code, "sheet_does_not_fit", "{error:?}");
+            None
+        }
+    }
 }
 
 /// Scales printed at cf3216ee (round 6), one column per language; 0 is refused.
@@ -151,6 +160,7 @@ fn no_sheet_prints_smaller_than_before() {
     let mut worse = Vec::new();
     for row in ROUND_6.lines().filter(|row| !row.is_empty()) {
         let (name, scales) = row.split_once(": ").unwrap();
+        assert_eq!((scales.split(' ').count(), now[name].len()), (6, 6), "{name}");
         for ((before, after), language) in scales.split(' ').zip(&now[name]).zip(LANGUAGES) {
             let before: u64 = before.parse().unwrap();
             if before != 0 && (*after == 0 || *after > before) {
@@ -158,7 +168,8 @@ fn no_sheet_prints_smaller_than_before() {
             }
         }
     }
-    assert_eq!(ROUND_6.lines().filter(|row| !row.is_empty()).count(), now.len());
+    let sans = now.keys().filter(|name| !name.ends_with(" mono")).count();
+    assert_eq!(ROUND_6.lines().filter(|row| !row.is_empty()).count(), sans);
     assert!(worse.is_empty(), "{}", worse.join("\n"));
 }
 
@@ -190,9 +201,9 @@ fn texts(group: &usvg::Group, out: &mut Vec<Text>) {
     }
 }
 
-/// The tags and table cells of one sheet as the PDF draws them, and the drawing
-/// frame they must stay in.
-fn drawn(sheet: &Value, options: &usvg::Options) -> (Vec<Text>, Vec<Text>, [f32; 4]) {
+/// The tags, the table cells and every other text of one sheet's drawing as
+/// the PDF draws them, and the frame they must stay in.
+fn drawn(sheet: &Value, options: &usvg::Options) -> (Vec<Text>, Vec<Text>, Vec<Text>, [f32; 4]) {
     let svg = sheet["svg"].as_str().unwrap().replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
     let xml = roxmltree::Document::parse(&svg).unwrap();
     let frame = xml.root_element().children().find(|n| n.has_tag_name("svg")).unwrap();
@@ -204,13 +215,19 @@ fn drawn(sheet: &Value, options: &usvg::Options) -> (Vec<Text>, Vec<Text>, [f32;
     let px = tree.size().width() / sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32;
     let scale = sheet["sheet"]["scale"].as_f64().unwrap() as f32;
     let (tags, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|t| t.size == 10.);
-    let cells = rest.into_iter().filter(|t| (t.size - 2.7 * scale).abs() < 1e-3).collect();
-    (tags, cells, [x * px, y * px, (x + w) * px, (y + h) * px])
+    let (cells, others): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| (t.size - 2.7 * scale).abs() < 1e-3);
+    // The footer and the joint table lie outside the drawing's own rectangle.
+    let others = others
+        .into_iter()
+        .filter(|t| t.bounds.top() < (y + h) * px && t.bounds.left() < (x + w) * px)
+        .collect();
+    (tags, cells, others, [x * px, y * px, (x + w) * px, (y + h) * px])
 }
 
 fn options() -> usvg::Options<'static> {
     let mut fonts = usvg::fontdb::Database::new();
     fonts.load_font_data(include_bytes!("../../bikecraft-sheet-pdf/assets/DejaVuSans.ttf").to_vec());
+    fonts.load_font_data(include_bytes!("../../bikecraft-sheet-pdf/assets/DejaVuSansMono.ttf").to_vec());
     usvg::Options { fontdb: Arc::new(fonts), font_family: "DejaVu Sans".into(), ..Default::default() }
 }
 
@@ -218,8 +235,8 @@ fn options() -> usvg::Options<'static> {
 /// into the next column, and lines that begin with a separator.
 fn faults(sheet: &Value, options: &usvg::Options) -> [Vec<String>; 3] {
     let [mut cut, mut overlapping, mut leading] = <[Vec<String>; 3]>::default();
-    let (tags, mut cells, [left, top, right, bottom]) = drawn(sheet, options);
-    for text in tags.iter().chain(&cells) {
+    let (tags, mut cells, others, [left, top, right, bottom]) = drawn(sheet, options);
+    for text in tags.iter().chain(&cells).chain(&others) {
         let b = text.bounds;
         if b.left() < left - 0.5 || b.top() < top - 0.5 || b.right() > right + 0.5 || b.bottom() > bottom + 0.5 {
             cut.push(format!("{} by {:.1} px", text.value, (b.right() - right).max(left - b.left())));
@@ -278,6 +295,65 @@ fn sheets_that_round_7_gained_still_export() {
     }
 }
 
+fn fittings_and_routes(document: &Value) -> usize {
+    ["guides", "routes"].iter().map(|key| document["cables"][key].as_array().unwrap().len()).sum()
+}
+
+/// A sheet no scale fits is not checked above: at least as many must export as
+/// did in round 6, in both faces.
+#[test]
+fn as_many_sheets_export_as_before() {
+    let before: usize = ROUND_6
+        .lines()
+        .filter_map(|row| row.split_once(": "))
+        .map(|(_, scales)| scales.split(' ').filter(|scale| *scale != "0").count())
+        .sum();
+    for (_, suffix) in FACES {
+        let exported = sheets()
+            .iter()
+            .filter(|(name, _, sheet)| sheet.is_some() && name.ends_with(" mono") != suffix.is_empty())
+            .count();
+        assert!(exported >= before, "{suffix}: {exported} of {before}");
+    }
+}
+
+/// The labels the drawing puts at fixed places (the BB and the OLD) count in
+/// its size, so a chosen scale of 1:100 or 1:200 cuts none of them.
+#[test]
+fn fixed_labels_stay_inside_the_frame_at_small_scales() {
+    let (resources, options, documents) = (resources(), options(), documents());
+    let mut found = Vec::new();
+    for (name, document) in &documents {
+        for view in ["side", "top", "seat_plan"] {
+            for scale in [20, 50, 100, 200] {
+                for (face, language) in [("sans", "fr"), ("mono", "de")] {
+                    let settings = json!({"paper":"a3","orientation":"landscape","language":language,"font":face,"scale":scale});
+                    let Some(sheet) = sheet(document, view, settings, &resources) else { continue };
+                    let cut = faults(&sheet, &options)[0].clone();
+                    found.extend(cut.iter().map(|f| format!("{name} {view} 1:{scale} {language}: {f}")));
+                }
+            }
+        }
+    }
+    let first = found.iter().take(12).cloned().collect::<Vec<_>>().join("\n");
+    assert!(found.is_empty(), "{} found\n{first}", found.len());
+}
+
+/// The sizes in a refusal use the decimal mark of the language it is said in.
+#[test]
+fn a_refusal_writes_its_sizes_with_the_languages_decimal_mark() {
+    let (resources, documents) = (resources(), documents());
+    for language in LANGUAGES {
+        let payload = json!({"document":documents[0].1,"view":"side","ui_language":language,
+            "settings":{"paper":"a4","orientation":"portrait","scale":1,"language":language}});
+        let error = bikecraft_presentation::sheet::from_payload(&payload, &resources).unwrap_err();
+        // The first size, the width, is what stands before " × ".
+        let width = error.message.split(" × ").next().unwrap().rsplit(' ').next().unwrap();
+        let mark = if language == "en" { '.' } else { ',' };
+        assert!(width.contains(mark), "{language}: {}", error.message);
+    }
+}
+
 /// A tag reads the fitting's whole name; one that would repeat also says which
 /// tube it is on, so no two tags of a sheet read the same.
 #[test]
@@ -286,7 +362,7 @@ fn tags_keep_their_full_names() {
     let documents = documents();
     for (name, language, sheet) in sheets() {
         let Some(sheet) = sheet else { continue };
-        let (tags, _, _) = drawn(sheet, &options);
+        let (tags, _, _, _) = drawn(sheet, &options);
         let index = LANGUAGES.iter().position(|l| l == language).unwrap();
         let (_, document) = documents.iter().find(|(n, _)| name.starts_with(n)).unwrap();
         let fittings: std::collections::BTreeSet<_> = document["cables"]["guides"]
@@ -300,6 +376,8 @@ fn tags_keep_their_full_names() {
             fittings.iter().all(|f| read.iter().any(|r| r.starts_with(f.as_str()))),
             "{name} {language}: {fittings:?} read {read:?}"
         );
-        assert_eq!(read.len(), tags.len(), "{name} {language}: a tag repeats");
+        // One tag for every fitting and route, and no two the same.
+        let count = fittings_and_routes(document);
+        assert_eq!((tags.len(), read.len()), (count, count), "{name} {language}");
     }
 }

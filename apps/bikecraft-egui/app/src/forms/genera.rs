@@ -1153,7 +1153,8 @@ fn bodies_form(c: &Ctx) -> Form {
         }
     };
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
-    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &c.app.tubes(), &c.app.doc().document, &c.app.doc().drawing.scene, &b.id))).collect();
+    let tubes = c.app.tubes();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &tubes, &c.app.doc().document, &c.app.doc().drawing.scene, &b.id))).collect();
     form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
