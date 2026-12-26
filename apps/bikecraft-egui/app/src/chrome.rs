@@ -7,7 +7,8 @@ use bikecraft_ui_kit::focus::Responsive;
 use bikecraft_ui_kit::theme::{self, size};
 use bikecraft_ui_kit::toast::{self, Lead};
 use bikecraft_ui_kit::{icons, widgets};
-use egui::{Align2, CornerRadius, Frame, Id, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Align2, Color32, CornerRadius, Frame, Galley, Id, Margin, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use std::sync::Arc;
 
 use crate::app::{BikeCraftApp, Prompt, Screen, ToastKind, mac, now_ms};
 use crate::commands::{self, Hit, WORKSPACES};
@@ -508,6 +509,20 @@ fn hit_label(hit: &Hit, lang: Lang) -> (&'static str, &'static str) {
     }
 }
 
+/// A search result's row, `width` wide: its height, and where its name and its
+/// place go, from the row's top left. They share a line while they fit; the name
+/// wins it, and the place goes below.
+fn hit_row(ui: &Ui, width: f32, label: &str, place: &str, ink: Color32, dim: Color32) -> (f32, [(Pos2, Arc<Galley>); 2]) {
+    let wide = width - 38.0;
+    let name = ui.painter().layout(label.to_owned(), theme::font_medium(size::FONT_BODY), ink, wide);
+    let place = ui.painter().layout(place.to_owned(), theme::font(size::FONT_SMALL), dim, wide);
+    let (n, p) = (name.size(), place.size());
+    if name.rows.len() == 1 && place.rows.len() == 1 && n.x + 12.0 + p.x <= wide {
+        return (28.0, [(pos2(30.0, 14.0 - n.y / 2.0), name), (pos2(width - 8.0 - p.x, 14.0 - p.y / 2.0), place)]);
+    }
+    (n.y + p.y + 8.0, [(pos2(30.0, 4.0), name), (pos2(30.0, 4.0 + n.y), place)])
+}
+
 fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, compact: bool) {
     let t = app.tokens;
     let lang = app.lang();
@@ -623,58 +638,58 @@ fn search_field(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, compact: bool) 
                 if results.is_empty() {
                     ui.label(RichText::new(lang.t("search_none")).color(t.text_dim));
                 }
-                for (i, hit) in results.iter().enumerate() {
-                    let (label, icon) = hit_label(hit, lang);
-                    let enabled = match hit {
-                        Hit::Command(c) => app.enabled(c.when),
-                        Hit::Tab(..) => app.has_doc(),
-                        Hit::Setting(_) => true,
-                    };
-                    let (_, r) = ui.allocate_space(vec2(ui.available_width(), 28.0));
-                    let resp = ui.interact(r, hit_id(hit), if enabled { Sense::click() } else { Sense::hover() });
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-                    if i == selected || resp.hovered() {
-                        ui.painter().rect_filled(
-                            r,
-                            CornerRadius::same(size::RADIUS_MD),
-                            if i == selected { t.accent_soft } else { t.hover },
-                        );
-                    }
-                    let ink = if enabled { t.text } else { t.text_dim };
-                    icons::paint(ui, Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(14.0, 14.0)), icon, ink);
-                    ui.painter().text(
-                        pos2(r.left() + 30.0, r.center().y),
-                        Align2::LEFT_CENTER,
-                        label,
-                        theme::font_medium(size::FONT_BODY),
-                        ink,
-                    );
-                    let mut right = place(hit, lang);
-                    if let Hit::Command(c) = hit {
-                        if let Some(s) = c.shortcut {
-                            right.push_str("   ");
-                            right.push_str(&s.text(mac));
+                // Two-line rows can pass the bottom of a phone: the list then scrolls.
+                let room = ui.ctx().content_rect().bottom() - rect.bottom() - 24.0;
+                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+                    for (i, hit) in results.iter().enumerate() {
+                        let (label, icon) = hit_label(hit, lang);
+                        let enabled = match hit {
+                            Hit::Command(c) => app.enabled(c.when),
+                            Hit::Tab(..) => app.has_doc(),
+                            Hit::Setting(_) => true,
+                        };
+                        let ink = if enabled { t.text } else { t.text_dim };
+                        let mut right = place(hit, lang);
+                        if let Hit::Command(c) = hit {
+                            if let Some(s) = c.shortcut {
+                                right.push_str("   ");
+                                right.push_str(&s.text(mac));
+                            }
+                        }
+                        if !enabled {
+                            right.push_str(" · ");
+                            right.push_str(lang.t("unavailable"));
+                        }
+                        let width = ui.available_width();
+                        let dim = if i == selected { t.text } else { t.text_dim };
+                        let (height, texts) = hit_row(ui, width, label, &right, ink, dim);
+                        let (_, r) = ui.allocate_space(vec2(width, height));
+                        let resp = ui.interact(r, hit_id(hit), if enabled { Sense::click() } else { Sense::hover() });
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+                        if i == selected || resp.hovered() {
+                            ui.painter().rect_filled(
+                                r,
+                                CornerRadius::same(size::RADIUS_MD),
+                                if i == selected { t.accent_soft } else { t.hover },
+                            );
+                        }
+                        let line = texts[0].0.y + texts[0].1.rows[0].height() / 2.0;
+                        icons::paint(ui, Rect::from_center_size(r.min + vec2(14.0, line), vec2(14.0, 14.0)), icon, ink);
+                        for (at, text) in texts {
+                            ui.painter().galley(r.min + at.to_vec2(), text, ink);
+                        }
+                        if i == selected && (up || down) {
+                            resp.scroll_to_me(None);
+                        }
+                        ui.ctx().accesskit_node_builder(resp.id, |n| {
+                            n.set_description(right.clone());
+                            n.set_selected(i == selected);
+                        });
+                        if (resp.clicked() || (enter && i == selected)) && enabled {
+                            chosen = Some(*hit);
                         }
                     }
-                    if !enabled {
-                        right.push_str(" · ");
-                        right.push_str(lang.t("unavailable"));
-                    }
-                    ui.ctx().accesskit_node_builder(resp.id, |n| {
-                        n.set_description(right.clone());
-                        n.set_selected(i == selected);
-                    });
-                    ui.painter().text(
-                        pos2(r.right() - 8.0, r.center().y),
-                        Align2::RIGHT_CENTER,
-                        right,
-                        theme::font(size::FONT_SMALL),
-                        if i == selected { t.text } else { t.text_dim },
-                    );
-                    if (resp.clicked() || (enter && i == selected)) && enabled {
-                        chosen = Some(*hit);
-                    }
-                }
+                });
             });
         },
     );
@@ -1103,6 +1118,31 @@ mod tests {
         let mut input = egui::RawInput { screen_rect: Some(rect), ..Default::default() };
         input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap().native_pixels_per_point = Some(scale);
         ctx.run_ui(input, |ui| app_bar(app, ui, rect))
+    }
+
+    /// A long command name and a long place never overlap: at a desktop's width,
+    /// at 390 px, and at 390 px with 150 % text.
+    #[test]
+    fn a_search_result_never_overlaps_its_place() {
+        let ctx = egui::Context::default();
+        let _app = studio(&ctx, 0);
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            for width in [368.0, 362.0, 232.0] {
+                for lang in Lang::ALL {
+                    for command in crate::commands::COMMANDS {
+                        let hit = Hit::Command(command);
+                        let (label, _) = hit_label(&hit, lang);
+                        let right = format!("{}   ⇧⌘Z · {}", place(&hit, lang), lang.t("unavailable"));
+                        let (height, [name, under]) = hit_row(ui, width, label, &right, Color32::WHITE, Color32::WHITE);
+                        let row = Rect::from_min_size(Pos2::ZERO, vec2(width, height));
+                        let [name, under] = [name, under].map(|(at, text)| Rect::from_min_size(at, text.size()));
+                        let what = format!("{width} {lang:?} {label} | {right}: {name:?} {under:?}");
+                        assert!(!name.intersects(under), "{what}");
+                        assert!(row.expand(0.5).contains_rect(name) && row.expand(0.5).contains_rect(under), "{what}");
+                    }
+                }
+            }
+        });
     }
 
     #[test]
