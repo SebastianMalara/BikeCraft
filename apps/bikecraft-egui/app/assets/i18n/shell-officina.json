@@ -214,5 +214,6 @@
     "es": "Carga antes un perfil de máquina o un ejemplo.",
     "fr": "Chargez d’abord un profil machine ou un exemple.",
     "pt": "Carregue primeiro um perfil de máquina ou um exemplo."
-  }
+  },
+  "officina.noShopSheet": {"it": "Questi tubi hanno la sagoma ma non la scheda di taglio: {tubes}.", "en": "These tubes have a template but no shop sheet: {tubes}.", "de": "Diese Rohre haben eine Schablone, aber keine Werkstattzeichnung: {tubes}.", "es": "Estos tubos tienen plantilla pero no plano de taller: {tubes}.", "fr": "Ces tubes ont un gabarit mais pas de fiche de coupe : {tubes}.", "pt": "Estes tubos têm molde, mas não têm folha de oficina: {tubes}."}
 }

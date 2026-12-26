@@ -825,7 +825,7 @@ pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, S
             names.push(name);
         }
     }
-    (!names.is_empty()).then(|| lang.f("mine.noShopSheet", &[("tubes", &names.join(", "))]))
+    (!names.is_empty()).then(|| lang.f("officina.noShopSheet", &[("tubes", &names.join(", "))]))
 }
 
 fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
@@ -1227,7 +1227,7 @@ mod tests {
         for lang in Lang::ALL {
             let mut app = longtail(lang);
             let rail = super::super::telaio::extra_tube_label(lang, "longtail-rail-left");
-            let lead = lang.f("mine.noShopSheet", &[("tubes", "|")]);
+            let lead = lang.f("officina.noShopSheet", &[("tubes", "|")]);
             let lead = lead.split('|').next().unwrap().to_owned();
             app.open_command("miter_templates");
             let notes = app.form().unwrap().notes;
@@ -1240,7 +1240,7 @@ mod tests {
         let document: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
         assert!(app.load(document, None, "opened", true));
         app.open_command("miter_templates");
-        let lead = Lang::It.f("mine.noShopSheet", &[("tubes", "|")]);
+        let lead = Lang::It.f("officina.noShopSheet", &[("tubes", "|")]);
         let lead = lead.split('|').next().unwrap();
         assert!(app.form().unwrap().notes.iter().all(|n| !n.starts_with(lead)));
         assert!(!pack_preview(&app).unwrap()["notes"].to_string().contains(lead));
@@ -1313,6 +1313,14 @@ mod tests {
                 assert_eq!(super::super::telaio::family_tube_name(id, 0), bikecraft_core::family_name(id, 0), "{id}");
             }
         }
+    }
+
+    /// The workshop door waits for the module, not for the deferred texts, and
+    /// only the web build has any: a key of theirs would print as "?" there.
+    #[test]
+    fn the_workshop_reads_no_deferred_text() {
+        let source = include_str!("officina.rs");
+        assert!(!source.contains(concat!("\"mi", "ne.")) && !source.contains(concat!("\"parts.", "review.")));
     }
 
     #[test]
