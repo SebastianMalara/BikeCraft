@@ -396,7 +396,9 @@ pub(crate) fn sketch(app: &BikeCraftApp, ui: &egui::Ui, form: &Form, draft: &[St
                     "corner_radius_mm" => Some('r'),
                     _ => None,
                 };
-                if let Some((_, why)) = error.as_ref().filter(|(k, _)| *k == field) {
+                // A refusal that says the same takes the line, so it is read once.
+                let said = app.panel().and_then(|p| p.error.as_ref());
+                if let Some((_, why)) = error.as_ref().filter(|(k, why)| *k == field && said != Some(why)) {
                     f.error = Some(why.clone());
                 }
             }
@@ -421,13 +423,16 @@ impl Section {
 }
 
 /// The sizes a section may have. Only a corner radius may be zero, and the sentence says so.
-pub(super) fn limits(d: &Draft, row: &StationRow) -> Result<(), (&'static str, String)> {
+pub(super) fn limits(d: &Draft, row: &StationRow, applying: bool) -> Result<(), (&'static str, String)> {
     let lang = d.app.lang();
     for (field, limit) in [("width_mm", 200.), ("height_mm", 200.), ("wall_mm", 100.), ("corner_radius_mm", 100.)] {
-        // What is no number is asked for by the reader of the row.
-        let Some(v) = d.num(&format!("{}.{field}", row.key), Unit::Mm) else { continue };
+        let value = d.num(&format!("{}.{field}", row.key), Unit::Mm);
+        // On Apply, what is no number is asked for by the reader of the row.
+        if applying && value.is_none() {
+            continue;
+        }
         let zero = field == "corner_radius_mm";
-        if !(v <= limit && (v > 0. || (zero && v == 0.))) {
+        if !value.is_some_and(|v| v <= limit && (v > 0. || (zero && v == 0.))) {
             let max = crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true);
             let key = if zero { "geometry.range.closed" } else { "diagram.refusal.after" };
             return Err((field, lang.f(key, &[("field", lang.t("tube.section")), ("min", "0"), ("max", &max)])));
@@ -438,7 +443,7 @@ pub(super) fn limits(d: &Draft, row: &StationRow) -> Result<(), (&'static str, S
 
 fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static str, String)> {
     let lang = d.app.lang();
-    limits(d, row)?;
+    limits(d, row, false)?;
     let mut s = read_section(d, row).map_err(|e| ("width_mm", e))?;
     if matches!(s.preset.as_str(), "round" | "square") {
         s.height = s.width;
