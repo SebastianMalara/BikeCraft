@@ -536,14 +536,16 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
                 "incomplete" => "incomplete",
                 _ => "unknown",
             };
-            let status = c.t(&format!("diagram.frame_placement.status.{status}"));
+            // These two words load with the second module: until then, say so.
+            let word = |name: &str| c.lang.find(&format!("diagram.frame_placement.status.{name}")).unwrap_or(c.lang.t("diagram.loading"));
+            let status = word(status);
             let basis = match reference["cut_basis"].as_str() {
                 Some("socket_mouth") => "socket_mouth",
                 Some("zero_gap_outer_cut") => "zero_gap_outer_cut",
                 Some("method_outer_cut") => "method_outer_cut",
                 _ => "unknown_basis",
             };
-            let basis = c.t(&format!("diagram.frame_placement.status.{basis}"));
+            let basis = word(basis);
             f.info("r.miter", &c.t("features.miter"), format!("{edge} · {status} · {basis}"));
         }
     }

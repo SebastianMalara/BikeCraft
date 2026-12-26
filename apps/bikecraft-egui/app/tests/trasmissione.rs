@@ -2141,3 +2141,80 @@ fn configurator_words_an_engine_refusal_marks_its_box_and_says_it_once() {
         assert_eq!(configurator(app(&mut h)).error, None, "{lang:?}: stays after the value changed");
     }
 }
+
+/// R8B-03: a typed cassette the window takes is saved as typed, also after the
+/// window is opened on it again; one it cannot save is refused with the count.
+#[test]
+fn configurator_saves_a_typed_cassette_as_typed_or_refuses_it() {
+    let saved = |h: &mut Harness<'static, State>| -> Vec<u64> {
+        app(h).doc().document["drivetrain"]["cassette"].as_array().unwrap().iter().filter_map(|r| r["teeth"].as_u64()).collect()
+    };
+    let cassette = |h: &mut Harness<'static, State>, typed: &[u64]| -> bool {
+        let c = configurator(app(h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cassette);
+        h.run_steps(4);
+        let name = app(h).lang().t("driveConfig.cogTeeth");
+        type_teeth(h, name, &typed.iter().map(u64::to_string).collect::<Vec<_>>().join(" / "));
+        let accepted = app(h).apply_panel();
+        h.run_steps(4);
+        accepted
+    };
+    let mut wrong = Vec::new();
+    for typed in [
+        &[10, 11, 12, 13, 14, 15, 17, 19, 21, 24, 28, 32, 36, 40][..],
+        &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 25],
+        &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23],
+        &[11, 13, 15, 17, 19, 21, 23, 25],
+        &[11, 13, 15, 18, 21, 24, 28],
+        &[11, 13],
+    ] {
+        let mut h = harness();
+        let accepted = cassette(&mut h, typed);
+        if !accepted || saved(&mut h) != typed {
+            let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone());
+            wrong.push(format!("{typed:?}: accepted={accepted} {said:?} saved {:?}", saved(&mut h)));
+            continue;
+        }
+        // Opened on it again, another choice changes nothing about the cogs.
+        let c = configurator(app(&mut h));
+        assert!(!c.has_edits(), "{typed:?}: opening is an edit");
+        c.set_tensioner(Tensioner::EccentricBb);
+        h.run_steps(4);
+        let c = configurator(app(&mut h));
+        let cogs: Vec<u64> = c.state.plan.cogs.iter().map(|&n| u64::from(n)).collect();
+        if cogs != typed {
+            wrong.push(format!("{typed:?}: reopened {cogs:?}"));
+        }
+    }
+    // One cog is under the cassette's two.
+    let mut h = harness();
+    let before = saved(&mut h);
+    let accepted = cassette(&mut h, &[11]);
+    let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+    let worded = app(&mut h).lang().f("driveConfig.mix.cogCount", &[("min", "2"), ("max", "14")]);
+    if accepted || said != worded || saved(&mut h) != before {
+        wrong.push(format!("[11]: accepted={accepted} {said:?} saved {:?}", saved(&mut h)));
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// A rear that takes one cog says one number, not «1 to 1».
+#[test]
+fn configurator_says_one_number_for_a_single_cog_rear() {
+    use bikecraft_egui::i18n::Lang;
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let mut h = harness();
+        app(&mut h).settings.lang = lang;
+        h.run_steps(4);
+        let c = configurator(app(&mut h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cog);
+        h.run_steps(4);
+        type_teeth(&mut h, lang.t("driveConfig.cog"), "16 / 18");
+        assert!(!app(&mut h).apply_panel());
+        h.run_steps(4);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        assert_eq!(said.matches('1').count(), 1, "{lang:?}: {said:?}");
+    }
+}

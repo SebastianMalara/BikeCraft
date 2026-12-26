@@ -430,11 +430,14 @@ impl DriveConfig {
             st.belt.clear();
         }
         // Cassettes: the speed count follows a chosen cassette; a count that no
-        // cassette of the list has picks the first that does.
+        // cassette of the list has picks the first that does. A list typed by hand
+        // (no cassette named, a cog for each speed) is kept, however many it has.
         let multi = min_cogs > 1;
         if multi {
+            let cogs = self.state.plan.cogs.len();
+            let typed = self.state.cassette.is_empty() && cogs >= min_cogs && cogs as u32 == self.state.speeds;
             let counts = self.speed_counts();
-            if !counts.contains(&self.state.speeds) {
+            if !typed && !counts.contains(&self.state.speeds) {
                 self.state.speeds = counts.iter().copied().min_by_key(|n| n.abs_diff(self.state.plan.cogs.len() as u32)).unwrap_or(11);
             }
             let list = self.cassettes();
@@ -710,13 +713,14 @@ impl DriveConfig {
         if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
     }
 
-    /// Why a typed list is not taken: too many sprockets, or a text that is not a
-    /// list of whole teeth counts in the core's range.
+    /// Why a typed list is not taken: too few or too many sprockets, or a text that
+    /// is not a list of whole teeth counts in the core's range.
     fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
         let rings = key == RINGS_INPUT;
         let (min, max) = self.teeth_room(rings);
-        if parse_teeth(text).is_some_and(|list| list.len() > max) {
+        if parse_teeth(text).is_some_and(|list| !(min..=max).contains(&list.len())) {
             let count = match (rings, self.state.plan.line) {
+                (false, _) if min == max => "driveConfig.mix.oneCog",
                 (false, _) => "driveConfig.mix.cogCount",
                 (true, Line::Belt) => "driveConfig.mix.beltOneRing",
                 (true, _) => "driveConfig.mix.ringCount",
@@ -731,8 +735,9 @@ impl DriveConfig {
     pub fn set_teeth(&mut self, rings: bool, text: &str) -> bool {
         let Some(mut list) = parse_teeth(text) else { return false };
         list.dedup();
-        // More sprockets than the stage takes are refused, not cut short.
-        if list.len() > self.teeth_room(rings).1 {
+        // A count the stage cannot take is refused, not cut short or replaced.
+        let (min, max) = self.teeth_room(rings);
+        if !(min..=max).contains(&list.len()) {
             return false;
         }
         if rings {
