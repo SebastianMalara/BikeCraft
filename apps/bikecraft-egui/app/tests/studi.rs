@@ -872,6 +872,28 @@ fn the_line_and_its_button_fit_a_phone() {
 }
 
 #[test]
+fn the_line_after_apply_says_what_its_message_says() {
+    // Study: deck starts 580 ahead of the axle. 550 long suits only the frame, so the study is kept.
+    for (length, key) in [("550", "diagram.studies.kept"), ("800", "diagram.studies.saved")] {
+        let mut a = lt_with_study(&[("deck_front_from_axle_mm", 580.0), ("deck_width_mm", 170.0)], Value::Null);
+        let line = |a: &BikeCraftApp| a.form().unwrap().field("study.saved").unwrap().label.clone();
+        set(&mut a, "deck_length_mm", length);
+        a.form_action("apply_project");
+        let said = a.lang().t(key);
+        assert!(a.toasts.iter().any(|t| t.text == said), "{length}: message");
+        assert_eq!(line(&a), said, "{length}: the line in the panel");
+        a.close_panel();
+        a.open_command("longtail");
+        assert_eq!(line(&a), "", "{length}: reopened");
+        set(&mut a, "deck_width_mm", "171");
+        a.form_action("apply_project");
+        assert!(!line(&a).is_empty(), "{length}: answered again");
+        a.go_to(a.doc().history.steps().len() - 2);
+        assert_eq!(line(&a), "", "{length}: that Apply was undone");
+    }
+}
+
+#[test]
 fn the_updated_line_only_answers_an_apply_made_in_this_panel() {
     let mut a = with_saved_study("longtail", "deck_width_mm");
     let saved = |a: &BikeCraftApp| a.form().unwrap().field("study.saved").is_some_and(|line| !line.label.is_empty());

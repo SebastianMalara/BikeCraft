@@ -807,8 +807,12 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     // "Updated" answers an Apply made in this panel, not a study found already saved.
     // The row stays with no text: the draft is kept by row, and the mark comes after its reset.
     if study != Study::Power && study.saved(ctx.app, &study.source(ctx)).is_object() {
-        let answered = ctx.app.doc().study_numbers.get(APPLIED) == Some(&applied_mark(ctx.app));
-        let status = if answered && shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
+        // The mark also holds which message that Apply gave; the line says the same.
+        let answer = ctx.app.doc().study_numbers.get(APPLIED).filter(|mark| mark[0] == applied_mark(ctx.app));
+        let status = match answer.and_then(|mark| mark[1].as_str()) {
+            Some(key) if shown_error.is_none() => study_text(ctx.lang, key, "done"),
+            _ => "",
+        };
         form.info("study.saved", status, String::new());
         // The line's row, with or without a line: typed text is kept by row.
         form.push(Field::new(NUMBERS, "", Kind::Info, "").behaviour(Behaviour::Instant));
@@ -1214,12 +1218,13 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             app.doc_mut().study_numbers.insert(study.key().to_owned(), memory);
         }
         app.commit_step(next, cmd, "");
-        let mark = applied_mark(app);
+        let said = if kept { "diagram.studies.kept" } else { SAVED };
+        let mark = json!([applied_mark(app), said]);
         app.doc_mut().study_numbers.insert(APPLIED.to_owned(), mark);
         if applying_geometry && study.family().is_some() {
             app.close_panel();
         }
-        let message = study_text(app.lang(), if kept { "diagram.studies.kept" } else { SAVED }, "done");
+        let message = study_text(app.lang(), said, "done");
         app.toast(message.to_owned(), false);
         app.announcements.status(message);
         return Ok(None);
