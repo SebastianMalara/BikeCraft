@@ -25,38 +25,61 @@ impl FamilyTubes {
     /// family's own topology.
     pub fn of(geometry: &Value, marker: &Value) -> Self {
         let topology = &geometry["topology"];
-        let has = |id: &str| {
-            topology["extra_tubes"]
-                .as_array()
-                .is_some_and(|tubes| tubes.iter().any(|t| t["id"] == id))
-        };
         let family = marker["family"].as_str();
-        let open = topology["omit_top_tube"] == true;
-        Self {
-            longtail: geometry["longtail"].is_object(),
-            cargo: geometry["front_cargo"].is_object()
-                || matches!(family, Some("long_john" | "wheel_deck")),
-            tandem: geometry["tandem_variant"].is_string() || family == Some("tandem"),
-            mixte: MIXTE.iter().position(|pair| open && pair.iter().all(|id| has(id))),
-            branched: open
-                && topology["omit_down_tube"] == true
-                && BRANCHED.iter().all(|id| has(id)),
-            bridge: topology["step_through"].is_object(),
-            ids: topology["extra_tubes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|t| t["id"].as_str().map(str::to_owned))
-                .collect(),
-        }
+        let ids = topology["extra_tubes"].as_array().into_iter().flatten();
+        Self::read(
+            ids.filter_map(|t| t["id"].as_str().map(str::to_owned)).collect(),
+            [
+                geometry["longtail"].is_object(),
+                geometry["front_cargo"].is_object()
+                    || matches!(family, Some("long_john" | "wheel_deck")),
+                geometry["tandem_variant"].is_string() || family == Some("tandem"),
+            ],
+            [
+                topology["omit_top_tube"] == true,
+                topology["omit_down_tube"] == true,
+                topology["step_through"].is_object(),
+            ],
+        )
     }
 
-    /// The same for a parsed frame.
+    /// The same for a parsed frame, read field by field: serializing the whole
+    /// frame for this would grow the web startup module.
     pub fn of_spec(spec: &crate::models::FrameSpec) -> Self {
-        Self::of(
-            &serde_json::to_value(spec).unwrap_or(Value::Null),
-            &Value::Null,
+        let topology = spec.topology.as_ref();
+        let ids = topology.map(|t| t.extra_tubes.iter().map(|tube| tube.id.clone()).collect());
+        Self::read(
+            ids.unwrap_or_default(),
+            [
+                spec.longtail.is_some(),
+                spec.front_cargo.is_some(),
+                spec.tandem_variant.is_some(),
+            ],
+            [
+                topology.is_some_and(|t| t.omit_top_tube),
+                topology.is_some_and(|t| t.omit_down_tube),
+                topology.is_some_and(|t| t.step_through.is_some()),
+            ],
         )
+    }
+
+    fn read(
+        ids: Vec<String>,
+        [longtail, cargo, tandem]: [bool; 3],
+        [open_top, open_down, bridge]: [bool; 3],
+    ) -> Self {
+        let has = |id: &str| ids.iter().any(|own| own == id);
+        Self {
+            longtail,
+            cargo,
+            tandem,
+            mixte: MIXTE
+                .iter()
+                .position(|pair| open_top && pair.iter().all(|id| has(id))),
+            branched: open_top && open_down && BRANCHED.iter().all(|id| has(id)),
+            bridge,
+            ids,
+        }
     }
 
     /// Whether the frame has an added tube of this id.
