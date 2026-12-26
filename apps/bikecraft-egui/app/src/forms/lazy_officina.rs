@@ -53,7 +53,7 @@ fn export_member(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
     match cmd {
         "cut_list" | "tube_stock" if key == "inventory.export" => inventory::export(app).map(Some),
         "cut_list" | "tube_stock" if key == "pdf" => joint_pdf(app).map(Some),
-        "cut_list" | "tube_stock" if key == "tube_sheets" => Ok(Some(Export::encode("tube-shop-sheets.pdf", shop_sheets_job(app, None)))),
+        "cut_list" | "tube_stock" if key == "tube_sheets" => Ok(Some(Export::encode(file_name(app.lang(), "file.tubeSheets", &[], "pdf"), shop_sheets_job(app, None)))),
         "cut_list" | "tube_stock" => workshop_file(app, key),
         #[cfg(not(target_family = "wasm"))]
         "miter_templates" | "miters" | "export_miter_pack" if key == "pack" => pack_export_now(app).map(Some),

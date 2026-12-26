@@ -1272,6 +1272,25 @@ mod tests {
     }
 
     #[test]
+    fn the_shop_sheets_file_is_named_in_the_apps_language() {
+        let names = [
+            "schede-taglio-tubi",
+            "tube-shop-sheets",
+            "rohr-werkstattzeichnungen",
+            "planos-taller-tubos",
+            "fiches-coupe-tubes",
+            "folhas-oficina-tubos",
+        ];
+        for (lang, expected) in Lang::ALL.into_iter().zip(names) {
+            let mut app = longtail(lang);
+            app.open_command("cut_list");
+            app.choose_form_selector("view", "tube_sheets".into());
+            let (name, _) = export_bytes(&mut app, "tube_sheets").unwrap().expect("a file");
+            assert_eq!(name, format!("{expected}.pdf"), "{}", lang.code());
+        }
+    }
+
+    #[test]
     fn file_words_follow_studio() {
         assert_eq!(file_word("Obliquo → movimento e piantone a4"), "obliquo-movimento-e-piantone-a4");
         assert_eq!(file_word("  Straße – Größe "), "strasse-grosse");

@@ -239,6 +239,14 @@
     "fr": "HAUT",
     "pt": "CIMA"
   },
+  "file.tubeSheets": {
+    "it": "schede-taglio-tubi",
+    "en": "tube-shop-sheets",
+    "de": "rohr-werkstattzeichnungen",
+    "es": "planos-taller-tubos",
+    "fr": "fiches-coupe-tubes",
+    "pt": "folhas-oficina-tubos"
+  },
   "file.tubeLabels": {
     "it": "etichette-tubi",
     "en": "tube-labels",

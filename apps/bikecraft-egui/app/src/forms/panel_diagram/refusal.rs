@@ -23,7 +23,7 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
     };
     let suffix = |text: String| if refusal.unit == "rpm" { format!("{text} rpm") } else { text };
     let measure = |number: Option<f64>| {
-        number.map_or_else(String::new, |number| suffix(with_unit(app.settings.units, unit, format(lang, app.settings.units, unit, number))))
+        number.map_or_else(String::new, |number| suffix(with_unit(lang, app.settings.units, unit, format(lang, app.settings.units, unit, number))))
     };
     let limit = |number: Option<f64>, upper: bool| {
         number.map_or_else(String::new, |number| suffix(limit_text(lang, app.settings.units, unit, number, upper)))
