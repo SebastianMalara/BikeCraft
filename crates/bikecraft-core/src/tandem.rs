@@ -320,6 +320,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "seat_stay_drop",
             geometry::norm(sub(stoker_top, stoker_bb)) - spec.seat_joint_inset,
         )
+        .against("stoker_seat_length_mm")
         .against("seat_joint_inset"));
     }
     let stoker_stay_joint = sub(stoker_joint, scale(seat_axis, spec.seat_stay_drop));

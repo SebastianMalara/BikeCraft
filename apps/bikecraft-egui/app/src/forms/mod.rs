@@ -738,7 +738,7 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                         return Err((Some(i), refused));
                     }
                     if let (Some(lo), Some(hi)) = (min, max) {
-                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm");
+                        let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
                             let (a, b) = (limit_text(lang, units, *unit, *lo, false), limit_text(lang, units, *unit, *hi, true));
@@ -946,12 +946,31 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -
     let lang = app.lang();
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
+    // The box is chosen here, so it is the same before the words arrive and after.
+    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal));
     let worded = match refusal {
-        Some(refusal) => diagram::refusal(app, refusal),
+        Some(refusal) => diagram::refusal(app, refusal, field),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None => None,
     };
-    worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))
+    (field.map(str::to_owned), worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
+}
+
+/// The form's key for the box a rule refuses; `None` when it blames no one box.
+/// It is the rule's own name, except where the panel has one box per part
+/// (the chain line's): there the refused sprocket picks it.
+fn refused_field<'a>(app: &BikeCraftApp, refusal: &'a bikecraft_core::Refusal) -> Option<&'a str> {
+    if matches!(refusal.rule, "mismatch" | "disc_first" | "no_tube") {
+        return None;
+    }
+    let field = refusal.words.as_ref().map_or(refusal.names[0], |words| words[0].as_str());
+    if let (Some((cassette, _)), Some(form)) = (refusal.sprocket, app.form()) {
+        let part = if cassette { "cassette" } else { "chainrings" };
+        if form.field(field).is_none() && form.field(part).is_some() {
+            return Some(part);
+        }
+    }
+    Some(field)
 }
 
 /// An instant field changed to `value`: the new document (and the history

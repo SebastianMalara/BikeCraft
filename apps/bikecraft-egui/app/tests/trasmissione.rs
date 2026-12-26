@@ -2218,3 +2218,57 @@ fn configurator_says_one_number_for_a_single_cog_rear() {
         assert_eq!(said.matches('1').count(), 1, "{lang:?}: {said:?}");
     }
 }
+
+/// R3-03: a sign stays with its count and no count is negative; `/`, `,`, a
+/// space and a dash between two counts separate them.
+#[test]
+fn configurator_refuses_a_negative_count_and_saves_nothing() {
+    let project = |h: &mut Harness<'static, State>| bikecraft_host::json::pretty(&app(h).doc().document);
+    let mut wrong = Vec::new();
+    for (rings, typed, saved) in [
+        (true, "50 / -34", None),
+        (true, "50 -34", None),
+        (true, "-50 / 34", None),
+        (true, "50/-34", None),
+        (true, "50 / - 34", None),
+        (true, "50, -34", None),
+        (true, "50--34", None),
+        (false, "11 / -13 / 15", None),
+        (false, "-11 13 15", None),
+        (true, "50-34", Some(vec![50, 34])),
+        (true, "50 - 34", Some(vec![50, 34])),
+        (true, "50- 34", Some(vec![50, 34])),
+        (true, "50, 34", Some(vec![50, 34])),
+        (false, "11-13-15", Some(vec![11, 13, 15])),
+    ] {
+        let mut h = harness();
+        let c = configurator(app(&mut h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cassette);
+        h.run_steps(4);
+        let before = project(&mut h);
+        let name = app(&mut h).lang().t(if rings { "driveConfig.ringTeeth" } else { "driveConfig.cogTeeth" });
+        type_teeth(&mut h, name, typed);
+        let accepted = app(&mut h).apply_panel();
+        h.run_steps(4);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        match saved {
+            None => {
+                let lang = app(&mut h).lang();
+                let range = lang.f("geometry.range.closed", &[("field", name), ("min", "8"), ("max", "100")]);
+                let worded = format!("{range} {}", lang.t("diagram.refusal.whole"));
+                if accepted || said != worded || project(&mut h) != before {
+                    wrong.push(format!("{typed:?}: accepted={accepted} {said:?}"));
+                }
+            }
+            Some(teeth) => {
+                let list = if rings { "chainrings" } else { "cassette" };
+                let now: Vec<u64> = app(&mut h).doc().document["drivetrain"][list].as_array().unwrap().iter().filter_map(|r| r["teeth"].as_u64()).collect();
+                if !accepted || now != teeth {
+                    wrong.push(format!("{typed:?}: accepted={accepted} {said:?} saved {now:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}

@@ -537,7 +537,7 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
                 _ => "unknown",
             };
             // These two words load with the second module: until then, say so.
-            let word = |name: &str| c.lang.find(&format!("diagram.frame_placement.status.{name}")).unwrap_or(c.lang.t("diagram.loading"));
+            let word = |name: &str| super::studi::study_text(c.lang, &format!("diagram.frame_placement.status.{name}"), "diagram.loading");
             let status = word(status);
             let basis = match reference["cut_basis"].as_str() {
                 Some("socket_mouth") => "socket_mouth",

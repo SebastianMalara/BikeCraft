@@ -107,10 +107,49 @@ fn targets() -> Vec<(&'static str, &'static str, Option<(String, String)>, usize
     out
 }
 
+/// Panels where the value a refusal asks for can still meet a different rule,
+/// with that rule's words (English, millimetres). Anything else is a failure.
+const OTHER_RULES: &[(&str, &str)] = &[
+    // Any study panel: an accepted value waits for Calculate.
+    ("", "Calculate with the current inputs first."),
+    ("bottles", "exceeds the usable tube length"),
+    ("chainrings", "bolt heads overlap"),
+    ("chainrings", "envelopes overlap axially"),
+    ("chainrings", "must cover its pitch circle"),
+    ("chainstays", "Wall thickness: use a value below"),
+    ("chainstays", "These sizes do not match"),
+    ("seatstays", "Wall thickness: use a value below"),
+    ("rear", "These sizes do not match"),
+    ("rear", "cannot be reached with the current mode"),
+    ("fork", "These sizes do not match"),
+    ("handlebar", "These sizes do not match"),
+    ("stem", "These sizes do not match"),
+    ("wheels", "These sizes do not match"),
+    ("wheels", "no valid radial section"),
+    ("wheels", "Rim channel must be narrower"),
+    ("fork_travel", "Mount a telescopic fork"),
+    ("fork_travel", "From: use a value below"),
+    ("mass", "Enter a valid value in the highlighted field."),
+    ("posture", "Heel–pedal distance without a shoe"),
+    ("profile", "The start, middle and end nodes"),
+    ("profile", "closes the bore"),
+    ("pump", "beyond the end of the selected tube"),
+    ("pump", "Pump compression must fit"),
+    ("seatpost", "Dropper travel (G) must leave"),
+    ("seatpost", "cannot be less than the minimum insertion"),
+    ("seatpost", "cannot exceed travel"),
+    ("sections", "Bore diameter: use a value below"),
+    // A head bore under the fork's steerer: that box is on another panel.
+    ("sections", "Your edits are still in the panel."),
+    ("special", "rear tyre clearance"),
+    ("special", "deck must extend behind"),
+];
+
 #[test]
 fn the_value_a_refusal_asks_for_is_accepted() {
     let targets = targets();
     let mut wrong = BTreeSet::new();
+    let mut blocked = BTreeSet::new();
     let mut checked = 0;
     for units in [Units::Millimetres, Units::Inches] {
         for lang in LANGS {
@@ -148,9 +187,15 @@ fn the_value_a_refusal_asks_for_is_accepted() {
                         if !allowed && units == Units::Millimetres && type_in(&format!("{number}")).is_none() {
                             wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] excludes {number} and takes it: {said}"));
                         }
-                        // Another rule may still object; this one must not repeat itself.
-                        if again.iter().all(|e| e.as_ref() == Some(&said)) {
-                            wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] asks for {number}: {said}"));
+                        // The value asked for is taken. Another error is not acceptance,
+                        // unless its box is listed with the other rule that objects.
+                        let other_rule = |e: &String| OTHER_RULES.iter().any(|(at, words)| (at.is_empty() || at == cmd) && e.contains(words));
+                        if again.iter().all(Option::is_some) && !again.iter().flatten().any(other_rule) {
+                            if again.iter().all(|e| e.as_ref() == Some(&said)) {
+                                wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] asks for {number}: {said}"));
+                            } else if lang == Lang::En && units == Units::Millimetres {
+                                blocked.insert(format!("{cmd}[{index}] {number}: {said} THEN {:?}", again));
+                            }
                         }
                         checked += 1;
                     }
@@ -160,6 +205,7 @@ fn the_value_a_refusal_asks_for_is_accepted() {
     }
     assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), wrong.iter().take(20).collect::<Vec<_>>());
     assert!(checked > 2000, "only {checked} limits tried");
+    assert!(blocked.is_empty(), "{}: {blocked:#?}", blocked.len());
 }
 
 #[test]

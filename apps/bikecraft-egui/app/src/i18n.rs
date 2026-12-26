@@ -726,16 +726,24 @@ mod tests {
 
     /// On the web a text of a deferred table is "?" until it arrives with the second
     /// module, and these tests load every table together. So startup code that names
-    /// such a key must look for it first (a `LOOKS` call a few lines away), or be
-    /// listed in `REVIEWED` with the reason it cannot be shown too early.
+    /// such a key must, a few lines away, ask whether the module's texts are here
+    /// (`READY`) or ask for that key (`ASKS`), or be listed in `REVIEWED` with the
+    /// reason it cannot be shown too early. `Lang::find` does not count: it may answer
+    /// in another language that is already loaded.
+    ///
+    /// A scan of the source, not a proof: it sees only keys written as a literal (or a
+    /// literal head before `{`), takes a `READY` call nearby as covering this text,
+    /// and trusts the files it leaves out and the lines of `REVIEWED`.
     #[test]
     fn startup_code_looks_before_it_asks_for_a_deferred_text() {
-        /// Calls that ask whether the text is here, or give another in its place.
-        const LOOKS: &[&str] = &[".has(", "lang.find(", "study_text(", "deferred_text(", "status_for(", "Status::Ready", " ready("];
+        /// Calls that ask whether the module's texts are here.
+        const READY: &[&str] = &["status_for(", "Status::Ready", " ready("];
+        /// Calls that ask for one key in the language on screen.
+        const ASKS: &[&str] = &[".has(", "study_text(", "deferred_text("];
         /// `(file, keys, why)`; a key with `{` is one built at run time.
         const REVIEWED: &[(&str, &[&str], &str)] = &[
-            ("app.rs", &["diagram.shoes.pending_side"], "`has` below the match"),
-            ("commands.rs", &["diagram.exp.miter", "diagram.exp.csv"], "`deferred_text` below the match"),
+            ("app.rs", &["diagram.shoes.pending_side", "diagram.derailleurs.pending_side"], "`has` below the match"),
+            ("commands.rs", &["diagram.exp.miter", "diagram.exp.csv", "diagram.exp.bom"], "`deferred_text` below the match"),
             ("form_ui.rs", &["diagram.frame_wrap.height", "diagram.chain.pending"], "written only on a drawing, shown when ready"),
             ("form_ui.rs", &["slide.rearward", "slide.forward"], "the slider's rows are built by the module, once ready"),
             (
@@ -746,6 +754,7 @@ mod tests {
                     "diagram.posture.err_ankle_shoe",
                     "diagram.posture.err_phase",
                     "diagram.shoes.err_bounds",
+                    "diagram.shoes.err_reference",
                     "diagram.posture.gap_row_both",
                     "diagram.posture.gap_row_bar",
                     "diagram.posture.gap_row_pedal_right",
@@ -790,7 +799,7 @@ mod tests {
                 "the canvas labels, drawn by the plan view behind `plan_door`",
             ),
             ("forms/tubi/plates.rs", &["plan.{side}"], "a document path, not a text"),
-            ("forms/verifiche.rs", &["diagram.check_steering.no_drive_cta"], "`has` below the match"),
+            ("forms/verifiche.rs", &["diagram.check_steering.no_drive_cta", "diagram.check_steering.no_shoes_cta"], "`has` below the match"),
             (
                 "size_run.rs",
                 &["run.sizeRun.groundLocked", "run.sizeRun.deltaFrom"],
@@ -828,12 +837,17 @@ mod tests {
             let lines: Vec<&str> = code.lines().collect();
             for (n, line) in lines.iter().enumerate() {
                 let near = &lines[n.saturating_sub(8)..lines.len().min(n + 4)];
-                if near.iter().any(|l| LOOKS.iter().any(|look| l.contains(look))) {
+                if near.iter().any(|l| READY.iter().any(|call| l.contains(call))) {
                     continue;
                 }
+                // The name a line gives its key, for a later `has(&name)`.
+                let name = line.trim_start().strip_prefix("let ").and_then(|l| l.split([' ', ':', '=']).next());
                 for key in line.split('"').skip(1).step_by(2) {
                     let built = key.split_once('{').is_some_and(|(head, _)| head.contains('.') && deferred.keys().any(|k| k.starts_with(head)));
-                    if (deferred.contains_key(key) || built) && !REVIEWED.iter().any(|(f, keys, _)| *f == file && keys.contains(&key)) {
+                    let asked = near.iter().filter(|l| ASKS.iter().any(|call| l.contains(call))).any(|l| {
+                        l.contains(&format!("\"{key}\"")) || name.is_some_and(|n| l.contains(&format!("({n})")) || l.contains(&format!("(&{n})")))
+                    });
+                    if (deferred.contains_key(key) || built) && !asked && !REVIEWED.iter().any(|(f, keys, _)| *f == file && keys.contains(&key)) {
                         found.push(format!("{file}:{} {key}", n + 1));
                     }
                 }

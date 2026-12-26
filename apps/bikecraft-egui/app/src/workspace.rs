@@ -1550,6 +1550,7 @@ fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, val
     let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
     if !plan_bend && app.panel_pending() {
         let message = app.lang().t("plan.pending").to_string();
+        app.announcements.retry();
         if let Some(panel) = app.panel_mut() {
             panel.error = Some(message);
         }

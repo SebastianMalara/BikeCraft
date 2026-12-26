@@ -86,7 +86,16 @@ fn teeth_text(list: &[u32]) -> String {
     list.iter().map(u32::to_string).collect::<Vec<_>>().join(" / ")
 }
 
+/// Counts separated by `/`, `,`, a space, or a dash between two of them ("50-34",
+/// "50 - 34"). Any other dash is a sign, and no count is negative.
 fn parse_teeth(text: &str) -> Option<Vec<u32>> {
+    let signed = text.match_indices('-').any(|(at, _)| {
+        let before = &text[..at];
+        !before.trim_end().ends_with(|c: char| c.is_ascii_digit()) || before.ends_with(' ') && text[at + 1..].starts_with(|c: char| c.is_ascii_digit())
+    });
+    if signed {
+        return None;
+    }
     let v: Option<Vec<u32>> = text.split(['/', ',', ' ', '-']).filter(|p| !p.trim().is_empty()).map(|p| p.trim().parse().ok()).collect();
     v.filter(|v| !v.is_empty() && v.iter().all(|n| (8..=100).contains(n)))
 }

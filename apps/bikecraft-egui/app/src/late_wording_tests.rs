@@ -355,19 +355,241 @@ fn suspended(h: &mut Harness<'static, State>) {
 
 #[test]
 fn the_refused_sprocket_is_the_one_marked_and_named() {
-    for (front, rear, bad) in [("149", "150", "cassette"), ("150", "149", "chainrings"), ("", "150", "cassette"), ("150", "", "chainrings")] {
+    // Warm, then with the words still on their way: the same box from the first moment.
+    for first in [Status::Ready, Status::Loading] {
+        for (front, rear, bad) in [("149", "150", "cassette"), ("150", "149", "chainrings"), ("", "150", "cassette"), ("150", "", "chainrings")] {
+            let at = format!("{first:?} {front} {rear}");
+            let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+            app(&mut h).open_command("chainline");
+            h.run_steps(3);
+            let typed: Vec<_> = [("chainrings", front), ("cassette", rear)].into_iter().filter(|(_, v)| !v.is_empty()).collect();
+            type_in(&mut h, &typed);
+            TEXTS.set(first);
+            assert!(!app(&mut h).apply_panel(), "{at}");
+            h.run_steps(4);
+            assert_eq!(marked(&mut h).as_deref(), Some(bad), "{at}: {:?}", error(&mut h));
+            TEXTS.set(Status::Ready);
+            h.run_steps(8);
+            assert_eq!(marked(&mut h).as_deref(), Some(bad), "{at}: {:?}", error(&mut h));
+            let label = app(&mut h).form().unwrap().field(bad).unwrap().label.to_lowercase();
+            let said = error(&mut h).unwrap();
+            assert!(said.to_lowercase().starts_with(&label) && said.contains("150"), "{at}: {said}");
+        }
+    }
+}
+
+/// The right box corrected before the words arrive: nothing is left behind, then or later.
+#[test]
+fn a_sprocket_corrected_before_its_wording_leaves_nothing() {
+    for (front, rear, bad) in [("149", "150", "cassette"), ("150", "149", "chainrings")] {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
         app(&mut h).open_command("chainline");
         h.run_steps(3);
-        let typed: Vec<_> = [("chainrings", front), ("cassette", rear)].into_iter().filter(|(_, v)| !v.is_empty()).collect();
-        type_in(&mut h, &typed);
-        assert!(!app(&mut h).apply_panel(), "{front} {rear}");
+        type_in(&mut h, &[("chainrings", front), ("cassette", rear)]);
+        TEXTS.set(Status::Loading);
+        assert!(!app(&mut h).apply_panel(), "{bad}");
         h.run_steps(4);
-        assert_eq!(marked(&mut h).as_deref(), Some(bad), "{front} {rear}: {:?}", error(&mut h));
-        let label = app(&mut h).form().unwrap().field(bad).unwrap().label.to_lowercase();
-        let said = error(&mut h).unwrap();
-        assert!(said.to_lowercase().starts_with(&label) && said.contains("150"), "{front} {rear}: {said}");
+        type_in(&mut h, &[(bad, "149")]);
+        assert_eq!((error(&mut h), marked(&mut h)), (None, None), "{bad}: corrected");
+        TEXTS.set(Status::Ready);
+        h.run_steps(8);
+        assert_eq!((error(&mut h), marked(&mut h)), (None, None), "{bad}: after the words");
     }
+}
+
+/// Every limit the core works out from another input: refused, that input alone
+/// is changed, and the sentence goes. `(panel, typed, other box, its new value)`.
+#[test]
+fn a_limit_that_another_box_sets_goes_when_that_box_changes() {
+    type Row = (&'static str, &'static [(&'static str, &'static str)], &'static str, &'static str);
+    const ROWS: [Row; 6] = [
+        ("posture", &[("nominal_foot_mm", "270"), ("nominal_heel_to_pedal_mm", "280")], "nominal_foot_mm", "300"),
+        ("posture", &[("nominal_foot_mm", "270"), ("ankle_from_heel_mm", "280")], "nominal_foot_mm", "300"),
+        ("cranks", &[("q_factor_mm", "60"), ("crank_arm_thickness_mm", "35")], "crank_arm_thickness_mm", "25"),
+        ("sections", &[("bb_od", "40"), ("bb_bore", "45")], "bb_od", "50"),
+        ("sections", &[("head_od", "35"), ("head_id", "40")], "head_od", "50"),
+        ("chainstays", &[("diameter_mm", "8"), ("wall_mm", "5")], "diameter_mm", "20"),
+    ];
+    for (cmd, typed, other, value) in ROWS {
+        let at = format!("{cmd} {typed:?}");
+        // Only the Albarda frame has a bottom bracket bore of its own.
+        let project = PROJECTS[if typed.iter().any(|(key, _)| *key == "bb_bore") { 2 } else { 3 }];
+        let mut h = harness(egui::vec2(1440.0, 900.0), project);
+        app(&mut h).open_command(cmd);
+        h.run_steps(3);
+        type_in(&mut h, typed);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        h.run_steps(3);
+        assert!(error(&mut h).is_some(), "{at}");
+        type_in(&mut h, &[(other, value)]);
+        assert_eq!(error(&mut h), None, "{at}: {other} = {value}");
+    }
+}
+
+/// A rule added without naming the input behind its limit is caught here: every
+/// box of every panel is refused, then each other box is moved; where that moves
+/// the printed limit, typing in it must take the sentence away.
+#[test]
+fn no_refusal_keeps_a_limit_that_another_box_has_moved() {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut kept = std::collections::BTreeSet::new();
+    let mut moved = 0;
+    for project in PROJECTS {
+        let mut h = harness(egui::vec2(1440.0, 900.0), project);
+        let mut commands = forms::commands();
+        commands.sort_unstable();
+        for cmd in commands {
+            app(&mut h).close_panel();
+            app(&mut h).open_command(cmd);
+            h.run_steps(2);
+            let Some(form) = app(&mut h).form().filter(|_| app(&mut h).panel().is_some_and(|p| p.cmd == cmd)) else { continue };
+            let numbers: Vec<_> = form.fields.iter().enumerate().filter(|(_, f)| matches!(f.kind, Kind::Number { .. }) && f.enabled).map(|(i, _)| i).collect();
+            for &index in &numbers {
+                for bad in ["9999999", "-9999999"] {
+                    // Refuses with `bad` in one box and, maybe, `also` in another.
+                    let refused = |h: &mut Harness<'static, State>, also: Option<(usize, String)>| {
+                        app(h).close_panel();
+                        app(h).open_command(cmd);
+                        let panel = app(h).panel_mut()?;
+                        *panel.draft.get_mut(index)? = bad.into();
+                        if let Some((other, text)) = also {
+                            *panel.draft.get_mut(other)? = text;
+                        }
+                        if app(h).apply_panel() {
+                            app(h).close_panel();
+                            assert!(app(h).load(serde_json::from_str(project).unwrap(), None, "opened", true));
+                            return None;
+                        }
+                        let panel = app(h).panel()?;
+                        let rule = panel.failed.as_ref()?.core.clone()??;
+                        Some((rule, panel.draft.clone(), panel.draft_keys.clone()))
+                    };
+                    let Some((rule, draft, keys)) = refused(&mut h, None) else { continue };
+                    if rule.nums == [None, None] || !seen.insert((cmd, rule.rule, rule.names[0], rule.words.clone())) {
+                        continue;
+                    }
+                    for &other in numbers.iter().filter(|&&other| other != index) {
+                        let Ok(now) = draft[other].replace(',', ".").parse::<f64>() else { continue };
+                        let text = format!("{}", (now * 1.07 + 3.0).round());
+                        let Some((again, ..)) = refused(&mut h, Some((other, text.clone()))) else { continue };
+                        if again.rule != rule.rule || again.names[0] != rule.names[0] || again.nums == rule.nums {
+                            continue;
+                        }
+                        moved += 1;
+                        refused(&mut h, None);
+                        let mut changed = app(&mut h).panel().unwrap().draft.clone();
+                        changed[other] = text;
+                        app(&mut h).typed(changed);
+                        if app(&mut h).panel().unwrap().error.is_some() {
+                            kept.insert(format!("{cmd}: {} keeps its limit after {}", keys[index], keys[other]));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(kept.is_empty(), "{kept:#?}");
+    assert!(moved > 0, "no limit moved: the walk tried nothing");
+}
+
+/// The sentences heard while `press` and its frames run: one for each change of
+/// the alert region, so two alerts in a row are two even with the same words.
+fn heard(h: &mut Harness<'static, State>, press: impl FnOnce(&mut Harness<'static, State>)) -> Vec<String> {
+    let mut last = alert(h);
+    let mut out = Vec::new();
+    press(h);
+    for _ in 0..10 {
+        h.step();
+        let now = alert(h);
+        if now != last {
+            if !now.is_empty() {
+                out.push(now.clone());
+            }
+            last = now;
+        }
+    }
+    out
+}
+
+/// Each button that answers a press with a reason, pressed twice: one alert each time.
+#[test]
+fn every_button_that_refuses_speaks_once_for_each_press() {
+    fn twice(h: &mut Harness<'static, State>, at: &str, press: impl Fn(&mut Harness<'static, State>)) {
+        for time in 1..=2 {
+            let said = heard(h, &press);
+            assert_eq!(said.len(), 1, "{at}, press {time}: {said:?}");
+        }
+    }
+    // Unlock catalogue with a diameter typed and not applied.
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/longtail-wizard-project.json"));
+    let tube = serde_json::json!({"code":"ZON114OV425133","source":"columbus-2023-bent-stays p. 28","stock_length_mm":425.,
+        "bends":[{"from_tip_mm":150.,"radius_mm":230.,"angle_deg":8.,"turn":1,"angle_label":"Y"}]});
+    let doc = app(&mut h).doc();
+    let (document, scene) = (doc.document.clone(), doc.drawing.scene.clone());
+    let catalogued = app(&mut h)
+        .engine
+        .stay_edit(&document, &scene, "chainstay_drive", serde_json::json!({"set_catalog":{"tube":tube,"diameter_mm":24.,"wall_mm":0.6}}))
+        .unwrap();
+    app(&mut h).commit(catalogued, "test", "");
+    app(&mut h).open_command("chainstays");
+    h.run_steps(6);
+    type_in(&mut h, &[("diameter_mm", "22")]);
+    h.get_by_label(Lang::It.t("rear.catalog.unlock")).scroll_to_me();
+    h.run_steps(4);
+    twice(&mut h, "unlock catalogue", |h| h.get_by_label(Lang::It.t("rear.catalog.unlock")).click());
+    // Per side, on the same panel with the diameter still typed.
+    twice(&mut h, "per side", |h| app(h).form_instant("per_side", "true"));
+    // The saddle's position mode with a number typed.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[1]);
+    app(&mut h).open_command("saddle");
+    h.run_steps(6);
+    type_in(&mut h, &[("saddle_tilt_deg", "3")]);
+    let field = app(&mut h).form().unwrap().field("position_control").unwrap().clone();
+    let (Kind::Choice(options) | Kind::Chips(options)) = &field.kind else { panic!("position_control {:?}", field.value) };
+    let other = options.iter().find(|(value, _)| *value != field.value).unwrap().0.clone();
+    twice(&mut h, "saddle mode", |h| app(h).form_instant("position_control", &other));
+    // Three buttons of an archive row whose revision cannot be read.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).store = Box::new(crate::store::Memory::default());
+    app(&mut h).open_archive();
+    h.run_steps(4);
+    twice(&mut h, "archive open", |h| {
+        app(h).open_archived("missing");
+    });
+    twice(&mut h, "archive share", |h| app(h).share_archived("missing"));
+    twice(&mut h, "archive download", |h| app(h).download_archived("missing"));
+    // Undo while a bend is only previewed.
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/longtail-wizard-project.json"));
+    app(&mut h).open_command("chainstays");
+    h.run_steps(6);
+    app(&mut h).form_action("add_bend");
+    h.run_steps(6);
+    twice(&mut h, "history while staged", |h| app(h).go_to(0));
+    // Another side of the derailleurs with a number typed and not applied.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command("derailleurs");
+    app(&mut h).choose_form_selector("side", "rear_derailleur".into());
+    h.run_steps(3);
+    type_in(&mut h, &[("guide_teeth", "12")]);
+    twice(&mut h, "side chip", |h| app(h).choose_form_selector("side", "front_derailleur".into()));
+    // Apply in the question about unsaved values, the configurator refusing.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command(crate::app::DRIVE_CONFIG);
+    h.run_steps(6);
+    app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap().state.cadence = 301.0;
+    h.run_steps(4);
+    twice(&mut h, "apply from the question", |h| {
+        app(h).open_command("cranks");
+        app(h).answer_pending(Some(true));
+    });
+    // Open an encrypted copy with a key that is not its own.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_share(None);
+    app(&mut h).share_file("copy".into(), b"not a shared copy".to_vec());
+    app(&mut h).share.as_mut().unwrap().key_in = "0".repeat(64);
+    twice(&mut h, "open encrypted copy", |h| {
+        app(h).share_import();
+    });
 }
 
 #[test]
@@ -447,14 +669,11 @@ fn configura_apply_speaks_once_for_each_press() {
     h.run_steps(6);
     app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap().state.cadence = 301.0;
     h.run_steps(4);
-    let mut heard = Vec::new();
-    for _ in 0..2 {
-        h.get_by_label(Lang::It.t("apply")).click();
-        h.run_steps(8);
+    for time in 1..=2 {
+        let said = heard(&mut h, |h| h.get_by_label(Lang::It.t("apply")).click());
         assert!(app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.is_some(), "refused");
-        heard.push(alert(&h));
+        assert_eq!(said.len(), 1, "press {time}: {said:?}");
     }
-    assert!(!heard[0].is_empty() && heard[0] != heard[1], "{heard:?}");
 }
 
 #[test]
@@ -465,18 +684,16 @@ fn a_refused_bcad_file_is_spoken_once_and_a_second_one_again() {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
         MODULE.set(first);
         let preset = app(&mut h).default_bcad_preset();
-        let mut heard = Vec::new();
-        for _ in 0..2 {
-            app(&mut h).review_bcad("refused.bcad".into(), text.clone(), preset.clone());
-            h.run_steps(4);
-            MODULE.set(Status::Ready);
-            h.run_steps(8);
+        for file in 1..=2 {
+            let alerts = heard(&mut h, |h| {
+                app(h).review_bcad("refused.bcad".into(), text.clone(), preset.clone());
+                h.run_steps(1);
+                MODULE.set(Status::Ready);
+            });
             let said = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
             assert!(said.contains("700 mm"), "{said}");
-            heard.push(alert(&h));
-            assert_eq!(heard.last().unwrap().trim_end_matches('\u{200b}'), said, "{first:?}");
+            assert_eq!(alerts.iter().map(|a| a.trim_end_matches('\u{200b}')).collect::<Vec<_>>(), [said.as_str()], "{first:?} file {file}");
         }
-        assert_ne!(heard[0], heard[1], "{first:?}: the second file is not announced");
     }
 }
 

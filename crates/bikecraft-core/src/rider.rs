@@ -350,13 +350,18 @@ impl Configuration {
         for (field, value, min, max) in ranges {
             if !(min..=max).contains(&value) {
                 let unit = if field == "torso_deg" { "deg" } else { "mm" };
-                return Err(CoreError::new(
+                let error = CoreError::new(
                     "validation_error",
                     "/payload/configuration",
                     "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
                 )
                 .range(field, min, max, true)
-                .unit(unit));
+                .unit(unit);
+                // These two ceilings are the foot's length.
+                return Err(match field {
+                    "nominal_heel_to_pedal_mm" | "ankle_from_heel_mm" => error.against("nominal_foot_mm"),
+                    _ => error,
+                });
             }
         }
         if self.foot_motion.is_some_and(|m| {

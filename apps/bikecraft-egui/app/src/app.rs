@@ -1288,7 +1288,7 @@ impl BikeCraftApp {
 
     pub(crate) fn commit_step(&mut self, document: Value, kind: &str, detail: &str) -> bool {
         if self.staged_panel() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return false;
         }
         self.record_step(document, kind, detail)
@@ -1374,7 +1374,7 @@ impl BikeCraftApp {
     pub fn go_to(&mut self, index: usize) {
         if self.staged_panel() || crate::workspace::plan_door::stay_pending(self) {
             let message = self.lang().t("plan.pending").to_string();
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return;
         }
         crate::workspace::plan_door::end_stay(self);
@@ -1838,6 +1838,7 @@ impl BikeCraftApp {
         }
         match answer {
             Some(true) => {
+                self.begin_attempt();
                 let applying_drive = self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG);
                 if applying_drive {
                     if !crate::forms::trasmissione::drive_door::apply(self, &self.ctx.clone()) {
@@ -2238,6 +2239,13 @@ impl BikeCraftApp {
         accepted
     }
 
+    /// The answer to a press or a choice: said even when it is the sentence
+    /// already on screen.
+    fn refuse_press(&mut self, message: String) {
+        self.announcements.retry();
+        self.set_panel_error(Some(message));
+    }
+
     fn set_panel_error(&mut self, e: Option<String>) {
         // A generic error has no field, unless the refused rule names one.
         let fail = e.map(|e| Box::new(self.engine.failure(e)));
@@ -2388,7 +2396,7 @@ impl BikeCraftApp {
     /// Apply the draft of a [`crate::forms`] panel as one undo step.
     fn apply_form(&mut self) -> bool {
         if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return false;
         }
         let Some(p) = self.panel() else { return false };
@@ -2403,7 +2411,7 @@ impl BikeCraftApp {
                 // A save that waits for the library's lock keeps the window.
                 Ok(_) => !crate::forms::componenti::deferred::parked(self),
                 Err(e) => {
-                    self.set_panel_error(Some(e));
+                    self.refuse_press(e);
                     false
                 }
             };
@@ -2519,14 +2527,14 @@ impl BikeCraftApp {
             match self.flush_selected_fields() {
                 Ok(Some(next)) => {
                     if let Err(error) = self.stage_panel_document(next, "") {
-                        self.set_panel_error(Some(error));
+                        self.refuse_press(error);
                         return;
                     }
                     self.reset_draft();
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                     return;
                 }
             }
@@ -2546,8 +2554,7 @@ impl BikeCraftApp {
         }
         if key == crate::forms::studi::SOURCE && self.panel_pending() {
             let msg = crate::forms::studi::study_text(self.lang(), "diagram.studies.pending", "plan.pending");
-            self.announcements.retry();
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         let stay_family = self.panel().and_then(|p| crate::forms::tubi::plan::family(p.cmd));
@@ -2578,8 +2585,7 @@ impl BikeCraftApp {
                 _ => "plan.pending",
             };
             let msg = if lang.has(err_key) { lang.t(err_key) } else { lang.t("plan.pending") };
-            self.announcements.retry();
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         if key == "diagram_view" || (key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension")) {
@@ -2614,7 +2620,7 @@ impl BikeCraftApp {
             }
         }
         if key == "member" && self.panel().is_some_and(|p| p.cmd == "add_tube") && self.panel_pending() {
-            self.set_panel_error(Some(self.lang().t("extraTube.pending").into()));
+            self.refuse_press(self.lang().t("extraTube.pending").into());
             return;
         }
         if let Some(p) = self.panel_mut() {
@@ -2642,21 +2648,21 @@ impl BikeCraftApp {
         let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
         let independent_stay = key == "per_side" && crate::forms::tubi::plan::family(cmd).is_some();
         if independent_stay && self.typed_panel_pending() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         self.cancel_drag();
         if cmd == "saddle" && key == "position_control" && self.typed_panel_pending() {
             let lang = self.lang();
             let msg = if lang.has("diagram.saddle.pending_mode") { lang.t("diagram.saddle.pending_mode") } else { lang.t("plan.pending") };
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         let old = self.form().and_then(|f| f.field(key).map(|f| f.value.clone())).unwrap_or_default();
         match crate::forms::instant(self, cmd, key, value) {
             Ok(Some((next, detail))) => {
                 if let Err(error) = self.stage_panel_document(next, "") {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                 } else if let Some(panel) = self.panel_mut().filter(|p| p.preview_base.is_some()) {
                     let edits = &mut panel.preview_fields;
                     match edits.iter().position(|(field, _, _)| field == key) {
@@ -2778,7 +2784,7 @@ impl BikeCraftApp {
         }
         if key == "unlock_catalog" && self.typed_panel_pending() {
             let message = self.lang().t("plan.pending").to_string();
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return;
         }
         self.begin_attempt();
@@ -2799,7 +2805,7 @@ impl BikeCraftApp {
         let headset_mount = cmd == "headset" && key == "mount_front";
         if !headset_mount {
             if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
-                self.set_panel_error(Some(message));
+                self.refuse_press(message);
                 return;
             }
         }
@@ -2811,7 +2817,7 @@ impl BikeCraftApp {
         }
         if cmd == "routing" && matches!(key, "add_guide" | "add_route" | "add_steering_route" | "add_bottle_mount" | "remove_item") {
             if let Err(error) = self.stage_form_action(cmd, key, &name) {
-                self.set_panel_error(Some(error));
+                self.refuse_press(error);
             } else if key != "remove_item"
                 && (matches!(key, "add_guide" | "add_route") || !self.probe.layout.is_some_and(|l| l.forced_sheet))
             {
@@ -2834,7 +2840,7 @@ impl BikeCraftApp {
             && matches!(key, "add" | "remove" | "save_outline" | "clear_outline");
         if stage {
             if let Err(error) = self.stage_form_action(cmd, key, &name) {
-                self.set_panel_error(Some(error));
+                self.refuse_press(error);
             }
             return;
         }
@@ -2843,7 +2849,7 @@ impl BikeCraftApp {
             "mount_front" | "mount_seat" | "catalog_apply" | "catalog_restore" | "mine.apply" | "make_active" | "apply_proposal"
         ) || key.starts_with("grid/");
         if !headset_mount && (self.staged_panel() || confirm && self.typed_panel_pending()) && (confirm || key.starts_with("slide.")) {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         // D6: a headset mount keeps the pending draft (A and the pickers):
@@ -2854,7 +2860,7 @@ impl BikeCraftApp {
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) if cmd == "vents" || (key == "unlock_catalog" && crate::forms::tubi::plan::family(cmd).is_some()) => {
                 if let Err(error) = self.stage_panel_document(next, &name) {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                 }
             }
             Ok(Some((next, _))) => {
@@ -2883,7 +2889,7 @@ impl BikeCraftApp {
     /// reading back to its automatic lane, one undo step; nothing when none moved.
     pub fn reset_reading_layout(&mut self) {
         if self.staged_panel() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         let doc = &self.doc().document;

@@ -76,6 +76,56 @@ fn a_fraction_of_a_gif_frame_is_refused_and_not_truncated() {
     assert_eq!((pretty(&a.doc().document), a.doc().history.steps().len()), before);
 }
 
+/// What a GIF box holds is read as typed: an empty one keeps its default, and
+/// anything else that is not a whole number in range is refused on that box.
+#[test]
+fn a_gif_box_is_read_as_typed_or_refused_on_itself() {
+    let mut h = harness();
+    let a = app(&mut h);
+    edit_stack(a);
+    a.open_command("vs_revision");
+    a.form_action("use_history");
+    settle(&mut h);
+    let mut wrong = Vec::new();
+    for (key, typed, low, high) in [
+        ("frames", "abc", "2", "48"),
+        ("frames", "3.5", "2", "48"),
+        ("width", "abc", "160", "1200"),
+        ("width", "200.5", "160", "1200"),
+        ("delay", "1.5", "20", "5000"),
+        ("delay", "abc", "20", "5000"),
+        ("width", "12.0.0", "160", "1200"),
+    ] {
+        let a = app(&mut h);
+        a.close_panel();
+        a.open_command("vs_revision");
+        edit(a, key, typed);
+        a.form_action("gif");
+        settle(&mut h);
+        let a = app(&mut h);
+        let panel = a.panel().unwrap();
+        let said = panel.error.clone().unwrap_or_default();
+        let marked = panel.error_field.map(|i| panel.draft_keys[i].clone());
+        let whole = Lang::En.t("diagram.refusal.whole");
+        if !(said.contains(whole) && said.contains(low) && said.contains(high) && marked.as_deref() == Some(key)) {
+            wrong.push(format!("{key}={typed}: {said:?} on {marked:?}"));
+        }
+        if confronta::file(a, "gif").is_ok() {
+            wrong.push(format!("{key}={typed}: a file"));
+        }
+    }
+    let a = app(&mut h);
+    a.close_panel();
+    a.open_command("vs_revision");
+    for key in ["frames", "width", "delay"] {
+        edit(a, key, " ");
+    }
+    assert_eq!(confronta::morph_payload(a).unwrap()["frame_count"], 12);
+    let settings = confronta::gif_settings(a).unwrap();
+    assert_eq!((&settings["width_px"], &settings["delay_ms"]), (&json!(800), &json!(120)));
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
 #[test]
 fn history_comparison_matches_studio_compare_and_gif() {
     let mut h = harness();
@@ -128,7 +178,7 @@ fn history_comparison_matches_studio_compare_and_gif() {
     let payload = json!({"from": reference, "to": a.doc().document, "frame_count": 3, "alignment": "rear_wheel", "language": "en"});
     assert_eq!(confronta::morph_payload(a).unwrap(), payload);
     let settings = json!({"width_px": 160, "delay_ms": 200, "repeat": true, "boomerang": true});
-    assert_eq!(confronta::gif_settings(a), settings);
+    assert_eq!(confronta::gif_settings(a).unwrap(), settings);
     let frames: Vec<String> =
         serde_json::from_value(morph::from_payload(&payload, a.engine.resources()).unwrap()["frames"].clone()).unwrap();
     let frames = frames.iter().map(|frame| bikecraft_egui::preview::paper_svg(a, frame).unwrap()).collect();
