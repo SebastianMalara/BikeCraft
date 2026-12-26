@@ -648,6 +648,19 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                     );
                 }
             }
+            // A stay attachment drag mirrors onto the other side like the
+            // typed edit, while the pair still mirrors (#136/#137).
+            if let Some((side, _)) = id
+                .strip_prefix(&format!("stay:{family}_"))
+                .and_then(|s| s.split_once(':'))
+            {
+                if super::tube_bend::linked(&g["rear_triangle"], family, &input) {
+                    super::tube_bend::mirror_stay_onto_other(
+                        &mut changes["rear_triangle"],
+                        &format!("{family}_{side}"),
+                    )?;
+                }
+            }
         }
         let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});
         if let Some(targets) = targets {
@@ -825,6 +838,61 @@ mod tests {
             &json!({"document":doc,"node":node,"view":"side","values":values,"target":target}),
             resources,
         )
+    }
+    fn values_of(base: &Value) -> Value {
+        let c = &base["constraints"];
+        let keys = front(c);
+        let mut values = json!({});
+        for key in [keys[0], keys[1], rear(c), c["bb_mode"].as_str().unwrap()] {
+            values[key] = base["controls"][key].clone();
+        }
+        values
+    }
+    fn drag_in(
+        doc: &Value,
+        node: &str,
+        view: &str,
+        delta: [f64; 2],
+        resources: &Resources,
+    ) -> CoreResult<Value> {
+        let base = super::super::preview(doc, view, resources)?;
+        let xy = &base["drawing_nodes"][node]["xy"];
+        let target = [
+            xy[0].as_f64().unwrap() + delta[0],
+            xy[1].as_f64().unwrap() + delta[1],
+        ];
+        preview(
+            &json!({"document":doc,"node":node,"view":view,"values":values_of(&base),"target":target}),
+            resources,
+        )
+    }
+    fn type_stay(
+        doc: &Value,
+        member: &str,
+        edit: Value,
+        resources: &Resources,
+    ) -> CoreResult<Value> {
+        let base = super::super::preview(doc, "side", resources)?;
+        let mut input =
+            json!({"document":doc,"view":"side","member":member,"values":values_of(&base)});
+        for (key, value) in edit.as_object().unwrap() {
+            input[key] = value.clone();
+        }
+        super::super::tube_bend::change(&input, resources)
+    }
+    /// A road document with a declared rear triangle whose two stays of each
+    /// family mirror (the pair is linked) and no seat stay drop, so every
+    /// stay end carries a side-view node.
+    fn linked_stay_doc(resources: &Resources) -> Value {
+        let mut doc = bikecraft_core::projects::new("road", None, resources).unwrap();
+        doc["geometry"]["seat_stay_drop"] = json!(0.);
+        let spec = bikecraft_core::models::frame_spec(&doc["geometry"]).unwrap();
+        doc["geometry"]["rear_triangle"] =
+            json!(bikecraft_core::rear_triangle::defaults(&spec).unwrap());
+        doc
+    }
+    fn stays(doc: &Value) -> &Value {
+        &doc["geometry"]["rear_triangle"]["stays"]
     }
     #[test]
     fn seat_joints_move_independently_and_respect_locks() {
@@ -1137,5 +1205,177 @@ mod tests {
         );
         locked["constraints"]["frame_locked"] = json!(true);
         assert!(move_by(&locked, "bb", [1., 0.], &r).is_err());
+    }
+
+    #[test]
+    fn paired_stay_attachment_drag_equals_typing() {
+        let r = resources();
+        let doc = linked_stay_doc(&r);
+        // Chain stays and seat stays, front (start) and rear (end) attachment,
+        // each dragged on the drive side in the side view.
+        for (member, role, other) in [
+            ("chainstay_drive", "chain_drive", "chain_left"),
+            ("seatstay_drive", "seat_drive", "seat_left"),
+        ] {
+            for end in ["start", "end"] {
+                let node = format!("stay:{role}:{end}");
+                let key = format!("{end}_offset_mm");
+                let dragged = drag_in(&doc, &node, "side", [2., -3.], &r)
+                    .unwrap_or_else(|e| panic!("{node}: {}", e.message));
+                let moved = &stays(&dragged["document"])[role][&key];
+                assert_ne!(moved, &stays(&doc)[role][&key], "{node} did not move");
+                // The linked pair mirrors: the other side takes the dragged
+                // offset with its lateral component reflected.
+                let y = moved[1].as_f64().unwrap();
+                assert_eq!(
+                    stays(&dragged["document"])[other][&key],
+                    json!([moved[0].clone(), json!(0. - y), moved[2].clone()]),
+                    "{node} did not mirror onto {other}"
+                );
+                // Typing the very offsets the drag produced gives the same
+                // whole document.
+                let mut edit = json!({"set_attachment":{}});
+                edit["set_attachment"][&key] = moved.clone();
+                let typed = type_stay(&doc, member, edit, &r)
+                    .unwrap_or_else(|e| panic!("{node} typed: {}", e.message));
+                assert_eq!(typed["document"], dragged["document"], "{node}");
+            }
+        }
+    }
+
+    #[test]
+    fn independent_stay_drag_moves_one_side() {
+        let r = resources();
+        let mut doc = linked_stay_doc(&r);
+        // Declare both families per side: the pairs are independent now.
+        for member in ["chainstay_drive", "seatstay_drive"] {
+            doc = type_stay(&doc, member, json!({"set_per_side":true}), &r)
+                .unwrap_or_else(|e| panic!("{member}: {}", e.message))["document"]
+                .clone();
+        }
+        for (member, role, other) in [
+            ("chainstay_drive", "chain_drive", "chain_left"),
+            ("seatstay_drive", "seat_drive", "seat_left"),
+        ] {
+            for end in ["start", "end"] {
+                let node = format!("stay:{role}:{end}");
+                let key = format!("{end}_offset_mm");
+                let dragged = drag_in(&doc, &node, "side", [2., -3.], &r)
+                    .unwrap_or_else(|e| panic!("{node}: {}", e.message));
+                assert_ne!(
+                    stays(&dragged["document"])[role][&key],
+                    stays(&doc)[role][&key],
+                    "{node} did not move"
+                );
+                // The independent other side stays untouched, as a whole stay.
+                assert_eq!(
+                    stays(&dragged["document"])[other],
+                    stays(&doc)[other],
+                    "{node} moved the independent {other}"
+                );
+                // Typing moves one side only and gives the same document.
+                let mut edit = json!({"set_attachment":{}});
+                edit["set_attachment"][&key] = stays(&dragged["document"])[role][&key].clone();
+                let typed = type_stay(&doc, member, edit, &r)
+                    .unwrap_or_else(|e| panic!("{node} typed: {}", e.message));
+                assert_eq!(typed["document"], dragged["document"], "{node}");
+                assert_eq!(stays(&typed["document"])[other], stays(&doc)[other], "{node}");
+            }
+        }
+    }
+
+    #[test]
+    fn paired_stay_host_drag_mirrors() {
+        let r = resources();
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-wizard-project.json"
+        ))
+        .unwrap();
+        // Seat stays hosted on the seat tube: dragging the drive start down
+        // the tube in the side view moves the station, and the linked left
+        // stay takes the same station (a seat tube host is not reflected).
+        let dragged = drag_in(&doc, "stay:seat_drive:start", "side", [2., 5.], &r)
+            .unwrap_or_else(|e| panic!("seat host drag: {}", e.message));
+        let fraction = stays(&dragged["document"])["seat_drive"]["start_host"]["fraction"]
+            .as_f64()
+            .unwrap();
+        assert!(fraction < 0.9, "seat host drag did not move: {fraction}");
+        assert_eq!(
+            stays(&dragged["document"])["seat_left"]["start_host"]["fraction"],
+            json!(fraction),
+            "seat host drag did not mirror"
+        );
+        let typed = type_stay(
+            &doc,
+            "seatstay_drive",
+            json!({"set_start_host":{"fraction":fraction}}),
+            &r,
+        )
+        .unwrap_or_else(|e| panic!("seat host typed: {}", e.message));
+        assert_eq!(typed["document"], dragged["document"], "seat host");
+        // Chain stays hosted on the BB shell: the plan view drags the station
+        // across the shell, and the mirror reflects it (1 - fraction).
+        let dragged = drag_in(&doc, "stay:chain_drive:start", "top", [0., -4.], &r)
+            .unwrap_or_else(|e| panic!("chain host drag: {}", e.message));
+        let fraction = stays(&dragged["document"])["chain_drive"]["start_host"]["fraction"]
+            .as_f64()
+            .unwrap();
+        assert!(fraction > 0.15, "chain host drag did not move: {fraction}");
+        assert_eq!(
+            stays(&dragged["document"])["chain_left"]["start_host"]["fraction"],
+            json!(1. - fraction),
+            "chain host drag did not mirror"
+        );
+        let typed = type_stay(
+            &doc,
+            "chainstay_drive",
+            json!({"set_start_host":{"fraction":fraction}}),
+            &r,
+        )
+        .unwrap_or_else(|e| panic!("chain host typed: {}", e.message));
+        assert_eq!(typed["document"], dragged["document"], "chain host");
+    }
+
+    #[test]
+    fn lopsided_saved_stays_load_unchanged() {
+        let r = resources();
+        // A file saved by an earlier one-sided drag: the chain pair no longer
+        // mirrors, so it reads as independent and opening it changes nothing.
+        let mut doc = linked_stay_doc(&r);
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["end_offset_mm"] =
+            json!([18., 0., 3.]);
+        let opened = super::super::preview(&doc, "side", &r).unwrap();
+        assert_eq!(
+            opened["document"]["geometry"]["rear_triangle"],
+            doc["geometry"]["rear_triangle"],
+            "opening a lopsided file must not migrate it"
+        );
+        assert_eq!(opened["stay_sides"]["chain"]["per_side"], json!(true));
+        assert_eq!(opened["stay_sides"]["chain"]["mirrored"], json!(false));
+        assert_eq!(opened["stay_sides"]["seat"]["per_side"], json!(false));
+        // A drag moves one side only, and typing gives the same document.
+        let dragged = drag_in(&doc, "stay:chain_drive:end", "side", [2., -3.], &r)
+            .unwrap_or_else(|e| panic!("lopsided drag: {}", e.message));
+        assert_ne!(
+            stays(&dragged["document"])["chain_drive"]["end_offset_mm"],
+            stays(&doc)["chain_drive"]["end_offset_mm"],
+            "lopsided drag did not move"
+        );
+        assert_eq!(
+            stays(&dragged["document"])["chain_left"],
+            stays(&doc)["chain_left"],
+            "lopsided drag moved the other side"
+        );
+        let mut edit = json!({"set_attachment":{}});
+        edit["set_attachment"]["end_offset_mm"] =
+            stays(&dragged["document"])["chain_drive"]["end_offset_mm"].clone();
+        let typed = type_stay(&doc, "chainstay_drive", edit, &r)
+            .unwrap_or_else(|e| panic!("lopsided typed: {}", e.message));
+        assert_eq!(typed["document"], dragged["document"], "lopsided");
+        assert_eq!(
+            stays(&typed["document"])["chain_left"],
+            stays(&doc)["chain_left"],
+            "lopsided typing moved the other side"
+        );
     }
 }

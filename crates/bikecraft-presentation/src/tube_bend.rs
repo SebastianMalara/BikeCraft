@@ -222,8 +222,8 @@ fn replace_stay_bends(stay: &mut Value, value: &Value) -> CoreResult<()> {
     Ok(())
 }
 
-/// Per-side stay edits: the linkage, section, attachments and catalogue fit.
-/// A section and its custom bends can be validated together.
+/// Per-side stay edits: the linkage, section, attachments, host station and
+/// catalogue fit. A section and its custom bends can be validated together.
 /// Without the option the result is mirrored onto the other side.
 fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Option<Value>> {
     let keys = [
@@ -231,6 +231,7 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         "set_section",
         "set_deformations",
         "set_attachment",
+        "set_start_host",
         "set_catalog_fit",
     ];
     let present: Vec<_> = keys.iter().filter(|k| input.get(**k).is_some()).collect();
@@ -322,6 +323,30 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         if let Some(end) = end {
             stay["end_offset_mm"] = json!(end);
         }
+    } else if let Some(host) = input.get("set_start_host") {
+        // The station along the stay's host tube; the tube stays unless the
+        // edit names another. A hosted start carries no offset.
+        let fraction = number_field(host, "fraction")?;
+        let tube = host.get("tube").and_then(Value::as_str);
+        if fraction.is_none() && tube.is_none() {
+            return Err(CoreError::validation("Expected a start host"));
+        }
+        let current = &stay["start_host"];
+        let tube = match tube {
+            Some(tube) => tube.to_owned(),
+            None => current["tube"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| CoreError::validation("Expected a host tube"))?,
+        };
+        let fraction = match fraction {
+            Some(fraction) => fraction,
+            None => current["fraction"]
+                .as_f64()
+                .ok_or_else(|| CoreError::validation("Invalid start host fraction"))?,
+        };
+        stay["start_host"] = json!({"tube":tube,"fraction":fraction});
+        stay["start_offset_mm"] = json!([0., 0., 0.]);
     } else if let Some(fit) = input.get("set_catalog_fit") {
         let tube = &mut stay["catalog_tube"];
         if !tube.is_object() {
