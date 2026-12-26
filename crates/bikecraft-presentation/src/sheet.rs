@@ -436,6 +436,26 @@ pub(crate) fn compose(
     let bottom = height - MARGIN - FOOTER;
     let [available_w, available_h] = [width - 2. * MARGIN, bottom - MARGIN];
     let table_w = if joints.is_empty() { 0. } else { JOINT_TABLE };
+    // The joint table keeps its type size: a list too long for that asks for a
+    // larger sheet.
+    let table = joint_lines(spec, joints, Style {
+        language,
+        mono: matches!(settings.font, Font::Mono),
+        units: settings.units,
+        ..Style::default()
+    });
+    let pitch = 3_f64.min((available_h - 7.) / table.len().max(1) as f64);
+    if pitch < JOINT_PITCH {
+        let message = settings.feedback_language.choose(
+            "La tabella delle giunzioni non sta sul foglio. Scegli un foglio più grande.",
+            "The joint table does not fit the sheet. Choose a larger sheet.",
+            "Die Verbindungstabelle passt nicht auf das Blatt. Wähle ein größeres Blatt.",
+            "La tabla de uniones no cabe en la hoja. Elegir una hoja mayor.",
+            "Le tableau des assemblages ne tient pas sur la feuille. Choisir une feuille plus grande.",
+            "A tabela de uniões não cabe na folha. Escolha uma folha maior.",
+        );
+        return Err(CoreError::new("sheet_does_not_fit", "/payload/settings/paper", message));
+    }
     let fit_w = available_w - table_w;
     let scales = settings
         .scale
@@ -631,18 +651,16 @@ pub(crate) fn compose(
         super::esc(&metadata.to_string()),
         height - 2. * MARGIN,
     );
-    if !joints.is_empty() {
-        let titled: Vec<_> = joints
-            .iter()
-            .map(|j| (bikecraft_core::joint_title(language as usize, spec, &j.id), j))
-            .collect();
-        joint_table(
-            &mut svg,
-            &titled,
-            [width - MARGIN - table_w + 3., bottom],
-            family,
-            style,
-        );
+    if !table.is_empty() {
+        let left = width - MARGIN - table_w + 3.;
+        write!(svg, r##"<g id="joint-table" font-family="{family}" font-size="1.8" fill="#1c302a">"##).unwrap();
+        for (i, (cells, weight)) in table.iter().enumerate() {
+            let y = MARGIN + 6. + pitch * i as f64;
+            for (dx, cell) in cells {
+                write!(svg, r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#, left + dx, super::esc(cell)).unwrap();
+            }
+        }
+        svg.push_str("</g>");
     }
     let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
     let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
@@ -653,11 +671,23 @@ pub(crate) fn compose(
     Ok(json!({"svg":svg,"sheet":metadata}))
 }
 
+/// A line of the joint table: its cells with their offsets, and its weight.
+type JointLine = (Vec<(f64, String)>, &'static str);
+
+/// The closest the table's lines come.
+const JOINT_PITCH: f64 = 2.1;
+
 /// #236: each joint's effective method, gap, fillet radius and socket depth or
-/// overlap (drawing units, no unit suffix), as the joint sheet lists them.
-/// Out of line: inlined into the sheet it grows the web startup module.
-#[inline(never)]
-fn joint_table(svg: &mut String, joints: &[(String, &Effective)], [left, bottom]: [f64; 2], family: &str, style: Style) {
+/// overlap (drawing units, no unit suffix), as the joint sheet lists them. A
+/// joint's title is wider than a column: it has lines of its own.
+fn joint_lines(
+    spec: &bikecraft_core::models::FrameSpec,
+    joints: &[Effective],
+    style: Style,
+) -> Vec<JointLine> {
+    if joints.is_empty() {
+        return Vec::new();
+    }
     let language = style.language;
     let header = [
         language.choose(
@@ -687,16 +717,31 @@ fn joint_table(svg: &mut String, joints: &[(String, &Effective)], [left, bottom]
             "Encaixe",
         ),
     ];
-    // A long list closes up its lines, so that it ends above the footer.
-    let pitch = 3_f64.min((bottom - MARGIN - 7.) / (2 * joints.len() + 1) as f64);
-    write!(
-        svg,
-        r##"<g id="joint-table" font-family="{family}" font-size="{:.1}" fill="#1c302a">"##,
-        0.6 * pitch
-    )
-    .unwrap();
-    let columns = [0., 22., 52., 60., 67.];
-    let cells = |(_, row): &(String, &Effective)| {
+    let columns = [0., 22., 52., 60., 66.];
+    let titles: Vec<String> = joints
+        .iter()
+        .map(|j| bikecraft_core::joint_title(language as usize, spec, &j.id))
+        .collect();
+    let mut lines = vec![(
+        columns.into_iter().zip(header.map(str::to_owned)).collect(),
+        r#" font-weight="600""#,
+    )];
+    for (row, title) in joints.iter().zip(&titles) {
+        // Two added tubes may read the same: then each title shows its id.
+        let tube = row.id.strip_prefix("extra:").and_then(|id| id.rsplit_once(':'));
+        let title = bikecraft_core::unique(title.clone(), tube.map_or("", |t| t.0), &titles);
+        let fits = |text: &str| super::cable_drawing::width(text, style) * 1.8 <= JOINT_TABLE - 4.;
+        let mut text = String::new();
+        for c in title.chars() {
+            text.push(c);
+            if !fits(&text) {
+                // Break at the last space, else inside the word.
+                let at = text.rfind(' ').unwrap_or(text.len() - c.len_utf8());
+                let rest = text.split_off(at);
+                lines.push((vec![(0., std::mem::replace(&mut text, rest.trim_start().to_owned()))], ""));
+            }
+        }
+        lines.push((vec![(0., text)], ""));
         let value = |keys: &[&str]| {
             keys.iter()
                 .find_map(|k| row.number(k))
@@ -709,34 +754,15 @@ fn joint_table(svg: &mut String, joints: &[(String, &Effective)], [left, bottom]
                         .to_owned()
                 })
         };
-        [
-            String::new(),
+        let cells = [
             method_label(language, row.method).to_owned(),
             value(&["gap_mm", "adhesive_gap_mm"]),
             value(&["fillet_radius_mm"]),
             value(&["socket_depth_mm", "overlap_mm"]),
-        ]
-    };
-    let mut y = MARGIN + 6.;
-    let mut line = |row: &[String], weight: &str| {
-        for (cell, dx) in row.iter().zip(columns).filter(|(cell, _)| !cell.is_empty()) {
-            write!(
-                svg,
-                r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#,
-                left + dx,
-                super::esc(cell)
-            )
-            .unwrap();
-        }
-        y += pitch;
-    };
-    line(&header.map(str::to_owned), r#" font-weight="600""#);
-    // A joint's title is wider than a column: it has a line of its own.
-    for joint in joints {
-        line(std::slice::from_ref(&joint.0), "");
-        line(&cells(joint), "");
+        ];
+        lines.push((columns.into_iter().skip(1).zip(cells).collect(), ""));
     }
-    svg.push_str("</g>");
+    lines
 }
 
 fn method_label(language: Language, method: Option<Method>) -> &'static str {

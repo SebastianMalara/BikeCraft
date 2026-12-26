@@ -338,7 +338,7 @@
   "m3d.body.bottle": {"it": "borraccia", "en": "bottle", "de": "Trinkflasche", "es": "bidón", "fr": "bidon", "pt": "bidão"},
   "m3d.body.adapter": {"it": "adattatore", "en": "adapter", "de": "Adapter", "es": "adaptador", "fr": "adaptateur", "pt": "adaptador"},
   "m3d.body.rail": {"it": "piastrina", "en": "rail", "de": "Schiene", "es": "raíl", "fr": "rail", "pt": "calha"},
-  "m3d.body.sleeve": {"it": "manicotto", "en": "sleeve", "de": "Hülse", "es": "manguito", "fr": "manchon", "pt": "manga"},
+  "m3d.body.sleeve": {"it": "Manicotto", "en": "Sleeve", "de": "Hülse", "es": "Manguito", "fr": "Manchon", "pt": "Manga"},
   "m3d.body.collar": {"it": "Collare sella", "en": "Seat collar", "de": "Sattelklemme", "es": "Abrazadera de sillín", "fr": "Collier de selle", "pt": "Abraçadeira de selim"},
   "m3d.body.binder": {"it": "Boccola di serraggio", "en": "Binder boss", "de": "Klemmbuchse", "es": "Casquillo de apriete", "fr": "Bossage de serrage", "pt": "Bucha de aperto"}
 }

@@ -118,7 +118,7 @@ fn advance(c: char) -> f64 {
     }
 }
 
-fn width(text: &str, style: Style) -> f64 {
+pub(super) fn width(text: &str, style: Style) -> f64 {
     let mut em = 0.;
     for c in text.chars() {
         em += if style.mono { 0.603 } else { advance(c) };

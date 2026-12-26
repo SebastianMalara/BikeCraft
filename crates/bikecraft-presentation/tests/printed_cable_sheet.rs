@@ -354,16 +354,14 @@ fn a_refusal_writes_its_sizes_with_the_languages_decimal_mark() {
     }
 }
 
-/// A frame with many added tubes has many joints: their table still ends above
-/// the footer of the smallest sheet.
-#[test]
-fn a_long_joint_table_stays_above_the_footer() {
-    let (resources, documents) = (resources(), documents());
-    let mut document = documents[0].1.clone();
-    let tubes: Vec<_> = (1..=12)
+/// A frame's five joints, and two more for each added tube, which the person
+/// named with the longest id a tube can have, in wide letters.
+fn with_tubes(document: &Value, count: u32) -> Value {
+    let mut document = document.clone();
+    let tubes: Vec<_> = (1..=count)
         .map(|n| {
-            let at = 0.1 + 0.06 * f64::from(n);
-            json!({"id":format!("aggiuntivo-{n}"),"start":{"tube":"top_tube","fraction":at},
+            let at = 0.1 + 0.05 * f64::from(n);
+            json!({"id":format!("wwwwwwwwwwwwwwwwwwwww-{n:02}"),"start":{"tube":"top_tube","fraction":at},
                 "end":{"tube":"down_tube","fraction":at},"diameter_mm":16.,"wall_mm":1.,"material":"steel"})
         })
         .collect();
@@ -372,18 +370,63 @@ fn a_long_joint_table_stays_above_the_footer() {
     let geometry = &mut document["frame"]["geometry"];
     geometry["topology"] = json!({"extra_tubes":tubes});
     geometry["joining"] = json!({"default":{"method":"tig"}});
-    let settings = json!({"paper":"a4","orientation":"landscape","language":"en","scale":20});
-    let sheet = sheet(&document, "side", settings, &resources).expect("1:20 fits A4");
-    let svg = sheet["svg"].as_str().unwrap();
-    let table = &svg[svg.find("<g id=\"joint-table\"").expect("a joint table")..];
-    let lowest = table[..table.find("</g>").unwrap()]
-        .split(" y=\"")
-        .skip(1)
-        .map(|part| part.split('"').next().unwrap().parse::<f64>().unwrap())
-        .fold(0., f64::max);
-    // The footer's rule is 34 mm above the bottom of a 210 mm page.
-    let rule = svg.split("<path d=\"M10 ").nth(1).unwrap().split('h').next().unwrap();
-    assert!(lowest < rule.parse().unwrap(), "{lowest} is under the rule at {rule}");
+    document
+}
+
+/// The joint table keeps its type size and every row, clear of the drawing, the
+/// frame and the footer.
+#[test]
+fn a_long_joint_table_stays_readable_and_whole() {
+    let (resources, options, documents) = (resources(), options(), documents());
+    for tubes in [0, 4, 14] {
+        let document = with_tubes(&documents[0].1, tubes);
+        for (paper, orientation) in [("a4", "landscape"), ("a3", "landscape"), ("a3", "portrait")] {
+            for language in ["de", "fr"] {
+                let settings = json!({"paper":paper,"orientation":orientation,"language":language,"scale":20});
+                let at = format!("{tubes} tubes {paper} {orientation} {language}");
+                let sheet = sheet(&document, "side", settings, &resources).expect(&at);
+                let svg = sheet["svg"].as_str().unwrap().replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
+                let start = svg.find("<g id=\"joint-table\"").expect("a joint table");
+                let table = &svg[start..start + svg[start..].find("</g>").unwrap()];
+                assert!(table.contains("font-size=\"1.8\""), "{at}");
+                // Every joint has its row of values, and every name is whole.
+                assert_eq!(table.matches(">TIG<").count() as u32, 5 + 2 * tubes, "{at}");
+                let joined: String = table.split("</text>").filter_map(|t| t.rsplit_once('>')).map(|t| t.1).collect();
+                for n in 1..=tubes {
+                    assert!(joined.contains(&format!("(wwwwwwwwwwwwwwwwwwwww-{n:02})")), "{at}: {n}");
+                }
+                let tree = usvg::Tree::from_str(&svg, &options).unwrap();
+                let mut all = Vec::new();
+                texts(tree.root(), &mut all);
+                let px = tree.size().width() / sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32;
+                let [width, height] = [0, 1].map(|i| sheet["sheet"]["page_mm"][i].as_f64().unwrap() as f32);
+                let drawing = svg.split("<svg x=\"").nth(1).unwrap();
+                let number = |text: &str| text.split('"').next().unwrap().parse::<f32>().unwrap();
+                let right = number(drawing) + number(drawing.split(" width=\"").nth(1).unwrap());
+                for text in all.iter().filter(|t| (t.size - 1.8).abs() < 1e-3) {
+                    let b = text.bounds;
+                    assert!(
+                        b.left() >= right * px && b.right() <= (width - 10.) * px && b.bottom() <= (height - 44.) * px,
+                        "{at}: {} at {b:?}",
+                        text.value
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A list too long for the paper is refused, never cut short.
+#[test]
+fn a_joint_table_too_long_for_the_paper_asks_for_a_larger_one() {
+    let (resources, documents) = (resources(), documents());
+    let payload = json!({"document":with_tubes(&documents[0].1, 17),"view":"side","ui_language":"de",
+        "settings":{"paper":"a4","orientation":"landscape","language":"de","scale":20}});
+    let error = bikecraft_presentation::sheet::from_payload(&payload, &resources).unwrap_err();
+    assert_eq!(
+        (error.code.as_str(), error.message.as_str()),
+        ("sheet_does_not_fit", "Die Verbindungstabelle passt nicht auf das Blatt. Wähle ein größeres Blatt.")
+    );
 }
 
 /// A tag reads the fitting's whole name; one that would repeat also says which

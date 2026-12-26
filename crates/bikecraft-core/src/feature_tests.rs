@@ -1674,6 +1674,33 @@ fn shifters() -> Value {
       "trunnions":{}})
 }
 
+/// A drill wrap says which way it reads with the words of its language, never
+/// the English codes.
+#[test]
+fn a_drill_wrap_says_which_way_it_reads_in_its_language() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for (language, way) in [
+        ("it", "Sterzo > MC"),
+        ("en", "HT > BB"),
+        ("de", "Steuerrohr > TL"),
+        ("es", "Dirección > Ped."),
+        ("fr", "Douille > Péd."),
+        ("pt", "Direção > MC"),
+    ] {
+        let extra = json!({"template_language":language,"template_revision":"decaf12345","template_format":"dxf"});
+        let wrap = miter(&doc, "drill:down_tube", extra, &r);
+        let text = decoded(&wrap["template_export"]);
+        let reversed: Vec<&str> = way.split(" > ").collect();
+        let reversed = format!("{} > {}", reversed[1], reversed[0]);
+        assert!(text.contains(way) || text.contains(&reversed), "{language}: {text}");
+        assert_eq!(text.contains("HT > BB") || text.contains("BB > HT"), language == "en", "{language}");
+        if language == "de" {
+            assert!(text.contains("OBEN / ") && !text.contains("DRIVE") && !text.contains("LEFT"), "{text}");
+        }
+    }
+}
+
 #[test]
 fn trunnions_are_one_mirrored_pair_without_any_tube_hole() {
     let r = resources();

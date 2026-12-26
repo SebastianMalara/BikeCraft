@@ -491,7 +491,7 @@ const FITTING_WORDS: &[(&str, [&str; 6])] = &[
     ("@m3d.body.rail", ["piastrina", "rail", "Schiene", "raíl", "rail", "calha"]),
     ("@m3d.body.bottle", ["borraccia", "bottle", "Trinkflasche", "bidón", "bidon", "garrafa"]),
     ("@m3d.body.adapter", ["adattatore", "adapter", "Adapter", "adaptador", "adaptateur", "adaptador"]),
-    ("@m3d.body.sleeve", ["manicotto", "sleeve", "Hülse", "manguito", "manchon", "manga"]),
+    ("@m3d.body.sleeve", ["Manicotto", "Sleeve", "Hülse", "Manguito", "Manchon", "Manga"]),
     ("@run.base", ["Base", "Base", "Basis", "Base", "Base", "Base"]),
     ("@features.type.stop", ["Fermaguaina", "Cable stop", "Zuganschlag", "Tope de funda", "Arrêt de gaine", "Batente de bainha"]),
     ("@features.type.vent", ["Foro di sfiato", "Vent hole", "Entlüftungsbohrung", "Orificio de ventilación", "Trou d’évent", "Furo de ventilação"]),

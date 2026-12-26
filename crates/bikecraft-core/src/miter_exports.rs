@@ -1146,7 +1146,7 @@ impl<'a> Template<'a> {
                 12.,
                 49.,
                 9.,
-                format!("{} / {}", h.braze.as_deref().unwrap(), h.direction()),
+                format!("{} / {}", h.braze.as_deref().unwrap(), h.direction(self.language)),
             );
             label(106., 55., 10., self.instructions()[0].into());
             label(171., 61., 9., "100 x 100 mm".into());
@@ -1776,16 +1776,17 @@ impl<'a> Template<'a> {
             }
         }
         if let Some(h) = self.braze() {
-            let [first, second] = h.sides();
+            let [first, second] = h.sides(self.language);
             let [warning, print] = self.instructions();
             let meta = format!(
                 "{} / {} / {:.3} mm / {}",
                 h.braze.as_deref().unwrap(),
-                h.direction(),
+                h.direction(self.language),
                 self.width,
                 self.compensation()
             );
-            let sides = format!("TOP / {first} / BOTTOM / {second} / TOP");
+            let [top, _, bottom, ..] = self.quarters();
+            let sides = format!("{top} / {first} / {bottom} / {second} / {top}");
             for (i, line) in [sides.as_str(), &meta, warning, print].iter().enumerate() {
                 let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
             }

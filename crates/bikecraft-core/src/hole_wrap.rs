@@ -97,18 +97,43 @@ impl WrapHole {
             },
         ]
     }
-    pub(crate) fn sides(&self) -> [&'static str; 2] {
+    /// The left and drive sides, in the order they cross the paper.
+    pub(crate) fn sides(&self, language: Language) -> [&'static str; 2] {
+        let drive = language.choose(
+            "TRASMISSIONE",
+            "DRIVE",
+            "ANTRIEB",
+            "TRANSMISIÓN",
+            "TRANSMISSION",
+            "TRANSMISSÃO",
+        );
+        let left = language.choose("SINISTRA", "LEFT", "LINKS", "IZQUIERDA", "GAUCHE", "ESQUERDA");
         if self.drive_first {
-            ["DRIVE", "LEFT"]
+            [drive, left]
         } else {
-            ["LEFT", "DRIVE"]
+            [left, drive]
         }
     }
-    pub(crate) fn direction(&self) -> &'static str {
+    /// Which way the wrap reads, with the shared short term for the shell.
+    pub(crate) fn direction(&self, language: Language) -> &'static str {
         if self.head_at_top {
-            "HT > BB"
+            language.choose(
+                "Sterzo > MC",
+                "HT > BB",
+                "Steuerrohr > TL",
+                "Dirección > Ped.",
+                "Douille > Péd.",
+                "Direção > MC",
+            )
         } else {
-            "BB > HT"
+            language.choose(
+                "MC > Sterzo",
+                "BB > HT",
+                "TL > Steuerrohr",
+                "Ped. > Dirección",
+                "Péd. > Douille",
+                "MC > Direção",
+            )
         }
     }
 }

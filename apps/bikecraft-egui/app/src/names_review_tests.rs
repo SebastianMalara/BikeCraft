@@ -108,7 +108,7 @@ fn an_added_tube_keeps_its_own_id_whatever_it_looks_like() {
 }
 
 #[test]
-fn linked_stops_the_seat_slot_and_joint_warnings_are_in_words() {
+fn linked_stops_and_the_seat_slot_are_in_words() {
     let mut app = app(Lang::De);
     let mut document = road(&app);
     document["geometry"]["seat_slot"] = json!({"length_mm":30,"width_mm":2,"relief_diameter_mm":5,"clamp":"binder_bosses"});
@@ -121,12 +121,9 @@ fn linked_stops_the_seat_slot_and_joint_warnings_are_in_words() {
     assert!(document.is_object(), "{response}");
     open(&mut app, document);
     let mut seen = everything(&mut app);
-    let warnings = crate::forms::officina::joint_checks(&app);
-    assert!(!warnings.is_empty(), "the filler does not match");
-    seen.extend(warnings.into_iter().map(|(_, text)| text));
     let model: Vec<String> = crate::forms::modello::tree(&app).into_iter().flat_map(|g| g.rows).map(|r| r.label).collect();
     seen.extend(model);
-    for bad in ["_linked", "seat_collar", "seat_binder", "seat_slot", "does not match", "extra:"] {
+    for bad in ["_linked", "seat_collar", "seat_binder", "seat_slot"] {
         let found: Vec<_> = seen.iter().filter(|t| t.contains(bad)).collect();
         assert!(found.is_empty(), "{bad}: {found:?}");
     }
@@ -163,4 +160,62 @@ fn a_cage_notice_names_the_mount_once() {
     let finding = json!({"kind":"cage_boss_count","subject":"attacco-1"});
     let text = crate::bottom::finding_text(Lang::De, Default::default(), &finding);
     assert_eq!(text, "Halterung 1 benötigt mindestens zwei Gewindebuchsen");
+}
+
+/// The German material warnings of a road frame with these joining settings.
+fn warnings(edit: impl FnOnce(&mut BikeCraftApp, &mut Value)) -> Vec<String> {
+    let mut app = app(Lang::De);
+    let mut document = road(&app);
+    edit(&mut app, &mut document);
+    open(&mut app, document);
+    crate::forms::officina::joint_checks(&app).into_iter().filter(|(warn, _)| *warn).map(|(_, text)| text).collect()
+}
+
+fn says(found: &[String], sentence: &str) {
+    assert!(found.iter().any(|t| t == sentence), "{sentence}: {found:#?}");
+}
+
+#[test]
+fn the_unknown_material_warning_is_in_words() {
+    let found = warnings(|app, document| {
+        let mut part: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+        part["record"]["material"] = json!("Mystery alloy");
+        let request = json!({"contract_version":1,"operation":"part.apply","payload":{"document":document,"slot":"top_tube","part":part}});
+        let response = bikecraft_core::execute(&request, app.engine.resources());
+        assert!(response["result"]["document"].is_object(), "{response}");
+        *document = response["result"]["document"].clone();
+        document["geometry"]["joining"] = json!({"default":{"method":"fillet_brazed"}});
+    });
+    says(&found, "Oberrohr → Steuerrohr: Oberrohr hat keinen bekannten Werkstoff, daher wird die Verträglichkeit nicht geprüft");
+}
+
+#[test]
+fn the_incompatible_material_warning_is_in_words() {
+    let found = warnings(|_, document| {
+        document["geometry"]["top_tube"]["code"] = json!("MTO317T101");
+        document["geometry"]["joining"] = json!({"default":{"method":"lugged_brazed"}});
+    });
+    let method = Lang::De.t("joints.method.lugged_brazed");
+    says(&found, &format!("Oberrohr → Steuerrohr: {method} kann Rohre aus Titan nicht verbinden"));
+}
+
+#[test]
+fn the_dissimilar_metals_warning_is_in_words() {
+    let found = warnings(|_, document| {
+        // A titanium top tube on an aluminium seat tube.
+        let station = |s: f64| json!({"s_mm":s,"kind":"round","width_mm":31.8,"height_mm":31.8,"wall_mm":0.9});
+        document["geometry"]["tube_overrides"] = json!({"seat_tube":{"source":"Drawn by hand","stock_length_mm":1000,
+            "stations":[station(0.), station(1000.)],"material":"aluminium"}});
+        document["geometry"]["top_tube"]["code"] = json!("MTO317T101");
+        document["geometry"]["joining"] = json!({"default":{"method":"tig"}});
+    });
+    says(&found, "Oberrohr → Sitzrohr: WIG kann Aluminium + Titan nicht miteinander verschmelzen");
+}
+
+#[test]
+fn the_filler_warning_is_in_words_and_names_the_alloy() {
+    let found = warnings(|_, document| {
+        document["geometry"]["joining"] = json!({"default":{"method":"tig","filler_alloy":"er4043"}});
+    });
+    says(&found, "Unterrohr → Steuerrohr: Zusatzwerkstoff AWS A5.10 ER4043 passt nicht zu Rohren aus Stahl");
 }

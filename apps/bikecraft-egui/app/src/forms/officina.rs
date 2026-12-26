@@ -490,7 +490,9 @@ pub(crate) fn joint_warning(lang: Lang, tubes: &FamilyTubes, row: &Value, diagno
     }
     let joint = joint_name(lang, tubes, row["id"].as_str().unwrap_or_default());
     let method = label_or(lang, &format!("joints.method.{}", row["method"].as_str().unwrap_or_default()), "");
+    // The alloy by its classification, as the filler picker lists it.
     let alloy = row["parameters"]["filler_alloy"]["value"].as_str().unwrap_or_default();
+    let alloy = bikecraft_core::joining::FILLERS.iter().find(|f| f.0 == alloy).map_or(alloy, |f| f.1);
     lang.f(&format!("joints.warn.{code}"), &[("joint", &joint), ("value", &value), ("method", &method), ("alloy", alloy)])
 }
 
