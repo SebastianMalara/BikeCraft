@@ -459,10 +459,21 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
     }
-    if role.is_none()
-        && (input.get("set_attachment").is_some() || input.get("set_start_host").is_some())
-    {
-        return Err(CoreError::validation("Attachment edits apply to stays"));
+    if role.is_none() {
+        if input.get("set_attachment").is_some() || input.get("set_start_host").is_some() {
+            return Err(CoreError::validation("Attachment edits apply to stays"));
+        }
+        if [
+            "set_per_side",
+            "set_section",
+            "set_deformations",
+            "set_catalog_fit",
+        ]
+        .iter()
+        .any(|k| input.get(*k).is_some())
+        {
+            return Err(CoreError::validation("Stay edits apply to stays"));
+        }
     }
     if let Some(role) = role {
         if let Some(rear) = side_change(&base, input, role)? {
@@ -1750,5 +1761,29 @@ mod per_side_tests {
                 section.validate(row["wall_mm"].as_f64().unwrap()).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn non_stay_members_refuse_stay_only_edits() {
+        let res = res();
+        let doc = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let c = &super::super::preview(&doc, "side", &res).unwrap()["controls"];
+        let values = json!({"reach":c["reach"],"stack":c["stack"],"chainstay":c["chainstay"],"bb_drop":c["bb_drop"]});
+        let cases = [
+            ("set_section", json!({"diameter_mm":28.6,"wall_mm":0.8})),
+            ("set_per_side", json!(true)),
+            ("set_deformations", json!([])),
+            ("set_catalog_fit", json!({"tip_cut_mm":10.})),
+        ];
+        let mut accepted = Vec::new();
+        for (key, value) in cases {
+            let mut input = json!({"document":doc,"view":"side","member":"seat_tube","values":values});
+            input[key] = value;
+            match change(&input, &res) {
+                Ok(out) => accepted.push(format!("{key} (seat_bend_offset={})", out["document"]["geometry"]["seat_bend_offset"])),
+                Err(err) => assert!(err.message.contains("apply to stays"), "{key}: {err:?}"),
+            }
+        }
+        assert!(accepted.is_empty(), "non-stay edits accepted: {accepted:?}");
     }
 }
