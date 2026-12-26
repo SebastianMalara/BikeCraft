@@ -803,7 +803,7 @@ fn worded(app: &BikeCraftApp, message: String) -> String {
 }
 
 fn report_note(app: &BikeCraftApp, message: String) -> String {
-    super::localize_refusal(app, worded(app, message)).1
+    super::localize_refusal(app, &app.engine.failure(worded(app, message))).1
 }
 
 fn project(ctx: &Ctx) -> Form {

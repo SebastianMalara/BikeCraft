@@ -949,6 +949,7 @@ pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, S
 mod tests {
     #[test]
     fn a_percent_limit_is_spaced_as_each_language_writes_it() {
+        use super::{Lang, Unit, Units, limit_text};
         for lang in Lang::ALL {
             let said = limit_text(lang, Units::Millimetres, Unit::Percent, 50.0, true);
             let expected = if matches!(lang, Lang::It | Lang::En) { "50%" } else { "50 %" };
