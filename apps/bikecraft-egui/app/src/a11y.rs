@@ -91,6 +91,22 @@ impl Announcements {
     pub fn retry(&mut self) {
         self.previous_error.clear();
     }
+
+    /// A refusal's sentence changed within one attempt. If it was already
+    /// spoken, the new one is not: one attempt, one alert.
+    pub fn reworded(&mut self, old: &str, new: &str) {
+        if self.previous_error == old {
+            new.clone_into(&mut self.previous_error);
+        }
+    }
+
+    /// [`reworded`](Self::reworded) after an edit: the old sentence is no longer true.
+    pub fn replaced(&mut self, old: &str, new: &str) {
+        if self.previous_error == old {
+            self.alert.clear();
+        }
+        self.reworded(old, new);
+    }
 }
 
 pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
@@ -111,7 +127,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     let mut error = error.map_or("", String::as_str);
     // While the module loads, the general sentence is shown but not yet spoken: its
     // rule's own is on the way, and two alerts in a row help nobody.
-    if panel.is_some_and(|p| p.late.is_some()) && error == lang.t("refusal.fallback") {
+    if panel.is_some_and(|p| p.wording_due()) && error == lang.t("refusal.fallback") {
         let now = ctx.input(|i| i.time);
         let left = 3.0 - (now - *live.held.get_or_insert(now));
         if left > 0.0 {

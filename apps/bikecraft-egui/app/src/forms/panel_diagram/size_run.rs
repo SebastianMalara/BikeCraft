@@ -429,7 +429,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 state.apply_revision = None;
                 state.key = state.request_key(app);
                 let message = app.engine.refused(e);
-                state.error = crate::forms::localize_refusal(app, message).1;
+                state.error = crate::forms::localize_refusal(app, &app.engine.failure(message)).1;
             }
         }
     }

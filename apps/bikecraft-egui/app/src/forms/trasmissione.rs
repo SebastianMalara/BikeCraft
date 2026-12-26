@@ -696,11 +696,8 @@ fn chainline(c: &Ctx) -> Form {
     let marks = vec![('A', [0.07, 0.15]), ('B', [0.07, 0.47])];
     f.push(Field::new("chainline_view", title, Kind::Diagram { svg, height: 188., marks }, "").hint(legend));
     for (p, value, letter) in [(RINGS, front[0], 'A'), (COGS, rear[0], 'B')] {
-        let mut field = c.num(p.key, &format!("mounted.{}", p.key), Unit::Mm, Some(value)).letter(letter);
-        // The core takes any number here: a chain line lies between the frame's
-        // centre and 200 mm to the drive side.
-        field.kind = Kind::Number { unit: Unit::Mm, min: Some(0.), max: Some(200.) };
-        f.push(field);
+        // No rule of the panel's own: the core's range for a chain line is the one rule.
+        f.push(c.num(p.key, &format!("mounted.{}", p.key), Unit::Mm, Some(value)).letter(letter));
     }
     let offset = n("chainline_offset_mm");
     let side = if offset < 0. { "plan.left" } else { "plan.drive" };

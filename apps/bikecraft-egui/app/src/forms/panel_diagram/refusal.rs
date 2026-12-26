@@ -5,7 +5,7 @@
 use bikecraft_core::Refusal;
 
 use crate::app::BikeCraftApp;
-use crate::forms::{Unit, format, with_unit};
+use crate::forms::{Unit, format, limit_text, with_unit};
 
 #[inline(never)]
 pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<String>, String)> {
@@ -13,25 +13,25 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
     let [first, second] = refusal.names;
     let [a, b] = refusal.nums;
     let word = |i: usize| refusal.words.as_ref().map(|words| words[i].replace('_', " "));
-    // Lengths, angles or bare counts, told by the datum's name.
-    let measure = |datum: &str, number: Option<f64>| {
-        number.map_or_else(String::new, |number| {
-            let unit = if datum.ends_with("_deg") || datum.ends_with("_angle") {
-                Unit::Deg
-            } else if datum.ends_with("_pct") {
-                Unit::Percent
-            } else if datum == "extra_pairs" || datum.starts_with("teeth") || datum.ends_with("_teeth") || datum.ends_with("_count") {
-                Unit::Plain
-            } else {
-                Unit::Mm
-            };
-            with_unit(app.settings.units, unit, format(lang, app.settings.units, unit, number))
-        })
+    // What the numbers count comes with the rule.
+    let unit = match refusal.unit {
+        "mm" => Unit::Mm,
+        "deg" => Unit::Deg,
+        "pct" => Unit::Percent,
+        "fraction" => Unit::Pct,
+        _ => Unit::Plain,
+    };
+    let suffix = |text: String| if refusal.unit == "rpm" { format!("{text} rpm") } else { text };
+    let measure = |number: Option<f64>| {
+        number.map_or_else(String::new, |number| suffix(with_unit(app.settings.units, unit, format(lang, app.settings.units, unit, number))))
+    };
+    let limit = |number: Option<f64>, upper: bool| {
+        number.map_or_else(String::new, |number| suffix(limit_text(lang, app.settings.units, unit, number, upper)))
     };
     Some(match refusal.rule {
         "mismatch" => {
             let name = |key: &str| lang.t(&format!("diagram.refusal.part.{key}")).to_owned();
-            let (a, b) = (word(0).unwrap_or_else(|| measure(first, a)), word(1).unwrap_or_else(|| measure(second, b)));
+            let (a, b) = (word(0).unwrap_or_else(|| measure(a)), word(1).unwrap_or_else(|| measure(b)));
             let (one, other) = (name(first), name(second));
             let args = [("first", one.as_str()), ("a", &a), ("second", &other), ("b", &b)];
             (None, lang.f("diagram.refusal.mismatch", &args))
@@ -41,7 +41,7 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
         "mounted" => {
             let place = format!("{} → {}", lang.t("tab.componenti"), lang.t("cmd.wheels"));
             let message = match a {
-                Some(_) => lang.f("diagram.refusal.mountedTyre", &[("width", &measure(first, a)), ("place", &place)]),
+                Some(_) => lang.f("diagram.refusal.mountedTyre", &[("width", &measure(a)), ("place", &place)]),
                 None => lang.f("diagram.refusal.mountedWheel", &[("place", &place)]),
             };
             (Some(first.to_owned()), message)
@@ -67,13 +67,19 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
             let key = match rule {
                 "open" => "geometry.range.open",
                 "closed" => "geometry.range.closed",
+                "from" => "diagram.refusal.from",
+                "after" => "diagram.refusal.after",
                 "below" => "diagram.refusal.below",
                 "above" => "diagram.refusal.above",
                 "unreachable" => "diagram.refusal.unreachable",
                 _ => return None,
             };
-            let (min, max) = (measure(field, a), measure(field, b));
-            let text = lang.f(key, &[("field", &label), ("min", &min), ("max", &max), ("limit", &min)]);
+            // A lone limit is the first number: "below" is the only one that is a ceiling.
+            let (min, max) = (limit(a, rule == "below"), limit(b, true));
+            let mut text = lang.f(key, &[("field", &label), ("min", &min), ("max", &max), ("limit", &min)]);
+            if refusal.whole {
+                text = format!("{text} {}", lang.t("diagram.refusal.whole"));
+            }
             (Some(field.to_owned()), text)
         }
     })

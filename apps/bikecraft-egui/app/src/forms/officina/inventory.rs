@@ -197,7 +197,10 @@ pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 let message = form.field(key).map_or_else(invalid, |field| {
                     let units = app.settings.units;
                     let (min, max) = match cell {
-                        1 => (format!("1 {}", units.suffix()), format!("{} {}", units.format(10_000., lang), units.suffix())),
+                        1 => {
+                            let dim = |v, upper| crate::forms::limit_text(lang, units, crate::forms::Unit::Mm, v, upper);
+                            (dim(1., false), dim(10_000., true))
+                        }
                         2 => ("1".into(), "100".into()),
                         _ => return format!("{}\n{}", field.label, invalid()),
                     };

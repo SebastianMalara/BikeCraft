@@ -318,7 +318,9 @@ impl Lang {
 
     /// `t(key)` with `{name}` placeholders filled from `values`.
     pub fn f(self, key: &str, values: &[(&str, &str)]) -> String {
-        fill(self.t(key), values)
+        // Nothing to quote back: an empty box, or one of spaces only, asks for a number.
+        let blank = key == "field_invalid" && values.iter().any(|(name, value)| *name == "text" && value.trim().is_empty());
+        fill(self.t(if blank { "refusal.empty" } else { key }), values)
     }
 }
 
@@ -569,6 +571,17 @@ mod tests {
                 assert_ne!(lang.t_with(key, without), "?", "{key} in {} without {}", lang.code(), missing.code());
                 assert_eq!(lang.complete_with(key, without), lang != missing && missing != Lang::It, "{key} in {}", lang.code());
             }
+        }
+    }
+
+    #[test]
+    fn a_blank_box_asks_for_a_number_in_every_language() {
+        for lang in Lang::ALL {
+            for text in ["", "   "] {
+                let said = lang.f("field_invalid", &[("field", "X"), ("text", text)]);
+                assert_eq!(said, lang.f("refusal.empty", &[("field", "X")]), "{} {text:?}", lang.code());
+            }
+            assert!(lang.f("field_invalid", &[("field", "X"), ("text", "abc")]).contains("abc"));
         }
     }
 

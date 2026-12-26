@@ -227,15 +227,17 @@ impl Rule {
     /// The refused measure's limits, for a UI that words them.
     fn refuse(&self, value: f64, error: CoreError) -> CoreError {
         let (min, max) = self.declared_range().into_inner();
-        if min == f64::MIN_POSITIVE && value < min {
-            return error.limit("above", self.id, 0.);
+        let error = if min != f64::MIN_POSITIVE {
+            error.range(self.id, min, max, true)
+        } else if value < min {
+            error.limit("above", self.id, 0.)
+        } else {
+            error.range(self.id, 0., max, true).half_open(false)
+        };
+        match self.unit {
+            "count" => error.count(),
+            unit => error.unit(unit),
         }
-        error.range(
-            self.id,
-            if min == f64::MIN_POSITIVE { 0. } else { min },
-            max,
-            true,
-        )
     }
 
     fn outside(&self, value: f64) -> bool {

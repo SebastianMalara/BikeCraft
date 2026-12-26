@@ -76,6 +76,12 @@ fn said(h: &Harness<'static, State>, text: &str) -> bool {
     h.query_all_by(|n| n.label().as_deref() == Some(text) || n.value().as_deref() == Some(text)).next().is_some()
 }
 
+/// The button named `name` has the keyboard.
+fn assert_focus_on(h: &Harness<'static, State>, name: &str, what: &str) {
+    let has = h.query_all_by(|n| n.is_focused() && n.role() == Role::Button && n.label().as_deref() == Some(name)).count();
+    assert_eq!(has, 1, "{what}: {name} has not the keyboard");
+}
+
 /// The control with the keyboard, if any, is on the screen and not scrolled away.
 fn assert_focus_in_view(h: &Harness<'static, State>, what: &str) {
     let Some(response) = h.ctx.memory(|m| m.focused()).and_then(|id| h.ctx.read_response(id)) else { return };
@@ -94,6 +100,7 @@ fn arrives(h: &mut Harness<'static, State>, cmd: &str, what: &str) {
     // Drawn, not only built: the loading line is gone from the panel.
     let drawn = h.query_all_by(|n| n.role() == Role::Label && n.value().as_deref() == Some(Lang::It.t("officina.loading"))).count();
     assert_eq!(drawn, 0, "{what}: still says loading");
+    assert_focus_on(h, "Chiudi (Esc)", what);
     assert_focus_in_view(h, what);
 }
 
@@ -130,6 +137,7 @@ fn retried(h: &mut Harness<'static, State>, cmd: &'static str) {
     app(h).open_command(cmd);
     settle(h);
     assert!(said(h, Lang::It.t("officina.loadFailed")), "{cmd}: no failure text");
+    assert_focus_on(h, Lang::It.t("parts.retry"), cmd);
     assert_focus_in_view(h, cmd);
     tap_on(h, Role::Button, Lang::It.t("parts.retry"));
     // On the web the tap starts the download anew.
@@ -146,6 +154,21 @@ fn a_failed_download_offers_retry_in_view_in_every_workshop_panel() {
     }
 }
 
+/// In a browser nothing may be drawn between Try again and the arrival.
+#[test]
+fn a_panel_that_arrives_at_once_after_retry_keeps_the_keyboard() {
+    let mut h = phone();
+    app(&mut h).close_panel();
+    settle(&mut h);
+    MODULE.set(Status::Failed);
+    app(&mut h).open_command("frame_bag");
+    settle(&mut h);
+    assert_focus_on(&h, Lang::It.t("parts.retry"), "frame_bag");
+    MODULE.set(Status::Ready);
+    settle(&mut h);
+    assert_focus_on(&h, "Chiudi (Esc)", "frame_bag");
+}
+
 #[test]
 fn a_workshop_panel_refuses_a_value_after_retry_as_the_others_do() {
     let mut h = phone();
@@ -159,7 +182,7 @@ fn a_workshop_panel_refuses_a_value_after_retry_as_the_others_do() {
     tap_on(&mut h, Role::Button, apply);
     let refused = Lang::It.t("shop.invalidFixture");
     assert_eq!(app(&mut h).panel().and_then(|p| p.error.clone()).as_deref(), Some(refused));
-    assert!(app(&mut h).panel().unwrap().late.is_none());
+    assert!(!app(&mut h).panel().unwrap().wording_due());
     assert_eq!(h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(refused)).count(), 1);
     let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some() && n.bounding_box().is_some()).map(|n| n.rect()).collect();
     assert_eq!(marked.len(), 1, "one marked field: {marked:?}");

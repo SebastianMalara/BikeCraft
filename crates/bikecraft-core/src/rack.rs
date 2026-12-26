@@ -70,8 +70,14 @@ impl RearRack {
             ("rod_diameter_mm", self.rod_diameter_mm, 5., 18.),
         ] {
             if !(min..=max).contains(&value) {
+                let unit = match field {
+                    "deck_pitch_deg" | "lower_angle_deg" => "deg",
+                    "upper_fraction" => "fraction",
+                    _ => "mm",
+                };
                 return Err(CoreError::validation("Invalid rear rack parameters")
-                    .range(field, min, max, true));
+                    .range(field, min, max, true)
+                    .unit(unit));
             }
         }
         Ok(())

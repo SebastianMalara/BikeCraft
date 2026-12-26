@@ -307,6 +307,19 @@ pub(crate) fn with_unit(units: Units, unit: Unit, number: String) -> String {
     format!("{number}{space}{}", unit_text(units, unit))
 }
 
+/// A limit as a sentence prints it: to four places, rounded toward the allowed
+/// side, so the number it asks for is never one that would be refused.
+pub(crate) fn limit_text(lang: Lang, units: Units, unit: Unit, v: f64, upper: bool) -> String {
+    let shown = match unit {
+        Unit::Mm => units.show(v),
+        Unit::Pct => v * 100.0,
+        _ => v,
+    } * 1e4;
+    // The nudge forgives the conversion's own rounding, not a fifth decimal.
+    let shown = if upper { (shown + 1e-6).floor() } else { (shown - 1e-6).ceil() } / 1e4;
+    with_unit(units, unit, lang.number(shown, 4))
+}
+
 /// Parse typed text back to model units; `None` when it is not a number.
 #[cfg_attr(target_family = "wasm", inline(never))]
 pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
@@ -690,15 +703,7 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                         let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
                         if !inside {
-                            let read = |v| {
-                                let n = if f.key == "slider_position_mm" {
-                                    lang.number(units.show(v), 6)
-                                } else {
-                                    format(lang, units, *unit, v)
-                                };
-                                with_unit(units, *unit, n)
-                            };
-                            let (a, b) = (read(*lo), read(*hi));
+                            let (a, b) = (limit_text(lang, units, *unit, *lo, false), limit_text(lang, units, *unit, *hi, true));
                             let key = if closed { "geometry.range.closed" } else { "geometry.range.open" };
                             return Err((Some(i), lang.f(key, &[("field", &f.label), ("min", &a), ("max", &b)])));
                         }
@@ -855,6 +860,8 @@ pub(crate) fn apply_with_focus(
     let d = Draft { app, cmd, form, draft, sel, edits, error_field: Default::default() };
     Ok((p.apply)(&d)
         .map_err(|message| {
+            // Taken first: finding the field may ask the engine again.
+            let fail = app.engine.failure(message.clone());
             let field = d
                 .error_field
                 .get()
@@ -866,12 +873,20 @@ pub(crate) fn apply_with_focus(
                 .or_else(|| d.first_edit());
             // An emptied number the engine cannot read: name the field, not its parser.
             let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
-            match emptied.filter(|_| app.engine.refusal(&message).is_some_and(|refusal| refusal.is_none())) {
-                Some((f, _)) => {
-                    let index = form.fields.iter().position(|other| other.key == f.key);
-                    (index, app.lang().f("refusal.empty", &[("field", &f.label)]))
+            // The box is to blame only if its saved value back in it changes the answer.
+            let blamed = emptied.filter(|_| fail.core == Some(None)).and_then(|(f, _)| {
+                let index = form.fields.iter().position(|other| other.key == f.key)?;
+                let mut restored = draft.to_vec();
+                *restored.get_mut(index)? = f.value.clone();
+                let again = apply_with_focus(app, cmd, form, &restored, sel).map(drop);
+                (!matches!(again, Err((_, other)) if other == message)).then_some((index, f))
+            });
+            match blamed {
+                Some((index, f)) => (Some(index), app.lang().f("refusal.empty", &[("field", &f.label)])),
+                None => {
+                    app.engine.restore(fail);
+                    (field, message)
                 }
-                None => (field, message),
             }
         })?
         .map(|next| {
@@ -882,14 +897,14 @@ pub(crate) fn apply_with_focus(
 
 /// An engine refusal in the panel's language, with the field its rule names.
 /// The wording and its texts load with the panel drawings (`panel_diagram/refusal.rs`).
-pub(crate) fn localize_refusal(app: &BikeCraftApp, message: String) -> (Option<String>, String) {
-    let Some(refusal) = app.engine.refusal(&message) else { return (None, message) };
+pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -> (Option<String>, String) {
+    let Some(refusal) = &fail.core else { return (None, fail.text.clone()) };
     let lang = app.lang();
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
     let worded = match refusal {
-        Some(refusal) => diagram::refusal(app, &refusal),
-        None if lang == crate::i18n::Lang::En => return (None, message),
+        Some(refusal) => diagram::refusal(app, refusal),
+        None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None => None,
     };
     worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))

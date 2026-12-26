@@ -761,8 +761,8 @@ fn apply(d: &Draft) -> Outcome {
         if let (Some(v), Some((lo, hi)), Some(unit)) = (value.as_f64(), bounds(key), field.unit()) {
             if v < lo - 1e-9 || v > hi + 1e-9 {
                 let units = d.app.settings.units;
-                let read = |v| super::with_unit(units, unit, super::format(lang, units, unit, v));
-                let (a, b) = (read(lo), read(hi));
+                let read = |v, upper| super::limit_text(lang, units, unit, v, upper);
+                let (a, b) = (read(lo, false), read(hi, true));
                 return Err(lang.f("geometry.range.closed", &[("field", &field.label), ("min", &a), ("max", &b)]));
             }
         }

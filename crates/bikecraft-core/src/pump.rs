@@ -67,8 +67,14 @@ impl FramePump {
             ("barrel_diameter_mm", self.barrel_diameter_mm, 16., 48.),
         ] {
             if !(min..=max).contains(&value) {
+                let unit = if matches!(field, "clock_deg" | "tilt_deg" | "head_roll_deg") {
+                    "deg"
+                } else {
+                    "mm"
+                };
                 return Err(CoreError::validation("Invalid frame pump parameters")
-                    .range(field, min, max, true));
+                    .range(field, min, max, true)
+                    .unit(unit));
             }
         }
         if self.compression_mm > self.travel_mm || self.extended_length_mm - self.travel_mm < 80. {

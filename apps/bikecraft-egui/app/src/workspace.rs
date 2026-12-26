@@ -2216,7 +2216,7 @@ mod late_module_tests {
         panel.draft[before] = "abc".into();
         panel.error = Some("refused".into());
         panel.error_field = Some(before);
-        panel.late = Some(Box::new(("message".into(), panel.draft.clone())));
+        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())) }));
         set(Status::Ready);
         app(&mut h).applied_i18n = u64::MAX;
         app(&mut h).refresh_late();
@@ -2224,7 +2224,7 @@ mod late_module_tests {
         assert_ne!(after, before, "no row arrived above the field");
         let p = app(&mut h).panel().expect("panel");
         assert_eq!((p.draft[after].as_str(), p.error.as_deref(), p.error_field), ("abc", Some("refused"), Some(after)));
-        assert!(p.late.as_ref().is_some_and(|late| late.1 == p.draft), "the waiting wording is dropped");
+        assert!(p.wording_due(), "the waiting wording is dropped");
     }
 
     /// The second module changes nothing the user did meanwhile: typed text, applied and

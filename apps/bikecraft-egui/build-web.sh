@@ -97,7 +97,8 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # calls to My parts and the plan view, and select comparison and drivetrain
   # functions only when their outside callers go through the guarded doors.
   graph="$out/call-graph.dot"
-  lazy='my_parts|chainstay_plan|panel_diagram|lazy_officina'
+  # The workshop (lazy_officina) is selected below, with the other pruned families.
+  lazy='my_parts|chainstay_plan|panel_diagram'
   # shellcheck disable=SC2086
   wasm-opt -q "$wasm" $features --print-call-graph > "$graph"
   sed -En 's/^  "([^"]*('"$lazy"')[^"]*)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
@@ -118,7 +119,9 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
       do {
         changed=0
         for (i=1; i<=n; i++)
-          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::|forms::officina_door::)/) {
+          # The workshop has one door; the other families share the rest.
+          door = to[i] ~ /lazy_officina/ ? "forms::officina_door::" : "(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::|forms::officina_door::)"
+          if (selected[to[i]] && !selected[from[i]] && from[i] !~ door) {
             delete selected[to[i]]; changed=1
           }
       } while (changed)
@@ -129,12 +132,6 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
-  for entry in workshop miter cnc bag workshop_action miter_action cnc_action bag_action miter_instant; do
-    if ! grep -q "lazy_officina::${entry}\$" "$out/parts.txt"; then
-      echo "build-web.sh: guarded officina $entry is missing from the deferred module (inlined into a startup caller?)" >&2
-      exit 1
-    fi
-  done
   for entry in build action control legend; do
     if ! grep -q "::my_parts_slider::${entry}$" "$out/parts.txt"; then
       echo "build-web.sh: slider $entry missing from the deferred module (inlined into startup?)" >&2
@@ -154,6 +151,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     exit 1
   fi
   mv "$out/split.txt" "$out/parts.txt"
+  # On the list the splitter gets, so no later pass can drop an entry point unseen.
+  for entry in workshop miter cnc bag workshop_action miter_action cnc_action bag_action miter_instant; do
+    if ! grep -q "lazy_officina::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded officina $entry is missing from the deferred module (called past forms::officina_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
   mkdir -p "$out/parts"
   # shellcheck disable=SC2086
   wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \

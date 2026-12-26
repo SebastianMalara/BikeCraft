@@ -41,15 +41,19 @@ impl ChainringBoltHeads {
         ];
         let out = || CoreError::validation("Chainring bolt dimensions are out of bounds");
         if !(CHAINRING_BOLTS.0..=CHAINRING_BOLTS.1).contains(&self.count) {
-            return Err(out().range(
-                "bolts/count",
-                CHAINRING_BOLTS.0.into(),
-                CHAINRING_BOLTS.1.into(),
-                true,
-            ));
+            return Err(out()
+                .range(
+                    "bolts/count",
+                    CHAINRING_BOLTS.0.into(),
+                    CHAINRING_BOLTS.1.into(),
+                    true,
+                )
+                .count());
         }
         if !(-360. ..=360.).contains(&self.phase_offset_deg) {
-            return Err(out().range("bolts/phase_offset_deg", -360., 360., true));
+            return Err(out()
+                .range("bolts/phase_offset_deg", -360., 360., true)
+                .unit("deg"));
         }
         for (field, value, max) in dimensions {
             if !(0.1 <= value && value <= max) {
@@ -430,10 +434,12 @@ impl Drivetrain {
             }
         }
         if !(-360. ..=360.).contains(&self.crank_phase_deg) {
-            return Err(out().range("crank_phase_deg", -360., 360., true));
+            return Err(out()
+                .range("crank_phase_deg", -360., 360., true)
+                .unit("deg"));
         }
         if !(0. ..=300.).contains(&self.cadence_rpm) {
-            return Err(out().range("cadence_rpm", 0., 300., true));
+            return Err(out().range("cadence_rpm", 0., 300., true).unit("rpm"));
         }
         if !(1..=3).contains(&self.chainrings.len())
             || !(1..=14).contains(&self.cassette.len())
@@ -457,10 +463,10 @@ impl Drivetrain {
                 }
                 let out = || CoreError::validation("Sprocket dimensions are out of bounds");
                 if !(8..=100).contains(&a.teeth) {
-                    return Err(out().range("teeth_count", 8., 100., true));
+                    return Err(out().range("teeth_count", 8., 100., true).count());
                 }
                 if !(0. ..150.).contains(&a.chainline_mm) {
-                    return Err(out().range("chainline_mm", 0., 150., true));
+                    return Err(out().range("chainline_mm", 0., 150., false).half_open(true));
                 }
                 if !(0. < a.thickness_mm && a.thickness_mm < 20.) {
                     return Err(out().range("thickness_mm", 0., 20., false));
@@ -468,12 +474,9 @@ impl Drivetrain {
                 if let Some(diameter) = a.outer_diameter_mm {
                     if !(0. < diameter && diameter <= 1200.) {
                         return Err(
-                            CoreError::validation("Sprocket dimensions are out of bounds").range(
-                                "outer_diameter_mm",
-                                0.,
-                                1200.,
-                                true,
-                            ),
+                            CoreError::validation("Sprocket dimensions are out of bounds")
+                                .range("outer_diameter_mm", 0., 1200., true)
+                                .half_open(false),
                         );
                     }
                     if diameter + 1e-9 < 2. * pitch_radius(self.chain_pitch_mm, a.teeth) {

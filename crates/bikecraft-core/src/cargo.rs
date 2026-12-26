@@ -112,8 +112,10 @@ impl Cargo {
                 ("area_percent", b.area_percent.unwrap_or(100.), 1., 100.),
             ] {
                 if !within(&[(value, min, max)]) {
+                    let unit = if field == "area_percent" { "pct" } else { "mm" };
                     return Err(CoreError::validation("Invalid frame bag dimensions.")
-                        .range(field, min, max, true));
+                        .range(field, min, max, true)
+                        .unit(unit));
                 }
             }
             if let Some(outline) = &b.outline_mm {

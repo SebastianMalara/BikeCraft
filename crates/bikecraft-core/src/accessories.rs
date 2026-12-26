@@ -149,8 +149,10 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
             ("bottle_offset_mm", m.bottle_offset_mm, -120., 120.),
         ] {
             if !(min..=max).contains(&value) {
+                let unit = if field == "clock_deg" { "deg" } else { "mm" };
                 return Err(CoreError::validation("Invalid accessory mount parameters")
-                    .range(field, min, max, true));
+                    .range(field, min, max, true)
+                    .unit(unit));
             }
         }
         if let Some(placement) = &m.placement {

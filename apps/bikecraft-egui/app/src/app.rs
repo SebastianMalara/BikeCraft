@@ -13,7 +13,7 @@ use egui::{Pos2, Rect, Ui};
 use serde_json::Value;
 
 use crate::commands::{self, Run, WORKSPACES, When};
-use crate::engine::{Drawing, Engine};
+use crate::engine::{Drawing, Engine, Fail};
 use crate::i18n::{self, Lang};
 use crate::io::{self, Action, Msg, Purpose};
 use crate::raster;
@@ -237,9 +237,10 @@ pub struct ParamPanel {
     pub drive: Option<Box<DriveConfig>>,
     /// Whether this configurator waited for its web module.
     pub drive_waited: bool,
-    /// A refusal that shows the general sentence until its wording loads: the
-    /// engine's message and the draft it refused.
-    pub(crate) late: Option<Box<(String, Vec<String>)>>,
+    /// What the last refusal was about, as it was said.
+    pub failed: Option<Box<Fail>>,
+    /// It came from the form's Apply, which can be asked again as the draft changes.
+    applied: bool,
     pub sizes: Option<Box<crate::size_run::Editor>>,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
@@ -253,6 +254,18 @@ impl ParamPanel {
     fn new(cmd: &'static str, target: Option<&'static str>, workspace: usize) -> Self {
         static OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self { cmd, target, workspace, opened: OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed), ..Default::default() }
+    }
+
+    fn clear_error(&mut self) {
+        self.error = None;
+        self.error_field = None;
+        self.failed = None;
+        self.applied = false;
+    }
+
+    /// The refusal has rule data: the general sentence shown for it is not the last word.
+    pub(crate) fn wording_due(&self) -> bool {
+        self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
     }
 }
 
@@ -872,33 +885,87 @@ impl BikeCraftApp {
         self.word_late();
     }
 
-    /// Words a refusal that came before its wording, once that is here. A
-    /// draft changed meanwhile, or a reason since replaced, drops it.
+    /// Words a refusal that came before its wording, once that is here.
     fn word_late(&mut self) {
-        let lang = self.lang();
-        let Some(p) = self.panel_mut() else { return };
-        let Some(late) = p.late.take() else { return };
-        let general = p.error.as_deref().is_some_and(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback")));
-        if !general || p.draft != late.1 {
+        use crate::forms::componenti::deferred;
+        let Some(p) = self.panel() else { return };
+        let Some(said) = p.error.clone().filter(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) else { return };
+        let Some(fail) = p.failed.clone().filter(|_| p.wording_due()) else { return };
+        if deferred::status_for(self.lang()) != deferred::Status::Ready {
             return;
         }
-        if crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Ready {
-            let field = p.error_field;
-            self.refuse_panel(field, late.0);
+        let (named, text) = self.worded(Some(&fail));
+        let field = named.or_else(|| self.panel().and_then(|p| p.error_field));
+        self.reveal(field);
+        if let Some(p) = self.panel_mut() {
+            p.focus = field;
+            p.error_field = field;
+            p.error.clone_from(&text);
+        }
+        // The same attempt: the box and its description change, nothing is said again.
+        self.announcements.reworded(&said, text.as_deref().unwrap_or_default());
+    }
+
+    /// What the boxes now hold becomes the draft, and a refusal follows it.
+    pub(crate) fn typed(&mut self, draft: Vec<String>) {
+        let Some(p) = self.panel_mut() else { return };
+        if p.draft == draft {
+            return;
+        }
+        let old = std::mem::replace(&mut p.draft, draft);
+        if p.error.is_none() {
+            return;
+        }
+        let marked = p.error_field.is_some_and(|i| old.get(i) != p.draft.get(i));
+        if p.applied {
+            self.judge_again(marked);
         } else {
-            p.late = Some(late);
+            // The rule's other input, when its data names one; the six main
+            // dimensions solve together, so any of them may have mended it.
+            let core = p.failed.as_ref().and_then(|f| f.core.as_ref());
+            let other = core.and_then(|r| r.as_ref()).map_or("", |r| r.names[1]);
+            let depends = p.draft_keys.iter().zip(old.iter().zip(&p.draft)).any(|(key, (a, b))| a != b && key == other);
+            if marked || depends || p.cmd == "primary" && core.is_some() {
+                p.clear_error();
+            }
         }
     }
 
-    /// Keeps the engine's `message` when its wording is still on the way.
-    fn keep_late(&mut self, message: Option<String>) {
-        use crate::forms::componenti::deferred;
-        let message = message.filter(|message| {
-            self.engine.refusal(message).is_some_and(|refusal| refusal.is_some())
-                && deferred::status_for(self.lang()) != deferred::Status::Ready
-        });
-        if let Some(p) = self.panel_mut() {
-            p.late = message.map(|message| Box::new((message, p.draft.clone())));
+    /// Asks a form's rules about the new draft: the refusal stays while they
+    /// give the same reason, goes once they pass, and follows the marked field.
+    fn judge_again(&mut self, marked: bool) {
+        let Some(p) = self.panel() else { return };
+        let (cmd, sel, draft, field) = (p.cmd, p.sel.clone(), p.draft.clone(), p.error_field);
+        let (said, before) = (p.failed.as_ref().map(|f| f.text.clone()), p.error.clone().unwrap_or_default());
+        let form = crate::forms::build(self, cmd, &sel);
+        if draft.len() != form.fields.len() {
+            return;
+        }
+        let again = crate::forms::apply_with_focus(self, cmd, &form, &draft, &sel).map(drop);
+        match again {
+            Ok(()) => {
+                if let Some(p) = self.panel_mut() {
+                    p.clear_error();
+                }
+            }
+            Err((_, text)) if Some(&text) == said.as_ref() => {}
+            // The refused box itself was edited: what it said is about the old text.
+            Err(_) if marked => {
+                if let Some(p) = self.panel_mut() {
+                    p.clear_error();
+                }
+            }
+            // Another box gave the same field a new reason: shown, not spoken.
+            Err((at, text)) => {
+                let fail = Box::new(self.engine.failure(text));
+                let (named, worded) = self.worded(Some(&fail));
+                let Some(p) = self.panel_mut() else { return };
+                if named.or(at) == field {
+                    p.error.clone_from(&worded);
+                    p.failed = Some(fail);
+                    self.announcements.replaced(&before, worded.as_deref().unwrap_or_default());
+                }
+            }
         }
     }
 
@@ -995,7 +1062,10 @@ impl BikeCraftApp {
                 self.docs[i].drawing = d;
                 self.generation += 1;
             }
-            Err(e) => self.toast(e, true),
+            Err(e) => {
+                let text = self.project_error(&self.engine.failure(e));
+                self.toast(text, true);
+            }
         }
     }
 
@@ -1026,7 +1096,8 @@ impl BikeCraftApp {
         let drawing = match self.engine.side(&document, self.lang().code()) {
             Ok(d) => d,
             Err(e) => {
-                self.toast(e, true);
+                let text = self.project_error(&self.engine.failure(e));
+                self.toast(text, true);
                 return false;
             }
         };
@@ -1077,8 +1148,17 @@ impl BikeCraftApp {
             }
             k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
             k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
+            "validation_error" | "geometry_error" => self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()) }),
             _ => e.message.clone(),
         }
+    }
+
+    /// The engine refusing a whole project, outside any panel.
+    fn project_error(&self, fail: &Fail) -> String {
+        let text = crate::forms::localize_refusal(self, fail).1;
+        let lang = self.lang();
+        // No form holds the values "these values" would mean.
+        if text == lang.t("refusal.fallback") { lang.t("refusal.project").to_owned() } else { text }
     }
 
     /// The bundled reference frame in a new tab (smokes, tests, `BIKECRAFT_SCREEN=work`).
@@ -1421,8 +1501,6 @@ impl BikeCraftApp {
         // Rows that arrive move the others: the marked field and the focus follow their keys.
         let key = |index: Option<usize>| index.and_then(|i| p.draft_keys.get(i).cloned());
         let (marked, field, focus) = (p.error_field, key(p.error_field), key(p.focus));
-        // A wording still on the way stays good for the same typing in the new rows.
-        let waiting = p.late.as_ref().is_some_and(|late| late.1 == p.draft);
         self.refresh_draft();
         for (id, undoer, mut state) in states {
             // The copies share one history, which the rebuild has just cleared.
@@ -1443,9 +1521,6 @@ impl BikeCraftApp {
             }
             p.error_field = error.as_ref().and_then(|_| if field.is_some() { index(&field) } else { marked });
             p.error = error;
-            if let Some(late) = p.late.as_mut().filter(|_| waiting) {
-                late.1.clone_from(&p.draft);
-            }
         }
     }
 
@@ -2187,21 +2262,22 @@ impl BikeCraftApp {
 
     fn set_panel_error(&mut self, e: Option<String>) {
         // A generic error has no field, unless the refused rule names one.
-        let message = e.clone();
-        let (named, e) = self.worded(e);
+        let fail = e.map(|e| Box::new(self.engine.failure(e)));
+        let (named, e) = self.worded(fail.as_deref());
         let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.error = e;
             p.error_field = field;
+            p.failed = fail;
+            p.applied = false;
         }
-        self.keep_late(message);
     }
 
-    /// An engine refusal in the panel's language, and the form field it names.
-    fn worded(&self, error: Option<String>) -> (Option<usize>, Option<String>) {
-        let Some(error) = error else { return (None, None) };
-        let (named, error) = crate::forms::localize_refusal(self, error);
+    /// A failure in the panel's language, and the form field it names.
+    fn worded(&self, fail: Option<&Fail>) -> (Option<usize>, Option<String>) {
+        let Some(fail) = fail else { return (None, None) };
+        let (named, error) = crate::forms::localize_refusal(self, fail);
         let field = named.and_then(|key| self.form().and_then(|form| form.fields.iter().position(|f| f.key == key)));
         (field, Some(error))
     }
@@ -2224,16 +2300,17 @@ impl BikeCraftApp {
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
         // The refused rule's own field wins over the caller's guess.
-        let message = error.clone();
-        let (named, error) = self.worded(Some(error));
+        let fail = Box::new(self.engine.failure(error));
+        let (named, error) = self.worded(Some(&fail));
         let field = named.or(field).or_else(|| self.first_edited());
         self.reveal(field);
         if let Some(panel) = self.panel_mut() {
             panel.focus = field;
             panel.error_field = field;
             panel.error = error;
+            panel.failed = Some(fail);
+            panel.applied = false;
         }
-        self.keep_late(Some(message));
         self.ctx.request_repaint();
         false
     }
@@ -2405,7 +2482,13 @@ impl BikeCraftApp {
                 }
                 true
             }
-            Err((field, e)) => self.refuse_panel(field, e),
+            Err((field, e)) => {
+                self.refuse_panel(field, e);
+                if let Some(p) = self.panel_mut() {
+                    p.applied = true;
+                }
+                false
+            }
         }
     }
 

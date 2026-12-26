@@ -159,12 +159,17 @@ impl Seating {
         let out = || CoreError::validation("Seating dimensions or post kind are out of bounds");
         for (field, v, min, max) in exclusive {
             if !(min < v && v < max) {
-                return Err(out().range(field, min, max, false));
+                let unit = if field == "saddle_tilt_deg" {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(out().range(field, min, max, false).unit(unit));
             }
         }
         for (field, v, max) in nonnegative {
             if !(0. <= v && v < max) {
-                return Err(out().range(field, 0., max, true));
+                return Err(out().range(field, 0., max, false).half_open(true));
             }
         }
         if self
