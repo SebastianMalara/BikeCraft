@@ -3,7 +3,7 @@
 //! and with no new tap. An edit or a closed panel drops it.
 
 use crate::app::BikeCraftApp;
-use crate::forms::componenti::deferred::{Status, TEXTS};
+use crate::forms::componenti::deferred::{MODULE, Status, TEXTS};
 use crate::forms::{self, Kind};
 use crate::i18n::Lang;
 use crate::settings::Settings;
@@ -291,4 +291,25 @@ fn a_refused_main_dimension_goes_when_another_is_changed() {
     app(&mut h).typed(draft);
     h.run_steps(2);
     assert_eq!(error(&mut h), None);
+}
+
+/// A `.bcad` file the core refuses before the dialog's module is here: the general
+/// sentence until then, the field and its limits when the dialog is drawn.
+#[test]
+fn a_bcad_refusal_gets_its_field_and_limits_when_the_dialog_arrives() {
+    let text = include_str!("../../../../crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")
+        .replace("FCD textfield\">380<", "FCD textfield\">99999<");
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    MODULE.set(Status::Loading);
+    let preset = app(&mut h).default_bcad_preset();
+    app(&mut h).review_bcad("refused.bcad".into(), text, preset);
+    h.run_steps(4);
+    let said = |h: &mut Harness<'static, State>| app(h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    assert_eq!(said(&mut h), Lang::It.t("refusal.project"));
+    MODULE.set(Status::Ready);
+    h.run_steps(8);
+    let worded = said(&mut h);
+    assert_ne!(worded, Lang::It.t("refusal.project"));
+    assert!(worded.contains("700 mm"), "{worded}");
+    h.get_by_label(&worded);
 }

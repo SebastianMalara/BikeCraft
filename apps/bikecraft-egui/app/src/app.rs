@@ -61,6 +61,8 @@ pub enum ImportSource {
     Bcad {
         text: String,
         preset: String,
+        /// A refusal still to be worded ([`BikeCraftApp::word_import`]).
+        late: Option<Box<HostError>>,
     },
     Bikegeocalc,
     /// A CSV table read with a mapping preset: every row it holds, to open one or
@@ -3584,7 +3586,15 @@ impl BikeCraftApp {
         let lang = self.lang();
         // A `.bcad` file carries no project name: the default one is in the user's language.
         let name = Some(lang.t("import.bcadDefaultName"));
-        let result = bcad::import(&text, &preset, name, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
+        // A refusal's wording comes with the dialog: keep it until then.
+        let mut late = None;
+        let outcome = bcad::import(&text, &preset, name, self.engine.resources());
+        let result = outcome.map_err(|e| {
+            let said = self.host_error(&e);
+            late = e.refusal.is_some().then(|| Box::new(e));
+            said
+        });
+        let result = result.map(|import| {
             let report = &import.report;
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();
@@ -3617,7 +3627,21 @@ impl BikeCraftApp {
                 notes,
             }
         });
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset }, file, result });
+        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, late }, file, result });
+    }
+
+    /// Words a `.bcad` refusal that came before its wording, once that is here.
+    pub(crate) fn word_import(&mut self) {
+        use crate::forms::componenti::deferred;
+        if deferred::status_for(self.lang()) != deferred::Status::Ready {
+            return;
+        }
+        let Some(ImportSource::Bcad { late, .. }) = self.import_review.as_mut().map(|r| &mut r.source) else { return };
+        let Some(refused) = late.take() else { return };
+        let said = self.host_error(&refused);
+        if let Some(review) = self.import_review.as_mut() {
+            review.result = Err(said);
+        }
     }
 
     /// Import a geometry-calculator file or link and show the review.
