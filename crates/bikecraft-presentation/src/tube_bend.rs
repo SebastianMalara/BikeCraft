@@ -188,6 +188,45 @@ pub(crate) fn mirror_stay_onto_other(rear: &mut Value, role: &str) -> CoreResult
     Ok(())
 }
 
+/// Whether mirroring a start station onto the other side keeps the pair
+/// mirrored. The bottom bracket shell host is reflected (station 1 - f); any
+/// other host that lies across the frame would put both starts on the same
+/// side, and a host the drawing cannot resolve is not known to the mirror.
+pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &str) -> bool {
+    if tube == "bb_shell" {
+        return true;
+    }
+    let points = &geometry["points"];
+    let axis = match tube {
+        "rear_axle" => {
+            let rear = p(&points["rear_axle"]);
+            Some((
+                [rear[0], -spec.rear_old / 2., rear[2]],
+                [rear[0], spec.rear_old / 2., rear[2]],
+            ))
+        }
+        "seat_tube" => Some((p(&points["bb"]), p(&points["seat_top"]))),
+        "head_tube" => Some((p(&points["head_bottom"]), p(&points["head_top"]))),
+        _ => geometry["tubes"]
+            .as_object()
+            .and_then(|tubes| tubes.get(tube))
+            .map(|t| (p(&t["start"]), p(&t["end"])))
+            .or_else(|| {
+                geometry["extra_tubes"]
+                    .as_array()
+                    .and_then(|tubes| tubes.iter().find(|t| t["id"].as_str() == Some(tube)))
+                    .map(|t| (p(&t["start"]), p(&t["end"])))
+            }),
+    };
+    match axis {
+        Some((a, b)) => {
+            let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            !(d[1].abs() > d[0].abs() && d[1].abs() > d[2].abs())
+        }
+        None => false,
+    }
+}
+
 fn number_field(value: &Value, key: &str) -> CoreResult<Option<f64>> {
     match value.get(key) {
         None => Ok(None),
@@ -324,29 +363,31 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
             stay["end_offset_mm"] = json!(end);
         }
     } else if let Some(host) = input.get("set_start_host") {
-        // The station along the stay's host tube; the tube stays unless the
-        // edit names another. A hosted start carries no offset.
-        let fraction = number_field(host, "fraction")?;
-        let tube = host.get("tube").and_then(Value::as_str);
-        if fraction.is_none() && tube.is_none() {
-            return Err(CoreError::validation("Expected a start host"));
+        // The station along the stay's current host tube; the tube itself
+        // never changes here. A start held by the shared seat stay joint
+        // follows the joint, so it has no editable station.
+        if stay["start_at_seat_stay_joint"] == true {
+            return Err(CoreError::geometry(
+                "The seat stay joint holds this start, so it has no host station to edit",
+            ));
         }
-        let current = &stay["start_host"];
-        let tube = match tube {
-            Some(tube) => tube.to_owned(),
-            None => current["tube"]
-                .as_str()
-                .map(str::to_owned)
-                .ok_or_else(|| CoreError::validation("Expected a host tube"))?,
-        };
-        let fraction = match fraction {
-            Some(fraction) => fraction,
-            None => current["fraction"]
-                .as_f64()
-                .ok_or_else(|| CoreError::validation("Invalid start host fraction"))?,
-        };
-        stay["start_host"] = json!({"tube":tube,"fraction":fraction});
-        stay["start_offset_mm"] = json!([0., 0., 0.]);
+        if host.get("tube").is_some() {
+            return Err(CoreError::validation(
+                "The stay keeps its host tube; only the position along it can change",
+            ));
+        }
+        let fraction = number_field(host, "fraction")?
+            .ok_or_else(|| CoreError::validation("Expected a start host fraction"))?;
+        let tube = stay["start_host"]["tube"]
+            .as_str()
+            .ok_or_else(|| CoreError::validation("This stay has no host tube"))?
+            .to_owned();
+        if link && !mirrored_host_station(&base.geometry, &base.spec, &tube) {
+            return Err(CoreError::geometry(
+                "This start host lies across the frame; unlink the stays to edit the station",
+            ));
+        }
+        stay["start_host"]["fraction"] = json!(fraction);
     } else if let Some(fit) = input.get("set_catalog_fit") {
         let tube = &mut stay["catalog_tube"];
         if !tube.is_object() {
@@ -383,6 +424,11 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let role = stay_role(id);
     if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
+    }
+    if role.is_none()
+        && (input.get("set_attachment").is_some() || input.get("set_start_host").is_some())
+    {
+        return Err(CoreError::validation("Attachment edits apply to stays"));
     }
     if let Some(role) = role {
         if let Some(rear) = side_change(&base, input, role)? {
