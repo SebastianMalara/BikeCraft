@@ -274,3 +274,21 @@ fn an_unrelated_edit_keeps_the_refusal_and_its_late_wording() {
     h.run_steps(8);
     assert_worded(&mut h, "after an unrelated edit");
 }
+
+/// The six main dimensions solve together: another of them takes the refusal with it.
+#[test]
+fn a_refused_main_dimension_goes_when_another_is_changed() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+    app(&mut h).open_command("primary");
+    h.run_steps(4);
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    draft[0] = "9999999".into();
+    app(&mut h).typed(draft.clone());
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(4);
+    assert!(error(&mut h).is_some());
+    draft[1] = format!("{}0", draft[1]);
+    app(&mut h).typed(draft);
+    h.run_steps(2);
+    assert_eq!(error(&mut h), None);
+}

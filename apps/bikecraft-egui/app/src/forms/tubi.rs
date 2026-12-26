@@ -1340,6 +1340,7 @@ fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
         if row.node == Node::Station && d.text(&format!("{}.remove", row.key)).as_deref() == Some("true") {
             continue;
         }
+        section::limits(d, row).map_err(|(field, message)| d.field_error(&format!("{}.{field}", row.key), message))?;
         let section = read_section(d, row)?;
         let pos = match row.node {
             Node::Start => 0.0,

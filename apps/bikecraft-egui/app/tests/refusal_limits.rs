@@ -19,10 +19,11 @@ const PROJECTS: [&str; 4] = [
 const LANGS: [Lang; 6] = [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
 
 /// The range and limit sentences, with whether each printed end is itself allowed.
-const SENTENCES: [(&str, &[bool]); 6] = [
+const SENTENCES: [(&str, &[bool]); 7] = [
     ("geometry.range.closed", &[true, true]),
     ("geometry.range.open", &[false, false]),
     ("diagram.refusal.from", &[true, false]),
+    ("diagram.refusal.atLeast", &[true]),
     ("diagram.refusal.after", &[false, true]),
     ("diagram.refusal.below", &[false]),
     ("diagram.refusal.above", &[false]),
@@ -143,6 +144,10 @@ fn the_value_a_refusal_asks_for_is_accepted() {
                         let step = if whole { 1.0 } else { 0.0001 };
                         let tries = if allowed { vec![number] } else { vec![number - step, number + step] };
                         let again: Vec<_> = tries.iter().map(|v| type_in(&format!("{}", (v * 1e4).round() / 1e4))).collect();
+                        // And the excluded end itself is refused, where it is printed exactly.
+                        if !allowed && units == Units::Millimetres && type_in(&format!("{number}")).is_none() {
+                            wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] excludes {number} and takes it: {said}"));
+                        }
                         // Another rule may still object; this one must not repeat itself.
                         if again.iter().all(|e| e.as_ref() == Some(&said)) {
                             wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] asks for {number}: {said}"));
@@ -258,5 +263,113 @@ fn an_inch_limit_never_rounds_past_the_millimetre_one() {
         let said = put(&mut app, "fork", "fork_length", "27.5595").expect("just over 700 mm");
         let top = limits(lang, &said).last().copied().unwrap_or_else(|| panic!("{lang:?}: {said}"));
         assert!(top.0 * 25.4 <= 700.0, "{lang:?}: {said}");
+    }
+}
+
+/// A section's sizes: above 0 except the corner radius, and the sentence says which.
+/// The line at the top of the panel is that same sentence.
+#[test]
+fn a_tube_section_says_whether_zero_is_allowed() {
+    for lang in LANGS {
+        for (key, top, zero) in [("s0.width_mm", 200.0, false), ("s0.wall_mm", 100.0, false), ("s0.corner_radius_mm", 100.0, true)] {
+            let at = format!("{lang:?} {key}");
+            let mut app = app(lang, Units::Millimetres, PROJECTS[0]);
+            let said = put(&mut app, "profile", key, "9999999").unwrap_or_else(|| panic!("{at}: accepted"));
+            assert_eq!(limits(lang, &said), vec![(0.0, zero), (top, true)], "{at}: {said}");
+            let at_zero = put(&mut app, "profile", key, "0");
+            assert_eq!(at_zero.as_ref() == Some(&said), !zero, "{at}: 0 answered {at_zero:?}");
+            let at_top = put(&mut app, "profile", key, &format!("{top}"));
+            assert!(at_top.as_ref() != Some(&said), "{at}: the closed end is refused: {said}");
+        }
+    }
+}
+
+/// A part's name starts the sentence wherever the value is edited.
+#[test]
+fn a_chain_line_refusal_starts_with_a_capital() {
+    for lang in LANGS {
+        for (cmd, key) in [("chainline", "chainrings"), ("chainline", "cassette"), ("chainrings", "chainline_mm")] {
+            let mut app = app(lang, Units::Millimetres, PROJECTS[3]);
+            let said = put(&mut app, cmd, key, "150").expect("150 refused");
+            assert!(said.starts_with(char::is_uppercase), "{lang:?} {cmd}.{key}: {said}");
+        }
+    }
+}
+
+#[test]
+fn a_posture_phase_just_under_a_turn_is_accepted() {
+    for units in [Units::Millimetres, Units::Inches] {
+        let mut app = app(Lang::It, units, PROJECTS[3]);
+        let mut phase = |text: &str| {
+            app.close_panel();
+            app.open_command("posture");
+            app.choose_form_selector("vary_pitch", "true".into());
+            app.reset_draft();
+            let panel = app.panel_mut().unwrap();
+            let index = panel.draft_keys.iter().position(|k| k == "phase_a_deg").unwrap();
+            panel.draft[index] = text.into();
+            (!app.apply_panel()).then(|| app.panel().and_then(|p| p.error.clone()))?
+        };
+        assert!(phase("360").is_some(), "{units:?}: 360 accepted");
+        assert_eq!(phase("359.95"), None, "{units:?}");
+    }
+}
+
+#[test]
+fn a_rack_position_and_a_stem_length_are_told_limits_they_can_take() {
+    for lang in LANGS {
+        for units in [Units::Millimetres, Units::Inches] {
+            for (cmd, key) in [("rack", "upper_fraction"), ("stem", "stem_length_mm")] {
+                let at = format!("{units:?} {lang:?} {cmd}.{key}");
+                let mut app = app(lang, units, PROJECTS[0]);
+                let said = put(&mut app, cmd, key, "9999999").unwrap_or_else(|| panic!("{at}: accepted"));
+                let ends = limits(lang, &said);
+                assert!(!ends.is_empty(), "{at}: no limit: {said}");
+                assert!(key != "upper_fraction" || said.contains('%'), "{at}: {said}");
+                for (number, allowed) in ends {
+                    let tries = if allowed { vec![number] } else { vec![number - 0.0001, number + 0.0001] };
+                    let again: Vec<_> = tries.iter().map(|v| put(&mut app, cmd, key, &format!("{}", (v * 1e4).round() / 1e4))).collect();
+                    assert!(again.iter().any(|e| e.as_ref() != Some(&said)), "{at}: {number} cannot be reached: {said}");
+                }
+            }
+        }
+    }
+}
+
+/// Filled in and saved, refused out of range, then saved again with 2.
+#[test]
+fn a_support_tolerance_refused_in_a_filled_project_is_saved_when_mended() {
+    for lang in LANGS {
+        let mut app = app(lang, Units::Millimetres, PROJECTS[0]);
+        app.open_command("tolerances");
+        let fill = |app: &mut BikeCraftApp, key: &str, text: &str| {
+            let panel = app.panel_mut().unwrap();
+            let index = panel.draft_keys.iter().position(|k| k == key).unwrap();
+            panel.draft[index] = text.into();
+        };
+        for (key, text) in [("front_x", "1"), ("front_z", "1"), ("rear_x", "1"), ("rear_z", "1"), ("front_radius", "1"), ("rear_radius", "1"), ("source", "Jig")] {
+            fill(&mut app, key, text);
+        }
+        assert!(app.apply_panel(), "{lang:?}: {:?}", app.panel().unwrap().error);
+        let saved = app.doc().document.clone();
+        assert!(put(&mut app, "tolerances", "front_x", "9999999").is_some(), "{lang:?}");
+        assert_eq!(app.doc().document, saved, "{lang:?}: refused and yet changed");
+        assert_eq!(put(&mut app, "tolerances", "front_x", "2"), None, "{lang:?}");
+        assert_eq!(app.doc().document["mass_properties"]["ground_uncertainty"]["front_axle_xz_mm"][0], 2.0, "{lang:?}");
+    }
+}
+
+#[test]
+fn a_uci_bottom_bracket_height_out_of_range_is_refused_in_words() {
+    for lang in LANGS {
+        let mut app = app(lang, Units::Millimetres, PROJECTS[0]);
+        app.open_command("uci");
+        let panel = app.panel_mut().unwrap();
+        let index = panel.draft_keys.iter().position(|k| k == "bb_height").unwrap();
+        panel.draft[index] = "9999999".into();
+        app.form_action("run");
+        let said = app.panel().and_then(|p| p.error.clone()).unwrap_or_else(|| panic!("{lang:?}: accepted"));
+        assert_ne!(said, lang.t("refusal.fallback"), "{lang:?}");
+        assert!(!limits(lang, &said).is_empty(), "{lang:?}: no limit: {said}");
     }
 }

@@ -420,17 +420,25 @@ impl Section {
     }
 }
 
-fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static str, String)> {
+/// The sizes a section may have. Only a corner radius may be zero, and the sentence says so.
+pub(super) fn limits(d: &Draft, row: &StationRow) -> Result<(), (&'static str, String)> {
     let lang = d.app.lang();
     for (field, limit) in [("width_mm", 200.), ("height_mm", 200.), ("wall_mm", 100.), ("corner_radius_mm", 100.)] {
-        let value = d.num(&format!("{}.{field}", row.key), Unit::Mm);
-        if !value.is_some_and(|v| v <= limit && (v > 0. || (field == "corner_radius_mm" && v == 0.))) {
-            return Err((
-                field,
-                lang.f("geometry.range.closed", &[("field", lang.t("tube.section")), ("min", "0"), ("max", &crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true))]),
-            ));
+        // What is no number is asked for by the reader of the row.
+        let Some(v) = d.num(&format!("{}.{field}", row.key), Unit::Mm) else { continue };
+        let zero = field == "corner_radius_mm";
+        if !(v <= limit && (v > 0. || (zero && v == 0.))) {
+            let max = crate::forms::limit_text(lang, d.app.settings.units, Unit::Mm, limit, true);
+            let key = if zero { "geometry.range.closed" } else { "diagram.refusal.after" };
+            return Err((field, lang.f(key, &[("field", lang.t("tube.section")), ("min", "0"), ("max", &max)])));
         }
     }
+    Ok(())
+}
+
+fn validate(d: &Draft, row: &StationRow) -> Result<(Section, Value), (&'static str, String)> {
+    let lang = d.app.lang();
+    limits(d, row)?;
     let mut s = read_section(d, row).map_err(|e| ("width_mm", e))?;
     if matches!(s.preset.as_str(), "round" | "square") {
         s.height = s.width;

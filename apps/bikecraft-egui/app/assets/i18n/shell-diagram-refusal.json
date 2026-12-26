@@ -23,6 +23,14 @@
     "fr": "{field} : utilisez une valeur à partir de {min}, mais inférieure à {max}.",
     "pt": "{field}: use um valor a partir de {min}, mas inferior a {max}."
   },
+  "diagram.refusal.atLeast": {
+    "it": "{field}: usa un valore da {min} in su.",
+    "en": "{field}: use a value of {min} or more.",
+    "de": "{field}: Verwende einen Wert ab {min}.",
+    "es": "{field}: usa un valor de {min} o más.",
+    "fr": "{field} : utilisez une valeur d’au moins {min}.",
+    "pt": "{field}: use um valor a partir de {min}."
+  },
   "diagram.refusal.after": {
     "it": "{field}: usa un valore maggiore di {min}, fino a {max}.",
     "en": "{field}: use a value above {min}, up to {max}.",

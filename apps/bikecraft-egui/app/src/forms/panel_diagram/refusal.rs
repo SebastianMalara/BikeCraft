@@ -64,12 +64,17 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal) -> Option<(Option<
                         .find(|key| lang.has(key))?)
                     .to_owned(),
             };
+            // A part's name is written for the middle of a sentence; here it starts one.
+            let mut rest = label.chars();
+            let label: String = rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default();
             let key = match rule {
                 "open" => "geometry.range.open",
                 "closed" => "geometry.range.closed",
                 "from" => "diagram.refusal.from",
                 "after" => "diagram.refusal.after",
                 "below" => "diagram.refusal.below",
+                // The core refuses only a drop below zero.
+                "above" if field == "seat_stay_drop" => "diagram.refusal.atLeast",
                 "above" => "diagram.refusal.above",
                 "unreachable" => "diagram.refusal.unreachable",
                 _ => return None,
