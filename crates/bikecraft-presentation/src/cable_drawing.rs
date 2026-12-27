@@ -508,14 +508,29 @@ pub(super) fn hole_table(
             }
             _ => "port",
         };
-        // Two records may read the same on one tube: then each shows its id.
+        // Two records may read the same on one tube: then each says which end
+        // of the tube it is placed from, or else its id.
         let name: Cell = std::array::from_fn(|l| {
-            let clash = holes.iter().zip(&names).any(|(other, its)| {
-                other["feature"] != h["feature"] && other["host"] == h["host"] && its[l] == plain[l]
-            });
+            let clash: Vec<&Value> = holes
+                .iter()
+                .zip(&names)
+                .filter(|(other, its)| {
+                    other["feature"] != h["feature"] && other["host"] == h["host"] && its[l] == plain[l]
+                })
+                .map(|(other, _)| other)
+                .collect();
+            let end = |row: &Value| {
+                let guides = resolved["guides"].as_array().into_iter().flatten();
+                let guide = guides.into_iter().find(|g| g["id"] == row["feature"]);
+                guide.map_or("", |g| bikecraft_core::guide_end(l, g))
+            };
             match h["feature"].as_str() {
-                Some(id) if clash => format!("{} ({id})", plain[l]),
-                _ => plain[l].clone(),
+                Some(_) if clash.is_empty() => plain[l].clone(),
+                Some(id) if end(h).is_empty() || clash.iter().any(|other| end(other) == end(h)) => {
+                    format!("{} ({id})", plain[l])
+                }
+                Some(_) => format!("{} · {}", plain[l], end(h)),
+                None => plain[l].clone(),
             }
         });
         rows.push(vec![

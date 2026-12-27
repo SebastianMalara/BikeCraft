@@ -431,7 +431,9 @@ pub fn told_apart(rows: &[[&str; 4]]) -> Vec<String> {
 
 /// The end of the tube a guide is placed from, in words ("" for a joint).
 pub fn guide_end(language: usize, guide: &Value) -> &'static str {
-    match guide["placement"]["reference"].as_str() {
+    // A saved guide names its reference; a solved one reports it as `{"kind": ..}`.
+    let reference = &guide["placement"]["reference"];
+    match reference.as_str().or_else(|| reference["kind"].as_str()) {
         Some("start") => word("@features.ref.start", language),
         Some("end") => word("@features.ref.end", language),
         _ => "",
@@ -1224,6 +1226,13 @@ const NAMES: &[(&str, [&str; 6])] = &[
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_solved_guide_says_its_end_as_the_saved_one_does() {
+        for reference in [json!("end"), json!({"kind":"end"})] {
+            assert_eq!(super::guide_end(1, &json!({"placement":{"reference":reference}})), "Tube end");
+        }
+    }
 
     /// R13-03: a vent moved to another tube keeps its id, never that tube's name.
     #[test]
