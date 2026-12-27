@@ -267,15 +267,6 @@ impl ParamPanel {
     /// refusals of the six main dimensions, which solve together, are about any box.
     fn about(&self, old: &[String]) -> bool {
         let changed = |i: usize| old.get(i) != self.draft.get(i);
-        // A measure whose switch is off is not used. Only the core leaves it out: what the
-        // form reads itself, it reads whatever the switch says, and would refuse again.
-        let refused = self.error_field.and_then(|i| self.draft_keys.get(i));
-        let off = |(i, key): (usize, &String)| {
-            changed(i) && self.draft.get(i).is_some_and(|on| on == "false") && refused.is_some_and(|field| gates(key, field))
-        };
-        if self.draft_keys.iter().enumerate().any(off) {
-            return self.failed.as_ref().is_some_and(|f| !f.boxed && matches!(f.core, Some(Some(_))));
-        }
         if self.failed.as_ref().is_some_and(|f| f.boxed) {
             // A value the Mass basis leaves out answers the refusal as much as the basis does.
             let left_out = |(i, key): (usize, &String)| {
@@ -303,20 +294,6 @@ impl ParamPanel {
     /// The refusal has rule data: the general sentence shown for it is not the last word.
     pub(crate) fn wording_due(&self) -> bool {
         self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
-    }
-}
-
-/// Whether the measure in box `field` is used only while the check `switch` is on.
-fn gates(switch: &str, field: &str) -> bool {
-    let under = |group: &str, separator: char| field.strip_prefix(group).is_some_and(|rest| rest.starts_with(separator));
-    match switch {
-        "with_stays" => matches!(field, "angle_deg" | "diameter_mm" | "eyelet_x_mm" | "eyelet_z_mm" | "eyelet_outboard_mm"),
-        "bolts" => under("bolts", '/'),
-        "st.bridge" => matches!(field, "st.upper" | "st.lower" | "st.diameter" | "st.wall"),
-        _ => {
-            switch.strip_suffix(".on").is_some_and(|group| under(group, '.'))
-                || switch.strip_suffix(":lever").is_some_and(|side| under(side, ':') && !field.ends_with(":hand"))
-        }
     }
 }
 
@@ -983,9 +960,35 @@ impl BikeCraftApp {
         // Nothing is judged while typing: an edit to what the refusal is about takes
         // it away, and the next press says what is true then. With every box back as
         // saved there is nothing left to refuse, and no press to say so.
-        if p.error.is_some() && (p.draft == p.draft_base || p.about(&old)) {
+        if p.error.is_none() {
+            return;
+        }
+        let gone = p.draft == p.draft_base || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
+        if let Some(p) = self.panel_mut().filter(|_| gone) {
             p.clear_error();
         }
+    }
+
+    /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
+    /// whether the next press would still give that refusal. `None` for any other edit,
+    /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
+    fn still_refused(&self, old: &[String]) -> Option<bool> {
+        let p = self.panel()?;
+        let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
+        if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
+            return None;
+        }
+        let said = &p.failed.as_ref()?.text;
+        let form = self.form()?;
+        let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
+            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
+        });
+        // A window that works by its own button is not judged by Apply either.
+        if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+            return None;
+        }
+        let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
+        Some(matches!(answer, Err((_, again)) if again == *said))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
