@@ -235,6 +235,22 @@ fn mass_edit(app: &BikeCraftApp, changes: Value) -> Outcome {
     }
 }
 
+/// The Mass boxes a record can leave out: without a centre basis, without the calculated
+/// basis, and with it.
+pub(crate) const LEFT_OUT: [&[&str]; 3] = [
+    &["center_x", "center_y", "center_z", "uncertainty_x", "uncertainty_y", "uncertainty_z", "center_source"],
+    &[
+        "volume_mm3",
+        "volume_uncertainty_mm3",
+        "volume_source",
+        "material_name",
+        "material_source",
+        "density_g_cm3",
+        "density_uncertainty_g_cm3",
+    ],
+    &["mass_g", "mass_uncertainty_g"],
+];
+
 fn save_mass(d: &Draft) -> Outcome {
     let item = d.sel("item", "new");
     let (kind, id) = item.split_once(':').unwrap_or(("load", ""));
@@ -263,20 +279,11 @@ fn save_mass(d: &Draft) -> Outcome {
     let typed = |key: &&str| {
         d.form.fields.iter().zip(d.draft).any(|(f, t)| f.key == **key && !t.trim().is_empty() && t.trim() != f.value.trim())
     };
-    let center = ["center_x", "center_y", "center_z", "uncertainty_x", "uncertainty_y", "uncertainty_z", "center_source"];
-    let volume = [
-        "volume_mm3",
-        "volume_uncertainty_mm3",
-        "volume_source",
-        "material_name",
-        "material_source",
-        "density_g_cm3",
-        "density_uncertainty_g_cm3",
-    ];
+    let [center, volume, value] = LEFT_OUT;
     let unused: [(bool, &str, &str, &[&str]); 3] = [
-        (center_basis.is_none(), "center_basis", "diagram.refusal.massCenter", &center),
-        (!calculated, "basis", "diagram.refusal.massVolume", &volume),
-        (calculated, "basis", "diagram.refusal.massValue", &["mass_g", "mass_uncertainty_g"]),
+        (center_basis.is_none(), "center_basis", "diagram.refusal.massCenter", center),
+        (!calculated, "basis", "diagram.refusal.massVolume", volume),
+        (calculated, "basis", "diagram.refusal.massValue", value),
     ];
     if let Some(&(_, on, said, _)) = unused.iter().find(|(applies, _, _, keys)| *applies && keys.iter().any(typed)) {
         let lang = d.app.lang();

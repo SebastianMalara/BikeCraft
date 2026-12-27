@@ -1495,3 +1495,221 @@ fn a_size_run_or_steering_limit_names_its_box() {
         assert_eq!((error(&mut h), marked(&mut h).as_deref()), (Some(sentence), Some("s.from_deg")));
     }
 }
+
+// ----- round 15: the size run window ------------------------------------------------------
+
+fn sizes(lang: Lang) -> Harness<'static, State> {
+    let mut h = harness(egui::vec2(1440.0, 2600.0), PROJECTS[0]);
+    app(&mut h).settings.lang = lang;
+    app(&mut h).new_from_starter("metal_endurance_road_l");
+    h.run_steps(5);
+    app(&mut h).run_command("size_run", &egui::Context::default());
+    h.run_steps(8);
+    h
+}
+
+/// Every text on screen that a person can read.
+fn read(h: &Harness<'static, State>) -> Vec<String> {
+    h.query_all_by_role(egui::Role::Label).filter_map(|n| n.accesskit_node().value().map(|v| v.to_string())).collect()
+}
+
+fn settle(h: &mut Harness<'static, State>, done: impl Fn(&Harness<'static, State>) -> bool) {
+    for _ in 0..40 {
+        h.run_steps(8);
+        if done(h) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+fn retype(h: &mut Harness<'static, State>, text: &str) {
+    h.run_steps(3);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(text.into()));
+    h.run_steps(3);
+    h.key_press(egui::Key::Tab);
+    h.run_steps(3);
+}
+
+/// Ticks the optional box whose checkbox starts with `name` and types into it.
+fn optional(h: &mut Harness<'static, State>, name: &str, text: &str) {
+    let find = |h: &Harness<'static, State>| {
+        h.query_all_by_role(egui::Role::CheckBox)
+            .find(|n| n.accesskit_node().label().is_some_and(|l| l == name || l.starts_with(&format!("{name} · "))))
+            .map(|n| n.accesskit_node().label().unwrap().to_string())
+    };
+    settle(h, |h| find(h).is_some());
+    let label = find(h).unwrap_or_else(|| panic!("no box {name}"));
+    h.get_by_role_and_label(egui::Role::CheckBox, &label).click_accesskit();
+    h.run_steps(8);
+    let label = find(h).unwrap();
+    h.get_by_role_and_label(egui::Role::CheckBox, &label).focus();
+    h.run_steps(3);
+    h.key_press(egui::Key::Tab);
+    retype(h, text);
+}
+
+fn invalid(h: &Harness<'static, State>) -> Vec<bool> {
+    [egui::Role::SpinButton, egui::Role::TextInput]
+        .into_iter()
+        .flat_map(|role| h.query_all_by_role(role).collect::<Vec<_>>())
+        .filter(|n| n.accesskit_node().data().invalid() == Some(egui::accesskit::Invalid::True))
+        .map(|n| n.accesskit_node().is_focused())
+        .collect()
+}
+
+/// The window says `sentence`, marks and focuses one box, and will not create sizes.
+fn size_refusal(h: &mut Harness<'static, State>, lang: Lang, sentence: &str) {
+    settle(h, |h| read(h).iter().any(|t| t == sentence) && invalid(h) == [true]);
+    assert!(read(h).iter().any(|t| t == sentence), "{sentence}: {:?}", read(h));
+    assert_eq!(invalid(h), [true], "{sentence}: one marked, focused box");
+    let create = lang.f("run.create", &[("n", "4")]);
+    let history = app(h).doc().history.current();
+    for n in h.query_all_by_role(egui::Role::Button).filter(|n| n.accesskit_node().label().is_some_and(|l| l == create)) {
+        assert!(n.accesskit_node().data().is_disabled(), "{sentence}: create enabled");
+        n.click();
+    }
+    h.run_steps(8);
+    assert_eq!(app(h).doc().history.current(), history);
+}
+
+fn closed(lang: Lang, field: &str, lo: &str, hi: &str) -> String {
+    lang.f("geometry.range.closed", &[("field", field), ("min", lo), ("max", hi)])
+}
+
+/// The first size's label, as the comparison shows it.
+const FIRST: &str = "S";
+
+#[test]
+fn a_size_count_out_of_range_is_refused_not_replaced() {
+    for lang in [Lang::It, Lang::De] {
+        for (typed, sentence) in [
+            ("99", closed(lang, lang.t("run.sizeRun.larger"), "0", "12")),
+            ("-3", closed(lang, lang.t("run.sizeRun.larger"), "0", "12")),
+            ("2,5", format!("{}: {}", lang.t("run.sizeRun.larger"), lang.t("diagram.refusal.whole"))),
+        ] {
+            let mut h = sizes(lang);
+            h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+            retype(&mut h, typed);
+            size_refusal(&mut h, lang, &sentence);
+            assert_eq!(invalid(&h).len(), 1);
+            retype(&mut h, "2");
+            settle(&mut h, |h| invalid(h).is_empty() && !read(h).contains(&sentence));
+            assert!(invalid(&h).is_empty() && !read(&h).contains(&sentence), "{typed} then 2");
+        }
+    }
+}
+
+#[test]
+fn a_size_row_override_out_of_range_names_the_size_and_its_box() {
+    for lang in [Lang::It, Lang::De] {
+        for (name, letter, typed, open, lo, hi) in [
+            (lang.t("riderProfile.field.inseam_mm"), "A", "5000", false, "450 mm", "1100 mm"),
+            ("Stack", "A", "5000", true, "200 mm", "1000 mm"),
+            (lang.t("run.seat"), "C", "50", true, "200 mm", "800 mm"),
+        ] {
+            let mut h = sizes(lang);
+            settle(&mut h, |h| h.query_by_label(lang.t("run.details")).is_some());
+            h.get_by_label(lang.t("run.details")).click_accesskit();
+            h.run_steps(8);
+            optional(&mut h, &format!("{letter} {name}"), typed);
+            let field = format!("{FIRST} · {name}");
+            let id = if open { "geometry.range.open" } else { "geometry.range.closed" };
+            size_refusal(&mut h, lang, &lang.f(id, &[("field", &field), ("min", lo), ("max", hi)]));
+        }
+    }
+}
+
+#[test]
+fn a_size_that_cannot_be_solved_or_a_contact_out_of_range_is_said_in_the_language() {
+    let raw = |h: &Harness<'static, State>| {
+        read(h).into_iter().filter(|t| ["Cannot ", "Invalid ", "payload", "validation_error", "Valore non valido"].iter().any(|r| t.contains(r))).collect::<Vec<_>>()
+    };
+    for lang in [Lang::It, Lang::De] {
+        let mut h = sizes(lang);
+        settle(&mut h, |h| h.query_by_label(lang.t("run.details")).is_some());
+        h.get_by_label(lang.t("run.details")).click_accesskit();
+        h.run_steps(8);
+        optional(&mut h, "A Stack", "999");
+        let said = |h: &Harness<'static, State>| {
+            ["run.sizeRun.rowGround", "run.sizeRun.rowFrame", "run.sizeRun.rowOther"]
+                .iter()
+                .any(|id| lang.has(id) && read(h).contains(&lang.f(id, &[("size", FIRST)])))
+        };
+        settle(&mut h, said);
+        assert!(said(&h), "{:?}", read(&h));
+        assert!(raw(&h).is_empty(), "{:?}", raw(&h));
+
+        let mut h = sizes(lang);
+        settle(&mut h, |h| h.query_by_label(lang.t("run.details")).is_some());
+        h.get_by_label(lang.t("run.details")).click_accesskit();
+        h.run_steps(8);
+        settle(&mut h, |h| h.query_by_label(lang.t("run.contacts")).is_some());
+        h.get_by_label(lang.t("run.contacts")).click_accesskit();
+        h.run_steps(8);
+        let name = lang.t("fit.input.saddle_height");
+        optional(&mut h, &format!("A {name}"), "99999");
+        size_refusal(&mut h, lang, &closed(lang, &format!("{FIRST} · {name}"), "-10000 mm", "10000 mm"));
+        assert!(raw(&h).is_empty(), "{:?}", raw(&h));
+    }
+}
+
+#[test]
+fn a_size_run_limit_marks_its_box() {
+    for lang in [Lang::It, Lang::De] {
+        for (header, name, letter, typed, id, limit) in [
+            ("run.targets", "run.height", "A", "-5", "diagram.refusal.above", "0 mm"),
+            ("run.targets", "run.room", "C", "-5", "diagram.refusal.atLeast", "0 mm"),
+            ("run.angleLimits", "run.ha", "A", "-5", "diagram.refusal.atLeast", "0°"),
+        ] {
+            let mut h = sizes(lang);
+            h.get_by_label(lang.t(header)).click_accesskit();
+            h.run_steps(8);
+            optional(&mut h, &format!("{letter} {}", lang.t(name)), typed);
+            size_refusal(&mut h, lang, &lang.f(id, &[("field", lang.t(name)), ("limit", limit), ("min", limit)]));
+        }
+    }
+}
+
+#[test]
+fn a_refusal_goes_when_the_edit_it_asks_to_undo_is_undone() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("mass");
+    h.run_steps(3);
+    type_in(
+        &mut h,
+        &[("label", "Zaino"), ("source", "Bilancia"), ("basis", "calculated"), ("volume_mm3", "1000"), ("volume_source", "CAD"),
+          ("material_name", "Acciaio"), ("material_source", "Scheda"), ("density_g_cm3", "7.8"), ("qualified", "true")],
+    );
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    app(&mut h).close_panel();
+    app(&mut h).open_command("mass");
+    h.run_steps(3);
+    let item = app(&mut h).form().unwrap().fields.iter().find(|f| f.key == "item").and_then(|f| match &f.kind {
+        crate::forms::Kind::Choice(c) => c.iter().rev().map(|c| c.0.clone()).find(|id| id.starts_with("load:")),
+        _ => None,
+    });
+    app(&mut h).choose_form_selector("item", item.expect("the saved load"));
+    h.run_steps(3);
+    // With and without another edit that stays in the panel.
+    for other in [false, true] {
+        for (key, typed, under) in [("mass_g", "5", None), ("center_x", "7", Some(""))] {
+            app(&mut h).reset_draft();
+            h.run_steps(3);
+            if other {
+                put(&mut h, "label", "Borsa");
+            }
+            if let Some(basis) = under {
+                put(&mut h, "center_basis", basis);
+            }
+            let was = holds(&mut h, key).unwrap();
+            put(&mut h, key, typed);
+            assert!(!app(&mut h).apply_panel(), "{key}: saved");
+            h.run_steps(3);
+            assert!(error(&mut h).is_some() && marked(&mut h).is_some(), "{key}");
+            put(&mut h, key, &was);
+            assert_eq!((error(&mut h), marked(&mut h)), (None, None), "{key} put back, other edit {other}");
+        }
+    }
+}

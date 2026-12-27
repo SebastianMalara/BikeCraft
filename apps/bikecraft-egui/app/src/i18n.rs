@@ -807,7 +807,7 @@ mod tests {
             ("forms/verifiche.rs", &["diagram.check_steering.no_drive_cta", "diagram.check_steering.no_shoes_cta"], "`has` below the match"),
             (
                 "size_run.rs",
-                &["run.sizeRun.groundLocked", "run.sizeRun.deltaFrom"],
+                &["run.sizeRun.deltaFrom"],
                 "drawn only from the Size Run window, behind `diagram::size_run_window`",
             ),
         ];

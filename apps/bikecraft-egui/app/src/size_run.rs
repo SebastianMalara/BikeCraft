@@ -74,6 +74,11 @@ pub struct Editor {
     // field that was edited, even if the user moved before the reply.
     edited_label: i64,
     invalid_label: bool,
+    // The typed number refused, as (its box, its sentence); this frame's boxes by
+    // rule name; the box focus was already given to.
+    refused: Option<(String, String)>,
+    boxes: Vec<(String, egui::Id)>,
+    focused: Option<String>,
     recover: bool,
     confirm_requested: bool,
 }
@@ -168,7 +173,9 @@ impl Editor {
 
     fn selected(&self) -> Vec<i64> {
         let r = &self.rules;
-        (-r["smaller"].as_i64().unwrap_or(0)..=r["larger"].as_i64().unwrap_or(0))
+        // A refused count is kept as typed; the sizes stay within what there can be.
+        let count = |key: &str| r[key].as_i64().unwrap_or(0).clamp(0, 12);
+        (-count("smaller")..=count("larger"))
             .filter(|n| *n != 0 && !self.excluded.contains(n))
             .collect()
     }
@@ -203,6 +210,17 @@ impl Editor {
         let selected = self.selected();
         let key = self.request_key(app);
         if self.key == key {
+            return None;
+        }
+        let doc = &app.doc().document;
+        self.refused = panel_diagram::refusal(app.lang(), &self.rules, &self.reply["rows"], &selected, frame(doc));
+        if let Some((_, said)) = &self.refused {
+            self.error = said.clone();
+            self.oversized = None;
+            self.invalid_label = false;
+            self.apply = false;
+            self.apply_revision = None;
+            self.key = self.request_key(app);
             return None;
         }
         if self.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) || self.missing_steps() {
@@ -250,7 +268,13 @@ impl Editor {
                 }
             }
             Ok(reply) => self.reply = reply,
-            Err(e) => self.error = e,
+            Err(_) => {
+                let special = frame(&app.doc().document)["special_frame"].is_object();
+                // The first sentence comes with the panel drawings' texts, as this window does.
+                let l = app.lang();
+                let own = "run.sizeRun.standardOnly";
+                self.error = l.t(if special && l.has(own) { own } else { "refusal.fallback" }).into();
+            }
         }
         if self.apply {
             self.destination = None;
@@ -413,12 +437,8 @@ impl Editor {
         if row["stale"] == true {
             ui.label(l.t("run.stale"));
         }
-        if let Some(e) = row["error"]["message"].as_str() {
-            ui.label(if e.starts_with("Cannot satisfy ground dimensions with the active driving mode or locks") {
-                l.t("run.sizeRun.groundLocked")
-            } else {
-                e
-            });
+        if let Some(said) = panel_diagram::row_sentence(l, row) {
+            ui.label(said);
             ui.horizontal_wrapped(|ui| {
                 for cmd in ["lock", "solve_modes", "primary", "tube_catalog"] {
                     let link = Link::new(cmd, "");
@@ -539,6 +559,7 @@ impl Editor {
                             let letter = char::from(b'A' + fields.len() as u8);
                             let field = input(ui, l, &format!("{letter} {name}"), &mut cell[key], initial);
                             fields.push((key, name, field.id));
+                            self.boxes.push((format!("rows/{}/{key}", self.inspect), field.id));
                             if cell[key].is_number() {
                                 if let Some(keys) = cell.get_mut("reset").and_then(Value::as_array_mut) {
                                     keys.retain(|k| k != key);
@@ -581,6 +602,7 @@ impl Editor {
                             label
                         };
                         let field = input(ui, l, &shown, &mut cell[k], row["rider"][k].as_f64().unwrap_or(n));
+                        self.boxes.push((format!("rows/{}/{k}", self.inspect), field.id));
                         fields.push((k, name, field.id));
                     }
                 });
@@ -590,6 +612,7 @@ impl Editor {
                         let name = l.t(key);
                         let letter = char::from(b'A' + fields.len() as u8);
                         let field = input(ui, l, &format!("{letter} {name}"), &mut cell[k], halfway);
+                        self.boxes.push((format!("rows/{}/{k}", self.inspect), field.id));
                         fields.push((k, name, field.id));
                         if row["rider"][k].is_object() {
                             ui.label(format!("{} {} mm", l.t("run.room"), mm(l, &row["rider"][k]["room"])));
@@ -597,7 +620,8 @@ impl Editor {
                     }
                 });
                 crate::forms::diagram::size_run_guide(ui, options, l, "size_run_rider", &fields);
-                inspectors::fit(ui, l, options, row, cell, &mut self.destination);
+                let at = format!("rows/{}/fit/", self.inspect);
+                inspectors::fit(ui, l, options, row, cell, &mut self.destination, (&at, &mut self.boxes));
                 inspectors::diagnostics(ui, l, row, &mut self.destination);
             });
         });
@@ -694,8 +718,8 @@ impl Editor {
         if active(doc).is_some_and(|m| m["id"] != self.inspect) {
             match size_run::activate(doc, self.inspect).map_err(|e| e.message).and_then(|d| app.engine.validate(&d).map(|_| d)) {
                 Ok(next) => app.commit(next, "size_run", app.lang().t("run.size")),
-                Err(e) => {
-                    app.toast(e, true);
+                Err(_) => {
+                    app.toast(app.lang().t("refusal.fallback"), true);
                     return None;
                 }
             }

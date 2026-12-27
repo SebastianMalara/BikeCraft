@@ -152,7 +152,15 @@ pub(super) fn contact_letter(key: &str) -> char {
     }
 }
 
-pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value, cell: &mut Value, link: &mut Option<Link>) {
+pub(super) fn fit(
+    ui: &mut Ui,
+    l: Lang,
+    options: &usvg::Options<'_>,
+    row: &Value,
+    cell: &mut Value,
+    link: &mut Option<Link>,
+    (at_box, boxes): (&str, &mut Vec<(String, egui::Id)>),
+) {
     let post = &row["post"];
     if post["insertion_mm"].is_number() {
         ui.horizontal_wrapped(|ui| {
@@ -195,6 +203,7 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value
                     let label = format!("{letter} {name} · {}", mm(l, at));
                     let field = input(ui, l, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
                     fields.push((k, name, field.id));
+                    boxes.push((format!("{at_box}{k}"), field.id));
                 }
             });
             let s = &target["suggestion"];

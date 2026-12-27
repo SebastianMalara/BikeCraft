@@ -268,7 +268,11 @@ impl ParamPanel {
     fn about(&self, old: &[String]) -> bool {
         let changed = |i: usize| old.get(i) != self.draft.get(i);
         if self.failed.as_ref().is_some_and(|f| f.boxed) {
-            return self.error_field.is_some_and(changed);
+            // A value the Mass basis leaves out answers the refusal as much as the basis does.
+            let left_out = |(i, key): (usize, &String)| {
+                changed(i) && self.pressed.contains(key) && crate::forms::verifiche::LEFT_OUT.iter().any(|keys| keys.contains(&key.as_str()))
+            };
+            return self.error_field.is_some_and(changed) || self.cmd == "mass" && self.draft_keys.iter().enumerate().any(left_out);
         }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
         if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
@@ -947,15 +951,16 @@ impl BikeCraftApp {
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.
-    pub(crate) fn typed(&mut self, draft: Vec<String>) {
+    pub fn typed(&mut self, draft: Vec<String>) {
         let Some(p) = self.panel_mut() else { return };
         if p.draft == draft {
             return;
         }
         let old = std::mem::replace(&mut p.draft, draft);
         // Nothing is judged while typing: an edit to what the refusal is about takes
-        // it away, and the next press says what is true then.
-        if p.error.is_some() && p.about(&old) {
+        // it away, and the next press says what is true then. With every box back as
+        // saved there is nothing left to refuse, and no press to say so.
+        if p.error.is_some() && (p.draft == p.draft_base || p.about(&old)) {
             p.clear_error();
         }
     }

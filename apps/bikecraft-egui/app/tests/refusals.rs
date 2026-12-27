@@ -768,3 +768,40 @@ fn every_grey_button_says_why_on_a_phone() {
         assert!(silent.is_empty(), "{size}: a grey button with no reason on screen: {silent:?}");
     }
 }
+
+/// Undoing the edit that was refused is always a cure: no sentence or mark outlives it.
+#[test]
+fn a_refused_box_put_back_leaves_no_refusal() {
+    let targets = targets();
+    let mut app = app(Lang::It, PROJECTS[0]);
+    let mut loaded = PROJECTS[0];
+    let (mut refused, mut stuck) = (0, Vec::new());
+    for target in &targets {
+        if target.cmd == "primary" {
+            continue;
+        }
+        if loaded != target.project {
+            app = self::app(Lang::It, target.project);
+            loaded = target.project;
+        }
+        for bad in ["9999999", "-9999999", "abc"] {
+            target.open(&mut app);
+            let was = app.panel().unwrap().draft.clone();
+            let mut draft = was.clone();
+            draft[target.index] = bad.into();
+            app.panel_mut().unwrap().draft = draft;
+            if app.apply_panel() {
+                loaded = "";
+                break;
+            }
+            refused += 1;
+            app.typed(was);
+            let panel = app.panel().unwrap();
+            if panel.error.is_some() || panel.error_field.is_some() {
+                stuck.push(format!("{} {bad}: {:?}", target.name(), panel.error));
+            }
+        }
+    }
+    assert!(refused > 500, "{refused}");
+    assert!(stuck.is_empty(), "{}: {stuck:#?}", stuck.len());
+}
