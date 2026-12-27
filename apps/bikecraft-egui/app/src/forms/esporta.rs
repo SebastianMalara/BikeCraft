@@ -1,7 +1,7 @@
 //! Disegno exports, following Studio's drawing-export.js, drawing-sheet.js,
 //! construction-export.js and component-export.js.
 
-use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
+use super::{member_mass_door, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::preview::paper_svg;
 use crate::{
     app::BikeCraftApp,
@@ -284,7 +284,14 @@ fn bom_form(c: &Ctx) -> Form {
             .behaviour(Behaviour::Selector)
             .hint(c.t("tubeBom.allowanceHint")),
     );
-    form.push(button(c, "download_tubes", "tubeBom.download", true));
+    // A chosen material needs the tube weights: the file waits, with the reason beside it.
+    let download = button(c, "download_tubes", "tubeBom.download", true);
+    // Asked for only with a choice: an unchosen file starts no weight load.
+    let chosen = member_mass_door::has_member_materials(&c.app.doc().document);
+    match chosen.then(|| member_mass_door::hold_part(c.lang, &mut form)).flatten() {
+        Some(line) => form.push(download.enabled(false).hint(line)),
+        None => form.push(download),
+    }
     form.notes.push(c.t("tubeBom.note"));
     form
 }
@@ -328,6 +335,7 @@ struct TubeLine {
     stock_length: Option<f64>,
     basis: String,
     needs: Vec<&'static str>,
+    conflict: Option<String>,
 }
 
 /// The walls along a member: from a butting profile (`[[s, wall], …]`), a single
@@ -381,7 +389,12 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let walls = walls(d);
         let (wall_end, wall_middle, kind) = butting(&walls);
         let od = d["diameters"][0].as_f64();
-        let material = material(document, d);
+        let chosen = if member_mass_door::has_member_materials(document) {
+            member_mass_door::chosen(lang, workshop, document, id)
+        } else {
+            member_mass_door::Chosen::default()
+        };
+        let material = chosen.material.unwrap_or_else(|| material(document, d));
         let mut needs = Vec::new();
         if material.is_empty() {
             needs.push("material");
@@ -393,12 +406,18 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         if stock_length.is_none() && !matches!(id, "head_tube" | "bb_shell") {
             needs.push("stock");
         }
+        let conflict = chosen.conflict;
+        if conflict.is_some() {
+            needs.push("material_conflict");
+        }
+        let stock_code = chosen.stock_code.unwrap_or_else(|| stock["code"].as_str().unwrap_or_default().to_owned());
+        let stock_source = chosen.stock_source.unwrap_or_else(|| stock["source"].as_str().unwrap_or_default().to_owned());
         let line = TubeLine {
             members: vec![id.to_owned()],
             label: crate::workspace::part_label(lang, id),
             material,
-            stock_code: stock["code"].as_str().unwrap_or_default().to_owned(),
-            stock_source: stock["source"].as_str().unwrap_or_default().to_owned(),
+            stock_code,
+            stock_source,
             od,
             wall_end,
             wall_middle,
@@ -407,6 +426,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             stock_length,
             basis: m["basis"].as_str().unwrap_or_default().to_owned(),
             needs,
+            conflict,
         };
         // A left and a right member of the same tube, size and length is one line.
         let pair = |a: &TubeLine| {
@@ -461,22 +481,27 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
             number(Some(cut)),
             number(l.stock_length),
             fits,
-            Value::String(l.basis),
+            Value::String(match &l.conflict {
+                Some(note) if l.basis.is_empty() => note.clone(),
+                Some(note) => format!("{} · {note}", l.basis),
+                None => l.basis,
+            }),
             Value::String(l.needs.join(";")),
         ];
         push_csv_row(&mut out, &row);
     }
     #[cfg(not(target_family = "wasm"))]
-    filler_lines(&mut out, workshop);
+    filler_lines(&mut out, workshop, lang);
     out
 }
 
 /// #234: one line per filler alloy of the modelled fillets and beads, after
 /// the tubes: its joints, the alloy and, as the basis, its nominal mass. The
 /// filler lies outside the tubes, so no tube material is counted twice.
+/// Joints with no automatic alloy get one more line: their names, no mass and why.
 /// Native builds only (Q170): the web report has no fillers.
 #[cfg(not(target_family = "wasm"))]
-fn filler_lines(out: &mut String, workshop: &Value) {
+fn filler_lines(out: &mut String, workshop: &Value, lang: Lang) {
     let mut alloys: Vec<(&str, &str, Vec<&str>, f64)> = Vec::new();
     for joint in array(&workshop["fillers"]["joints"]) {
         let filler = &joint["filler"];
@@ -500,6 +525,20 @@ fn filler_lines(out: &mut String, workshop: &Value) {
         out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
         out.push_str("\r\n");
     }
+    let missing: Vec<&str> = array(&workshop["fillers"]["joints"])
+        .iter()
+        .filter(|joint| joint["filler_unavailable_reason"].is_string())
+        .filter_map(|joint| joint["joint"].as_str())
+        .collect();
+    if !missing.is_empty() {
+        let mut row = vec![Value::Null; TUBE_COLUMNS.len()];
+        row[0] = json!(format!("filler:{}", missing.join("+")));
+        row[1] = json!(missing.iter().map(|id| super::officina::joint_name(lang, id)).collect::<Vec<_>>().join(" + "));
+        row[2] = json!(missing.len());
+        row[15] = json!(lang.t("diagram.mass.filler.line"));
+        out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
+        out.push_str("\r\n");
+    }
 }
 
 /// The tube procurement file of the open project.
@@ -512,10 +551,19 @@ fn tube_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     let allowance = parsed.filter(|v| (0.0..=200.0).contains(v)).ok_or_else(|| lang.t("tubeBom.allowanceRange").to_owned())?;
     let doc = app.doc();
     let setup = json!({"origin": "bb", "tilt_deg": 0, "head_lower_extension_mm": 0, "head_upper_extension_mm": 0});
-    let workshop = app
+    let mut workshop = app
         .engine
         .query("frame.workshop", json!({"document": &doc.document, "setup": setup, "fillers": true}))
         .map_err(|_| lang.t("shop.failure").to_owned())?;
+    // A chosen material takes deferred texts into the file, on the web also its weights.
+    if member_mass_door::has_member_materials(&doc.document) {
+        if let Some((_, line)) = member_mass_door::hold(lang) {
+            return Err(line);
+        }
+        if workshop.get("member_masses").is_none() {
+            workshop["member_masses"] = (*member_mass_door::report(app).ok_or_else(|| lang.t("shop.failure").to_owned())??).clone();
+        }
+    }
     let csv = tube_purchase_csv(&workshop, &doc.drawing.scene["tube_details"], &doc.document, allowance, lang);
     Ok(FileExport::ready(TUBE_FILE, csv))
 }
@@ -986,6 +1034,10 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
 }
 
 fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        crate::forms::member_mass_door::retry();
+        return Ok(None);
+    }
     if key == SWITCH_TO_SIDE {
         sheet::select_view(app, sheet::View::Side);
         let mut target = None;

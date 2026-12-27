@@ -1,0 +1,111 @@
+//! The joint sheet and the files that carry its notes, opened before the tube
+//! weight texts have arrived.
+use crate::app::BikeCraftApp;
+use crate::forms::componenti::deferred::{Status, MODULE, TEXTS};
+use crate::forms::{esporta, officina, Kind};
+use crate::i18n::Lang;
+use crate::settings::Settings;
+use serde_json::{json, Value};
+
+/// A TIG frame with a carbon head tube: material notes and withheld fillers.
+fn app() -> BikeCraftApp {
+    let mut doc: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/bridge_miters.json")).unwrap();
+    doc["geometry"]["joining"] = json!({"default": {"method": "tig"}});
+    doc["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(doc, None, "opened", true));
+    a
+}
+
+fn joints(a: &mut BikeCraftApp) -> crate::forms::Form {
+    a.open_command("cut_list");
+    a.form_select("view", "joints".into());
+    a.form().unwrap()
+}
+
+#[test]
+fn joint_sheet_and_procurement_file_wait_for_the_weight_texts() {
+    MODULE.set(Status::Ready);
+    for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+        TEXTS.set(state);
+        let line = Lang::It.t(key);
+        let mut a = app();
+        let form = joints(&mut a);
+        let Some(Kind::Table { rows, .. }) = form.field("joints.rows").map(|f| &f.kind) else { panic!("no joint table") };
+        assert!(rows.len() > 4, "geometry and settings stay usable: {rows:?}");
+        assert!(!form.notes.iter().any(|n| n.contains("cannot join")), "{key}: {:?}", form.notes);
+        let pdf = form.field("pdf").unwrap();
+        assert_eq!((pdf.enabled, pdf.hint.as_deref()), (false, Some(line)), "{key}");
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
+        assert_eq!(officina::export(&mut a, "pdf").err().as_deref(), Some(line), "{key}");
+
+        a.open_command("export_bom");
+        let form = a.form().unwrap();
+        let download = form.field("download_tubes").unwrap();
+        assert_eq!((download.enabled, download.hint.as_deref()), (false, Some(line)), "{key}");
+        assert_eq!(esporta::export(&a, "download_tubes").err().as_deref(), Some(line), "{key}");
+    }
+    TEXTS.set(Status::Ready);
+    let mut a = app();
+    let form = joints(&mut a);
+    let pdf = form.field("pdf").unwrap();
+    assert_eq!((pdf.enabled, pdf.hint.as_deref()), (true, None));
+    assert!(officina::export(&mut a, "pdf").unwrap().is_some());
+}
+
+#[test]
+fn joints_panel_never_prints_the_core_sentence_while_the_texts_are_late() {
+    MODULE.set(Status::Ready);
+    for state in [Status::Loading, Status::Failed] {
+        TEXTS.set(state);
+        let mut a = app();
+        a.open_command("joints");
+        let form = a.form().unwrap();
+        assert!(!form.notes.iter().any(|n| n.contains("cannot join") || n.contains("top_head")), "{:?}", form.notes);
+        let general = format!("⚠ {}", Lang::It.t("joints.materialWarnings"));
+        assert!(form.notes.contains(&general), "{:?}", form.notes);
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed);
+    }
+    TEXTS.set(Status::Ready);
+}
+
+/// A file with nothing chosen and no weight in it asks for no weights.
+#[test]
+fn an_unchosen_procurement_file_does_not_ask_for_the_weights() {
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Failed);
+    let mut a = app();
+    let mut doc = a.doc().document.clone();
+    doc["geometry"].as_object_mut().unwrap().remove("member_materials");
+    assert!(a.load(doc, None, "opened", true));
+    a.open_command("export_bom");
+    let form = a.form().unwrap();
+    assert!(form.field("download_tubes").unwrap().enabled);
+    assert!(form.deferred.is_none());
+    TEXTS.set(Status::Ready);
+}
+
+/// A stay's material conflict has no diagnostic of its own: Project checks
+/// still says it is waiting, and offers Retry after a failure.
+#[test]
+fn project_checks_hold_a_material_conflict_until_the_texts_arrive() {
+    MODULE.set(Status::Ready);
+    for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+        TEXTS.set(state);
+        let mut a = app();
+        let mut doc = a.doc().document.clone();
+        doc["geometry"]["joining"] = json!({"joints": {"top_head": {"method": "bonded"}}});
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425", "source": "columbus-2023-bent-stays p. 28", "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("project_checks");
+        let form = a.form().unwrap();
+        let Some(Kind::Table { rows, .. }) = form.field("findings").map(|f| &f.kind) else { panic!("no findings") };
+        assert!(rows.iter().any(|r| r[0] == Lang::It.t(key)), "{key}: {rows:?}");
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
+    }
+    TEXTS.set(Status::Ready);
+}

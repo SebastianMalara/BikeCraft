@@ -1085,7 +1085,7 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
     }
     f.notes.push(c.lang.f(
         "driveParts.modelData",
-        &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &configurator::key_data(c.lang, r))],
+        &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &drive_door::key_data(c.lang, r).unwrap_or_else(|| "…".into()))],
     ));
     let catalog = &doc["drivetrain"]["catalog"];
     let mounts = mount_ids(r);

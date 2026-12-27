@@ -136,6 +136,10 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
+  if ! grep -q 'lazy_member_mass::report' "$out/parts.txt"; then
+    echo "build-web.sh: guarded member_mass report is missing from the deferred module" >&2
+    exit 1
+  fi
   for entry in build action control legend; do
     if ! grep -q "::my_parts_slider::${entry}$" "$out/parts.txt"; then
       echo "build-web.sh: slider $entry missing from the deferred module (inlined into startup?)" >&2
@@ -156,7 +160,7 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   fi
   mv "$out/split.txt" "$out/parts.txt"
   # On the list the splitter gets, so no later pass can drop an entry point unseen.
-  for entry in workshop miter cnc bag workshop_action miter_action cnc_action bag_action miter_instant; do
+  for entry in workshop miter cnc bag joint_table workshop_action miter_action cnc_action bag_action miter_instant; do
     if ! grep -q "lazy_officina::${entry}\$" "$out/parts.txt"; then
       echo "build-web.sh: guarded officina $entry is missing from the deferred module (called past forms::officina_door, or inlined into a startup caller?)" >&2
       exit 1

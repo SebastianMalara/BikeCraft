@@ -1292,8 +1292,16 @@ pub(crate) fn apply_geometry_with_components(
         d["evidence"][field] =
             json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
     }
-    // Mixed edit: the material map goes on after the geometry.
-    apply_member_materials(&mut d["geometry"], materials);
+    // Mixed edit: guard the geometry-only candidate against the original
+    // selections before applying the material map (§10 text 1).
+    if !materials.is_null() {
+        if d["geometry"].get("joining").is_some() {
+            let before_spec = models::frame_spec(&original)?;
+            let after_geom_spec = models::frame_spec(&d["geometry"])?;
+            crate::joining::guard(Some(&before_spec), &after_geom_spec, resources)?;
+        }
+        apply_member_materials(&mut d["geometry"], materials);
+    }
     let mut result = documents::load_document(&d)?;
     if !bound_slider && result["constraints"]["frame_locked"] == false {
         if let Some(bridges) = result["geometry"]

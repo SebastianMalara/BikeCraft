@@ -152,6 +152,14 @@ fn member_label(id: &str, language: usize) -> &str {
             "Pontet de haubans",
             "Ponte das escoras superiores",
         ],
+        "steering_column" => [
+            "Colonna sterzo",
+            "Steering column",
+            "Lenksäule",
+            "Columna de dirección",
+            "Colonne de direction",
+            "Coluna de direção",
+        ],
         "dropout" => [
             "Forcellino",
             "Dropout",
@@ -225,10 +233,13 @@ fn ends(role: &str, frame: &Value, spec: &bikecraft_core::models::FrameSpec) -> 
         }
     };
     if let Some(id) = role.strip_prefix("extra_tube_") {
-        let extra = frame["extra_tubes"]
-            .as_array()?
-            .iter()
-            .find(|t| t["id"] == id && t["material"].is_string())?;
+        let extra = frame["extra_tubes"].as_array()?.iter().find(|t| {
+            t["id"] == id
+                && (t["material"].is_string()
+                    || (id == "steering-column"
+                        && bikecraft_core::member_mass::is_long_john_spec(spec)
+                        && spec.member_materials.contains_key("steering_column")))
+        })?;
         return Some(["start", "end"].map(|end| {
             let host = extra[format!("{end}_host")].as_str().unwrap_or("—");
             profile(&format!("extra:{id}:{end}"), host.to_owned())
@@ -505,6 +516,9 @@ pub(crate) fn end_view(svg: &mut String, view: &EndView, x: f64, y: f64, it: boo
 struct TubeSheet<'a> {
     project: &'a str,
     member: &'a str,
+    /// The title's language: the sheet's Italian or English, except where the
+    /// member has its name in all six.
+    name_lang: usize,
     specification: String,
     row: &'a Value,
     ends: [End; 2],
@@ -895,7 +909,7 @@ impl TubeSheet<'_> {
         let mid = w / 2.;
         let width = mid - 21.;
         write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
-        let mut name = member_label(self.member, lang).to_uppercase();
+        let mut name = member_label(self.member, self.name_lang).to_uppercase();
         if self.member.ends_with("_drive") {
             name.push_str(t(" (lato trasmissione)", " (drive side)"));
         }
@@ -1124,7 +1138,8 @@ pub(crate) fn drawings(
     let spec = frame_spec(&input).map_err(|error| error.message)?;
     let frame = geometry::solve(&spec, resources).map_err(|error| error.message)?;
     let mut rows = resolved_workshop_members(&spec, &frame).map_err(|error| error.message)?;
-    let lang = language_index(language).min(1);
+    let full_lang = language_index(language);
+    let lang = full_lang.min(1);
     let page_mm = [page_mm[0].max(page_mm[1]), page_mm[0].min(page_mm[1])];
     if let Some(rows) = rows.as_array_mut() {
         rows.sort_by_key(|row| {
@@ -1137,27 +1152,27 @@ pub(crate) fn drawings(
         if only.is_some_and(|selected| selected != id) {
             continue;
         }
-        let role = match id {
-            "chainstay_left" => "chain_left",
-            "chainstay_drive" => "chain_drive",
-            "seatstay_left" => "seat_left",
-            "seatstay_drive" => "seat_drive",
-            _ => id,
-        };
-        let Some(ends) = ends(role, &frame, &spec) else {
+        let role = bikecraft_core::member_mass::member_role_id_for(&spec, id);
+        let Some(ends) = ends(id, &frame, &spec).or_else(|| ends(role, &frame, &spec)) else {
             continue;
         };
         let Some(StockSize {
             ends: [first, last],
             wall: [thin, thick],
-        }) = section_spec(role, &frame, &spec)
+        }) = section_spec(id, &frame, &spec).or_else(|| section_spec(role, &frame, &spec))
         else {
             continue;
         };
         let stock = row["stock"]["code"]
             .as_str()
             .map(bikecraft_core::parts::label);
-        let material = joining::material(&spec, role, resources).map_or_else(
+        let chosen = spec.member_materials.contains_key(role);
+        let material = if chosen {
+            joining::effective_member_material(&spec, role, resources)
+        } else {
+            joining::material(&spec, role, resources)
+        }
+        .map_or_else(
             || {
                 [
                     "Materiale non specificato",
@@ -1168,7 +1183,7 @@ pub(crate) fn drawings(
                     "Material não indicado",
                 ][lang]
             },
-            |material| member_label(material, lang),
+            |material| member_label(material, if chosen { full_lang } else { lang }),
         );
         let size = |[width, height]: [f64; 2]| {
             if (width - height).abs() < 1e-6 {
@@ -1193,10 +1208,26 @@ pub(crate) fn drawings(
         if let Some(stock) = stock.filter(|stock| *stock != "DECLARED" && *stock != material) {
             write!(specification, " · {stock}").unwrap();
         }
+        let info = bikecraft_core::member_mass::member_material_info(&spec, role, resources);
+        if info.conflict {
+            let chosen = info.chosen.map_or("—", |m| {
+                member_label(bikecraft_core::member_mass::material_name(m), full_lang)
+            });
+            let stock_alloy = info.stock_alloy.map_or("—", |m| {
+                member_label(bikecraft_core::member_mass::material_name(m), full_lang)
+            });
+            let sku = info.stock_code.as_deref().unwrap_or("—");
+            write!(specification, " · ⚠ {chosen} / {stock_alloy} ({sku})").unwrap();
+        }
         output.push(
             TubeSheet {
                 project: &spec.name,
                 member: role,
+                name_lang: if role == "steering_column" {
+                    full_lang
+                } else {
+                    lang
+                },
                 specification,
                 row,
                 ends,
@@ -1415,5 +1446,66 @@ mod tests {
         .unwrap()
         .remove(0);
         assert_eq!(page.svg.matches("data-cope").count(), 2);
+    }
+
+    #[test]
+    fn conflicting_member_material_shows_both_alloys_and_sku_on_tube_sheet() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let mut document: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        document["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        document["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425",
+            "source": "columbus-2023-bent-stays p. 28",
+            "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        let page = sheets(
+            &document,
+            &resources,
+            "en",
+            [297., 210.],
+            Some("chainstay_left"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(
+            page.svg.contains("Carbon"),
+            "missing chosen alloy: {}",
+            page.svg
+        );
+        assert!(
+            page.svg.contains("Steel"),
+            "missing stock alloy: {}",
+            page.svg
+        );
+        assert!(
+            page.svg.contains("ZON114V10425"),
+            "missing SKU: {}",
+            page.svg
+        );
+        // Italian tube sheet localizes both conflict alloys too.
+        let it_page = sheets(
+            &document,
+            &resources,
+            "it",
+            [297., 210.],
+            Some("chainstay_left"),
+            "",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(
+            it_page.svg.contains("Carbonio")
+                && it_page.svg.contains("Acciaio")
+                && it_page.svg.contains("ZON114V10425"),
+            "missing localized IT conflict alloys/SKU: {}",
+            it_page.svg
+        );
     }
 }
