@@ -68,7 +68,9 @@ fn word(key: &str, lang: &str) -> String {
 #[test]
 fn every_text_table_s_headers_stand_apart_in_every_language() {
     const MM: &str = " mm";
-    let tables: [(&str, &[(&str, &str)], &[f64]); 5] = [
+    // A table's name, its columns as (key, unit) and their widths.
+    type Spec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [f64]);
+    let tables: [Spec; 5] = [
         (
             "family",
             &[("run.size", ""), ("=Stack mm", ""), ("=Reach mm", ""), ("run.seat", MM), ("run.head", MM), ("run.stand", MM), ("=Rev.", ""), ("run.checks", "")],
