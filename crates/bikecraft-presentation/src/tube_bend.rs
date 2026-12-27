@@ -188,6 +188,58 @@ pub(crate) fn mirror_stay_onto_other(rear: &mut Value, role: &str) -> CoreResult
     Ok(())
 }
 
+pub(crate) const OFF_CENTRE_HOST_MSG: &str =
+    "This start host is off the centre plane; unlink the stays to edit the station";
+
+/// Endpoints of a stay start host tube in construction coordinates.
+pub(crate) fn stay_host_axis(
+    geometry: &Value,
+    spec: &FrameSpec,
+    tube: &str,
+) -> Option<([f64; 3], [f64; 3])> {
+    let points = &geometry["points"];
+    match tube {
+        "bb_shell" => {
+            let bb = p(&points["bb"]);
+            Some((
+                [bb[0], -spec.bb_width / 2., bb[2]],
+                [bb[0], spec.bb_width / 2., bb[2]],
+            ))
+        }
+        "rear_axle" => {
+            let rear = p(&points["rear_axle"]);
+            Some((
+                [rear[0], -spec.rear_old / 2., rear[2]],
+                [rear[0], spec.rear_old / 2., rear[2]],
+            ))
+        }
+        "seat_tube" => Some((p(&points["bb"]), p(&points["seat_top"]))),
+        "head_tube" => Some((p(&points["head_bottom"]), p(&points["head_top"]))),
+        _ => geometry["tubes"]
+            .as_object()
+            .and_then(|tubes| tubes.get(tube))
+            .map(|t| (p(&t["start"]), p(&t["end"])))
+            .or_else(|| {
+                geometry["extra_tubes"]
+                    .as_array()
+                    .and_then(|tubes| tubes.iter().find(|t| t["id"].as_str() == Some(tube)))
+                    .map(|t| (p(&t["start"]), p(&t["end"])))
+            }),
+    }
+}
+
+/// Whether mirroring a start station onto the other side keeps the pair
+/// mirrored. The bottom bracket shell host is reflected (station 1 - f); any
+/// other host must lie in the bike's centre plane (Y = 0 along the whole tube)
+/// and be resolvable by the drawing.
+pub(crate) fn mirrored_host_station(geometry: &Value, spec: &FrameSpec, tube: &str) -> bool {
+    if tube == "bb_shell" {
+        return true;
+    }
+    stay_host_axis(geometry, spec, tube)
+        .is_some_and(|(a, b)| a[1].abs() <= 1e-6 && b[1].abs() <= 1e-6)
+}
+
 fn number_field(value: &Value, key: &str) -> CoreResult<Option<f64>> {
     match value.get(key) {
         None => Ok(None),
@@ -222,8 +274,8 @@ fn replace_stay_bends(stay: &mut Value, value: &Value) -> CoreResult<()> {
     Ok(())
 }
 
-/// Per-side stay edits: the linkage, section, attachments and catalogue fit.
-/// A section and its custom bends can be validated together.
+/// Per-side stay edits: the linkage, section, attachments, host station and
+/// catalogue fit. A section and its custom bends can be validated together.
 /// Without the option the result is mirrored onto the other side.
 fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Option<Value>> {
     let keys = [
@@ -231,6 +283,7 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         "set_section",
         "set_deformations",
         "set_attachment",
+        "set_start_host",
         "set_catalog_fit",
     ];
     let present: Vec<_> = keys.iter().filter(|k| input.get(**k).is_some()).collect();
@@ -266,10 +319,27 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         }
         return Ok(Some(rear));
     }
-    let link = linked(&rear, family, input);
+    // Like stay attachment drags, set_start_host takes linkage from the
+    // document only and ignores link_stays in the request.
+    let link = if input.get("set_start_host").is_some() {
+        linked(&rear, family, &Value::Null)
+    } else {
+        linked(&rear, family, input)
+    };
     if rear.is_null() {
         rear = implicit_stays(base)?;
     }
+    let other = format!(
+        "{family}_{}",
+        if role.ends_with("_left") {
+            "drive"
+        } else {
+            "left"
+        }
+    );
+    let other_host_tube = rear["stays"][&other]["start_host"]["tube"]
+        .as_str()
+        .map(str::to_owned);
     let stay = &mut rear["stays"][role];
     if !stay.is_object() {
         return Err(CoreError::validation("Unknown stay"));
@@ -322,6 +392,37 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
         if let Some(end) = end {
             stay["end_offset_mm"] = json!(end);
         }
+    } else if let Some(host) = input.get("set_start_host") {
+        // The station along the stay's current host tube; the tube itself
+        // never changes here. A start held by the shared seat stay joint
+        // follows the joint, so it has no editable station.
+        if stay["start_at_seat_stay_joint"] == true {
+            return Err(CoreError::geometry(
+                "The seat stay joint holds this start, so it has no host station to edit",
+            ));
+        }
+        if host.get("tube").is_some() {
+            return Err(CoreError::validation(
+                "The stay keeps its host tube; only the position along it can change",
+            ));
+        }
+        let fraction = number_field(host, "fraction")?
+            .ok_or_else(|| CoreError::validation("Expected a start host fraction"))?;
+        let tube = stay["start_host"]["tube"]
+            .as_str()
+            .ok_or_else(|| CoreError::validation("This stay has no host tube"))?
+            .to_owned();
+        if link {
+            if other_host_tube.as_deref() != Some(tube.as_str()) {
+                return Err(CoreError::geometry(
+                    "Linked stays must share a start host tube to edit the station",
+                ));
+            }
+            if !mirrored_host_station(&base.geometry, &base.spec, &tube) {
+                return Err(CoreError::geometry(OFF_CENTRE_HOST_MSG));
+            }
+        }
+        stay["start_host"]["fraction"] = json!(fraction);
     } else if let Some(fit) = input.get("set_catalog_fit") {
         let tube = &mut stay["catalog_tube"];
         if !tube.is_object() {
@@ -358,6 +459,22 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let role = stay_role(id);
     if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
+    }
+    if role.is_none() {
+        if input.get("set_attachment").is_some() || input.get("set_start_host").is_some() {
+            return Err(CoreError::validation("Attachment edits apply to stays"));
+        }
+        if [
+            "set_per_side",
+            "set_section",
+            "set_deformations",
+            "set_catalog_fit",
+        ]
+        .iter()
+        .any(|k| input.get(*k).is_some())
+        {
+            return Err(CoreError::validation("Stay edits apply to stays"));
+        }
     }
     if let Some(role) = role {
         if let Some(rear) = side_change(&base, input, role)? {
@@ -1645,5 +1762,33 @@ mod per_side_tests {
                 section.validate(row["wall_mm"].as_f64().unwrap()).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn non_stay_members_refuse_stay_only_edits() {
+        let res = res();
+        let doc = bikecraft_core::projects::new("road", None, &res).unwrap();
+        let c = &super::super::preview(&doc, "side", &res).unwrap()["controls"];
+        let values = json!({"reach":c["reach"],"stack":c["stack"],"chainstay":c["chainstay"],"bb_drop":c["bb_drop"]});
+        let cases = [
+            ("set_section", json!({"diameter_mm":28.6,"wall_mm":0.8})),
+            ("set_per_side", json!(true)),
+            ("set_deformations", json!([])),
+            ("set_catalog_fit", json!({"tip_cut_mm":10.})),
+        ];
+        let mut accepted = Vec::new();
+        for (key, value) in cases {
+            let mut input =
+                json!({"document":doc,"view":"side","member":"seat_tube","values":values});
+            input[key] = value;
+            match change(&input, &res) {
+                Ok(out) => accepted.push(format!(
+                    "{key} (seat_bend_offset={})",
+                    out["document"]["geometry"]["seat_bend_offset"]
+                )),
+                Err(err) => assert!(err.message.contains("apply to stays"), "{key}: {err:?}"),
+            }
+        }
+        assert!(accepted.is_empty(), "non-stay edits accepted: {accepted:?}");
     }
 }

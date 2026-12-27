@@ -602,17 +602,7 @@ fn solve_with_seat_policy(
             _ => Default::default(),
         };
         let hosts = |tube: &str, fraction: f64| {
-            if tube == "seat_tube" && spec.seat_stay_drop > 0. {
-                let host = crate::accessories::Host::for_tube(tube, &result, spec, &Value::Null)?;
-                let station = host.length() * fraction - spec.seat_stay_drop;
-                if station <= 0. {
-                    return Err(CoreError::geometry(
-                        "Seat stay drop leaves its declared host",
-                    ));
-                }
-                return Ok(host.sample(station)?.origin);
-            }
-            crate::topology::host_point(tube, fraction, &result, spec, &axes)
+            resolve_stay_host_point(tube, fraction, &result, spec, &axes)
         };
         let rear_result = crate::rear_triangle::resolve(
             custom,
@@ -796,6 +786,74 @@ fn solve_with_seat_policy(
     );
     Ok(result)
 }
+/// Endpoints of extra tubes already resolved in `geometry`.
+fn solved_extra_axes(geometry: &Value) -> CoreResult<std::collections::BTreeMap<String, (P, P)>> {
+    geometry["extra_tubes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            let id = t["id"]
+                .as_str()
+                .ok_or_else(|| CoreError::geometry("Missing extra tube id"))?
+                .to_owned();
+            Ok((
+                id,
+                (
+                    crate::interfaces::vector(&t["start"])?,
+                    crate::interfaces::vector(&t["end"])?,
+                ),
+            ))
+        })
+        .collect()
+}
+
+fn resolve_stay_host_point(
+    tube: &str,
+    fraction: f64,
+    geometry: &Value,
+    spec: &FrameSpec,
+    axes: &std::collections::BTreeMap<String, (P, P)>,
+) -> CoreResult<P> {
+    if tube == "seat_tube" && spec.seat_stay_drop > 0. {
+        let host = crate::accessories::Host::for_tube(tube, geometry, spec, &Value::Null)?;
+        let station = host.length() * fraction - spec.seat_stay_drop;
+        if station <= 0. {
+            return Err(CoreError::geometry(
+                "Seat stay drop leaves its declared host",
+            ));
+        }
+        return Ok(host.sample(station)?.origin);
+    }
+    crate::topology::host_point(tube, fraction, geometry, spec, axes)
+}
+
+/// Position of a stay start host at `fraction`, matching the frame solver
+/// (including bent tubes and seat stay drop).
+pub fn stay_host_point(
+    tube: &str,
+    fraction: f64,
+    geometry: &Value,
+    spec: &FrameSpec,
+) -> CoreResult<P> {
+    let axes = solved_extra_axes(geometry)?;
+    resolve_stay_host_point(tube, fraction, geometry, spec, &axes)
+}
+
+/// Developed length of a stay start host tube, matching `stay_host_point`.
+pub fn stay_host_length(tube: &str, geometry: &Value, spec: &FrameSpec) -> CoreResult<f64> {
+    if tube == "bb_shell" {
+        return Ok(spec.bb_width);
+    }
+    if tube == "rear_axle" {
+        return Ok(spec.rear_old);
+    }
+    if let Some((start, end)) = solved_extra_axes(geometry)?.get(tube) {
+        return Ok(norm(sub(*end, *start)));
+    }
+    Ok(crate::accessories::Host::for_tube(tube, geometry, spec, &Value::Null)?.length())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
