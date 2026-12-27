@@ -172,7 +172,7 @@ fn warnings(edit: impl FnOnce(&mut BikeCraftApp, &mut Value)) -> Vec<String> {
     let mut document = road(&app);
     edit(&mut app, &mut document);
     open(&mut app, document);
-    crate::forms::officina::joint_checks(&app).into_iter().filter(|(warn, _)| *warn).map(|(_, text)| text).collect()
+    crate::forms::officina::joint_checks(&app).0.into_iter().filter(|(warn, _)| *warn).map(|(_, text)| text).collect()
 }
 
 fn says(found: &[String], sentence: &str) {
@@ -190,7 +190,7 @@ fn the_unknown_material_warning_is_in_words() {
         *document = response["result"]["document"].clone();
         document["geometry"]["joining"] = json!({"default":{"method":"fillet_brazed"}});
     });
-    says(&found, "Oberrohr → Steuerrohr: Oberrohr hat keinen bekannten Werkstoff, daher wird die Verträglichkeit nicht geprüft");
+    says(&found, "Oberrohr → Steuerrohr: für Oberrohr ist kein Werkstoff bekannt, Verträglichkeit nicht geprüft");
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn the_incompatible_material_warning_is_in_words() {
         document["geometry"]["joining"] = json!({"default":{"method":"lugged_brazed"}});
     });
     let method = Lang::De.t("joints.method.lugged_brazed");
-    says(&found, &format!("Oberrohr → Steuerrohr: {method} kann Rohre aus Titan nicht verbinden"));
+    says(&found, &format!("Oberrohr → Steuerrohr: Werkstoff passt nicht zum Verfahren (Titan, {method})"));
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn the_dissimilar_metals_warning_is_in_words() {
         document["geometry"]["top_tube"]["code"] = json!("MTO317T101");
         document["geometry"]["joining"] = json!({"default":{"method":"tig"}});
     });
-    says(&found, "Oberrohr → Sitzrohr: WIG kann Aluminium + Titan nicht miteinander verschmelzen");
+    says(&found, "Oberrohr → Sitzrohr: Mit WIG kannst du Aluminium, Titan nicht miteinander verschweißen");
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn the_filler_warning_is_in_words_and_names_the_alloy() {
     let found = warnings(|_, document| {
         document["geometry"]["joining"] = json!({"default":{"method":"tig","filler_alloy":"er4043"}});
     });
-    says(&found, "Unterrohr → Steuerrohr: Zusatzwerkstoff AWS A5.10 ER4043 passt nicht zu Rohren aus Stahl");
+    says(&found, "Unterrohr → Steuerrohr: der Zusatzwerkstoff AWS A5.10 ER4043 passt nicht zu Stahl");
 }
 
 /// A road frame with a housing stop and a vent on each of two tubes.
@@ -286,7 +286,7 @@ fn the_joint_sheet_names_the_filler_as_its_picker_does() {
     document["geometry"]["joining"] = json!({"default":{"method":"tig","filler_alloy":"er4043"}});
     open(&mut app, document);
     let report = app.engine.query("frame.workshop", json!({"document":app.doc().document})).unwrap();
-    let (_, rows, _) = crate::forms::officina::joint_sheet(Lang::It, &app.tubes(), &report, "0123456789");
+    let (_, rows, _) = crate::forms::lazy_officina::joint_sheet(Lang::It, &app.tubes(), &report, None, "0123456789");
     assert!(rows.iter().all(|row| row.last().unwrap() == "AWS A5.10 ER4043"), "{rows:?}");
 }
 
@@ -372,7 +372,7 @@ fn the_joint_sheet_names_the_sides_in_its_language() {
     for (lang, right, left) in [(Lang::De, "RECHTS", "LINKS"), (Lang::En, "RIGHT", "LEFT"), (Lang::Pt, "DIR", "ESQ")] {
         let app = shifter_road(lang);
         let report = app.engine.query("frame.workshop", json!({"document":app.doc().document})).unwrap();
-        let (_, _, notes) = crate::forms::officina::joint_sheet(lang, &app.tubes(), &report, "0123456789");
+        let (_, _, notes) = crate::forms::lazy_officina::joint_sheet(lang, &app.tubes(), &report, None, "0123456789");
         let edges = notes.iter().map(|(_, note)| note).find(|note| note.contains(" / ")).cloned().unwrap_or_default();
         assert!(edges.contains(&format!("{right} ")) && edges.contains(&format!("/ {left} ")), "{edges}");
     }

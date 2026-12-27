@@ -131,11 +131,12 @@ shell_files!(
     "shell-diagram-fit.json",
     "shell-diagram-parts.json",
     "shell-diagram-size-run.json",
-"shell-diagram-color-sc2.json",
+    "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
     // Why a file was withheld or a record refused, and the add-tube panel's own texts.
     "shell-diagram-reasons.json",
+    "shell-diagram-member-mass.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;
@@ -514,6 +515,27 @@ pub fn placeholders(pattern: &str) -> Vec<String> {
     out
 }
 
+/// A tube estimate with its number: a positive weight under a gram never reads 0 g.
+#[inline(never)]
+pub(crate) fn estimate_g(lang: Lang, grams: f64, decimals: usize) -> String {
+    let under = grams > 0.0 && grams < 1.0;
+    let mass = lang.number(if under { 1.0 } else { grams }, if under { 0 } else { decimals });
+    let text = lang.f("section.mass", &[("mass", &mass)]);
+    if under { text.replacen('≈', "<", 1) } else { text }
+}
+
+#[cfg(test)]
+mod estimate_tests {
+    use super::*;
+
+    #[test]
+    fn a_weight_under_a_gram_never_reads_zero() {
+        assert_eq!(estimate_g(Lang::It, 0.4, 0), "< 1 g (stima)");
+        assert_eq!(estimate_g(Lang::It, 0.04, 1), "< 1 g (stima)");
+        assert_eq!(estimate_g(Lang::It, 1.2, 0), "≈ 1 g (stima)");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -823,6 +845,7 @@ mod tests {
                 &["diagram.reason.{message}", "diagram.reason.overlap", "diagram.reason.attachmentEnd", "diagram.reason.glyph"],
                 "`has` above them",
             ),
+            ("forms/esporta.rs", &["diagram.mass.filler.line"], "desktop only, where every text is in the binary"),
             ("forms/officina.rs", &["run.{code}"], "a startup `run.` key"),
             ("forms/telaio.rs", &["mine.joint.{id}"], "`has` inside the loop over the two keys"),
             ("forms/tubi.rs", &["diagram.refusal.freeWaypoints", "diagram.refusal.mountTubeLength"], "`has` below the list"),
@@ -875,7 +898,7 @@ mod tests {
         for path in files {
             let file = path.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/");
             // The deferred code itself (its doors wait for the texts), this file and tests.
-            if ["panel_diagram", "my_parts", "lazy_parts_shapes", "i18n.rs", "_tests.rs"].iter().any(|s| file.contains(s)) {
+            if ["panel_diagram", "my_parts", "lazy_parts_shapes", "lazy_member_mass", "i18n.rs", "_tests.rs"].iter().any(|s| file.contains(s)) {
                 continue;
             }
             let text = std::fs::read_to_string(&path).unwrap();

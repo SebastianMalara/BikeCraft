@@ -6,11 +6,16 @@
 //! The Disegno tree group and the pack run stay in [`super::officina`], so the
 //! startup download never calls into the deferred module before it is loaded.
 
+use super::member_mass_door::JointCauses;
+use bikecraft_core::FamilyTubes;
 use super::{
     componenti::deferred::{self, Status},
     lazy_officina, no_instant, Ctx, Form, Outcome, Panel,
 };
 use crate::app::BikeCraftApp;
+use crate::i18n::Lang;
+use crate::sheet_pdf::table::Table;
+use serde_json::Value;
 
 pub(crate) const PANELS: &[Panel] = &[
     Panel { cmd: "tube_stock", frame_lock: false, build: workshop, apply: |_| Ok(None), instant: no_instant, action: workshop_action },
@@ -71,6 +76,13 @@ action!(workshop_action);
 action!(miter_action);
 action!(cnc_action);
 action!(bag_action);
+
+/// The joint sheet as a PDF table, for the size family's archive. `None` until
+/// the module is here.
+#[inline(never)]
+pub(crate) fn joint_table(lang: Lang, tubes: &FamilyTubes, report: &Value, causes: &JointCauses, revision: &str) -> Option<Table> {
+    gate(deferred::module_status(), || lazy_officina::joint_table(lang, tubes, report, causes, revision))
+}
 
 #[inline(never)]
 fn miter_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {

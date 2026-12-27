@@ -4,7 +4,8 @@ use crate::{
     app::BikeCraftApp,
     engine::frame,
     export_job::{self, Export},
-    forms::{esporta, officina},
+    forms::{esporta, member_mass_door, officina, officina_door},
+    i18n::Lang,
     io, sheet,
 };
 use bikecraft_core::{
@@ -12,7 +13,7 @@ use bikecraft_core::{
     size_run::{activate, active, single},
 };
 use bikecraft_sheet_pdf::{batch, family, job::Job, table::Table};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 fn prefix(doc: &Value) -> Option<String> {
     let member = active(doc)?;
@@ -56,7 +57,11 @@ fn check_label(lang: crate::i18n::Lang, code: &str) -> &'static str {
         name => name,
     };
     let key = format!("run.{name}");
-    if lang.has(&key) { lang.t(&key) } else { lang.t("run.review") }
+    if lang.has(&key) {
+        lang.t(&key)
+    } else {
+        lang.t("run.review")
+    }
 }
 
 fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (Table, String) {
@@ -201,7 +206,26 @@ fn member_files(
     let hash = revision(&single(&d));
     let label = prefix(&d).ok_or_else(|| lang.t("run.failed").to_owned())?;
     let view = doc.sheet.view;
-    let shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    let mut shop = app.engine.query("frame.workshop", json!({"document":d}))?;
+    // The web build's workshop report has no tube weights: ask the deferred
+    // module for this size's, as the procurement CSV does for the open one.
+    if member_mass_door::has_member_materials(&d) && shop.get("member_masses").is_none() {
+        shop["member_masses"] = member_mass_door::report_of(app, &d).ok_or_else(|| waiting(lang))??;
+    }
+    // The procurement CSV names the joints without a filler, as the standalone
+    // one does. Only those: the size file never listed filler amounts.
+    #[cfg(not(target_family = "wasm"))]
+    let tube_shop = &{
+        let mut with = shop.clone();
+        let mut fillers = app.engine.query("frame.workshop", json!({"document":d,"fillers":true}))?["fillers"].take();
+        if let Some(joints) = fillers["joints"].as_array_mut() {
+            joints.retain(|joint| joint["filler_unavailable_reason"].is_string());
+        }
+        with["fillers"] = fillers;
+        with
+    };
+    #[cfg(target_family = "wasm")]
+    let tube_shop = &shop;
     // Private references and free notes stay in the document. Stamp the
     // drawing with the revision of the actual member, before redaction.
     d.as_object_mut().unwrap().remove("rider");
@@ -233,7 +257,7 @@ fn member_files(
     for row in &mut labels {
         row[2] = format!("{size} ({id}) · r{} · {}", &hash[..12], row[2]);
     }
-    let tubes = esporta::tube_purchase_csv(&shop, &scene["tube_details"], &d, esporta::DEFAULT_ALLOWANCE_MM, lang);
+    let tubes = esporta::tube_purchase_csv(tube_shop, &scene["tube_details"], &d, esporta::DEFAULT_ALLOWANCE_MM, lang);
     // Keep component inventory and its sources. Never include rider loads,
     // free-form inspection records or the saved rider profile in shop files.
     let inventory = scene["mass_properties"]["inventory"].as_array().filter(|a| !a.is_empty()).map(|items| {
@@ -246,7 +270,8 @@ fn member_files(
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
-    let joints = officina::joint_table(lang, family, &shop, &hash);
+    let causes = member_mass_door::joint_causes(app, &d).ok_or_else(|| waiting(lang))?;
+    let joints = officina_door::joint_table(lang, family, &shop, &causes, &hash).ok_or_else(|| waiting(lang))?;
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![
@@ -269,7 +294,11 @@ fn member_files(
                     .filter_map(|c| c["joint"].as_str())
                     .map(|id| {
                         let key = format!("shop.jointLabels.{id}");
-                        if lang.has(&key) { lang.t(&key) } else { id }
+                        if lang.has(&key) {
+                            lang.t(&key)
+                        } else {
+                            id
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join(" / ");
@@ -342,7 +371,16 @@ fn member_files(
     })
 }
 
+/// The line about tube weights that holds the archive back.
+fn waiting(lang: Lang) -> String {
+    member_mass_door::hold(lang).map(|(_, line)| line).unwrap_or_default()
+}
+
 fn archive(app: &BikeCraftApp) -> Result<Export, String> {
+    // Every size's joint sheet takes the deferred texts: the same rule as its PDF.
+    if member_mass_door::hold(app.lang()).is_some() {
+        return Err(waiting(app.lang()));
+    }
     let mut options = sheet::Options::for_app(app);
     let lang = app.lang();
     options.title.clear();
@@ -401,6 +439,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
                 }
             }
         });
+        let held = member_mass_door::hold(lang);
         let doc = app.doc_mut();
         let members = frame(doc.history.document())["size_family"]["members"].as_array().unwrap();
         let ids = &mut doc.sheet.selected_sizes;
@@ -409,17 +448,29 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
             for m in members {
                 let id = m["id"].as_i64().unwrap();
                 let mut selected = ids.contains(&id);
-                if ui.checkbox(&mut selected, m["label"].as_str().unwrap()).changed() {
+                let tick = ui.checkbox(&mut selected, m["label"].as_str().unwrap());
+                if tick.changed() {
                     doc.sheet.export_notes.1.clear();
                     ids.retain(|n| *n != id);
                     if selected {
                         ids.push(id)
                     }
+                    // A click focuses nothing: Tab has to go on from the box.
+                    if held.is_some() {
+                        tick.request_focus();
+                    }
                 }
             }
         });
-        let zip = || egui::Button::new(format!("{} · ZIP ({})", lang.t("run.files"), ids.len()));
-        if !ids.is_empty() && ui.add_enabled(!waiting, zip()).on_hover_text(lang.t("run.archive")).clicked() {
+        let mut zip = false;
+        if !ids.is_empty() {
+            let label = format!("{} · ZIP ({})", lang.t("run.files"), ids.len());
+            let ready = !waiting && held.is_none();
+            let button = ui.add_enabled(ready, egui::Button::new(label)).on_hover_text(lang.t("run.archive"));
+            zip = button.clicked();
+            member_mass_door::sizes_wait(&mut app.announcements, ui, lang, &button);
+        }
+        if zip {
             let archive = archive(app);
             if let Ok(Export::Encode { job: Job::FamilyArchive { package }, .. }) = &archive {
                 let notes = package.table.notes.iter().map(|note| note.1.clone()).collect();
@@ -663,7 +714,8 @@ mod tests {
             TEXTS.set(status);
             h.run_steps(2);
             let disabled = |label: &str| h.get_by_label(label).accesskit_node().is_disabled();
-            assert_eq!([disabled("PDF"), disabled(&zip), disabled("CSV")], [waits, waits, false]);
+            // The archive holds tube weights too: it also waits after a failure, with Retry.
+            assert_eq!([disabled("PDF"), disabled(&zip), disabled("CSV")], [waits, status != Status::Ready, false]);
         }
         TEXTS.set(Status::Ready);
     }
@@ -815,6 +867,51 @@ mod tests {
         }
         let (_, pdf) = table(&app, true).unwrap().into_bytes().unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    /// The archive holds back on its own, whatever the joint sheet's PDF does.
+    #[test]
+    fn archive_waits_for_the_weight_texts() {
+        use crate::forms::componenti::deferred::{MODULE, Status, TEXTS};
+        let app = bench_frame();
+        MODULE.set(Status::Ready);
+        for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+            TEXTS.set(state);
+            assert_eq!(archive(&app).err().as_deref(), Some(app.lang().t(key)));
+        }
+        TEXTS.set(Status::Ready);
+    }
+
+    /// A size's procurement file names the joints left without filler, as the
+    /// standalone one does; a file with none stays as it was.
+    #[test]
+    fn a_size_procurement_file_names_the_joints_without_a_filler() {
+        let mut app = bench_frame();
+        let preview =
+            bikecraft_core::size_run::run(&json!({"action":"preview","document":app.doc().document}), app.engine.resources()).unwrap();
+        let mut result = bikecraft_core::size_run::run(
+            &json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}),
+            app.engine.resources(),
+        )
+        .unwrap();
+        app.commit(result["document"].take(), "size_run", "");
+        let tubes = |app: &BikeCraftApp| {
+            let id = active(&app.doc().document).unwrap()["id"].as_i64().unwrap();
+            let family = crate::forms::telaio::tubes_of(&app.doc().document);
+            member_files(app, &app.doc().document, &family, &sheet::Options::for_app(app), id).unwrap().tubes
+        };
+        let plain = tubes(&app);
+        assert!(!plain.contains("\"filler:"), "{plain}");
+        let mut doc = app.doc().document.clone();
+        let at = if doc.get("frame").is_some() { "/frame/geometry" } else { "/geometry" };
+        let geometry = doc.pointer_mut(at).unwrap();
+        geometry["joining"] = json!({"default": {"method": "tig", "fillet_radius_mm": 4.0}});
+        geometry["member_materials"] = json!({"head_tube": "carbon"});
+        app.commit(doc, "joining", "");
+        let csv = tubes(&app);
+        let rows: Vec<_> = csv.lines().filter(|l| l.starts_with("\"filler:")).collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert!(rows[0].starts_with("\"filler:top_head+down_head\""), "{rows:?}");
     }
 
     #[test]

@@ -1,0 +1,250 @@
+{
+  "diagram.mass.reason.unknown_material_density": {
+    "it": "Materiale sconosciuto: densità non disponibile",
+    "en": "Unknown material: density unavailable",
+    "de": "Werkstoff unbekannt: Dichte nicht verfügbar",
+    "es": "Material desconocido: densidad no disponible",
+    "fr": "Matériau inconnu : densité indisponible",
+    "pt": "Material desconhecido: densidade indisponível"
+  },
+  "diagram.mass.reason.invalid_head_tube_dimensions": {
+    "it": "Quote del tubo sterzo non valide",
+    "en": "Invalid head tube dimensions",
+    "de": "Ungültige Steuerrohrmaße",
+    "es": "Medidas del tubo de dirección no válidas",
+    "fr": "Cotes de la douille de direction non valides",
+    "pt": "Medidas do tubo de direção inválidas"
+  },
+  "diagram.mass.reason.loft_volume_absent": {
+    "it": "Volume del profilo non disponibile",
+    "en": "Profiled section volume unavailable",
+    "de": "Volumen des Profilrohrs nicht verfügbar",
+    "es": "Volumen del perfil no disponible",
+    "fr": "Volume de la section profilée indisponible",
+    "pt": "Volume da secção perfilada indisponível"
+  },
+  "diagram.mass.reason.unresolved_stay_dimensions": {
+    "it": "Lunghezza o sezione del fodero non calcolata",
+    "en": "Stay length or section unavailable",
+    "de": "Länge oder Querschnitt der Strebe nicht verfügbar",
+    "es": "Longitud o sección no disponible",
+    "fr": "Longueur ou section du tube arrière indisponible",
+    "pt": "Comprimento ou secção da escora indisponível"
+  },
+  "diagram.mass.reason.no_rear_triangle_stays": {
+    "it": "Nessun carro posteriore: geometria dei foderi assente",
+    "en": "No rear triangle block: stay geometry unavailable",
+    "de": "Kein Hinterbau definiert: Strebengeometrie nicht verfügbar",
+    "es": "Sin triángulo trasero: geometría de vainas y tirantes no disponible",
+    "fr": "Pas de triangle arrière : géométrie des bases et haubans indisponible",
+    "pt": "Sem triângulo traseiro: geometria das escoras indisponível"
+  },
+  "diagram.mass.reason.invalid_bridge_inner_axes": {
+    "it": "Spessore parete del ponticello non valido",
+    "en": "Invalid bridge wall thickness",
+    "de": "Ungültige Wandstärke des Stegs",
+    "es": "Espesor de pared del puente no válido",
+    "fr": "Épaisseur de paroi du pontet non valide",
+    "pt": "Espessura de parede da ponte inválida"
+  },
+  "diagram.mass.reason.unresolved_bridge_dimensions": {
+    "it": "Lunghezza o sezione del ponticello non calcolata",
+    "en": "Bridge length or section unavailable",
+    "de": "Länge oder Querschnitt des Stegs nicht verfügbar",
+    "es": "Longitud o sección del puente no disponible",
+    "fr": "Longueur ou section du pontet indisponible",
+    "pt": "Comprimento ou secção da ponte indisponível"
+  },
+  "diagram.mass.reason.legacy_long_john_cad_proxy_section": {
+    "it": "Sezione CAD indicativa del vecchio Long John: peso non calcolabile",
+    "en": "Legacy Long John CAD proxy section: weight unavailable",
+    "de": "CAD-Ersatzquerschnitt des alten Long John: Gewicht nicht verfügbar",
+    "es": "Sección CAD orientativa del Long John antiguo: peso no disponible",
+    "fr": "Section CAO indicative de l’ancien Long John : poids indisponible",
+    "pt": "Secção CAD indicativa do Long John antigo: peso indisponível"
+  },
+  "diagram.mass.reason.unresolved_steering_column_dimensions": {
+    "it": "Lunghezza o sezione della colonna sterzo non calcolata",
+    "en": "Steering column length or section unavailable",
+    "de": "Länge oder Querschnitt der Lenksäule nicht verfügbar",
+    "es": "Longitud o sección de la columna de dirección no disponible",
+    "fr": "Longueur ou section de la colonne de direction indisponible",
+    "pt": "Comprimento ou secção da coluna de direção indisponível"
+  },
+  "diagram.mass.reason.geometry_unavailable": {
+    "it": "Geometria non disponibile",
+    "en": "Geometry unavailable",
+    "de": "Geometrie nicht verfügbar",
+    "es": "Geometría no disponible",
+    "fr": "Géométrie indisponible",
+    "pt": "Geometria indisponível"
+  },
+  "diagram.mass.conflict": {
+    "it": "Scelta {chosen} contro catalogo {stock} (codice {sku})",
+    "en": "Choice {chosen} vs stock {stock} (SKU {sku})",
+    "de": "Gewählt: {chosen}, Lagerrohr: {stock} (Art.-Nr. {sku})",
+    "es": "Elegido {chosen} frente a tubo {stock} (ref. {sku})",
+    "fr": "Choix {chosen} contre tube {stock} (réf. {sku})",
+    "pt": "Escolha {chosen} contra tubo {stock} (ref. {sku})"
+  },
+  "diagram.mass.material.steel": {
+    "it": "Acciaio",
+    "en": "Steel",
+    "de": "Stahl",
+    "es": "Acero",
+    "fr": "Acier",
+    "pt": "Aço"
+  },
+  "diagram.mass.material.aluminium": {
+    "it": "Alluminio",
+    "en": "Aluminium",
+    "de": "Aluminium",
+    "es": "Aluminio",
+    "fr": "Aluminium",
+    "pt": "Alumínio"
+  },
+  "diagram.mass.material.titanium": {
+    "it": "Titanio",
+    "en": "Titanium",
+    "de": "Titan",
+    "es": "Titanio",
+    "fr": "Titane",
+    "pt": "Titânio"
+  },
+  "diagram.mass.material.carbon": {
+    "it": "Carbonio",
+    "en": "Carbon",
+    "de": "Carbon",
+    "es": "Carbono",
+    "fr": "Carbone",
+    "pt": "Carbono"
+  },
+  "diagram.mass.member.dropout_left": {
+    "it": "Forcellino sinistro",
+    "en": "Left dropout",
+    "de": "Linkes Ausfallende",
+    "es": "Puntera izquierda",
+    "fr": "Patte gauche",
+    "pt": "Ponteira esquerda"
+  },
+  "diagram.mass.member.dropout_drive": {
+    "it": "Forcellino destro",
+    "en": "Right dropout",
+    "de": "Rechtes Ausfallende",
+    "es": "Puntera derecha",
+    "fr": "Patte droite",
+    "pt": "Ponteira direita"
+  },
+  "diagram.mass.alloy.chosen": {
+    "it": "{material}, scelta tua",
+    "en": "{material}, your choice",
+    "de": "{material}, von dir gewählt",
+    "es": "{material}, elegido por ti",
+    "fr": "{material}, choisi par toi",
+    "pt": "{material}, escolhido por ti"
+  },
+  "diagram.mass.alloy.inferred": {
+    "it": "{material}, dedotto dal tubo",
+    "en": "{material}, from the tube stock",
+    "de": "{material}, vom Rohr abgeleitet",
+    "es": "{material}, deducido del tubo",
+    "fr": "{material}, déduit du tube",
+    "pt": "{material}, deduzido do tubo"
+  },
+  "diagram.mass.scope": {
+    "it": "solo tubo grezzo, senza giunti né vernice",
+    "en": "raw tube only, no joints or paint",
+    "de": "nur Rohrohr, ohne Fügestellen und Lack",
+    "es": "solo tubo bruto, sin uniones ni pintura",
+    "fr": "tube brut seul, sans assemblages ni peinture",
+    "pt": "só o tubo bruto, sem juntas nem pintura"
+  },
+  "diagram.mass.scope_cut": {
+    "it": "tagli modellati già tolti, senza giunti né vernice",
+    "en": "modelled end cuts taken off, no joints or paint",
+    "de": "modellierte Endschnitte abgezogen, ohne Fügestellen und Lack",
+    "es": "cortes modelados ya descontados, sin uniones ni pintura",
+    "fr": "coupes modélisées déjà déduites, sans assemblages ni peinture",
+    "pt": "cortes modelados já descontados, sem juntas nem pintura"
+  },
+  "diagram.mass.nominal_carbon": {
+    "it": "composito nominale, non un laminato",
+    "en": "nominal composite, not a layup",
+    "de": "nominaler Verbund, kein Lagenaufbau",
+    "es": "composite nominal, no un laminado",
+    "fr": "composite nominal, pas un drapage",
+    "pt": "compósito nominal, não um laminado"
+  },
+  "diagram.mass.unavailable": {
+    "it": "Non disponibile",
+    "en": "Not available",
+    "de": "Nicht verfügbar",
+    "es": "No disponible",
+    "fr": "Indisponible",
+    "pt": "Indisponível"
+  },
+  "diagram.mass.diag.incompatible_material": {
+    "it": "{joint}: materiale non adatto al metodo scelto ({material}, {method})",
+    "en": "{joint}: material does not suit the method ({material}, {method})",
+    "de": "{joint}: Werkstoff passt nicht zum Verfahren ({material}, {method})",
+    "es": "{joint}: material no apto para el método ({material}, {method})",
+    "fr": "{joint} : matériau inadapté à la méthode ({material}, {method})",
+    "pt": "{joint}: material não serve para o método ({material}, {method})"
+  },
+  "diagram.mass.diag.dissimilar_metals": {
+    "it": "{joint}: metalli diversi, la saldatura TIG non li unisce ({materials})",
+    "en": "{joint}: TIG cannot join {materials} together",
+    "de": "{joint}: Mit WIG kannst du {materials} nicht miteinander verschweißen",
+    "es": "{joint}: con TIG no puedes soldar juntos {materials}",
+    "fr": "{joint} : au TIG, tu ne peux pas souder ensemble {materials}",
+    "pt": "{joint}: em TIG não dá para soldar juntos {materials}"
+  },
+  "diagram.mass.diag.filler_mismatch": {
+    "it": "{joint}: il materiale d’apporto {filler} non va bene per {material}",
+    "en": "{joint}: filler {filler} does not match {material}",
+    "de": "{joint}: der Zusatzwerkstoff {filler} passt nicht zu {material}",
+    "es": "{joint}: el aporte {filler} no vale para {material}",
+    "fr": "{joint} : le métal d’apport {filler} ne convient pas pour {material}",
+    "pt": "{joint}: o metal de adição {filler} não serve para {material}"
+  },
+  "diagram.mass.diag.unknown_material": {
+    "it": "{joint} · {member}: materiale non indicato, compatibilità non verificata",
+    "en": "{joint}: {member} has no known material, compatibility not checked",
+    "de": "{joint}: für {member} ist kein Werkstoff bekannt, Verträglichkeit nicht geprüft",
+    "es": "{joint}: no hay material conocido para {member}, compatibilidad sin comprobar",
+    "fr": "{joint} : matériau inconnu pour {member}, compatibilité non vérifiée",
+    "pt": "{joint}: material desconhecido para {member}, compatibilidade não verificada"
+  },
+  "diagram.mass.filler.incompatible": {
+    "it": "Non adatto: materiale incompatibile",
+    "en": "Not suitable: incompatible material",
+    "de": "Ungeeignet: Werkstoff nicht geeignet",
+    "es": "No apto: material incompatible",
+    "fr": "Incompatible : matériau non adapté",
+    "pt": "Incompatível: material não adequado"
+  },
+  "diagram.mass.filler.dissimilar": {
+    "it": "Da scegliere: metalli diversi",
+    "en": "Choose: dissimilar metals",
+    "de": "Wählen: verschiedene Metalle",
+    "es": "Elegir: metales distintos",
+    "fr": "À choisir : métaux différents",
+    "pt": "Escolher: metais diferentes"
+  },
+  "diagram.mass.filler.unknown": {
+    "it": "Da scegliere: materiale sconosciuto",
+    "en": "Choose: unknown material",
+    "de": "Wählen: Werkstoff unbekannt",
+    "es": "Elegir: material desconocido",
+    "fr": "À choisir : matériau inconnu",
+    "pt": "Escolher: material desconhecido"
+  },
+  "diagram.mass.filler.line": {
+    "it": "Apporto non calcolato: con questi materiali la lega non si sceglie da sola (non adatti, diversi, non indicati o carbonio)",
+    "en": "Filler not weighed: no automatic alloy for these materials (unsuitable, dissimilar, unknown or carbon)",
+    "de": "Zusatzwerkstoff nicht gewogen: keine automatische Legierung für diese Werkstoffe (ungeeignet, verschieden, unbekannt oder Carbon)",
+    "es": "Aporte sin calcular: no hay aleación automática para estos materiales (no aptos, distintos, sin indicar o carbono)",
+    "fr": "Métal d’apport non calculé : pas d’alliage automatique pour ces matériaux (inadaptés, différents, inconnus ou carbone)",
+    "pt": "Metal de adição não calculado: sem liga automática para estes materiais (inadequados, diferentes, desconhecidos ou carbono)"
+  }
+}

@@ -325,7 +325,7 @@ fn disabled_apply_reason(
         return crate::forms::componenti::cockpit_block_error(app);
     }
     // Loading and failed loading each say so in their own words.
-    if let Some((_, message)) = form.and_then(|f| f.deferred.as_ref()) {
+    if let Some((_, message)) = form.filter(|f| !f.partial).and_then(|f| f.deferred.as_ref()) {
         return Some(message.clone());
     }
     if tube_locked {
@@ -2252,9 +2252,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     let focus_retry = if let Some((failed, message)) = &form.deferred {
         let id = Id::unique(("deferred-panel", app.panel().map(|p| p.opened)));
         let changed = app.announcements.deferred(id, *failed, message);
-        if *failed {
+        if *failed && !form.partial {
             ui.label(egui::RichText::new(message).size(size::FONT_SMALL).color(t.text_dim));
             ui.add_space(6.0);
+        }
+        if *failed && form.partial {
+            let frame = ui.ctx().cumulative_frame_nr();
+            ui.data_mut(|d| d.insert_temp(diagram::part_retry_id(), frame));
         }
         *failed && changed
     } else {
@@ -2328,7 +2332,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         use crate::forms::componenti::deferred;
         let due = form.diagram.is_none() && !form.schematic && !pinned && app.panel().is_some_and(|p| p.wording_due());
         if due && deferred::status_for(app.lang()) == deferred::Status::Failed {
-            diagram::waiting(ui, app.lang(), deferred::Status::Failed);
+            diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
     for (i, f) in form.fields.iter().enumerate() {
