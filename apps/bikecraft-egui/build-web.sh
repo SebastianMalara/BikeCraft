@@ -56,11 +56,27 @@ if ! cmp -s "$patched" "$eframe_patch/src/web/events.rs"; then
   cp "$patched" "$eframe_patch/src/web/events.rs"
 fi
 CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--remap-path-prefix=$eframe_patch=/cargo/eframe-0.38.0"
+# The same for resvg: the app draws only PNG pictures inside its SVGs, but the PDF
+# crates switch on its JPEG, GIF and WebP decoders too. Keep them out of startup.
+resvg_src=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown |
+  python3 -c 'import json, pathlib, sys
+p, = (p for p in json.load(sys.stdin)["packages"] if p["name"] == "resvg" and p["version"] == "0.47.0")
+print(pathlib.Path(p["manifest_path"]).parent)')
+resvg_patch="$(cd "$CARGO_TARGET_DIR" && pwd -P)/resvg-0.47-web-images"
+patch -s -o "$patched" "$resvg_src/src/image.rs" tools/resvg-0.47-web-images.patch
+if [ ! -d "$resvg_patch" ]; then
+  cp -R "$resvg_src" "$resvg_patch"
+  chmod u+w "$resvg_patch/src/image.rs"
+fi
+if ! cmp -s "$patched" "$resvg_patch/src/image.rs"; then
+  cp "$patched" "$resvg_patch/src/image.rs"
+fi
+CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--remap-path-prefix=$resvg_patch=/cargo/resvg-0.47.0"
 
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
-cargo build --config "paths = ['$eframe_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+cargo build --config "paths = ['$eframe_patch', '$resvg_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"
