@@ -21,6 +21,7 @@
 # The workshop, miter, CNC and frame-bag panels (forms/lazy_officina.rs, behind
 # forms/officina_door.rs) share it too (dt3 headroom); the Disegno tree group,
 # the pack run and the shared helpers stay in primary.
+# One build per target folder at a time: web-dist and the patched copies have no lock.
 set -e
 cd "$(dirname "$0")"
 for tool in wasm-opt wasm-split; do
@@ -37,30 +38,47 @@ RUSTC_WRAPPER="$(CDPATH= cd ../.. && pwd -P)/scripts/wasm-release-rustc.sh"
 export CARGO_ENCODED_RUSTFLAGS BIKECRAFT_RUSTC_WRAPPER RUSTC_WRAPPER
 : "${CARGO_TARGET_DIR:=target}"
 out="$CARGO_TARGET_DIR/web-dist"
-# Keep the locked eframe release for native builds. Apply its web input fixes
-# to a private source copy with Python 3 and patch until upstream provides them.
-eframe_src=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown |
-  python3 -c 'import json, pathlib, sys
-p, = (p for p in json.load(sys.stdin)["packages"] if p["name"] == "eframe" and p["version"] == "0.38.0")
-print(pathlib.Path(p["manifest_path"]).parent)')
 mkdir -p "$CARGO_TARGET_DIR"
-eframe_patch="$(cd "$CARGO_TARGET_DIR" && pwd -P)/eframe-0.38-web-input"
-patched=$(mktemp)
-trap 'rm -f "$patched"' EXIT
-patch -s -o "$patched" "$eframe_src/src/web/events.rs" tools/eframe-0.38-web-input.patch
-if [ ! -d "$eframe_patch" ]; then
-  cp -R "$eframe_src" "$eframe_patch"
-  chmod u+w "$eframe_patch/src/web/events.rs"
-fi
-if ! cmp -s "$patched" "$eframe_patch/src/web/events.rs"; then
-  cp "$patched" "$eframe_patch/src/web/events.rs"
-fi
-CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--remap-path-prefix=$eframe_patch=/cargo/eframe-0.38.0"
+target=$(cd "$CARGO_TARGET_DIR" && pwd -P)
+if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
+# patched_copy <crate> <version> <file> <patch>: a private copy of a locked crate with
+# one file changed by tools/<patch>.patch, in $target/<patch>; sets $copy. The copy is
+# made beside its place and moved there whole. Its stamp, written last, says what it was
+# made from: a copy with the right stamp stays untouched, so Cargo does not rebuild it,
+# and any other one is made again.
+# The version is pinned: an upgrade must change the call, the patch and its checks
+# together, and make sure Cargo.lock holds no second version of the crate.
+patched_copy() {
+  src=$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown |
+    python3 -c 'import json, pathlib, sys
+p, = (p for p in json.load(sys.stdin)["packages"] if [p["name"], p["version"]] == sys.argv[1:])
+print(pathlib.Path(p["manifest_path"]).parent)' "$1" "$2")
+  copy="$target/$4"
+  CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$(printf '\037')--remap-path-prefix=$copy=/cargo/$1-$2"
+  stamp="$src $(cat "$src/$3" "tools/$4.patch" | $sum)"
+  if [ "$(cat "$copy/bikecraft-stamp" 2>/dev/null)" = "$stamp" ]; then return; fi
+  rm -rf "$copy.new" "$copy.old"
+  cp -R "$src" "$copy.new"
+  chmod u+w "$copy.new" "$copy.new/$3"
+  patch -s -o "$copy.new/$3" "$src/$3" "tools/$4.patch"
+  echo "$stamp" > "$copy.new/bikecraft-stamp"
+  if [ -e "$copy" ]; then mv "$copy" "$copy.old"; fi
+  mv "$copy.new" "$copy"
+  rm -rf "$copy.old"
+}
+# Web input fixes, until upstream provides them. Native builds use eframe as released.
+patched_copy eframe 0.38.0 src/web/events.rs eframe-0.38-web-input
+eframe_patch=$copy
+# The app draws only PNG pictures inside its SVGs (tests/test_egui_release_gate.py keeps
+# it so), but the PDF crates switch on resvg's JPEG, GIF and WebP decoders too. Keep them
+# out of the app. The export module below uses resvg as released.
+patched_copy resvg 0.47.0 src/image.rs resvg-0.47-web-images
+resvg_patch=$copy
 
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
-cargo build --config "paths = ['$eframe_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+cargo build --config "paths = ['$eframe_patch', '$resvg_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"
@@ -168,7 +186,6 @@ if [ -f "$parts_wasm" ]; then
   # The module's hash goes into its name and into the snippet that loads it: a tab
   # still running an older startup module then fails to find it (Try again)
   # rather than linking a module made for another build.
-  if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
   hash=$($sum < "$parts_wasm" | cut -c1-12)
   snippet=$(grep -l 'parts/bikecraft_parts_bg.wasm' "$out"/snippets/*/*.js || true)
   [ -n "$snippet" ] || { echo "build-web.sh: no snippet loads parts/bikecraft_parts_bg.wasm" >&2; exit 1; }

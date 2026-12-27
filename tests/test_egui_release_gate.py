@@ -63,6 +63,27 @@ def test_release_gate_runs_the_egui_workspace():
         assert step in gate, step
 
 
+def test_svg_pictures_in_the_app_are_only_the_comparison_photo():
+    # The web build draws only PNG pictures inside an SVG: build-web.sh leaves resvg's
+    # JPEG, GIF and WebP decoders out (tools/resvg-0.47-web-images.patch).
+    repo = EGUI.parents[1]
+    photo = EGUI / 'app/src/forms/confronta.rs'
+    picture = re.compile(r'<(?:\w+:)?(?:image|feImage)\b(?!::)[^>\n]{0,14}')
+    found = []
+    for folder in (EGUI / 'app', EGUI / 'kit', repo / 'crates/bikecraft-presentation', repo / 'crates/bikecraft-core'):
+        assert folder.is_dir(), folder
+        for path in sorted(folder.rglob('*')):
+            if path.suffix in {'.rs', '.svg', '.json', '.txt', '.html'} and path.is_file():
+                text = path.read_text(encoding='utf-8')
+                found += [(str(path.relative_to(repo)), tag) for tag in picture.findall(text)]
+    assert found == [(str(photo.relative_to(repo)), '<image href="{href}"')] * 2, (
+        'The web build draws only PNG pictures inside an SVG; a JPEG, GIF or WebP would be left blank without a '
+        f'message. Convert the picture to PNG as the comparison photo does, then add it here. Found: {found}')
+    # Both show the PNG that preview_png makes of any photo.
+    kinds = set(re.findall(r'data:image/\w+', photo.read_text(encoding='utf-8')))
+    assert kinds == {'data:image/png'}, f'The web build draws only PNG pictures inside an SVG. Found: {kinds}'
+
+
 def test_parts_split_only_follows_private_calls(tmp_path):
     roots = tmp_path / 'parts.txt'
     graph = tmp_path / 'calls.dot'

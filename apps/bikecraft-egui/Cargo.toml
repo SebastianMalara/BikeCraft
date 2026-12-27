@@ -13,7 +13,8 @@ publish = false
 
 [workspace.dependencies]
 egui = { version = "=0.38.0", default-features = false }
-eframe = { version = "=0.38.0", default-features = false, features = ["wgpu", "accesskit", "wayland", "x11", "persistence"] }
+# "ron" and "serde" store the app's settings. Only native adds "persistence" (app/Cargo.toml).
+eframe = { version = "=0.38.0", default-features = false, features = ["wgpu", "accesskit", "wayland", "x11", "ron", "serde"] }
 egui_kittest = { version = "=0.38.0", features = ["wgpu", "snapshot"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["preserve_order", "float_roundtrip"] }
