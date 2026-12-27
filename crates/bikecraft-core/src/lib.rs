@@ -67,6 +67,7 @@ mod longtail_project;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
+mod wrap_captions;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
 pub use miters::joint_title;

@@ -75,30 +75,6 @@ pub(crate) struct WrapHole {
 }
 
 impl WrapHole {
-    /// Keep a long ID with its size and angle inside portrait paper,
-    /// even for a hole right beside the seam or the top datum.
-    pub(crate) fn label(&self, seam: f64) -> Point {
-        let width = 2. * self.caption[1].len() as f64;
-        let mut x = self.center[0] + self.radius + 2.;
-        if x + width >= seam - 1. {
-            // Keep the text clear of the bold TOP line on small stays.
-            x = if seam + 2. + width <= 165. {
-                x.max(seam + 2.)
-            } else {
-                seam - width - 2.
-            };
-        }
-        let x = x.min(165. - width).max(0.);
-        let y = self.center[1] - self.radius - 1.;
-        [
-            x,
-            if y < 4. {
-                self.center[1] + self.radius + 4.
-            } else {
-                y
-            },
-        ]
-    }
     /// The left and drive sides, in the order they cross the paper.
     pub(crate) fn sides(&self, language: Language) -> [&'static str; 2] {
         let drive = language.choose("DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA");

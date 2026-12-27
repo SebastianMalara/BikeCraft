@@ -1294,7 +1294,8 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
         assert_eq!(holes.len(), count);
         if host == "chain_drive" {
             let label = &study["template_geometry"]["hole_labels"][0];
-            assert!(label["x"].as_f64().unwrap() > study["wrap_mm"].as_f64().unwrap());
+            // On a small stay too the words stay on the wrap.
+            assert!(label["x"].as_f64().unwrap() < study["wrap_mm"].as_f64().unwrap());
         }
         let pdf = decoded(&study["template_export"]);
         for hole in holes {
@@ -1529,7 +1530,11 @@ fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
             "{hole}"
         );
     }
-    assert!(decoded(&wrap["template_export"]).contains("Seat slot 30x2"));
+    // Its words may take two lines.
+    let written = decoded(&wrap["template_export"]);
+    let words: Vec<&str> = written.split("\nAcDbEntity\n").filter(|e| e.starts_with("8\nHOLES\n") && e.contains("AcDbText"))
+        .filter_map(|e| e.lines().skip_while(|l| *l != "1").nth(1)).collect();
+    assert!(words.join(" ").contains("Seat slot 30x2"), "{words:?}");
     let clearance = solved["geometry"]["seat_clamp"]["clearance_mm"]
         .as_f64()
         .unwrap();
@@ -2026,7 +2031,9 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             .unwrap();
         let x = label["x"].as_f64().unwrap();
         assert!(x > 12. && x < geometry["width"].as_f64().unwrap() - 12.);
-        assert!(label["y"].as_f64().unwrap() < 115.);
+        // Over or under its own mark, not towards the other one.
+        let mark = if label["x"].as_f64().unwrap() < geometry["width"].as_f64().unwrap() / 2. { 30. } else { 90. };
+        assert!((label["x"].as_f64().unwrap() - mark).abs() < 6. && (label["y"].as_f64().unwrap() - 120.).abs() < 16., "{label}");
         assert_eq!(label["centered"], true);
         assert!(label.get("center").is_none());
     }
@@ -2200,4 +2207,203 @@ fn loose_extra_wraps_name_both_hosts() {
         // "brace" is the person's own id: the general title, the id beside it.
         assert!(svg.contains("EXTRA TUBE") && svg.contains(">brace<") && svg.contains(label), "{label}");
     }
+}
+
+/// Wraps that carry holes: the braze-only one, and drilled and coped tubes of a
+/// frame with many mounts and ports, some side by side and some at the cut.
+fn holed_wraps(r: &Resources, language: &str, format: &str) -> Vec<(String, Value)> {
+    let extra = || json!({"template_language":language,"template_revision":"decaf12345",
+        "template_format":format,"include_template_geometry":true});
+    let braze = assembly::set_accessories(&road(r), &[shifters()], r).unwrap();
+    let mount = |id: &str, tube: &str, station: f64, angle: f64| {
+        json!({"id":id,"tube":tube,"equipment":"bosses","thread":"M5","count":1,
+        "placement":{"reference":"start","offset_mm":station,"angle_deg":angle}})
+    };
+    let doc = assembly::set_accessories(
+        &road_with_stays(r),
+        &[
+            mount("rack", "chain_drive", 80., 90.),
+            mount("near", "seat_left", 60., 65.),
+            mount("far", "seat_left", 360., 65.),
+            mount("low", "down_tube", 20., 0.),
+            mount("a", "down_tube", 250., 90.),
+            mount("b", "down_tube", 262., 90.),
+            mount("c", "down_tube", 250., -90.),
+            mount("edge", "seat_tube", 120., -1.),
+        ],
+        r,
+    )
+    .unwrap();
+    let port = |tube: &str, width: u32| {
+        json!({"id":format!("wire-{}", tube.replace('_', "-")),"kind":"port","tube":tube,"length_mm":width,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"placement":{"reference":"start","offset_mm":55,"around":"angle","angle_deg":100}})
+    };
+    let doc = assembly::set_cables(&doc, &json!({"guides":[port("chain_left",4),port("chain_drive",9),port("top_tube",6)],"routes":[]}), r).unwrap();
+    let mut out = vec![("down_head".to_owned(), miter(&braze, "down_head", extra(), r))];
+    let holes = workshop(&doc, r)["drilling"]["holes"].clone();
+    let mut hosts: Vec<&str> = holes.as_array().unwrap().iter().map(|h| h["host"].as_str().unwrap()).collect();
+    hosts.sort_unstable();
+    hosts.dedup();
+    for host in hosts {
+        let joint = format!("drill:{host}");
+        out.push((joint.clone(), miter(&doc, &joint, extra(), r)));
+    }
+    for joint in ["down_head", "down_bb", "top_head", "seat_bb", "chain_left_bb", "seat_left_seat"] {
+        out.push((joint.to_owned(), miter(&doc, joint, extra(), r)));
+    }
+    // A joint this frame has no template for has nothing to caption.
+    out.retain(|(_, wrap)| wrap["template_export"].is_object());
+    assert!(out.len() > 6, "{:?}", out.iter().map(|w| &w.0).collect::<Vec<_>>());
+    out
+}
+
+/// F-R16 captions: putting the words elsewhere moves no line or hole.
+#[test]
+fn hole_captions_move_no_geometry() {
+    use sha2::{Digest, Sha256};
+    let r = resources();
+    let rounded = |text: &str| {
+        text.split_inclusive(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+            .map(|piece| {
+                let split = piece.len() - usize::from(!piece.ends_with(|c: char| c.is_ascii_digit() || c == '.'));
+                let (number, rest) = piece.split_at(split);
+                match number.parse::<f64>() {
+                    Ok(v) if number.contains('.') => format!("{v:.3}{rest}"),
+                    _ => piece.to_owned(),
+                }
+            })
+            .collect::<String>()
+    };
+    let mut all = Sha256::new();
+    for (joint, wrap) in holed_wraps(&r, "it", "dxf") {
+        let dxf = decoded(&wrap["template_export"]);
+        for entity in dxf.split("\nAcDbEntity\n").filter(|e| !e.contains("AcDbText")) {
+            all.update(rounded(entity.trim_end_matches("\n0\nLWPOLYLINE\n100").trim_end_matches("\n0\nTEXT\n100")));
+        }
+        let geometry = &wrap["template_geometry"];
+        for key in ["width", "depth", "outer", "inner", "mark", "clock", "hole_paths", "bend", "frame_plane"] {
+            all.update(rounded(&geometry[key].to_string()));
+        }
+        all.update(joint);
+    }
+    let digest: String = all.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(digest, "771a0e6a69facba69c3bc4b500c822172b8efa05c61e7543148245e12a107e2a");
+}
+
+/// Every hole caption stays on the tube, inside the wrap, and off the cut
+/// line, the holes, their centre marks and the other captions.
+#[test]
+fn hole_captions_stay_inside_the_wrap_and_off_every_line() {
+    let r = resources();
+    let points = |v: &Value| -> Vec<[f64; 2]> {
+        v.as_array().into_iter().flatten().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect()
+    };
+    let mut wrong = Vec::new();
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        for (joint, wrap) in holed_wraps(&r, language, "dxf") {
+            let g = &wrap["template_geometry"];
+            let (width, depth) = (g["width"].as_f64().unwrap(), g["depth"].as_f64().unwrap());
+            let outer = points(&g["outer"]);
+            let mut lines = vec![outer.clone(), points(&g["inner"]), points(&g["mark"])];
+            lines.extend(g["hole_paths"].as_array().unwrap().iter().map(points));
+            let mut boxes: Vec<([f64; 4], String)> = Vec::new();
+            let labels = g["hole_labels"].as_array().unwrap();
+            for label in labels {
+                let text = label["text"].as_str().unwrap();
+                let braze = label["centered"] == true;
+                let size = if braze { 4. } else { 3.2 };
+                let w = text.chars().count() as f64 * size * 0.6;
+                let x = label["x"].as_f64().unwrap() - if braze { w / 2. } else { 0. };
+                let y = label["y"].as_f64().unwrap();
+                let b = [x, y - 0.75 * size, x + w, y + 0.2 * size];
+                let name = format!("{language} {joint} {text:?} {b:?} of {width:.0}x{depth:.0}");
+                if b[0] < 0. || b[2] > width || b[1] < 0. || b[3] > depth {
+                    wrong.push(format!("outside: {name}"));
+                }
+                // The cut at the caption's middle is above it.
+                let middle = (b[0] + b[2]) / 2.;
+                let cut = outer
+                    .windows(2)
+                    .filter(|s| (s[0][0] - middle) * (s[1][0] - middle) <= 0. && s[0][0] != s[1][0])
+                    .map(|s| s[0][1] + (s[1][1] - s[0][1]) * (middle - s[0][0]) / (s[1][0] - s[0][0]))
+                    .fold(f64::NEG_INFINITY, f64::max);
+                if (b[1] + b[3]) / 2. < cut {
+                    wrong.push(format!("past the cut: {name}"));
+                }
+                for line in &lines {
+                    // Sampled along each stroke, every tenth of a millimetre.
+                    let hit = line.windows(2).any(|s| {
+                        let steps = ((s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]) * 10.).ceil().max(1.) as usize;
+                        (0..=steps).any(|i| {
+                            let t = i as f64 / steps as f64;
+                            let p = [0, 1].map(|a| s[0][a] + t * (s[1][a] - s[0][a]));
+                            p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]
+                        })
+                    });
+                    if hit {
+                        wrong.push(format!("on a line: {name}"));
+                        break;
+                    }
+                }
+                for (o, other) in &boxes {
+                    if b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] {
+                        wrong.push(format!("on {other}: {name}"));
+                    }
+                }
+                boxes.push((b, format!("{text:?}")));
+            }
+            // The DXF keeps the nominal wrap, so its words are placed and checked apart.
+            wrong.extend(dxf_caption_faults(&format!("{language} {joint} DXF"), &decoded(&wrap["template_export"]), &wrap));
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(30)]);
+}
+
+/// The captions of a DXF wrap that leave it or meet a line or each other.
+fn dxf_caption_faults(name: &str, dxf: &str, wrap: &Value) -> Vec<String> {
+    let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
+    let mut texts = Vec::new();
+    for entity in dxf.split("\nAcDbEntity\n").skip(1) {
+        let rows: Vec<&str> = entity.lines().collect();
+        let layer = rows[1];
+        let pairs = || rows.chunks(2).filter(|c| c.len() == 2);
+        let number = |code: &str| pairs().filter(|c| c[0] == code).filter_map(|c| c[1].parse::<f64>().ok()).collect::<Vec<_>>();
+        if !["OUTER", "INNER", "SOCKET", "HOLES", "BRAZE"].contains(&layer) {
+            continue;
+        }
+        if rows.contains(&"AcDbText") {
+            // Below the datum; the header of a braze sheet is above it.
+            let (x, y, size) = (number("10")[0], -number("20")[0], number("40")[0]);
+            let text = pairs().find(|c| c[0] == "1").map(|c| c[1].to_owned()).unwrap_or_default();
+            if y > 0. {
+                texts.push(([x, y - 0.75 * size, x + text.len() as f64 * size * 0.6, y + 0.2 * size], text));
+            }
+        } else {
+            lines.push(number("10").into_iter().zip(number("20")).map(|(x, y)| [x, -y]).collect());
+        }
+    }
+    let width = wrap["wrap_mm"].as_f64().or_else(|| wrap["template_geometry"]["width"].as_f64()).unwrap() + 0.5;
+    let mut wrong = Vec::new();
+    for (i, (b, text)) in texts.iter().enumerate() {
+        let at = format!("{name} {text:?} {b:?} of {width:.0}");
+        if b[0] < 0. || b[2] > width {
+            wrong.push(format!("outside: {at}"));
+        }
+        let hit = lines.iter().any(|line| line.windows(2).any(|s| {
+            let steps = ((s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]) * 10.).ceil().max(1.) as usize;
+            (0..=steps).any(|i| {
+                let p = [0, 1].map(|a| s[0][a] + i as f64 / steps as f64 * (s[1][a] - s[0][a]));
+                p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]
+            })
+        }));
+        if hit {
+            wrong.push(format!("on a line: {at}"));
+        }
+        for (o, other) in &texts[..i] {
+            if b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] {
+                wrong.push(format!("on {other:?}: {at}"));
+            }
+        }
+    }
+    wrong
 }

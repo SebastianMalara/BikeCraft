@@ -6,7 +6,7 @@ use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::{hole_wrap::WrapHole, CoreError, CoreResult};
+use crate::{hole_wrap::WrapHole, wrap_captions::{Caption, Sheet}, CoreError, CoreResult};
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub(crate) enum Language {
@@ -1291,8 +1291,26 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
-    fn braze_anchor(hole: &WrapHole) -> Point {
-        [hole.center[0], hole.center[1] - hole.radius - 4.]
+    /// Every hole's words, placed once for all the writers of this wrap.
+    fn captions(&self) -> Vec<Caption<'_>> {
+        let mut lines = vec![self.outer.clone(), self.inner.clone(), self.mark.clone()];
+        lines.extend(self.hole_paths(false));
+        lines.extend(self.hole_paths(true));
+        let mut guides: Vec<[Point; 2]> = self.clock.iter().copied().collect();
+        if let Some(plane) = self.frame_plane {
+            guides.extend([plane.front, plane.back].map(|x| [[x, 0.], [x, self.depth]]));
+        }
+        if let Some(at) = self.bend {
+            guides.push([[0., at], [self.width, at]]);
+        }
+        // The socket's own words keep their place.
+        let taken = self.mark.first().map(|&[_, y]| {
+            let width = 0.65 * 3.2 * self.mark_caption().chars().count() as f64;
+            [2., y - 1. - 3.2, 2. + width, y]
+        });
+        let sheet = Sheet { width: self.width, depth: self.depth, lines, guides, cut: &self.outer, closed: self.flat };
+        let braze = self.braze().is_some();
+        sheet.captions(&self.holes, |_| if braze { 4. } else { 3.2 }, taken.into_iter().collect())
     }
 
     fn paper_geometry(&self) -> Value {
@@ -1308,18 +1326,17 @@ impl<'a> Template<'a> {
             .chain(self.hole_paths(true))
             .map(|path| json!(path))
             .collect();
-        let hole_labels: Vec<Value> = self
-            .holes
-            .iter()
-            .map(|hole| {
-                if hole.braze.is_some() {
-                    let [x, y] = Self::braze_anchor(hole);
-                    return json!({"text":hole.caption[1], "x":x, "y":y, "centered":true});
-                }
-                let [x, y] = hole.label(self.width);
-                json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})
-            })
-            .collect();
+        let mut hole_labels = Vec::<Value>::new();
+        for caption in self.captions() {
+            for (i, text) in caption.lines[1].iter().enumerate() {
+                let y = caption.baseline(i);
+                hole_labels.push(if caption.hole.braze.is_some() {
+                    json!({"text":text, "x":caption.middle(), "y":y, "centered":true})
+                } else {
+                    json!({"text":text, "x":caption.left(), "y":y, "center":caption.hole.center})
+                });
+            }
+        }
         json!({
             "width": self.width, "hatching":self.hatching(), "tab":self.tab(),
             "sides":sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
@@ -1578,6 +1595,7 @@ impl<'a> Template<'a> {
             );
         }
         if !self.holes.is_empty() {
+            let captions = self.captions();
             for is_braze in [false, true] {
                 if !self.holes.iter().any(|h| h.braze.is_some() == is_braze) {
                     continue;
@@ -1594,29 +1612,23 @@ impl<'a> Template<'a> {
                     }
                     svg.push_str(r#""/>"#);
                 }
-                for hole in self.holes.iter().filter(|h| h.braze.is_some() == is_braze) {
-                    let [x, y] = hole.center;
-                    if is_braze {
+                for caption in captions.iter().filter(|c| c.hole.braze.is_some() == is_braze) {
+                    let (x, style) = if is_braze {
+                        (caption.middle(), r#"text-anchor="middle" fill="black""#)
+                    } else {
+                        (caption.left(), r##"fill="#1d4f91""##)
+                    };
+                    for (i, line) in caption.lines[0].iter().enumerate() {
                         let _ = write!(
                             svg,
-                            r#"<text data-feature="{}" x="{}" y="{}" text-anchor="middle" fill="black" stroke="none" font-family="sans-serif" font-size="4">{}</text>"#,
-                            esc(&hole.id),
+                            r#"<text data-feature="{}" x="{:.6}" y="{:.6}" {style} stroke="none" font-family="sans-serif" font-size="{}">{}</text>"#,
+                            esc(&caption.hole.id),
                             10. + x,
-                            25. + y - hole.radius,
-                            esc(&hole.caption[0])
+                            30. + caption.baseline(i),
+                            caption.size,
+                            esc(line)
                         );
-                        continue;
                     }
-                    let [x, y] = hole.label(self.width);
-                    let _ = write!(
-                        svg,
-                        r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="{}">{}</text>"##,
-                        esc(&hole.id),
-                        10. + x,
-                        30. + y,
-                        3.2,
-                        esc(&hole.caption[0])
-                    );
                 }
                 svg.push_str("</g>");
             }
@@ -1786,20 +1798,27 @@ impl<'a> Template<'a> {
                 dxf_path(&mut out, "SCALE", &[[x - 2., y], [x + 2., y]]);
             }
         }
-        for hole in &self.holes {
-            let [x, y] = hole.label(self.width);
-            let layer = if hole.braze.is_some() {
+        for caption in self.captions() {
+            let layer = if caption.hole.braze.is_some() {
                 "BRAZE"
             } else {
                 "HOLES"
             };
             let size = if braze { 4. } else { 2.5 };
-            let text = crate::hole_wrap::plain(&hole.caption[1]);
-            let _ = write!(
-                out,
-                "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
-                x, -y
-            );
+            for (i, text) in caption.lines[1].iter().enumerate() {
+                let text = crate::hole_wrap::plain(text);
+                // A braze mark's words are centred; DXF text starts on the left.
+                let x = if caption.hole.braze.is_some() {
+                    caption.middle() - 0.325 * size * text.len() as f64
+                } else {
+                    caption.left()
+                };
+                let _ = write!(
+                    out,
+                    "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{x:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
+                    -caption.baseline(i)
+                );
+            }
         }
         if let Some(at) = self.bend {
             dxf_path(&mut out, "CLOCK", &[[0., at], [self.width, at]]);
@@ -2047,26 +2066,28 @@ impl<'a> Template<'a> {
             }
         }
         content.restore_state();
-        for hole in &self.holes {
-            if hole.braze.is_some() {
-                let [x, y] = project(Self::braze_anchor(hole));
-                if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
-                    let caption = &hole.caption[1];
-                    let half = caption.len() as f64;
-                    let right = MARGIN + (self.width - x0).min(view_w);
-                    self.pdf_text(
-                        &mut content,
-                        (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
-                        y,
-                        11.,
-                        caption,
-                    );
+        for caption in self.captions() {
+            let braze = caption.hole.braze.is_some();
+            for (i, line) in caption.lines[1].iter().enumerate() {
+                if braze {
+                    let [x, y] = project([caption.middle(), caption.baseline(i)]);
+                    if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
+                        let half = line.len() as f64;
+                        let right = MARGIN + (self.width - x0).min(view_w);
+                        self.pdf_text(
+                            &mut content,
+                            (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
+                            y,
+                            11.,
+                            line,
+                        );
+                    }
+                    continue;
                 }
-                continue;
-            }
-            let [x, y] = project(hole.label(self.width));
-            if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
-                self.pdf_text(&mut content, x, y, 9., &hole.caption[1]);
+                let [x, y] = project([caption.left(), caption.baseline(i)]);
+                if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
+                    self.pdf_text(&mut content, x, y, 9., line);
+                }
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
@@ -2265,7 +2286,7 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
 
 /// `text` in lines of at most `room` letters, broken between words; only a
 /// longer word is cut.
-fn within(text: &str, room: usize) -> Vec<String> {
+pub(crate) fn within(text: &str, room: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split_whitespace() {
         let line = lines.last_mut().expect("never empty");
