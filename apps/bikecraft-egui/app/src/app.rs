@@ -983,12 +983,20 @@ impl BikeCraftApp {
         let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
             was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
         });
-        // A window that works by its own button is not judged by Apply either.
-        if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+        // A window that works by its own button is judged by its matching check when one exists.
+        if !switched || form.fields.len() != p.draft.len() {
             return None;
         }
-        let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
-        Some(matches!(answer, Err((_, again)) if again == *said))
+        let answer = if form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+            match p.cmd {
+                "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel)?,
+                "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel)?,
+                _ => return None,
+            }
+        } else {
+            crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel).map(|_| ()).map_err(|(_, again)| again)
+        };
+        Some(matches!(answer, Err(again) if again == *said))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.

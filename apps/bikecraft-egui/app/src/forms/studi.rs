@@ -980,6 +980,45 @@ fn validate(draft: &Draft) -> Outcome {
     Ok(None)
 }
 
+/// Side-effect-free counterpart of [`action`] for [`WINDOW_APPLY`], used by
+/// `BikeCraftApp::still_refused` after a checkbox or list changes.
+pub(crate) fn check_apply(
+    app: &BikeCraftApp,
+    cmd: &'static str,
+    form: &Form,
+    draft: &[String],
+    sel: &std::collections::BTreeMap<String, String>,
+) -> Option<Result<(), String>> {
+    let study = Study::from_command(cmd).filter(|s| matches!(s, Study::Longtail | Study::Power))?;
+    let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
+    let edits = match super::changed_with_focus(app, form, draft) {
+        Ok(edits) => edits,
+        Err((_, error)) => return Some(Err(error)),
+    };
+    let source_changed = sel.get(SOURCE).is_some_and(|source| source != study.default_source(app)) || sel.contains_key(POWER_PREVIEW);
+    if study != Study::Power && edits.is_empty() && !source_changed {
+        return Some(Ok(()));
+    }
+    if let Some((field, _)) = edits.iter().find(|(field, value)| {
+        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
+    }) {
+        return Some(Err(ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")])));
+    }
+    let inputs = match edited_inputs(&ctx, study, edits) {
+        Ok(inputs) => inputs,
+        Err(error) => return Some(Err(error)),
+    };
+    Some(preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| {
+        if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
+            error
+        } else if study == Study::Power {
+            engine_error(&ctx, &error)
+        } else {
+            super::diagram::study_error(ctx.lang, form, &error)
+        }
+    }))
+}
+
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !matches!(key, WINDOW_APPLY | APPLY_PROJECT) {
         return Ok(None);

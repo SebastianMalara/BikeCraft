@@ -154,6 +154,47 @@ pub(super) fn view(ctx: &Ctx, form: &mut Form, report: &Value) {
     form.push(Field::new("inventory.rows", ctx.t("cmd.tube_stock"), Kind::Table { columns, rows }, ""));
 }
 
+/// Side-effect-free counterpart of [`action`] for [`WINDOW_APPLY`].
+pub(super) fn check_apply(
+    app: &BikeCraftApp,
+    form: &Form,
+    draft: &[String],
+    sel: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    let lang = app.lang();
+    let invalid = || lang.t("inventory.invalid").to_owned();
+    let mut rows = read(app).map_err(|_| lang.t("inventory.storage").to_owned())?;
+    let index = sel.get("inventory.row").and_then(|s| s.parse::<usize>().ok());
+    let text = |key| form.fields.iter().zip(draft).find(|(f, _)| f.key == key).map(|(_, v)| v.trim()).unwrap_or_default();
+    let mut row = FIELDS.map(|key| text(key).to_owned());
+    row[1] = parse(app.settings.units, Unit::Mm, &row[1]).map_or_else(String::new, |mm| mm.to_string());
+    let qty = validate_row(&row).map_err(|cell| {
+        let key = FIELDS[cell];
+        form.field(key).map_or_else(invalid, |field| {
+            let units = app.settings.units;
+            let (min, max) = match cell {
+                1 => {
+                    let dim = |v, upper| crate::forms::limit_text(lang, units, crate::forms::Unit::Mm, v, upper);
+                    (dim(1., false), dim(10_000., true))
+                }
+                2 => ("1".into(), "100".into()),
+                _ => return format!("{}\n{}", field.label, invalid()),
+            };
+            lang.f("geometry.range.closed", &[("field", &field.label), ("min", &min), ("max", &max)])
+        })
+    })?;
+    row[2] = qty.to_string();
+    if let Some(i) = index {
+        *rows.get_mut(i).ok_or_else(invalid)? = row;
+    } else {
+        rows.push(row);
+    }
+    if !valid(&rows) {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let lang = app.lang();
     let invalid = || lang.t("inventory.invalid").to_owned();

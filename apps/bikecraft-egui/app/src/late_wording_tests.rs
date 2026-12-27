@@ -2395,10 +2395,6 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
         let mut h = harness(egui::vec2(1440.0, 900.0), project);
         let original = app(&mut h).doc().document.clone();
         for cmd in forms::commands() {
-            // These windows have their own Apply and their lists hide no box (the report).
-            if matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list") {
-                continue;
-            }
             // The selectors that change which boxes the form has, one at a time.
             let open = |h: &mut Harness<'static, State>, selector: &Option<(String, String)>| {
                 app(h).close_panel();

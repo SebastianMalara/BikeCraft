@@ -543,6 +543,74 @@ const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
     ("bb_drive", "bb_drive_allowance_mm", Unit::Mm, [0.0, 50.0]),
 ];
 
+/// Side-effect-free counterpart of [`workshop_action`] for [`WINDOW_APPLY`],
+/// used by `BikeCraftApp::still_refused` after a checkbox or list changes.
+pub(crate) fn check_apply(
+    app: &BikeCraftApp,
+    form: &Form,
+    draft: &[String],
+    sel: &BTreeMap<String, String>,
+) -> Option<Result<(), String>> {
+    let view = workshop_view(app);
+    if view == "inventory" {
+        return Some(inventory::check_apply(app, form, draft, sel));
+    }
+    let lang = app.lang();
+    if view == "stock" {
+        let invalid = || lang.t("shop.invalidStock").to_string();
+        let unit_mm = app.settings.units.parse(1.0);
+        let mut total = 0;
+        let mut hand = Vec::new();
+        for (field, text) in form.fields.iter().zip(draft).filter(|(field, _)| field.key.starts_with("hand.")) {
+            let text = text.trim();
+            let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
+                return Some(Err(format!("{}\n{}", field.label, invalid())));
+            };
+            total += qty;
+            hand.push([field.label.clone(), text.to_owned()]);
+        }
+        let Some(kerf) = form
+            .fields
+            .iter()
+            .zip(draft)
+            .find(|(f, _)| f.key == "kerf")
+            .and_then(|(_, t)| parse(app.settings.units, Unit::Mm, t))
+            .filter(|value| (0.0..=10.0).contains(value))
+        else {
+            return Some(Err(invalid()));
+        };
+        let report = match cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(sel)})) {
+            Ok(report) => report,
+            Err(error) => return Some(Err(workshop_error(lang, &error))),
+        };
+        let stock = json!({"kerf_mm": kerf, "hand": hand});
+        if matches!(stock_plan(app, &report, &stock), Some(Err(_))) {
+            return Some(Err(invalid()));
+        }
+        return Some(Ok(()));
+    }
+    let invalid = || lang.t("shop.invalidFixture").to_string();
+    let mut setup = setup_of(sel);
+    for (key, field, unit, [min, max]) in SETUP_FIELDS {
+        if let Some((_, text)) = form.fields.iter().zip(draft).find(|(f, _)| f.key == *key) {
+            let Some(v) = parse(app.settings.units, *unit, text).filter(|v| (*min..=*max).contains(v)) else {
+                return Some(Err(invalid()));
+            };
+            setup[*field] = json!(v);
+        }
+    }
+    if let Some((_, origin)) = form
+        .fields
+        .iter()
+        .zip(draft)
+        .find(|(f, _)| f.key == "origin")
+        .filter(|(_, o)| ORIGINS.iter().any(|(v, _)| *v == o.as_str()))
+    {
+        setup["origin"] = json!(origin);
+    }
+    Some(cached(app, "workshop", "frame.workshop", &json!({"setup": setup})).map(|_| ()).map_err(|e| workshop_error(lang, &e)))
+}
+
 #[inline(never)]
 pub(crate) fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     clear_error(app);

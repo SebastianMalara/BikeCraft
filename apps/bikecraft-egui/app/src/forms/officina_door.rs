@@ -73,6 +73,16 @@ action!(cnc_action);
 action!(bag_action);
 
 #[inline(never)]
+pub(crate) fn check_apply(
+    app: &BikeCraftApp,
+    form: &Form,
+    draft: &[String],
+    sel: &std::collections::BTreeMap<String, String>,
+) -> Option<Result<(), String>> {
+    deferred::module_here().then(|| lazy_officina::check_apply(app, form, draft, sel)).flatten()
+}
+
+#[inline(never)]
 fn miter_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     if deferred::module_here() {
         lazy_officina::miter_instant(app, key, value)
