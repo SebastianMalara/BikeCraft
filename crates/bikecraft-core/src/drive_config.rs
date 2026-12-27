@@ -1629,10 +1629,12 @@ mod tests {
 
     #[test]
     fn one_chainring_limit_uses_singular_key() {
-        let mut plan = Plan::default();
-        plan.front = Front::TwoSpeed;
-        plan.line = Line::Chain;
-        plan.rings = vec![34, 46];
+        let plan = Plan {
+            front: Front::TwoSpeed,
+            line: Line::Chain,
+            rings: vec![34, 46],
+            ..Plan::default()
+        };
         let keys: Vec<&str> = mix(&plan).into_iter().map(|f| f.key).collect();
         assert!(keys.contains(&"driveConfig.mix.oneRing"), "{keys:?}");
         assert!(!keys.contains(&"driveConfig.mix.ringCount"), "{keys:?}");
