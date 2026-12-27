@@ -1212,8 +1212,7 @@ use super::esporta::File;
 pub fn body_file_name(body: &str, extension: &str) -> String {
     let mut name = String::new();
     let mut replaced = false;
-    // Plain letters by the drawings' own table, so no letter is left out.
-    for ch in bikecraft_core::plain(body).chars() {
+    for ch in body.chars() {
         if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
             name.push(ch);
             replaced = false;
