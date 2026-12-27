@@ -2399,10 +2399,6 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
             if matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list") {
                 continue;
             }
-            // A station removed on the step-through's top tube panics in the engine (the report).
-            if cmd == "profile" && project == open_front {
-                continue;
-            }
             // The selectors that change which boxes the form has, one at a time.
             let open = |h: &mut Harness<'static, State>, selector: &Option<(String, String)>| {
                 app(h).close_panel();

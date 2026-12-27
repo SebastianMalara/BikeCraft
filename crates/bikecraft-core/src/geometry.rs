@@ -286,7 +286,14 @@ fn step_through_joints(
     seat_frame: &Value,
 ) -> CoreResult<(P, P)> {
     let od = if let Some(stock) = spec.tube_overrides.get("top_tube") {
-        stock.stations[0].height_mm
+        stock
+            .stations
+            .first()
+            .map(|s| s.height_mm)
+            .or_else(|| stock.centreline_stations.first().map(|s| s.height_mm))
+            .ok_or_else(|| {
+                CoreError::validation("Give a tube either stock stations or centreline stations")
+            })?
     } else {
         crate::parts::stock(Some(&spec.parts_used), &spec.top_tube.code, resources)?.od
     };
@@ -882,5 +889,193 @@ mod tests {
         assert_eq!(v["samples"].as_array().unwrap().len(), 19);
         assert_eq!(v["radius"], 2.);
         assert!(rounded_path([[0., 0., 0.], [0., 0., 0.], [1., 0., 0.]], 2.).is_err());
+    }
+
+    fn centreline_override(od: f64) -> Value {
+        let station = |at: f64| {
+            json!({
+                "at": at,
+                "kind": "round",
+                "width_mm": od,
+                "height_mm": od,
+                "wall_mm": 0.9,
+                "corner_radius_mm": 0.0
+            })
+        };
+        json!({
+            "roll_deg": 0.0,
+            "source": "test",
+            "bends": [],
+            "centreline_stations": [station(0.0), station(0.5), station(1.0)]
+        })
+    }
+
+    fn command(operation: &str, payload: Value, resources: &Resources) -> CoreResult<Value> {
+        crate::execute_typed(
+            &json!({
+                "contract_version": 1,
+                "operation": operation,
+                "payload": payload
+            }),
+            resources,
+        )
+    }
+
+    fn step_through_doc(resources: &Resources) -> Value {
+        let raw: Value = serde_json::from_str(include_str!("../../../examples/gravel-mass.json")).unwrap();
+        let res = command(
+            "project.geometry",
+            json!({
+                "document": raw,
+                "changes": {
+                    "topology": {
+                        "omit_top_tube": false,
+                        "step_through": {
+                            "spacing_diameters": 1.5,
+                            "head_offset_mm": 0.0,
+                            "seat_offset_mm": 0.0
+                        },
+                        "extra_tubes": []
+                    }
+                }
+            }),
+            resources,
+        )
+        .unwrap();
+        res["document"].clone()
+    }
+
+    #[test]
+    fn double_tube_step_through_accepts_centreline_top_tube_override() {
+        let resources = resources();
+        let doc = step_through_doc(&resources);
+        let apply = |od: f64| {
+            let updated = command(
+                "project.geometry",
+                json!({
+                    "document": doc,
+                    "changes": {
+                        "tube_overrides": {
+                            "top_tube": centreline_override(od)
+                        }
+                    }
+                }),
+                &resources,
+            )
+            .unwrap()["document"]
+                .clone();
+            let spec = crate::models::frame_spec(&updated["frame"]["geometry"]).unwrap();
+            solve(&spec, &resources).unwrap()
+        };
+        let narrow = apply(28.6);
+        let wide = apply(38.0);
+        assert_eq!(narrow["tubes"]["top_tube"]["stock"]["od"], json!(28.6));
+        assert_eq!(wide["tubes"]["top_tube"]["stock"]["od"], json!(38.0));
+        assert_ne!(
+            narrow["tubes"]["top_tube"]["end"],
+            wide["tubes"]["top_tube"]["end"]
+        );
+    }
+
+    #[test]
+    fn saved_project_with_empty_top_tube_stations_is_refused() {
+        let resources = resources();
+        for stock_length in [0.0, 600.0] {
+            let mut doc = step_through_doc(&resources);
+            doc["frame"]["geometry"]["tube_overrides"] = json!({
+                "top_tube": {
+                    "stock_length_mm": stock_length,
+                    "source": "test",
+                    "stations": [],
+                    "bends": []
+                }
+            });
+            for (operation, payload) in [
+                ("frame.solve", json!({"document": doc["frame"]})),
+                ("assembly.solve", json!({"document": doc})),
+                ("project.geometry", json!({"document": doc, "changes": {}})),
+            ] {
+                let err = command(operation, payload, &resources).unwrap_err();
+                assert_eq!(err.code, "validation_error", "{operation}: {err:?}");
+                assert!(
+                    err.message
+                        .contains("Give a tube either stock stations or centreline stations"),
+                    "{operation}: {}",
+                    err.message
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_tube_with_last_optional_station_removed() {
+        let resources = resources();
+        let step_through = step_through_doc(&resources);
+        let mixte: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-mounted-assembly-study.json"
+        ))
+        .unwrap();
+        let normal = crate::projects::new("gravel", None, &resources).unwrap();
+        let stock_override = |od: f64| {
+            let station = |s: f64| {
+                json!({
+                    "s_mm": s,
+                    "kind": "round",
+                    "width_mm": od,
+                    "height_mm": od,
+                    "wall_mm": 0.9,
+                    "corner_radius_mm": 0.0
+                })
+            };
+            json!({
+                "stock_length_mm": 1200.0,
+                "trim_start_mm": 0.0,
+                "reverse": false,
+                "roll_deg": 0.0,
+                "source": "test",
+                "bends": [],
+                "stations": [station(0.0), station(1200.0)]
+            })
+        };
+        for (label, doc, tubes) in [
+            (
+                "double-tube step-through",
+                step_through,
+                &["top_tube", "down_tube", "seat_tube"][..],
+            ),
+            (
+                "mixte",
+                mixte,
+                &["down_tube", "seat_tube"][..],
+            ),
+            (
+                "normal",
+                normal,
+                &["top_tube", "down_tube", "seat_tube"][..],
+            ),
+        ] {
+            for tube in tubes {
+                for (mode, override_value) in [
+                    ("centreline", centreline_override(28.6)),
+                    ("stock", stock_override(28.6)),
+                ] {
+                    let mut overrides = serde_json::Map::new();
+                    overrides.insert((*tube).into(), override_value);
+                    let res = command(
+                        "project.geometry",
+                        json!({
+                            "document": doc,
+                            "changes": { "tube_overrides": overrides }
+                        }),
+                        &resources,
+                    );
+                    assert!(
+                        res.is_ok(),
+                        "{label} {tube} ({mode}): {:?}",
+                        res.unwrap_err()
+                    );
+                }
+            }
+        }
     }
 }
