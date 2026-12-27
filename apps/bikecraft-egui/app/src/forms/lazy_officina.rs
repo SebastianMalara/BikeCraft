@@ -12,21 +12,22 @@ use std::rc::Rc;
 
 use serde_json::{json, Value};
 
+use super::member_mass_door::{self, JointCauses};
 #[cfg(not(target_family = "wasm"))]
 use super::officina::pack_export_now;
 use super::officina::{
     array, button, cached, check_cut, choices, clear_error, cut_diagnostic, decimal, dropout_offered, dropout_role, file_name,
-    fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_sheet, joint_table, label_or, length, line, member_label, miter_error,
+    fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_findings, joint_name, label_or, length, line, member_label, miter_error,
     miter_joint, miter_joints, miter_preview_svg, miter_print_palette, miter_report, miter_request, miter_saved, miter_status_key, number,
     pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
-    template_report, truthy, tube_labels, typed, typed_head, DROPOUT_JOINTS, MAIN_JOINTS,
+    template_report, truthy, tube_labels, typed, typed_head, Notes, DROPOUT_JOINTS, MAIN_JOINTS,
 };
 use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
 use crate::i18n::Lang;
-use crate::sheet_pdf::job::Job;
+use crate::sheet_pdf::{job::Job, table::Table};
 
 #[path = "officina/inventory.rs"]
 pub(crate) mod inventory;
@@ -88,6 +89,138 @@ fn workshop_view(app: &BikeCraftApp) -> &str {
     let Some(panel) = app.panel() else { return "fixture" };
     panel.sel.get("view").map(String::as_str).unwrap_or(if panel.cmd == "tube_stock" { "inventory" } else { "fixture" })
 }
+/// #236: the joint sheet of a `frame.workshop` report, as the panel and its PDF
+/// show it: columns, one row per joint, then notes (`true` for a material
+/// diagnostic, `false` for a fabrication note, jig note or the guidance line).
+/// Without `causes` (the tube weight texts are not here yet) the material
+/// diagnostics and withheld fillers are left out, and the sheet is not for export.
+pub(crate) fn joint_sheet(
+    lang: Lang,
+    report: &Value,
+    causes: Option<&JointCauses>,
+    revision: &str,
+) -> (Vec<String>, Vec<Vec<String>>, Notes) {
+    let t = |k: &str| lang.t(k).to_string();
+    let joints = array(&report["joints"]["joints"]);
+    let rows = joints
+        .iter()
+        .map(|j| {
+            let p = &j["parameters"];
+            let mut row = vec![
+                joint_name(lang, j["id"].as_str().unwrap_or_default()),
+                j["method"].as_str().map_or_else(|| t("joints.unset"), |m| t(&format!("joints.method.{m}"))),
+            ];
+            // Gap (or bondline), fillet radius, socket depth (or overlap).
+            for keys in [["gap_mm", "adhesive_gap_mm"], ["fillet_radius_mm"; 2], ["socket_depth_mm", "overlap_mm"]] {
+                row.push(length(lang, keys.iter().map(|k| &p[*k]["value"]).find(|v| !v.is_null()).unwrap_or(&Value::Null)));
+            }
+            row.push(
+                p["filler_alloy"]["value"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        let withheld = causes?.get(j["id"].as_str()?)?.withheld?;
+                        member_mass_door::filler_reason(lang, withheld)
+                    })
+                    .unwrap_or_else(|| "—".into()),
+            );
+            row
+        })
+        .collect();
+    let columns = ["joints.joint", "joints.method", "joints.gap_mm", "joints.fillet_radius_mm", "joints.depth", "joints.filler_alloy"]
+        .map(t)
+        .to_vec();
+    let mut notes = vec![(false, t("joints.sheetBasis"))];
+    // One jig note per method in use, in the methods' order.
+    for m in bikecraft_core::joining::METHODS.map(|m| m.id()).into_iter().filter(|m| joints.iter().any(|j| j["method"] == *m)) {
+        notes.push((false, format!("{}: {}", t(&format!("joints.method.{m}")), t(&format!("joints.jig.{m}")))));
+    }
+    for m in array(&report["trunnions"]) {
+        let hw = &m["hardware"];
+        let key = |v: &Value| t(&format!("pair.{}", v.as_str().unwrap_or_default()));
+        let pair_length =
+            |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
+        let feature = m["id"].as_str().unwrap_or_default();
+        notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
+        notes.push((true, t("pair.noDrill")));
+        notes.push((
+            true,
+            format!(
+                "{} {} · {} · R {} / L {}",
+                t("features.station"),
+                pair_length(&m["station_mm"]),
+                t("pair.edge"),
+                pair_length(&m["edges_mm"][0]),
+                pair_length(&m["edges_mm"][1])
+            ),
+        ));
+        notes.push((
+            false,
+            format!(
+                "{} · M5 · Ø{} × {} · {}",
+                key(&hw["style"]),
+                number(lang, &m["diameter_mm"]),
+                length(lang, &m["height_mm"]),
+                hw["hardware"].as_str().filter(|s| !s.is_empty()).unwrap_or("—")
+            ),
+        ));
+        notes.push((
+            false,
+            format!(
+                "{} · {}° · {}",
+                t("pair.flat_deg"),
+                lang.signed_number(hw["flat_deg"].as_f64().unwrap_or_default(), 1),
+                t("pair.outside")
+            ),
+        ));
+        let links = array(&m["routes"])
+            .iter()
+            .filter(|r| r["entry_deg"].is_number())
+            .filter_map(|r| r["fittings"][0].as_str())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
+        if m["coaxial"] == false {
+            notes.push((true, t("pair.axes")));
+        }
+        if m["supported"] == false {
+            notes.push((true, t("pair.support")));
+        }
+        if m["spacing_mm"].is_number() {
+            notes.push((m["spacing_mm"].as_f64().unwrap() < 0., format!("{} {}", t("pair.gap"), pair_length(&m["spacing_mm"]))));
+        }
+        let check = &m["clearance"];
+        if hw["routing"] != "adapters" {
+            notes.push((check["status"] != "clear", key(&check["status"])));
+            if let Some(id) = check["obstacle"].as_str() {
+                let id = super::features::obstacle_label(lang, id);
+                notes.push((
+                    check["contact"] == true,
+                    format!(
+                        "{} · {id} · {} · {} {}° · {} {}°",
+                        key(&check["side"]),
+                        pair_length(&check["gap_mm"]),
+                        t("pair.lever"),
+                        number(lang, &check["lever_deg"]),
+                        t("pair.steer"),
+                        number(lang, &check["steering_deg"])
+                    ),
+                ));
+            }
+        }
+        notes.push((false, t("pair.sequence")));
+    }
+    notes.extend(joint_findings(lang, report, causes));
+    (columns, rows, notes)
+}
+
+#[inline(never)]
+pub(crate) fn joint_table(lang: Lang, report: &Value, causes: &JointCauses, revision: &str) -> Table {
+    let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
+    let (columns, rows, notes) = joint_sheet(lang, report, Some(causes), revision);
+    Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
+}
+
 #[inline(never)]
 pub(crate) fn workshop(ctx: &Ctx) -> Form {
     let lang = ctx.lang;
@@ -163,10 +296,16 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
     } else if view == "inspection" {
         inspection_view(ctx, &mut form, &report);
     } else if view == "joints" {
-        let (columns, rows, notes) = joint_sheet(lang, &report, ctx.app.doc().history.revision());
+        let causes = member_mass_door::joint_causes(ctx.app, &ctx.app.doc().document);
+        let (columns, rows, notes) = joint_sheet(lang, &report, causes.as_ref(), ctx.app.doc().history.revision());
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
-        form.push(button("pdf", ctx.t("joints.pdf")));
+        // The PDF waits for the notes and fillers, with the reason beside it.
+        let pdf = button("pdf", ctx.t("joints.pdf"));
+        match member_mass_door::hold_part(lang, &mut form) {
+            Some(line) => form.push(pdf.enabled(false).hint(line)),
+            None => form.push(pdf),
+        }
     } else if view == "tube_sheets" {
         tube_sheets_view(ctx, &mut form, &report);
     } else if view == "stock" {
@@ -229,6 +368,10 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
             let row = members.iter().find(|m| m["id"] == id).expect("chosen member");
             for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
                 form.info(&format!("member.{i}"), &label, value);
+            }
+            let role = bikecraft_core::member_mass::member_role_id_for_document(&ctx.app.doc().document, id);
+            if bikecraft_core::member_mass::REPORT_ORDER.contains(&role) {
+                member_mass_door::workshop_mass(ctx, role, &mut form);
             }
         }
         form.push(button("download", ctx.t("shop.downloadCutlist")));
@@ -674,7 +817,9 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let lang = app.lang();
     let sel = app.panel().map(|p| p.sel.clone()).unwrap_or_default();
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
-    let table = joint_table(lang, &report, app.doc().history.revision());
+    let causes = member_mass_door::joint_causes(app, &app.doc().document)
+        .ok_or_else(|| member_mass_door::hold(lang).map(|(_, line)| line).unwrap_or_default())?;
+    let table = joint_table(lang, &report, &causes, app.doc().history.revision());
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 

@@ -29,6 +29,10 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         number.map_or_else(String::new, |number| suffix(limit_text(lang, app.settings.units, unit, number, upper)))
     };
     Some(match refusal.rule {
+        "mismatch" if first == "joining" => {
+            let [message, _] = refusal.words.as_deref()?;
+            joining(app, message)?
+        }
         "mismatch" => {
             let name = |key: &str| lang.t(&format!("diagram.refusal.part.{key}")).to_owned();
             let (a, b) = (word(0).unwrap_or_else(|| measure(a)), word(1).unwrap_or_else(|| measure(b)));
@@ -110,4 +114,55 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
             text
         }
     })
+}
+
+/// A refused joining edit, from the core's sentence "<joint>: …". The material
+/// rules are worded as the panel's own notes are. A measure out of its limits
+/// never comes here: the core gives it the range rule every form has.
+#[inline(never)]
+fn joining(app: &BikeCraftApp, message: &str) -> Option<String> {
+    let lang = app.lang();
+    let (at, rest) = message.split_once(": ")?;
+    let joint = match at {
+        "default" => lang.t("joints.default").to_owned(),
+        _ => crate::forms::officina::joint_name(lang, at),
+    };
+    let method = |id: &str| lang.t(&format!("joints.method.{}", id.to_lowercase())).to_owned();
+    let material = |id: &str| {
+        let key = format!("diagram.mass.material.{id}");
+        lang.find(&key).unwrap_or_else(|| lang.t(&format!("tube.authored.material.{id}"))).to_owned()
+    };
+    let words: Vec<&str> = rest.split(' ').collect();
+    let said = |key: &str, args: &[(&str, &str)]| Some(lang.f(key, args));
+    match words[..] {
+        [id, "cannot", "join", tubes, "tubes"] => said("diagram.refusal.joining", &[("method", &method(id)), ("material", lang.t(&format!("tube.authored.material.{tubes}")))]),
+        ["TIG", "cannot", "fuse", one, "and", other, ..] => said(
+            "diagram.mass.diag.dissimilar_metals",
+            &[("joint", &joint), ("materials", &format!("{}, {}", material(one), material(other)))],
+        ),
+        ["filler", filler, "does", "not", "match", tubes, "tubes"] => {
+            said("diagram.mass.diag.filler_mismatch", &[("joint", &joint), ("filler", filler), ("material", &material(tubes))])
+        }
+        ["filler", "alloy", filler, "is", "not", "available", "for", id] => {
+            said("diagram.refusal.jointFiller", &[("joint", &joint), ("filler", filler), ("method", &method(id))])
+        }
+        ["choose", "a", "method", "before", ..] => said("diagram.refusal.jointMethod", &[("joint", &joint)]),
+        [.., "does", "not", "apply", "to", id] => {
+            let key = match words[..] {
+                ["socket", "cut", ..] => "socket_cut",
+                ["lug", "material", ..] => "lug_material",
+                _ => words[0],
+            };
+            said("diagram.refusal.jointSetting", &[("joint", &joint), ("setting", &setting(lang, id, key)), ("method", &method(id))])
+        }
+        _ => None,
+    }
+}
+
+/// The label the Joints panel gives a setting.
+fn setting(lang: crate::i18n::Lang, method: &str, key: &str) -> String {
+    match (method, key) {
+        ("tig", "fillet_radius_mm") => lang.t("joints.weld").to_owned(),
+        _ => lang.t(&format!("joints.{key}")).to_owned(),
+    }
 }

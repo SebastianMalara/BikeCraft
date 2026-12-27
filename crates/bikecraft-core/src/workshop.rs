@@ -847,6 +847,7 @@ pub(crate) fn finish_members(spec: &FrameSpec, frame: &mut Value) -> CoreResult<
         let clearances = member_clearances(spec, frame, t);
         frame["extra_tubes"][i]["member_clearances"] = json!(clearances);
         frame["extra_tubes"][i]["fabrication"] = json!({"cuts":cuts,"finished":span,
+            "estimated_removed_mm3":removed,
             "estimated_mass_g":volume*density/1000., "assumed_density_g_cm3":density});
     }
     // A previously fitted host has no complete cylindrical surface inside its end cuts.
@@ -1338,10 +1339,16 @@ pub(crate) fn analyze(
     let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
     let cutlist_csv = cutlist_csv(&spec.name, &members);
-    let readings: Vec<_> = (members.iter().flat_map(|m| &m.cuts))
-        .map(|c| (c.joint.as_str(), c.angle_deg, c.wall_mm))
+    let readings: Vec<_> = members
+        .iter()
+        .flat_map(|m| {
+            let role = crate::member_mass::member_role_id_for(spec, &m.id);
+            m.cuts
+                .iter()
+                .map(move |c| (c.joint.as_str(), Some(role), c.angle_deg, c.wall_mm))
+        })
         .collect();
-    let joints = crate::joint_sheet::report(spec, resources, &readings);
+    let joints = crate::joint_sheet::report_with_members(spec, resources, &readings);
     let report = json!({
         "joints":joints,
         "schema_version":1, "project":spec.name, "source_id":spec.source_id,
@@ -1357,6 +1364,14 @@ pub(crate) fn analyze(
             "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
             "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."]
     });
+    // Canonical eight-member mass report, from the same solve as the lengths.
+    // Native only, so the WASM startup module and Disegno tree cannot reach it.
+    #[cfg(not(target_family = "wasm"))]
+    let report = {
+        let mut report = report;
+        report["member_masses"] = crate::member_mass::report(spec, &frame, None, resources);
+        report
+    };
     #[cfg(feature = "stock-plan")]
     let report = with_stock_plan(report, &spec.name, stock)?;
     #[cfg(not(feature = "stock-plan"))]

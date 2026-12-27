@@ -6,7 +6,7 @@
 use std::{fs, path::Path};
 
 use bikecraft_egui::{app::BikeCraftApp, engine, forms::Kind, i18n::Lang, settings::Settings};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 /// A road frame with a declared rear triangle (core contract fixture).
 fn rear_frame() -> Value {
@@ -118,12 +118,14 @@ fn incompatible_pairs_are_refused_and_existing_ones_reported() {
     let mut a = open(road.clone());
     a.form_instant("frame_method", "lugged_brazed");
     assert_eq!(steps(&a), 1, "refused: only the load step");
-    assert!(error(&a).is_some_and(|e| e.contains("lugged_brazed cannot join titanium")), "{:?}", error(&a));
+    assert_eq!(error(&a).as_deref(), Some("Lugged brazing: not suited to tubes of this material: Titanium."));
     // An imported project that already has the pair opens and lists the diagnostic.
     road["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
     let a = open(road);
     let notes = a.form().unwrap().notes;
-    assert!(notes.iter().any(|n| n.contains("top_head: lugged_brazed cannot join titanium")), "{notes:?}");
+    // Worded as the joint sheet words it, never the core's sentence.
+    let warning = "⚠ Top tube → head tube: material does not suit the method (Titanium, Lugged brazing)";
+    assert!(notes.iter().any(|n| n == warning), "{notes:?}");
 }
 
 /// #233: lugged and bonded settings choose how the socket end is cut.

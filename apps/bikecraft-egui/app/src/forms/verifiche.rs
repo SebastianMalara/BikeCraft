@@ -20,7 +20,7 @@ pub const PANELS: &[Panel] = &[
     Panel { cmd: "lean", frame_lock: false, build: lean, apply: apply_check, instant: no_instant, action: run_check },
     Panel { cmd: "fork_travel", frame_lock: false, build: fork, apply: apply_check, instant: no_instant, action: run_check },
     Panel { cmd: "uci", frame_lock: false, build: uci, apply: apply_check, instant: no_instant, action: run_check },
-    Panel { cmd: "project_checks", frame_lock: false, build: project, apply: unchanged, instant: no_instant, action: super::no_action },
+    Panel { cmd: "project_checks", frame_lock: false, build: project, apply: unchanged, instant: no_instant, action: retry_weights },
     Panel { cmd: "connections", frame_lock: false, build: connections, apply: unchanged, instant: no_instant, action: super::no_action },
     // #242: finished-frame measurements against the design (`ispezione.rs`).
     Panel {
@@ -824,6 +824,13 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
     Ok(None)
 }
 
+fn retry_weights(_: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == "parts.retry" {
+        super::member_mass_door::retry();
+    }
+    Ok(None)
+}
+
 fn project(ctx: &Ctx) -> Form {
     let mut form = window();
     let mut rows: Vec<_> = ctx.scene()["project_review"]["findings"]
@@ -836,13 +843,17 @@ fn project(ctx: &Ctx) -> Form {
         })
         .collect();
     // #236: the joint sheet's material diagnostics and fabrication notes.
-    for (hard, text) in super::officina::joint_checks(ctx.app) {
+    let (joint_rows, waits) = super::officina::joint_checks(ctx.app);
+    for (hard, text) in joint_rows {
         rows.push(vec![text, ctx.t(if hard { "p4.fail" } else { "p4.advisory" })]);
     }
     if rows.is_empty() {
         rows.push(vec![ctx.t("p4.noFindings"), "—".into()]);
     }
     form.push(table(ctx, "findings", &["p4.measure", "p4.status"], rows));
+    if waits {
+        super::member_mass_door::hold_part(ctx.lang, &mut form);
+    }
     form.notes.push(ctx.t("p4.projectChecksScope"));
     let constraints = &ctx.scene()["constraints"];
     if constraints.is_object() {

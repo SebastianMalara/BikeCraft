@@ -3,6 +3,7 @@ use super::configurator::{self, DriveConfig};
 use crate::app::BikeCraftApp;
 use crate::forms::componenti::deferred::{self, Status};
 use crate::forms::{Ctx, Form};
+use crate::i18n::Lang;
 
 #[inline(never)]
 pub(crate) fn open(app: &BikeCraftApp) -> DriveConfig {
@@ -38,6 +39,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, ico
     crate::form_ui::window(app, ui, title, icon, form.as_ref());
 }
 
+/// A catalogue model's data line, once the module is here. The panel's drawing
+/// already says when it is loading or failed, and offers Retry.
+#[inline(never)]
+pub(super) fn key_data(lang: Lang, record: &serde_json::Value) -> Option<String> {
+    (deferred::module_status() == Status::Ready).then(|| configurator::key_data(lang, record))
+}
+
 /// The gear table comes with its drawing, from the same module.
 #[inline(never)]
 pub(super) fn gear_table(c: &Ctx, form: &mut Form) {
@@ -54,7 +62,7 @@ pub(super) fn gear_table(c: &Ctx, form: &mut Form) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{i18n::Lang, settings::Settings};
+    use crate::settings::Settings;
     use egui::accesskit::Role;
     use egui::{Event, Id, Modifiers, Pos2, Rect, Vec2};
     use egui_kittest::kittest::Queryable as _;

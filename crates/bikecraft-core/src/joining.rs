@@ -145,8 +145,12 @@ pub const JOINTS: &[&str] = &[
     "seat_bridge_left",
 ];
 
+/// The sentence also travels as refusal data, for a UI that words the joint,
+/// method and material in its own language.
 fn invalid(message: impl Into<String>) -> CoreError {
-    CoreError::new("validation_error", "/geometry/joining", message)
+    let message = message.into();
+    CoreError::new("validation_error", "/geometry/joining", message.clone())
+        .mismatch_words("joining", &message, "", "")
 }
 
 fn numbers(s: &Setting) -> [(&'static str, Option<f64>); 5] {
@@ -289,6 +293,21 @@ pub struct Effective {
     /// Every parameter that applies to the method: key → {value, source}.
     pub parameters: BTreeMap<&'static str, Value>,
     pub diagnostics: Vec<Value>,
+    /// Never serialised: hosts keep `code` and `message`.
+    #[serde(skip)]
+    pub cause: Cause,
+}
+
+/// Why a joint's diagnostics say what they say, for a UI that words them in its
+/// own language.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cause {
+    /// One per diagnostic, in order: the material that does not suit, the member
+    /// with no known material, or the base metal the filler misses.
+    pub subjects: Vec<String>,
+    /// Why no filler was chosen automatically: `incompatible`, `dissimilar`
+    /// or `unknown`.
+    pub withheld: Option<&'static str>,
 }
 
 impl Effective {
@@ -411,36 +430,7 @@ fn pinned_record<'a>(spec: &'a FrameSpec, member: &str) -> Option<&'a Value> {
 
 /// The declared material of a member, when the project records one.
 pub fn material(spec: &FrameSpec, member: &str, resources: &Resources) -> Option<&'static str> {
-    let named = |value: &Value| match value.as_str()? {
-        "steel" => Some("steel"),
-        "aluminium" => Some("aluminium"),
-        "titanium" => Some("titanium"),
-        "carbon" => Some("carbon"),
-        _ => None,
-    };
-    if let Some(custom) = spec.tube_overrides.get(member) {
-        return named(&json!(custom.material));
-    }
-    match member {
-        "top_tube" | "down_tube" => match pinned_record(spec, member) {
-            // A pinned part states its material; its source id says nothing.
-            Some(record) => crate::parts::tube_material(record),
-            None => resources
-                .tube(stock_code(spec, member))
-                .ok()
-                .and_then(|t| catalog_material(&t.source_id)),
-        },
-        _ if member.starts_with("extra_tube_") => extra_tubes(spec)
-            .iter()
-            .find(|t| t["id"] == member["extra_tube_".len()..])
-            .and_then(|t| named(&t["material"])),
-        _ => spec
-            .rear_triangle
-            .as_ref()
-            .and_then(|r| r.stays.get(member))
-            .and_then(|s| s.catalog_tube.as_ref())
-            .and_then(|c| catalog_material(&c.source)),
-    }
+    member_material(spec, member, resources, false)
 }
 
 /// A numeric parameter of `method`: the joint's value, else the frame default's
@@ -506,6 +496,70 @@ fn param(value: Value, source: Source) -> Value {
     json!({"value": value, "source": source})
 }
 
+/// Whether any participant of a joint has an explicit entry in `member_materials`.
+pub(crate) fn is_affected(spec: &FrameSpec, members: &[String]) -> bool {
+    !spec.member_materials.is_empty()
+        && members.iter().any(|m| {
+            let role = crate::member_mass::member_role_id_for(spec, m);
+            spec.member_materials.contains_key(role)
+        })
+}
+
+/// Effective material of a member for affected joints, joint-sheet member
+/// thresholds, and tube sheets: respects `member_materials`, `tube_overrides`,
+/// pinned part material, and the closed stock-alloy table (no "else steel").
+pub fn effective_member_material(
+    spec: &FrameSpec,
+    member: &str,
+    resources: &Resources,
+) -> Option<&'static str> {
+    let role = crate::member_mass::member_role_id_for(spec, member);
+    if let Some(chosen) = spec.member_materials.get(role) {
+        return Some(crate::member_mass::material_name(*chosen));
+    }
+    member_material(spec, member, resources, true)
+}
+
+fn member_material(
+    spec: &FrameSpec,
+    member: &str,
+    resources: &Resources,
+    strict: bool,
+) -> Option<&'static str> {
+    if let Some(custom) = spec.tube_overrides.get(member) {
+        return custom.material.map(crate::member_mass::material_name);
+    }
+    match member {
+        "top_tube" | "down_tube" => match pinned_record(spec, member) {
+            // A pinned part states its material; its source id says nothing.
+            Some(record) => crate::parts::tube_material(record),
+            None if strict => crate::member_mass::stock_alloy(resources, stock_code(spec, member)),
+            None => resources
+                .tube(stock_code(spec, member))
+                .ok()
+                .and_then(|t| catalog_material(&t.source_id)),
+        },
+        _ if member.starts_with("extra_tube_") => extra_tubes(spec)
+            .iter()
+            .find(|t| t["id"] == member["extra_tube_".len()..])
+            .and_then(|t| t["material"].as_str())
+            .and_then(crate::member_mass::parse_material)
+            .map(crate::member_mass::material_name),
+        _ => spec
+            .rear_triangle
+            .as_ref()
+            .and_then(|r| r.stays.get(member))
+            .and_then(|s| s.catalog_tube.as_ref())
+            .and_then(|c| {
+                if strict {
+                    crate::member_mass::bent_stay_source_alloy(&c.source)
+                } else {
+                    catalog_material(&c.source)
+                }
+            }),
+    }
+}
+
 /// Every resolved joint of the frame, with inheritance applied.
 pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
     let joining = spec.joining.clone().unwrap_or_default();
@@ -514,10 +568,19 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
         .into_iter()
         .map(|(id, members)| {
             let own = joining.joints.get(&id).cloned().unwrap_or_default();
-            let found: Vec<&'static str> = members
+            let affected = is_affected(spec, &members);
+            let participant_mats: Vec<Option<&'static str>> = members
                 .iter()
-                .filter_map(|m| material(spec, m, resources))
+                .map(|m| {
+                    if affected {
+                        effective_member_material(spec, m, resources)
+                    } else {
+                        material(spec, m, resources)
+                    }
+                })
                 .collect();
+            let has_unknown = affected && participant_mats.iter().any(Option::is_none);
+            let found: Vec<&'static str> = participant_mats.iter().copied().flatten().collect();
             // Sorted and unique, without a sort: the materials in name order.
             let materials = ["aluminium", "carbon", "steel", "titanium"]
                 .into_iter()
@@ -537,6 +600,7 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                 method,
                 parameters: BTreeMap::new(),
                 diagnostics: Vec::new(),
+                cause: Cause::default(),
             };
             if let Some(method) = method {
                 let frame = (default.method == Some(method)).then_some(&default);
@@ -551,21 +615,9 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                     }
                 }
                 if uses_filler(method) {
-                    let base = row.materials.first().copied().unwrap_or("steel");
-                    // Brazing has one documented default; TIG follows the tube metal.
-                    let fallback = match method {
-                        FilletBrazed => "brass",
-                        LuggedBrazed => "silver_56",
-                        _ => FILLERS
-                            .iter()
-                            .find(|(_, _, methods, metal)| {
-                                methods.contains(&method) && *metal == base
-                            })
-                            .map_or("er70s_2", |f| f.0),
-                    };
-                    let (value, from) = pick(|s| s.filler_alloy.clone().map(Value::from))
-                        .unwrap_or((fallback.into(), Source::Method));
-                    row.parameters.insert("filler_alloy", param(value, from));
+                    if let Some((value, from)) = pick(|s| s.filler_alloy.clone().map(Value::from)) {
+                        row.parameters.insert("filler_alloy", param(value, from));
+                    }
                 }
                 if method == Bonded {
                     let (value, from) = pick(|s| s.lug_material.clone().map(Value::from))
@@ -577,15 +629,55 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
                         .unwrap_or(("square".into(), Source::Method));
                     row.parameters.insert("socket_cut", param(value, from));
                 }
-                row.diagnostics = incompatibilities(method, &row);
-                for member in &row.members {
-                    // A pinned part with no known material, or a custom profile
-                    // set to none over one, is never assumed to be steel.
-                    if pinned_record(spec, member).is_some()
-                        && material(spec, member, resources).is_none()
-                    {
+                if affected {
+                    diagnose(method, &mut row);
+                }
+                if uses_filler(method) && !row.parameters.contains_key("filler_alloy") {
+                    // Unaffected joints preserve the 62d6dc7f behavior: always
+                    // insert the automatic filler before checking diagnostics.
+                    // No filler method joins carbon, so it is always a diagnostic.
+                    let suppress_auto = affected && (has_unknown || !row.diagnostics.is_empty());
+                    if suppress_auto {
+                        let has = |code| row.diagnostics.iter().any(|d| d["code"] == code);
+                        row.cause.withheld = Some(if has("incompatible_material") {
+                            "incompatible"
+                        } else if has("dissimilar_metals") {
+                            "dissimilar"
+                        } else {
+                            "unknown"
+                        });
+                    } else {
+                        let base = row.materials.first().copied().unwrap_or("steel");
+                        // Brazing has one documented default; TIG follows the tube metal.
+                        let fallback = match method {
+                            FilletBrazed => "brass",
+                            LuggedBrazed => "silver_56",
+                            _ => FILLERS
+                                .iter()
+                                .find(|(_, _, methods, metal)| {
+                                    methods.contains(&method) && *metal == base
+                                })
+                                .map_or("er70s_2", |f| f.0),
+                        };
+                        row.parameters
+                            .insert("filler_alloy", param(fallback.into(), Source::Method));
+                    }
+                }
+                if !affected {
+                    diagnose(method, &mut row);
+                }
+                for (member, mat) in row.members.iter().zip(participant_mats) {
+                    // Affected joints report every unknown participant;
+                    // unaffected joints preserve the legacy pinned-only check.
+                    let unknown = if affected {
+                        mat.is_none()
+                    } else {
+                        pinned_record(spec, member).is_some() && mat.is_none()
+                    };
+                    if unknown {
                         row.diagnostics.push(json!({"joint": row.id, "code": UNKNOWN_MATERIAL,
                             "message": format!("{}: the {member} has no known material, so its compatibility is not checked", row.id)}));
+                        row.cause.subjects.push(member.clone());
                     }
                 }
             }
@@ -595,15 +687,19 @@ pub fn resolve(spec: &FrameSpec, resources: &Resources) -> Vec<Effective> {
 }
 
 /// Documented incompatible combinations of method, tube materials and filler.
-fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
+fn diagnose(method: Method, row: &mut Effective) {
     let mut out = Vec::new();
-    let mut add = |code: &str, message: String| {
-        out.push(json!({"joint": row.id, "code": code, "message": message}))
+    let mut add = |code: &str, subject: &str, message: String| {
+        out.push((
+            json!({"joint": row.id, "code": code, "message": message}),
+            subject.to_owned(),
+        ))
     };
     for material in &row.materials {
         if !method.materials().contains(material) {
             add(
                 "incompatible_material",
+                material,
                 format!("{}: {} cannot join {material} tubes", row.id, method.id()),
             );
         }
@@ -612,6 +708,7 @@ fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
     if method == Tig && metals > 1 {
         add(
             "dissimilar_metals",
+            "",
             format!(
                 "{}: TIG cannot fuse {} to each other",
                 row.id,
@@ -632,11 +729,12 @@ fn incompatibilities(method: Method, row: &Effective) -> Vec<Value> {
         {
             add(
                 "filler_mismatch",
+                base,
                 format!("{}: filler {alloy} does not match {base} tubes", row.id),
             );
         }
     }
-    out
+    (row.diagnostics, row.cause.subjects) = out.into_iter().unzip();
 }
 
 /// The joining report: the stored settings, every joint's effective method and
@@ -721,6 +819,26 @@ fn joined_geometry(document: &Value) -> Option<&Value> {
         &document["geometry"]
     };
     geometry.get("joining").map(|_| geometry)
+}
+
+/// Incompatibilities present in `after` that were not present in `before`.
+/// Used to report problems newly exposed by a material-only edit without
+/// rejecting the edit.
+pub(crate) fn newly_exposed(before: &Value, after: &Value, resources: &Resources) -> Vec<Value> {
+    let Some(next) = joined_geometry(after) else {
+        return Vec::new();
+    };
+    let Ok(after_spec) = crate::models::frame_spec(next) else {
+        return Vec::new();
+    };
+    let old = joined_geometry(before)
+        .and_then(|g| crate::models::frame_spec(g).ok())
+        .map(|s| incompatible(&s, resources))
+        .unwrap_or_default();
+    incompatible(&after_spec, resources)
+        .into_iter()
+        .filter(|d| !old.contains(d))
+        .collect()
 }
 
 /// [`guard`] for a document edit: `before` and `after` are whole documents.
@@ -1044,5 +1162,218 @@ mod tests {
         assert!(guard_documents(&steel, &imported, &r).is_err());
         assert!(guard_documents(&imported, &imported, &r).is_ok());
         assert!(guard_documents(&steel, &steel, &r).is_ok());
+    }
+
+    fn road_with_rear(edit: impl FnOnce(&mut Value)) -> Value {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let mut doc = crate::documents::load_document(&raw).unwrap();
+        edit(&mut doc["geometry"]);
+        doc
+    }
+
+    #[test]
+    fn unaffected_joints_stay_byte_identical_when_nothing_is_chosen() {
+        let r = resources();
+        let doc = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+        });
+        let spec = frame_spec(&doc["geometry"]).unwrap();
+        assert!(spec.member_materials.is_empty());
+        let rows = resolve(&spec, &r);
+        let head = row(&rows, "top_head");
+        // Default catalogue tubes are steel -> unchanged er70s_2 filler, no diagnostics.
+        assert_eq!(head.materials, ["steel"]);
+        assert_eq!(head.parameters["filler_alloy"]["value"], "er70s_2");
+        assert!(head.diagnostics.is_empty());
+        // With nothing chosen, chain_left_bb keeps the legacy steel fallback behavior.
+        let cs = row(&rows, "chain_left_bb");
+        assert_eq!(cs.parameters["filler_alloy"]["value"], "er70s_2");
+        assert!(cs.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn affected_joints_suppress_automatic_filler_for_unknown_incompatible_dissimilar_and_carbon() {
+        let r = resources();
+
+        // 1. Chosen stay (steel) vs unknown bb_shell -> unknown_material, NO auto filler.
+        let unknown_bb = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+            g["member_materials"] = json!({"chain_left": "steel"});
+        });
+        let spec_unknown = frame_spec(&unknown_bb["geometry"]).unwrap();
+        let rows_unknown = resolve(&spec_unknown, &r);
+        let cs_bb = row(&rows_unknown, "chain_left_bb");
+        assert!(
+            cs_bb
+                .diagnostics
+                .iter()
+                .any(|d| d["code"] == UNKNOWN_MATERIAL),
+            "expected unknown_material for bb_shell: {:?}",
+            cs_bb.diagnostics
+        );
+        assert!(
+            !cs_bb.parameters.contains_key("filler_alloy"),
+            "automatic filler must be suppressed when a participant is unknown: {:?}",
+            cs_bb.parameters
+        );
+        let filler_rep = crate::fillet::fillers(&spec_unknown, &r);
+        let cs_filler = filler_rep["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["joint"] == "chain_left_bb")
+            .expect("suppressed bead keeps an unavailable filler row");
+        assert!(cs_filler["filler"].is_null(), "{cs_filler}");
+        assert!(
+            cs_filler["filler_unavailable_reason"].is_string(),
+            "{cs_filler}"
+        );
+        assert!(
+            filler_rep["missing_count"].as_u64().unwrap_or(0) >= 1,
+            "{filler_rep}"
+        );
+
+        // 2. Carbon head tube with TIG -> incompatible_material, NO auto filler.
+        let carbon = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+            g["member_materials"] = json!({"head_tube": "carbon"});
+        });
+        let spec_carbon = frame_spec(&carbon["geometry"]).unwrap();
+        let rows_carbon = resolve(&spec_carbon, &r);
+        let top_head = row(&rows_carbon, "top_head");
+        assert!(top_head
+            .diagnostics
+            .iter()
+            .any(|d| d["code"] == "incompatible_material"));
+        assert!(
+            !top_head.parameters.contains_key("filler_alloy"),
+            "automatic filler must be suppressed when carbon is present"
+        );
+        let carbon_fillers = crate::fillet::fillers(&spec_carbon, &r);
+        for jid in ["top_head", "down_head"] {
+            let row = carbon_fillers["joints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|j| j["joint"] == jid)
+                .expect("suppressed carbon bead keeps an unavailable filler row");
+            assert!(row["filler"].is_null(), "{row}");
+            assert!(row["filler_unavailable_reason"].is_string(), "{row}");
+        }
+
+        // 3. Dissimilar metals (steel top tube + aluminium head tube) with TIG -> NO auto filler.
+        let dissimilar = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+            g["member_materials"] = json!({"head_tube": "aluminium"});
+        });
+        let spec_dis = frame_spec(&dissimilar["geometry"]).unwrap();
+        let rows_dis = resolve(&spec_dis, &r);
+        let th_dis = row(&rows_dis, "top_head");
+        assert!(th_dis
+            .diagnostics
+            .iter()
+            .any(|d| d["code"] == "dissimilar_metals"));
+        assert!(
+            !th_dis.parameters.contains_key("filler_alloy"),
+            "automatic filler must be suppressed for dissimilar metals"
+        );
+        let dis_fillers = crate::fillet::fillers(&spec_dis, &r);
+        let th_filler = dis_fillers["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["joint"] == "top_head")
+            .expect("suppressed dissimilar bead keeps an unavailable filler row");
+        assert!(th_filler["filler"].is_null(), "{th_filler}");
+        assert!(
+            th_filler["filler_unavailable_reason"].is_string(),
+            "{th_filler}"
+        );
+
+        // 4. Homogeneous metals (steel top tube + steel head tube) -> keeps er70s_2 filler.
+        let homo = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+            g["member_materials"] = json!({"head_tube": "steel"});
+        });
+        let spec_homo = frame_spec(&homo["geometry"]).unwrap();
+        let rows_homo = resolve(&spec_homo, &r);
+        let th_homo = row(&rows_homo, "top_head");
+        assert_eq!(th_homo.parameters["filler_alloy"]["value"], "er70s_2");
+        assert!(th_homo.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn map_only_edit_reports_newly_exposed_diagnostics_without_blocking() {
+        let r = resources();
+        let doc = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+        });
+        let res = crate::dispatch(
+            "project.geometry",
+            &json!({"document": doc, "member_materials": {"head_tube": "carbon"}}),
+            &r,
+        )
+        .expect("map-only edit must never block on joining incompatibility");
+        assert_eq!(
+            res["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        let diags = res["joining_diagnostics"]
+            .as_array()
+            .expect("expected joining_diagnostics on newly exposed incompatibility");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d["code"] == "incompatible_material" && d["joint"] == "top_head"),
+            "{diags:?}"
+        );
+    }
+
+    #[test]
+    fn mixed_edit_guards_geometry_first_and_reports_newly_exposed_map_diagnostics() {
+        let r = resources();
+        let doc = road_with_rear(|g| {
+            g["joining"] = json!({"default": {"method": "tig"}});
+        });
+        // Refused geometry change (titanium top tube with fillet_brazed) leaves doc untouched even with map.
+        let mut brazed = doc.clone();
+        brazed["geometry"]["joining"] = json!({"default": {"method": "fillet_brazed"}});
+        let refused = crate::dispatch(
+            "project.geometry",
+            &json!({
+                "document": brazed,
+                "changes": {"top_tube": {"code": "MTO317T101", "trim_start": 0.0, "reverse": false}},
+                "member_materials": {"head_tube": "steel"}
+            }),
+            &r,
+        );
+        assert!(
+            refused.is_err(),
+            "incompatible geometry change must be refused even in a mixed edit"
+        );
+
+        // Valid geometry change + incompatible material map succeeds once and reports diagnostics.
+        let ok = crate::dispatch(
+            "project.geometry",
+            &json!({
+                "document": doc,
+                "changes": {"reach": 395.0},
+                "member_materials": {"head_tube": "carbon"}
+            }),
+            &r,
+        )
+        .expect("valid geometry + carbon map must commit");
+        assert_eq!(ok["document"]["geometry"]["reach"], 395.0);
+        assert_eq!(
+            ok["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        let diags = ok["joining_diagnostics"]
+            .as_array()
+            .expect("expected joining_diagnostics");
+        assert!(diags.iter().any(|d| d["code"] == "incompatible_material"));
     }
 }
