@@ -1,6 +1,8 @@
 use resvg::tiny_skia::{Color, Pixmap, Transform};
 use serde::{Deserialize, Serialize};
 
+pub(crate) const PIXEL_LIMIT: &str = "L’immagine deve avere al massimo 6.000 pixel per lato e 20 megapixel.";
+
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
@@ -106,7 +108,7 @@ pub(super) fn render_pixmap(
         || !(1..=6000).contains(&height)
         || u64::from(width) * u64::from(height) > 20_000_000
     {
-        return Err("L’immagine deve avere al massimo 6.000 pixel per lato e 20 megapixel.".into());
+        return Err(PIXEL_LIMIT.into());
     }
 
     let scale = (f64::from(width) / sw).min(f64::from(height) / sh);

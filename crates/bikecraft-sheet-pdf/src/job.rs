@@ -108,6 +108,19 @@ struct EnvelopeRef<'a> {
     job: &'a Job,
 }
 
+/// Reason codes of the refusals a person can act on. The app words them; every
+/// other failure of an encoder stays its own text.
+pub const GIF_TOO_LARGE: &str = "gif_too_large";
+pub const IMAGE_TOO_LARGE: &str = "image_too_large";
+
+fn reason(error: String) -> String {
+    match error.as_str() {
+        animation::SOURCE_LIMIT | animation::SIZE_LIMIT => GIF_TOO_LARGE.into(),
+        raster::PIXEL_LIMIT => IMAGE_TOO_LARGE.into(),
+        _ => error,
+    }
+}
+
 static RESOURCES: std::sync::LazyLock<bikecraft_core::Resources> = std::sync::LazyLock::new(|| {
     let catalog =
         serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
@@ -128,7 +141,8 @@ impl Job {
                 size,
                 background,
             } => raster::encode_with_background(&svg, format, size, background)
-                .map(|image| image.bytes),
+                .map(|image| image.bytes)
+                .map_err(reason),
             Self::Dxf {
                 svg,
                 view,
@@ -144,7 +158,7 @@ impl Job {
             } => {
                 let options = serde_json::from_value(options)
                     .map_err(|_| "Opzioni GIF non valide.".to_string())?;
-                animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes)
+                animation::encode_with_background(&frames, options, background).map(|gif| gif.bytes).map_err(reason)
             }
             Self::FamilyRecovery { document, limit } => crate::family::recovery(document, limit),
             Self::FamilyArchive { package } => {

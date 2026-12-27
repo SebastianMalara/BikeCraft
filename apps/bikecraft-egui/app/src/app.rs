@@ -267,6 +267,14 @@ impl ParamPanel {
     /// refusals of the six main dimensions, which solve together, are about any box.
     fn about(&self, old: &[String]) -> bool {
         let changed = |i: usize| old.get(i) != self.draft.get(i);
+        // A measure whose switch is off is not used: its refusal is over.
+        let refused = self.error_field.and_then(|i| self.draft_keys.get(i));
+        let off = |(i, key): (usize, &String)| {
+            changed(i) && self.draft.get(i).is_some_and(|on| on == "false") && refused.is_some_and(|field| gates(key, field))
+        };
+        if self.draft_keys.iter().enumerate().any(off) {
+            return true;
+        }
         if self.failed.as_ref().is_some_and(|f| f.boxed) {
             // A value the Mass basis leaves out answers the refusal as much as the basis does.
             let left_out = |(i, key): (usize, &String)| {
@@ -286,7 +294,7 @@ impl ParamPanel {
         let names = |key: &str| {
             let last = key.rsplit(['.', ':']).next().unwrap_or(key);
             // `joint_inset` stands for the two insets behind a head tube's limit.
-            refusal.names.iter().any(|n| last == *n || *n == "joint_inset" && last.ends_with(n))
+            refusal.names.iter().any(|n| last == *n || key == *n || *n == "joint_inset" && last.ends_with(n))
         };
         self.error_field.is_some_and(changed) || self.draft_keys.iter().enumerate().any(|(i, key)| changed(i) && names(key))
     }
@@ -294,6 +302,20 @@ impl ParamPanel {
     /// The refusal has rule data: the general sentence shown for it is not the last word.
     pub(crate) fn wording_due(&self) -> bool {
         self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
+    }
+}
+
+/// Whether the measure in box `field` is used only while the check `switch` is on.
+fn gates(switch: &str, field: &str) -> bool {
+    let under = |group: &str, separator: char| field.strip_prefix(group).is_some_and(|rest| rest.starts_with(separator));
+    match switch {
+        "with_stays" => matches!(field, "angle_deg" | "diameter_mm" | "eyelet_x_mm" | "eyelet_z_mm" | "eyelet_outboard_mm"),
+        "bolts" => under("bolts", '/'),
+        "st.bridge" => matches!(field, "st.upper" | "st.lower" | "st.diameter" | "st.wall"),
+        _ => {
+            switch.strip_suffix(".on").is_some_and(|group| under(group, '.'))
+                || switch.strip_suffix(":lever").is_some_and(|side| under(side, ':') && !field.ends_with(":hand"))
+        }
     }
 }
 
@@ -2729,7 +2751,8 @@ impl BikeCraftApp {
             }
             Ok(None) if key == "head_override" => self.refresh_draft(),
             Ok(None) => self.reset_draft(),
-            Err(e) => self.set_panel_error(Some(e)),
+            // A choice refused again is an attempt again: it is said again.
+            Err(e) => self.refuse_press(e),
         }
     }
 

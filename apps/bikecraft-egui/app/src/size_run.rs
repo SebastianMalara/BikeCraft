@@ -77,6 +77,8 @@ pub struct Editor {
     // The typed number refused, as (its box, its sentence); this frame's boxes by
     // rule name; the box focus was already given to.
     refused: Option<(String, String)>,
+    // The language its sentence is in.
+    worded: Lang,
     boxes: Vec<(String, egui::Id)>,
     focused: Option<String>,
     // The sentence that stands under its box, as (box, sentence), and where it was drawn.
@@ -240,12 +242,16 @@ impl Editor {
         let selected = self.selected();
         let key = self.request_key(app);
         if self.key == key {
+            // The refusal stays; its words follow the window's language.
+            if self.refused.is_some() && self.worded != app.lang() {
+                self.refused = self.refusal(app, &selected, false).or_else(|| self.refusal(app, &selected, true));
+                self.worded = app.lang();
+            }
             return None;
         }
-        let doc = &app.doc().document;
-        self.refused = panel_diagram::refusal(app.lang(), &self.rules, &self.reply["rows"], &selected, frame(doc));
-        if let Some((_, said)) = &self.refused {
-            self.error = said.clone();
+        (self.refused, self.worded) = (self.refusal(app, &selected, false), app.lang());
+        if self.refused.is_some() {
+            self.error = "refusal.fallback".into();
             self.oversized = None;
             self.invalid_label = false;
             self.apply = false;
@@ -292,18 +298,25 @@ impl Editor {
                 let bytes = bikecraft_host::project::save(&d);
                 if bytes.len() > bikecraft_host::project::MAX_PROJECT_BYTES {
                     self.oversized = Some(d);
-                    self.error = app.lang().t("run.capacity").into();
+                    self.error = "run.capacity".into();
                 } else {
                     return Some(d);
                 }
             }
-            Ok(reply) => self.reply = reply,
+            Ok(reply) => {
+                self.reply = reply;
+                // A size it could not make may have a number outside the frame's range.
+                self.refused = self.refusal(app, &selected, true);
+                if self.refused.is_some() {
+                    self.error = "refusal.fallback".into();
+                }
+            }
             Err(_) => {
                 let special = frame(&app.doc().document)["special_frame"].is_object();
                 // The first sentence comes with the panel drawings' texts, as this window does.
                 let l = app.lang();
                 let own = "run.sizeRun.standardOnly";
-                self.error = l.t(if special && l.has(own) { own } else { "refusal.fallback" }).into();
+                self.error = if special && l.has(own) { own } else { "refusal.fallback" }.into();
             }
         }
         if self.apply {
@@ -313,6 +326,15 @@ impl Editor {
             self.key = self.request_key(app);
         }
         None
+    }
+
+    /// The window's refusal; `judged` when the reply in hand is of these rules.
+    // Inlined: the late module is only to be reached from this window's own code.
+    #[inline(always)]
+    fn refusal(&self, app: &BikeCraftApp, selected: &[i64], judged: bool) -> Option<(String, String)> {
+        let rows = &self.reply["rows"];
+        let judged = if judged { rows } else { &Value::Null };
+        panel_diagram::refusal(app.lang(), &self.rules, rows, selected, frame(&app.doc().document), judged)
     }
 
     fn comparison(&mut self, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {

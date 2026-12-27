@@ -268,9 +268,24 @@ fn hold(state: &mut Editor, ui: &mut Ui) -> bool {
     follow
 }
 
+/// The range this frame's validation in the engine puts `value` of `key` outside of: (min,
+/// max, unit). The preview's values are readings from the ground, not always the frame's
+/// own field, so this only words a row the preview could not make.
+fn frame_range(frame: &Value, key: &str, value: f64) -> Option<(f64, f64, &'static str)> {
+    let fields: &[&str] = if key == "wheel_bsd" { &["front_bsd", "rear_bsd"] } else { std::slice::from_ref(&key) };
+    let mut geometry = frame["geometry"].clone();
+    for field in fields {
+        geometry[*field] = value.into();
+    }
+    let refusal = bikecraft_core::models::frame_spec(&geometry).err()?.refusal?;
+    let [Some(lo), Some(hi)] = refusal.nums else { return None };
+    fields.contains(&refusal.names[0]).then_some((lo, hi, refusal.unit))
+}
+
 /// The first typed number the engine would refuse, as (its box, its sentence). `rows` are
-/// the last reply's, for the size names; `sizes` the ones about to be made.
-pub(super) fn refusal(lang: Lang, rules: &Value, rows: &Value, sizes: &[i64], frame: &Value) -> Option<(String, String)> {
+/// the last reply's, for the size names; `sizes` the ones about to be made. `judged` are
+/// the rows of the preview of these very rules, or nothing before it has answered.
+pub(super) fn refusal(lang: Lang, rules: &Value, rows: &Value, sizes: &[i64], frame: &Value, judged: &Value) -> Option<(String, String)> {
     let said = |id: &str, field: &str, lo: String, hi: String| lang.f(id, &[("field", field), ("min", &lo), ("max", &hi)]);
     let closed = "geometry.range.closed";
     for (key, name) in [("smaller", "run.sizeRun.smaller"), ("larger", "run.sizeRun.larger")] {
@@ -299,10 +314,11 @@ pub(super) fn refusal(lang: Lang, rules: &Value, rows: &Value, sizes: &[i64], fr
         }
     }
     let mm = |n: f64| format!("{n} mm");
-    // A cargo or tandem frame takes a longer reach.
-    let long = ["front_cargo", "tandem_variant"].iter().any(|key| frame["geometry"][key].is_object() || frame[key].is_object());
     for (id, row) in rules["rows"].as_object()? {
         let number: i64 = id.parse().unwrap_or_default();
+        // As the engine does: the rider's ranges hold for every row, the contacts for the
+        // base and the sizes being made, the frame's limits only for the latter.
+        let made = sizes.contains(&number);
         let size = rows.as_array().into_iter().flatten().find(|r| r["id"] == number).and_then(|r| r["label"].as_str()).unwrap_or(id);
         let refused = |key: &str, how: &str, name: &str, lo: String, hi: String| {
             Some((format!("rows/{id}/{key}"), said(how, &format!("{size} · {name}"), lo, hi)))
@@ -319,29 +335,33 @@ pub(super) fn refusal(lang: Lang, rules: &Value, rows: &Value, sizes: &[i64], fr
                 return refused(key, closed, lang.t(name), mm(lo), mm(hi));
             }
         }
-        for (key, value) in row["fit"].as_object().into_iter().flatten() {
+        for (key, value) in row["fit"].as_object().into_iter().flatten().filter(|_| made || number == 0) {
             if value.as_f64().is_some_and(|n| n.abs() > 10_000.) {
                 let name = lang.t(&format!("fit.input.{key}"));
                 return refused(&format!("fit/{key}"), closed, name, mm(-10_000.), mm(10_000.));
             }
         }
-        // The frame's own limits, for the sizes about to be made; a reset value is not used.
-        if !sizes.contains(&number) {
+        // The frame's limits explain a size the preview could not make; a reset value is
+        // not used.
+        let failed = judged.as_array().into_iter().flatten().any(|r| r["id"] == number && r["error"].is_object());
+        if !made || !failed {
             continue;
         }
-        for (key, name, lo, hi, unit) in [
-            ("stack", "Stack", 200., 1000., " mm"),
-            ("reach", "Reach", 100., if long { 2400. } else { 700. }, " mm"),
-            ("seat_length", "run.seat", 200., 800., " mm"),
-            ("head_angle", "run.ha", 45., 90., "°"),
-            ("seat_angle", "run.sa", 45., 90., "°"),
-            ("wheel_bsd", "BSD", 100., 900., " mm"),
-            ("front_tire_height", "geometry.field.front_tire_height", 10., 150., " mm"),
-            ("rear_tire_height", "geometry.field.rear_tire_height", 10., 150., " mm"),
+        for (key, name) in [
+            ("stack", "Stack"),
+            ("reach", "Reach"),
+            ("seat_length", "run.seat"),
+            ("head_angle", "run.ha"),
+            ("seat_angle", "run.sa"),
+            ("wheel_bsd", "BSD"),
+            ("front_tire_height", "geometry.field.front_tire_height"),
+            ("rear_tire_height", "geometry.field.rear_tire_height"),
         ] {
             let used = !row["reset"].as_array().is_some_and(|keys| keys.iter().any(|k| k == key));
-            if used && row[key].as_f64().is_some_and(|n| n <= lo || n >= hi) {
+            let Some(value) = row[key].as_f64().filter(|_| used) else { continue };
+            if let Some((lo, hi, unit)) = frame_range(frame, key, value) {
                 let name = if lang.has(name) { lang.t(name) } else { name };
+                let unit = if unit == "deg" { "°" } else { " mm" };
                 return refused(key, "geometry.range.open", name, format!("{lo}{unit}"), format!("{hi}{unit}"));
             }
         }
@@ -535,7 +555,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 if state.invalid_label {
                     lang.t("run.invalidLabel")
                 } else {
-                    &state.error
+                    // A sentence's name, worded as it is drawn.
+                    lang.t(&state.error)
                 }
             } else if state.reply["can_apply"] == false {
                 lang.t("run.sizeRun.failed")
@@ -631,7 +652,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 state.apply = false;
                 state.apply_revision = None;
                 state.key = state.request_key(app);
-                state.error = lang.t("refusal.fallback").into();
+                state.error = "refusal.fallback".into();
             }
         }
     }
@@ -723,5 +744,188 @@ impl Editor {
             self.destination = None;
         }
         clicked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bikecraft_core::Resources;
+    use serde_json::json;
+
+    fn resources() -> Resources {
+        let catalog = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../src/bikecraft/data/catalog.json"));
+        Resources::from_catalog(&serde_json::from_str(catalog).unwrap()).unwrap()
+    }
+
+    /// The frames the window meets, as the app makes them.
+    fn frames() -> Vec<(&'static str, Value)> {
+        let engine = crate::engine::Engine::new().unwrap();
+        let special = |family: &str, variant: &str| {
+            let mut payload = json!({"family":family});
+            if !variant.is_empty() {
+                payload["variant"] = json!(variant);
+            }
+            engine.operation("project.special_frame.apply", payload).unwrap()
+        };
+        vec![
+            ("standard", engine.new_project("road", "en").unwrap()),
+            ("tandem diamond", special("tandem", "diamond")),
+            ("tandem step-through", special("tandem", "step-through")),
+            ("tandem mixte", special("tandem", "mixte")),
+            ("long john", special("long_john", "")),
+            ("wheel deck", special("wheel_deck", "")),
+        ]
+    }
+
+    fn rules() -> Value {
+        json!({"base":"L","smaller":1,"larger":1,"down":[10,5,10],"up":[10,5,10],"rows":{}})
+    }
+
+    /// The sizes -1 and 1 these rules ask for, minus `excluded`.
+    fn made(rules: &Value, excluded: &[i64]) -> Vec<i64> {
+        let count = |key: &str| rules[key].as_i64().unwrap_or(0);
+        [-1, 1].into_iter().filter(|n| (-count("smaller")..=count("larger")).contains(n) && !excluded.contains(n)).collect()
+    }
+
+    /// The window's refusal for these rules: before the preview, else after its reply.
+    fn window(res: &Resources, doc: &Value, rules: &Value, excluded: &[i64]) -> Option<(String, String)> {
+        let ask = |judged: &Value| refusal(Lang::En, rules, judged, &made(rules, excluded), crate::engine::frame(doc), judged);
+        ask(&Value::Null).or_else(|| ask(&preview(res, doc, rules, excluded).ok()?["rows"]))
+    }
+
+    fn preview(res: &Resources, doc: &Value, rules: &Value, excluded: &[i64]) -> Result<Value, String> {
+        size_run::run(&json!({"document":doc,"rules":rules,"action":"preview","selected":made(rules, excluded)}), res)
+            .map_err(|e| e.message)
+    }
+
+    #[test]
+    fn every_frame_box_is_judged_as_the_preview_judges_it() {
+        let res = resources();
+        let mut wrong = Vec::new();
+        for (frame_name, doc) in frames() {
+            // Every limit each box has on some frame.
+            for (key, limits) in [
+                ("stack", &[200., 1000.][..]),
+                ("reach", &[100., 700., 2400.]),
+                ("seat_length", &[200., 800.]),
+                ("head_angle", &[45., 90.]),
+                ("seat_angle", &[45., 90.]),
+                ("wheel_bsd", &[100., 900.]),
+                ("front_tire_height", &[10., 150.]),
+                ("rear_tire_height", &[10., 150.]),
+            ] {
+                for &limit in limits {
+                    for value in [limit - 0.5, limit, limit + 0.5] {
+                        let mut r = rules();
+                        r["rows"]["-1"][key] = json!(value);
+                        let reply = preview(&res, &doc, &r, &[]).unwrap();
+                        let row = reply["rows"].as_array().unwrap().iter().find(|row| row["id"] == -1).unwrap();
+                        let mut geometry = crate::engine::frame(&doc)["geometry"].clone();
+                        let fields: &[&str] = if key == "wheel_bsd" { &["front_bsd", "rear_bsd"] } else { std::slice::from_ref(&key) };
+                        for field in fields {
+                            geometry[*field] = json!(value);
+                        }
+                        let outside = bikecraft_core::models::frame_spec(&geometry)
+                            .err()
+                            .and_then(|e| e.refusal)
+                            .is_some_and(|refusal| fields.contains(&refusal.names[0]));
+                        let shown = window(&res, &doc, &r, &[]).is_some();
+                        // A refusal is never of a value the preview makes a size with.
+                        // Outside the frame's range and not made: named. Anything the preview
+                        // makes a size with is never refused.
+                        if shown != (outside && row["error"].is_object()) {
+                            wrong.push(format!("{frame_name} {key}={value}: window {shown}, outside {outside}, preview {:?}", row["error"]["message"]));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    #[test]
+    fn every_rules_box_is_judged_as_the_preview_judges_it() {
+        let res = resources();
+        let (_, doc) = frames().remove(0);
+        let mut wrong = Vec::new();
+        let mut probe = |name: String, r: Value| {
+            let reply = preview(&res, &doc, &r, &[]);
+            let core = match &reply {
+                Err(_) => true,
+                Ok(reply) => reply["rows"].as_array().unwrap().iter().any(|row| row["error"].is_object() && r["rows"]["-1"]["fit"].is_object()),
+            };
+            let shown = window(&res, &doc, &r, &[]).is_some();
+            if core != shown {
+                let why = reply.map(|reply| reply["rows"].clone().as_array().unwrap().iter().map(|row| row["error"]["message"].clone()).collect::<Vec<_>>());
+                wrong.push(format!("{name}: window {shown}, preview {why:?}"));
+            }
+        };
+        for (key, values) in [
+            ("smaller", &[-1.0_f64, 0., 0.5, 12., 13.][..]),
+            ("larger", &[-1., 0., 0.5, 12., 13.][..]),
+            ("height", &[-0.5, 0., 0.5][..]),
+            ("height_step", &[-0.5, 0., 0.5][..]),
+            ("clearance", &[-0.5, 0., 0.5][..]),
+            ("head_angle_limit", &[-0.5, 0., 0.5][..]),
+            ("seat_angle_limit", &[-0.5, 0., 0.5][..]),
+        ] {
+            for &value in values {
+                let mut r = rules();
+                r[key] = if value.fract() == 0. { json!(value as i64) } else { json!(value) };
+                probe(format!("{key}={value}"), r);
+            }
+        }
+        for (key, lo, hi) in [("inseam", 450., 1100.), ("arm", 450., 950.), ("torso", 350., 850.), ("foot", 150., 350.), ("lower", 900., 2300.), ("upper", 900., 2300.)] {
+            for value in [lo - 0.5, lo, lo + 0.5, hi - 0.5, hi, hi + 0.5] {
+                let mut r = rules();
+                r["rows"]["-1"][key] = json!(value);
+                probe(format!("{key}={value}"), r);
+            }
+        }
+        for key in ["saddle_height", "saddle_x", "saddle_z", "bar_x", "bar_z", "hands_x", "hands_z"] {
+            for value in [-10_000.5, -10_000., 10_000., 10_000.5] {
+                let mut r = rules();
+                r["rows"]["-1"]["fit"][key] = json!(value);
+                probe(format!("fit/{key}={value}"), r);
+            }
+        }
+        assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_size_that_is_not_made_blocks_only_what_the_preview_blocks() {
+        let res = resources();
+        let (_, doc) = frames().remove(0);
+        let mut wrong = Vec::new();
+        // (what, row, excluded sizes, smaller count, field, value)
+        for (row, excluded, smaller, field, value) in [
+            ("0", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[-1][..], 1, "fit/saddle_x", 20_000.),
+            ("-2", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[-1][..], 1, "stack", 1500.),
+            ("-2", &[][..], 1, "stack", 1500.),
+            ("-1", &[-1][..], 1, "inseam", 100.),
+            ("-2", &[][..], 1, "inseam", 100.),
+            ("-1", &[-1][..], 1, "lower", 100.),
+            ("-2", &[][..], 1, "lower", 100.),
+        ] {
+            let mut r = rules();
+            r["smaller"] = json!(smaller);
+            match field.split_once('/') {
+                Some((group, key)) => r["rows"][row][group][key] = json!(value),
+                None => r["rows"][row][field] = json!(value),
+            }
+            let blocks = match preview(&res, &doc, &r, excluded) {
+                Err(_) => true,
+                Ok(reply) => reply["can_apply"] == false,
+            };
+            let shown = window(&res, &doc, &r, excluded).is_some();
+            if blocks != shown {
+                wrong.push(format!("row {row} {field}={value} excluded {excluded:?}: window {shown}, preview blocks {blocks}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }

@@ -71,7 +71,13 @@ impl SeatSlot {
         }
         // Two answers are right here (none, or width to 12): no single range says it.
         if !(relief == 0. || (self.width_mm..=12.).contains(&relief)) {
-            return Err(refused());
+            return Err(refused().refused(
+                "zero_or",
+                "seat_slot.relief_diameter_mm",
+                "seat_slot.width_mm",
+                Some(self.width_mm),
+                Some(12.),
+            ));
         }
         Ok(())
     }

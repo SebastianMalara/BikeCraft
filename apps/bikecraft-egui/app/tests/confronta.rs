@@ -106,7 +106,8 @@ fn a_gif_box_is_read_as_typed_or_refused_on_itself() {
         let panel = a.panel().unwrap();
         let said = panel.error.clone().unwrap_or_default();
         let marked = panel.error_field.map(|i| panel.draft_keys[i].clone());
-        let whole = Lang::En.t("diagram.refusal.whole");
+        // The delay's sentence names its step; the others say whole numbers.
+        let whole = if key == "delay" { "10 ms" } else { Lang::En.t("diagram.refusal.whole") };
         if !(said.contains(whole) && said.contains(low) && said.contains(high) && marked.as_deref() == Some(key)) {
             wrong.push(format!("{key}={typed}: {said:?} on {marked:?}"));
         }
@@ -377,4 +378,47 @@ fn photo_picker_maps_letterboxed_clicks_to_pixels_and_alternates_markers() {
     assert!(svg.contains("cx=\"600\" cy=\"200\""));
     a.form_action("calibrate");
     assert!(confronta::calibration(a).is_some());
+}
+
+/// The encoder takes 20 to 5000 ms in steps of 10: the press says so, on the box.
+#[test]
+fn a_gif_delay_off_the_10_ms_step_is_refused_at_the_press() {
+    let mut h = harness();
+    let a = app(&mut h);
+    edit_stack(a);
+    a.open_command("vs_revision");
+    a.form_action("use_history");
+    settle(&mut h);
+    for lang in [Lang::En, Lang::It, Lang::De, Lang::Fr, Lang::Es, Lang::Pt] {
+        // A frame in the new language first, as when a person picks it and then presses.
+        app(&mut h).settings.lang = lang;
+        app(&mut h).close_panel();
+        settle(&mut h);
+        for typed in ["125", "19", "10", "5010", "abc", "1.5"] {
+            let a = app(&mut h);
+            a.settings.lang = lang;
+            a.close_panel();
+            a.open_command("vs_revision");
+            edit(a, "delay", typed);
+            a.form_action("gif");
+            settle(&mut h);
+            let a = app(&mut h);
+            let panel = a.panel().unwrap();
+            let said = panel.error.clone().unwrap_or_default();
+            let marked = panel.error_field.map(|i| panel.draft_keys[i].clone());
+            assert!(
+                said.contains("20") && said.contains("5000") && said.contains("10 ms"),
+                "{lang:?} {typed}: {said:?}"
+            );
+            assert_eq!(marked.as_deref(), Some("delay"), "{lang:?} {typed}");
+            assert!(confronta::file(a, "gif").is_err(), "{lang:?} {typed}: a file");
+        }
+    }
+    for typed in ["20", "130", "5000"] {
+        let a = app(&mut h);
+        a.close_panel();
+        a.open_command("vs_revision");
+        edit(a, "delay", typed);
+        assert_eq!(confronta::gif_settings(a).unwrap()["delay_ms"], json!(typed.parse::<i64>().unwrap()));
+    }
 }

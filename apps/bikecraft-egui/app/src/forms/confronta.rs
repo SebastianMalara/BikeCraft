@@ -899,7 +899,7 @@ pub fn morph_payload(app: &BikeCraftApp) -> Result<Value, String> {
 /// The GIF settings (`width_px`, `delay_ms`, `repeat`, `boomerang`).
 pub fn gif_settings(app: &BikeCraftApp) -> Result<Value, String> {
     let width = gif_number(app, "width", 800.0, (160.0, 1200.0))?;
-    let delay = gif_number(app, "delay", 120.0, (20.0, 5000.0))?;
+    let delay = gif_delay(app)?;
     let check = |key: &str, default: bool| draft_text(app, key).map_or(default, |t| t == "true");
     Ok(json!({"width_px": width as i64, "delay_ms": delay as i64, "repeat": check("repeat", true), "boomerang": check("boomerang", false)}))
 }
@@ -910,6 +910,27 @@ fn gif_number(app: &BikeCraftApp, key: &'static str, default: f64, range: (f64, 
     let text = draft_text(app, key).unwrap_or_default();
     let value = if text.is_empty() { default } else { text.replace(',', ".").parse().unwrap_or(f64::NAN) };
     super::not_whole(app, key, key, range, value).map_or(Ok(value), Err)
+}
+
+/// The delay box, by the encoder's own range and step: empty keeps its default.
+fn gif_delay(app: &BikeCraftApp) -> Result<f64, String> {
+    use sheet_pdf::animation::{DELAY_MS, DELAY_STEP_MS};
+    let (min, max) = (f64::from(*DELAY_MS.start()), f64::from(*DELAY_MS.end()));
+    let text = draft_text(app, "delay").unwrap_or_default();
+    let value = if text.is_empty() { 120.0 } else { text.replace(',', ".").parse().unwrap_or(f64::NAN) };
+    if (min..=max).contains(&value) && value % f64::from(DELAY_STEP_MS) == 0.0 {
+        return Ok(value);
+    }
+    let said = format!("delay must be from {min} to {max} ms in steps of {DELAY_STEP_MS} ms");
+    let refusal = bikecraft_core::Refusal {
+        rule: "step",
+        names: ["delay", "", ""],
+        nums: [Some(min), Some(max)],
+        words: Some(Box::new(["delay".to_owned(), String::new()])),
+        ..Default::default()
+    };
+    app.engine.restore(crate::engine::Fail { text: said.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
+    Err(said)
 }
 
 fn gif(app: &BikeCraftApp) -> Result<Job, String> {

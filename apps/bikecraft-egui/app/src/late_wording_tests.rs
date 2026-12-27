@@ -434,6 +434,10 @@ fn no_refusal_keeps_a_limit_that_another_box_has_moved() {
     let mut seen = std::collections::BTreeSet::new();
     let mut kept = std::collections::BTreeSet::new();
     let mut moved = 0;
+    // Rules that print no number: listed, so that a new one is looked at, not passed over.
+    let mut unnumbered = std::collections::BTreeSet::new();
+    // Refusals with no rule data at all: the walk cannot move a limit it cannot read.
+    let mut nameless = std::collections::BTreeSet::new();
     for project in PROJECTS {
         let mut h = harness(egui::vec2(1440.0, 900.0), project);
         let mut commands = forms::commands();
@@ -464,8 +468,18 @@ fn no_refusal_keeps_a_limit_that_another_box_has_moved() {
                         let rule = panel.failed.as_ref()?.core.clone()??;
                         Some((rule, panel.draft.clone(), panel.draft_keys.clone()))
                     };
-                    let Some((rule, draft, keys)) = refused(&mut h, None) else { continue };
-                    if rule.nums == [None, None] || !seen.insert((cmd, rule.rule, rule.names[0], rule.words.clone())) {
+                    let Some((rule, draft, keys)) = refused(&mut h, None) else {
+                        let panel = app(&mut h).panel().filter(|p| p.error.is_some());
+                        if panel.is_some_and(|p| p.failed.as_ref().is_some_and(|f| matches!(f.core, Some(None)))) {
+                            nameless.insert(cmd);
+                        }
+                        continue;
+                    };
+                    if rule.nums == [None, None] {
+                        unnumbered.insert((cmd, rule.rule));
+                        continue;
+                    }
+                    if !seen.insert((cmd, rule.rule, rule.names[0], rule.words.clone())) {
                         continue;
                     }
                     for &other in numbers.iter().filter(|&&other| other != index) {
@@ -490,6 +504,10 @@ fn no_refusal_keeps_a_limit_that_another_box_has_moved() {
     }
     assert!(kept.is_empty(), "{kept:#?}");
     assert!(moved > 0, "no limit moved: the walk tried nothing");
+    let listed: [(&str, &str); 0] = [];
+    assert_eq!(unnumbered.into_iter().collect::<Vec<_>>(), listed);
+    let listed: [&str; 0] = [];
+    assert_eq!(nameless.into_iter().collect::<Vec<_>>(), listed);
 }
 
 /// The sentences heard while `press` and its frames run: one for each change of
@@ -2127,4 +2145,115 @@ fn typing_in_the_kinematics_view_never_loses_a_digit() {
         }
         assert!(bad.is_empty(), "{size:?}: {bad:?}");
     }
+}
+
+// ----- round 16: the last review's six ------------------------------------------------------
+
+/// Point 3: the other input of the slot's relief rule was saved before the press.
+#[test]
+fn correcting_only_the_slot_width_takes_the_relief_refusal_away() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("sleeves");
+    h.run_steps(3);
+    type_in(&mut h, &[("seat_slot.on", "true"), ("seat_slot.width_mm", "5"), ("seat_slot.relief_diameter_mm", "6")]);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    app(&mut h).close_panel();
+    app(&mut h).open_command("sleeves");
+    h.run_steps(3);
+    put(&mut h, "seat_slot.relief_diameter_mm", "4");
+    assert!(!app(&mut h).apply_panel(), "saved");
+    settle(&mut h, |h| read(h).iter().any(|t| t.contains("12 mm")));
+    let said = error(&mut h).unwrap();
+    let lang = Lang::It;
+    for part in [lang.t("slot.relief"), lang.t("slot.width").trim_end_matches(" (mm)"), "0", "12 mm"] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+    put(&mut h, "seat_slot.width_mm", "3");
+    assert_eq!((error(&mut h), marked(&mut h)), (None, None));
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+}
+
+/// Point 3, the switches: once the measure is not used, its refusal is over.
+#[test]
+#[allow(clippy::type_complexity)]
+fn switching_off_what_uses_a_refused_measure_takes_the_refusal_away() {
+    let cases: [(&'static str, &[(&str, &str)], &str, &str, &str); 8] = [
+        ("sleeves", &[("seat_slot.on", "true")], "seat_slot.relief_diameter_mm", "1", "seat_slot.on"),
+        ("sleeves", &[("seat_slot.on", "true")], "seat_slot.length_mm", "5000", "seat_slot.on"),
+        ("sleeves", &[("seat_sleeve.on", "true")], "seat_sleeve.length_mm", "5000", "seat_sleeve.on"),
+        ("sleeves", &[("seat_sleeve_lower.on", "true")], "seat_sleeve_lower.wall_mm", "500", "seat_sleeve_lower.on"),
+        ("sleeves", &[("gusset.top_head.on", "true")], "gusset.top_head.length_mm", "5000", "gusset.top_head.on"),
+        ("fenders", &[("with_stays", "true")], "diameter_mm", "5000", "with_stays"),
+        ("chainrings", &[("bolts", "true")], "bolts/count", "5000", "bolts"),
+        ("steering", &[("left:lever", "true")], "left:radius", "-5", "left:lever"),
+    ];
+    let mut wrong = Vec::new();
+    for (cmd, on, measure, bad, switch) in cases {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(5);
+        if cmd == "steering" {
+            app(&mut h).choose_form_selector("analysis", "mounted".into());
+            h.run_steps(5);
+        }
+        let keys: Vec<String> = app(&mut h).form().unwrap().fields.iter().map(|f| f.key.clone()).collect();
+        if !keys.iter().any(|k| k == measure) || !keys.iter().any(|k| k == switch) {
+            wrong.push(format!("{cmd}: no {measure} or {switch} in {keys:?}"));
+            continue;
+        }
+        for (key, value) in on {
+            put(&mut h, key, value);
+        }
+        put(&mut h, measure, bad);
+        if cmd == "steering" {
+            app(&mut h).choose_form_action("sweep");
+            h.run_steps(8);
+        } else if app(&mut h).apply_panel() {
+            wrong.push(format!("{cmd} {measure}={bad}: saved"));
+            continue;
+        }
+        h.run_steps(5);
+        let Some(said) = error(&mut h) else {
+            wrong.push(format!("{cmd} {measure}={bad}: nothing refused"));
+            continue;
+        };
+        put(&mut h, switch, "false");
+        if let Some(still) = error(&mut h) {
+            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: still \"{still}\" (first \"{said}\")"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Point 6: the same instant choice refused twice is spoken twice.
+#[test]
+fn a_support_refused_twice_is_spoken_twice() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    let keys: Vec<String> = app(&mut h).form().unwrap().fields.iter().map(|f| f.key.clone()).collect();
+    let motor = keys.iter().find(|k| k.ends_with("housing_length_mm")).unwrap_or_else(|| panic!("{keys:?}")).clone();
+    put(&mut h, &motor, "abc");
+    app(&mut h).form_instant("battery_mount", "downtube_inner");
+    h.run_steps(5);
+    let first = alert(&h);
+    assert!(error(&mut h).is_some() && !first.is_empty(), "{first:?}");
+    app(&mut h).form_instant("battery_mount", "downtube_inner");
+    h.run_steps(5);
+    assert!(!alert(&h).is_empty() && alert(&h) != first, "not spoken again: {first:?}");
+    assert_eq!(marked(&mut h).as_deref(), Some(motor.as_str()));
+}
+
+/// R4-10: the window's refusal is worded when it is drawn, so it follows the language.
+#[test]
+fn a_size_run_refusal_follows_the_language() {
+    let mut h = sizes(Lang::En);
+    open_header(&mut h, Lang::En.t("run.targets"));
+    tick_and_type(&mut h, &format!("A {}", Lang::En.t("run.height")), "-5");
+    let said = |lang: Lang| lang.f("diagram.refusal.above", &[("field", lang.t("run.height")), ("limit", "0 mm"), ("min", "0 mm")]);
+    settle(&mut h, |h| read(h).contains(&said(Lang::En)));
+    assert!(read(&h).contains(&said(Lang::En)), "{:?}", read(&h));
+    app(&mut h).settings.lang = Lang::It;
+    settle(&mut h, |h| read(h).contains(&said(Lang::It)));
+    assert!(read(&h).contains(&said(Lang::It)) && !read(&h).contains(&said(Lang::En)), "{:?}", read(&h));
 }

@@ -50,6 +50,19 @@ impl Export {
     }
 }
 
+/// What the person can do about an encoder's reason code; `None` for any other
+/// failure, and until the sentences have arrived.
+fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
+    use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
+    // The browser may put words of its own before the code.
+    if error.ends_with(GIF_TOO_LARGE) {
+        let gif = "diagram.export.gifTooLarge";
+        return lang.has(gif).then(|| lang.t(gif).to_owned());
+    }
+    let image = "diagram.export.imageTooLarge";
+    (error.ends_with(IMAGE_TOO_LARGE) && lang.has(image)).then(|| lang.t(image).to_owned())
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
@@ -57,7 +70,8 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     if let Export::Encode { name, job } = export {
         return web::submit(app, name, job, then);
     }
-    let (name, bytes) = export.into_bytes()?;
+    let file = export.name().to_owned();
+    let (name, bytes) = export.into_bytes().map_err(|e| why(app.lang(), &e).map_or(e, |why| format!("{file}: {why}")))?;
     crate::io::export_file(&name, &bytes)?;
     app.announcements.status(&app.lang().f("export.worker.done", &[("file", &name)]));
     if let Some(then) = then {
@@ -368,9 +382,10 @@ export function fetch_fonts() {
                     }
                 }
                 Err(error) if error.is_empty() => {}
-                Err(_) => {
+                Err(error) => {
                     // The worker's and the browser's own words are not for the person.
-                    let text = format!("{}: {}", pending.name, app.lang().t("core.exportFailed"));
+                    let why = super::why(app.lang(), &error).unwrap_or_else(|| app.lang().t("core.exportFailed").to_owned());
+                    let text = format!("{}: {why}", pending.name);
                     if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
                         panel.error = Some(text);
                     } else {
@@ -432,3 +447,27 @@ export function fetch_fonts() {
 
 #[cfg(target_family = "wasm")]
 pub use web::{finished_at, now};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::Lang;
+
+    /// R4-11: the size limits are named, in every language; anything else is not guessed.
+    #[test]
+    fn an_encoder_limit_is_named_and_other_failures_are_not() {
+        let frames = vec!["<svg/>".to_owned(); 49];
+        let gif = Export::encode("morph.gif", Job::Gif { frames, options: serde_json::json!({}), background: None });
+        let code = gif.into_bytes().unwrap_err();
+        for lang in Lang::ALL {
+            assert!(why(lang, &code).is_some_and(|said| said.contains("24 MB")), "{lang:?} {code}");
+            assert_eq!(why(lang, &format!("Error: {code}")), why(lang, &code));
+            assert_eq!(why(lang, "SecurityError: blocked"), None);
+        }
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="100"/>"#.to_owned();
+        let size = bikecraft_sheet_pdf::raster::Size::Width { width_px: 6000 };
+        let tall = Export::encode("x.png", Job::Raster { svg, format: bikecraft_sheet_pdf::raster::Format::Png, size, background: None });
+        let code = tall.into_bytes().unwrap_err();
+        assert!(why(Lang::En, &code).is_some_and(|said| said.contains("20 megapixels")), "{code}");
+    }
+}

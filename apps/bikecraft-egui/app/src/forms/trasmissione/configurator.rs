@@ -89,6 +89,8 @@ fn teeth_text(list: &[u32]) -> String {
 /// Counts separated by `/`, `,`, a space, or a dash between two of them ("50-34",
 /// "50 - 34"). Any other dash is a sign, and no count is negative.
 fn parse_teeth(text: &str) -> Option<Vec<u32>> {
+    // A tab, a line end or a narrow space separates as a space does.
+    let text = text.replace(char::is_whitespace, " ");
     let signed = text.match_indices('-').any(|(at, _)| {
         let before = &text[..at];
         !before.trim_end().ends_with(|c: char| c.is_ascii_digit()) || before.ends_with(' ') && text[at + 1..].starts_with(|c: char| c.is_ascii_digit())
@@ -298,9 +300,7 @@ impl DriveConfig {
                 refused.push((rings, text));
             }
         }
-        for (rings, text) in refused {
-            *(if rings { &mut self.ring_text } else { &mut self.cog_text }) = text;
-        }
+        let travel = (self.state.shorter_mm, self.state.longer_mm);
         for key in 0..self.numbers.len() {
             let Some((lo, hi)) = input_range(key) else { continue };
             let typed = self.numbers[key].as_ref().and_then(|text| text.trim().replace(',', ".").parse::<f64>().ok());
@@ -312,6 +312,13 @@ impl DriveConfig {
                 _ => self.state.cadence = value,
             }
             self.numbers[key] = None;
+        }
+        // As leaving the box does: another belt may be the one that fits now.
+        if travel != (self.state.shorter_mm, self.state.longer_mm) {
+            self.sync();
+        }
+        for (rings, text) in refused {
+            *(if rings { &mut self.ring_text } else { &mut self.cog_text }) = text;
         }
     }
 
@@ -2136,4 +2143,53 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
             }
         });
     });
+}
+
+#[cfg(test)]
+mod teeth_tests {
+    use super::parse_teeth;
+
+    #[test]
+    fn any_white_space_before_a_sign_is_a_space() {
+        for space in [" ", "\t", "\n", "\r\n", "\u{a0}", "\u{2009}", "\u{202f}", "\u{3000}"] {
+            for before in ["50", "50 /", "50,"] {
+                assert_eq!(parse_teeth(&format!("{before}{space}-34")), None, "{before:?} {space:?}");
+            }
+            assert_eq!(parse_teeth(&format!("50{space}-{space}34")), Some(vec![50, 34]), "{space:?}");
+            assert_eq!(parse_teeth(&format!("50{space}34")), Some(vec![50, 34]), "{space:?}");
+        }
+        assert_eq!(parse_teeth("50-34"), Some(vec![50, 34]));
+    }
+}
+
+#[cfg(test)]
+mod travel_tests {
+    use super::*;
+
+    /// R4-08: Apply right after typing a travel ends as leaving its box first.
+    #[test]
+    fn a_travel_typed_and_applied_at_once_settles_the_belt() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        app.new_from_starter("metal_endurance_road_l");
+        let mut left = DriveConfig::open(&app);
+        left.state.plan.line = Line::Belt;
+        left.state.tensioner = Tensioner::SlidingDropout;
+        (left.state.shorter_mm, left.state.longer_mm) = (150., 150.);
+        left.sync();
+        // The longest belt that fits needs the longer side of the travel.
+        let longest = left.belt_fits().into_iter().filter(|b| b.fits == Some(true)).max_by_key(|b| b.teeth).unwrap();
+        left.state.belt = longest.id.clone();
+        left.sync();
+        assert_eq!(left.state.belt, longest.id);
+        let mut at_once = DriveConfig::open(&app);
+        at_once.state = left.state.clone();
+        at_once.numbers[LONGER] = Some("0".into());
+        at_once.ring_text = "50 / oops".into();
+        left.state.longer_mm = 0.;
+        left.sync();
+        assert_ne!(left.state.belt, longest.id, "the travel does not decide the belt");
+        at_once.take_typed();
+        assert_eq!((at_once.state.longer_mm, at_once.state.belt.clone()), (0., left.state.belt.clone()));
+        assert_eq!(at_once.ring_text, "50 / oops", "the other pending text stays");
+    }
 }

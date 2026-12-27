@@ -22,6 +22,15 @@ impl Default for Options {
     }
 }
 
+/// The frame delays a GIF can hold, and the step between them.
+pub const DELAY_MS: std::ops::RangeInclusive<u16> = 20..=5000;
+pub const DELAY_STEP_MS: u16 = 10;
+
+/// The two refusals a smaller job answers: the drawings are over the encoder's
+/// limit, or the pictures made of them are.
+pub(crate) const SOURCE_LIMIT: &str = "Il GIF richiede da 2 a 48 disegni entro 24 MB complessivi.";
+pub(crate) const SIZE_LIMIT: &str = "Riduci larghezza o numero di fotogrammi del GIF.";
+
 pub struct Animation {
     pub bytes: Vec<u8>,
     pub width: u16,
@@ -41,12 +50,12 @@ pub(crate) fn encode_with_background(
     if !(2..=48).contains(&frames.len())
         || frames.iter().map(String::len).sum::<usize>() > super::MAX_EXPORT_INPUT_BYTES
     {
-        return Err("Il GIF richiede da 2 a 48 disegni entro 24 MB complessivi.".into());
+        return Err(SOURCE_LIMIT.into());
     }
     if !(160..=1200).contains(&options.width_px) {
         return Err("Scegli una larghezza da 160 a 1.200 pixel.".into());
     }
-    if !(20..=5000).contains(&options.delay_ms) || !options.delay_ms.is_multiple_of(10) {
+    if !DELAY_MS.contains(&options.delay_ms) || !options.delay_ms.is_multiple_of(DELAY_STEP_MS) {
         return Err("Scegli da 20 a 5.000 ms, a passi di 10 ms.".into());
     }
     let mut order: Vec<_> = (0..frames.len()).collect();
@@ -66,7 +75,7 @@ pub(crate) fn encode_with_background(
     let first = render(0)?;
     let (width, height) = (first.width() as u16, first.height() as u16);
     if height > 1200 || order.len() as u64 * u64::from(width) * u64::from(height) > 60_000_000 {
-        return Err("Riduci larghezza o numero di fotogrammi del GIF.".into());
+        return Err(SIZE_LIMIT.into());
     }
     let error = |_| "Non è stato possibile codificare il GIF.".to_string();
     let mut gif = Encoder::new(Vec::new(), width, height, &[]).map_err(error)?;

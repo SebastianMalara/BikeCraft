@@ -1,4 +1,36 @@
 {
+  "diagram.refusal.step": {
+    "it": "{field}: usa un valore tra {min} e {max} ms, a passi di {step} ms.",
+    "en": "{field}: use a value from {min} to {max} ms, in steps of {step} ms.",
+    "de": "{field}: Verwende einen Wert von {min} bis {max} ms in Schritten von {step} ms.",
+    "es": "{field}: usa un valor entre {min} y {max} ms, en pasos de {step} ms.",
+    "fr": "{field} : utilisez une valeur comprise entre {min} et {max} ms, par pas de {step} ms.",
+    "pt": "{field}: use um valor entre {min} e {max} ms, em passos de {step} ms."
+  },
+  "diagram.export.gifTooLarge": {
+    "it": "Il GIF supera il limite di dimensione (24 MB di disegni): usa meno fotogrammi o una larghezza minore.",
+    "en": "The GIF is over the size limit (24 MB of drawings): use fewer frames or a smaller width.",
+    "de": "Das GIF überschreitet die Größengrenze (24 MB an Zeichnungen): Verwende weniger Bilder oder eine kleinere Breite.",
+    "es": "El GIF supera el límite de tamaño (24 MB de dibujos): usa menos fotogramas o una anchura menor.",
+    "fr": "Le GIF dépasse la limite de taille (24 MB de dessins) : utilisez moins d’images ou une largeur plus petite.",
+    "pt": "O GIF ultrapassa o limite de tamanho (24 MB de desenhos): use menos fotogramas ou uma largura menor."
+  },
+  "diagram.export.imageTooLarge": {
+    "it": "L’immagine supererebbe 6000 pixel per lato o 20 megapixel: usa una larghezza o una risoluzione minore.",
+    "en": "The picture would be over 6000 pixels on a side or 20 megapixels: use a smaller width or resolution.",
+    "de": "Das Bild wäre größer als 6000 Pixel je Seite oder 20 Megapixel: Verwende eine kleinere Breite oder Auflösung.",
+    "es": "La imagen superaría 6000 píxeles por lado o 20 megapíxeles: usa una anchura o resolución menor.",
+    "fr": "L’image dépasserait 6000 pixels par côté ou 20 mégapixels : utilisez une largeur ou une résolution plus petite.",
+    "pt": "A imagem ultrapassaria 6000 píxeis por lado ou 20 megapíxeis: use uma largura ou resolução menor."
+  },
+  "diagram.refusal.zeroOr": {
+    "it": "{field}: usa 0, oppure un valore da {min} ({other}) a {max}.",
+    "en": "{field}: use 0, or a value from {min} ({other}) to {max}.",
+    "de": "{field}: Verwende 0 oder einen Wert von {min} ({other}) bis {max}.",
+    "es": "{field}: usa 0, o un valor entre {min} ({other}) y {max}.",
+    "fr": "{field} : utilisez 0, ou une valeur comprise entre {min} ({other}) et {max}.",
+    "pt": "{field}: use 0, ou um valor entre {min} ({other}) e {max}."
+  },
   "diagram.refusal.below": {
     "it": "{field}: usa un valore minore di {limit}.",
     "en": "{field}: use a value below {limit}.",

@@ -93,11 +93,17 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
                 "above" if field == "seat_stay_drop" => "diagram.refusal.atLeast",
                 "above" => "diagram.refusal.above",
                 "unreachable" => "diagram.refusal.unreachable",
+                "zero_or" => "diagram.refusal.zeroOr",
+                // The GIF delay, the one stepped box: its step is the encoder's.
+                "step" => "diagram.refusal.step",
                 _ => return None,
             };
             // A lone limit is the first number: "below" is the only one that is a ceiling.
             let (min, max) = (limit(a, rule == "below"), limit(b, true));
-            let mut text = lang.f(key, &[("field", &label), ("min", &min), ("max", &max), ("limit", &min)]);
+            let step = bikecraft_sheet_pdf::animation::DELAY_STEP_MS.to_string();
+            // The other input the limit reads, by its box's label.
+            let other = form.as_ref().and_then(|form| form.field(second)).map_or("", |f| f.label.as_str());
+            let mut text = lang.f(key, &[("field", &label), ("min", &min), ("max", &max), ("limit", &min), ("other", other), ("step", &step)]);
             if refusal.whole {
                 text = format!("{text} {}", lang.t("diagram.refusal.whole"));
             }

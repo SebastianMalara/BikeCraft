@@ -35,8 +35,14 @@ fn app(lang: Lang, units: Units, project: &str) -> BikeCraftApp {
     app
 }
 
-/// The numbers a sentence asks for, each with whether it is allowed itself.
+/// The numbers a sentence asks for, each with whether it is allowed itself and
+/// whether it is a ceiling.
 fn limits(lang: Lang, error: &str) -> Vec<(f64, bool)> {
+    sided(lang, error).into_iter().map(|(number, allowed, _)| (number, allowed)).collect()
+}
+
+/// [`limits`], each with whether it is a ceiling.
+fn sided(lang: Lang, error: &str) -> Vec<(f64, bool, bool)> {
     let fits = |key: &str| {
         let mut rest = error;
         lang.t(key)
@@ -45,7 +51,7 @@ fn limits(lang: Lang, error: &str) -> Vec<(f64, bool)> {
             .filter(|literal| !literal.trim().is_empty())
             .all(|literal| rest.find(literal).map(|at| rest = &rest[at + literal.len()..]).is_some())
     };
-    let Some((_, ends)) = SENTENCES.iter().filter(|(key, _)| lang.has(key) && fits(key)).max_by_key(|(key, _)| lang.t(key).len()) else {
+    let Some((key, ends)) = SENTENCES.iter().filter(|(key, _)| lang.has(key) && fits(key)).max_by_key(|(key, _)| lang.t(key).len()) else {
         return Vec::new();
     };
     // The label comes first and may hold digits of its own: the limits are the last ones.
@@ -54,7 +60,8 @@ fn limits(lang: Lang, error: &str) -> Vec<(f64, bool)> {
         .filter_map(|token| token.trim_end_matches(['.', ',']).replace(',', ".").replace('−', "-").parse().ok())
         .collect();
     let from = numbers.len().saturating_sub(ends.len());
-    numbers[from..].iter().copied().zip(ends.iter().copied()).collect()
+    let ceiling = |end: usize| end == 1 || *key == "diagram.refusal.below";
+    numbers[from..].iter().zip(*ends).enumerate().map(|(end, (&number, &allowed))| (number, allowed, ceiling(end))).collect()
 }
 
 /// Types `text` in field `key` of `cmd` and applies; the refusal, if any.
@@ -181,11 +188,16 @@ fn the_value_a_refusal_asks_for_is_accepted() {
                         (!accepted).then(|| app.panel().and_then(|p| p.error.clone()))?
                     };
                     let Some(said) = type_in(bad) else { continue };
-                    for (number, allowed) in limits(lang, &said) {
+                    for (number, allowed, ceiling) in sided(lang, &said) {
                         // Just inside an end that is not allowed; a count steps by one.
                         let whole = lang.has("diagram.refusal.whole") && said.contains(lang.t("diagram.refusal.whole"));
                         let step = if whole { 1.0 } else { 0.0001 };
-                        let tries = if allowed { vec![number] } else { vec![number - step, number + step] };
+                        // Each end on its own side: the other side's answer proves nothing.
+                        let tries = if allowed {
+                            vec![number]
+                        } else {
+                            vec![if ceiling { number - step } else { number + step }]
+                        };
                         let again: Vec<_> = tries.iter().map(|v| type_in(&format!("{}", (v * 1e4).round() / 1e4))).collect();
                         // And the excluded end itself is refused, where it is printed exactly.
                         if !allowed && units == Units::Millimetres && type_in(&format!("{number}")).is_none() {
