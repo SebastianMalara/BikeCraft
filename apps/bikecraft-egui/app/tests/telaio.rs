@@ -10,7 +10,7 @@ use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
 use egui_kittest::Harness;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 type State = Option<BikeCraftApp>;
 
@@ -998,7 +998,7 @@ fn a_pinned_tube_keeps_its_section_and_mass() {
     // The inspector reads the pinned stock and its stated material.
     a.open_tube("top_tube");
     let mass = shown(a, "mass");
-    assert!(mass.contains("estimate") && mass.ends_with(&a.lang().t("tube.authored.material.steel")), "{mass}");
+    assert!(mass.contains("estimate") && mass.contains(a.lang().t("tube.authored.material.steel")), "{mass}");
     a.close_panel();
     // A material edit starts from the pinned section, not from a 35 × 0.8 default,
     // and keeps the walls of the trimmed stock: the butts stay 0.8 mm.

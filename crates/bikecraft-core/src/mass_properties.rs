@@ -427,10 +427,14 @@ fn omit_tube_defaults(geometry: &mut Value) {
 
 fn snapshot_matches(saved: &Value, doc: &Value, id: &str) -> bool {
     let mut current = snapshot(doc, id);
-    if json_equal(saved, &current) {
+    let mut saved = saved.clone();
+    // Recorded before the map was left out of snapshots: ignore it there too.
+    if let Some(geometry) = saved.get_mut("geometry").and_then(Value::as_object_mut) {
+        geometry.remove("member_materials");
+    }
+    if json_equal(&saved, &current) {
         return true;
     }
-    let mut saved = saved.clone();
     if let Some(geometry) = saved.get_mut("geometry").filter(|v| v.is_object()) {
         omit_tube_defaults(geometry);
     }
@@ -442,6 +446,8 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
     let fields = geometry.as_object_mut().unwrap();
     fields.remove("name");
+    // Per-member material estimates never affect recorded weights or balance.
+    fields.remove("member_materials");
     // Pinned copies and the revision a slot was set from are provenance. A
     // pinned tube compares by its physical values: its key's digest also
     // covers sources, and correcting a source title changes no mass.

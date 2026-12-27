@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::app::BikeCraftApp;
 use crate::engine::{self, Engine};
@@ -47,7 +47,9 @@ pub use lazy_compare as confronta;
 pub(crate) mod compare_door;
 pub mod esporta;
 pub mod genera;
+mod lazy_member_mass;
 pub mod lazy_officina;
+pub(crate) mod member_mass_door;
 pub mod modello;
 pub mod officina;
 pub(crate) mod officina_door;
@@ -227,6 +229,9 @@ pub struct Form {
     pub notes: Vec<String>,
     /// A deferred panel message and whether it is a failure.
     pub deferred: Option<(bool, String)>,
+    /// `deferred` holds back only a part: the other controls stay usable, and
+    /// the view writes the reason itself beside what waits.
+    pub partial: bool,
     /// Members drawn in the accent on the schematic.
     pub highlight: Vec<(&'static str, &'static str)>,
     /// Draw the lettered schematic on top.
@@ -1022,6 +1027,10 @@ pub fn instant(app: &mut BikeCraftApp, cmd: &str, key: &str, value: &str) -> Res
 /// A button in panel `cmd`: the new document and its history detail, or `None`
 /// when the button opened something else (an import).
 pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, String> {
+    if cmd == "dimension" && key == "parts.retry" {
+        member_mass_door::retry();
+        return Ok(None);
+    }
     let Some(p) = panel(cmd) else { return Ok(None) };
     Ok((p.action)(app, key)?.map(|next| (next, String::new())))
 }

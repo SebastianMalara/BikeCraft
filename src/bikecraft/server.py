@@ -1641,6 +1641,7 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
     The report also names the bottom bracket shell standard and lists the feature holes to drill (bosses and ports, shell holes included).
     joints is the joint sheet: method, parameters, filler alloy, material diagnostics and fabrication notes per joint.
     fillers gives each fillet's or bead's nominal volume and filler mass, and their total (projects that set joining).
+    member_masses gives the canonical mass report for the head tube, stays, bridges and Long John steering column, with stock conflicts and exclusions.
     head_allowance_mm (top, bottom) and bb_allowance_mm (left, drive) add facing stock to those cut lengths; finished lengths stay.
     stock ({"kerf_mm", "pieces": [{"spec", "length_mm", "quantity", "location"}]}) sets the saw kerf and the pieces in hand for
     stock_plan: one row per stock piece with its cuts and offcut; butted stock keeps its trims and orientation. Nothing is reserved."""

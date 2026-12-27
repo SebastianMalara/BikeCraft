@@ -446,7 +446,7 @@ fn reversed_asymmetric_stock_moves_butt_short_to_the_other_joint() {
     a.open_tube("top_tube");
     let form = a.form().unwrap();
     assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::Heading) && f.label.contains("My part user:acme-tt-asym-m2c5 · rev 1")));
-    assert!(form.field("mass").unwrap().value.ends_with(&t("tube.authored.material.steel")), "{}", form.field("mass").unwrap().value);
+    assert_eq!(form.field("mass").unwrap().value, "≈ 272 g (estimate) · Steel · raw tube only, no joints or paint");
     // The tube picker shows the revision and lists My tubes.
     a.open_command("tube_catalog");
     let Kind::Choice(options) = &field(&a, "top_tube").kind else { panic!() };
@@ -462,7 +462,8 @@ fn reversed_asymmetric_stock_moves_butt_short_to_the_other_joint() {
 #[test]
 fn equal_titanium_and_steel_tubes_differ_by_material_and_unknown_is_flagged() {
     let mut masses = Vec::new();
-    for (material, basis) in [("4130 steel", Some("steel")), ("3Al-2.5V titanium", Some("titanium")), ("", None)] {
+    let grams = |s: &str| s.split_whitespace().find_map(|w| w.parse::<f64>().ok()).unwrap();
+    for (material, basis) in [("4130 steel", Some("Steel")), ("3Al-2.5V titanium", Some("Titanium")), ("", None)] {
         let mut a = app();
         let mut part = fixture("tube-datasheet.bcpart.json");
         if material.is_empty() {
@@ -480,12 +481,12 @@ fn equal_titanium_and_steel_tubes_differ_by_material_and_unknown_is_flagged() {
         a.open_tube("top_tube");
         let mass = a.form().unwrap().field("mass").unwrap().value.clone();
         match basis {
-            Some(m) => assert!(mass.ends_with(&t(&format!("tube.authored.material.{m}"))), "{mass}"),
+            // The grams are read back here and compared between the materials below.
+            Some(m) => assert_eq!(mass, format!("≈ {} g (estimate) · {m} · raw tube only, no joints or paint", grams(&mass))),
             None => assert_eq!(mass, t("section.materialUnknown")),
         }
         masses.push(mass);
     }
-    let grams = |s: &str| s.split_whitespace().find_map(|w| w.parse::<f64>().ok()).unwrap();
     let (steel, titanium) = (grams(&masses[0]), grams(&masses[1]));
     assert!((titanium / steel - 4.43 / 7.85).abs() < 0.02, "{masses:?}");
 }

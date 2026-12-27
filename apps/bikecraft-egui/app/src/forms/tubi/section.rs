@@ -195,23 +195,31 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         c.t("section.unknown")
     };
     f.info("butting", &c.t("section.butting"), butting);
-    // Stock mass: a pinned part's stated material (none: no estimate), else
-    // the catalogue's steel assumption.
+    // Stock mass: a pinned part's stated material, or the closed catalogue
+    // source-ID table for unpinned stock (none: unavailable, no steel fallback).
     let parts_used = c.scene()["effective_geometry"]["parts_used"].as_object();
     let pinned = code.and_then(|code| parts_used?.get(code));
-    let material = pinned.map_or(Some("steel"), |pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]));
-    let mass = custom["estimated_mass_g"]
-        .as_f64()
-        .or_else(|| c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64())
-        .or_else(|| {
+    let material = pinned.map_or_else(
+        || {
             let tube = bikecraft_core::parts::stock(parts_used, code?, c.app.engine.resources()).ok()?;
-            let density = serde_json::from_value::<bikecraft_core::tubing::TubeMaterial>(json!(material?)).ok()?.density_g_cm3();
-            let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
-            let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
-            (volume > 0.).then(|| volume * density / 1000.)
-        });
-    let mut estimate = match (mass, pinned.is_some() && material.is_none()) {
-        (Some(v), _) => c.lang.f("section.mass", &[("mass", &format!("{v:.0}"))]),
+            bikecraft_core::member_mass::straight_tube_alloy(&tube)
+        },
+        |pin| bikecraft_core::parts::tube_material(&pin["part"]["record"]),
+    );
+    let mass_role = bikecraft_core::member_mass::member_role_id_for_document(&c.app.doc().document, id);
+    let in_mass_report = bikecraft_core::member_mass::REPORT_ORDER.contains(&mass_role);
+    let fitted = c.scene()["tube_details"][id]["fabrication"]["estimated_mass_g"].as_f64();
+    // A fitted extra's modelled end cuts are already off its number.
+    let cuts_off = custom["estimated_mass_g"].is_null() && fitted.is_some();
+    let mass = custom["estimated_mass_g"].as_f64().or(fitted).or_else(|| {
+        let tube = bikecraft_core::parts::stock(parts_used, code?, c.app.engine.resources()).ok()?;
+        let density = serde_json::from_value::<bikecraft_core::tubing::TubeMaterial>(json!(material?)).ok()?.density_g_cm3();
+        let profile: Vec<_> = rows.iter().map(|(at, s)| (at * length.unwrap_or_default(), s.wall)).collect();
+        let volume = bikecraft_core::catalog::tube_volume(&tube, &profile).ok()?;
+        (volume > 0.).then(|| volume * density / 1000.)
+    });
+    let mut estimate = match (mass, code.is_some() && material.is_none()) {
+        (Some(v), _) => crate::i18n::estimate_g(c.lang, v, 0),
         (None, true) => c.t("section.materialUnknown"),
         (None, false) => missing(),
     };
@@ -219,11 +227,22 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
         let basis = match (pinned, material) {
             (Some(_), Some(m)) => c.t(&format!("tube.authored.material.{m}")),
             (Some(_), None) => c.t("section.materialUnknown"),
-            (None, _) => c.t("section.steel"),
+            (None, Some("steel")) => c.t("section.steel"),
+            (None, Some(m)) => c.t(&format!("tube.authored.material.{m}")),
+            (None, None) => c.t("section.materialUnknown"),
         };
         estimate.push_str(&format!(" · {basis}"));
     }
-    f.info("mass", &c.t("strip.loads"), estimate);
+    let mut conflict_note = None;
+    if in_mass_report && custom.is_null() {
+        crate::forms::member_mass_door::inspector_mass(c, mass_role, &mut estimate, &mut conflict_note, &mut f);
+    } else if mass.is_some() {
+        crate::forms::member_mass_door::scope(c, cuts_off, &mut estimate, &mut f);
+    }
+    f.info("mass", c.lang.t("diagram.mass.label"), estimate);
+    if let Some(note) = conflict_note {
+        f.notes.push(format!("⚠ {note}"));
+    }
     for (i, key) in ["section.jointStart", "section.jointEnd"].iter().enumerate() {
         let joint = match id {
             "top_tube" => Some(["top_seat", "top_head"][i]),
@@ -271,7 +290,11 @@ fn sorted_positions<'a>(c: &Ctx, p: &'a Profile, d: &Draft) -> (Vec<(f64, &'a St
             Node::End => 1.,
             Node::Station => {
                 let pos = d.num(&format!("{}.pos", row.key), if p.nodes { Unit::Pct } else { Unit::Mm }).unwrap_or_default();
-                if p.nodes { pos } else { pos / stock }
+                if p.nodes {
+                    pos
+                } else {
+                    pos / stock
+                }
             }
         };
         positions.push((if reverse { 1. - pos } else { pos }, row));
