@@ -167,7 +167,21 @@ impl Dropouts {
             .iter()
             .any(|x| !x.is_finite() || x.abs() > 100.)
         {
-            return invalid("Invalid dropout dimensions");
+            let mut refused = invalid("Invalid dropout dimensions");
+            for (field, x, lo, hi) in [
+                ("left_reference_y_mm", self.left_reference_y_mm, 0., 200.),
+                ("drive_reference_y_mm", self.drive_reference_y_mm, -200., 0.),
+                ("plate_length_mm", self.plate_length_mm, 5., 200.),
+                ("plate_height_mm", self.plate_height_mm, 5., 200.),
+                ("plate_thickness_mm", self.plate_thickness_mm, 0., 40.),
+                ("axle_diameter_mm", self.axle_diameter_mm, 1., 40.),
+            ] {
+                if !in_open(x, lo, hi) {
+                    refused = refused.map_err(|error| error.range(field, lo, hi, false));
+                    break;
+                }
+            }
+            return refused;
         }
         if self.slider_min_mm > self.slider_max_mm
             || self.slider_position_mm < self.slider_min_mm
@@ -297,11 +311,9 @@ impl Stay {
             }
         }
         if 2. * self.wall_mm >= self.diameter_mm {
-            return Err(CoreError::validation("Invalid stay dimensions").limit(
-                "below",
-                "wall_mm",
-                self.diameter_mm / 2.,
-            ));
+            return Err(CoreError::validation("Invalid stay dimensions")
+                .limit("below", "wall_mm", self.diameter_mm / 2.)
+                .against("diameter_mm"));
         }
         if self
             .start_offset_mm

@@ -2046,3 +2046,322 @@ fn a_phone_on_its_side_names_the_internal_gear_above_the_first_gears() {
         assert!(panel.contains_rect(rect), "{text}: {rect:?} in {panel:?}");
     }
 }
+
+/// Types `text` into a typed teeth list and leaves the box, as a person would.
+fn type_teeth(h: &mut Harness<'static, State>, name: &str, text: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).focus();
+    h.run_steps(2);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(Event::Text(text.to_owned()));
+    h.run_steps(2);
+    h.key_press(Key::Tab);
+    h.run_steps(3);
+}
+
+/// R7-01: a typed list that is refused says the range of one sprocket and that
+/// numbers are whole; one with too many entries is not cut short unsaid.
+#[test]
+fn configurator_typed_teeth_lists_say_the_range_and_whole_numbers() {
+    use bikecraft_egui::i18n::Lang;
+    let many: Vec<String> = (11..=25).map(|n| n.to_string()).collect();
+    let many = many.join(" / ");
+    let mut wrong = Vec::new();
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        for (rings, typed) in [
+            (true, "50 / 34.5"),
+            (true, "50 / abc"),
+            (true, "50 / 101"),
+            (false, "11 / 12.5"),
+            (false, "7 / 11"),
+            (true, "50 / 40 / 34 / 26"),
+            (false, many.as_str()),
+        ] {
+            let mut h = harness();
+            app(&mut h).settings.lang = lang;
+            h.run_steps(4);
+            let c = configurator(app(&mut h));
+            c.set_front(Front::Rings);
+            c.set_rear(Rear::Cassette);
+            h.run_steps(4);
+            let name = lang.t(match rings {
+                true => "driveConfig.ringTeeth",
+                false => "driveConfig.cogTeeth",
+            });
+            let before = app(&mut h).doc().document.clone();
+            type_teeth(&mut h, name, typed);
+            let accepted = app(&mut h).apply_panel();
+            h.run_steps(4);
+            let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+            let at = format!("{lang:?} {typed:?} accepted={accepted} {said:?}");
+            println!("TEETH {at}");
+            let whole = lang.t("diagram.refusal.whole");
+            // One of too many is told how many the stage takes; anything else, the
+            // range of one sprocket.
+            let entries = typed.split(" / ").count();
+            let worded = match (rings, entries) {
+                (true, 4..) => said == lang.f("driveConfig.mix.ringCount", &[("max", "3")]),
+                (false, 15..) => said == lang.f("driveConfig.mix.cogCount", &[("min", "2"), ("max", "14")]),
+                _ => said.starts_with(name) && said.contains("100") && said.ends_with(whole),
+            };
+            if accepted || !worded || app(&mut h).doc().document != before {
+                wrong.push(at);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// The boxes keep typed values inside the engine's limits, so the draft is set
+/// past one: what the engine then refuses is worded, marked and said once.
+#[test]
+fn configurator_words_an_engine_refusal_marks_its_box_and_says_it_once() {
+    use bikecraft_egui::i18n::Lang;
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::NodeT as _;
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let mut h = harness();
+        app(&mut h).settings.lang = lang;
+        h.run_steps(4);
+        configurator(app(&mut h)).state.cadence = 301.0;
+        h.run_steps(4);
+        let before = app(&mut h).doc().document.clone();
+        assert!(!app(&mut h).apply_panel(), "{lang:?}: accepted");
+        h.run_steps(8);
+        assert_eq!(app(&mut h).doc().document, before, "{lang:?}: changed");
+        let said = configurator(app(&mut h)).error.clone().unwrap();
+        let label = lang.t("diagram.refusal.part.cadence_rpm");
+        let expected = lang.f("geometry.range.closed", &[("field", label), ("min", "0 rpm"), ("max", "300 rpm")]);
+        assert_eq!(said, expected, "{lang:?}");
+        let alerts = h.query_all_by(|n| n.role() == Role::Alert && n.label().is_some_and(|l| l == said)).count();
+        assert_eq!(alerts, 1, "{lang:?}: alerts");
+        let marked: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label()).collect();
+        assert_eq!(marked, [Some(lang.t("driveConfig.cadence").to_owned())], "{lang:?}: marked box");
+        configurator(app(&mut h)).state.cadence = 90.0;
+        h.run_steps(4);
+        assert_eq!(configurator(app(&mut h)).error, None, "{lang:?}: stays after the value changed");
+    }
+}
+
+/// R8B-03: a typed cassette the window takes is saved as typed, also after the
+/// window is opened on it again; one it cannot save is refused with the count.
+#[test]
+fn configurator_saves_a_typed_cassette_as_typed_or_refuses_it() {
+    let saved = |h: &mut Harness<'static, State>| -> Vec<u64> {
+        app(h).doc().document["drivetrain"]["cassette"].as_array().unwrap().iter().filter_map(|r| r["teeth"].as_u64()).collect()
+    };
+    let cassette = |h: &mut Harness<'static, State>, typed: &[u64]| -> bool {
+        let c = configurator(app(h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cassette);
+        h.run_steps(4);
+        let name = app(h).lang().t("driveConfig.cogTeeth");
+        type_teeth(h, name, &typed.iter().map(u64::to_string).collect::<Vec<_>>().join(" / "));
+        let accepted = app(h).apply_panel();
+        h.run_steps(4);
+        accepted
+    };
+    let mut wrong = Vec::new();
+    for typed in [
+        &[10, 11, 12, 13, 14, 15, 17, 19, 21, 24, 28, 32, 36, 40][..],
+        &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 25],
+        &[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23],
+        &[11, 13, 15, 17, 19, 21, 23, 25],
+        &[11, 13, 15, 18, 21, 24, 28],
+        &[11, 13],
+    ] {
+        let mut h = harness();
+        let accepted = cassette(&mut h, typed);
+        if !accepted || saved(&mut h) != typed {
+            let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone());
+            wrong.push(format!("{typed:?}: accepted={accepted} {said:?} saved {:?}", saved(&mut h)));
+            continue;
+        }
+        // Opened on it again, another choice changes nothing about the cogs.
+        let c = configurator(app(&mut h));
+        assert!(!c.has_edits(), "{typed:?}: opening is an edit");
+        c.set_tensioner(Tensioner::EccentricBb);
+        h.run_steps(4);
+        let c = configurator(app(&mut h));
+        let cogs: Vec<u64> = c.state.plan.cogs.iter().map(|&n| u64::from(n)).collect();
+        if cogs != typed {
+            wrong.push(format!("{typed:?}: reopened {cogs:?}"));
+        }
+    }
+    // One cog is under the cassette's two.
+    let mut h = harness();
+    let before = saved(&mut h);
+    let accepted = cassette(&mut h, &[11]);
+    let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+    let worded = app(&mut h).lang().f("driveConfig.mix.cogCount", &[("min", "2"), ("max", "14")]);
+    if accepted || said != worded || saved(&mut h) != before {
+        wrong.push(format!("[11]: accepted={accepted} {said:?} saved {:?}", saved(&mut h)));
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// A rear that takes one cog says one number, not «1 to 1».
+#[test]
+fn configurator_says_one_number_for_a_single_cog_rear() {
+    use bikecraft_egui::i18n::Lang;
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let mut h = harness();
+        app(&mut h).settings.lang = lang;
+        h.run_steps(4);
+        let c = configurator(app(&mut h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cog);
+        h.run_steps(4);
+        type_teeth(&mut h, lang.t("driveConfig.cog"), "16 / 18");
+        assert!(!app(&mut h).apply_panel());
+        h.run_steps(4);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        assert_eq!(said.matches('1').count(), 1, "{lang:?}: {said:?}");
+    }
+}
+
+/// R3-03: a sign stays with its count and no count is negative; `/`, `,`, a
+/// space and a dash between two counts separate them.
+#[test]
+fn configurator_refuses_a_negative_count_and_saves_nothing() {
+    let project = |h: &mut Harness<'static, State>| bikecraft_host::json::pretty(&app(h).doc().document);
+    let mut wrong = Vec::new();
+    for (rings, typed, saved) in [
+        (true, "50 / -34", None),
+        (true, "50 -34", None),
+        (true, "-50 / 34", None),
+        (true, "50/-34", None),
+        (true, "50 / - 34", None),
+        (true, "50, -34", None),
+        (true, "50--34", None),
+        (false, "11 / -13 / 15", None),
+        (false, "-11 13 15", None),
+        (true, "50-34", Some(vec![50, 34])),
+        (true, "50 - 34", Some(vec![50, 34])),
+        (true, "50- 34", Some(vec![50, 34])),
+        (true, "50, 34", Some(vec![50, 34])),
+        (false, "11-13-15", Some(vec![11, 13, 15])),
+    ] {
+        let mut h = harness();
+        let c = configurator(app(&mut h));
+        c.set_front(Front::Rings);
+        c.set_rear(Rear::Cassette);
+        h.run_steps(4);
+        let before = project(&mut h);
+        let name = app(&mut h).lang().t(if rings { "driveConfig.ringTeeth" } else { "driveConfig.cogTeeth" });
+        type_teeth(&mut h, name, typed);
+        let accepted = app(&mut h).apply_panel();
+        h.run_steps(4);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        match saved {
+            None => {
+                let lang = app(&mut h).lang();
+                let range = lang.f("geometry.range.closed", &[("field", name), ("min", "8"), ("max", "100")]);
+                let worded = format!("{range} {}", lang.t("diagram.refusal.whole"));
+                if accepted || said != worded || project(&mut h) != before {
+                    wrong.push(format!("{typed:?}: accepted={accepted} {said:?}"));
+                }
+            }
+            Some(teeth) => {
+                let list = if rings { "chainrings" } else { "cassette" };
+                let now: Vec<u64> = app(&mut h).doc().document["drivetrain"][list].as_array().unwrap().iter().filter_map(|r| r["teeth"].as_u64()).collect();
+                if !accepted || now != teeth {
+                    wrong.push(format!("{typed:?}: accepted={accepted} {said:?} saved {now:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+// ----- R12-01: what is typed is taken by Apply, focus lost or not ---------------
+
+/// Writes a box the way assistive tools do: its value, without focus.
+fn write_unfocused(h: &mut Harness<'static, State>, key: &str, value: &str) {
+    let label = app(h).lang().t(key).to_owned();
+    let target_node = h.get_by_role_and_label(egui::accesskit::Role::TextInput, &label).accesskit_node().locate().0;
+    h.event(Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+        action: egui::accesskit::Action::SetValue,
+        target_tree: egui::accesskit::TreeId::ROOT,
+        target_node,
+        data: Some(egui::accesskit::ActionData::Value(value.into())),
+    }));
+    h.run_steps(3);
+}
+
+/// The configurator with every teeth box open to typing.
+fn hand_typed_gears() -> Harness<'static, State> {
+    let mut h = harness();
+    let c = configurator(app(&mut h));
+    c.set_line(Line::Chain);
+    c.set_front(Front::Rings);
+    c.set_rear(Rear::Cassette);
+    c.set_ring_count(2);
+    c.set_speeds(12);
+    c.pick("crankset", "");
+    c.pick("cassette", "");
+    h.run_steps(3);
+    h
+}
+
+fn press_apply(h: &mut Harness<'static, State>) {
+    let apply = app(h).lang().t("apply").to_owned();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).click();
+    h.run_steps(4);
+}
+
+fn saved_teeth(h: &mut Harness<'static, State>, key: &str) -> Vec<u64> {
+    app(h).doc().document["drivetrain"][key].as_array().into_iter().flatten().filter_map(|r| r["teeth"].as_u64()).collect()
+}
+
+const THIRTEEN: &str = "10 11 12 13 14 15 16 17 19 21 24 28 33";
+const THIRTEEN_LIST: [u64; 13] = [10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 24, 28, 33];
+
+#[test]
+fn apply_takes_teeth_and_numbers_typed_in_a_box_that_never_had_focus() {
+    let mut h = hand_typed_gears();
+    write_unfocused(&mut h, "driveConfig.ringTeeth", "46 / 30");
+    write_unfocused(&mut h, "driveConfig.cogTeeth", THIRTEEN);
+    write_unfocused(&mut h, "driveConfig.crankLength", "172,5");
+    press_apply(&mut h);
+    assert!(app(&mut h).panel().is_none(), "{:?}", app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()));
+    assert_eq!(saved_teeth(&mut h, "chainrings"), [46, 30]);
+    assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
+    assert_eq!(app(&mut h).doc().document["drivetrain"]["crank_length_mm"], json!(172.5));
+}
+
+#[test]
+fn a_typed_list_apply_cannot_take_says_why_and_saves_nothing() {
+    for (cogs, range) in [("abc", true), ("10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26", false)] {
+        let mut h = hand_typed_gears();
+        let before = app(&mut h).doc().document.clone();
+        // Good rings typed beside it must not wipe the list that is not taken.
+        write_unfocused(&mut h, "driveConfig.ringTeeth", "46 / 30");
+        write_unfocused(&mut h, "driveConfig.cogTeeth", cogs);
+        press_apply(&mut h);
+        let said = app(&mut h).panel().and_then(|p| p.drive.as_ref()).and_then(|d| d.error.clone()).unwrap_or_default();
+        let lang = app(&mut h).lang();
+        assert_eq!(said.contains(lang.t("diagram.refusal.whole")), range, "{cogs}: {said}");
+        assert!(range || said.contains("26") || said.chars().any(|c| c.is_ascii_digit()), "{cogs}: {said}");
+        assert_eq!(app(&mut h).doc().document, before, "{cogs}");
+    }
+}
+
+#[test]
+fn a_tap_on_apply_inside_one_frame_takes_the_list_still_being_typed() {
+    let mut h = hand_typed_gears();
+    let label = app(&mut h).lang().t("driveConfig.cogTeeth").to_owned();
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, &label).focus();
+    h.run_steps(3);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(Event::Text(THIRTEEN.into()));
+    h.run_steps(3);
+    let apply = app(&mut h).lang().t("apply").to_owned();
+    let pos = h.get_by_role_and_label(egui::accesskit::Role::Button, &apply).rect().center();
+    h.event(Event::PointerMoved(pos));
+    h.step();
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+    }
+    h.run_steps(4);
+    assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
+}

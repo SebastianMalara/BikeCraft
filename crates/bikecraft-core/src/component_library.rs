@@ -471,7 +471,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
         }
         "seat_sleeve" => {
             let item: crate::seat_sleeve::SeatSleeve = parse(value["parameters"].clone())?;
-            model_error(item.validate())?;
+            model_error(item.validate("seat_sleeve"))?;
         }
         "stay_bridge" => {
             let mut component = value["parameters"].clone();

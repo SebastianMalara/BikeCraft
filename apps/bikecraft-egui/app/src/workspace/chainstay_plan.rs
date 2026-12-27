@@ -454,22 +454,82 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         left.is_some() && drive.is_some()
     };
     let titled = fits(true) || !fits(false);
-    let (heading, top_side, _) = names(&mut texts, titled);
-    if let Some(heading) = heading {
-        let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
-        crate::a11y::heading(ui, &label, title);
-    }
-    let mut banner_y = heading.map_or(top, |r| r.bottom() + 5.0);
     let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
-    let text = format!("{} · {}", side_label(side), lang.t(mode));
-    banner_y = banner_y.max(top_side.map_or(banner_y, |r| r.bottom()));
-    banner_y = texts.banner(banner_y, &text, ink).map_or(banner_y, |r| r.bottom() + 4.0);
-    let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, side == "drive", chain).collect();
-    for (index, (text, warn)) in clearance_rows.iter().enumerate() {
-        let Some(rect) = texts.banner(banner_y, text, if *warn { warning } else { ink }) else { continue };
-        let response = ui.interact(rect, ui.unique_id().with(("stay-clearance", index)), Sense::hover());
+    let mode = format!("{} · {}", side_label(side), lang.t(mode));
+    let shown_drive = side == "drive";
+    let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, shown_drive, chain).collect();
+    // What stands above the clearances, from all of it to none: (title, left name, drive
+    // name, mode line). The mode line goes first, then the title, then the name of the side
+    // not shown, then the other.
+    let headers = [
+        (titled, true, true, true),
+        (titled, true, true, false),
+        (false, true, true, false),
+        (false, !shown_drive, shown_drive, false),
+        (false, shown_drive, !shown_drive, false),
+        (false, false, false, false),
+    ];
+    // Paint the header, then each clearance on its own line except those in `short`, which
+    // share one. Returns the title's place, what was placed, what found no room and where
+    // the next text goes.
+    let stack = |texts: &mut Texts, header: (bool, bool, bool, bool), short: &[usize]| {
+        let (titled, left, drive, moded) = header;
+        let heading = titled.then(|| texts.banner(top, title, ink)).flatten();
+        let top_side = left.then(|| texts.side(side_label("left"), ink, false)).flatten();
+        if drive {
+            texts.side(side_label("drive"), ink, true);
+        }
+        let mut y = heading.map_or(top, |r| r.bottom() + 5.0);
+        y = y.max(top_side.map_or(y, |r| r.bottom()));
+        if moded {
+            y = texts.banner(y, &mode, ink).map_or(y, |r| r.bottom() + 4.0);
+        }
+        let (mut placed, mut missed) = (Vec::new(), Vec::new());
+        for (index, (text, warn)) in clearance_rows.iter().enumerate().filter(|(index, _)| !short.contains(index)) {
+            match texts.banner(y, text, if *warn { warning } else { ink }) {
+                Some(rect) => {
+                    placed.push((rect, text.clone()));
+                    y = rect.bottom() + 2.0;
+                }
+                None => missed.push(index),
+            }
+        }
+        if !short.is_empty() {
+            let (line, warn) = plan::clearance_short(lang, unit, projection, shown_drive, short);
+            match texts.banner(y, &line, if warn { warning } else { ink }) {
+                Some(rect) => {
+                    let full: Vec<&str> = short.iter().map(|&index| clearance_rows[index].0.as_str()).collect();
+                    placed.push((rect, full.join("\n")));
+                    y = rect.bottom() + 2.0;
+                }
+                None => missed.extend_from_slice(short),
+            }
+        }
+        (heading, placed, missed, y)
+    };
+    let mut missed = |header, short: &[usize]| {
+        texts.dry = true;
+        let missed = stack(&mut texts, header, short).2;
+        texts.dry = false;
+        texts.placed.clear();
+        missed
+    };
+    // Every clearance on its own line; else one short line for those without room, or for
+    // all of them; else as much as there is room for.
+    let all: Vec<usize> = (0..clearance_rows.len()).collect();
+    let full = headers.into_iter().find(|&header| missed(header, &[]).is_empty()).map(|header| (header, Vec::new()));
+    let (header, short) = full
+        .or_else(|| {
+            headers.into_iter().find_map(|header| {
+                let rest = missed(header, &[]);
+                [rest, all.clone()].into_iter().find(|short| missed(header, short).is_empty()).map(|short| (header, short))
+            })
+        })
+        .unwrap_or((headers[0], Vec::new()));
+    let (heading, placed, _, mut banner_y) = stack(&mut texts, header, &short);
+    for (index, (rect, text)) in placed.iter().enumerate() {
+        let response = ui.interact(*rect, ui.unique_id().with(("stay-clearance", index)), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-        banner_y = rect.bottom() + 2.0;
     }
     let scene = &app.doc().drawing.scene;
     let config = &scene["effective_geometry"]["rear_triangle"]["stays"][&role];
@@ -513,13 +573,27 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
         banner_y = rect.bottom() + 4.0;
     }
 
+    // What gave way to the clearances comes back wherever room is left, the names first.
+    for (name, shown, bottom) in [("left", header.1, false), ("drive", header.2, true)] {
+        if !shown {
+            texts.side(side_label(name), ink, bottom);
+        }
+    }
+    if let Some(heading) = heading.or_else(|| texts.banner(top, title, ink)) {
+        let label = ui.interact(heading, ui.unique_id().with("stay-plan-title"), Sense::hover());
+        crate::a11y::heading(ui, &label, title);
+    }
+
     let mut placed = texts.placed.clone();
     let mut layout = BadgeLayout { free, active: narrow, obstacles: covered, texts: &texts.placed, placed: &mut placed };
-    for gap in projection.gaps.iter().filter(|gap| gap.drive == (side == "drive")) {
+    let gaps = || projection.gaps.iter().filter(|gap| gap.drive == (side == "drive"));
+    for gap in gaps() {
+        let others: Vec<Pos2> =
+            gaps().filter(|other| other.ring != gap.ring).map(|other| to_screen([other.at[0] as f32, other.at[1] as f32])).collect();
         let index = usize::from(gap.ring);
         let Some((text, warn)) = clearance_rows.get(index) else { continue };
         let at = to_screen([gap.at[0] as f32, gap.at[1] as f32]);
-        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &mut layout);
+        gap_marker(ui, &painter, at, if gap.ring { "I" } else { "H" }, text, (if *warn { warning } else { ink }, bg), &others, &mut layout);
     }
 
     if fixed || touch_navigation {
@@ -828,7 +902,17 @@ impl BadgeLayout<'_> {
     }
 }
 
-fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, colors: (Color32, Color32), layout: &mut BadgeLayout) {
+#[allow(clippy::too_many_arguments)]
+fn gap_marker(
+    ui: &Ui,
+    painter: &Painter,
+    at: Pos2,
+    badge: &str,
+    text: &str,
+    colors: (Color32, Color32),
+    others: &[Pos2],
+    layout: &mut BadgeLayout,
+) {
     let (ink, bg) = colors;
     let free = layout.free;
     if !free.contains(at) {
@@ -836,10 +920,16 @@ fn gap_marker(ui: &Ui, painter: &Painter, at: Pos2, badge: &str, text: &str, col
     }
     // The circle stays on the gap, and it and the line keep off every text, or all goes.
     let texts = layout.texts;
-    if texts.iter().any(|t| t.expand(5.0).contains(at)) {
+    // The boxes of the markers before this one follow the texts in what is placed.
+    let boxes = layout.placed.iter().skip(texts.len());
+    if texts.iter().chain(boxes).any(|t| t.expand(5.0).contains(at)) {
         return;
     }
     let off_texts = |rect: Rect| {
+        // Nor does the box cover another marker's circle.
+        if others.iter().any(|other| rect.expand(5.0).contains(*other)) {
+            return false;
+        }
         let line = rect.center() - at;
         let steps = (line.length() / 2.0).ceil().max(1.0) as usize;
         !(0..=steps).map(|i| at + line * (i as f32 / steps as f32)).any(|p| texts.iter().any(|t| t.expand(1.0).contains(p)))

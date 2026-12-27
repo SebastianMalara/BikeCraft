@@ -1007,10 +1007,10 @@ fn annotation_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             let next = save(app, item).map_err(|error| {
                 let lang = app.lang();
                 if error == lang.t("annotation.errorText") {
-                    app.invalid_panel_field("label", error)
+                    app.mark_panel_field("label", error)
                 } else if error == lang.t("annotation.errorCount") {
                     // This form builds the exact anchor count for the selected kind.
-                    app.invalid_panel_field("offset", error)
+                    app.mark_panel_field("offset", error)
                 } else {
                     error
                 }

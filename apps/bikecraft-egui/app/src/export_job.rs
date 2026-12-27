@@ -50,6 +50,47 @@ impl Export {
     }
 }
 
+/// What the person can do about an encoder's reason code; `None` for any other
+/// failure, and until the sentences have arrived.
+fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
+    use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
+    // The browser may put words of its own before the code.
+    if error.ends_with(GIF_TOO_LARGE) {
+        let gif = "diagram.export.gifTooLarge";
+        return lang.has(gif).then(|| lang.t(gif).to_owned());
+    }
+    let image = "diagram.export.imageTooLarge";
+    (error.ends_with(IMAGE_TOO_LARGE) && lang.has(image)).then(|| lang.t(image).to_owned())
+}
+
+/// A failed export of the web worker. Its reason is a code until it is written: the
+/// sentences for it arrive late, and follow the window's language.
+#[cfg(any(target_family = "wasm", test))]
+struct Failure {
+    name: String,
+    error: String,
+    said: Option<(crate::i18n::Lang, String)>,
+}
+
+#[cfg(any(target_family = "wasm", test))]
+impl Failure {
+    /// The sentence to put up now, as (the one it replaces, the new one). `None` while
+    /// the words for a reason code are on their way, and once it is said in `lang`.
+    fn word(&mut self, lang: crate::i18n::Lang) -> Option<(Option<String>, String)> {
+        use crate::forms::componenti::deferred;
+        use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
+        let coded = self.error.ends_with(GIF_TOO_LARGE) || self.error.ends_with(IMAGE_TOO_LARGE);
+        let said_in = self.said.as_ref().map(|(said_in, _)| *said_in);
+        if said_in == Some(lang) || coded && deferred::status_for(lang) == deferred::Status::Loading {
+            return None;
+        }
+        // The worker's and the browser's own words are not for the person.
+        let why = why(lang, &self.error).unwrap_or_else(|| lang.t("core.exportFailed").to_owned());
+        let text = format!("{}: {why}", self.name);
+        Some((self.said.replace((lang, text.clone())).map(|(_, old)| old), text))
+    }
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
@@ -57,7 +98,8 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     if let Export::Encode { name, job } = export {
         return web::submit(app, name, job, then);
     }
-    let (name, bytes) = export.into_bytes()?;
+    let file = export.name().to_owned();
+    let (name, bytes) = export.into_bytes().map_err(|e| why(app.lang(), &e).map_or(e, |why| format!("{file}: {why}")))?;
     crate::io::export_file(&name, &bytes)?;
     app.announcements.status(&app.lang().f("export.worker.done", &[("file", &name)]));
     if let Some(then) = then {
@@ -241,6 +283,8 @@ export function fetch_fonts() {
         finished: Option<(Pending, Result<(), String>)>,
         /// A failure shown on the card when its panel is no longer open.
         error: Option<String>,
+        /// The last failure and the panel that asked, for as long as its sentence is up.
+        failure: Option<(Option<u64>, super::Failure)>,
         fonts: Fonts,
         finished_at: Option<f64>,
     }
@@ -287,6 +331,7 @@ export function fetch_fonts() {
         drop(job);
         let ctx = STATE.with_borrow_mut(|s| {
             s.error = None;
+            s.failure = None;
             s.pending = Some(Pending { name: name.clone(), panel, then });
             s.ctx.clone()
         });
@@ -348,6 +393,34 @@ export function fetch_fonts() {
         });
     }
 
+    /// Writes the last failure's sentence on its panel, or on the card once the panel
+    /// is gone, and rewrites it there when the language changes.
+    fn word_failure(app: &mut BikeCraftApp) {
+        let Some((asked, mut failure)) = STATE.with_borrow_mut(|s| s.failure.take()) else { return };
+        if let Some((old, text)) = failure.word(app.lang()) {
+            let shown = STATE.with_borrow(|s| s.error.clone());
+            let on_card = old.is_some() && shown == old;
+            if let Some(panel) = app.panel_mut().filter(|p| !on_card && asked == Some(p.opened)) {
+                // The panel may say something else by now.
+                if old.is_some() && panel.error != old {
+                    return;
+                }
+                panel.error = Some(text.clone());
+            } else if old.is_some() && !on_card {
+                return;
+            } else {
+                if !on_card {
+                    app.announcements.alert(&text);
+                }
+                STATE.with_borrow_mut(|s| s.error = Some(text.clone()));
+            }
+            if let Some(old) = old {
+                app.announcements.reworded(&old, &text);
+            }
+        }
+        STATE.with_borrow_mut(|s| s.failure = Some((asked, failure)));
+    }
+
     pub fn show(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let finished = STATE.with_borrow_mut(|s| {
@@ -369,17 +442,12 @@ export function fetch_fonts() {
                 }
                 Err(error) if error.is_empty() => {}
                 Err(error) => {
-                    let lang = app.lang();
-                    let text = lang.f("export.worker.failed", &[("file", &pending.name), ("error", &error)]);
-                    if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
-                        panel.error = Some(text);
-                    } else {
-                        app.announcements.alert(&text);
-                        STATE.with_borrow_mut(|s| s.error = Some(text));
-                    }
+                    let failure = super::Failure { name: pending.name, error, said: None };
+                    STATE.with_borrow_mut(|s| s.failure = Some((pending.panel, failure)));
                 }
             }
         }
+        word_failure(app);
         let (name, error) = STATE.with_borrow(|s| (s.pending.as_ref().map(|p| p.name.clone()), s.error.clone()));
         if name.is_none() && error.is_none() {
             return;
@@ -432,3 +500,54 @@ export function fetch_fonts() {
 
 #[cfg(target_family = "wasm")]
 pub use web::{finished_at, now};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::Lang;
+
+    /// R19-02: a reason code is not lost while its words are on their way, and its
+    /// sentence follows the language.
+    #[test]
+    fn a_coded_failure_waits_for_its_words() {
+        use crate::forms::componenti::deferred::{Status, TEXTS};
+        let mut failure = Failure { name: "morph.gif".into(), error: "Error: gif_too_large".into(), said: None };
+        TEXTS.set(Status::Loading);
+        assert_eq!(failure.word(Lang::It), None);
+        TEXTS.set(Status::Ready);
+        let (old, said) = failure.word(Lang::It).unwrap();
+        assert_eq!((old, &said), (None, &format!("morph.gif: {}", Lang::It.t("diagram.export.gifTooLarge"))));
+        assert_eq!(failure.word(Lang::It), None);
+        TEXTS.set(Status::Loading);
+        assert_eq!(failure.word(Lang::De), None);
+        TEXTS.set(Status::Ready);
+        let german = format!("morph.gif: {}", Lang::De.t("diagram.export.gifTooLarge"));
+        assert_eq!(failure.word(Lang::De), Some((Some(said), german)));
+        // Words that will not come, and a failure with no code, say the general sentence.
+        for (error, words) in [("gif_too_large", Status::Ready), ("boom", Status::Loading)] {
+            let mut failure = Failure { name: "a".into(), error: error.into(), said: None };
+            TEXTS.set(words);
+            assert!(failure.word(Lang::En).is_some(), "{error}");
+        }
+        TEXTS.set(Status::Ready);
+    }
+
+    /// R4-11: the size limits are named, in every language; anything else is not guessed.
+    #[test]
+    fn an_encoder_limit_is_named_and_other_failures_are_not() {
+        let frames = vec!["<svg/>".to_owned(); 49];
+        let gif = Export::encode("morph.gif", Job::Gif { frames, options: serde_json::json!({}), background: None });
+        let code = gif.into_bytes().unwrap_err();
+        for lang in Lang::ALL {
+            // Three limits share the code: the sentence names none, so none can be wrong.
+            assert!(why(lang, &code).is_some_and(|said| !said.contains(|c: char| c.is_ascii_digit())), "{lang:?} {code}");
+            assert_eq!(why(lang, &format!("Error: {code}")), why(lang, &code));
+            assert_eq!(why(lang, "SecurityError: blocked"), None);
+        }
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="100"/>"#.to_owned();
+        let size = bikecraft_sheet_pdf::raster::Size::Width { width_px: 6000 };
+        let tall = Export::encode("x.png", Job::Raster { svg, format: bikecraft_sheet_pdf::raster::Format::Png, size, background: None });
+        let code = tall.into_bytes().unwrap_err();
+        assert!(why(Lang::En, &code).is_some_and(|said| said.contains("20 megapixels")), "{code}");
+    }
+}

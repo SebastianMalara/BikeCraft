@@ -100,10 +100,7 @@ fn arrives(h: &mut Harness<'static, State>, cmd: &str, what: &str) {
     // Drawn, not only built: the loading line is gone from the panel.
     let drawn = h.query_all_by(|n| n.role() == Role::Label && n.value().as_deref() == Some(Lang::It.t("officina.loading"))).count();
     assert_eq!(drawn, 0, "{what}: still says loading");
-    // Known gap, older than this test: the frame bag's arrival drops the keyboard.
-    if cmd != "frame_bag" {
-        assert_focus_on(h, "Chiudi (Esc)", what);
-    }
+    assert_focus_on(h, "Chiudi (Esc)", what);
     assert_focus_in_view(h, what);
 }
 
@@ -157,6 +154,21 @@ fn a_failed_download_offers_retry_in_view_in_every_workshop_panel() {
     }
 }
 
+/// In a browser nothing may be drawn between Try again and the arrival.
+#[test]
+fn a_panel_that_arrives_at_once_after_retry_keeps_the_keyboard() {
+    let mut h = phone();
+    app(&mut h).close_panel();
+    settle(&mut h);
+    MODULE.set(Status::Failed);
+    app(&mut h).open_command("frame_bag");
+    settle(&mut h);
+    assert_focus_on(&h, Lang::It.t("parts.retry"), "frame_bag");
+    MODULE.set(Status::Ready);
+    settle(&mut h);
+    assert_focus_on(&h, "Chiudi (Esc)", "frame_bag");
+}
+
 #[test]
 fn a_workshop_panel_refuses_a_value_after_retry_as_the_others_do() {
     let mut h = phone();
@@ -191,4 +203,61 @@ fn a_grey_workshop_button_says_why_under_it() {
     let button = calculate.rect();
     let reason = h.query_all_by(|n| n.value().as_deref() == Some(why) && n.bounding_box().is_some()).next().expect("reason").rect();
     assert!(reason.top() >= button.bottom() && reason.top() - button.bottom() < 24.0, "{reason:?} under {button:?}");
+}
+
+/// Retry, a refusal's line and a grey button's reason stay on a small phone, at
+/// the normal and the largest text size.
+#[test]
+fn retry_refusal_and_reason_lines_fit_small_phones() {
+    for (size, scale) in [(egui::vec2(320.0, 568.0), 1.0), (egui::vec2(320.0, 568.0), 1.5), (egui::vec2(390.0, 844.0), 1.0), (egui::vec2(390.0, 844.0), 1.5)] {
+        for lang in Lang::ALL {
+            let at = format!("{size:?} x{scale} {lang:?}");
+            let mut h = phone();
+            app(&mut h).settings.lang = lang;
+            app(&mut h).settings.ui_scale = scale;
+            settle(&mut h);
+            h.set_size(size / scale);
+            settle(&mut h);
+            let screen = h.ctx.content_rect().expand(0.5);
+            let fits = |rect: Option<Rect>, what: &str| {
+                let rect = rect.unwrap_or_else(|| panic!("{at}: no {what}"));
+                assert!(screen.contains_rect(rect), "{at}: {what} off the screen: {rect:?}");
+            };
+            let line = |h: &Harness<'static, State>, text: &str| {
+                h.query_all_by(|n| (n.label().as_deref() == Some(text) || n.value().as_deref() == Some(text)) && n.bounding_box().is_some())
+                    .next()
+                    .map(|n| n.rect())
+            };
+            for cmd in ["cut_list", "cnc"] {
+                app(&mut h).close_panel();
+                settle(&mut h);
+                MODULE.set(Status::Failed);
+                app(&mut h).open_command(cmd);
+                settle(&mut h);
+                fits(line(&h, lang.t("officina.loadFailed")), "failure line");
+                fits(find(&h, Role::Button, lang.t("parts.retry")), "Retry");
+                MODULE.set(Status::Ready);
+                settle(&mut h);
+                // What is under the fold has to be whole once scrolled to.
+                let scroll = |h: &mut Harness<'static, State>| {
+                    h.event(Event::PointerMoved(screen.lerp_inside(egui::vec2(0.5, 0.45))));
+                    let delta = egui::vec2(0.0, -300.0);
+                    let unit = egui::MouseWheelUnit::Point;
+                    h.event(Event::MouseWheel { unit, delta, phase: TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: Default::default() });
+                    h.run_steps(20);
+                };
+                if cmd == "cnc" {
+                    scroll(&mut h);
+                    fits(line(&h, lang.t("officina.needProfile")), "reason under Calculate");
+                } else {
+                    let index = app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == "tilt").expect("tilt");
+                    app(&mut h).panel_mut().unwrap().draft[index] = "999".into();
+                    settle(&mut h);
+                    assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+                    settle(&mut h);
+                    fits(line(&h, lang.t("shop.invalidFixture")), "refusal line");
+                }
+            }
+        }
+    }
 }

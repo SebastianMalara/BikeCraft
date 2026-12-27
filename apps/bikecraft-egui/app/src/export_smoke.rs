@@ -174,15 +174,18 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
         // The deferred panels' doors drop actions while the shared module
         // loads; wait for it before driving their buttons. A module that failed
         // ends the run with that as its result, not with actions that do nothing.
+        // The sheet exports before them run without it: "pdf-cold" is cold.
         use crate::forms::componenti::deferred::{Status, module_status};
-        let status = module_status();
-        if status == Status::Failed {
-            fail(run, "the deferred module failed to load");
-            return;
-        }
-        if status == Status::Loading {
-            ctx.request_repaint_after(std::time::Duration::from_millis(50));
-            return;
+        if run.next >= STEPS.iter().position(|s| matches!(s, Open("miter_templates"))).unwrap_or(0) {
+            let status = module_status();
+            if status == Status::Failed {
+                fail(run, "the deferred module failed to load");
+                return;
+            }
+            if status == Status::Loading {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                return;
+            }
         }
         // The worker prepares the wrap asynchronously after Calculate.
         if matches!(step, Select("format", "pdf"))

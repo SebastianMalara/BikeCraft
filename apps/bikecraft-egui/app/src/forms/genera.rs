@@ -283,8 +283,21 @@ fn apply_decals(d: &Draft) -> Outcome {
             }
             next["color"] = json!(colour.to_ascii_lowercase());
         }
-        for &(field, _) in PLACEMENT {
+        for &(field, unit) in PLACEMENT {
             if let Some(value) = d.get(&mark_key(mark, field)) {
+                let (lo, hi) = match field {
+                    "station_pct" => (0., 100.),
+                    "offset_mm" => (-60., 60.),
+                    "size_mm" => (4., 120.),
+                    _ => (-180., 180.),
+                };
+                // The station is typed in percent; its parsed value is a fraction.
+                let key = mark_key(mark, field);
+                match value.as_f64() {
+                    Some(v) if field == "station_pct" => d.in_range(&key, Unit::Percent, v * 100., lo, hi)?,
+                    Some(v) => d.in_range(&key, unit, v, lo, hi)?,
+                    None => {}
+                }
                 next[field] = if field == "station_pct" {
                     // The form's percentage parser yields a fraction; Studio
                     // sends the exact percentage typed into its input.
@@ -395,16 +408,18 @@ fn stage_decal(app: &mut BikeCraftApp, art: Art) -> Result<(), String> {
     let include = mark_key(&mark, "include");
     pending.push(mark);
 
-    let old_len = panel.draft.len();
     let revision = draft_revision(app);
-    let panel = app.panel_mut().unwrap();
-    panel.sel.insert(REVISION.into(), revision);
-    panel.sel.insert(STAGED.into(), json!(pending).to_string());
-    panel.error = None;
+    let marks = json!(pending).to_string();
+    crate::forms::tubi::restructure(
+        app,
+        |sel| {
+            sel.insert(REVISION.into(), revision);
+            sel.insert(STAGED.into(), marks);
+        },
+        &[(include, "true".into())],
+    );
     let form = app.form().unwrap();
-    let panel = app.panel_mut().unwrap();
-    panel.draft.extend(form.fields[old_len..].iter().map(|f| if f.key == include { "true".into() } else { f.value.clone() }));
-    panel.focus = form.fields.iter().position(|f| f.key == focus);
+    app.panel_mut().unwrap().focus = form.fields.iter().position(|f| f.key == focus);
     Ok(())
 }
 

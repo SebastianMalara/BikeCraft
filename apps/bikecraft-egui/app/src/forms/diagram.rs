@@ -56,9 +56,9 @@ pub(crate) fn stay_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
 /// An engine refusal in words (`panel_diagram/refusal.rs`); `None` while the module and
 /// its texts are still on their way (the first ask starts the load).
 #[inline(never)]
-pub(crate) fn refusal(app: &BikeCraftApp, refusal: &bikecraft_core::Refusal) -> Option<(Option<String>, String)> {
+pub(crate) fn refusal(app: &BikeCraftApp, refusal: &bikecraft_core::Refusal, field: Option<&str>) -> Option<String> {
     match deferred::status_for(app.lang()) {
-        Status::Ready => panel_diagram::refusal::localize(app, refusal),
+        Status::Ready => panel_diagram::refusal::localize(app, refusal, field),
         _ => None,
     }
 }

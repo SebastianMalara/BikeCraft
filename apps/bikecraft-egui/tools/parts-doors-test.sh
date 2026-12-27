@@ -9,8 +9,8 @@ graph=$(cat <<'DOT'
   "a::forms::lazy_compare::ok" [style="filled", fillcolor="white"];
   "a::forms::officina_door::workshop" -> "a::forms::lazy_officina::workshop";
   "a::forms::officina_door::other" -> "a::forms::lazy_officina::shared";
-  "a::forms::lazy_officina::shared" -> "a::forms::lazy_officina::child";
   "a::app::startup" -> "a::forms::lazy_officina::shared";
+  "a::forms::lazy_officina::shared" -> "a::forms::lazy_officina::child";
   "a::forms::compare_door::open" -> "a::forms::lazy_compare::ok";
 DOT
 )

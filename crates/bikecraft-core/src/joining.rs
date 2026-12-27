@@ -195,7 +195,8 @@ impl Setting {
                 return Err(invalid(format!(
                     "{at}: {key} must be {lo}–{hi} mm for {}",
                     method.id()
-                )));
+                ))
+                .range_of(&format!("{at}.{key}"), lo, hi));
             }
         }
         if let Some(alloy) = &self.filler_alloy {

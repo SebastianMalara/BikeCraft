@@ -376,5 +376,6 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
         "Cannot satisfy ground dimensions with the active driving mode or locks: {}",
         goals.keys().cloned().collect::<Vec<_>>().join(", ")
     ))
-    .unreachable(goals.keys().next()))
+    // Name what was asked to change, not a value kept still to get there.
+    .unreachable(goals.keys().find(|k| targets.contains_key(k.as_str())).or(goals.keys().next())))
 }

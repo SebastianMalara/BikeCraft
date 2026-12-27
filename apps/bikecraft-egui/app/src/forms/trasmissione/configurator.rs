@@ -62,6 +62,8 @@ pub struct DriveConfig {
     initial: State,
     pub scale: Scale,
     pub error: Option<String>,
+    /// The box an engine refusal is about, and the choices it judged.
+    refused: Option<(usize, State)>,
     /// The frame's nominal centre distance (bottom bracket to rear axle), mm.
     pub centre_mm: f64,
     /// The rear wheel's outer diameter, mm.
@@ -84,7 +86,18 @@ fn teeth_text(list: &[u32]) -> String {
     list.iter().map(u32::to_string).collect::<Vec<_>>().join(" / ")
 }
 
+/// Counts separated by `/`, `,`, a space, or a dash between two of them ("50-34",
+/// "50 - 34"). Any other dash is a sign, and no count is negative.
 fn parse_teeth(text: &str) -> Option<Vec<u32>> {
+    // A tab, a line end or a narrow space separates as a space does.
+    let text = text.replace(char::is_whitespace, " ");
+    let signed = text.match_indices('-').any(|(at, _)| {
+        let before = &text[..at];
+        !before.trim_end().ends_with(|c: char| c.is_ascii_digit()) || before.ends_with(' ') && text[at + 1..].starts_with(|c: char| c.is_ascii_digit())
+    });
+    if signed {
+        return None;
+    }
     let v: Option<Vec<u32>> = text.split(['/', ',', ' ', '-']).filter(|p| !p.trim().is_empty()).map(|p| p.trim().parse().ok()).collect();
     v.filter(|v| !v.is_empty() && v.iter().all(|n| (8..=100).contains(n)))
 }
@@ -240,6 +253,7 @@ impl DriveConfig {
             state,
             scale: Scale::Speed,
             error: None,
+            refused: None,
             centre_mm,
             wheel_mm,
         };
@@ -268,6 +282,44 @@ impl DriveConfig {
             return Some((COGS_INPUT, &self.cog_text));
         }
         None
+    }
+
+    /// What is typed counts, whether or not its box has lost the focus: an assistive
+    /// tool writes without it. What cannot be taken stays typed, for Apply to say why.
+    fn take_typed(&mut self) {
+        // Read both lists first: taking one rewrites the text of the other.
+        let lists = [(true, self.ring_text.clone()), (false, self.cog_text.clone())];
+        let plan = &self.state.plan;
+        let edited = lists.map(|(rings, text)| {
+            let applied = if rings { &plan.rings } else { &plan.cogs };
+            (parse_teeth(&text).as_deref() != Some(applied.as_slice())).then_some((rings, text))
+        });
+        let mut refused = Vec::new();
+        for (rings, text) in edited.into_iter().flatten() {
+            if !self.set_teeth(rings, &text) {
+                refused.push((rings, text));
+            }
+        }
+        let travel = (self.state.shorter_mm, self.state.longer_mm);
+        for key in 0..self.numbers.len() {
+            let Some((lo, hi)) = input_range(key) else { continue };
+            let typed = self.numbers[key].as_ref().and_then(|text| text.trim().replace(',', ".").parse::<f64>().ok());
+            let Some(value) = typed.filter(|value| (lo..=hi).contains(value)) else { continue };
+            match key {
+                CRANK => self.state.crank_length = value,
+                SHORTER => self.state.shorter_mm = value,
+                LONGER => self.state.longer_mm = value,
+                _ => self.state.cadence = value,
+            }
+            self.numbers[key] = None;
+        }
+        // As leaving the box does: another belt may be the one that fits now.
+        if travel != (self.state.shorter_mm, self.state.longer_mm) {
+            self.sync();
+        }
+        for (rings, text) in refused {
+            *(if rings { &mut self.ring_text } else { &mut self.cog_text }) = text;
+        }
     }
 
     fn rings(&self) -> &[u32] {
@@ -427,11 +479,14 @@ impl DriveConfig {
             st.belt.clear();
         }
         // Cassettes: the speed count follows a chosen cassette; a count that no
-        // cassette of the list has picks the first that does.
+        // cassette of the list has picks the first that does. A list typed by hand
+        // (no cassette named, a cog for each speed) is kept, however many it has.
         let multi = min_cogs > 1;
         if multi {
+            let cogs = self.state.plan.cogs.len();
+            let typed = self.state.cassette.is_empty() && cogs >= min_cogs && cogs as u32 == self.state.speeds;
             let counts = self.speed_counts();
-            if !counts.contains(&self.state.speeds) {
+            if !typed && !counts.contains(&self.state.speeds) {
                 self.state.speeds = counts.iter().copied().min_by_key(|n| n.abs_diff(self.state.plan.cogs.len() as u32)).unwrap_or(11);
             }
             let list = self.cassettes();
@@ -701,10 +756,39 @@ impl DriveConfig {
         }
         self.sync();
     }
+    /// How many chainrings or cogs the stage takes: (min, max).
+    fn teeth_room(&self, rings: bool) -> (usize, usize) {
+        let plan = &self.state.plan;
+        if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
+    }
+
+    /// Why a typed list is not taken: too few or too many sprockets, or a text that
+    /// is not a list of whole teeth counts in the core's range.
+    fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
+        let rings = key == RINGS_INPUT;
+        let (min, max) = self.teeth_room(rings);
+        if parse_teeth(text).is_some_and(|list| !(min..=max).contains(&list.len())) {
+            let count = match (rings, self.state.plan.line) {
+                (false, _) if min == max => "driveConfig.mix.oneCog",
+                (false, _) => "driveConfig.mix.cogCount",
+                (true, Line::Belt) => "driveConfig.mix.beltOneRing",
+                (true, _) => "driveConfig.mix.ringCount",
+            };
+            return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+        }
+        let range = lang.f("geometry.range.closed", &[("field", lang.t(INPUT_LABELS[key])), ("min", "8"), ("max", "100")]);
+        format!("{range} {}", lang.t("diagram.refusal.whole"))
+    }
+
     /// Teeth typed by hand: rings or cogs, "50 / 34".
     pub fn set_teeth(&mut self, rings: bool, text: &str) -> bool {
         let Some(mut list) = parse_teeth(text) else { return false };
         list.dedup();
+        // A count the stage cannot take is refused, not cut short or replaced.
+        let (min, max) = self.teeth_room(rings);
+        if !(min..=max).contains(&list.len()) {
+            return false;
+        }
         if rings {
             self.state.plan.rings = list;
             self.state.crankset.clear();
@@ -748,6 +832,9 @@ fn cassette_teeth_of(snapshot: &Value) -> Vec<u32> {
 /// stage mixes the configurator allows.
 #[inline(never)]
 pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
+    if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
+        drive.take_typed();
+    }
     let Some(config) = app.panel().and_then(|p| p.drive.as_deref()) else { return false };
     // Nothing changed: close without writing (no empty undo step). On a
     // project with no drivetrain the proposal itself is the edit.
@@ -764,8 +851,14 @@ pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
         }
         Err(e) => {
             // The engine's refusal in the window's language, as every panel words it.
-            let e = crate::forms::localize_refusal(app, &app.engine.failure(e)).1;
+            let (field, e) = crate::forms::localize_refusal(app, &app.engine.failure(e));
+            let key = match field.as_deref() {
+                Some("crank_length_mm") => Some(CRANK),
+                Some("cadence_rpm") => Some(CADENCE),
+                _ => None,
+            };
             if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
+                drive.refused = key.map(|key| (key, drive.state.clone()));
                 drive.error = Some(e);
             }
             false
@@ -780,6 +873,9 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         ctx.data_mut(|d| d.insert_temp(Id::NULL.with("drive-rejected-focus"), Id::NULL.with(key)));
         let label = lang.t(INPUT_LABELS[key]);
         let trimmed = text.trim();
+        if key == RINGS_INPUT || key == COGS_INPUT {
+            return Err(config.teeth_refusal(lang, key, trimmed));
+        }
         if trimmed.is_empty() && input_range(key).is_some() {
             return Err(lang.f("refusal.empty", &[("field", label)]));
         }
@@ -1134,7 +1230,7 @@ pub enum Outcome {
 
 /// Draw the window: header, two columns, footer with Cancel and the one Apply.
 #[inline(never)]
-pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_close: bool) {
+pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cancel: bool) {
     let ctx = ui.ctx().clone();
     let id = Id::unique(("form-window", app.doc().id, Some(CMD)));
     let area = egui::Modal::default_area(id).fade_in(false);
@@ -1157,9 +1253,6 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         crate::form_ui::header_beside(ui, &t, rect, row, icon, title);
         let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 6.0), vec2(28.0, 28.0));
         let close_button = widgets::icon_button_at(ui, close, "x", lang.t("close"), t.icon, t.hover);
-        if focus_close {
-            close_button.request_focus();
-        }
         if close_button.clicked() {
             outcome = Outcome::Dismiss;
         }
@@ -1205,9 +1298,13 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
                 gears(ui, &t, lang, &mut config);
             });
         }
+        // A choice changed since the engine refused: what it said may be untrue now.
+        if config.refused.as_ref().is_some_and(|(_, state)| *state != config.state) {
+            (config.refused, config.error) = (None, None);
+        }
         // Mark the refused input, as the other panels do.
-        let rejected = config.error.as_ref().and(config.rejected_input());
-        if let Some(field) = rejected.and_then(|(key, _)| ui.ctx().read_response(Id::NULL.with(key))) {
+        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().map(|(key, _)| *key));
+        if let Some(field) = config.error.as_ref().and(rejected).and_then(|key| ui.ctx().read_response(Id::NULL.with(key))) {
             ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
                 field.rect.expand(3.0),
                 CornerRadius::same(size::RADIUS_SM),
@@ -1223,7 +1320,12 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
         if widgets::button(&mut footer, label, widgets::Kind::Primary, edited || config.fits()).clicked() {
             outcome = Outcome::Apply;
         }
-        if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+        let cancel = widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true);
+        // It took the place of the waiting window, whose focused button was down here.
+        if focus_cancel {
+            cancel.request_focus();
+        }
+        if cancel.clicked() {
             outcome = Outcome::Cancel;
         }
         crate::form_ui::pending_stay(app, &mut footer, recovery);
@@ -1233,7 +1335,8 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_cl
     }
     match outcome {
         Outcome::Apply => {
-            app.apply_drive();
+            // Through the one door every Apply takes: it starts the attempt.
+            app.apply_panel();
         }
         Outcome::Cancel => app.close_panel(),
         Outcome::Dismiss => app.dismiss_panel(),
@@ -2040,4 +2143,53 @@ fn speed_table(ui: &mut Ui, t: &Tokens, lang: Lang, c: &DriveConfig, table: &dc:
             }
         });
     });
+}
+
+#[cfg(test)]
+mod teeth_tests {
+    use super::parse_teeth;
+
+    #[test]
+    fn any_white_space_before_a_sign_is_a_space() {
+        for space in [" ", "\t", "\n", "\r\n", "\u{a0}", "\u{2009}", "\u{202f}", "\u{3000}"] {
+            for before in ["50", "50 /", "50,"] {
+                assert_eq!(parse_teeth(&format!("{before}{space}-34")), None, "{before:?} {space:?}");
+            }
+            assert_eq!(parse_teeth(&format!("50{space}-{space}34")), Some(vec![50, 34]), "{space:?}");
+            assert_eq!(parse_teeth(&format!("50{space}34")), Some(vec![50, 34]), "{space:?}");
+        }
+        assert_eq!(parse_teeth("50-34"), Some(vec![50, 34]));
+    }
+}
+
+#[cfg(test)]
+mod travel_tests {
+    use super::*;
+
+    /// R4-08: Apply right after typing a travel ends as leaving its box first.
+    #[test]
+    fn a_travel_typed_and_applied_at_once_settles_the_belt() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        app.new_from_starter("metal_endurance_road_l");
+        let mut left = DriveConfig::open(&app);
+        left.state.plan.line = Line::Belt;
+        left.state.tensioner = Tensioner::SlidingDropout;
+        (left.state.shorter_mm, left.state.longer_mm) = (150., 150.);
+        left.sync();
+        // The longest belt that fits needs the longer side of the travel.
+        let longest = left.belt_fits().into_iter().filter(|b| b.fits == Some(true)).max_by_key(|b| b.teeth).unwrap();
+        left.state.belt = longest.id.clone();
+        left.sync();
+        assert_eq!(left.state.belt, longest.id);
+        let mut at_once = DriveConfig::open(&app);
+        at_once.state = left.state.clone();
+        at_once.numbers[LONGER] = Some("0".into());
+        at_once.ring_text = "50 / oops".into();
+        left.state.longer_mm = 0.;
+        left.sync();
+        assert_ne!(left.state.belt, longest.id, "the travel does not decide the belt");
+        at_once.take_typed();
+        assert_eq!((at_once.state.longer_mm, at_once.state.belt.clone()), (0., left.state.belt.clone()));
+        assert_eq!(at_once.ring_text, "50 / oops", "the other pending text stays");
+    }
 }

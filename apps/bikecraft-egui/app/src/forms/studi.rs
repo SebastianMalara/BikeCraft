@@ -558,6 +558,7 @@ struct CachedPreview {
     lang: crate::i18n::Lang,
     inputs: Value,
     preview: Result<Rc<Preview>, String>,
+    fail: Option<crate::engine::Fail>,
 }
 
 thread_local! {
@@ -573,6 +574,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
         if let Some(hit) = cache.as_ref().filter(|hit| {
             hit.revision == revision && hit.study == study && hit.source == source && hit.lang == ctx.lang && hit.inputs == *inputs
         }) {
+            ctx.app.engine.put_back(&hit.fail);
             return hit.preview.clone();
         }
         let preview = solve(ctx, study, inputs, &source, &ctx.app.doc().document).map(Rc::new);
@@ -583,6 +585,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
             lang: ctx.lang,
             inputs: inputs.clone(),
             preview: preview.clone(),
+            fail: ctx.app.engine.taken(&preview),
         });
         preview
     })
@@ -622,6 +625,8 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str, active: &Value) 
             // The candidate takes what project.longtail.apply takes: no tyre width.
             let change = |changes: &Value| app.engine.operation("project.geometry", json!({"document": frame, "changes": changes}));
             change(&edited).or_else(|error| {
+                // What the refusal's rule said, for the panel: the retry would replace it.
+                let fail = app.engine.failure(error.clone());
                 // A study is not the frame: its tyre may touch a deck, which the results say and only
                 // the frame's apply refuses. So try with the deck raised above every tyre; the study
                 // reads its own deck from the payload.
@@ -630,7 +635,10 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str, active: &Value) 
                 raised.insert("deck_top_from_axle_mm".to_owned(), json!(700));
                 raised.insert("min_tire_clearance_mm".to_owned(), json!(0));
                 edited["longtail"] = deck;
-                change(&edited).map_err(|_| error)
+                change(&edited).map_err(|_| {
+                    app.engine.restore(fail);
+                    error
+                })
             })?
         } else {
             frame.clone()
@@ -1059,11 +1067,16 @@ fn limit(app: &BikeCraftApp, error: &str) -> Option<String> {
     if error.contains("behind the rear axle") {
         return Some(app.lang().t("longtail.error.deckBehind").to_owned());
     }
-    let refusal = app.engine.failure(error.to_owned()).core??;
-    super::diagram::refusal(app, &refusal).map(|(_, text)| text)
+    let fail = app.engine.failure(error.to_owned());
+    fail.core.as_ref()?.as_ref()?;
+    Some(super::localize_refusal(app, &fail).1)
 }
 
 fn study_refusal(app: &BikeCraftApp, form: &Form, error: &str) -> String {
+    // A rule with its data is worded where the panel shows it: keep the core's text.
+    if matches!(app.engine.failure(error.to_owned()).core, Some(Some(_))) {
+        return error.to_owned();
+    }
     let shown = super::diagram::study_error(app.lang(), form, error);
     match limit(app, error) {
         Some(limit) => format!("{shown} {limit}"),

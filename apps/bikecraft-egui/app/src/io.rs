@@ -229,6 +229,9 @@ pub fn pick_save(
     ctx.request_repaint();
 }
 
+#[cfg(target_family = "wasm")]
+pub use web::set_lang;
+
 /// Browser file access without a server: an `<input type=file>` for Open and an
 /// `<a download>` for Save, as the web Studio does, plus the leave-page question
 /// while projects have unsaved changes.
@@ -320,7 +323,7 @@ pub mod web {
             wasm_bindgen_futures::spawn_local(async move {
                 let msg = match wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
                     Ok(buffer) => Msg::Opened { purpose, label, path: None, bytes: js_sys::Uint8Array::new(&buffer).to_vec() },
-                    Err(e) => Msg::Failed(err(e)),
+                    Err(_) => Msg::Failed(LANG.get().t("core.fileUnreadable").to_owned()),
                 };
                 let _ = tx.send(msg);
                 ctx.request_repaint();
@@ -336,8 +339,22 @@ pub mod web {
         download_typed(bytes, name, "application/json")
     }
 
-    /// A download of `bytes` named `name` with the media type `mime`.
+    thread_local! {
+        static LANG: std::cell::Cell<crate::i18n::Lang> = Default::default();
+    }
+
+    /// The language a browser's refusal is told in.
+    pub fn set_lang(lang: crate::i18n::Lang) {
+        LANG.set(lang);
+    }
+
+    /// A download of `bytes` named `name` with the media type `mime`. When the
+    /// browser refuses, its own words are not for the person.
     pub fn download_typed(bytes: &[u8], name: &str, mime: &str) -> Result<(), String> {
+        start_download(bytes, name, mime).map_err(|_| LANG.get().t("core.exportFailed").to_owned())
+    }
+
+    fn start_download(bytes: &[u8], name: &str, mime: &str) -> Result<(), String> {
         let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
         let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
         let options = web_sys::BlobPropertyBag::new();

@@ -1,6 +1,8 @@
 use resvg::tiny_skia::{Color, Pixmap, Transform};
 use serde::{Deserialize, Serialize};
 
+pub(crate) const PIXEL_LIMIT: &str = "L’immagine deve avere al massimo 6.000 pixel per lato e 20 megapixel.";
+
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
@@ -39,6 +41,18 @@ pub struct Image {
     pub bytes: Vec<u8>,
     pub width: u32,
     pub height: u32,
+}
+
+/// Whether the size asked for leaves a side of the picture with no pixel at all.
+pub(crate) fn no_pixels(svg: &str, size: Size) -> bool {
+    match size {
+        Size::Viewport { width_px, height_px } => width_px == 0 || height_px == 0,
+        Size::Width { width_px } => {
+            let shape = super::svg_options().ok().and_then(|options| usvg::Tree::from_str(svg, &options).ok());
+            width_px == 0 || shape.is_some_and(|tree| (width_px as f32 * tree.size().height() / tree.size().width()).round() == 0.)
+        }
+        Size::Paper { .. } => false,
+    }
 }
 
 pub(super) fn render_pixmap(
@@ -106,7 +120,7 @@ pub(super) fn render_pixmap(
         || !(1..=6000).contains(&height)
         || u64::from(width) * u64::from(height) > 20_000_000
     {
-        return Err("L’immagine deve avere al massimo 6.000 pixel per lato e 20 megapixel.".into());
+        return Err(PIXEL_LIMIT.into());
     }
 
     let scale = (f64::from(width) / sw).min(f64::from(height) / sh);

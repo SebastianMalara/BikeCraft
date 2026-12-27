@@ -1623,6 +1623,14 @@
     "fr": "Cet arrière prend de {min} à {max} pignons",
     "pt": "Esta traseira leva de {min} a {max} carretos"
   },
+  "driveConfig.mix.oneCog": {
+    "en": "This rear takes 1 cog",
+    "it": "Questa scelta dietro prende 1 pignone",
+    "de": "Diese Hinterseite nimmt 1 Ritzel",
+    "es": "Este trasero admite 1 piñón",
+    "fr": "Cet arrière prend 1 pignon",
+    "pt": "Esta traseira leva 1 carreto"
+  },
   "driveConfig.rule.chooseProduct": {
     "en": "Choose the hub or gearbox",
     "it": "Scegli il mozzo o il cambio",

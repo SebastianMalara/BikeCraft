@@ -88,7 +88,8 @@ fn error(path: &str, message: impl Into<String>) -> CoreError {
     CoreError::new("validation_error", format!("/payload/{path}"), message)
 }
 
-fn label(base: &str, id: i32) -> String {
+/// The name a size takes when none is typed.
+pub fn label(base: &str, id: i32) -> String {
     if id == 0 {
         return base.to_owned();
     }
@@ -494,6 +495,16 @@ fn member_documents(document: &Value) -> CoreResult<BTreeMap<i32, Value>> {
 /// Pure preview and compare-and-apply. The caller commits the returned project
 /// as one undo step. No client-supplied preview geometry is ever trusted.
 pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
+    run_explained(p, res, &mut Vec::new())
+}
+
+/// [`run`] that also hands over, in process, the typed refusal of each size it could not
+/// make; the reply itself carries the message only.
+pub fn run_explained(
+    p: &Value,
+    res: &Resources,
+    refused: &mut Vec<(i32, Box<crate::Refusal>)>,
+) -> CoreResult<Value> {
     let doc = &p["document"];
     if !doc.is_object() || frame(doc)["schema_version"] != 1 {
         return Err(error("document", "Expected a versioned frame or assembly"));
@@ -687,6 +698,7 @@ pub fn run(p: &Value, res: &Resources) -> CoreResult<Value> {
             if id == 0 {
                 return Err(e);
             }
+            refused.extend(e.refusal.clone().map(|why| (id, why)));
             out["input_path"] = json!(e.path);
             e.path = format!("/payload/rules/rows/{id}");
             out["error"] = json!(e);
