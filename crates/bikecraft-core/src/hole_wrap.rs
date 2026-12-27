@@ -177,59 +177,23 @@ fn name(row: &Value, ascii: bool, language: Language) -> String {
 
 /// Drawing text without the accents, as the PDF captions and the DXF write it.
 pub(crate) fn plain(text: &str) -> String {
+    // `letters=replacement` groups in one string: the smallest form in the web module.
+    const LETTERS: &str = "\
+        ÄÁÀÂÃÅĄĂĀ=A äáàâãåąăā=a ÉÈÊËĘĚĒĖ=E éèêëęěēė=e ÍÌÎÏİĪ=I íìîïıī=i ÖÓÒÔÕØŐŌ=O \
+        öóòôõøőō=o ÜÚÙÛŰŮŪ=U üúùûűůū=u ÇĆČ=C çćč=c ĎĐÐ=D ďđð=d Ğ=G ğ=g ŁĹĽ=L łĺľ=l ÑŃŇ=N \
+        ñńň=n ŘŔ=R řŕ=r ŚŠŞȘ=S śšşș=s ŤŢȚ=T ťţț=t ÝŸ=Y ýÿ=y ŹŻŽ=Z źżž=z Æ=AE æ=ae Œ=OE \
+        œ=oe Þ=TH þ=th ßẞ=ss ’‘=' “”«»=\" ·–—−=- ×=x →=> \
+        ";
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        // Each letter beside its replacement; what has none reads `?`.
-        out.push_str(match c {
-            'Ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Å' | 'Ą' | 'Ă' | 'Ā' => "A",
-            'ä' | 'á' | 'à' | 'â' | 'ã' | 'å' | 'ą' | 'ă' | 'ā' => "a",
-            'É' | 'È' | 'Ê' | 'Ë' | 'Ę' | 'Ě' | 'Ē' | 'Ė' => "E",
-            'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' | 'ē' | 'ė' => "e",
-            'Í' | 'Ì' | 'Î' | 'Ï' | 'İ' | 'Ī' => "I",
-            'í' | 'ì' | 'î' | 'ï' | 'ı' | 'ī' => "i",
-            'Ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ø' | 'Ő' | 'Ō' => "O",
-            'ö' | 'ó' | 'ò' | 'ô' | 'õ' | 'ø' | 'ő' | 'ō' => "o",
-            'Ü' | 'Ú' | 'Ù' | 'Û' | 'Ű' | 'Ů' | 'Ū' => "U",
-            'ü' | 'ú' | 'ù' | 'û' | 'ű' | 'ů' | 'ū' => "u",
-            'Ç' | 'Ć' | 'Č' => "C",
-            'ç' | 'ć' | 'č' => "c",
-            'Ď' | 'Đ' | 'Ð' => "D",
-            'ď' | 'đ' | 'ð' => "d",
-            'Ğ' => "G",
-            'ğ' => "g",
-            'Ł' | 'Ĺ' | 'Ľ' => "L",
-            'ł' | 'ĺ' | 'ľ' => "l",
-            'Ñ' | 'Ń' | 'Ň' => "N",
-            'ñ' | 'ń' | 'ň' => "n",
-            'Ř' | 'Ŕ' => "R",
-            'ř' | 'ŕ' => "r",
-            'Ś' | 'Š' | 'Ş' | 'Ș' => "S",
-            'ś' | 'š' | 'ş' | 'ș' => "s",
-            'Ť' | 'Ţ' | 'Ț' => "T",
-            'ť' | 'ţ' | 'ț' => "t",
-            'Ý' | 'Ÿ' => "Y",
-            'ý' | 'ÿ' => "y",
-            'Ź' | 'Ż' | 'Ž' => "Z",
-            'ź' | 'ż' | 'ž' => "z",
-            'Æ' => "AE",
-            'æ' => "ae",
-            'Œ' => "OE",
-            'œ' => "oe",
-            'Þ' => "TH",
-            'þ' => "th",
-            'ß' | 'ẞ' => "ss",
-            '’' | '‘' => "'",
-            '“' | '”' | '«' | '»' => "\"",
-            '·' | '–' | '—' | '−' => "-",
-            '°' => " deg",
-            '×' => "x",
-            '→' => ">",
-            c if c.is_ascii() => {
-                out.push(c);
-                continue;
-            }
-            _ => "?",
-        });
+        if c.is_ascii() {
+            out.push(c);
+        } else if c == '°' {
+            out.push_str(" deg");
+        } else {
+            let found = LETTERS.split(' ').filter_map(|group| group.split_once('=')).find(|(from, _)| from.contains(c));
+            out.push_str(found.map_or("?", |(_, to)| to));
+        }
     }
     out
 }

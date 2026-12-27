@@ -318,10 +318,7 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
         plan_columns: officina::plan_columns(lang),
         plan_title: lang.t("shop.plan").into(),
         kerf_label: lang.t("shop.kerf").into(),
-        reasons: crate::export_job::REASONS
-            .iter()
-            .map(|&sentence| (sentence.to_owned(), crate::export_job::reason(lang, sentence)))
-            .collect(),
+        reasons: Value::Object(crate::i18n::deferred_texts(lang, "diagram.reason.").map(|(sentence, words)| (sentence.to_owned(), words.into())).collect()),
     };
     Ok(Export::encode("sizes.zip", Job::FamilyArchive { package: Box::new(package) }))
 }

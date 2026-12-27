@@ -51,7 +51,7 @@ pub struct Package {
     pub kerf_label: String,
     /// The writers' own sentences in the person's words, for `manifest.json`.
     #[serde(default)]
-    pub reasons: BTreeMap<String, String>,
+    pub reasons: Value,
 }
 
 struct Index {
@@ -284,7 +284,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
     }
     for entry in &mut index.skipped {
         if let Some(text) = entry["reason"].as_str().and_then(|r| reasons.get(r)) {
-            entry["reason"] = json!(text);
+            entry["reason"] = text.clone();
         }
     }
     let manifest =

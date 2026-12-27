@@ -51,7 +51,9 @@ impl Export {
 }
 
 /// The sentences of the core and of the file writers that can reach a person
-/// as the reason a file was withheld. Their words are `diagram.reason.<sentence>`.
+/// as the reason a file was withheld. Their words are `diagram.reason.<sentence>`,
+/// in the deferred texts; the list is here for the test that walks it.
+#[cfg(test)]
 pub(crate) const REASONS: &[&str] = &[
     "Tube stock is too short for this cut",
     "Invalid cut length/trim",

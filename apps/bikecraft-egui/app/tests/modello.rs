@@ -764,7 +764,7 @@ fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
     g["seat_sleeve"] = serde_json::json!({"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
     open_document(&mut h, document);
     assert_eq!(model(app(&mut h)).omitted, ["sliding_dropouts", "seat_sleeve"]);
-    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e lato trasmissione), Manicotto superiore.";
+    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e destra), Manicotto superiore.";
     h.get_by_label(note);
     for cmd in ["rear_triangle", "sleeves"] {
         let panel = bikecraft_egui::commands::find(cmd).unwrap().label(Lang::It);

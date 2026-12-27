@@ -420,6 +420,16 @@ pub fn parts_loaded(lang: Lang) -> bool {
     !cfg!(target_family = "wasm") || PARTS_TABLES[lang.index()].get().is_some()
 }
 
+/// The deferred texts of `lang` whose key starts with `prefix`, keyed by the rest.
+/// Empty on the web until [`install_parts`] has its file.
+pub fn deferred_texts(lang: Lang, prefix: &'static str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    #[cfg(target_family = "wasm")]
+    let table = PARTS_TABLES[lang.index()].get();
+    #[cfg(not(target_family = "wasm"))]
+    let table = shell(lang);
+    table.into_iter().flatten().filter_map(move |(key, text)| Some((key.strip_prefix(prefix)?, *text)))
+}
+
 /// Install My parts' table of a language (the text of `i18n/parts.<code>.json`).
 pub fn install_parts(lang: Lang, text: &str) -> Result<(), String> {
     let raw: HashMap<String, String> = serde_json::from_str(text).map_err(|e| e.to_string())?;

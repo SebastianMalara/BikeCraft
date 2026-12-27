@@ -1785,7 +1785,13 @@ fn family(slot: &str) -> &str {
 
 fn slot_label(c: &Ctx, slot: &str) -> String {
     if let Some((_, id)) = slot.split_once(':') {
-        return super::record_names::part(c.lang, &c.app.doc().document, id);
+        let document = &c.app.doc().document;
+        // A fitting is told apart from the others, by the tube it is on now.
+        let guides = document["cables"]["guides"].as_array();
+        if guides.is_some_and(|rows| rows.iter().any(|row| row["id"] == id)) {
+            return super::record_names::guide(c.lang, &c.app.tubes(), document, id);
+        }
+        return super::record_names::part(c.lang, document, id);
     }
     let library = format!("library.family.{slot}");
     let translated = c.t(&library);
