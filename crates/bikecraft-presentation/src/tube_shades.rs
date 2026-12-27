@@ -245,7 +245,8 @@ pub fn paint(svg: &str, project: &Value) -> bikecraft_core::CoreResult<String> {
 }
 
 fn parse_hex(hue: &str) -> Option<[f64; 3]> {
-    let hex = hue.strip_prefix('#')?;
+    // Cut two bytes at a time below: only ASCII is a colour.
+    let hex = hue.strip_prefix('#').filter(|hex| hex.is_ascii())?;
     let digits: Vec<u8> = match hex.len() {
         3 | 4 => hex
             .chars()

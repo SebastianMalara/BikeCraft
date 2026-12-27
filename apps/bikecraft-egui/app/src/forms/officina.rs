@@ -147,7 +147,8 @@ pub(crate) fn member_label(lang: Lang, tubes: &FamilyTubes, id: &str) -> String 
 pub fn file_word(s: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
-    for c in s.replace('ß', "ss").chars().flat_map(char::to_lowercase).map(fold) {
+    // Plain letters by the drawings' own table, so no letter is left out.
+    for c in bikecraft_core::plain(s).chars().map(|c| c.to_ascii_lowercase()) {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {
             if gap && !out.is_empty() {
                 out.push('-');
@@ -159,26 +160,6 @@ pub fn file_word(s: &str) -> String {
         }
     }
     out
-}
-
-/// The letter a lowercase accented letter decomposes to (NFD without its marks).
-fn fold(c: char) -> char {
-    match c {
-        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
-        'ç' | 'ć' | 'č' => 'c',
-        'ď' => 'd',
-        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
-        'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' => 'i',
-        'ñ' | 'ń' | 'ň' => 'n',
-        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' | 'ő' => 'o',
-        'ř' => 'r',
-        'ś' | 'š' => 's',
-        'ť' => 't',
-        'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => 'u',
-        'ý' | 'ÿ' => 'y',
-        'ź' | 'ż' | 'ž' => 'z',
-        c => c,
-    }
 }
 
 /// Studio's `fileName(id, values, extension)`.
@@ -1386,7 +1367,9 @@ mod tests {
         assert_eq!(file_word("Obliquo → movimento e piantone a4"), "obliquo-movimento-e-piantone-a4");
         assert_eq!(file_word("  Straße – Größe "), "strasse-grosse");
         assert_eq!(file_word("Tube oblique → boîtier de pédalier"), "tube-oblique-boitier-de-pedalier");
-        assert_eq!(file_word("ªœ"), "");
+        // F-R15-03: the file name keeps every letter, by the drawings' own table.
+        assert_eq!(file_word("Łódź Ångström Ærø ½ ß"), "lodz-angstrom-aero-1-2-ss");
+        assert_eq!(file_word("ªœ"), "aoe");
     }
 
     #[test]

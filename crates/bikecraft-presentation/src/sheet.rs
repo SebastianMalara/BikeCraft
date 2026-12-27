@@ -407,8 +407,9 @@ fn title_lines(title: &str, width: f64) -> (Vec<String>, f64) {
             used += em(*c);
             used > room
         });
-        let Some((end, _)) = fits else { return text.len() };
-        text[..=end].rfind(' ').filter(|at| *at > 0).unwrap_or(end)
+        let Some((end, over)) = fits else { return text.len() };
+        // The letter that does not fit is looked at too: it may be the space.
+        text[..end + over.len_utf8()].rfind(' ').filter(|at| *at > 0).unwrap_or(end)
     };
     let mut font = 3.5;
     loop {
@@ -487,15 +488,26 @@ pub(crate) fn compose(
         ..Style::default()
     });
     let pitch = 3_f64.min((available_h - 7.) / table.len().max(1) as f64);
+    // The paper a refusal speaks of: it may not be the one on screen yet.
+    let paper = match settings.paper {
+        Paper::A4 => "A4",
+        Paper::A3 => "A3",
+        Paper::Letter => "Letter",
+    };
+    let turned = match settings.orientation {
+        Orientation::Portrait => settings.feedback_language.choose("verticale", "portrait", "Hochformat", "vertical", "portrait", "vertical"),
+        Orientation::Landscape => settings.feedback_language.choose("orizzontale", "landscape", "Querformat", "horizontal", "paysage", "horizontal"),
+    };
+    let paper = format!("{paper} {turned}");
     if pitch < JOINT_PITCH {
-        let message = settings.feedback_language.choose(
-            "La tabella delle giunzioni non sta sul foglio. Scegli un foglio più grande.",
-            "The joint table does not fit the sheet. Choose a larger sheet.",
-            "Die Verbindungstabelle passt nicht auf das Blatt. Wähle ein größeres Blatt.",
-            "La tabla de uniones no cabe en la hoja. Elegir una hoja mayor.",
-            "Le tableau des assemblages ne tient pas sur la feuille. Choisir une feuille plus grande.",
-            "A tabela de uniões não cabe na folha. Escolha uma folha maior.",
-        );
+        let message = match settings.feedback_language {
+            Language::It => format!("La tabella delle giunzioni non sta sul foglio {paper}. Scegli un foglio più grande."),
+            Language::En => format!("The joint table does not fit the {paper} sheet. Choose a larger sheet."),
+            Language::De => format!("Die Verbindungstabelle passt nicht auf das Blatt {paper}. Wähle ein größeres Blatt."),
+            Language::Es => format!("La tabla de uniones no cabe en la hoja {paper}. Elegir una hoja mayor."),
+            Language::Fr => format!("Le tableau des assemblages ne tient pas sur la feuille {paper}. Choisir une feuille plus grande."),
+            Language::Pt => format!("A tabela de uniões não cabe na folha {paper}. Escolha uma folha maior."),
+        };
         return Err(CoreError::new("sheet_does_not_fit", "/payload/settings/paper", message));
     }
     let fit_w = available_w - table_w;
@@ -558,12 +570,12 @@ pub(crate) fn compose(
             (required, available)
         };
         let message = match settings.feedback_language {
-            Language::It => format!("Il disegno richiede {required}. Il foglio offre {available}. Scegli un foglio più grande o riduci la scala."),
-            Language::En => format!("The drawing needs {required}. The sheet offers {available}. Choose a larger sheet or reduce the scale."),
-            Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
-            Language::Es => format!("El dibujo necesita {required}. La hoja ofrece {available}. Elegir una hoja mayor o reducir la escala."),
-            Language::Fr => format!("Le dessin nécessite {required}. La feuille offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
-            Language::Pt => format!("O desenho necessita de {required}. A folha disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
+            Language::It => format!("Il disegno richiede {required}. Il foglio {paper} offre {available}. Scegli un foglio più grande o riduci la scala."),
+            Language::En => format!("The drawing needs {required}. The {paper} sheet offers {available}. Choose a larger sheet or reduce the scale."),
+            Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt {paper} bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
+            Language::Es => format!("El dibujo necesita {required}. La hoja {paper} ofrece {available}. Elegir una hoja mayor o reducir la escala."),
+            Language::Fr => format!("Le dessin nécessite {required}. La feuille {paper} offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
+            Language::Pt => format!("O desenho necessita de {required}. A folha {paper} disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
         };
         CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
     })?;
@@ -861,6 +873,29 @@ fn method_label(language: Language, method: Option<Method>) -> &'static str {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    /// F-R15-01: the title is cut by letters, never inside one, whatever it is made of.
+    #[test]
+    fn no_title_and_no_width_stops_the_title_block() {
+        // One, two, three and four byte letters, a combining mark, emoji sequences.
+        let pieces = [
+            "a", "ź", "中", "𝔅", "e\u{301}", "👨\u{200d}👩\u{200d}👧", "🇮🇹", " ", "W", "½",
+        ];
+        for piece in pieces {
+            for other in pieces {
+                for count in [1, 2, 7, 23, 60, 150] {
+                    let title: String = (0..count)
+                        .map(|i| if i % 5 == 4 { other } else { piece })
+                        .collect();
+                    for width in 0..=280 {
+                        let (lines, font) = super::title_lines(&title, f64::from(width));
+                        assert!(!lines.is_empty() && lines.len() <= 2, "{title:?} {width}");
+                        assert!(font > 0.0, "{title:?} {width}: {font}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn sheet_revision_matches_the_archive_revision() {

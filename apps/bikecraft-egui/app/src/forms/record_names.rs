@@ -82,6 +82,16 @@ pub(crate) fn part(lang: Lang, document: &Value, id: &str) -> String {
     best.1
 }
 
+/// What vents a tube, as the pickers name it: a typed id stands beside the word
+/// for what it is.
+pub(crate) fn vent(lang: Lang, tubes: &FamilyTubes, document: &Value, id: &str) -> String {
+    if document["cables"]["guides"].as_array().into_iter().flatten().any(|g| g["id"] == id) {
+        return crate::forms::tubi::item_name(lang, tubes, document, "cables.kind.port", id);
+    }
+    let name = part(lang, document, id);
+    if name == id { lang.f("cables.item", &[("kind", lang.t("features.type.mount")), ("id", id)]) } else { name }
+}
+
 /// A gusset by the joint it is on and the tubes it was resolved against; an id
 /// the person wrote (the app's is the joint's key) follows as a name of its own.
 pub(crate) fn gusset(lang: Lang, tubes: &FamilyTubes, item: &Value) -> String {

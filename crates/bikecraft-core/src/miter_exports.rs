@@ -1349,11 +1349,10 @@ impl<'a> Template<'a> {
         stock: &str,
         [width, height]: Point,
     ) -> Value {
-        let prefix: String = self
-            .member
-            .as_deref()
-            .unwrap_or_default()
+        // The mark is the project's name: spelt plain, and no longer than a file name may be.
+        let prefix: String = crate::hole_wrap::plain(self.member.as_deref().unwrap_or_default())
             .chars()
+            .take(120)
             .map(|c| {
                 if c.is_ascii_alphanumeric() || c == '-' {
                     c
@@ -2182,18 +2181,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-        let bytes = text
-            .chars()
-            .map(|character| match character {
-                '€' => 0x80,
-                'Œ' => 0x8c,
-                '’' => 0x92,
-                'œ' => 0x9c,
-                '–' => 0x96,
-                '—' => 0x97,
-                value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
-            })
-            .collect::<Vec<_>>();
+        let bytes = winansi(text);
         content
             .begin_text()
             .set_font(
@@ -2208,6 +2196,24 @@ impl<'a> Template<'a> {
             .show(Str(&bytes))
             .end_text();
     }
+}
+
+/// The bytes of a PDF's built-in face (WinAnsi): its own letters as they are,
+/// any other spelt in plain ones.
+fn winansi(text: &str) -> Vec<u8> {
+    // The letters WinAnsi places at 0x80–0x9F, "\u{1}" where it has none.
+    const HIGH: &str = "€\u{1}‚ƒ„…†‡ˆ‰Š‹Œ\u{1}Ž\u{1}\u{1}‘’“”•–—˜™š›œ\u{1}žŸ";
+    let mut bytes = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u8::try_from(c) {
+            Ok(byte) if !(0x80..0xa0).contains(&byte) => bytes.push(byte),
+            _ => match HIGH.chars().position(|high| high == c).filter(|_| c != '\u{1}') {
+                Some(at) => bytes.push(0x80 + at as u8),
+                None => bytes.extend(crate::hole_wrap::plain(&c.to_string()).bytes()),
+            },
+        }
+    }
+    bytes
 }
 
 /// Attach the current paper and palette to the preview's development.
@@ -2392,6 +2398,39 @@ mod tests {
         for joint in ["top_head", "down_head"] {
             let label = Language::Pt.label(joint, "");
             assert!(label.ends_with("→ tubo da direção"), "{label}");
+        }
+    }
+
+    /// F-R15-03: the PDF keeps what its face has and spells out the rest, the
+    /// file name spells out every letter, and no name stops any writer.
+    #[test]
+    fn a_name_of_any_letters_is_written_without_question_marks() {
+        let name = "Łódź Ångström Ærø – ČŽŠ ß ñ \"½\" 中 𝔅 e\u{301} 👨\u{200d}👩";
+        let bytes = winansi(name);
+        assert!(!bytes.contains(&b'?'), "{bytes:?}");
+        // Š, Ž and the dash are the face's own; Ł and Č are spelled out.
+        for byte in [0x8a, 0x8e, 0x96, b'L', b'C', 0xf3, 0xc6] {
+            assert!(bytes.contains(&byte), "{byte:#x} {bytes:?}");
+        }
+        for long in [name.to_string(), name.repeat(8), "ź".repeat(300), "中".repeat(90)] {
+            let template = Template::drill("Drill", Language::It, 80., false).identified(
+                &Options {
+                    member: Some(long.clone()),
+                    project: format!("{long}\n2026-12-13"),
+                    ..Options::default()
+                },
+                "drill:bb_shell",
+                Default::default(),
+            );
+            template.svg();
+            template.pdf(Paper::A4, "", "", None);
+            assert!(!template.dxf("j", &long).contains('?'), "{long}");
+            let file = template.export(Export::Dxf, "j", "", [0., 0.]);
+            let file = file["filename"].as_str().unwrap();
+            assert!(file.is_ascii(), "{file}");
+            if long.starts_with('Ł') {
+                assert!(file.starts_with("Lodz_Angstrom_AEro"), "{file}");
+            }
         }
     }
 

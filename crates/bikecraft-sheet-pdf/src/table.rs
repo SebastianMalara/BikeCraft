@@ -28,17 +28,19 @@ fn esc(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
+fn advance(font: &ttf_parser::Face<'_>, c: char, size: f64) -> f64 {
+    let em = font.units_per_em();
+    let units = font
+        .glyph_index(c)
+        .and_then(|id| font.glyph_hor_advance(id))
+        .unwrap_or(em);
+    size * f64::from(units) / f64::from(em)
+}
+
 /// Measure the same face the PDF embeds. Prefer word boundaries, but a long
 /// identifier or translated heading must also stay inside its column.
 fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<String> {
-    let em = font.units_per_em();
-    let advance = |c| {
-        let units = font
-            .glyph_index(c)
-            .and_then(|id| font.glyph_hor_advance(id))
-            .unwrap_or(em);
-        size * f64::from(units) / f64::from(em)
-    };
+    let advance = |c| advance(font, c, size);
     let space = advance(' ');
     let mut lines = Vec::new();
     let mut line = String::new();
@@ -71,6 +73,33 @@ fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<S
     }
     lines.push(line);
     lines
+}
+
+/// No header breaks inside a word: a column too narrow for its longest one takes
+/// the room from the others, and only when all of them are full do the headers'
+/// letters get smaller. Returns the column widths and the header's size.
+fn header_room(font: &ttf_parser::Face<'_>, table: &Table) -> (Vec<f64>, f64) {
+    let need: Vec<f64> = table
+        .columns
+        .iter()
+        .map(|header| {
+            // One line each, so the widest word; 2 mm is the gap between columns.
+            let longest = header.split_whitespace().map(|word| word.chars().map(|c| advance(font, c, TABLE_MM)).sum());
+            longest.fold(0., f64::max)
+        })
+        .collect();
+    let gaps = 2. * need.len() as f64;
+    let shrink = ((CONTENT_MM - gaps) / need.iter().sum::<f64>()).min(1.);
+    // A hair over, so that rounding never breaks the word it was measured on.
+    let need: Vec<f64> = need.iter().map(|n| n * shrink + 2.01).collect();
+    let short: f64 = table.widths.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
+    let free = (CONTENT_MM - table.widths.iter().sum::<f64>()).max(0.);
+    let slack: f64 = table.widths.iter().zip(&need).map(|(w, n)| (w - n).max(0.)).sum();
+    let taken = ((short - free).max(0.) / slack).min(1.);
+    let taken = if slack > 0. { taken } else { 0. };
+    let widths = table.widths.iter().zip(&need).map(|(w, n)| if w < n { *n } else { w - (w - n) * taken });
+    // A shade under, for the same reason.
+    (widths.collect(), if shrink < 1. { TABLE_MM * shrink * 0.999 } else { TABLE_MM })
 }
 
 /// Keep each row or note on one page when it fits. A longer block can
@@ -128,25 +157,27 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
         y += gap;
         Ok(())
     };
+    let (widths, header_mm) = header_room(&font, table);
     for (i, row) in std::iter::once(&table.columns)
         .chain(&table.rows)
         .enumerate()
     {
+        let size = if i == 0 { header_mm } else { TABLE_MM };
         let mut x = 15.;
         let cells = row
             .iter()
-            .zip(&table.widths)
+            .zip(&widths)
             .map(|(cell, w)| {
                 x += w;
                 let lines = cell
                     .split('\n')
-                    .flat_map(|line| wrap(&font, line, w - 2., TABLE_MM))
+                    .flat_map(|line| wrap(&font, line, w - 2., size))
                     .collect();
                 (x - w, lines)
             })
             .collect();
         let gap = if i == table.rows.len() { 4.3 } else { 1.3 };
-        block(cells, i == 0, gap, TABLE_MM)?;
+        block(cells, i == 0, gap, size)?;
     }
     for (warn, note) in &table.notes {
         let size = if *warn { WARNING_MM } else { TABLE_MM };
@@ -188,6 +219,53 @@ mod tests {
         assert!(!svg.contains(&"É".repeat(12)));
         assert_eq!(svg.matches('É').count(), 12);
         assert!(svg.contains(r#"font-size="3.2""#));
+    }
+
+    /// F-R15-05: a narrow column takes room rather than cut its header's word.
+    #[test]
+    fn no_header_breaks_inside_a_word() {
+        let columns = ["Steuerrohr Länge", "Enjambement", "Tamanho", "Hinweise"];
+        for widths in [[16., 17., 17., 130.], [16., 17., 17., 18.], [5., 5., 5., 5.]] {
+            let table = Table {
+                title: "Test".into(),
+                columns: columns.map(str::to_owned).to_vec(),
+                widths: widths.to_vec(),
+                rows: vec![],
+                notes: vec![],
+            };
+            let svg = pages(&table).unwrap().remove(0).svg;
+            for word in columns.iter().flat_map(|c| c.split(' ')) {
+                assert!(svg.contains(&format!(">{word}<")), "{word} {widths:?} {svg}");
+            }
+        }
+        // Thirty long words cannot all keep their size: the letters get smaller.
+        let table = Table {
+            title: "Test".into(),
+            columns: vec!["Steuerrohrlänge".into(); 30],
+            widths: vec![6.; 30],
+            rows: vec![],
+            notes: vec![],
+        };
+        let svg = pages(&table).unwrap().remove(0).svg;
+        assert_eq!(svg.matches(">Steuerrohrlänge<").count(), 30, "{svg}");
+    }
+
+    /// F-R15-01: letters of any length in bytes, in every part of a table, at
+    /// any column width.
+    #[test]
+    fn a_table_of_any_letters_prints() {
+        let text = "Łódź中𝔅e\u{301}👨\u{200d}👩🇮🇹½ ".repeat(6);
+        for width in [1., 3., 5., 13., 40., 90.] {
+            let table = Table {
+                title: text.clone(),
+                columns: vec![text.clone(), "ź".into()],
+                widths: vec![width, width],
+                rows: vec![vec![text.clone(), "中".repeat(90)]],
+                notes: vec![(true, text.clone()), (false, "𝔅".repeat(200))],
+            };
+            let pages = pages(&table).unwrap();
+            assert!(crate::encode(&pages).unwrap().starts_with(b"%PDF-"), "{width}");
+        }
     }
 
     #[test]

@@ -451,13 +451,29 @@
     "fr": "Saisissez un nombre valide en mm.",
     "pt": "Introduza um número válido em mm."
   },
-  "run.sizeRun.groundLocked": {
-    "it": "Impossibile raggiungere le quote al suolo con il modo di calcolo o i blocchi attivi.",
-    "en": "The active driving mode or locks prevent solving the ground dimensions.",
-    "de": "Der aktive Berechnungsmodus oder die Sperren verhindern das Lösen der Bodenmaße.",
-    "es": "El modo de cálculo o los bloqueos activos impiden resolver las cotas al suelo.",
-    "fr": "Le mode de calcul ou les verrous actifs empêchent de résoudre les cotes au sol.",
-    "pt": "O modo de cálculo ou os bloqueios ativos impedem resolver as cotas ao solo."
+  "run.sizeRun.rowGround": {
+    "it": "Taglia {size}: le quote richieste non si raggiungono. Cambia i valori di questa taglia, il modo di calcolo o i blocchi.",
+    "en": "Size {size}: the requested dimensions cannot be reached. Change this size’s values, the solve mode or the locks.",
+    "de": "Größe {size}: Die gewünschten Maße sind nicht erreichbar. Ändere die Werte dieser Größe, die Berechnungsart oder die Sperren.",
+    "es": "Talla {size}: no se alcanzan las medidas pedidas. Cambia los valores de esta talla, el modo de cálculo o los bloqueos.",
+    "fr": "Taille {size} : les cotes demandées sont inaccessibles. Modifiez les valeurs de cette taille, le mode de calcul ou les verrous.",
+    "pt": "Tamanho {size}: as medidas pedidas não são alcançáveis. Altere os valores deste tamanho, o modo de cálculo ou os bloqueios."
+  },
+  "run.sizeRun.rowFrame": {
+    "it": "Taglia {size}: con questi valori il telaio non è costruibile. Cambia stack, reach, piantone, angoli, ruote o pneumatici di questa taglia.",
+    "en": "Size {size}: no frame can be built with these values. Change this size’s stack, reach, seat tube, angles, wheels or tyres.",
+    "de": "Größe {size}: Mit diesen Werten lässt sich kein Rahmen bauen. Ändere Stack, Reach, Sitzrohr, Winkel, Räder oder Reifen dieser Größe.",
+    "es": "Talla {size}: con estos valores no se puede construir el cuadro. Cambia stack, reach, tubo del sillín, ángulos, ruedas o cubiertas de esta talla.",
+    "fr": "Taille {size} : aucun cadre n’est constructible avec ces valeurs. Modifiez le stack, le reach, le tube de selle, les angles, les roues ou les pneus de cette taille.",
+    "pt": "Tamanho {size}: não é possível construir o quadro com estes valores. Altere stack, reach, tubo de selim, ângulos, rodas ou pneus deste tamanho."
+  },
+  "run.sizeRun.rowOther": {
+    "it": "Taglia {size}: non si può risolvere. Cambia i suoi valori oppure escludila.",
+    "en": "Size {size} cannot be solved. Change its values or leave it out.",
+    "de": "Größe {size} lässt sich nicht lösen. Ändere ihre Werte oder schließe sie aus.",
+    "es": "La talla {size} no se puede resolver. Cambia sus valores o exclúyela.",
+    "fr": "La taille {size} ne peut pas être résolue. Modifiez ses valeurs ou excluez-la.",
+    "pt": "O tamanho {size} não se resolve. Altere os seus valores ou exclua-o."
   },
   "run.sizeRun.deltaFrom": {
     "it": "Δ rispetto alla taglia precedente ({size})",

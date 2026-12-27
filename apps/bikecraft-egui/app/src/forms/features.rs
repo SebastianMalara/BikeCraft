@@ -1014,7 +1014,7 @@ pub(super) fn panel_diagram_vents(c: &Ctx) -> Form {
     };
     let ids = |v: &Value| {
         let named = v.as_array().into_iter().flatten().filter_map(Value::as_str);
-        named.map(|id| super::record_names::part(c.lang, &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
+        named.map(|id| super::record_names::vent(c.lang, &c.app.tubes(), &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
     };
     let rows = tubes
         .iter()

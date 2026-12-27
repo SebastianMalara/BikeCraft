@@ -176,14 +176,19 @@ fn name(named: &str, ascii: bool) -> String {
     plain(named)
 }
 
-/// Drawing text without the accents, as the PDF captions and the DXF write it.
-pub(crate) fn plain(text: &str) -> String {
+/// Text in plain letters: how the PDF captions, the DXF and file names write
+/// what their faces and names cannot hold. A letter with no plain form keeps
+/// its number, "[U+4E2D]": none is lost and none reads "?".
+pub fn plain(text: &str) -> String {
     // `letters=replacement` groups in one string: the smallest form in the web module.
     const LETTERS: &str = "\
         ÄÁÀÂÃÅĄĂĀ=A äáàâãåąăā=a ÉÈÊËĘĚĒĖ=E éèêëęěēė=e ÍÌÎÏİĪ=I íìîïıī=i ÖÓÒÔÕØŐŌ=O \
         öóòôõøőō=o ÜÚÙÛŰŮŪ=U üúùûűůū=u ÇĆČ=C çćč=c ĎĐÐ=D ďđð=d Ğ=G ğ=g ŁĹĽ=L łĺľ=l ÑŃŇ=N \
         ñńň=n ŘŔ=R řŕ=r ŚŠŞȘ=S śšşș=s ŤŢȚ=T ťţț=t ÝŸ=Y ýÿ=y ŹŻŽ=Z źżž=z Æ=AE æ=ae Œ=OE \
         œ=oe Þ=TH þ=th ßẞ=ss ’‘=' “”«»=\" ·–—−=- ×=x →=> \
+        ĈĊ=C ĉċ=c ĜĠĢ=G ĝġģ=g ĤĦ=H ĥħ=h ĨĬ=I ĩĭ=i Ĳ=IJ ĳ=ij Ĵ=J ĵ=j Ķ=K ķĸ=k ĻĿ=L ļŀ=l Ŋ=N ŉŋ=n \
+        ŎƠ=O ŏơ=o Ŗ=R ŗ=r Ŝ=S ŝſ=s Ŧ=T ŧ=t ŬƯ=U ŭư=u Ŵ=W ŵ=w Ŷ=Y ŷ=y ½=1/2 ¼=1/4 ¾=3/4 ¹=1 ²=2 ³=3 \
+        ª=a º=o µ=u ©=(c) ®=(r) ™=TM €=EUR £=GBP ±=+- ÷=/ …=... •=* ‚=, „=\" ‹›=' ¿=? ¡=! §=S \
         ";
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -193,7 +198,13 @@ pub(crate) fn plain(text: &str) -> String {
             out.push_str(" deg");
         } else {
             let found = LETTERS.split(' ').filter_map(|group| group.split_once('=')).find(|(from, _)| from.contains(c));
-            out.push_str(found.map_or("?", |(_, to)| to));
+            match found {
+                Some((_, to)) => out.push_str(to),
+                // A mark on a letter, or a joiner: the letter itself is kept.
+                None if matches!(c, '\u{300}'..='\u{36f}' | '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}') => {}
+                None if c.is_whitespace() => out.push(' '),
+                None => out.push_str(&format!("[U+{:04X}]", u32::from(c))),
+            }
         }
     }
     out
@@ -632,7 +643,21 @@ mod tests {
         assert_eq!(plain("Contrôle Fixação Öse ß"), "Controle Fixacao Ose ss");
         assert_eq!(plain("å æ ø œ ł š č ž ë ï û"), "a ae o oe l s c z e i u");
         assert_eq!(plain("Å Æ Ø Œ Ł Š Č Ž Ë Ï Û"), "A AE O OE L S C Z E I U");
-        assert_eq!(plain("a中b"), "a?b");
+        assert_eq!(plain("a中b"), "a[U+4E2D]b");
+    }
+
+    /// F-R15-03: no letter of a project name turns into "?".
+    #[test]
+    fn no_letter_of_a_name_becomes_a_question_mark() {
+        assert_eq!(plain("Łódź Ångström Ærø – ČŽŠ ß ñ \"½\""), "Lodz Angstrom AEro - CZS ss n \"1/2\"");
+        for code in 0xC0..=0x24F_u32 {
+            let c = char::from_u32(code).unwrap();
+            assert!(!plain(&c.to_string()).contains('?'), "{c} U+{code:04X}");
+        }
+        assert_eq!(plain("¼ ¾ ² µ ª º … • € Ħ ŋ ŵ"), "1/4 3/4 2 u a o ... * EUR H n w");
+        // What has no plain letter keeps its number; a mark on a letter is dropped.
+        assert_eq!(plain("Ω e\u{301} a\u{a0}b"), "[U+03A9] e a b");
+        assert!(!plain("👨\u{200d}👩 Ελλάδα Москва").contains('?'));
     }
 
     #[test]

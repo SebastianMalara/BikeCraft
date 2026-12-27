@@ -425,7 +425,7 @@ fn a_joint_table_too_long_for_the_paper_asks_for_a_larger_one() {
     let error = bikecraft_presentation::sheet::from_payload(&payload, &resources).unwrap_err();
     assert_eq!(
         (error.code.as_str(), error.message.as_str()),
-        ("sheet_does_not_fit", "Die Verbindungstabelle passt nicht auf das Blatt. Wähle ein größeres Blatt.")
+        ("sheet_does_not_fit", "Die Verbindungstabelle passt nicht auf das Blatt A4 Querformat. Wähle ein größeres Blatt.")
     );
 }
 
@@ -454,6 +454,23 @@ fn tags_keep_their_full_names() {
         // One tag for every fitting and route, and no two the same.
         let count = fittings_and_routes(document);
         assert_eq!((tags.len(), read.len()), (count, count), "{name} {language}");
+    }
+}
+
+/// F-R15-01: a name of accented, wide and four byte letters prints a sheet.
+#[test]
+fn a_title_of_any_letters_prints_on_every_paper() {
+    let (resources, documents) = (resources(), documents());
+    let words = "Łódź Ångström Ærø – ČŽŠ ß ñ \"½\" 中 𝔅 e\u{301} 👨\u{200d}👩 ".repeat(12);
+    for count in [1, 40, 60, 91, 92, 93, 120, 180, 240, 241, 300] {
+        let name: String = words.chars().take(count).collect();
+        let mut document = documents[0].1.clone();
+        let frame = if document.get("frame").is_some() { &mut document["frame"] } else { &mut document };
+        frame["geometry"]["name"] = json!(name.trim());
+        for (paper, orientation) in PAPERS {
+            let settings = json!({"paper":paper,"orientation":orientation,"language":"it","scale":20});
+            sheet(&document, "side", settings, &resources);
+        }
     }
 }
 

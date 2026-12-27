@@ -215,6 +215,20 @@ fn describe(ui: &Ui, field: Id, caption: Id) {
     }
 }
 
+/// Why one size could not be made, named, with what to change; never the engine's words.
+pub(crate) fn row_sentence(lang: Lang, row: &Value) -> Option<String> {
+    let message = row["error"]["message"].as_str()?;
+    let locked = ["Cannot satisfy ground", "Locked", "Review Solve", "Unmet ground", "Conflicting"];
+    let id = if locked.iter().any(|part| message.contains(part)) {
+        "run.sizeRun.rowGround"
+    } else if message.contains("Invalid frame specification") {
+        "run.sizeRun.rowFrame"
+    } else {
+        "run.sizeRun.rowOther"
+    };
+    Some(lang.f(id, &[("size", row["label"].as_str().unwrap_or_default())]))
+}
+
 #[inline(never)]
 pub(crate) fn guide(ui: &mut Ui, options: &usvg::Options<'_>, l: Lang, id: &str, fields: &[(&str, &str, Id)]) {
     if fields.is_empty() {
