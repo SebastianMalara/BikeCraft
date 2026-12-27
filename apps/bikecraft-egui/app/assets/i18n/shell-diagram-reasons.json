@@ -183,28 +183,508 @@
   "fr": "{joint} : à {gap} mm de l’axe {tube}, trop loin.",
   "pt": "{joint}: a {gap} mm do eixo de {tube}, demasiado longe."
  },
- "diagram.reason.dxf.plate.left": {
-  "it": "Piastra SINISTRA, spessore {t} mm, vista da destra, avanti ->",
-  "en": "LEFT plate, {t} mm thick, seen from the right, front ->",
-  "de": "LINKE Platte, {t} mm dick, von rechts gesehen, vorne ->",
-  "es": "Placa IZQUIERDA, espesor {t} mm, vista desde la derecha, delante ->",
-  "fr": "Plaque GAUCHE, épaisseur {t} mm, vue de droite, avant ->",
-  "pt": "Placa ESQUERDA, espessura {t} mm, vista da direita, frente ->"
+ "diagram.reason.dxf.plate": {
+  "it": "Piastra SINISTRA, spessore {t} mm, vista da destra, avanti ->\nPiastra DESTRA, spessore {t} mm, vista da destra, avanti ->\nPiastra forcellino generica: non certificata per alcuno standard di perno o attacco cambio",
+  "en": "LEFT plate, {t} mm thick, seen from the right, front ->\nRIGHT plate, {t} mm thick, seen from the right, front ->\nGeneric dropout plate: not certified for any axle or hanger standard",
+  "de": "LINKE Platte, {t} mm dick, von rechts gesehen, vorne ->\nRECHTE Platte, {t} mm dick, von rechts gesehen, vorne ->\nGenerische Ausfallenden-Platte: für keinen Achs- oder Schaltaugen-Standard zertifiziert",
+  "es": "Placa IZQUIERDA, espesor {t} mm, vista desde la derecha, delante ->\nPlaca DERECHA, espesor {t} mm, vista desde la derecha, delante ->\nPlaca de puntera genérica: no certificada para ningún estándar de eje o patilla",
+  "fr": "Plaque GAUCHE, épaisseur {t} mm, vue de droite, avant ->\nPlaque DROITE, épaisseur {t} mm, vue de droite, avant ->\nPlaque de patte générique : non certifiée pour une norme d’axe ou de patte de dérailleur",
+  "pt": "Placa ESQUERDA, espessura {t} mm, vista da direita, frente ->\nPlaca DIREITA, espessura {t} mm, vista da direita, frente ->\nPlaca de ponteira genérica: não certificada para nenhuma norma de eixo ou gancheira"
  },
- "diagram.reason.dxf.plate.right": {
-  "it": "Piastra DESTRA, spessore {t} mm, vista da destra, avanti ->",
-  "en": "RIGHT plate, {t} mm thick, seen from the right, front ->",
-  "de": "RECHTE Platte, {t} mm dick, von rechts gesehen, vorne ->",
-  "es": "Placa DERECHA, espesor {t} mm, vista desde la derecha, delante ->",
-  "fr": "Plaque DROITE, épaisseur {t} mm, vue de droite, avant ->",
-  "pt": "Placa DIREITA, espessura {t} mm, vista da direita, frente ->"
+ "componenti.value": {
+  "de": "Wert",
+  "en": "Value",
+  "es": "Valor",
+  "fr": "Valeur",
+  "it": "Valore",
+  "pt": "Valor"
  },
- "diagram.reason.dxf.plate.note": {
-  "it": "Piastra forcellino generica: non certificata per alcuno standard di perno o attacco cambio",
-  "en": "Generic dropout plate: not certified for any axle or hanger standard",
-  "de": "Generische Ausfallenden-Platte: für keinen Achs- oder Schaltaugen-Standard zertifiziert",
-  "es": "Placa de puntera genérica: no certificada para ningún estándar de eje o patilla",
-  "fr": "Plaque de patte générique : non certifiée pour une norme d’axe ou de patte de dérailleur",
-  "pt": "Placa de ponteira genérica: não certificada para nenhuma norma de eixo ou gancheira"
+ "componenti.dimension": {
+  "de": "Maß",
+  "en": "Dimension",
+  "es": "Cota",
+  "fr": "Cote",
+  "it": "Quota",
+  "pt": "Cota"
+ },
+ "componenti.before": {
+  "de": "Vorher",
+  "en": "Before",
+  "es": "Antes",
+  "fr": "Avant",
+  "it": "Prima",
+  "pt": "Antes"
+ },
+ "componenti.after": {
+  "de": "Nachher",
+  "en": "After",
+  "es": "Después",
+  "fr": "Après",
+  "it": "Dopo",
+  "pt": "Depois"
+ },
+ "import.csvUnitHint": {
+  "it": "Se le misure sono in pollici o in cm, scegli l’unità qui sopra: la tabella viene riletta.",
+  "en": "If the sizes are in inches or cm, pick the unit above: the table is read again.",
+  "de": "Sind die Maße in Zoll oder cm, wähle oben die Einheit: die Tabelle wird neu gelesen.",
+  "es": "Si las medidas están en pulgadas o cm, elige la unidad arriba: la tabla se vuelve a leer.",
+  "fr": "Si les cotes sont en pouces ou en cm, choisissez l’unité ci-dessus : le tableau est relu.",
+  "pt": "Se as medidas estão em polegadas ou cm, escolha a unidade acima: a tabela é lida de novo."
+ },
+ "import.csvRows": {
+  "it": "Righe nel file ({count})",
+  "en": "Rows in the file ({count})",
+  "de": "Zeilen in der Datei ({count})",
+  "es": "Filas en el archivo ({count})",
+  "fr": "Lignes du fichier ({count})",
+  "pt": "Linhas no ficheiro ({count})"
+ },
+ "import.csvOpenMany": {
+  "it": "Apri {count} progetti",
+  "en": "Open {count} projects",
+  "de": "{count} Projekte öffnen",
+  "es": "Abrir {count} proyectos",
+  "fr": "Ouvrir {count} projets",
+  "pt": "Abrir {count} projetos"
+ },
+ "import.csvLength": {
+  "it": "Unità delle lunghezze",
+  "en": "Length unit",
+  "de": "Längeneinheit",
+  "es": "Unidad de longitud",
+  "fr": "Unité de longueur",
+  "pt": "Unidade de comprimento"
+ },
+ "import.csvPresetFile": {
+  "it": "File preset (JSON)…",
+  "en": "Preset file (JSON)…",
+  "de": "Vorlagendatei (JSON)…",
+  "es": "Archivo de preset (JSON)…",
+  "fr": "Fichier de préréglage (JSON)…",
+  "pt": "Ficheiro de preset (JSON)…"
+ },
+ "import.csvAngle": {
+  "it": "Unità degli angoli",
+  "en": "Angle unit",
+  "de": "Winkeleinheit",
+  "es": "Unidad de ángulo",
+  "fr": "Unité d’angle",
+  "pt": "Unidade de ângulo"
+ },
+ "import.csvAll": {
+  "it": "Tutte",
+  "en": "All",
+  "de": "Alle",
+  "es": "Todas",
+  "fr": "Toutes",
+  "pt": "Todas"
+ },
+ "inspection.download": {
+  "it": "Scarica collaudo (CSV)",
+  "en": "Download inspection (CSV)",
+  "de": "Prüfung herunterladen (CSV)",
+  "es": "Descargar inspección (CSV)",
+  "fr": "Télécharger le contrôle (CSV)",
+  "pt": "Transferir inspeção (CSV)"
+ },
+ "file.inspection": {
+  "it": "collaudo-telaio",
+  "en": "frame-inspection",
+  "de": "rahmenpruefung",
+  "es": "inspeccion-cuadro",
+  "fr": "controle-cadre",
+  "pt": "inspecao-quadro"
+ },
+ "shop.lengthsHelp": {
+  "it": "Finito: tubo in vista fra le giunzioni (punta a punta della sgolatura, bocca della congiunzione o fine del manicotto). Taglio: lunghezza da tagliare, cioè il finito più la profondità d'innesto o la sovrapposizione di ogni estremità.",
+  "en": "Finished: the visible tube between the joints (long point to long point of a miter, lug mouth or sleeve end). Cut: the length to cut, the finished length plus each end's socket depth or overlap.",
+  "de": "Fertig: sichtbares Rohr zwischen den Verbindungen (Spitze zu Spitze der Ausklinkung, Muffenmund oder Hülsenende). Zuschnitt: zu schneidende Länge, also fertig plus Einstecktiefe oder Überlappung jedes Endes.",
+  "es": "Acabado: tubo visible entre las uniones (punta a punta del entallado, boca del racor o fin del manguito). Corte: longitud a cortar, es decir, el acabado más la profundidad de encaje o el solape de cada extremo.",
+  "fr": "Fini : tube visible entre les assemblages (pointe à pointe du grugeage, bouche du raccord ou fin du manchon). Coupe : longueur à couper, soit le fini plus la profondeur d’emboîtement ou le recouvrement de chaque extrémité.",
+  "pt": "Acabado: tubo visível entre as uniões (ponta a ponta do recorte, boca da união ou fim da manga). Corte: comprimento a cortar, ou seja, o acabado mais a profundidade de encaixe ou a sobreposição de cada extremidade."
+ },
+ "shop.tipToTip": {
+  "it": "Da punta a punta",
+  "en": "Tip to tip",
+  "de": "Spitze zu Spitze",
+  "es": "De punta a punta",
+  "fr": "De pointe à pointe",
+  "pt": "De ponta a ponta"
+ },
+ "file.jointSheet": {
+  "it": "scheda-giunzioni",
+  "en": "joint-sheet",
+  "de": "verbindungsblatt",
+  "es": "hoja-de-uniones",
+  "fr": "fiche-assemblages",
+  "pt": "ficha-unioes"
+ },
+ "shop.roughCut": {
+  "it": "Taglio grezzo",
+  "en": "Rough cut",
+  "de": "Rohzuschnitt",
+  "es": "Corte en bruto",
+  "fr": "Débit brut",
+  "pt": "Corte em bruto"
+ },
+ "officina.bagMissing": {
+  "it": "Aggiungi una borsa nel triangolo in Componenti › Borse e carichi per esportarne la sagoma.",
+  "en": "Add a frame bag in Components › Bags and loads to export its template.",
+  "de": "Füge unter Komponenten › Taschen und Ladung eine Rahmentasche hinzu, um ihre Schablone zu exportieren.",
+  "es": "Añade una bolsa de cuadro en Componentes › Bolsas y cargas para exportar su plantilla.",
+  "fr": "Ajoutez une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
+  "pt": "Adicione uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
+ },
+ "miter.drill.align": {
+  "it": "Allinea la linea ALTO 0° con il riferimento sul tubo, con la stampa verso l’esterno.",
+  "en": "Align TOP 0° with the mark on the tube, printed side out.",
+  "de": "OBEN 0° an der Markierung am Rohr ausrichten, Druck nach außen.",
+  "es": "Alinea ARRIBA 0° con la marca del tubo, con la impresión hacia fuera.",
+  "fr": "Aligner HAUT 0° sur le repère du tube, face imprimée vers l’extérieur.",
+  "pt": "Alinhe a linha CIMA 0° com a marca no tubo, com a impressão para fora."
+ },
+ "miter.gusset.summary": {
+  "it": "{length} × {height} mm, spessore {thickness} mm · area {area} mm²",
+  "en": "{length} × {height} mm, {thickness} mm thick · area {area} mm²",
+  "de": "{length} × {height} mm, {thickness} mm dick · Fläche {area} mm²",
+  "es": "{length} × {height} mm, espesor {thickness} mm · área {area} mm²",
+  "fr": "{length} × {height} mm, épaisseur {thickness} mm · aire {area} mm²",
+  "pt": "{length} × {height} mm, espessura {thickness} mm · área {area} mm²"
+ },
+ "miter.drill.summary": {
+  "it": "{wrap} · {holes} fori · riferimento all’estremità del tubo",
+  "en": "{wrap} · {holes} holes · datum at the tube end",
+  "de": "{wrap} · {holes} Bohrungen · Bezug am Rohrende",
+  "es": "{wrap} · {holes} agujeros · referencia en el extremo del tubo",
+  "fr": "{wrap} · {holes} trous · référence à l’extrémité du tube",
+  "pt": "{wrap} · {holes} furos · referência na extremidade do tubo"
+ },
+ "miter.paperWrap": {
+  "it": "Sviluppo su carta {paper} mm · nominale {nominal} mm",
+  "en": "Paper wrap {paper} mm · nominal {nominal} mm",
+  "de": "Papierumfang {paper} mm · Nennumfang {nominal} mm",
+  "es": "Desarrollo en papel {paper} mm · nominal {nominal} mm",
+  "fr": "Développé papier {paper} mm · nominal {nominal} mm",
+  "pt": "Desenvolvimento em papel {paper} mm · nominal {nominal} mm"
+ },
+ "miter.drill.single": {
+  "it": "{wrap} · {hole} · riferimento all’estremità del tubo",
+  "en": "{wrap} · {hole} · datum at the tube end",
+  "de": "{wrap} · {hole} · Bezug am Rohrende",
+  "es": "{wrap} · {hole} · referencia en el extremo del tubo",
+  "fr": "{wrap} · {hole} · référence à l’extrémité du tube",
+  "pt": "{wrap} · {hole} · referência na extremidade do tubo"
+ },
+ "officina.needProfile": {
+  "it": "Carica prima un profilo macchina o un esempio.",
+  "en": "Load a machine profile or an example first.",
+  "de": "Lade zuerst ein Maschinenprofil oder ein Beispiel.",
+  "es": "Carga antes un perfil de máquina o un ejemplo.",
+  "fr": "Chargez d’abord un profil machine ou un exemple.",
+  "pt": "Carregue primeiro um perfil de máquina ou um exemplo."
+ },
+ "officina.bagTiles": {
+  "it": "{count} fogli A4 ({columns} × {rows})",
+  "en": "{count} A4 sheets ({columns} × {rows})",
+  "de": "{count} A4-Blätter ({columns} × {rows})",
+  "es": "{count} hojas A4 ({columns} × {rows})",
+  "fr": "{count} feuilles A4 ({columns} × {rows})",
+  "pt": "{count} folhas A4 ({columns} × {rows})"
+ },
+ "shop.downloadTubeSheets": {
+  "it": "Scarica le schede dei tubi (PDF)",
+  "en": "Download tube shop sheets (PDF)",
+  "de": "Rohrzeichnungen herunterladen (PDF)",
+  "es": "Descargar planos de los tubos (PDF)",
+  "fr": "Télécharger les fiches de coupe (PDF)",
+  "pt": "Descarregar folhas dos tubos (PDF)"
+ },
+ "miter.gusset.joint": {
+  "it": "Fazzoletto {id} · sagoma piana",
+  "en": "Gusset {id} · flat pattern",
+  "de": "Knotenblech {id} · Zuschnitt",
+  "es": "Cartela {id} · patrón plano",
+  "fr": "Gousset {id} · gabarit à plat",
+  "pt": "Reforço {id} · molde plano"
+ },
+ "miter.gusset.title": {
+  "it": "Sagoma piana del fazzoletto",
+  "en": "Gusset flat pattern",
+  "de": "Zuschnitt des Knotenblechs",
+  "es": "Patrón plano de la cartela",
+  "fr": "Gabarit à plat du gousset",
+  "pt": "Molde plano do reforço"
+ },
+ "officina.axial": {
+  "it": "Posizione assiale (mm)",
+  "en": "Axial position (mm)",
+  "de": "Axiale Position (mm)",
+  "es": "Posición axial (mm)",
+  "fr": "Position axiale (mm)",
+  "pt": "Posição axial (mm)"
+ },
+ "miter.drill.title": {
+  "it": "Dima di foratura",
+  "en": "Drill wrap",
+  "de": "Bohrschablone",
+  "es": "Plantilla de taladrado",
+  "fr": "Gabarit de perçage",
+  "pt": "Molde de furação"
+ },
+ "miter.holes.title": {
+  "it": "Fori sulla dima",
+  "en": "Holes on the template",
+  "de": "Bohrungen auf der Schablone",
+  "es": "Agujeros en la plantilla",
+  "fr": "Trous sur le gabarit",
+  "pt": "Furos no molde"
+ },
+ "officina.wrap": {
+  "it": "Sviluppo (mm)",
+  "en": "Developed length (mm)",
+  "de": "Abwicklung (mm)",
+  "es": "Desarrollo (mm)",
+  "fr": "Développé (mm)",
+  "pt": "Desenvolvimento (mm)"
+ },
+ "shop.labelsHelp": {
+  "it": "Un’etichetta per ogni estremità tagliata, in scala 1:1, con tubo, giunto, lato e lunghezza di taglio. Allineare la freccia ▲ 0° alla linea ALTO della dima di taglio (la cucitura).",
+  "en": "One label per cut tube end, at 1:1, with tube, joint, side and cut length. Line up the ▲ 0° arrow with the TOP line of the miter template (its seam).",
+  "de": "Ein Etikett pro geschnittenem Rohrende, im Maßstab 1:1, mit Rohr, Verbindung, Seite und Schnittlänge. Den Pfeil ▲ 0° auf die Linie OBEN der Gehrungsschablone (ihre Naht) ausrichten.",
+  "es": "Una etiqueta por cada extremo cortado, a escala 1:1, con tubo, unión, lado y longitud de corte. Alinear la flecha ▲ 0° con la línea ARRIBA de la plantilla de inglete (su costura).",
+  "fr": "Une étiquette par extrémité coupée, à l’échelle 1:1, avec tube, jonction, côté et longueur de coupe. Aligner la flèche ▲ 0° sur la ligne HAUT du gabarit d’onglet (sa couture).",
+  "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha CIMA do molde de corte (a sua costura)."
+ },
+ "shop.planHelp": {
+  "it": "Una riga per barra: i tubi a spessori variabili, rastremati o curvati restano nella posizione e nel verso del catalogo, uno per barra. Stima: nulla viene prenotato.",
+  "en": "One row per stock tube: butted, tapered or bent tubes keep their catalogue position and direction, one per tube. An estimate: nothing is reserved.",
+  "de": "Eine Zeile je Stangenrohr: konifizierte, verjüngte oder gebogene Rohre behalten Katalogposition und Richtung, eines je Stange. Schätzung: nichts wird reserviert.",
+  "es": "Una fila por tubo en bruto: los tubos con refuerzos, cónicos o curvados mantienen la posición y el sentido del catálogo, uno por tubo. Estimación: nada se reserva.",
+  "fr": "Une ligne par tube brut : les tubes à épaisseur variable, coniques ou cintrés gardent la position et le sens du catalogue, un par tube. Estimation : rien n’est réservé.",
+  "pt": "Uma linha por tubo em bruto: tubos com reforços, cónicos ou curvados mantêm a posição e o sentido do catálogo, um por tubo. Estimativa: nada é reservado."
+ },
+ "shop.inHandHelp": {
+  "it": "Per specifica, separate da punto e virgola: lunghezza, ×quantità, @posizione (750 x2 @ rastrelliera A; 600). Senza barre il piano acquista la lunghezza di catalogo.",
+  "en": "Per specification, separated by semicolons: length, x quantity, @ location (750 x2 @ rack A; 600). Without stock in hand the plan buys the catalogue length.",
+  "de": "Je Spezifikation, durch Semikolon getrennt: Länge, x Anzahl, @ Lagerort (750 x2 @ Regal A; 600). Ohne Lager kauft der Plan die Kataloglänge.",
+  "es": "Por especificación, separados por punto y coma: longitud, x cantidad, @ ubicación (750 x2 @ estante A; 600). Sin stock el plan compra la longitud de catálogo.",
+  "fr": "Par spécification, séparés par des points-virgules : longueur, x quantité, @ emplacement (750 x2 @ râtelier A ; 600). Sans stock, le plan achète la longueur du catalogue.",
+  "pt": "Por especificação, separados por ponto e vírgula: comprimento, x quantidade, @ local (750 x2 @ estante A; 600). Sem stock, o plano compra o comprimento de catálogo."
+ },
+ "shop.allowHelp": {
+  "it": "Materiale da asportare dopo la saldatura: si aggiunge al taglio; la lunghezza finita e il disegno non cambiano.",
+  "en": "Stock faced or reamed off after welding: added to the cut length; the finished length and the drawing stay.",
+  "de": "Nach dem Schweißen plangefräste Zugabe: zur Schnittlänge addiert; Fertiglänge und Zeichnung bleiben.",
+  "es": "Material refrentado tras soldar: se suma al corte; la longitud final y el dibujo no cambian.",
+  "fr": "Matière dressée après soudage : ajoutée à la coupe ; la longueur finie et le dessin restent.",
+  "pt": "Material facejado após a soldadura: soma-se ao corte; o comprimento final e o desenho mantêm-se."
+ },
+ "shop.invalidStock": {
+  "it": "Ogni barra: lunghezza da 1 a 10000 mm, quantità da 1 a 100; spessore di taglio da 0 a 10 mm.",
+  "en": "Each piece: length 1 to 10000 mm, quantity 1 to 100; kerf 0 to 10 mm.",
+  "de": "Je Stange: Länge 1 bis 10000 mm, Anzahl 1 bis 100; Schnittbreite 0 bis 10 mm.",
+  "es": "Cada tubo: longitud de 1 a 10000 mm, cantidad de 1 a 100; corte de 0 a 10 mm.",
+  "fr": "Chaque tube : longueur de 1 à 10000 mm, quantité de 1 à 100 ; trait de 0 à 10 mm.",
+  "pt": "Cada tubo: comprimento de 1 a 10000 mm, quantidade de 1 a 100; corte de 0 a 10 mm."
+ },
+ "shop.labelPaper.letter": {
+  "it": "US Letter · 10 etichette 4 × 2 in",
+  "en": "US Letter · 10 labels 4 × 2 in",
+  "de": "US Letter · 10 Etiketten 4 × 2 in",
+  "es": "US Letter · 10 etiquetas 4 × 2 in",
+  "fr": "US Letter · 10 étiquettes 4 × 2 in",
+  "pt": "US Letter · 10 etiquetas 4 × 2 in"
+ },
+ "shop.planPending": {
+  "it": "Calcolo del piano di taglio…",
+  "en": "Calculating the cut plan…",
+  "de": "Schnittplan wird berechnet…",
+  "es": "Calculando el plan de corte…",
+  "fr": "Calcul du plan de coupe…",
+  "pt": "A calcular o plano de corte…"
+ },
+ "shop.labelPaper.a4": {
+  "it": "A4 · 24 etichette 70 × 37 mm",
+  "en": "A4 · 24 labels 70 × 37 mm",
+  "de": "A4 · 24 Etiketten 70 × 37 mm",
+  "es": "A4 · 24 etiquetas 70 × 37 mm",
+  "fr": "A4 · 24 étiquettes 70 × 37 mm",
+  "pt": "A4 · 24 etiquetas 70 × 37 mm"
+ },
+ "shop.allowance": {
+  "it": "Sovrametallo di sfacciatura",
+  "en": "Facing allowance",
+  "de": "Planzugabe",
+  "es": "Sobrante de refrentado",
+  "fr": "Surépaisseur de dressage",
+  "pt": "Sobremetal de facejamento"
+ },
+ "shop.printLabels": {
+  "it": "Stampa etichette tubi",
+  "en": "Print tube labels",
+  "de": "Rohretiketten drucken",
+  "es": "Imprimir etiquetas de tubos",
+  "fr": "Imprimer les étiquettes de tubes",
+  "pt": "Imprimir etiquetas dos tubos"
+ },
+ "shop.downloadPlan": {
+  "it": "Scarica piano (CSV)",
+  "en": "Download plan (CSV)",
+  "de": "Plan laden (CSV)",
+  "es": "Descargar plan (CSV)",
+  "fr": "Télécharger le plan (CSV)",
+  "pt": "Transferir plano (CSV)"
+ },
+ "shop.printPlan": {
+  "it": "Stampa piano (PDF)",
+  "en": "Print plan (PDF)",
+  "de": "Plan drucken (PDF)",
+  "es": "Imprimir plan (PDF)",
+  "fr": "Imprimer le plan (PDF)",
+  "pt": "Imprimir plano (PDF)"
+ },
+ "file.tubeSheets": {
+  "it": "schede-taglio-tubi",
+  "en": "tube-shop-sheets",
+  "de": "rohr-werkstattzeichnungen",
+  "es": "planos-taller-tubos",
+  "fr": "fiches-coupe-tubes",
+  "pt": "folhas-oficina-tubos"
+ },
+ "shop.inHand": {
+  "it": "Barre a magazzino",
+  "en": "Stock in hand",
+  "de": "Rohre auf Lager",
+  "es": "Tubos en stock",
+  "fr": "Tubes en stock",
+  "pt": "Tubos em stock"
+ },
+ "shop.labelPaper": {
+  "it": "Foglio etichette",
+  "en": "Label sheet",
+  "de": "Etikettenbogen",
+  "es": "Hoja de etiquetas",
+  "fr": "Planche d’étiquettes",
+  "pt": "Folha de etiquetas"
+ },
+ "file.stockPlan": {
+  "it": "piano-di-taglio",
+  "en": "cut-plan",
+  "de": "zuschnittplan",
+  "es": "plan-de-corte",
+  "fr": "plan-de-coupe",
+  "pt": "plano-de-corte"
+ },
+ "file.tubeLabels": {
+  "it": "etichette-tubi",
+  "en": "tube-labels",
+  "de": "rohretiketten",
+  "es": "etiquetas-tubos",
+  "fr": "etiquettes-tubes",
+  "pt": "etiquetas-tubos"
+ },
+ "extraTube.thickness": {
+  "en": "Wall thickness must be positive and less than half the outside diameter.",
+  "it": "Lo spessore della parete deve essere positivo e inferiore a metà del diametro esterno.",
+  "de": "Die Wandstärke muss positiv und kleiner als der halbe Außendurchmesser sein.",
+  "es": "El espesor de pared debe ser positivo y menor que la mitad del diámetro exterior.",
+  "fr": "L’épaisseur doit être positive et inférieure à la moitié du diamètre extérieur.",
+  "pt": "A espessura da parede deve ser positiva e inferior a metade do diâmetro externo."
+ },
+ "extraTube.percent": {
+  "en": "Enter both positions between 0 and 100%.",
+  "it": "Inserisci entrambe le posizioni tra 0 e 100%.",
+  "de": "Gib beide Positionen zwischen 0 und 100 % ein.",
+  "es": "Introduce ambas posiciones entre 0 y 100 %.",
+  "fr": "Saisissez les deux positions entre 0 et 100 %.",
+  "pt": "Introduza ambas as posições entre 0 e 100%."
+ },
+ "extraTube.distinct": {
+  "en": "Choose two different hosts.",
+  "it": "Scegli due elementi di attacco diversi.",
+  "de": "Wähle zwei verschiedene Bezugsteile.",
+  "es": "Elige dos elementos de anclaje distintos.",
+  "fr": "Choisissez deux supports différents.",
+  "pt": "Escolha dois pontos de apoio diferentes."
+ },
+ "extraTube.added": {
+  "en": "Tube added: {start} → {end}",
+  "it": "Tubo aggiunto: {start} → {end}",
+  "de": "Rohr hinzugefügt: {start} → {end}",
+  "es": "Tubo añadido: {start} → {end}",
+  "fr": "Tube ajouté : {start} → {end}",
+  "pt": "Tubo adicionado: {start} → {end}"
+ },
+ "extraTube.edited": {
+  "en": "Extra tube edited",
+  "it": "Tubo aggiuntivo modificato",
+  "de": "Zusatzrohr geändert",
+  "es": "Tubo adicional modificado",
+  "fr": "Tube supplémentaire modifié",
+  "pt": "Tubo adicional alterado"
+ },
+ "extraTube.removed": {
+  "en": "Extra tube removed",
+  "it": "Tubo aggiuntivo rimosso",
+  "de": "Zusatzrohr entfernt",
+  "es": "Tubo adicional eliminado",
+  "fr": "Tube supplémentaire supprimé",
+  "pt": "Tubo adicional removido"
+ },
+ "extraTube.removing": {
+  "en": "Done removes {id}.",
+  "it": "Fatto rimuove {id}.",
+  "de": "Fertig entfernt {id}.",
+  "es": "Listo elimina {id}.",
+  "fr": "Terminé supprime {id}.",
+  "pt": "Concluir remove {id}."
+ },
+ "extraTube.diameter": {
+  "en": "Outside diameter",
+  "it": "Diametro esterno",
+  "de": "Außendurchmesser",
+  "es": "Diámetro exterior",
+  "fr": "Diamètre extérieur",
+  "pt": "Diâmetro externo"
+ },
+ "extraTube.new": {
+  "en": "New tube",
+  "it": "Nuovo tubo",
+  "de": "Neues Rohr",
+  "es": "Tubo nuevo",
+  "fr": "Nouveau tube",
+  "pt": "Novo tubo"
+ },
+ "extraTube.member": {
+  "en": "Tube",
+  "it": "Tubo",
+  "de": "Rohr",
+  "es": "Tubo",
+  "fr": "Tube",
+  "pt": "Tubo"
+ },
+ "boss_clearance": {
+  "it": "Luce",
+  "en": "Clearance",
+  "de": "Abstand",
+  "es": "Holgura",
+  "fr": "Jeu",
+  "pt": "Folga"
+ },
+ "letter_hint": {
+  "it": "Clicca una lettera per andare al suo campo",
+  "en": "Click a letter to go to its field",
+  "de": "Klicke auf einen Buchstaben, um zu seinem Feld zu springen",
+  "es": "Haz clic en una letra para ir a su campo",
+  "fr": "Cliquez sur une lettre pour aller à son champ",
+  "pt": "Clique numa letra para ir para o respetivo campo"
+ },
+ "import.previewing": {
+  "it": "Anteprima",
+  "en": "Preview",
+  "de": "Vorschau",
+  "es": "Vista previa",
+  "fr": "Aperçu",
+  "pt": "Pré-visual."
  }
 }

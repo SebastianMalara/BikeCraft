@@ -1703,14 +1703,6 @@
     "fr": "Longueurs",
     "pt": "Comprimentos"
   },
-  "letter_hint": {
-    "it": "Clicca una lettera per andare al suo campo",
-    "en": "Click a letter to go to its field",
-    "de": "Klicke auf einen Buchstaben, um zu seinem Feld zu springen",
-    "es": "Haz clic en una letra para ir a su campo",
-    "fr": "Cliquez sur une lettre pour aller à son champ",
-    "pt": "Clique numa letra para ir para o respetivo campo"
-  },
   "light": {
     "it": "Chiaro",
     "en": "Light",
@@ -3118,14 +3110,6 @@
     "es": "Oculta en la vista compacta móvil",
     "fr": "Masquée en vue mobile compacte",
     "pt": "Oculta na vista móvel compacta"
-  },
-  "import.previewing": {
-    "it": "Anteprima",
-    "en": "Preview",
-    "de": "Vorschau",
-    "es": "Vista previa",
-    "fr": "Aperçu",
-    "pt": "Pré-visual."
   },
   "refusal.fallback": {
     "it": "Le modifiche sono ancora nel pannello. Controlla i valori inseriti e riprova.",

@@ -901,8 +901,10 @@ fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 return Err(lang.t("diagram.loading").into());
             }
             let thickness = lang.number(dropouts["plate_thickness_mm"].as_f64().unwrap_or_default(), 1);
-            let [left, right] = ["diagram.reason.dxf.plate.left", "diagram.reason.dxf.plate.right"].map(|k| lang.f(k, &[("t", &thickness)]));
-            let words = [left.as_str(), right.as_str(), lang.t("diagram.reason.dxf.plate.note")];
+            // One text of three lines: the two captions and the note.
+            let lines = lang.f("diagram.reason.dxf.plate", &[("t", &thickness)]);
+            let mut lines = lines.split('\n');
+            let words = std::array::from_fn(|_| lines.next().unwrap_or_default());
             let text = bikecraft_core::dropout_plate::dxf(dropouts, words).map_err(|e| e.to_string())?;
             let name = crate::io::file_name_for(&app.doc_name()).replace(".json", "-dropout-plates.dxf");
             crate::io::export_file(&name, text.as_bytes())?;

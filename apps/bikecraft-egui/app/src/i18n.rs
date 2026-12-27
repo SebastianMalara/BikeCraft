@@ -134,7 +134,7 @@ shell_files!(
 "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
-    // Why a file was withheld or a record refused; read only where the parts have loaded.
+    // Why a file was withheld or a record refused, and texts only late-loaded screens read.
     "shell-diagram-reasons.json",
 );
 

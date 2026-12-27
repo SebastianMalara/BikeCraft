@@ -68,13 +68,9 @@ pub(crate) fn part(lang: Lang, document: &Value, id: &str) -> String {
             let own = text("id");
             let Some(suffix) = id.strip_prefix(own).filter(|_| own.len() > best.0) else { continue };
             let named = if mount { Named::Mount(own) } else { Named::Guide { id: own, kind: text("kind"), fitting: text("fitting"), tube: text("tube") } };
-            if let Some(mut name) = bikecraft_core::part_name(lang.index(), named, suffix) {
-                // A guide is told apart from the others, as the pickers do it.
-                if !mount {
-                    let plain = bikecraft_core::part_name(lang.index(), named, "").unwrap_or_default();
-                    let told = guide(lang, &super::telaio::tubes_of(document), document, own);
-                    name = name.replacen(&plain, &told, 1);
-                }
+            if let Some(name) = bikecraft_core::part_name(lang.index(), named, suffix) {
+                // A guide itself is told apart from the others, as the pickers do it.
+                let name = if !mount && suffix.is_empty() { guide(lang, &super::telaio::tubes_of(document), document, id) } else { name };
                 best = (own.len(), name);
             }
         }

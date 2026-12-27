@@ -79,8 +79,6 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
     let mut csv = String::new();
     bikecraft_core::write_csv_row(&mut csv, columns.iter().cloned());
     let mut rows = Vec::new();
-    // Why a size has no measures, printed under the table.
-    let mut notes = Vec::new();
     for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
         if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
             continue;
@@ -90,11 +88,7 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
         let hash = revision(&d);
         let assembly = d.get("assembly_version").is_some();
         let op = if assembly { "assembly.solve" } else { "frame.solve" };
-        let solved = app.engine.query(op, json!({"document":d,"space":"ground"}));
-        if let Err(e) = &solved {
-            notes.push((false, format!("{} · {}", row[0], crate::export_job::reason(lang, e))));
-        }
-        let Ok(solved) = solved else {
+        let Ok(solved) = app.engine.query(op, json!({"document":d,"space":"ground"})) else {
             row.resize(6, "—".into());
             row.extend([hash[..12].into(), lang.t("run.failed").into()]);
             bikecraft_core::write_csv_row(&mut csv, row.iter().cloned());
@@ -139,7 +133,7 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
             columns,
             widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
             rows,
-            notes,
+            notes: vec![],
         },
         csv,
     )
