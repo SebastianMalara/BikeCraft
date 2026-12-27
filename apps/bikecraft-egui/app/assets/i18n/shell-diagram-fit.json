@@ -264,12 +264,12 @@
     "pt": "Caixa do movimento pedaleiro à esquerda"
   },
   "diagram.guide_cut.bb_drive": {
-    "it": "Scatola BB lato trasmissione",
-    "en": "Drive-side BB shell face",
-    "de": "Tretlager Antriebsseite",
-    "es": "Pedalier lado transmisión",
-    "fr": "Boîtier côté transmission",
-    "pt": "Caixa do movimento pedaleiro do lado da transmissão"
+    "it": "Scatola BB lato destro",
+    "en": "Right BB shell face",
+    "de": "Tretlager rechts",
+    "es": "Pedalier derecho",
+    "fr": "Boîtier côté droit",
+    "pt": "Caixa do movimento pedaleiro à direita"
   },
   "diagram.guide_photo.svg": {
     "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"132\" viewBox=\"0 0 240 132\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\" stroke-linejoin=\"round\"><circle cx=\"46\" cy=\"76\" r=\"41\" fill=\"white\" stroke=\"black\"/><circle cx=\"194\" cy=\"76\" r=\"41\" fill=\"white\" stroke=\"black\"/><path d=\"M46 76L104 86 83 32 46 76M83 32L163 29 169 44 104 86M169 44L194 76M83 32L78 20M60 20H97M163 29L159 14H183\"/><circle cx=\"104\" cy=\"86\" r=\"5\" fill=\"white\" stroke=\"black\"/><circle cx=\"163\" cy=\"29\" r=\"3\" fill=\"white\" stroke=\"black\"/>{span}</svg>"

@@ -96,13 +96,14 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
             continue;
         };
         let metrics = &solved.get("geometry").unwrap_or(&solved)["ground_metrics"];
-        for v in [
+        let measures = [
             &metrics["stack_mm"],
             &metrics["reach_mm"],
             &frame(&d)["geometry"]["seat_length"],
             &frame(&d)["geometry"]["head_length"],
             &metrics["standover_mm"],
-        ] {
+        ];
+        for v in measures {
             row.push(v.as_f64().map_or_else(|| "—".into(), |v| format!("{v:.1}")));
         }
         row.push(hash[..12].into());
@@ -117,6 +118,12 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
             (checks.join(", "), checks.iter().map(|code| check_label(lang, code)).collect::<Vec<_>>().join("\n"))
         };
         bikecraft_core::write_csv_row(&mut csv, row.iter().cloned().chain([codes]));
+        // The printed table takes the language's decimal mark; the CSV keeps the point.
+        for (cell, v) in row[1..].iter_mut().zip(measures) {
+            if let Some(v) = v.as_f64() {
+                *cell = lang.number(v, 1);
+            }
+        }
         row.push(status);
         rows.push(row);
     }
@@ -165,7 +172,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         app.engine.resources(),
         doc.sheet.centerlines,
     )
-    .map_err(|e| e.message)
+    .map_err(|e| crate::export_job::reason(lang, &e.message))
     .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
     let scene = app.engine.side(&d, lang.code())?.scene;
     let members = &shop["cutlist"]["members"];
@@ -291,7 +298,10 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let doc = app.doc();
     let document = doc.history.document();
     let ids = &doc.sheet.selected_sizes;
-    let members = ids.iter().map(|&id| family::Member { id, files: member_files(app, document, &options, id) }).collect();
+    let members = ids
+        .iter()
+        .map(|&id| family::Member { id, files: member_files(app, document, &options, id).map_err(|e| crate::export_job::reason(lang, &e)) })
+        .collect();
     let paper = match options.paper.as_str() {
         "a3" | "letter" => options.paper,
         _ => "a4".into(),
@@ -308,6 +318,10 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
         plan_columns: officina::plan_columns(lang),
         plan_title: lang.t("shop.plan").into(),
         kerf_label: lang.t("shop.kerf").into(),
+        reasons: crate::export_job::REASONS
+            .iter()
+            .map(|&sentence| (sentence.to_owned(), crate::export_job::reason(lang, sentence)))
+            .collect(),
     };
     Ok(Export::encode("sizes.zip", Job::FamilyArchive { package: Box::new(package) }))
 }
@@ -315,6 +329,8 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
 pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
     let lang = app.lang();
     egui::CollapsingHeader::new(lang.t("run.files")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
+        // The words for a withheld file come with the deferred texts: ask for them now.
+        crate::forms::componenti::deferred::status_for(lang);
         let mut file = None;
         if ui.button(lang.t("run.copy")).clicked() {
             let d = app.doc().history.document();
@@ -425,6 +441,27 @@ mod tests {
         let drawing = &package.members[0].files.as_ref().unwrap().drawing;
         assert_eq!(drawing.sheet["revision"], hash);
         assert!(app.staged_panel());
+    }
+
+    /// R13-05: the comparison sheet writes the language's mark, the CSV keeps the point.
+    #[test]
+    fn the_comparison_sheet_takes_the_languages_decimal_mark() {
+        use crate::i18n::Lang;
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            let mut app = bench_frame();
+            app.settings.lang = lang;
+            let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+            let preview = run(json!({"action":"preview","document":app.doc().document}));
+            let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
+            app.commit(result["document"].take(), "size_run", "");
+            let (table, csv) = family_table(&app, app.doc().history.document(), None);
+            let printed: Vec<&String> = table.rows.iter().flat_map(|row| &row[1..6]).collect();
+            let mark = if lang == Lang::En { '.' } else { ',' };
+            let other = if lang == Lang::En { ',' } else { '.' };
+            assert!(printed.iter().any(|cell| cell.contains(mark)), "{}: {printed:?}", lang.code());
+            assert!(!printed.iter().any(|cell| cell.contains(other)), "{}: {printed:?}", lang.code());
+            assert!(csv.lines().skip(1).all(|line| line.split(',').nth(1).is_some_and(|cell| cell.contains('.'))), "{}: {csv}", lang.code());
+        }
     }
 
     #[test]

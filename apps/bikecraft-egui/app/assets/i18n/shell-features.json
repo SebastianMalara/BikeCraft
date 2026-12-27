@@ -506,7 +506,7 @@
   },
   "features.preset.rack-eyelet-drive": {
     "it": "Occhiello portapacchi · fodero alto destro",
-    "en": "Rack eyelet · drive-side seat stay",
+    "en": "Rack eyelet · right seat stay",
     "de": "Gepäckträgeröse · rechte Sitzstrebe",
     "es": "Ojal de portaequipajes · tirante derecho",
     "fr": "Œillet de porte-bagages · hauban droit",
@@ -1017,12 +1017,12 @@
     "pt": "Esquerda"
   },
   "pair.drive": {
-    "it": "Catena",
-    "en": "Drive",
-    "de": "Antrieb",
-    "es": "Cadena",
-    "fr": "Chaîne",
-    "pt": "Corrente"
+    "it": "Destra",
+    "en": "Right",
+    "de": "Rechts",
+    "es": "Derecha",
+    "fr": "Droite",
+    "pt": "Direita"
   },
   "pair.view": {
     "it": "Vista dal movimento centrale verso il tubo sterzo",

@@ -1145,7 +1145,9 @@ pub(in crate::forms) fn decorate(app: &BikeCraftApp, mode: &str, pending_base: O
             let guide = crate::forms::record_names::guide(lang, &app.tubes(), cur, last_id(&cur["cables"]["guides"]));
             crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", &guide)])
         } else if dr == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", &named(Of::Route, last_id(&cur["cables"]["routes"])))])
+            let id = last_id(&cur["cables"]["routes"]);
+            let route = crate::forms::record_names::titled(lang, cur, "cables.route.title", Of::Route, id);
+            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", &route)])
         } else if db == 1 {
             crate::i18n::fill(text(lang, "routing", "pending_bottle"), &[("id", &named(Of::Mount, last_id(&cur["accessories"])))])
         } else {
@@ -1631,7 +1633,8 @@ pub(in crate::forms) fn routing_action(
             let out = app
                 .engine
                 .operation("assembly.cables", serde_json::json!({"document": app.doc().document, "changes": {"routes": values}}))
-                .map(Some);
+                .map(Some)
+                .map_err(|e| crate::forms::tubi::cable_error(app, &app.doc().document, &e));
             if out.is_ok() {
                 if let Some(p) = app.panel_mut() {
                     p.sel.insert("view".into(), "steering".into());
@@ -1664,7 +1667,7 @@ pub(in crate::forms) fn routing_action(
             };
             mount["id"] = Value::String(id.clone());
             list.push(mount);
-            let out = app.engine.operation("assembly.accessories", serde_json::json!({"document": doc, "mounts": list})).map(Some);
+            let out = app.engine.operation("assembly.accessories", serde_json::json!({"document": doc, "mounts": list})).map(Some).map_err(|e| crate::forms::tubi::cable_error(app, &app.doc().document, &e));
             if out.is_ok() {
                 if let Some(p) = app.panel_mut() {
                     p.sel.insert("view".into(), "boss".into());

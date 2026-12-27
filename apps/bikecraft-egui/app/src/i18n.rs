@@ -134,6 +134,8 @@ shell_files!(
 "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
+    // Why a file was withheld or a record refused; read only where the parts have loaded.
+    "shell-diagram-reasons.json",
 );
 
 type Raw = HashMap<String, HashMap<String, String>>;

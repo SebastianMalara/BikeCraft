@@ -447,12 +447,12 @@
   "pt": "{id}: prima Aplicar para manter a adição."
  },
  "diagram.routing.pending_route": {
-  "it": "Percorso {id} aggiunto: premi Applica per tenerlo.",
-  "en": "Route {id} added: press Apply to keep it.",
-  "de": "Zugverlauf {id} hinzugefügt: zum Behalten Anwenden drücken.",
-  "es": "Ruta {id} añadida: pulsa Aplicar para conservarla.",
-  "fr": "Parcours de câble {id} ajouté : cliquez sur Appliquer pour le conserver.",
-  "pt": "Percurso {id} adicionado: prima Aplicar para o manter."
+  "it": "{id} aggiunto: premi Applica per tenerlo.",
+  "en": "{id} added: press Apply to keep it.",
+  "de": "{id} hinzugefügt: zum Behalten Anwenden drücken.",
+  "es": "{id} añadido: pulsa Aplicar para conservarlo.",
+  "fr": "{id} ajouté : cliquez sur Appliquer pour le conserver.",
+  "pt": "{id} adicionado: prima Aplicar para o manter."
  },
  "diagram.routing.pending_bottle": {
   "it": "Attacco borraccia {id} aggiunto: premi Applica per tenerlo.",

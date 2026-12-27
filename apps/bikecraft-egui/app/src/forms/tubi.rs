@@ -1261,7 +1261,7 @@ fn tube_error(lang: crate::i18n::Lang, message: &str) -> String {
     match message {
         "Tube stock is too short for the curved cut" => lang.t("tube.stockError").into(),
         "Bend radius is too small for section envelope" => lang.t("tube.bendError").into(),
-        _ => message.to_string(),
+        _ => crate::export_job::reason(lang, message),
     }
 }
 
@@ -1780,19 +1780,23 @@ fn opts(c: &Ctx, prefix: &str, ids: &[&str]) -> Vec<(String, String)> {
 }
 
 fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
+    item_name(c.lang, &c.app.tubes(), &c.app.doc().document, kind_key, id)
+}
+
+/// A guide or route as the picker lists it, and as a refusal names it.
+pub(crate) fn item_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, kind_key: &str, id: &str) -> String {
     use super::record_names::Of;
-    let kind = c.t(kind_key);
-    let (of, prefix) = if kind_key.starts_with("cables.purpose.") { (Of::Route, "percorso-") } else { (Of::Guide, "guida-") };
-    let document = &c.app.doc().document;
-    let named = super::record_names::record(c.lang, document, of, id);
-    match of {
-        // A fitting the app knows has one name everywhere, told apart from the others.
-        Of::Guide if named != id => super::record_names::guide(c.lang, &c.app.tubes(), document, id),
-        // The app's own `percorso-<n>` reads as the purpose's number.
-        Of::Route if bikecraft_core::generated_number(id, prefix).is_some() => {
-            format!("{kind} {}", &id[prefix.len()..])
-        }
-        _ => c.lang.f("cables.item", &[("kind", &kind), ("id", &named)]),
+    let kind = lang.t(kind_key);
+    // A route has the name it has in the tree and on the sheets; its purpose stands beside it.
+    if kind_key.starts_with("cables.purpose.") {
+        return format!("{} · {kind}", super::record_names::titled(lang, document, "cables.route.title", Of::Route, id));
+    }
+    let named = super::record_names::record(lang, document, Of::Guide, id);
+    // A fitting the app knows has one name everywhere, told apart from the others.
+    if named != id {
+        super::record_names::guide(lang, tubes, document, id)
+    } else {
+        lang.f("cables.item", &[("kind", &kind), ("id", &named)])
     }
 }
 
@@ -2049,7 +2053,14 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
 }
 
 /// Studio's `cableError`: the core's cable messages in the user's words.
-fn cable_error(lang: crate::i18n::Lang, document: &Value, message: &str) -> String {
+pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -> String {
+    let lang = app.lang();
+    let route = |id: &str| super::record_names::titled(lang, document, "cables.route.title", super::record_names::Of::Route, id);
+    let fitting = |id: &str| {
+        let guides = document["cables"]["guides"].as_array().into_iter().flatten();
+        let kind = guides.filter(|g| g["id"] == id).find_map(|g| g["kind"].as_str()).unwrap_or("guide");
+        item_name(lang, &app.tubes(), document, &format!("cables.kind.{kind}"), id)
+    };
     let key = match message {
         "Cable guides require unique IDs and at most 32 entries." => Some("cables.error.guideLimit"),
         "Cable routes require unique IDs and at most 12 entries." => Some("cables.error.routeLimit"),
@@ -2067,16 +2078,29 @@ fn cable_error(lang: crate::i18n::Lang, document: &Value, message: &str) -> Stri
     if let Some(k) = key {
         return lang.t(k).into();
     }
+    // "Joint seat_top is 120 mm from the down_tube centreline."
+    let joint = message.strip_prefix("Joint ").and_then(|r| r.strip_suffix(" centreline."));
+    if let Some((joint, (gap, tube))) = joint.and_then(|r| r.split_once(" is ")).and_then(|(j, r)| Some((j, r.split_once(" mm from the ")?))) {
+        let joint = super::features::joint_label(lang, joint);
+        let tube = super::features::host_name(lang, &app.tubes(), tube);
+        return lang.f("diagram.refusal.jointGap", &[("joint", &joint), ("gap", gap), ("tube", &tube)]);
+    }
     for (prefix, suffix, key) in [
-        ("Cable guide ", " exceeds the usable tube length.", "cables.error.guideTubeLength"),
+        ("Cable guide "," exceeds the usable tube length.", "cables.error.guideTubeLength"),
         ("Cable guide ", " requires a modeled rear triangle.", "cables.error.guideRear"),
         ("Cable route ", " references a missing guide or channel.", "cables.error.missingChannel"),
         ("Cable route ", " is wider than its guide channel.", "cables.error.channelWidth"),
         ("Cable route ", " has coincident consecutive waypoints.", "cables.error.coincidentPoints"),
+        ("Cable route ", " requires distinct one-based indices of free waypoints.", "diagram.refusal.freeWaypoints"),
+        ("Accessory ", " exceeds the usable tube length.", "diagram.refusal.mountTubeLength"),
     ] {
         if let Some(id) = message.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix)).filter(|id| !id.contains(' ')) {
-            let of = if prefix.starts_with("Cable route") { super::record_names::Of::Route } else { super::record_names::Of::Guide };
-            return lang.f(key, &[("id", &super::record_names::id_in_text(lang, document, of, id))]);
+            let name = match prefix {
+                "Cable route " => route(id),
+                "Accessory " => super::record_names::record(lang, document, super::record_names::Of::Mount, id),
+                _ => fitting(id),
+            };
+            return lang.f(key, &[("id", &name)]);
         }
     }
     message.to_string()
@@ -2088,7 +2112,7 @@ fn cables_edit(app: &BikeCraftApp, kind: &str, values: Vec<Value>) -> Outcome {
     app.engine
         .operation("assembly.cables", json!({"document": app.doc().document, "changes": changes}))
         .map(Some)
-        .map_err(|e| cable_error(app.lang(), &app.doc().document, &e))
+        .map_err(|e| cable_error(app, &app.doc().document, &e))
 }
 
 /// Studio's `nextId`: `guida-N` / `percorso-N`.

@@ -50,6 +50,51 @@ impl Export {
     }
 }
 
+/// The sentences of the core and of the file writers that can reach a person
+/// as the reason a file was withheld. Their words are `diagram.reason.<sentence>`.
+pub(crate) const REASONS: &[&str] = &[
+    "Tube stock is too short for this cut",
+    "Invalid cut length/trim",
+    "Invalid facing or reaming allowance",
+    "Invalid fixture tilt, extension or support spacing",
+    "Invalid stock pieces or saw kerf",
+    "No data",
+    "Size run exceeds the export limit. Select fewer sizes.",
+    "The member changed. Export the selection again.",
+    "I font del disegno non sono ancora caricati.",
+    "I font del disegno non sono validi.",
+    "Le tavole superano il limite complessivo del PDF.",
+    "La tavola supera il limite di dimensione.",
+    "Le dimensioni fisiche della tavola non corrispondono.",
+    "Non è stato possibile completare il PDF.",
+    "Vista o revisione DXF non valida.",
+    "Coordinate DXF non valide.",
+    "La vista DXF deve mantenere le dimensioni del modello.",
+];
+
+/// `message` in the person's words; a sentence not listed stays as it is.
+pub(crate) fn reason(lang: crate::i18n::Lang, message: &str) -> String {
+    if message == "Tube stock is too short for the curved cut" {
+        return lang.t("tube.stockError").into();
+    }
+    if let Some(text) = lang.find(&format!("diagram.reason.{message}")) {
+        return text.into();
+    }
+    // `run.<member>` names a tube as the cut list does.
+    let member = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).map_or_else(|| id.to_owned(), str::to_owned);
+    if let Some(id) = message.strip_suffix(": overlapping end cuts") {
+        return lang.f("diagram.reason.overlap", &[("member", &member(id))]);
+    }
+    if let Some(id) = message.strip_prefix("Attachment overlaps the fitted end of ") {
+        return lang.f("diagram.reason.attachmentEnd", &[("member", &member(id))]);
+    }
+    if let Some((_, rest)) = message.split_once(" non contiene il carattere ") {
+        let code = rest.split_once('.').map_or(rest, |(code, _)| code);
+        return lang.f("diagram.reason.glyph", &[("code", code)]);
+    }
+    message.to_owned()
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
@@ -57,7 +102,7 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     if let Export::Encode { name, job } = export {
         return web::submit(app, name, job, then);
     }
-    let (name, bytes) = export.into_bytes()?;
+    let (name, bytes) = export.into_bytes().map_err(|e| reason(app.lang(), &e))?;
     crate::io::export_file(&name, &bytes)?;
     app.announcements.status(&app.lang().f("export.worker.done", &[("file", &name)]));
     if let Some(then) = then {
@@ -291,6 +336,7 @@ export function fetch_fonts() {
             s.ctx.clone()
         });
         app.announcements.status(&app.lang().f("export.worker.encoding", &[("file", &name)]));
+        let lang = app.lang();
         let promise = export_run(&json);
         drop(json);
         wasm_bindgen_futures::spawn_local(async move {
@@ -298,7 +344,7 @@ export function fetch_fonts() {
                 Ok(bytes) => crate::io::export_file(&name, &js_sys::Uint8Array::new(&bytes).to_vec()),
                 Err(error) => {
                     let error = message(error);
-                    Err(if error == "cancelled" { String::new() } else { error })
+                    Err(if error == "cancelled" { String::new() } else { super::reason(lang, &error) })
                 }
             };
             STATE.with_borrow_mut(|s| {

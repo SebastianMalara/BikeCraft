@@ -108,12 +108,12 @@
     "pt": "Centro do eixo traseiro a partir de B: +X frente, +Z cima e +Y à esquerda (vista traseira), passando pelos furos de ambas as chapas."
   },
   "diagram.beam-rear.beam_plates": {
-    "it": "Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
-    "en": "Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
-    "de": "Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
-    "es": "Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
-    "fr": "Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
-    "pt": "Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+    "it": "Piastre forcellino generiche dello studio: sinistra sul lato +Y e destra sul lato −Y (vista da dietro).",
+    "en": "Generic study dropout plates: left on the +Y side and right on the −Y side (rear view).",
+    "de": "Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und rechts auf −Y (Rückansicht).",
+    "es": "Placas de puntera genéricas del estudio: izquierda en el lado +Y y derecha en el lado −Y (vista trasera).",
+    "fr": "Pattes génériques de l’étude : gauche côté +Y et droite côté −Y (vue arrière).",
+    "pt": "Chapas de gancheira genéricas do estudo: esquerda no lado +Y e direita no lado −Y (vista traseira)."
   },
   "diagram.beam-rear.beam_axle_od": {
     "it": "Diametro esterno Ø del cilindro nominale dell’asse posteriore nei fori delle piastre.",
@@ -132,28 +132,28 @@
     "pt": "Comprimento total do eixo traseiro de ponta a ponta, atravessando ambas as chapas (vista traseira)."
   },
   "diagram.beam-rear.beam_connections": {
-    "it": "Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o trasmissione (−Y), fuori dal foro asse.",
-    "en": "Declared tube endpoints (start or end) landing on the inner face of the left (+Y) or drive (−Y) plate, outside the axle hole.",
-    "de": "Deklarierte Rohrenden (Anfang oder Ende) auf der Innenfläche der linken (+Y) oder Antriebs-Platte (−Y), außerhalb der Achsbohrung.",
-    "es": "Extremos declarados (inicio o fin) de los tubos sobre la cara interna de la placa izquierda (+Y) o transmisión (−Y), fuera del orificio del eje.",
-    "fr": "Extrémités déclarées (début ou fin) des tubes posées sur la face interne de la patte gauche (+Y) ou transmission (−Y), hors perçage d’axe.",
-    "pt": "Extremidades declaradas (início ou fim) dos tubos apoiadas na face interna da chapa esquerda (+Y) ou transmissão (−Y), fora do furo do eixo."
+    "it": "Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o destra (−Y), fuori dal foro asse.",
+    "en": "Declared tube endpoints (start or end) landing on the inner face of the left (+Y) or right (−Y) plate, outside the axle hole.",
+    "de": "Deklarierte Rohrenden (Anfang oder Ende) auf der Innenfläche der linken (+Y) oder rechten Platte (−Y), außerhalb der Achsbohrung.",
+    "es": "Extremos declarados (inicio o fin) de los tubos sobre la cara interna de la placa izquierda (+Y) o derecha (−Y), fuera del orificio del eje.",
+    "fr": "Extrémités déclarées (début ou fin) des tubes posées sur la face interne de la patte gauche (+Y) ou droite (−Y), hors perçage d’axe.",
+    "pt": "Extremidades declaradas (início ou fim) dos tubos apoiadas na face interna da chapa esquerda (+Y) ou direita (−Y), fora do furo do eixo."
   },
   "diagram.beam-rear.beam_plates_left": {
-    "it": "Sin. +Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
-    "en": "Left +Y · Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
-    "de": "Li. +Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
-    "es": "Izq. +Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
-    "fr": "G. +Y · Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
-    "pt": "Esq. +Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+    "it": "Sin. +Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e destra sul lato −Y (vista da dietro).",
+    "en": "Left +Y · Generic study dropout plates: left on the +Y side and right on the −Y side (rear view).",
+    "de": "Li. +Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und rechts auf −Y (Rückansicht).",
+    "es": "Izq. +Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y derecha en el lado −Y (vista trasera).",
+    "fr": "G. +Y · Pattes génériques de l’étude : gauche côté +Y et droite côté −Y (vue arrière).",
+    "pt": "Esq. +Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e direita no lado −Y (vista traseira)."
   },
   "diagram.beam-rear.beam_plates_drive": {
-    "it": "Trasm. −Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e trasmissione sul lato −Y (vista da dietro).",
-    "en": "Drive −Y · Generic study dropout plates: left on the +Y side and drive-side on the −Y side (rear view).",
-    "de": "Antr. −Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und Antriebsseite auf −Y (Rückansicht).",
-    "es": "Transm. −Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y transmisión en el lado −Y (vista trasera).",
-    "fr": "Transm. −Y · Pattes génériques de l’étude : gauche côté +Y et transmission côté −Y (vue arrière).",
-    "pt": "Transm. −Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e transmissão no lado −Y (vista traseira)."
+    "it": "Des. −Y · Piastre forcellino generiche dello studio: sinistra sul lato +Y e destra sul lato −Y (vista da dietro).",
+    "en": "Right −Y · Generic study dropout plates: left on the +Y side and right on the −Y side (rear view).",
+    "de": "Re. −Y · Generische Ausfallenden-Platten der Studie: links auf der +Y-Seite und rechts auf −Y (Rückansicht).",
+    "es": "Der. −Y · Placas de puntera genéricas del estudio: izquierda en el lado +Y y derecha en el lado −Y (vista trasera).",
+    "fr": "D. −Y · Pattes génériques de l’étude : gauche côté +Y et droite côté −Y (vue arrière).",
+    "pt": "Dir. −Y · Chapas de gancheira genéricas do estudo: esquerda no lado +Y e direita no lado −Y (vista traseira)."
   },
   "diagram.beam-rear.beam_connections_left": {
     "it": "Sin. +Y · Estremità dichiarate (inizio o fine) dei tubi appoggiate sulla faccia interna della piastra sinistra (+Y) o trasmissione (−Y), fuori dal foro asse.",

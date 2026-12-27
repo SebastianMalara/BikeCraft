@@ -305,12 +305,12 @@
   "pt": "Comprimento desenvolvido ao longo do eixo do tubo a partir de {from} ({joint}) até ao centro do guia."
  },
  "diagram.cable_guide.g.clock_deg": {
-  "it": "Angolo attorno al tubo: 0° lato trasmissione, +90° verso l’alto, ±180° lato opposto, -90° in basso (45° è un esempio; una nuova guida parte da 0°).",
-  "en": "Angle around the tube: 0° drive side, +90° up, ±180° opposite side, -90° bottom (45° is an example; a new guide starts at 0°).",
-  "de": "Winkel um das Rohr: 0° Antriebsseite, +90° oben, ±180° Gegenseite, -90° unten (45° ist ein Beispiel; neue Führungen starten bei 0°).",
-  "es": "Ángulo alrededor del tubo: 0° lado transmisión, +90° arriba, ±180° lado opuesto, -90° abajo (45° es un ejemplo; una guía nueva parte de 0°).",
-  "fr": "Angle autour du tube : 0° côté transmission, +90° haut, ±180° côté opposé, -90° bas (45° est un exemple ; un nouveau guide démarre à 0°).",
-  "pt": "Ângulo em torno do tubo: 0° lado transmissão, +90° cima, ±180° lado oposto, -90° baixo (45° é um exemplo; um novo guia começa em 0°)."
+  "it": "Angolo attorno al tubo: 0° lato destro, +90° verso l’alto, ±180° lato sinistro, -90° in basso (45° è un esempio; una nuova guida parte da 0°).",
+  "en": "Angle around the tube: 0° right side, +90° up, ±180° left side, -90° bottom (45° is an example; a new guide starts at 0°).",
+  "de": "Winkel um das Rohr: 0° rechts, +90° oben, ±180° links, -90° unten (45° ist ein Beispiel; neue Führungen starten bei 0°).",
+  "es": "Ángulo alrededor del tubo: 0° lado derecho, +90° arriba, ±180° lado izquierdo, -90° abajo (45° es un ejemplo; una guía nueva parte de 0°).",
+  "fr": "Angle autour du tube : 0° côté droit, +90° haut, ±180° côté gauche, -90° bas (45° est un exemple ; un nouveau guide démarre à 0°).",
+  "pt": "Ângulo em torno do tubo: 0° lado direito, +90° cima, ±180° lado esquerdo, -90° baixo (45° é um exemplo; um novo guia começa em 0°)."
  },
  "diagram.cable_guide.g.length_mm": {
   "it": "Lunghezza assiale lungo il tubo della guida, del fermaguaina, della clip o dell’asola.",
@@ -407,12 +407,12 @@
   "pt": "Coordenada X do ponto livre P a partir do movimento central (0, 0, 0): positiva para a frente, negativa para trás."
  },
  "diagram.cable_route.route_y": {
-  "it": "Coordinata Y del punto libero P dal piano medio del telaio al movimento centrale (0, 0, 0): positiva a sinistra, negativa sul lato trasmissione.",
-  "en": "Lateral coordinate Y of free point P from the frame centre plane at the bottom bracket (0, 0, 0): positive left, negative drive side.",
-  "de": "Seitliche Koordinate Y des freien Punkts P ab Rahmenmittelebene am Tretlager (0, 0, 0): positiv nach links, negativ Antriebsseite.",
-  "es": "Coordenada Y del punto libre P desde el plano medio del cuadro en el pedalier (0, 0, 0): positiva a la izquierda, negativa lado transmisión.",
-  "fr": "Coordonnée Y du point libre P depuis le plan médian du cadre au pédalier (0, 0, 0) : positive à gauche, négative côté transmission.",
-  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento central (0, 0, 0): positiva à esquerda, negativa lado transmissão."
+  "it": "Coordinata Y del punto libero P dal piano medio del telaio al movimento centrale (0, 0, 0): positiva a sinistra, negativa a destra.",
+  "en": "Lateral coordinate Y of free point P from the frame centre plane at the bottom bracket (0, 0, 0): positive left, negative right.",
+  "de": "Seitliche Koordinate Y des freien Punkts P ab Rahmenmittelebene am Tretlager (0, 0, 0): positiv nach links, negativ nach rechts.",
+  "es": "Coordenada Y del punto libre P desde el plano medio del cuadro en el pedalier (0, 0, 0): positiva a la izquierda, negativa a la derecha.",
+  "fr": "Coordonnée Y du point libre P depuis le plan médian du cadre au pédalier (0, 0, 0) : positive à gauche, négative à droite.",
+  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento central (0, 0, 0): positiva à esquerda, negativa à direita."
  },
  "diagram.cable_route.route_z": {
   "it": "Coordinata Z del punto libero P dal movimento centrale (0, 0, 0): positiva verso l’alto, negativa verso il basso.",

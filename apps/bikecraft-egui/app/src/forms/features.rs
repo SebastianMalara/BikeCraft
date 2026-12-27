@@ -131,7 +131,12 @@ impl Item<'_> {
             "rivnut"
         } else if v["equipment"].as_str().is_some_and(|e| e != "bosses") {
             "mount"
-        } else if tube.starts_with("seat_") || tube.starts_with("chain_") || tube.starts_with("fork_") {
+        // A pattern of bosses holds a bottle or a cage; an eyelet is one hole
+        // at a stay or fork (the seat tube has only bottle bosses).
+        } else if v["count"].as_u64().unwrap_or(1) < 2
+            && tube != "seat_tube"
+            && (tube.starts_with("seat_") || tube.starts_with("chain_") || tube.starts_with("fork_"))
+        {
             "eyelet"
         } else {
             "boss"
@@ -689,7 +694,10 @@ fn save_in(app: &BikeCraftApp, doc: &Value, mount: bool, id: &str, value: Option
         (None, None) => return Ok(None),
     }
     let payload = if mount { json!({"document":doc,"mounts":list}) } else { json!({"document":doc,"changes":{"guides":list}}) };
-    app.engine.operation(if mount { "assembly.accessories" } else { "assembly.cables" }, payload).map(Some)
+    app.engine
+        .operation(if mount { "assembly.accessories" } else { "assembly.cables" }, payload)
+        .map(Some)
+        .map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 fn fresh(app: &BikeCraftApp, mount: bool) -> Result<String, String> {
@@ -1113,7 +1121,7 @@ fn vents_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
             marks.remove(tube);
         }
     }
-    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"sealed_tubes":marks}})).map(Some)
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"sealed_tubes":marks}})).map(Some).map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 /// Add every proposed vent, or every proposed drain, in one edit.
@@ -1134,7 +1142,7 @@ fn vents_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     }
     let mut guides = doc["cables"]["guides"].as_array().cloned().unwrap_or_default();
     guides.extend(proposed);
-    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"guides":guides}})).map(Some)
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"guides":guides}})).map(Some).map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
@@ -1323,6 +1331,18 @@ pub fn open(app: &mut BikeCraftApp, key: &str) {
 mod obstacle_tests {
     use super::*;
     use crate::i18n::Lang;
+    /// R13-06: a bottle boss pattern is never an eyelet.
+    #[test]
+    fn a_bottle_boss_is_not_an_eyelet() {
+        for (tube, count, kind) in
+            [("seat_tube", 2, "boss"), ("down_tube", 2, "boss"), ("seat_tube", 1, "boss"), ("seat_left", 1, "eyelet"), ("fork_left", 1, "eyelet")]
+        {
+            let value = serde_json::json!({"tube": tube, "count": count, "equipment": "bosses"});
+            let item = Item { key: String::new(), mount: true, value: &value, report: &Value::Null };
+            assert_eq!(item.kind(), kind, "{tube} {count}");
+        }
+    }
+
     #[test]
     fn known_obstacles_are_localized_without_losing_mount_ids() {
         for lang in [Lang::It, Lang::En] {

@@ -134,4 +134,6 @@ mod names_cold_tests;
 #[cfg(test)]
 mod names_review_tests;
 #[cfg(test)]
+mod names_wording_tests;
+#[cfg(test)]
 mod workshop_late_tests;

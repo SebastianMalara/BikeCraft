@@ -282,20 +282,20 @@
   "pt": "Lado a editar"
  },
  "rear.side.drive": {
-  "it": "Trasmissione",
-  "en": "Drive",
-  "de": "Antrieb",
-  "es": "Transmisión",
-  "fr": "Transmission",
-  "pt": "Transmissão"
+  "it": "Destro",
+  "en": "Right",
+  "de": "Rechts",
+  "es": "Derecha",
+  "fr": "Droite",
+  "pt": "Direita"
  },
  "rear.side.left": {
-  "it": "Opposto",
-  "en": "Non-drive",
-  "de": "Gegenseite",
-  "es": "Opuesto",
-  "fr": "Opposé",
-  "pt": "Oposto"
+  "it": "Sinistro",
+  "en": "Left",
+  "de": "Links",
+  "es": "Izquierda",
+  "fr": "Gauche",
+  "pt": "Esquerda"
  },
  "plan.view": {
   "it": "Vista",
@@ -338,20 +338,20 @@
   "pt": "Escoras superiores · vista superior"
  },
  "plan.driveR": {
-  "it": "Trasmissione (DX)",
-  "en": "Drive side (R)",
-  "de": "Antriebsseite (R)",
-  "es": "Transmisión (D)",
-  "fr": "Transmission (D)",
-  "pt": "Transmissão (D)"
+  "it": "Lato destro (DX)",
+  "en": "Right side (R)",
+  "de": "Rechte Seite (R)",
+  "es": "Lado derecho (D)",
+  "fr": "Côté droit (D)",
+  "pt": "Lado direito (D)"
  },
  "plan.leftL": {
-  "it": "Lato opposto (SX)",
-  "en": "Non-drive side (L)",
-  "de": "Nichtantriebsseite (L)",
-  "es": "Lado opuesto (I)",
-  "fr": "Côté opposé (G)",
-  "pt": "Lado oposto (E)"
+  "it": "Lato sinistro (SX)",
+  "en": "Left side (L)",
+  "de": "Linke Seite (L)",
+  "es": "Lado izquierdo (I)",
+  "fr": "Côté gauche (G)",
+  "pt": "Lado esquerdo (E)"
  },
  "plan.linked": {
   "it": "Foderi speculari",

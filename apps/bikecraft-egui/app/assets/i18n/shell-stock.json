@@ -32,12 +32,12 @@
     "pt": "Caixa do pedaleiro, esquerda"
   },
   "shop.allow.bb_drive": {
-    "it": "Scatola, lato trasmissione",
-    "en": "BB shell, drive side",
-    "de": "Tretlagergehäuse, Antriebsseite",
-    "es": "Caja de pedalier, lado transmisión",
-    "fr": "Boîtier, côté transmission",
-    "pt": "Caixa do pedaleiro, lado transmissão"
+    "it": "Scatola, lato destro",
+    "en": "BB shell, right side",
+    "de": "Tretlagergehäuse, rechts",
+    "es": "Caja de pedalier, derecha",
+    "fr": "Boîtier, côté droit",
+    "pt": "Caixa do pedaleiro, direita"
   },
   "shop.allowHelp": {
     "it": "Materiale da asportare dopo la saldatura: si aggiunge al taglio; la lunghezza finita e il disegno non cambiano.",
