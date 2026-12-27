@@ -264,8 +264,21 @@ mod tests {
                 notes: vec![(true, text.clone()), (false, "𝔅".repeat(200))],
             };
             let pages = pages(&table).unwrap();
-            assert!(crate::encode(&pages).unwrap().starts_with(b"%PDF-"), "{width}");
+            // The face has no Chinese and no emoji: the writer says which letter.
+            match crate::encode(&pages) {
+                Ok(pdf) => assert!(pdf.starts_with(b"%PDF-"), "{width}"),
+                Err(why) => assert!(why.contains(" non contiene il carattere U+"), "{width}: {why}"),
+            }
         }
+        // The accented letters and the half are the face's own.
+        let table = Table {
+            title: "Łódź Ångström Ærø – ČŽŠ ß ñ \"½\"".into(),
+            columns: vec!["ź".into()],
+            widths: vec![13.],
+            rows: vec![],
+            notes: vec![],
+        };
+        assert!(crate::encode(&pages(&table).unwrap()).unwrap().starts_with(b"%PDF-"));
     }
 
     #[test]
