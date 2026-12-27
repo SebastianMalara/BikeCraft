@@ -1,5 +1,13 @@
 --- a/src/image.rs
 +++ b/src/image.rs
+@@ -1,6 +1,6 @@
+ // Copyright 2018 the Resvg Authors
+ // SPDX-License-Identifier: Apache-2.0 OR MIT
+-
++// Modified by BikeCraft for the web build (resvg-0.47-web-images.patch).
+ pub fn render(
+     image: &usvg::Image,
+     transform: tiny_skia::Transform,
 @@ -54,6 +54,7 @@
  }
 
