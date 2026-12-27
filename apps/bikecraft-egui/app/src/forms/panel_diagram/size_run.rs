@@ -505,10 +505,15 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     };
     if let Some(text) = &footnote {
         let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
-        let galley = ui.painter().layout(text.clone(), font, app.tokens.error, foot.width() - 24.);
-        let bottom = body.max_rect().bottom();
+        // Its strip is cut off the foot of the fields: as wide as they are, so that a drawing
+        // standing beside them is not under it, and not there when no field would be left.
+        let room = body.max_rect();
+        let galley = ui.painter().layout(text.clone(), font, app.tokens.error, room.width());
+        let bottom = room.bottom();
         let top = bottom - galley.size().y;
-        notice_rect = Some(Rect::from_min_max(egui::pos2(foot.left() + 12., top), egui::pos2(foot.right() - 12., bottom)));
+        notice_rect = (top - 4. - room.top() >= 24.).then(|| Rect::from_min_max(egui::pos2(room.left(), top), egui::pos2(room.right(), bottom)));
+    }
+    if let Some(top) = notice_rect.map(|r| r.top()) {
         let mut clip = body.clip_rect();
         clip.max.y = top - 4.;
         body.set_clip_rect(clip);

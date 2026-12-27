@@ -1856,6 +1856,86 @@ fn a_refusal_out_of_sight_is_said_by_the_create_button() {
     }
 }
 
+/// T20-05: the reason by the grey Create button has its own strip: at every phone size and
+/// text size, wherever the fields are scrolled, nothing else is painted under it.
+#[test]
+fn the_reason_by_create_covers_nothing() {
+    use egui::{Rect, Shape, epaint::ClippedShape, vec2};
+    let lang = Lang::It;
+    let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
+    let said = closed(lang, &field, "450 mm", "1100 mm");
+    fn flat<'a>(shape: &'a Shape, clip: Rect, out: &mut Vec<(&'a Shape, Rect)>) {
+        match shape {
+            Shape::Vec(all) => all.iter().for_each(|s| flat(s, clip, out)),
+            Shape::Noop => {}
+            s => out.push((s, s.visual_bounding_rect().intersect(clip))),
+        }
+    }
+    let (mut wrong, mut seen) = (Vec::new(), 0);
+    for size in [vec2(320., 568.), vec2(390., 844.), vec2(844., 390.)] {
+        for scale in [1.0, 1.25, 1.5] {
+            let mut h = sizes_at(lang, vec2(1440., 900.));
+            open_header(&mut h, lang.t("run.details"));
+            tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
+            settle(&mut h, |h| read(h).contains(&said));
+            app(&mut h).settings.ui_scale = scale;
+            h.run_steps(8);
+            h.set_size(size / scale);
+            h.run_steps(16);
+            for (at, wheel) in [("as typed", 0.), ("scrolled up", 3000.), ("scrolled down", -6000.)] {
+                let screen = h.ctx.content_rect();
+                for _ in 0..if wheel == 0. { 0 } else { 4 } {
+                    h.hover_at(egui::pos2(screen.center().x.max(screen.right() - 120.), screen.center().y));
+                    h.event(egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0., wheel),
+                        modifiers: egui::Modifiers::NONE,
+                        phase: egui::TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                    });
+                    h.run_steps(4);
+                }
+                // The pointer that scrolled would leave a tooltip over the line.
+                h.event(egui::Event::PointerGone);
+                h.run_steps(8);
+                let shapes: Vec<ClippedShape> = h.output().shapes.clone();
+                let mut all = Vec::new();
+                let mut shapes_clip = Vec::new();
+                for c in &shapes {
+                    flat(&c.shape, c.clip_rect, &mut all);
+                    shapes_clip.resize(all.len(), c.clip_rect);
+                }
+                for (i, (shape, rect)) in all.iter().enumerate() {
+                    let ink = rect.shrink(1.);
+                    if !matches!(shape, Shape::Text(t) if t.galley.job.text == said) || !ink.is_positive() {
+                        continue;
+                    }
+                    seen += 1;
+                    let button = create_buttons(&h, lang)[0].0.clone();
+                    let button = h.get_by_role_and_label(egui::Role::Button, &button).rect().center();
+                    // The card the line and the button stand on hides what was painted before it.
+                    let card = all[..i]
+                        .iter()
+                        .rposition(|(s, r)| matches!(s, Shape::Rect(_)) && r.contains_rect(ink) && r.contains(button))
+                        .expect("the line stands on a card");
+                    for (j, (other, under)) in all.iter().enumerate().skip(card + 1) {
+                        let empty = matches!(other, Shape::Text(t) if t.galley.job.text.is_empty());
+                        if i != j && !empty && under.is_positive() && under.intersects(ink) {
+                            let what = match other {
+                                Shape::Text(t) => t.galley.job.text.clone(),
+                                _ => format!("{other:?}").chars().take(60).collect(),
+                            };
+                            wrong.push(format!("{size:?} at {scale} {at}: {ink:?} (cut at {:?}) over {what:?} {under:?} (cut at {:?})", shapes_clip[i], shapes_clip[j]));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(seen >= 9, "the reason was seen {seen} times");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[test]
 fn an_emptied_size_count_is_asked_for_not_replaced() {
     for lang in [Lang::It, Lang::De] {
@@ -2277,6 +2357,171 @@ fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// T20-02/03: every checkbox and list of every form, against every number box. After it
+/// changes, the refusal is still up if and only if the next press still refuses.
+#[test]
+fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
+    let (mut wrong, mut rows) = (Vec::new(), 0);
+    let mut seen = std::collections::BTreeSet::new();
+    // A mounted study saved with a hand and a lever, which no sample project has.
+    let mut lever = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut lever).open_command("steering");
+    lever.run_steps(5);
+    app(&mut lever).choose_form_selector("analysis", "mounted".into());
+    lever.run_steps(5);
+    put(&mut lever, "left:hand", "40");
+    put(&mut lever, "left:lever", "true");
+    put(&mut lever, "left:radius", "10");
+    for (key, value) in [("start0", "0"), ("start1", "20"), ("start2", "0"), ("end0", "60"), ("end1", "20"), ("end2", "0")] {
+        put(&mut lever, &format!("left:{key}"), value);
+    }
+    app(&mut lever).choose_form_action("pose");
+    lever.run_steps(8);
+    assert_eq!(error(&mut lever), None, "the study with a lever");
+    let lever = app(&mut lever).doc().document.to_string();
+    // A double-tube step-through, so that the panel holds the bridge.
+    let mut open_front = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    for (key, value) in [("preset", "step-through"), ("st.bridge", "true")] {
+        app(&mut open_front).open_command("topology");
+        open_front.run_steps(5);
+        put(&mut open_front, key, value);
+        assert!(app(&mut open_front).apply_panel(), "{key}: {:?}", error(&mut open_front));
+        open_front.run_steps(8);
+    }
+    let open_front = app(&mut open_front).doc().document.to_string();
+    for project in [open_front.as_str(), &lever, PROJECTS[3], PROJECTS[0]] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), project);
+        let original = app(&mut h).doc().document.clone();
+        for cmd in forms::commands() {
+            // These windows have their own Apply and their lists hide no box (the report).
+            if matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list") {
+                continue;
+            }
+            // A station removed on the step-through's top tube panics in the engine (the report).
+            if cmd == "profile" && project == open_front {
+                continue;
+            }
+            // The selectors that change which boxes the form has, one at a time.
+            let open = |h: &mut Harness<'static, State>, selector: &Option<(String, String)>| {
+                app(h).close_panel();
+                // An accepted press changed the project: each row starts from the sample.
+                if app(h).doc().document != original {
+                    app(h).commit(original.clone(), "test", "");
+                }
+                app(h).open_command(cmd);
+                h.run_steps(2);
+                if let Some((key, value)) = selector {
+                    app(h).choose_form_selector(key, value.clone());
+                    h.run_steps(2);
+                }
+                app(h).panel().is_some_and(|p| p.cmd == cmd)
+            };
+            if !open(&mut h, &None) {
+                continue;
+            }
+            let mut selectors = vec![None];
+            for f in app(&mut h).form().map(|f| f.fields.clone()).unwrap_or_default() {
+                if let (Kind::Choice(options), forms::Behaviour::Selector) = (&f.kind, f.behaviour) {
+                    selectors.extend(options.iter().filter(|(v, _)| *v != f.value).map(|(v, _)| Some((f.key.clone(), v.clone()))));
+                }
+            }
+            for selector in selectors {
+                if !open(&mut h, &selector) {
+                    continue;
+                }
+                let Some(form) = app(&mut h).form() else { continue };
+                let draft = |f: &forms::Field| f.behaviour == forms::Behaviour::Draft && f.enabled;
+                let numbers: Vec<String> =
+                    form.fields.iter().filter(|f| draft(f) && matches!(f.kind, Kind::Number { .. })).map(|f| f.key.clone()).collect();
+                let mut switches = Vec::new();
+                let pick = |f: &forms::Field| f.behaviour == forms::Behaviour::Selector && f.enabled && selector.is_none();
+                for f in form.fields.iter().filter(|f| draft(f) || pick(f)) {
+                    match &f.kind {
+                        Kind::Check if draft(f) => switches.extend([(f.key.clone(), "true".to_owned(), "false".to_owned()), (f.key.clone(), "false".to_owned(), "true".to_owned())]),
+                        // Two other rows of a list, and "none": long catalogue lists repeat themselves.
+                        Kind::Choice(options) => {
+                            let others = options.iter().filter(|(v, _)| *v != f.value);
+                            for (value, _) in others.enumerate().filter(|(i, (v, _))| *i < 2 || v == "none").map(|(_, o)| o) {
+                                if f.behaviour == forms::Behaviour::Draft {
+                                    switches.push((f.key.clone(), value.clone(), f.value.clone()));
+                                }
+                                switches.push((f.key.clone(), f.value.clone(), value.clone()));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                for (switch, from, to) in switches {
+                    for number in &numbers {
+                        for bad in ["5000", "abc"] {
+                            let row = format!("{cmd} {selector:?} | {switch} {from}>{to} | {number}={bad}");
+                            // Numbered rows (stations, rings) are one row of the table.
+                            let plain = |k: &str| k.chars().filter(|c| !c.is_ascii_digit()).collect::<String>();
+                            let kind = format!("{cmd} {} {from}>{to} {} {bad}", plain(&switch), plain(number));
+                            if seen.contains(&kind) || !open(&mut h, &selector) {
+                                continue;
+                            }
+                            let keys: Vec<String> = app(&mut h).form().map(|f| f.fields.iter().map(|f| f.key.clone()).collect()).unwrap_or_default();
+                            if !keys.contains(&switch) || !keys.contains(number) {
+                                continue;
+                            }
+                            seen.insert(kind);
+                            // A study of hands and levers needs one hand to be a study at all.
+                            if keys.iter().any(|k| k == "left:hand") && number != "left:hand" {
+                                put(&mut h, "left:hand", "40");
+                            }
+                            let list = app(&mut h).form().unwrap().field(&switch).unwrap().behaviour == forms::Behaviour::Selector;
+                            if !list {
+                                put(&mut h, &switch, &from);
+                            }
+                            put(&mut h, number, bad);
+                            // The steering study is pressed by its own button.
+                            // Its step is read by the other button, which is what Apply runs.
+                            let pose = keys.iter().any(|k| k == "left:hand") && number != "step_deg";
+                            let press = |h: &mut Harness<'static, State>| {
+                                let done = if pose {
+                                    app(h).choose_form_action("pose");
+                                    h.run_steps(5);
+                                    error(h).is_none()
+                                } else {
+                                    app(h).apply_panel()
+                                };
+                                h.run_steps(3);
+                                done
+                            };
+                            if press(&mut h) || app(&mut h).panel().is_none_or(|p| p.cmd != cmd) {
+                                continue;
+                            }
+                            let Some(said) = error(&mut h) else { continue };
+                            if app(&mut h).form().is_none_or(|f| f.field(&switch).is_none()) {
+                                continue;
+                            }
+                            if list {
+                                app(&mut h).choose_form_selector(&switch, to.clone());
+                                h.run_steps(3);
+                            } else {
+                                put(&mut h, &switch, &to);
+                            }
+                            let stays = error(&mut h);
+                            let accepted = press(&mut h);
+                            let next = error(&mut h);
+                            rows += 1;
+                            let line = format!("{row} | \"{said}\" | {} | next {}", if stays.is_some() { "stays" } else { "goes" }, if accepted { "accepts".to_owned() } else { format!("refuses {next:?}") });
+                            println!("ROW {line}");
+                            // Another refusal in its place is the next press's to say.
+                            if accepted == stays.is_some() && (accepted || next.as_deref() == Some(said.as_str())) {
+                                wrong.push(line);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(rows > 100, "{rows} rows");
+    assert!(wrong.is_empty(), "{} of {rows}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// A reason under a box is the engine's: a range only when the size failed for that range.
