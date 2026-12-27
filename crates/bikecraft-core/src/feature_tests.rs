@@ -1695,10 +1695,11 @@ fn a_drill_wrap_says_which_way_it_reads_in_its_language() {
         let reversed = format!("{} > {}", reversed[1], reversed[0]);
         // DXF text is in plain letters.
         let (way, reversed) = (crate::hole_wrap::plain(way), crate::hole_wrap::plain(&reversed));
-        assert!(text.contains(&way) || text.contains(&reversed), "{language}: {text}");
-        assert_eq!(text.contains("HT > BB") || text.contains("BB > HT"), language == "en", "{language}");
+        let header = braze_header(&text);
+        assert!(header.contains(&way) || header.contains(&reversed), "{language}: {header}");
+        assert_eq!(header.contains("HT > BB") || header.contains("BB > HT"), language == "en", "{language}");
         if language == "de" {
-            assert!(text.contains("OBEN / ") && !text.contains("DRIVE") && !text.contains("LEFT"), "{text}");
+            assert!(header.contains("OBEN / ") && !text.contains("DRIVE") && !text.contains("LEFT"), "{text}");
         }
     }
 }
