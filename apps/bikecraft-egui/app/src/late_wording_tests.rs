@@ -1499,7 +1499,11 @@ fn a_size_run_or_steering_limit_names_its_box() {
 // ----- round 15: the size run window ------------------------------------------------------
 
 fn sizes(lang: Lang) -> Harness<'static, State> {
-    let mut h = harness(egui::vec2(1440.0, 2600.0), PROJECTS[0]);
+    sizes_at(lang, egui::vec2(1440.0, 2600.0))
+}
+
+fn sizes_at(lang: Lang, size: egui::Vec2) -> Harness<'static, State> {
+    let mut h = harness(size, PROJECTS[0]);
     app(&mut h).settings.lang = lang;
     app(&mut h).new_from_starter("metal_endurance_road_l");
     h.run_steps(5);
@@ -1564,12 +1568,11 @@ fn size_refusal(h: &mut Harness<'static, State>, lang: Lang, sentence: &str) {
     settle(h, |h| read(h).iter().any(|t| t == sentence) && invalid(h) == [true]);
     assert!(read(h).iter().any(|t| t == sentence), "{sentence}: {:?}", read(h));
     assert_eq!(invalid(h), [true], "{sentence}: one marked, focused box");
-    let create = lang.f("run.create", &[("n", "4")]);
     let history = app(h).doc().history.current();
-    for n in h.query_all_by_role(egui::Role::Button).filter(|n| n.accesskit_node().label().is_some_and(|l| l == create)) {
-        assert!(n.accesskit_node().data().is_disabled(), "{sentence}: create enabled");
-        n.click();
-    }
+    let buttons = create_buttons(h, lang);
+    assert_eq!(buttons.len(), 1, "{sentence}: {buttons:?}");
+    assert!(buttons[0].1, "{sentence}: create enabled");
+    h.get_by_role_and_label(egui::Role::Button, &buttons[0].0).click();
     h.run_steps(8);
     assert_eq!(app(h).doc().history.current(), history);
 }
@@ -1594,6 +1597,7 @@ fn a_size_count_out_of_range_is_refused_not_replaced() {
             retype(&mut h, typed);
             size_refusal(&mut h, lang, &sentence);
             assert_eq!(invalid(&h).len(), 1);
+            h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
             retype(&mut h, "2");
             settle(&mut h, |h| invalid(h).is_empty() && !read(h).contains(&sentence));
             assert!(invalid(&h).is_empty() && !read(&h).contains(&sentence), "{typed} then 2");
@@ -1608,6 +1612,12 @@ fn a_size_row_override_out_of_range_names_the_size_and_its_box() {
             (lang.t("riderProfile.field.inseam_mm"), "A", "5000", false, "450 mm", "1100 mm"),
             ("Stack", "A", "5000", true, "200 mm", "1000 mm"),
             (lang.t("run.seat"), "C", "50", true, "200 mm", "800 mm"),
+            ("Reach", "B", "5000", true, "100 mm", "700 mm"),
+            (lang.t("riderProfile.field.arm_mm"), "B", "5000", false, "450 mm", "950 mm"),
+            (lang.t("riderProfile.field.torso_mm"), "C", "5000", false, "350 mm", "850 mm"),
+            (lang.t("riderProfile.field.foot_mm"), "D", "5000", false, "150 mm", "350 mm"),
+            (lang.t("run.lower"), "E", "5000", false, "900 mm", "2300 mm"),
+            (lang.t("run.upper"), "F", "5000", false, "900 mm", "2300 mm"),
         ] {
             let mut h = sizes(lang);
             settle(&mut h, |h| h.query_by_label(lang.t("run.details")).is_some());
@@ -1711,5 +1721,230 @@ fn a_refusal_goes_when_the_edit_it_asks_to_undo_is_undone() {
             put(&mut h, key, &was);
             assert_eq!((error(&mut h), marked(&mut h)), (None, None), "{key} put back, other edit {other}");
         }
+    }
+}
+
+/// The footer's create button, with or without a number, as (label, disabled).
+fn create_buttons(h: &Harness<'static, State>, lang: Lang) -> Vec<(String, bool)> {
+    let bare = lang.t("cmd.size_run").trim_end_matches('\u{2026}');
+    let counted: Vec<String> = (2..=24).map(|n| lang.f("run.create", &[("n", &n.to_string())])).collect();
+    h.query_all_by_role(egui::Role::Button)
+        .filter_map(|n| {
+            let label = n.accesskit_node().label()?.to_string();
+            (label == bare || label == lang.t("run.one") || counted.contains(&label))
+                .then(|| (label, n.accesskit_node().data().is_disabled()))
+        })
+        .collect()
+}
+
+/// The sentence stands right under the marked box, on screen.
+fn assert_under(h: &mut Harness<'static, State>, size: egui::Vec2, sentence: &str) {
+    settle(h, |h| read(h).iter().any(|t| t == sentence) && invalid(h) == [true]);
+    h.run_steps(8);
+    let boxes: Vec<egui::Rect> = [egui::Role::SpinButton, egui::Role::TextInput]
+        .into_iter()
+        .flat_map(|role| h.query_all_by_role(role).collect::<Vec<_>>())
+        .filter(|n| n.accesskit_node().data().invalid() == Some(egui::accesskit::Invalid::True))
+        .map(|n| n.rect())
+        .collect();
+    let said: Vec<egui::Rect> = h
+        .query_all_by_role(egui::Role::Label)
+        .filter(|n| n.accesskit_node().value().is_some_and(|v| v == sentence))
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!((boxes.len(), said.len()), (1, 1), "{size:?} {sentence}: {boxes:?} {said:?}");
+    let gap = said[0].top() - boxes[0].bottom();
+    assert!((-1.0..=48.0).contains(&gap), "{size:?} {sentence}: box {:?}, sentence {:?}", boxes[0], said[0]);
+    assert!(said[0].top() >= 0.0 && said[0].bottom() <= size.y, "{size:?} {sentence}: off screen {:?}", said[0]);
+    assert_eq!(invalid(h), [true], "{sentence}: the focus stays on the box");
+}
+
+fn open_header(h: &mut Harness<'static, State>, name: &str) {
+    settle(h, |h| h.query_by_label(name).is_some());
+    h.get_by_label(name).click_accesskit();
+    h.run_steps(8);
+}
+
+#[test]
+fn a_size_run_sentence_stands_under_its_box() {
+    let lang = Lang::It;
+    for size in [egui::vec2(390., 844.), egui::vec2(844., 390.), egui::vec2(1700., 1000.)] {
+        let mut h = sizes_at(lang, size);
+        settle(&mut h, |h| h.query_all_by_role(egui::Role::SpinButton).count() >= 2);
+        h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+        retype(&mut h, "99");
+        assert_under(&mut h, size, &closed(lang, lang.t("run.sizeRun.larger"), "0", "12"));
+
+        let mut h = sizes_at(lang, size);
+        open_header(&mut h, lang.t("run.targets"));
+        tick_and_type(&mut h, &format!("A {}", lang.t("run.height")), "-5");
+        let height = [("field", lang.t("run.height")), ("limit", "0 mm"), ("min", "0 mm")];
+        assert_under(&mut h, size, &lang.f("diagram.refusal.above", &height));
+
+        let mut h = sizes_at(lang, size);
+        open_header(&mut h, lang.t("run.details"));
+        tick_and_type(&mut h, "A Stack", "5000");
+        let field = format!("{FIRST} \u{b7} Stack");
+        assert_under(&mut h, size, &lang.f("geometry.range.open", &[("field", &field), ("min", "200 mm"), ("max", "1000 mm")]));
+
+        // A repeated label: its sentence belongs to the label's box.
+        let mut h = sizes_at(lang, size);
+        open_header(&mut h, lang.t("run.details"));
+        let name = lang.t("run.size");
+        settle(&mut h, |h| h.query_by_role_and_label(egui::Role::TextInput, name).is_some());
+        h.get_by_role_and_label(egui::Role::TextInput, name).focus();
+        h.run_steps(3);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.event(egui::Event::Text("L".into()));
+        assert_under(&mut h, size, lang.t("run.invalidLabel"));
+    }
+}
+
+#[test]
+fn an_emptied_size_count_is_asked_for_not_replaced() {
+    for lang in [Lang::It, Lang::De] {
+        let name = lang.t("run.sizeRun.larger");
+        let empty = lang.f("field_invalid", &[("field", name), ("text", "")]);
+        for first in ["2,5", "3"] {
+            let mut h = sizes(lang);
+            h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+            retype(&mut h, first);
+            h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+            h.run_steps(3);
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.key_press(egui::Key::Backspace);
+            h.run_steps(3);
+            h.key_press(egui::Key::Enter);
+            size_refusal(&mut h, lang, &empty);
+            let whole = format!("{name}: {}", lang.t("diagram.refusal.whole"));
+            assert!(!read(&h).contains(&whole), "{:?}", read(&h));
+            let shown = h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().accesskit_node().value();
+            assert!(shown.as_deref().is_none_or(str::is_empty), "{first}: the box shows {shown:?}");
+            h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+            retype(&mut h, "3");
+            settle(&mut h, |h| create_buttons(h, lang) == [(lang.f("run.create", &[("n", "5")]), false)]);
+            assert_eq!(create_buttons(&h, lang), [(lang.f("run.create", &[("n", "5")]), false)], "{first} emptied then 3");
+            assert!(invalid(&h).is_empty() && !read(&h).contains(&empty));
+        }
+    }
+}
+
+#[test]
+fn a_refused_size_count_leaves_the_button_without_a_number() {
+    for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+        let mut h = sizes(lang);
+        settle(&mut h, |h| h.query_all_by_role(egui::Role::SpinButton).count() >= 2);
+        h.query_all_by_role(egui::Role::SpinButton).nth(1).unwrap().focus();
+        retype(&mut h, "99");
+        let bare = [(lang.t("cmd.size_run").trim_end_matches('\u{2026}').to_owned(), true)];
+        settle(&mut h, |h| create_buttons(h, lang) == bare);
+        assert_eq!(create_buttons(&h, lang), bare);
+    }
+}
+
+/// As [`optional`], reaching the value box by its name: on a small screen Tab goes elsewhere.
+fn tick_and_type(h: &mut Harness<'static, State>, name: &str, text: &str) {
+    settle(h, |h| h.query_by_role_and_label(egui::Role::CheckBox, name).is_some());
+    h.get_by_role_and_label(egui::Role::CheckBox, name).click_accesskit();
+    h.run_steps(8);
+    // Focus brings the box into view, where a click then lands on it.
+    h.get_by_role_and_label(egui::Role::SpinButton, name).focus();
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::Role::SpinButton, name).click();
+    retype(h, text);
+}
+
+/// The window opened on the starter with `change` made to the saved project first.
+fn sizes_with(lang: Lang, change: impl Fn(&mut serde_json::Value)) -> Harness<'static, State> {
+    let mut h = harness(egui::vec2(1440.0, 2600.0), PROJECTS[0]);
+    app(&mut h).settings.lang = lang;
+    app(&mut h).new_from_starter("metal_endurance_road_l");
+    h.run_steps(5);
+    let mut doc = app(&mut h).doc().document.clone();
+    change(&mut doc);
+    assert!(app(&mut h).load(doc, None, "changed", true));
+    h.run_steps(5);
+    app(&mut h).run_command("size_run", &egui::Context::default());
+    h.run_steps(8);
+    h
+}
+
+/// The first size is named in one of the window's own sentences, and nothing is created.
+fn size_cannot_be_made(h: &mut Harness<'static, State>, lang: Lang, id: &str) {
+    let said = lang.f(id, &[("size", FIRST)]);
+    settle(h, |h| read(h).contains(&said));
+    assert!(read(h).contains(&said), "{said}: {:?}", read(h));
+    let raw: Vec<_> = read(h)
+        .into_iter()
+        .filter(|t| ["Cannot ", "Invalid ", "Review ", "Locked", "Unmet", "payload", "validation_error"].iter().any(|r| t.contains(r)))
+        .collect();
+    assert!(raw.is_empty(), "{raw:?}");
+    let buttons = create_buttons(h, lang);
+    assert!(buttons.len() == 1 && buttons[0].1, "{said}: {buttons:?}");
+}
+
+#[test]
+fn a_solve_mode_or_a_frame_lock_that_stops_a_size_is_said() {
+    for lang in [Lang::It, Lang::De] {
+        for (key, value) in [("frame_locked", serde_json::json!(true)), ("mode", serde_json::json!("effective_top_tube_stack")), ("locked_fields", serde_json::json!(["stack"]))] {
+            let mut h = sizes_with(lang, |doc| doc["constraints"][key] = value.clone());
+            open_header(&mut h, lang.t("run.details"));
+            size_cannot_be_made(&mut h, lang, "run.sizeRun.rowGround");
+        }
+    }
+}
+
+#[test]
+fn catalogue_steps_that_cannot_be_made_are_said() {
+    for lang in [Lang::It, Lang::De] {
+        let mut h = sizes(lang);
+        settle(&mut h, |h| h.query_by_role_and_label(egui::Role::TextInput, "A Stack mm").is_some());
+        h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").focus();
+        // Two steps of 200 mm take the smallest size's stack below anything buildable.
+        retype(&mut h, "200");
+        open_header(&mut h, lang.t("run.details"));
+        size_cannot_be_made(&mut h, lang, "run.sizeRun.rowGround");
+    }
+}
+
+#[test]
+fn a_repeated_size_label_is_said_and_stops_create() {
+    for lang in [Lang::It, Lang::De] {
+        let mut h = sizes(lang);
+        open_header(&mut h, lang.t("run.details"));
+        let name = lang.t("run.size");
+        settle(&mut h, |h| h.query_by_role_and_label(egui::Role::TextInput, name).is_some());
+        h.get_by_role_and_label(egui::Role::TextInput, name).focus();
+        retype(&mut h, "L");
+        let said = lang.t("run.invalidLabel");
+        settle(&mut h, |h| read(h).iter().any(|t| t == said));
+        assert_eq!(invalid(&h).len(), 1, "{:?}", read(&h));
+        assert_eq!(read(&h).iter().filter(|t| *t == said).count(), 1);
+        let buttons = create_buttons(&h, lang);
+        assert!(buttons.len() == 1 && buttons[0].1, "{buttons:?}");
+    }
+}
+
+#[test]
+fn creating_saves_exactly_the_sizes_asked_for() {
+    let lang = Lang::It;
+    for (smaller, larger, ids) in [("2", "2", [-2, -1, 0, 1, 2]), ("1", "3", [-1, 0, 1, 2, 3])] {
+        let mut h = sizes(lang);
+        for (box_index, count) in [(0, smaller), (1, larger)] {
+            settle(&mut h, |h| h.query_all_by_role(egui::Role::SpinButton).count() >= 2);
+            h.query_all_by_role(egui::Role::SpinButton).nth(box_index).unwrap().focus();
+            retype(&mut h, count);
+        }
+        let ready = [(lang.f("run.create", &[("n", "4")]), false)];
+        settle(&mut h, |h| create_buttons(h, lang) == ready);
+        assert_eq!(create_buttons(&h, lang), ready);
+        h.get_by_role_and_label(egui::Role::Button, &ready[0].0).click();
+        settle(&mut h, |_| false);
+        let saved = bikecraft_host::project::save(&app(&mut h).doc().document);
+        let saved: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+        let members = crate::engine::frame(&saved)["size_family"]["members"].as_array().unwrap();
+        let mut made: Vec<i64> = members.iter().map(|m| m["id"].as_i64().unwrap()).collect();
+        made.sort_unstable();
+        assert_eq!(made, ids, "{smaller} smaller, {larger} larger");
     }
 }

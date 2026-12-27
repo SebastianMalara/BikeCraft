@@ -79,8 +79,28 @@ pub struct Editor {
     refused: Option<(String, String)>,
     boxes: Vec<(String, egui::Id)>,
     focused: Option<String>,
+    // The sentence that stands under its box, as (box, sentence), and where it was drawn.
+    under: Option<(String, String)>,
+    said_at: Option<egui::Id>,
     recover: bool,
     confirm_requested: bool,
+}
+
+/// Says a refusal directly under the row of boxes `drawn` holds, if it is about one of
+/// them. The ids below, and so the focus, are the same with and without it.
+fn say(ui: &mut Ui, under: &Option<(String, String)>, at: &mut Option<egui::Id>, drawn: &[(String, egui::Id)]) {
+    let Some((_, said)) = under.as_ref().filter(|(key, _)| drawn.iter().any(|(k, _)| k == key)) else {
+        ui.skip_ahead_auto_ids(1);
+        return;
+    };
+    let caption = ui.colored_label(theme::tokens(ui.ctx()).error, said);
+    let seen = egui::Id::NULL.with("size-run-said");
+    if ui.data(|d| d.get_temp::<String>(seen)).as_ref() != Some(said) {
+        // Below the fold it would not be read; scrolling leaves the focus where it is.
+        caption.scroll_to_me(None);
+        ui.data_mut(|d| d.insert_temp(seen, said.clone()));
+    }
+    *at = Some(caption.id);
 }
 
 fn text(ui: &mut Ui, label: &str, member: i64, v: &mut Value, invalid: bool) -> bool {
@@ -524,6 +544,7 @@ impl Editor {
                     ui.label(format!("{} · ±60° / 15° · {}°", l.t("cmd.steering"), mm(l, &toe["crank_phase_deg"])));
                 }
                 if self.inspect != 0 {
+                    let from = self.boxes.len();
                     ui.horizontal_wrapped(|ui| {
                         let invalid = self.invalid_label && self.edited_label == self.inspect;
                         if text(ui, l.t("run.size"), self.inspect, &mut cell["label"], invalid) {
@@ -532,7 +553,9 @@ impl Editor {
                         if cell["label"] == "" {
                             cell["label"] = Value::Null;
                         }
+                        self.boxes.push((format!("label/{}", self.inspect), egui::Id::unique(("size-label", self.inspect))));
                     });
+                    say(ui, &self.under, &mut self.said_at, &self.boxes[from..]);
                     let mut fields = Vec::new();
                     for (key, name) in [
                         ("stack", "Stack"),
@@ -544,6 +567,7 @@ impl Editor {
                         ("front_tire_height", l.t("geometry.field.front_tire_height")),
                         ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
                     ] {
+                        let from = self.boxes.len();
                         ui.horizontal_wrapped(|ui| {
                             let initial = match key {
                                 "wheel_bsd" => 584.,
@@ -572,6 +596,7 @@ impl Editor {
                                 reset_field(cell, key);
                             }
                         });
+                        say(ui, &self.under, &mut self.said_at, &self.boxes[from..]);
                     }
                     crate::forms::diagram::size_run_guide(ui, options, l, "size_run_overrides", &fields);
                     for key in ["previous", "current", "targets"] {
@@ -591,6 +616,7 @@ impl Editor {
                     }
                 }
                 let mut fields = Vec::new();
+                let from = self.boxes.len();
                 ui.horizontal_wrapped(|ui| {
                     for (k, n) in [("inseam", 800.), ("arm", 620.), ("torso", 560.), ("foot", 260.)] {
                         let name = l.t(&format!("riderProfile.field.{k}_mm"));
@@ -606,6 +632,8 @@ impl Editor {
                         fields.push((k, name, field.id));
                     }
                 });
+                say(ui, &self.under, &mut self.said_at, &self.boxes[from..]);
+                let from = self.boxes.len();
                 ui.horizontal_wrapped(|ui| {
                     for (k, key, sign) in [("lower", "run.lower", -1.), ("upper", "run.upper", 1.)] {
                         let halfway = row["rider"]["height"].as_f64().unwrap_or(1700.) + sign * half_step;
@@ -619,9 +647,10 @@ impl Editor {
                         }
                     }
                 });
+                say(ui, &self.under, &mut self.said_at, &self.boxes[from..]);
                 crate::forms::diagram::size_run_guide(ui, options, l, "size_run_rider", &fields);
                 let at = format!("rows/{}/fit/", self.inspect);
-                inspectors::fit(ui, l, options, row, cell, &mut self.destination, (&at, &mut self.boxes));
+                inspectors::fit(ui, l, options, row, cell, &mut self.destination, (&at, &mut self.boxes, &self.under, &mut self.said_at));
                 inspectors::diagnostics(ui, l, row, &mut self.destination);
             });
         });

@@ -152,6 +152,10 @@ pub(super) fn contact_letter(key: &str) -> char {
     }
 }
 
+/// Where the contact boxes are recorded: their rule name, the frame's boxes, and the
+/// sentence that may stand under one of their rows.
+type Places<'a> = (&'a str, &'a mut Vec<(String, egui::Id)>, &'a Option<(String, String)>, &'a mut Option<egui::Id>);
+
 pub(super) fn fit(
     ui: &mut Ui,
     l: Lang,
@@ -159,7 +163,7 @@ pub(super) fn fit(
     row: &Value,
     cell: &mut Value,
     link: &mut Option<Link>,
-    (at_box, boxes): (&str, &mut Vec<(String, egui::Id)>),
+    (at_box, boxes, under, said_at): Places<'_>,
 ) {
     let post = &row["post"];
     if post["insertion_mm"].is_number() {
@@ -191,6 +195,7 @@ pub(super) fn fit(
         let mut fields = Vec::new();
         for target in row["fit"].as_array().into_iter().flatten() {
             let name = target["id"].as_str().unwrap();
+            let from = boxes.len();
             ui.horizontal_wrapped(|ui| {
                 if inspection_link(ui, l.t(&format!("fit.target.{name}"))).clicked() {
                     *link = Some(Link::new("assisted_fit", name));
@@ -206,6 +211,7 @@ pub(super) fn fit(
                     boxes.push((format!("{at_box}{k}"), field.id));
                 }
             });
+            say(ui, under, said_at, &boxes[from..]);
             let s = &target["suggestion"];
             if s.is_object() && target["status"] == "proposal" {
                 let message = if name.starts_with("saddle") {

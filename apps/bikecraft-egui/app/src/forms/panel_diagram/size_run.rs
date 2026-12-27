@@ -2,11 +2,14 @@
 use crate::forms::diagram::{self, Slot, Spec};
 use egui::{Id, Ui};
 
-use super::{input, json, measure, numeric_field, projects, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
+use super::{input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
 use crate::export_job;
 use bikecraft_core::size_run::{self, active};
 use bikecraft_sheet_pdf::job::Job;
 use bikecraft_ui_kit::widgets;
+
+/// What a count box holds once emptied: a missing value, never a number.
+const EMPTIED: f64 = -1e300;
 
 const STEP_FIELDS: [[&str; 3]; 2] = [["down_stack", "down_reach", "down_seat"], ["up_stack", "up_reach", "up_seat"]];
 
@@ -34,6 +37,8 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             ui.label(l.t("run.sizeRun.suggested"));
         }
     });
+    state.boxes.push(("label/0".into(), Id::unique(("size-label", 0_i64))));
+    say(ui, &state.under, &mut state.said_at, &state.boxes[state.boxes.len() - 1..]);
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(l.t("run.sizeRun.catalogue"));
         let current = state.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
@@ -73,17 +78,37 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 *draft = serde_json::from_value::<[f64; 3]>(r[key].clone()).ok().map(|steps| steps.map(|n| n.to_string()));
             }
             let has_source = r["source"].is_string();
-            let mut n = r[count].as_f64().unwrap_or(2.);
+            let mut n = match r.get(count) {
+                Some(Value::Null) => EMPTIED,
+                value => value.and_then(Value::as_f64).unwrap_or(2.),
+            };
+            let from = state.boxes.len();
             ui.horizontal_wrapped(|ui| {
                 let heading = ui.strong(l.t(title));
                 let count_label = ui.label(l.t("run.sizeRun.count"));
-                let count_field = numeric_field(ui.add(measure(l, &mut n)).labelled_by(heading.id).labelled_by(count_label.id));
+                let number = measure(l, &mut n)
+                    .custom_formatter(move |v, digits| if v == EMPTIED { String::new() } else { l.number(v, *digits.end()) })
+                    .custom_parser(|s| if s.trim().is_empty() { Some(EMPTIED) } else { parse_step(s) });
+                let count_field = numeric_field(ui.add(number).labelled_by(heading.id).labelled_by(count_label.id));
                 state.boxes.push((count.into(), count_field.id));
                 if count_field.changed() {
+                    // Dragging an emptied box starts from none.
                     if count_field.dragged() {
-                        n = n.round();
+                        n = if n < EMPTIED / 2. { 0. } else { n.round() };
                     }
-                    r[count] = if n.fract() == 0. && n.abs() < 1e9 { json!(n as i64) } else { json!(n) };
+                    r[count] = if n < EMPTIED / 2. {
+                        Value::Null
+                    } else if n.fract() == 0. && n.abs() < 1e9 {
+                        json!(n as i64)
+                    } else {
+                        json!(n)
+                    };
+                }
+                if n == EMPTIED {
+                    ui.ctx().accesskit_node_builder(count_field.id, |node| {
+                        node.clear_numeric_value();
+                        node.set_value("");
+                    });
                 }
                 if n == 0. {
                     ui.label(l.t("run.sizeRun.unused"));
@@ -98,6 +123,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                     ui.label(l.t("run.sizeRun.inherited"));
                 }
             });
+            say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
             let mut values =
                 draft.clone().unwrap_or_else(|| if has_source { steps[i].map(|n| l.number(n, 2)) } else { Default::default() });
             let mut changed = false;
@@ -175,6 +201,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     }
     guide(ui, options, l, "size_run", &fields);
     egui::CollapsingHeader::new(l.t("run.angleLimits")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
+        let from = state.boxes.len();
         let fields = ui
             .horizontal_wrapped(|ui| {
                 [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
@@ -185,9 +212,11 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 })
             })
             .inner;
+        say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_angles", &fields);
     });
     egui::CollapsingHeader::new(l.t("run.targets")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
+        let from = state.boxes.len();
         let fields = ui
             .horizontal_wrapped(|ui| {
                 [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
@@ -200,6 +229,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 )
             })
             .inner;
+        say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_targets", &fields);
         ui.horizontal_wrapped(|ui| {
             for (group, name) in [
@@ -221,6 +251,9 @@ pub(super) fn refusal(lang: Lang, rules: &Value, rows: &Value, sizes: &[i64], fr
     let said = |id: &str, field: &str, lo: String, hi: String| lang.f(id, &[("field", field), ("min", &lo), ("max", &hi)]);
     let closed = "geometry.range.closed";
     for (key, name) in [("smaller", "run.sizeRun.smaller"), ("larger", "run.sizeRun.larger")] {
+        if rules.get(key).is_some_and(Value::is_null) {
+            return Some((key.into(), lang.f("field_invalid", &[("field", lang.t(name)), ("text", "")])));
+        }
         let Some(n) = rules[key].as_f64() else { continue };
         if !(0. ..=12.).contains(&n) {
             return Some((key.into(), said(closed, lang.t(name), "0".into(), "12".into())));
@@ -307,10 +340,10 @@ pub(super) fn row_sentence(lang: Lang, row: &Value) -> Option<String> {
     Some(lang.f(id, &[("size", row["label"].as_str().unwrap_or_default())]))
 }
 
-/// Marks the refused box as the other panels do, and gives it focus back once, when the
-/// person leaves it.
+/// Marks the refused box as the other panels do, and gives it focus back once for each
+/// sentence, when the person leaves it.
 fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
-    let Some((key, _)) = &state.refused else {
+    let Some((key, said)) = &state.refused else {
         state.focused = None;
         return;
     };
@@ -321,8 +354,8 @@ fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
         ui.ctx().accesskit_node_builder(id, |node| node.set_invalid(egui::accesskit::Invalid::True));
         describe(ui, id, caption);
     }
-    if state.focused.as_ref() != Some(key) && field.lost_focus() {
-        state.focused = Some(key.clone());
+    if state.focused.as_ref() != Some(said) && field.lost_focus() {
+        state.focused = Some(said.clone());
         field.scroll_to_me(Some(egui::Align::Center));
         ui.ctx().data_mut(|d| d.insert_temp(Id::NULL.with("size-run-focus"), Some(id)));
         ui.ctx().request_repaint();
@@ -449,6 +482,16 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             if state.apply {
                 ui.disable();
             }
+            // A sentence goes under its box when that box is on screen; else by the comparison.
+            state.under = state
+                .refused
+                .clone()
+                .or_else(|| state.invalid_label.then(|| (format!("label/{}", state.edited_label), lang.t("run.invalidLabel").into())))
+                .filter(|(key, _)| state.boxes.iter().any(|(k, _)| k == key));
+            if state.under.is_none() {
+                ui.data_mut(|d| d.remove_temp::<String>(Id::NULL.with("size-run-said")));
+            }
+            state.said_at = None;
             state.boxes.clear();
             setup(&mut state, ui, lang, app.engine.svg_options());
             let fresh = state.key == state.request_key(app);
@@ -490,7 +533,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 }
             }
             let message = message.to_owned();
-            let caption = (!bad_step && !message.is_empty())
+            let below = state.under.as_ref().is_some_and(|(_, said)| *said == message);
+            let caption = (!bad_step && !below && !message.is_empty())
                 .then(|| ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id);
             // The boxes below keep their ids, and the focus, whether or not a message shows.
             if caption.is_none() {
@@ -510,7 +554,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             state.comparison(ui, lang, app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
-            if let Some(caption) = caption.filter(|_| fresh) {
+            if let Some(caption) = state.said_at.or(caption).filter(|_| fresh) {
                 mark(&mut state, ui, app.tokens.error, caption);
             }
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
@@ -569,7 +613,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
     let count = state.selected().len();
     let enabled = count > 0 && fresh && !state.apply && !state.invalid_label && state.error.is_empty() && state.reply["can_apply"] == true;
-    let label = create_label(lang, count);
+    let label = state.create_label(lang, count);
     if state.create_label != label {
         state.create_label = label;
         ui.ctx().request_repaint();
@@ -599,15 +643,18 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     app.panel_mut().unwrap().sizes = Some(state);
 }
 
-fn create_label(l: Lang, count: usize) -> String {
-    if count == 1 {
-        l.t("run.one").to_owned()
-    } else {
-        l.f("run.create", &[("n", &count.to_string())])
-    }
-}
-
 impl Editor {
+    fn create_label(&self, l: Lang, count: usize) -> String {
+        // A refused count makes no number of sizes: the button names none.
+        if matches!(&self.refused, Some((key, _)) if key == "smaller" || key == "larger") {
+            l.t("cmd.size_run").trim_end_matches('…').to_owned()
+        } else if count == 1 {
+            l.t("run.one").to_owned()
+        } else {
+            l.f("run.create", &[("n", &count.to_string())])
+        }
+    }
+
     fn panel_diagram_inspect_action(&mut self, app: &BikeCraftApp, ui: &mut Ui) -> bool {
         let Some(link) = &self.destination else { return false };
         let l = app.lang();
@@ -640,7 +687,7 @@ impl Editor {
             if !allowed {
                 ui.label(l.t("run.sizeRun.inspectUnavailable"));
             }
-            (format!("{} → {name} · {title}", create_label(l, self.selected().len())), allowed)
+            (format!("{} → {name} · {title}", self.create_label(l, self.selected().len())), allowed)
         };
         let clicked = ui.add_enabled(fresh && allowed, egui::Button::new(label).wrap()).clicked();
         if ui.button(l.t("run.sizeRun.clearLink")).clicked() {
