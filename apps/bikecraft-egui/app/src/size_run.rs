@@ -244,12 +244,12 @@ impl Editor {
         if self.key == key {
             // The refusal stays; its words follow the window's language.
             if self.refused.is_some() && self.worded != app.lang() {
-                self.refused = self.refusal(app, &selected, false).or_else(|| self.refusal(app, &selected, true));
+                self.refused = self.refusal(app, false).or_else(|| self.refusal(app, true));
                 self.worded = app.lang();
             }
             return None;
         }
-        (self.refused, self.worded) = (self.refusal(app, &selected, false), app.lang());
+        (self.refused, self.worded) = (self.refusal(app, false), app.lang());
         if self.refused.is_some() {
             self.error = "refusal.fallback".into();
             self.oversized = None;
@@ -306,7 +306,7 @@ impl Editor {
             Ok(reply) => {
                 self.reply = reply;
                 // A size it could not make may have a number outside the frame's range.
-                self.refused = self.refusal(app, &selected, true);
+                self.refused = self.refusal(app, true);
                 if self.refused.is_some() {
                     self.error = "refusal.fallback".into();
                 }
@@ -331,15 +331,34 @@ impl Editor {
     /// The window's refusal; `judged` when the reply in hand is of these rules.
     // Inlined: the late module is only to be reached from this window's own code.
     #[inline(always)]
-    fn refusal(&self, app: &BikeCraftApp, selected: &[i64], judged: bool) -> Option<(String, String)> {
-        let rows = &self.reply["rows"];
-        let judged = if judged { rows } else { &Value::Null };
-        panel_diagram::refusal(app.lang(), &self.rules, rows, selected, frame(&app.doc().document), judged)
+    fn refusal(&self, app: &BikeCraftApp, judged: bool) -> Option<(String, String)> {
+        let judged = if judged { &self.reply["rows"] } else { &Value::Null };
+        panel_diagram::refusal(app.lang(), &self.rules, judged)
+    }
+
+    /// Every size within the counts, in order: the preview's row, or a bare one while it
+    /// has none for it, so that each size always has its boxes.
+    fn listed(&self) -> Vec<Value> {
+        let count = |key: &str| self.rules[key].as_i64().unwrap_or(0).clamp(0, 12);
+        let base = self.rules["base"].as_str().unwrap_or_default();
+        (-count("smaller")..=count("larger"))
+            .map(|id| {
+                let had = self.reply["rows"].as_array().into_iter().flatten().find(|row| row["id"] == id);
+                had.cloned().unwrap_or_else(|| {
+                    let typed = self.rules["rows"][id.to_string()]["label"].as_str().filter(|_| id != 0);
+                    let label = typed.map_or_else(|| bikecraft_core::size_run::label(base, id as i32), str::to_owned);
+                    json!({"id":id,"label":label,"selected":!self.excluded.contains(&id),"toe":{"status":"unchecked"}})
+                })
+            })
+            .collect()
     }
 
     fn comparison(&mut self, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
         use egui::{Key, Modifiers};
-        let Some(rows) = self.reply["rows"].as_array().filter(|rows| !rows.is_empty()) else { return };
+        let rows = &self.listed();
+        if rows.is_empty() {
+            return;
+        }
         let row_focus = ui.make_persistent_id("size-run-row");
         let index = rows.iter().position(|v| v["id"] == self.inspect).unwrap_or(0);
         let mut focus = index;
@@ -462,7 +481,7 @@ impl Editor {
             ui.weak(format!(
                 "{} {}   ·   {} {unchecked}   ·   {} {excluded}",
                 l.t("run.failed"),
-                self.reply["failed"],
+                self.reply["failed"].as_u64().map_or_else(|| "—".into(), |n| n.to_string()),
                 l.t("run.unchecked"),
                 l.t("run.skip")
             ));

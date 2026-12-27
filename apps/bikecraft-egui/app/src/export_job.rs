@@ -460,7 +460,8 @@ mod tests {
         let gif = Export::encode("morph.gif", Job::Gif { frames, options: serde_json::json!({}), background: None });
         let code = gif.into_bytes().unwrap_err();
         for lang in Lang::ALL {
-            assert!(why(lang, &code).is_some_and(|said| said.contains("24 MB")), "{lang:?} {code}");
+            // Three limits share the code: the sentence names none, so none can be wrong.
+            assert!(why(lang, &code).is_some_and(|said| !said.contains(|c: char| c.is_ascii_digit())), "{lang:?} {code}");
             assert_eq!(why(lang, &format!("Error: {code}")), why(lang, &code));
             assert_eq!(why(lang, "SecurityError: blocked"), None);
         }

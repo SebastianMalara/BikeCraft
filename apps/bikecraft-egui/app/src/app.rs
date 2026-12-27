@@ -267,13 +267,14 @@ impl ParamPanel {
     /// refusals of the six main dimensions, which solve together, are about any box.
     fn about(&self, old: &[String]) -> bool {
         let changed = |i: usize| old.get(i) != self.draft.get(i);
-        // A measure whose switch is off is not used: its refusal is over.
+        // A measure whose switch is off is not used. Only the core leaves it out: what the
+        // form reads itself, it reads whatever the switch says, and would refuse again.
         let refused = self.error_field.and_then(|i| self.draft_keys.get(i));
         let off = |(i, key): (usize, &String)| {
             changed(i) && self.draft.get(i).is_some_and(|on| on == "false") && refused.is_some_and(|field| gates(key, field))
         };
         if self.draft_keys.iter().enumerate().any(off) {
-            return true;
+            return self.failed.as_ref().is_some_and(|f| !f.boxed && matches!(f.core, Some(Some(_))));
         }
         if self.failed.as_ref().is_some_and(|f| f.boxed) {
             // A value the Mass basis leaves out answers the refusal as much as the basis does.

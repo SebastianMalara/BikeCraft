@@ -117,7 +117,23 @@ fn reason(error: String) -> String {
     match error.as_str() {
         animation::SOURCE_LIMIT | animation::SIZE_LIMIT => GIF_TOO_LARGE.into(),
         raster::PIXEL_LIMIT => IMAGE_TOO_LARGE.into(),
+        // A frame too tall for the rasteriser, under the frame's own number.
+        _ if error.ends_with(raster::PIXEL_LIMIT) => GIF_TOO_LARGE.into(),
         _ => error,
+    }
+}
+
+/// For Studio's size window: on each size that failed because a number is outside a range,
+/// `refused` = [rule, field, min, max, unit]. The other reasons name no box of that window.
+fn ranges(result: &mut serde_json::Value, refused: &[(i32, Box<bikecraft_core::Refusal>)]) {
+    for row in result["rows"].as_array_mut().into_iter().flatten() {
+        let Some((_, why)) = refused.iter().find(|(id, _)| row["id"] == *id) else { continue };
+        let [Some(min), Some(max)] = why.nums else { continue };
+        if !matches!(why.rule, "open" | "closed") || !why.names[1].is_empty() {
+            continue;
+        }
+        let field = why.words.as_ref().map_or(why.names[0], |words| words[0].as_str());
+        row["refused"] = serde_json::json!([why.rule, field, min, max, why.unit]);
     }
 }
 
@@ -142,7 +158,8 @@ impl Job {
                 background,
             } => raster::encode_with_background(&svg, format, size, background)
                 .map(|image| image.bytes)
-                .map_err(reason),
+                // A side that rounds to no pixel is refused too, and is not "too large".
+                .map_err(|error| if raster::no_pixels(&svg, size) { error } else { reason(error) }),
             Self::Dxf {
                 svg,
                 view,
@@ -165,8 +182,12 @@ impl Job {
                 crate::family::encode(*package, &RESOURCES).map(|a| a.bytes)
             }
             Self::SizeRun { request } => {
-                let result = match bikecraft_core::size_run::run(&request, &RESOURCES) {
-                    Ok(result) => result,
+                let mut refused = Vec::new();
+                let result = match bikecraft_core::size_run::run_explained(&request, &RESOURCES, &mut refused) {
+                    Ok(mut result) => {
+                        ranges(&mut result, &refused);
+                        result
+                    }
                     Err(e)
                         if e.path.starts_with("/payload/rules/rows/")
                             && e.path.ends_with("/label") =>
@@ -358,5 +379,33 @@ mod tests {
                 .unwrap_err()
                 .contains("version")
         );
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+
+    fn svg(w: u32, h: u32) -> String {
+        format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\"/>")
+    }
+
+    #[test]
+    fn a_limit_code_is_given_only_where_its_sentence_is_true() {
+        let gif = |h: u32| {
+            let frames = vec![svg(10, h); 2];
+            let options = serde_json::json!({"width_px":160,"delay_ms":120,"repeat":true,"boomerang":false});
+            Job::Gif { frames, options, background: None }.run().unwrap_err()
+        };
+        // Frame height over the animation's limit, and over the raster's.
+        for h in [100, 1000] {
+            assert_eq!(gif(h), GIF_TOO_LARGE, "{h}");
+        }
+        let image = |svg: String, size| Job::Raster { svg, format: raster::Format::Png, size, background: None }.run().unwrap_err();
+        assert_eq!(image(svg(10, 10), raster::Size::Width { width_px: 6001 }), IMAGE_TOO_LARGE);
+        // A side that rounds to no pixel is not too large.
+        for size in [raster::Size::Viewport { width_px: 1, height_px: 0 }, raster::Size::Width { width_px: 1 }] {
+            assert_ne!(image(svg(100, 10), size), IMAGE_TOO_LARGE);
+        }
     }
 }

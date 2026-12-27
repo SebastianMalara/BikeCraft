@@ -1628,9 +1628,7 @@ fn a_size_row_override_out_of_range_names_the_size_and_its_box() {
     for lang in [Lang::It, Lang::De] {
         for (name, letter, typed, open, lo, hi) in [
             (lang.t("riderProfile.field.inseam_mm"), "A", "5000", false, "450 mm", "1100 mm"),
-            ("Stack", "A", "5000", true, "200 mm", "1000 mm"),
             (lang.t("run.seat"), "C", "50", true, "200 mm", "800 mm"),
-            ("Reach", "B", "5000", true, "100 mm", "700 mm"),
             (lang.t("riderProfile.field.arm_mm"), "B", "5000", false, "450 mm", "950 mm"),
             (lang.t("riderProfile.field.torso_mm"), "C", "5000", false, "350 mm", "850 mm"),
             (lang.t("riderProfile.field.foot_mm"), "D", "5000", false, "150 mm", "350 mm"),
@@ -1801,9 +1799,9 @@ fn a_size_run_sentence_stands_under_its_box() {
 
         let mut h = sizes_at(lang, size);
         open_header(&mut h, lang.t("run.details"));
-        tick_and_type(&mut h, "A Stack", "5000");
-        let field = format!("{FIRST} \u{b7} Stack");
-        assert_under(&mut h, size, &lang.f("geometry.range.open", &[("field", &field), ("min", "200 mm"), ("max", "1000 mm")]));
+        tick_and_type(&mut h, &format!("C {}", lang.t("run.seat")), "5000");
+        let field = format!("{FIRST} \u{b7} {}", lang.t("run.seat"));
+        assert_under(&mut h, size, &lang.f("geometry.range.open", &[("field", &field), ("min", "200 mm"), ("max", "800 mm")]));
 
         // A repeated label: its sentence belongs to the label's box.
         let mut h = sizes_at(lang, size);
@@ -2173,22 +2171,31 @@ fn correcting_only_the_slot_width_takes_the_relief_refusal_away() {
     assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
 }
 
-/// Point 3, the switches: once the measure is not used, its refusal is over.
+/// Point 3, the switches: a refusal goes with its switch only if the next press accepts.
 #[test]
 #[allow(clippy::type_complexity)]
-fn switching_off_what_uses_a_refused_measure_takes_the_refusal_away() {
-    let cases: [(&'static str, &[(&str, &str)], &str, &str, &str); 8] = [
-        ("sleeves", &[("seat_slot.on", "true")], "seat_slot.relief_diameter_mm", "1", "seat_slot.on"),
-        ("sleeves", &[("seat_slot.on", "true")], "seat_slot.length_mm", "5000", "seat_slot.on"),
-        ("sleeves", &[("seat_sleeve.on", "true")], "seat_sleeve.length_mm", "5000", "seat_sleeve.on"),
-        ("sleeves", &[("seat_sleeve_lower.on", "true")], "seat_sleeve_lower.wall_mm", "500", "seat_sleeve_lower.on"),
-        ("sleeves", &[("gusset.top_head.on", "true")], "gusset.top_head.length_mm", "5000", "gusset.top_head.on"),
-        ("fenders", &[("with_stays", "true")], "diameter_mm", "5000", "with_stays"),
-        ("chainrings", &[("bolts", "true")], "bolts/count", "5000", "bolts"),
-        ("steering", &[("left:lever", "true")], "left:radius", "-5", "left:lever"),
+fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
+    // (command, switch(es) on, measure, bad text, switch, the refusal goes)
+    let cases: [(&'static str, &str, &str, &str, bool); 16] = [
+        ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "1", true),
+        ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "abc", false),
+        ("sleeves", "seat_slot.on", "seat_slot.length_mm", "abc", false),
+        ("sleeves", "seat_sleeve.on", "seat_sleeve.length_mm", "abc", false),
+        ("sleeves", "seat_sleeve_lower.on", "seat_sleeve_lower.wall_mm", "abc", false),
+        ("sleeves", "gusset.top_head.on", "gusset.top_head.length_mm", "abc", false),
+        ("sleeves", "gusset.down_head.on", "gusset.down_head.length_mm", "abc", false),
+        ("sleeves", "gusset.down_bb.on", "gusset.down_bb.length_mm", "abc", false),
+        ("fenders", "with_stays", "diameter_mm", "abc", false),
+        ("chainrings", "bolts", "bolts/count", "abc", false),
+        ("chainrings", "bolts", "bolts/count", "5000", false),
+        ("sleeves", "seat_sleeve.on", "seat_sleeve.length_mm", "5000", true),
+        ("sleeves", "gusset.top_head.on", "gusset.top_head.length_mm", "5000", true),
+        ("fenders", "with_stays", "diameter_mm", "5000", true),
+        ("steering", "left:lever", "left:radius", "abc", false),
+        ("steering", "right:lever", "right:radius", "abc", false),
     ];
     let mut wrong = Vec::new();
-    for (cmd, on, measure, bad, switch) in cases {
+    for (cmd, switch, measure, bad, goes) in cases {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
         app(&mut h).open_command(cmd);
         h.run_steps(5);
@@ -2201,28 +2208,142 @@ fn switching_off_what_uses_a_refused_measure_takes_the_refusal_away() {
             wrong.push(format!("{cmd}: no {measure} or {switch} in {keys:?}"));
             continue;
         }
-        for (key, value) in on {
-            put(&mut h, key, value);
-        }
+        let press = |h: &mut Harness<'static, State>| {
+            let done = if cmd == "steering" {
+                app(h).choose_form_action("sweep");
+                h.run_steps(8);
+                error(h).is_none()
+            } else {
+                app(h).apply_panel()
+            };
+            h.run_steps(5);
+            done
+        };
+        put(&mut h, switch, "true");
         put(&mut h, measure, bad);
-        if cmd == "steering" {
-            app(&mut h).choose_form_action("sweep");
-            h.run_steps(8);
-        } else if app(&mut h).apply_panel() {
-            wrong.push(format!("{cmd} {measure}={bad}: saved"));
+        if press(&mut h) {
+            wrong.push(format!("{cmd} {measure}={bad}: accepted"));
             continue;
         }
-        h.run_steps(5);
         let Some(said) = error(&mut h) else {
             wrong.push(format!("{cmd} {measure}={bad}: nothing refused"));
             continue;
         };
         put(&mut h, switch, "false");
-        if let Some(still) = error(&mut h) {
-            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: still \"{still}\" (first \"{said}\")"));
+        let gone = error(&mut h).is_none();
+        let accepted = press(&mut h);
+        if gone != goes || gone && !accepted {
+            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: gone {gone}, next press accepted {accepted} (\"{said}\")"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A reason under a box is the engine's: a range only when the size failed for that range.
+#[test]
+fn a_size_names_no_range_the_engine_did_not() {
+    let lang = Lang::It;
+    for (what, box_name, typed) in [
+        ("reach locked", "B Reach".to_string(), "800"),
+        ("frame locked", "B Reach".to_string(), "800"),
+        ("bent seat tube", format!("C {}", lang.t("run.seat")), "250"),
+    ] {
+        let mut h = harness(egui::vec2(1440.0, 2600.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).new_from_starter("metal_endurance_road_l");
+        h.run_steps(5);
+        let mut doc = app(&mut h).doc().document.clone();
+        let frame = if doc["frame"].is_object() { &mut doc["frame"] } else { &mut doc };
+        match what {
+            "reach locked" => frame["constraints"]["locked_fields"] = serde_json::json!(["reach"]),
+            "frame locked" => frame["constraints"]["frame_locked"] = serde_json::json!(true),
+            _ => frame["geometry"]["seat_bend_height"] = serde_json::json!(180.0),
+        }
+        app(&mut h).commit(doc, "test", "");
+        app(&mut h).run_command("size_run", &egui::Context::default());
+        h.run_steps(8);
+        open_header(&mut h, lang.t("run.details"));
+        optional(&mut h, &box_name, typed);
+        let general = |h: &Harness<'static, State>| {
+            ["run.sizeRun.rowGround", "run.sizeRun.rowFrame", "run.sizeRun.rowOther"]
+                .iter()
+                .any(|id| read(h).contains(&lang.f(id, &[("size", FIRST)])))
+        };
+        settle(&mut h, general);
+        assert!(general(&h), "{what}: {:?}", read(&h));
+        let range = format!("{FIRST} \u{b7} ");
+        assert!(!read(&h).iter().any(|t| t.starts_with(&range)), "{what}: {:?}", read(&h));
+        assert!(invalid(&h).is_empty(), "{what}");
+    }
+}
+
+/// A contact that is out of range on a size left out of the project's family: the size has
+/// its row and its boxes when the window opens again, and can be corrected there.
+#[test]
+fn a_contact_saved_on_a_size_left_out_can_be_reached_and_corrected() {
+    use egui_kittest::kittest::Queryable as _;
+    let lang = Lang::It;
+    for base_bad in [false, true] {
+        let mut h = harness(egui::vec2(1440.0, 2600.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).new_from_starter("metal_endurance_road_l");
+        h.run_steps(5);
+        let mut request = serde_json::json!({"document": app(&mut h).doc().document, "action": "preview", "selected": [1],
+            "rules": {"base":"L","smaller":1,"larger":1,"down":[10,5,10],"up":[10,5,10],"rows":{"-1":{"fit":{"saddle_x":20000.0}}}}});
+        let res = app(&mut h).engine.resources();
+        let preview = bikecraft_core::size_run::run(&request, res).unwrap();
+        request["expected"] = preview["expected"].clone();
+        request["action"] = "apply".into();
+        let mut doc = bikecraft_core::size_run::run(&request, app(&mut h).engine.resources()).unwrap()["document"].take();
+        if base_bad {
+            // A base contact fails the whole preview: the rows must be there all the same.
+            let frame = if doc["frame"].is_object() { &mut doc["frame"] } else { &mut doc };
+            frame["size_family"]["rules"]["rows"]["0"]["fit"]["saddle_z"] = serde_json::json!(20000.0);
+        }
+        app(&mut h).commit(doc, "test", "");
+        app(&mut h).run_command("size_run", &egui::Context::default());
+        h.run_steps(8);
+        let size = "M";
+        settle(&mut h, |h| h.query_by_role_and_label(egui::Role::Button, size).is_some());
+        h.get_by_role_and_label(egui::Role::Button, size).click_accesskit();
+        h.run_steps(8);
+        open_header(&mut h, lang.t("run.details"));
+        open_header(&mut h, lang.t("run.contacts"));
+        let name = lang.t("fit.input.saddle_x");
+        let found = |h: &Harness<'static, State>| {
+            h.query_all_by_role(egui::Role::CheckBox).any(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with(&format!("B {name}"))))
+        };
+        settle(&mut h, found);
+        assert!(found(&h), "base {base_bad}: no contact box: {:?}", read(&h));
+    }
+}
+
+/// A rider measure on a size the count no longer reaches: the sentence says how to get to it.
+#[test]
+fn a_refusal_about_a_size_beyond_the_count_says_how_to_reach_it() {
+    use egui_kittest::kittest::Queryable as _;
+    let lang = Lang::It;
+    let mut h = sizes(lang);
+    let small = |h: &Harness<'static, State>| h.query_by_role_and_label(egui::Role::Button, "M").is_some();
+    settle(&mut h, small);
+    h.get_by_role_and_label(egui::Role::Button, FIRST).click_accesskit();
+    h.run_steps(8);
+    open_header(&mut h, lang.t("run.details"));
+    let name = lang.t("riderProfile.field.inseam_mm");
+    optional(&mut h, &format!("A {name}"), "100");
+    h.query_all_by_role(egui::Role::SpinButton).next().unwrap().focus();
+    retype(&mut h, "1");
+    let field = format!("S \u{b7} {name}");
+    let said = lang.f("geometry.range.closed", &[("field", &field), ("min", "450 mm"), ("max", "1100 mm")]);
+    let how = [("field", lang.t("run.sizeRun.smaller")), ("n", "2")];
+    settle(&mut h, |h| read(h).iter().any(|t| t.starts_with(&said) && t.len() > said.len()));
+    assert!(read(&h).contains(&format!("{said} {}", lang.f("diagram.refusal.beyond", &how))), "{:?}", read(&h));
+    assert!(h.query_by_role_and_label(egui::Role::Button, FIRST).is_none(), "a size beyond the count has no row");
+    h.query_all_by_role(egui::Role::SpinButton).next().unwrap().focus();
+    retype(&mut h, "2");
+    settle(&mut h, |h| h.query_by_role_and_label(egui::Role::Button, FIRST).is_some());
+    h.get_by_role_and_label(egui::Role::Button, FIRST).click_accesskit();
+    h.run_steps(8);
 }
 
 /// Point 6: the same instant choice refused twice is spoken twice.

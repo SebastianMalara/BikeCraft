@@ -8,12 +8,12 @@
     "pt": "{field}: use um valor entre {min} e {max} ms, em passos de {step} ms."
   },
   "diagram.export.gifTooLarge": {
-    "it": "Il GIF supera il limite di dimensione (24 MB di disegni): usa meno fotogrammi o una larghezza minore.",
-    "en": "The GIF is over the size limit (24 MB of drawings): use fewer frames or a smaller width.",
-    "de": "Das GIF überschreitet die Größengrenze (24 MB an Zeichnungen): Verwende weniger Bilder oder eine kleinere Breite.",
-    "es": "El GIF supera el límite de tamaño (24 MB de dibujos): usa menos fotogramas o una anchura menor.",
-    "fr": "Le GIF dépasse la limite de taille (24 MB de dessins) : utilisez moins d’images ou une largeur plus petite.",
-    "pt": "O GIF ultrapassa o limite de tamanho (24 MB de desenhos): use menos fotogramas ou uma largura menor."
+    "it": "L’animazione è troppo grande: riduci la larghezza o i fotogrammi.",
+    "en": "The animation is too large: reduce the width or the frames.",
+    "de": "Die Animation ist zu groß: Verringere die Breite oder die Bildanzahl.",
+    "es": "La animación es demasiado grande: reduce la anchura o los fotogramas.",
+    "fr": "L’animation est trop volumineuse : réduisez la largeur ou le nombre d’images.",
+    "pt": "A animação é demasiado grande: reduza a largura ou os fotogramas."
   },
   "diagram.export.imageTooLarge": {
     "it": "L’immagine supererebbe 6000 pixel per lato o 20 megapixel: usa una larghezza o una risoluzione minore.",
@@ -30,6 +30,14 @@
     "es": "{field}: usa 0, o un valor entre {min} ({other}) y {max}.",
     "fr": "{field} : utilisez 0, ou une valeur comprise entre {min} ({other}) et {max}.",
     "pt": "{field}: use 0, ou um valor entre {min} ({other}) e {max}."
+  },
+  "diagram.refusal.beyond": {
+    "it": "Aumenta “{field}” almeno a {n} per correggerla.",
+    "en": "Raise “{field}” to at least {n} to correct it.",
+    "de": "Erhöhe „{field}“ auf mindestens {n}, um das zu korrigieren.",
+    "es": "Sube «{field}» al menos a {n} para corregirlo.",
+    "fr": "Augmentez « {field} » à {n} au moins pour la corriger.",
+    "pt": "Aumente “{field}” para pelo menos {n} para corrigir."
   },
   "diagram.refusal.below": {
     "it": "{field}: usa un valore minore di {limit}.",

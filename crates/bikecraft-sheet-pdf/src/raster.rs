@@ -43,6 +43,18 @@ pub struct Image {
     pub height: u32,
 }
 
+/// Whether the size asked for leaves a side of the picture with no pixel at all.
+pub(crate) fn no_pixels(svg: &str, size: Size) -> bool {
+    match size {
+        Size::Viewport { width_px, height_px } => width_px == 0 || height_px == 0,
+        Size::Width { width_px } => {
+            let shape = super::svg_options().ok().and_then(|options| usvg::Tree::from_str(svg, &options).ok());
+            width_px == 0 || shape.is_some_and(|tree| (width_px as f32 * tree.size().height() / tree.size().width()).round() == 0.)
+        }
+        Size::Paper { .. } => false,
+    }
+}
+
 pub(super) fn render_pixmap(
     svg: &str,
     size: Size,

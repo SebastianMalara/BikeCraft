@@ -193,7 +193,15 @@ pub(super) fn fit(
     }
     egui::CollapsingHeader::new(l.t("run.contacts")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let mut fields = Vec::new();
-        for target in row["fit"].as_array().into_iter().flatten() {
+        // A size the preview did not make has its contact boxes all the same.
+        let bare = [
+            ("saddle_height", &["saddle_height"][..]),
+            ("saddle_xy", &["saddle_x", "saddle_z"]),
+            ("handlebar_xy", &["bar_x", "bar_z"]),
+            ("hands_xy", &["hands_x", "hands_z"]),
+        ]
+        .map(|(id, inputs)| json!({"id":id,"inputs":inputs,"status":"unchecked"}));
+        for target in row["fit"].as_array().map_or(&bare[..], Vec::as_slice) {
             let name = target["id"].as_str().unwrap();
             let from = boxes.len();
             super::fixed_row(ui, egui::Id::unique(("size-contact", at_box, name)), |ui| {
