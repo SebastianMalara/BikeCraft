@@ -1296,7 +1296,7 @@ impl<'a> Template<'a> {
         let mut lines = vec![self.outer.clone(), self.inner.clone(), self.mark.clone()];
         lines.extend(self.hole_paths(false));
         lines.extend(self.hole_paths(true));
-        let mut guides: Vec<[Point; 2]> = self.clock.iter().copied().collect();
+        let mut guides: Vec<[Point; 2]> = self.clock.to_vec();
         if let Some(plane) = self.frame_plane {
             guides.extend([plane.front, plane.back].map(|x| [[x, 0.], [x, self.depth]]));
         }
