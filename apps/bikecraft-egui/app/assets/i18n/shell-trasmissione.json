@@ -639,14 +639,6 @@
     "fr": "Glissez pour déplacer ou hors de la règle pour retirer. Flèches, ⇧ pour cinq dents, Suppr ou Entrée pour activer.",
     "pt": "Arraste para mover ou para fora da régua para remover. Use as setas, ⇧ para cinco dentes, Delete ou Enter para ativar."
   },
-  "p3.apply_preset": {
-    "en": "Apply preset",
-    "it": "Applica preset",
-    "de": "Vorgabe anwenden",
-    "es": "Aplicar ajuste predefinido",
-    "fr": "Appliquer le préréglage",
-    "pt": "Aplicar predefinição"
-  },
   "p3.center_distance": {
     "en": "Centre distance",
     "it": "Interasse",
@@ -670,14 +662,6 @@
     "es": "Comprobación",
     "fr": "Vérification",
     "pt": "Verificação"
-  },
-  "p3.component": {
-    "en": "Component",
-    "it": "Componente",
-    "de": "Komponente",
-    "es": "Componente",
-    "fr": "Composant",
-    "pt": "Componente"
   },
   "p3.export_csv": {
     "en": "Export CSV report",
@@ -759,22 +743,6 @@
     "fr": "Ligne de chaîne arrière moyenne",
     "pt": "Linha de corrente traseira média"
   },
-  "p3.reason": {
-    "en": "Reason",
-    "it": "Motivo",
-    "de": "Grund",
-    "es": "Motivo",
-    "fr": "Motif",
-    "pt": "Motivo"
-  },
-  "p3.required": {
-    "en": "Required",
-    "it": "Richiesto",
-    "de": "Erforderlich",
-    "es": "Requerido",
-    "fr": "Requis",
-    "pt": "Necessário"
-  },
   "p3.reset_lab": {
     "en": "Reset study inputs",
     "it": "Ripristina dati dello studio",
@@ -798,14 +766,6 @@
     "es": "URL de la fuente",
     "fr": "URL de la source",
     "pt": "URL da fonte"
-  },
-  "p3.wizard_next": {
-    "en": "Use Next to review your setup.",
-    "it": "Usa Avanti per rivedere la configurazione.",
-    "de": "Mit Weiter die Konfiguration prüfen.",
-    "es": "Usa Siguiente para revisar la configuración.",
-    "fr": "Utilisez Suivant pour vérifier la configuration.",
-    "pt": "Use Seguinte para rever a configuração."
   },
   "driveWizard.missingHelp": {
     "en": "This project has no drivetrain. Select {setup} to add one.",

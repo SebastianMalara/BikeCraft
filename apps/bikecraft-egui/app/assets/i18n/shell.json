@@ -111,14 +111,6 @@
     "fr": "Haut. pédalier",
     "pt": "Alt. pedaleiro"
   },
-  "bcad_later": {
-    "it": "L'import .bcad è ancora dell'adattatore Python: arriva in Rust con U2.",
-    "en": "The .bcad import still lives in the Python adapter: it comes to Rust with U2.",
-    "de": "Der .bcad-Import liegt noch im Python-Adapter: Er kommt mit U2 nach Rust.",
-    "es": "La importación .bcad sigue en el adaptador Python: llega a Rust con U2.",
-    "fr": "L’import .bcad se trouve encore dans l’adaptateur Python : il arrive en Rust avec U2.",
-    "pt": "A importação .bcad ainda está no adaptador Python: chega ao Rust com U2."
-  },
   "blank_sub": {
     "it": "Un telaio neutro da personalizzare",
     "en": "A neutral frame to customise",
@@ -1103,14 +1095,6 @@
     "fr": "Ne pas enregistrer",
     "pt": "Não guardar"
   },
-  "drag_dim": {
-    "it": "Trascina la quota sul disegno",
-    "en": "Drag the dimension on the drawing",
-    "de": "Ziehe das Maß auf die Zeichnung",
-    "es": "Arrastra la cota sobre el dibujo",
-    "fr": "Faites glisser la cote sur le dessin",
-    "pt": "Arraste a cota no desenho"
-  },
   "edit": {
     "it": "Composizione",
     "en": "Edit",
@@ -1951,14 +1935,6 @@
     "fr": "Projet précédent",
     "pt": "Projeto anterior"
   },
-  "preview_3d": {
-    "it": "Anteprima 3D",
-    "en": "3D preview",
-    "de": "3D-Vorschau",
-    "es": "Vista previa 3D",
-    "fr": "Aperçu 3D",
-    "pt": "Pré-visualização 3D"
-  },
   "preview_3d_body": {
     "it": "L'anteprima 3D (mesh e STEP con cadrum) arriva in U4. Qui resterà il passaggio rapido 2D/3D.",
     "en": "The 3D preview (mesh and STEP with cadrum) comes in U4. The quick 2D/3D switch will stay here.",
@@ -2191,14 +2167,6 @@
     "fr": "Réduire la hauteur",
     "pt": "Reduzir altura"
   },
-  "resize_panel": {
-    "it": "Ridimensiona il pannello",
-    "en": "Resize panel",
-    "de": "Panelgröße ändern",
-    "es": "Cambiar el tamaño del panel",
-    "fr": "Redimensionner le panneau",
-    "pt": "Redimensionar o painel"
-  },
   "restore_defaults": {
     "it": "Ripristina predefiniti",
     "en": "Restore defaults",
@@ -2319,14 +2287,6 @@
     "fr": "Plans",
     "pt": "Folhas"
   },
-  "shortcut": {
-    "it": "Scorciatoia",
-    "en": "Shortcut",
-    "de": "Tastenkürzel",
-    "es": "Atajo",
-    "fr": "Raccourci",
-    "pt": "Atalho"
-  },
   "shortcuts": {
     "it": "Scorciatoie",
     "en": "Shortcuts",
@@ -2366,14 +2326,6 @@
     "es": "Inicio",
     "fr": "Accueil",
     "pt": "Início"
-  },
-  "starter": {
-    "it": "Partenza",
-    "en": "Starter",
-    "de": "Startprojekt",
-    "es": "Proyecto inicial",
-    "fr": "Projet de départ",
-    "pt": "Projeto inicial"
   },
   "starters": {
     "it": "Progetti di partenza",

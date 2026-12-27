@@ -134,7 +134,7 @@ shell_files!(
 "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
-    // Why a file was withheld or a record refused, and the own texts of the workshop and add-tube panels.
+    // Why a file was withheld or a record refused, and the add-tube panel's own texts.
     "shell-diagram-reasons.json",
 );
 
@@ -722,8 +722,8 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
-        // The workshop and add-tube panels' own texts too: their doors wait for this file.
-        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun.", "plan.sc2.", "officina.", "miter.", "shop.", "cnc.", "file.", "inspection.", "extraTube."];
+        // The add-tube panel's own texts too: its door waits for this file.
+        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun.", "plan.sc2.", "extraTube."];
         assert!(
             it.len() > 100 && it.keys().all(|k| deferred_prefixes.iter().any(|prefix| k.starts_with(prefix))),
             "{} deferred shell keys",

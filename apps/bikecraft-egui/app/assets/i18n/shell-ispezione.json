@@ -230,5 +230,21 @@
     "es": "Alineación trasera derecha",
     "fr": "Alignement arrière droit",
     "pt": "Alinhamento traseiro direito"
+  },
+  "inspection.download": {
+    "it": "Scarica collaudo (CSV)",
+    "en": "Download inspection (CSV)",
+    "de": "Prüfung herunterladen (CSV)",
+    "es": "Descargar inspección (CSV)",
+    "fr": "Télécharger le contrôle (CSV)",
+    "pt": "Transferir inspeção (CSV)"
+  },
+  "file.inspection": {
+    "it": "collaudo-telaio",
+    "en": "frame-inspection",
+    "de": "rahmenpruefung",
+    "es": "inspeccion-cuadro",
+    "fr": "controle-cadre",
+    "pt": "inspecao-quadro"
   }
 }
