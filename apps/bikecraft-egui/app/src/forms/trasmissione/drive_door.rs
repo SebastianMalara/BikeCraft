@@ -672,4 +672,29 @@ mod tests {
         }
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
+
+    #[test]
+    fn repeated_teeth_are_refused_and_one_ring_is_singular() {
+        use super::super::configurator::DriveConfig;
+        use bikecraft_core::drive_config::{Front, Line, Rear};
+        for lang in Lang::ALL {
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            app(&mut h).open_sample();
+            h.run_steps(4);
+            let mut cfg = DriveConfig::open(app(&mut h));
+            cfg.state.plan.rear = Rear::Cassette;
+            assert!(!cfg.set_teeth(false, "11 / 11 / 13"), "{lang:?}: adjacent duplicate cogs");
+            assert!(!cfg.set_teeth(false, "11 / 13 / 11"), "{lang:?}: non-adjacent duplicate cogs");
+            assert!(!cfg.set_teeth(true, "50 / 50"), "{lang:?}: duplicate rings");
+            let cog_msg = cfg.teeth_refusal(lang, 5, "11 / 11 / 13");
+            let ring_msg = cfg.teeth_refusal(lang, 4, "50 / 50");
+            assert!(cog_msg.contains(lang.t("driveConfig.cogTeeth")), "{lang:?}: {cog_msg:?}");
+            assert!(ring_msg.contains(lang.t("driveConfig.ringTeeth")), "{lang:?}: {ring_msg:?}");
+            cfg.state.plan.front = Front::TwoSpeed;
+            cfg.state.plan.line = Line::Chain;
+            let msg = cfg.teeth_refusal(lang, 4, "34 / 46");
+            assert_eq!(msg, lang.f("driveConfig.mix.oneRing", &[("max", "1")]), "{lang:?}: {msg:?}");
+            assert!(!msg.contains("1 chainrings"), "{lang:?}: {msg:?}");
+        }
+    }
 }

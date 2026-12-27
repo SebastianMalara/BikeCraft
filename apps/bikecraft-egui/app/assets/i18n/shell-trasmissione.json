@@ -1615,6 +1615,22 @@
     "fr": "Au plus {max} plateaux avec cet avant",
     "pt": "No máximo {max} pratos com esta frente"
   },
+  "driveConfig.mix.oneRing": {
+    "en": "At most 1 chainring with this front",
+    "it": "Al massimo 1 corona con questa scelta davanti",
+    "de": "Höchstens 1 Kettenblatt mit dieser Front",
+    "es": "Como máximo 1 plato con este delantero",
+    "fr": "Au plus 1 plateau avec cet avant",
+    "pt": "No máximo 1 prato com esta frente"
+  },
+  "driveConfig.mix.duplicateTeeth": {
+    "en": "{field}: remove repeated tooth counts",
+    "it": "{field}: rimuovi i numeri di denti ripetuti",
+    "de": "{field}: entferne doppelte Zähnezahlen",
+    "es": "{field}: elimina los números de dientes repetidos",
+    "fr": "{field} : supprimez les nombres de dents en double",
+    "pt": "{field}: remova os números de dentes repetidos"
+  },
   "driveConfig.mix.cogCount": {
     "en": "This rear takes {min} to {max} cogs",
     "it": "Questa scelta dietro prende da {min} a {max} pignoni",

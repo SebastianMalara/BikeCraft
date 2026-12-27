@@ -82,6 +82,13 @@ fn kind_records(kind: &'static str) -> impl Iterator<Item = &'static Value> {
     records().iter().filter(move |r| r["kind"] == kind)
 }
 
+/// Whether a parsed tooth list contains any repeated tooth count.
+fn has_duplicate_teeth(list: &[u32]) -> bool {
+    let mut seen = list.to_vec();
+    seen.sort_unstable();
+    seen.windows(2).any(|w| w[0] == w[1])
+}
+
 fn teeth_text(list: &[u32]) -> String {
     list.iter().map(u32::to_string).collect::<Vec<_>>().join(" / ")
 }
@@ -762,19 +769,25 @@ impl DriveConfig {
         if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
     }
 
-    /// Why a typed list is not taken: too few or too many sprockets, or a text that
-    /// is not a list of whole teeth counts in the core's range.
-    fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
+    /// Why a typed list is not taken: repeated teeth, too few or too many sprockets,
+    /// or a text that is not a list of whole teeth counts in the core's range.
+    pub(super) fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
         let rings = key == RINGS_INPUT;
         let (min, max) = self.teeth_room(rings);
-        if parse_teeth(text).is_some_and(|list| !(min..=max).contains(&list.len())) {
-            let count = match (rings, self.state.plan.line) {
-                (false, _) if min == max => "driveConfig.mix.oneCog",
-                (false, _) => "driveConfig.mix.cogCount",
-                (true, Line::Belt) => "driveConfig.mix.beltOneRing",
-                (true, _) => "driveConfig.mix.ringCount",
-            };
-            return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+        if let Some(list) = parse_teeth(text) {
+            if has_duplicate_teeth(&list) {
+                return lang.f("driveConfig.mix.duplicateTeeth", &[("field", lang.t(INPUT_LABELS[key]))]);
+            }
+            if !(min..=max).contains(&list.len()) {
+                let count = match (rings, self.state.plan.line) {
+                    (false, _) if min == max => "driveConfig.mix.oneCog",
+                    (false, _) => "driveConfig.mix.cogCount",
+                    (true, Line::Belt) => "driveConfig.mix.beltOneRing",
+                    (true, _) if max == 1 => "driveConfig.mix.oneRing",
+                    (true, _) => "driveConfig.mix.ringCount",
+                };
+                return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+            }
         }
         let range = lang.f("geometry.range.closed", &[("field", lang.t(INPUT_LABELS[key])), ("min", "8"), ("max", "100")]);
         format!("{range} {}", lang.t("diagram.refusal.whole"))
@@ -782,8 +795,10 @@ impl DriveConfig {
 
     /// Teeth typed by hand: rings or cogs, "50 / 34".
     pub fn set_teeth(&mut self, rings: bool, text: &str) -> bool {
-        let Some(mut list) = parse_teeth(text) else { return false };
-        list.dedup();
+        let Some(list) = parse_teeth(text) else { return false };
+        if has_duplicate_teeth(&list) {
+            return false;
+        }
         // A count the stage cannot take is refused, not cut short or replaced.
         let (min, max) = self.teeth_room(rings);
         if !(min..=max).contains(&list.len()) {
