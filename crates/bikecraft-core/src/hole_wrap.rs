@@ -31,9 +31,9 @@ pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
         .as_str()
         .filter(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))
         .unwrap_or("-");
-    let project: String = name
+    let project: String = plain(name)
         .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || " ._-".contains(*c))
+        .filter(|c| c.is_ascii_alphanumeric() || " ._-?".contains(*c))
         .take(24)
         .collect();
     for m in pairs(solved) {
@@ -99,14 +99,7 @@ impl WrapHole {
     }
     /// The left and drive sides, in the order they cross the paper.
     pub(crate) fn sides(&self, language: Language) -> [&'static str; 2] {
-        let drive = language.choose(
-            "TRASMISSIONE",
-            "DRIVE",
-            "ANTRIEB",
-            "TRANSMISIÓN",
-            "TRANSMISSION",
-            "TRANSMISSÃO",
-        );
+        let drive = language.choose("DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA");
         let left = language.choose("SINISTRA", "LEFT", "LINKS", "IZQUIERDA", "GAUCHE", "ESQUERDA");
         if self.drive_first {
             [drive, left]
@@ -184,28 +177,61 @@ fn name(row: &Value, ascii: bool, language: Language) -> String {
 
 /// Drawing text without the accents, as the PDF captions and the DXF write it.
 pub(crate) fn plain(text: &str) -> String {
-    text.replace('ß', "ss")
-        .chars()
-        .map(|c| match c {
-            'Ä' | 'Á' | 'À' | 'Â' | 'Ã' => 'A',
-            'É' | 'È' | 'Ê' => 'E',
-            'Í' | 'Ì' => 'I',
-            'Ö' | 'Ó' | 'Ô' | 'Õ' => 'O',
-            'Ü' | 'Ú' => 'U',
-            'Ç' => 'C',
-            'Ñ' => 'N',
-            'ä' | 'á' | 'à' | 'â' | 'ã' => 'a',
-            'é' | 'è' | 'ê' => 'e',
-            'í' | 'ì' => 'i',
-            'ö' | 'ó' | 'ô' | 'õ' => 'o',
-            'ü' | 'ú' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
-            '’' => '\'',
-            '·' => '-',
-            c => c,
-        })
-        .collect()
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        // Each letter beside its replacement; what has none reads `?`.
+        out.push_str(match c {
+            'Ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Å' | 'Ą' | 'Ă' | 'Ā' => "A",
+            'ä' | 'á' | 'à' | 'â' | 'ã' | 'å' | 'ą' | 'ă' | 'ā' => "a",
+            'É' | 'È' | 'Ê' | 'Ë' | 'Ę' | 'Ě' | 'Ē' | 'Ė' => "E",
+            'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' | 'ē' | 'ė' => "e",
+            'Í' | 'Ì' | 'Î' | 'Ï' | 'İ' | 'Ī' => "I",
+            'í' | 'ì' | 'î' | 'ï' | 'ı' | 'ī' => "i",
+            'Ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ø' | 'Ő' | 'Ō' => "O",
+            'ö' | 'ó' | 'ò' | 'ô' | 'õ' | 'ø' | 'ő' | 'ō' => "o",
+            'Ü' | 'Ú' | 'Ù' | 'Û' | 'Ű' | 'Ů' | 'Ū' => "U",
+            'ü' | 'ú' | 'ù' | 'û' | 'ű' | 'ů' | 'ū' => "u",
+            'Ç' | 'Ć' | 'Č' => "C",
+            'ç' | 'ć' | 'č' => "c",
+            'Ď' | 'Đ' | 'Ð' => "D",
+            'ď' | 'đ' | 'ð' => "d",
+            'Ğ' => "G",
+            'ğ' => "g",
+            'Ł' | 'Ĺ' | 'Ľ' => "L",
+            'ł' | 'ĺ' | 'ľ' => "l",
+            'Ñ' | 'Ń' | 'Ň' => "N",
+            'ñ' | 'ń' | 'ň' => "n",
+            'Ř' | 'Ŕ' => "R",
+            'ř' | 'ŕ' => "r",
+            'Ś' | 'Š' | 'Ş' | 'Ș' => "S",
+            'ś' | 'š' | 'ş' | 'ș' => "s",
+            'Ť' | 'Ţ' | 'Ț' => "T",
+            'ť' | 'ţ' | 'ț' => "t",
+            'Ý' | 'Ÿ' => "Y",
+            'ý' | 'ÿ' => "y",
+            'Ź' | 'Ż' | 'Ž' => "Z",
+            'ź' | 'ż' | 'ž' => "z",
+            'Æ' => "AE",
+            'æ' => "ae",
+            'Œ' => "OE",
+            'œ' => "oe",
+            'Þ' => "TH",
+            'þ' => "th",
+            'ß' | 'ẞ' => "ss",
+            '’' | '‘' => "'",
+            '“' | '”' | '«' | '»' => "\"",
+            '·' | '–' | '—' | '−' => "-",
+            '°' => " deg",
+            '×' => "x",
+            '→' => ">",
+            c if c.is_ascii() => {
+                out.push(c);
+                continue;
+            }
+            _ => "?",
+        });
+    }
+    out
 }
 
 /// The size, thread and tool angle a hole's caption shows.
@@ -363,7 +389,7 @@ pub(crate) fn place(
             angle_deg: number(&row["angle_deg"]),
             outlines,
             radius,
-            caption: [caption(row, false, language), caption(row, true, language)],
+            caption: [caption(row, false, language), plain(&caption(row, true, language))],
         });
     }
     out
@@ -633,6 +659,15 @@ pub(crate) fn drill_study(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R13-04: every writer of plain letters replaces, and never drops.
+    #[test]
+    fn plain_letters_replace_and_never_drop() {
+        assert_eq!(plain("Contrôle Fixação Öse ß"), "Controle Fixacao Ose ss");
+        assert_eq!(plain("å æ ø œ ł š č ž ë ï û"), "a ae o oe l s c z e i u");
+        assert_eq!(plain("Å Æ Ø Œ Ł Š Č Ž Ë Ï Û"), "A AE O OE L S C Z E I U");
+        assert_eq!(plain("a中b"), "a?b");
+    }
 
     #[test]
     fn the_head_tube_host_has_the_app_name() {

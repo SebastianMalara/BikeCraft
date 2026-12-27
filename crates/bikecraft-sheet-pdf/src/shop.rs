@@ -1246,17 +1246,7 @@ impl TubeSheet<'_> {
         let mid = w / 2.;
         let width = mid - 21.;
         write!(svg,r##"<path d="M{x} 40 H{} M{mid} 40 V134 M{x} 134 H{} M{x} 161 H{}" fill="none" stroke="#667477" stroke-width=".34"/>"##,w-12.,w-12.,w-12.).unwrap();
-        let mut name = member_label(self.tubes, self.member, lang).to_uppercase();
-        if self.member.ends_with("_drive") {
-            name.push_str(t([
-                " (lato trasmissione)",
-                " (drive side)",
-                " (Antrieb)",
-                " (transmisión)",
-                " (transmission)",
-                " (transmissão)",
-            ]));
-        }
+        let name = member_label(self.tubes, self.member, lang).to_uppercase();
         // The project name starts at mid + 43: only a long tube id reaches it.
         let size = (7.1 * (mid + 24.) / measure(&name, 7.1)).min(7.1);
         text(&mut svg, x, 14., size, &name);

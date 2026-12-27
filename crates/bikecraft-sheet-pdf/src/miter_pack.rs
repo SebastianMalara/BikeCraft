@@ -1451,7 +1451,7 @@ mod tests {
             pack.language = "it".into();
             for (i, row) in pack.rows[..4].iter_mut().enumerate() {
                 let stay = if i < 2 { "basso" } else { "alto" };
-                row.tube = format!("Fodero {stay} destro (lato trasmissione)");
+                row.tube = format!("Fodero {stay} destro (saldato e rifinito)");
                 row.spec = if i < 2 {
                     "Ø 19 × 0,9 mm"
                 } else {

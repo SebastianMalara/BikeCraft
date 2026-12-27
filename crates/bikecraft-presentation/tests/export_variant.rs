@@ -378,6 +378,23 @@ fn exports_equal_studio_for_three_examples_and_three_settings() {
         };
         // Studio's Italian head tube is "Sterzo"; the app names it "Tubo sterzo".
         let studio_svg = studio_svg.replace("aria-label=\"Sterzo\"", "aria-label=\"Tubo sterzo\"");
+        // Studio says "drive side"; the app says right, the word its side pairs use.
+        let studio_svg = [
+            ("Fodero basso trasmissione", "Fodero basso destro"),
+            ("Drive-side chainstay", "Right chainstay"),
+            ("Kettenstrebe auf der Antriebsseite", "Rechte Kettenstrebe"),
+            ("Vaina del lado de transmisión", "Vaina derecha"),
+            ("Base côté transmission", "Base droite"),
+            ("Escora inferior do lado da transmissão", "Escora inferior direita"),
+            ("Fodero alto trasmissione", "Fodero alto destro"),
+            ("Drive-side seatstay", "Right seatstay"),
+            ("Sitzstrebe auf der Antriebsseite", "Rechte Sitzstrebe"),
+            ("Tirante del lado de transmisión", "Tirante derecho"),
+            ("Hauban côté transmission", "Hauban droit"),
+            ("Escora superior do lado da transmissão", "Escora superior direita"),
+        ]
+        .iter()
+        .fold(studio_svg, |svg, (theirs, ours)| svg.replace(&format!("aria-label=\"{theirs}\""), &format!("aria-label=\"{ours}\"")));
         let errors = same_svg(ours, &studio_svg);
         if !errors.is_empty() {
             std::fs::write(std::env::temp_dir().join(format!("c4-{name}.svg")), ours).unwrap();

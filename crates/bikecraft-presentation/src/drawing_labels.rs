@@ -589,12 +589,12 @@ pub(crate) const LABELS: &[(&str, [&str; 6])] = &[
     (
         "shop.memberLabels.chainstay_drive",
         [
-            "Fodero basso trasmissione",
-            "Drive-side chainstay",
-            "Kettenstrebe auf der Antriebsseite",
-            "Vaina del lado de transmisión",
-            "Base côté transmission",
-            "Escora inferior do lado da transmissão",
+            "Fodero basso destro",
+            "Right chainstay",
+            "Rechte Kettenstrebe",
+            "Vaina derecha",
+            "Base droite",
+            "Escora inferior direita",
         ],
     ),
     (
@@ -655,12 +655,12 @@ pub(crate) const LABELS: &[(&str, [&str; 6])] = &[
     (
         "shop.memberLabels.seatstay_drive",
         [
-            "Fodero alto trasmissione",
-            "Drive-side seatstay",
-            "Sitzstrebe auf der Antriebsseite",
-            "Tirante del lado de transmisión",
-            "Hauban côté transmission",
-            "Escora superior do lado da transmissão",
+            "Fodero alto destro",
+            "Right seatstay",
+            "Rechte Sitzstrebe",
+            "Tirante derecho",
+            "Hauban droit",
+            "Escora superior direita",
         ],
     ),
     (

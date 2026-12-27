@@ -1841,6 +1841,33 @@ fn braze_dxf_text_has_no_accents() {
     }
 }
 
+/// R13-04: a project name keeps every letter, without its accent.
+#[test]
+fn braze_dxf_keeps_the_letters_of_the_project_name() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    doc["frame"]["geometry"]["name"] = json!("Contrôle Łódź Ærø");
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        assert!(dxf.contains("Controle Lodz AEro / Rev"), "{language}");
+    }
+}
+
+/// R13-05: the numbers printed on a braze sheet take the language's mark.
+#[test]
+fn braze_sheet_numbers_take_the_languages_decimal_mark() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let header = dxf.lines().find(|line| line.contains("decaf12345 /")).unwrap();
+        let mark = if language == "en" { '.' } else { ',' };
+        assert!(header.contains(&format!("+0{mark}00 mm")), "{language}: {header}");
+        let width = header.split(" mm / ").next().unwrap().rsplit(' ').next().unwrap();
+        assert!(width.contains(mark), "{language}: {header}");
+    }
+}
+
 #[test]
 fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let r = resources();

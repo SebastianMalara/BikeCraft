@@ -49,6 +49,9 @@ pub struct Package {
     pub plan_columns: Vec<String>,
     pub plan_title: String,
     pub kerf_label: String,
+    /// The writers' own sentences in the person's words, for `manifest.json`.
+    #[serde(default)]
+    pub reasons: BTreeMap<String, String>,
 }
 
 struct Index {
@@ -150,6 +153,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         plan_columns,
         plan_title,
         kerf_label,
+        reasons,
     } = package;
     let mut index = Index::new();
     let family = json!({"status":"review","revision":revision(&document)});
@@ -276,6 +280,11 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
                 &path,
                 size_run::template(&doc, &hash, joint, &lang, &paper, res),
             )?;
+        }
+    }
+    for entry in &mut index.skipped {
+        if let Some(text) = entry["reason"].as_str().and_then(|r| reasons.get(r)) {
+            entry["reason"] = json!(text);
         }
     }
     let manifest =

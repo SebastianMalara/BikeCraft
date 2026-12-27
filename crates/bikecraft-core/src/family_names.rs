@@ -333,26 +333,21 @@ fn drilled(language: usize, id: &str, fitting: &str, tube: &str) -> Option<Strin
         _ => return None,
     };
     let rest = id.strip_prefix(prefix)?;
-    let (named, n) = [tube, "bb_shell"]
+    // The id keeps the tube it was proposed for after the record moves, so
+    // only its number is read: `told_apart` adds the tube the record is on.
+    let n = [tube, "bb_shell"]
         .into_iter()
         .chain(crate::venting::TUBES)
         .filter(|named| !named.is_empty())
         .find_map(|named| {
             let tail = rest.strip_prefix(named.replace('_', "-").as_str())?;
-            let n = if tail.is_empty() {
-                tail
+            if tail.is_empty() {
+                Some(tail)
             } else {
-                generated_number(tail, "-")?
-            };
-            Some((named, n))
+                generated_number(tail, "-")
+            }
         })?;
-    let mut name = numbered(language, key, n);
-    // Drilled away from the tube the id names: say which one it serves.
-    if !tube.is_empty() && named != tube {
-        let served = crate::hole_wrap::tube_name(language, &Default::default(), named);
-        name = format!("{name} · {served}");
-    }
-    Some(name)
+    Some(numbered(language, key, n))
 }
 
 /// The words of a part, by its token in the part's id.
@@ -1230,6 +1225,20 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// R13-03: a vent moved to another tube keeps its id, never that tube's name.
+    #[test]
+    fn a_moved_vent_never_names_the_tube_it_left() {
+        let guides = json!([{"id":"vent-down-tube","kind":"guide","fitting":"vent","tube":"top_tube"}]);
+        let tubes = FamilyTubes::default();
+        for language in 0..6 {
+            let left = crate::hole_wrap::tube_name(language, &tubes, "down_tube");
+            for prefixed in [false, true] {
+                let (_, name) = guide_names(language, &tubes, &guides, prefixed).remove(0);
+                assert!(!name.contains(&left), "{language}: {name}");
+            }
+        }
+    }
+
     fn frame(topology: Value) -> Value {
         json!({ "topology": topology })
     }
@@ -1283,7 +1292,7 @@ mod tests {
             (guide("vent-top-tube-2", "vent", "top_tube"), "", "Entlüftungsbohrung 2"),
             (guide("vent-top-tube-2", "cable", "top_tube"), "", "vent-top-tube-2"),
             (guide("vent-top-tube2", "vent", "top_tube"), "", "vent-top-tube2"),
-            (guide("vent-down-tube", "vent", "bb_shell"), "", "Entlüftungsbohrung · Unterrohr"),
+            (guide("vent-down-tube", "vent", "bb_shell"), "", "Entlüftungsbohrung"),
             (Named::Route("percorso-2"), "", "Zugverlauf 2"),
             (Named::Route("percorso-rear-brake"), "", "percorso-rear-brake"),
             (Named::Mount("my_left"), "_boss_2", "my_left · Gewindebuchse 2"),

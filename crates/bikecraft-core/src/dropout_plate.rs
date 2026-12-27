@@ -390,14 +390,14 @@ pub fn dxf(dropouts: &Value) -> CoreResult<String> {
         let label = if plate.side == "left" {
             "LEFT"
         } else {
-            "DRIVE"
+            "RIGHT"
         };
         let base = oy - plate.height_mm / 2. - 6.;
         text(
             &mut out,
             [ox - plate.length_mm / 2., base],
             3.5,
-            &format!("{label} plate, {thickness:.1} mm thick, seen from drive side, front ->"),
+            &format!("{label} plate, {thickness:.1} mm thick, seen from the right, front ->"),
         );
         bottom = bottom.min(base);
     }
@@ -556,7 +556,7 @@ mod tests {
             }
         }
         assert!(decoded.texts.iter().any(|t| t.starts_with("LEFT")));
-        assert!(decoded.texts.iter().any(|t| t.starts_with("DRIVE")));
+        assert!(decoded.texts.iter().any(|t| t.starts_with("RIGHT")));
         assert!(decoded.texts.iter().any(|t| t == GENERIC_NOTE));
         assert!(GENERIC_NOTE.contains("not certified"));
     }

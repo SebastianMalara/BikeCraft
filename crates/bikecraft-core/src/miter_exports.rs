@@ -203,9 +203,9 @@ impl Language {
                 original,
                 "Chainstay bridge → right stay",
                 "Kettenstrebenbrücke → rechte Strebe",
-                "Puente de vainas → vaina del lado de la transmisión",
-                "Pontet de bases → base côté transmission",
-                "Ponte inferior → escora do lado da transmissão",
+                "Puente de vainas → vaina derecha",
+                "Pontet de bases → base droite",
+                "Ponte inferior → escora direita",
             ),
             "chain_bridge_left" => self.choose(
                 original,
@@ -219,9 +219,9 @@ impl Language {
                 original,
                 "Seatstay bridge → right stay",
                 "Sitzstrebenbrücke → rechte Strebe",
-                "Puente de tirantes → tirante del lado de la transmisión",
-                "Pontet de haubans → hauban côté transmission",
-                "Ponte superior → escora do lado da transmissão",
+                "Puente de tirantes → tirante derecho",
+                "Pontet de haubans → hauban droit",
+                "Ponte superior → escora direita",
             ),
             "seat_bridge_left" => self.choose(
                 original,
@@ -525,7 +525,7 @@ impl<'a> Template<'a> {
         let paper = self
             .language
             .choose("Carta", "Paper", "Papier", "Papel", "Papier", "Papel");
-        format!("{paper} +0.00 mm")
+        format!("{paper} +{} mm", self.language.number(0., 2))
     }
 
     fn instructions(&self) -> [&'static str; 2] {
@@ -921,19 +921,7 @@ impl<'a> Template<'a> {
         } else {
             ""
         };
-        let drive = if self.joint.contains("_drive_") {
-            l.choose(
-                " (lato trasmissione)",
-                " (drive side)",
-                " (Antrieb)",
-                " (transmisión)",
-                " (transmission)",
-                " (transmissão)",
-            )
-        } else {
-            ""
-        };
-        label(12., 14., 14., format!("{}{drive}", tube.to_uppercase()));
+        label(12., 14., 14., tube.to_uppercase());
         if let Some(id) = self
             .joint
             .strip_prefix("extra:")
@@ -1717,7 +1705,7 @@ impl<'a> Template<'a> {
     }
 
     fn dxf(&self, joint: &str, stock: &str) -> String {
-        let stock: String = stock
+        let stock: String = crate::hole_wrap::plain(stock)
             .chars()
             .filter(|c| c.is_ascii_graphic())
             .take(40)
@@ -1733,7 +1721,7 @@ impl<'a> Template<'a> {
         };
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         if let Some(member) = &self.member {
-            let _ = writeln!(out, "999\n{member}");
+            let _ = writeln!(out, "999\n{}", crate::hole_wrap::plain(member));
         }
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
@@ -1776,10 +1764,10 @@ impl<'a> Template<'a> {
             let [first, second] = h.sides(self.language);
             let [warning, print] = self.instructions();
             let meta = format!(
-                "{} / {} / {:.3} mm / {}",
+                "{} / {} / {} mm / {}",
                 h.braze.as_deref().unwrap(),
                 h.direction(self.language),
-                self.width,
+                self.language.number(self.width, 3),
                 self.compensation()
             );
             let [top, _, bottom, ..] = self.quarters();
@@ -1803,10 +1791,7 @@ impl<'a> Template<'a> {
                 "HOLES"
             };
             let size = if braze { 4. } else { 2.5 };
-            let text: String = hole.caption[1]
-                .chars()
-                .filter(|c| c.is_ascii_graphic() || *c == ' ')
-                .collect();
+            let text = crate::hole_wrap::plain(&hole.caption[1]);
             let _ = write!(
                 out,
                 "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
