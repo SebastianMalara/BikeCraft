@@ -341,6 +341,11 @@ impl Editor {
     /// Every size within the counts, in order: the preview's row, or a bare one while it
     /// has none for it, so that each size always has its boxes.
     fn listed(&self) -> Vec<Value> {
+        // With steps still to fill in there is nothing to compare yet, unless a size is
+        // refused: its rows are where it is corrected.
+        if self.reply["rows"].is_null() && self.refused.is_none() && self.missing_steps() {
+            return Vec::new();
+        }
         let count = |key: &str| self.rules[key].as_i64().unwrap_or(0).clamp(0, 12);
         let base = self.rules["base"].as_str().unwrap_or_default();
         (-count("smaller")..=count("larger"))

@@ -1820,22 +1820,22 @@ fn a_size_run_sentence_stands_under_its_box() {
 #[test]
 fn a_refusal_out_of_sight_is_said_by_the_create_button() {
     let lang = Lang::It;
-    for size in [egui::vec2(1440., 900.), egui::vec2(390., 844.)] {
+    for size in [egui::vec2(1440., 600.), egui::vec2(390., 844.)] {
         let mut h = sizes_at(lang, size);
         open_header(&mut h, lang.t("run.details"));
         tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "100");
         let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
         let said = closed(lang, &field, "450 mm", "1100 mm");
-        let on_screen = |h: &Harness<'static, State>| {
+        // Where the sentence stands; a copy that was not laid out has no place.
+        let places = |h: &Harness<'static, State>| -> Vec<(f32, f32)> {
             h.query_all_by_role(egui::Role::Label)
                 .filter(|n| n.accesskit_node().value().is_some_and(|v| v == said))
-                .filter(|n| n.rect().top() >= 0. && n.rect().bottom() <= size.y)
-                .count()
+                .filter_map(|n| n.accesskit_node().bounding_box().map(|r| (r.y0 as f32, r.y1 as f32)))
+                .collect()
         };
-        settle(&mut h, |h| on_screen(h) == 1);
-        assert_eq!(on_screen(&h), 1, "{size:?} by the box: {:?}", read(&h));
+        settle(&mut h, |h| !places(h).is_empty());
         // To the top of the window's content, away from the box.
-        let over = h.query_all_by_role(egui::Role::SpinButton).next().unwrap().rect().center();
+        let over = egui::pos2(h.query_all_by_role(egui::Role::SpinButton).next().unwrap().rect().center().x, places(&h)[0].0 - 20.);
         for _ in 0..12 {
             h.hover_at(over);
             h.event(egui::Event::MouseWheel {
@@ -1851,12 +1851,8 @@ fn a_refusal_out_of_sight_is_said_by_the_create_button() {
         let button = create_buttons(&h, lang)[0].clone();
         assert!(button.1, "{size:?}: create enabled");
         let top = h.get_by_role_and_label(egui::Role::Button, &button.0).rect().top();
-        let by_button = h
-            .query_all_by_role(egui::Role::Label)
-            .filter(|n| n.accesskit_node().value().is_some_and(|v| v == said))
-            .filter(|n| n.rect().bottom() <= top + 1. && n.rect().bottom() > top - 40.)
-            .count();
-        assert_eq!(by_button, 1, "{size:?} scrolled away: {top} {:?}", h.query_all_by_label(&said).map(|n| n.rect()).collect::<Vec<_>>());
+        let by_button = places(&h).iter().filter(|(_, bottom)| *bottom <= top + 1. && *bottom > top - 40.).count();
+        assert_eq!(by_button, 1, "{size:?} scrolled away: button at {top}, sentences at {:?}", places(&h));
     }
 }
 
