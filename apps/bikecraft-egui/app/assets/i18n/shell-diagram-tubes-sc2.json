@@ -209,12 +209,12 @@
   "*": "b.tool_radius_mm 0.7200 0.2500;b.approach_length_mm 0.4400 0.2000;boss_dir 0.5600 0.5500"
  },
  "diagram.boss_access.idle": {
-  "it": "Capsula utensile (raggio R, lunghezza approccio L) uscente dalla faccia del boss contro borracce, tubi e portapacchi.",
+  "it": "Capsula utensile (raggio R, lunghezza approccio L) uscente dalla faccia della boccola contro borracce, tubi e portapacchi.",
   "en": "Tool capsule (radius R, approach length L) extending outward from the boss face against bottles, frame tubes and rack.",
-  "de": "Werkzeugkapsel (Radius R, Zugangsweg L) ab Sockelfläche gegen Flaschen, Rahmenrohre und Gepäckträger.",
-  "es": "Cápsula de herramienta (radio R, longitud de acceso L) saliendo de la cara del boss frente a bidones, tubos y portabultos.",
-  "fr": "Capsule d’outil (rayon R, longueur d’approche L) sortant de la face du boss face aux bidons, tubes et porte-bagages.",
-  "pt": "Cápsula de ferramenta (raio R, comprimento de acesso L) saindo da face do boss face a bidons, tubos e porta-bagagens."
+  "de": "Werkzeugkapsel (Radius R, Zugangsweg L) ab Buchsenfläche gegen Flaschen, Rahmenrohre und Gepäckträger.",
+  "es": "Cápsula de herramienta (radio R, longitud de acceso L) saliendo de la cara del inserto roscado frente a bidones, tubos y portabultos.",
+  "fr": "Capsule d’outil (rayon R, longueur d’approche L) sortant de la face de l’insert fileté face aux bidons, tubes et porte-bagages.",
+  "pt": "Cápsula de ferramenta (raio R, comprimento de acesso L) saindo da face do insert roscado face a bidons, tubos e porta-bagagens."
  },
  "diagram.boss_access.obstruction": {
   "it": "Borraccia / telaio",
@@ -225,33 +225,33 @@
   "pt": "Bidon / quadro"
  },
  "diagram.boss_access.b.tool_radius_mm": {
-  "it": "Raggio R della capsula utensile (estremità emisferiche di raggio R, compresa la profondità verso la faccia del boss).",
+  "it": "Raggio R della capsula utensile (estremità emisferiche di raggio R, compresa la profondità verso la faccia della boccola).",
   "en": "Radius R of the tool capsule (hemispherical end caps of radius R, including inward depth at the boss face).",
-  "de": "Radius R der Werkzeugkapsel (halbkugelige Enden mit Radius R ab der Sockelfläche).",
-  "es": "Radio R de la cápsula de herramienta (extremos hemisféricos de radio R desde la cara del boss).",
-  "fr": "Rayon R de la capsule d’outil (extrémités hémisphériques de rayon R depuis la face du boss).",
-  "pt": "Raio R da cápsula da ferramenta (extremidades hemisféricas de raio R a partir da face do boss)."
+  "de": "Radius R der Werkzeugkapsel (halbkugelige Enden mit Radius R ab der Buchsenfläche).",
+  "es": "Radio R de la cápsula de herramienta (extremos hemisféricos de radio R desde la cara del inserto roscado).",
+  "fr": "Rayon R de la capsule d’outil (extrémités hémisphériques de rayon R depuis la face de l’insert fileté).",
+  "pt": "Raio R da cápsula da ferramenta (extremidades hemisféricas de raio R a partir da face do insert roscado)."
  },
  "diagram.boss_access.b.approach_length_mm": {
-  "it": "Lunghezza di approccio L dalla faccia del boss al centro della calotta esterna lungo l’asse dell’utensile.",
+  "it": "Lunghezza di approccio L dalla faccia della boccola al centro della calotta esterna lungo l’asse dell’utensile.",
   "en": "Approach length L from the boss face to the far hemisphere centre along the tool axis.",
-  "de": "Zugangslänge L von der Sockelfläche bis zum Zentrum der äußeren Halbkugel entlang der Werkzeugachse.",
-  "es": "Longitud de acceso L desde la cara del boss hasta el centro del extremo exterior a lo largo del eje.",
-  "fr": "Longueur d’approche L de la face du boss au centre de l’extrémité extérieure le long de l’axe de l’outil.",
-  "pt": "Comprimento de acesso L da face do boss ao centro da calota exterior ao longo do eixo da ferramenta."
+  "de": "Zugangslänge L von der Buchsenfläche bis zum Zentrum der äußeren Halbkugel entlang der Werkzeugachse.",
+  "es": "Longitud de acceso L desde la cara del inserto roscado hasta el centro del extremo exterior a lo largo del eje.",
+  "fr": "Longueur d’approche L de la face de l’insert fileté au centre de l’extrémité extérieure le long de l’axe de l’outil.",
+  "pt": "Comprimento de acesso L da face do insert roscado ao centro da calota exterior ao longo do eixo da ferramenta."
  },
  "diagram.boss_access.boss_dir": {
-  "it": "Direzione unitaria uscente (X avanti, Y a sinistra, Z in alto) dalla faccia del boss; attiva quando è spuntato il verso utensile dichiarato.",
+  "it": "Direzione unitaria uscente (X avanti, Y a sinistra, Z in alto) dalla faccia della boccola; attiva quando è spuntato il verso utensile dichiarato.",
   "en": "Outward unit direction (X forward, Y left, Z up) from the boss face; active when custom tool direction is enabled.",
-  "de": "Auswärts gerichteter Einheitsvektor (X vorn, Y links, Z oben) ab Sockelfläche; aktiv bei vorgegebener Werkzeugrichtung.",
-  "es": "Dirección unitaria saliente (X delante, Y izquierda, Z arriba) desde el boss; activa al marcar la dirección declarada.",
-  "fr": "Direction unitaire sortante (X avant, Y gauche, Z haut) depuis le boss ; active si l’orientation déclarée est cochée.",
-  "pt": "Direção unitária de saída (X frente, Y esquerda, Z cima) a partir do boss; ativa com direção declarada marcada."
+  "de": "Auswärts gerichteter Einheitsvektor (X vorn, Y links, Z oben) ab Buchsenfläche; aktiv bei vorgegebener Werkzeugrichtung.",
+  "es": "Dirección unitaria saliente (X delante, Y izquierda, Z arriba) desde el inserto roscado; activa al marcar la dirección declarada.",
+  "fr": "Direction unitaire sortante (X avant, Y gauche, Z haut) depuis l’insert fileté ; active si l’orientation déclarée est cochée.",
+  "pt": "Direção unitária de saída (X frente, Y esquerda, Z cima) a partir do insert roscado; ativa com direção declarada marcada."
  },
  "diagram.boss_access.add_bottle": {
   "it": "Aggiungi attacco borraccia",
   "en": "Add bottle mount",
-  "de": "Flaschenhalter-Sockel hinzufügen",
+  "de": "Gewindebuchsen für Flaschenhalter hinzufügen",
   "es": "Añadir soporte de bidón",
   "fr": "Ajouter un porte-bidon",
   "pt": "Adicionar suporte de bidon"
@@ -423,12 +423,12 @@
   "pt": "Linhas"
  },
  "diagram.routing.tab_boss": {
-  "it": "Accesso ai boss",
+  "it": "Accesso alle boccole",
   "en": "Boss access",
-  "de": "Sockel",
-  "es": "Acceso boss",
-  "fr": "Accès boss",
-  "pt": "Acesso boss"
+  "de": "Gewindebuchsen",
+  "es": "Acceso insertos",
+  "fr": "Accès inserts",
+  "pt": "Acesso inserts"
  },
  "diagram.routing.tab_steering": {
   "it": "Sterzata",

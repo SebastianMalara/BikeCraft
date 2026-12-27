@@ -403,8 +403,8 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                 c.t(&format!("pair.{side}")),
                 Kind::Info,
                 format!(
-                    "{:+.1}° · {} {}",
-                    b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(),
+                    "{}° · {} {}",
+                    c.lang.signed_number(b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(), 1),
                     c.t("pair.edge"),
                     mm(c, &b[i]["edge_mm"])
                 ),
@@ -421,9 +421,10 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     f.push(controls("flat_deg", Unit::Deg));
     let shape = if pair["style"] == "square" { "M-24 -24h48v48h-48Z" } else { "M-18 -24H18A30 30 0 0 1 18 24H-18A30 30 0 0 1 -18 -24Z" };
     let angle = -pair["flat_deg"].as_f64().unwrap_or_default();
-    let bb = c.t("features.bbShort");
+    // Under the tube's line: the head tube's word is long in some languages.
+    let [_, bb, head, ..] = bikecraft_core::short_terms(c.lang.index());
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="11" y="48">{bb}</text><text x="226" y="48">HT</text><text x="121" y="48">M5</text></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="4" y="86">{bb}</text><text x="256" y="86" text-anchor="end">{head}</text><text x="121" y="48">M5</text></svg>"#
     );
     f.push(Field::new("r.face", c.t("pair.outside"), Kind::Diagram { svg, height: 93., marks: vec![] }, ""));
     for (key, label) in [("boss_diameter_mm", "attachment.bossDiameter"), ("boss_height_mm", "attachment.bossHeight")] {

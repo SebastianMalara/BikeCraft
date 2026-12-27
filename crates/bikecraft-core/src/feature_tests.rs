@@ -1693,7 +1693,9 @@ fn a_drill_wrap_says_which_way_it_reads_in_its_language() {
         let text = decoded(&wrap["template_export"]);
         let reversed: Vec<&str> = way.split(" > ").collect();
         let reversed = format!("{} > {}", reversed[1], reversed[0]);
-        assert!(text.contains(way) || text.contains(&reversed), "{language}: {text}");
+        // DXF text is in plain letters.
+        let (way, reversed) = (crate::hole_wrap::plain(way), crate::hole_wrap::plain(&reversed));
+        assert!(text.contains(&way) || text.contains(&reversed), "{language}: {text}");
         assert_eq!(text.contains("HT > BB") || text.contains("BB > HT"), language == "en", "{language}");
         if language == "de" {
             assert!(text.contains("OBEN / ") && !text.contains("DRIVE") && !text.contains("LEFT"), "{text}");
@@ -1810,6 +1812,35 @@ fn trunnion_saddles_follow_both_tube_faces_and_leave_separate_ports_alone() {
     assert_eq!(rows[0]["id"], "port");
 }
 
+fn braze_dxf(doc: &Value, language: &str, r: &Resources) -> String {
+    let extra = json!({"template_language":language,"template_revision":"decaf12345","template_format":"dxf"});
+    decoded(&miter(doc, "down_head", extra, r)["template_export"])
+}
+
+/// The sheet carries both sides, so its header names the mount and no side.
+#[test]
+fn a_braze_sheet_header_names_the_mount() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let header = dxf.lines().find(|line| line.contains("decaf12345 /")).unwrap();
+        assert!(header.contains("/ pair / "), "{language}: {header}");
+    }
+}
+
+/// DXF text is in plain letters, side and direction words like the names.
+#[test]
+fn braze_dxf_text_has_no_accents() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let accented: Vec<&str> = dxf.lines().filter(|line| !line.is_ascii()).collect();
+        assert!(accented.is_empty(), "{language}: {accented:?}");
+    }
+}
+
 #[test]
 fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let r = resources();
@@ -1856,9 +1887,20 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             "{paper}"
         );
         assert!(
-            text.contains("R +15.0 deg") && text.contains("L +15.0 deg"),
+            text.contains("RIGHT +15.0 deg") && text.contains("LEFT +15.0 deg"),
             "{paper}"
         );
+    }
+    for (language, sides) in [
+        ("de", ["RECHTS", "LINKS"]),
+        ("es", ["DER", "IZQ"]),
+        ("fr", ["DROITE", "GAUCHE"]),
+        ("pt", ["DIR", "ESQ"]),
+    ] {
+        let dxf = braze_dxf(&doc, language, &r);
+        for side in sides {
+            assert!(dxf.contains(&format!("{side} +15,0 deg")), "{language} {side}");
+        }
     }
     let it = miter(
         &doc,

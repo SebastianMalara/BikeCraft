@@ -270,6 +270,9 @@ fn a_stop_is_a_stop_in_the_list_and_in_the_tree() {
     assert!(names.contains(&"Fermaguaina 5".to_owned()), "{names:?}");
     let rows = tree(&app);
     assert!(rows.contains(&"Orizzontale · Fermaguaina 5".to_owned()), "{rows:?}");
+    // And the part picked in 3D.
+    let part = crate::workspace::component_name(Lang::It, &app.tubes(), &app.doc().document, "guide:guida-5");
+    assert_eq!(part, "Fermaguaina 5");
 }
 
 #[test]
@@ -305,6 +308,100 @@ fn the_cutting_plan_file_calls_each_tube_what_the_print_does() {
     let (_, bytes) = crate::forms::officina::export_bytes(&mut app, "download").unwrap().expect("a file");
     let text = String::from_utf8(bytes).unwrap();
     assert!(text.contains("Obliquo ") && !text.contains("down_tube "), "{text}");
+}
+
+fn shifter_road(lang: Lang) -> BikeCraftApp {
+    let mut app = app(lang);
+    let mut document = road(&app);
+    document["geometry"]["joining"] = json!({"default":{"method":"tig"}});
+    let pair = json!({"id":"shift","equipment":"bosses","thread":"M5","trunnions":{"routing":"stops","flat_deg":15,"hardware":"A"},
+        "placement":{"reference":"joint","joint":"down_head_joint","offset_mm":-120,"angle_deg":92.5}});
+    let request = json!({"contract_version":1,"operation":"assembly.accessories","payload":{"document":document,"mounts":[pair]}});
+    let document = bikecraft_core::execute(&request, app.engine.resources())["result"]["document"].clone();
+    open(&mut app, document);
+    app
+}
+
+/// The pair's panel, in every language: its drawings say top, bottom bracket
+/// and head tube in that language, and its numbers use that decimal mark.
+#[test]
+fn the_shifter_pair_is_drawn_in_every_language() {
+    for (lang, top, way) in [
+        (Lang::It, "ALTO · 0°", "MC → Sterzo"),
+        (Lang::En, "TOP · 0°", "BB → HT"),
+        (Lang::De, "OBEN · 0°", "TL → Steuerrohr"),
+        (Lang::Es, "ARRIBA · 0°", "Ped. → Dirección"),
+        (Lang::Fr, "HAUT · 0°", "Péd. → Douille"),
+        (Lang::Pt, "CIMA · 0°", "MC → Direção"),
+    ] {
+        let mut app = shifter_road(lang);
+        app.open_command("features");
+        app.form_select("item", "m:shift".into());
+        let form = app.form().unwrap();
+        let drawings: String = form
+            .fields
+            .iter()
+            .filter_map(|f| match &f.kind {
+                Kind::Diagram { svg, .. } => Some(svg.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(drawings.contains(top), "{top}: {drawings}");
+        assert!(drawings.contains(way), "{way}: {drawings}");
+        if lang != Lang::En {
+            assert!(!drawings.contains(">HT<") && !drawings.contains("BB → HT"), "{drawings}");
+        }
+        for side in ["r.right", "r.left"] {
+            let value = &form.fields.iter().find(|f| f.key == side).expect(side).value;
+            let degrees = value.split('°').next().unwrap();
+            let mark = if lang == Lang::En { '.' } else { ',' };
+            assert!(degrees.ends_with(&format!("92{mark}5")), "{value}");
+        }
+    }
+}
+
+#[test]
+fn the_joint_sheet_names_the_sides_in_its_language() {
+    for (lang, right, left) in [(Lang::De, "RECHTS", "LINKS"), (Lang::En, "RIGHT", "LEFT"), (Lang::Pt, "DIR", "ESQ")] {
+        let app = shifter_road(lang);
+        let report = app.engine.query("frame.workshop", json!({"document":app.doc().document})).unwrap();
+        let (_, _, notes) = crate::forms::officina::joint_sheet(lang, &app.tubes(), &report, "0123456789");
+        let edges = notes.iter().map(|(_, note)| note).find(|note| note.contains(" / ")).cloned().unwrap_or_default();
+        assert!(edges.contains(&format!("{right} ")) && edges.contains(&format!("/ {left} ")), "{edges}");
+    }
+}
+
+/// The threaded fitting reads as the type column calls it, on every text.
+#[test]
+fn a_boss_has_one_word_in_each_language() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let Some(name) = name.strip_suffix(".json") else { continue };
+        let table: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let own = name.split_once('.').map(|(_, code)| code);
+        for (key, value) in table.as_object().unwrap() {
+            // Brake pivots and the seat binder are other parts.
+            if !key.to_lowercase().contains("boss") && !key.starts_with("attachment.") {
+                continue;
+            }
+            for (code, words) in [("it", ["boss", "borchi"]), ("de", ["Gewindeöse", "Sockel"]), ("es", ["casquillo", "anclaje"]), ("pt", ["inserto", "ressalto"])] {
+                let text = match own {
+                    Some(own) if own == code => value.as_str(),
+                    Some(_) => None,
+                    None => value[code].as_str(),
+                };
+                let text = text.unwrap_or_default().to_lowercase().replace("{boss}", "");
+                let brake = key.starts_with("diagram.acc_rim") || key.starts_with("brake.");
+                if !brake {
+                    found.extend(words.iter().filter(|word| text.contains(&word.to_lowercase())).map(|word| format!("{name} {key} {code}: {word}")));
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 /// One word for each main tube in each language, in every text of the app.

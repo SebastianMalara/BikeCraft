@@ -386,10 +386,11 @@ pub(crate) fn joint_sheet(lang: Lang, tubes: &FamilyTubes, report: &Value, revis
         let feature = bikecraft_core::record_name(lang.index(), bikecraft_core::Named::Mount(mount));
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
+        let [.., left, right] = bikecraft_core::short_terms(lang.index());
         notes.push((
             true,
             format!(
-                "{} {} · {} · R {} / L {}",
+                "{} {} · {} · {right} {} / {left} {}",
                 t("features.station"),
                 pair_length(&m["station_mm"]),
                 t("pair.edge"),
@@ -1422,7 +1423,7 @@ mod tests {
         for value in ["112,5 mm", "-21,3 mm", "13 mm", "4,2 mm", "-3,5 mm"] {
             assert!(svg.contains(value), "{value}: {svg}");
         }
-        assert!(svg.contains("R 0 mm / L 0 mm"), "{svg}");
+        assert!(svg.contains("DX 0 mm / SX 0 mm"), "{svg}");
         assert!(!svg.contains("-0 mm"), "{svg}");
         assert!(table.notes.iter().any(|(warning, note)| *warning && note == "Luce minima 0 mm"));
     }

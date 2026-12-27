@@ -526,36 +526,36 @@
     "pt": "Do topo da plataforma ao topo do alforge."
   },
   "diagram.acc_bottle.distance_mm": {
-    "it": "Distanza al primo boss",
+    "it": "Distanza alla prima boccola",
     "en": "Distance to first boss",
-    "de": "Abstand zur ersten Gewindeöse",
-    "es": "Distancia al primer casquillo",
-    "fr": "Distance au premier insert",
-    "pt": "Distância ao primeiro inserto"
+    "de": "Abstand zur ersten Gewindebuchse",
+    "es": "Distancia al primer inserto roscado",
+    "fr": "Distance au premier insert fileté",
+    "pt": "Distância ao primeiro insert roscado"
   },
   "diagram.acc_bottle.spacing_mm": {
-    "it": "Interasse fra boss",
+    "it": "Interasse fra boccole",
     "en": "Boss spacing",
-    "de": "Abstand zwischen Gewindeösen",
-    "es": "Separación entre casquillos",
-    "fr": "Entraxe des inserts",
-    "pt": "Espaçamento entre insertos"
+    "de": "Abstand zwischen Gewindebuchsen",
+    "es": "Separación entre insertos roscados",
+    "fr": "Entraxe des inserts filetés",
+    "pt": "Espaçamento entre inserts roscados"
   },
   "diagram.acc_bottle.boss_diameter_mm": {
-    "it": "Diametro esterno boss",
+    "it": "Diametro esterno boccola",
     "en": "Boss outside diameter",
-    "de": "Außendurchmesser der Gewindeöse",
-    "es": "Diámetro exterior del casquillo",
-    "fr": "Diamètre extérieur de l'insert",
-    "pt": "Diâmetro exterior do inserto"
+    "de": "Außendurchmesser der Gewindebuchse",
+    "es": "Diámetro exterior del inserto roscado",
+    "fr": "Diamètre extérieur de l'insert fileté",
+    "pt": "Diâmetro exterior do insert roscado"
   },
   "diagram.acc_bottle.boss_height_mm": {
-    "it": "Altezza boss",
+    "it": "Altezza boccola",
     "en": "Boss height",
-    "de": "Höhe der Gewindeöse",
-    "es": "Altura del casquillo",
-    "fr": "Hauteur de l'insert",
-    "pt": "Altura do inserto"
+    "de": "Höhe der Gewindebuchse",
+    "es": "Altura del inserto roscado",
+    "fr": "Hauteur de l'insert fileté",
+    "pt": "Altura do insert roscado"
   },
   "diagram.acc_bottle_body.bottle_diameter_mm": {
     "it": "Diametro borraccia",
@@ -574,12 +574,12 @@
     "pt": "Altura do bidão"
   },
   "diagram.acc_bottle_body.bottle_offset_mm": {
-    "it": "Base dal primo boss",
+    "it": "Base dalla prima boccola",
     "en": "Base from first boss",
-    "de": "Abstand vom Flaschenboden zur ersten Gewindeöse",
-    "es": "Base desde el primer casquillo",
-    "fr": "Base depuis le premier insert",
-    "pt": "Distância da base ao primeiro inserto"
+    "de": "Abstand vom Flaschenboden zur ersten Gewindebuchse",
+    "es": "Base desde el primer inserto roscado",
+    "fr": "Base depuis le premier insert fileté",
+    "pt": "Distância da base ao primeiro insert roscado"
   },
   "diagram.acc_fender.gap_mm": {
     "it": "Margine dalla sagoma del telaio",

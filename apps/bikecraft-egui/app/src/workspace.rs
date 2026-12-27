@@ -823,11 +823,12 @@ fn component_panel(id: &str) -> Option<(&'static str, Selectors)> {
     Some((cmd, selectors.iter().map(|(key, value)| (*key, (*value).to_owned())).collect()))
 }
 
-fn component_name(lang: crate::i18n::Lang, document: &serde_json::Value, id: &str) -> String {
+pub(crate) fn component_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &serde_json::Value, id: &str) -> String {
     // Studio's component-inspector.js `componentName`.
     let (kind, instance) = id.split_once(':').unwrap_or((id, ""));
     let label = match kind {
-        "guide" => "cables.guide.title",
+        // A stop, clip or port is called what the pickers call it.
+        "guide" => return crate::forms::record_names::guide(lang, tubes, document, instance),
         "route" => "cables.route.title",
         "accessory" => "attachment.title",
         "chainring" => "drive.ring",
@@ -851,13 +852,9 @@ fn component_name(lang: crate::i18n::Lang, document: &serde_json::Value, id: &st
     };
     match kind {
         "chainring" | "cassette" => format!("{} {}", lang.t(label), instance.parse::<usize>().unwrap_or_default() + 1),
-        "guide" | "route" | "accessory" => {
+        "route" | "accessory" => {
             use crate::forms::record_names::Of;
-            let of = match kind {
-                "guide" => Of::Guide,
-                "route" => Of::Route,
-                _ => Of::Mount,
-            };
+            let of = if kind == "route" { Of::Route } else { Of::Mount };
             crate::forms::record_names::titled(lang, document, label, of, instance)
         }
         _ => lang.t(label).to_owned(),
@@ -1351,7 +1348,7 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
         }
         let Some(resp) = response else { continue };
         let (name, hint, role) = if let Some(id) = component {
-            let name = component_name(lang, &app.doc().document, id);
+            let name = component_name(lang, &app.tubes(), &app.doc().document, id);
             let key = node.id.rsplit('/').next().unwrap_or("");
             let title = component_tooltip(app, &name, id, key);
             let hint = if movable { lang.t("vista_component_drag") } else { lang.t("vista_component_open") }.to_string();
@@ -1708,7 +1705,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
                     _ => "",
                 };
                 let message = if key.is_empty() { error } else { lang.t(key).to_owned() };
-                let text = format!("{} · {message}", component_name(lang, &app.doc().document, part));
+                let text = format!("{} · {message}", component_name(lang, &app.tubes(), &app.doc().document, part));
                 if let Some((cmd, _)) = component_panel(part) {
                     if let Some(panel) = app.panel_mut().filter(|p| p.cmd == cmd) {
                         panel.error = Some(text.clone());
@@ -1740,7 +1737,7 @@ fn finish_drag(app: &mut BikeCraftApp, ctx: &egui::Context) {
             drawing.nodes.iter().chain(&drawing.component_nodes).find(|n| n.id == *id).map_or_else(String::new, |node| {
                 node.component.as_deref().map_or_else(
                     || node_name(lang, &app.tubes(), node),
-                    |id| component_name(lang, &app.doc().document, id),
+                    |id| component_name(lang, &app.tubes(), &app.doc().document, id),
                 )
             })
         }

@@ -414,7 +414,7 @@
     "de": "M5 Nietmutter",
     "es": "M5 remachable",
     "fr": "M5 à sertir",
-    "pt": "M5 rebite"
+    "pt": "M5 porca rebite"
   },
   "features.thread.plain": {
     "it": "Foro liscio",
@@ -465,28 +465,28 @@
     "pt": "Borda do chanfro"
   },
   "features.preset.bottle-bosses-m5-64": {
-    "it": "Boss borraccia M5 · obliquo · 64 mm",
+    "it": "Boccole borraccia M5 · obliquo · 64 mm",
     "en": "Bottle bosses M5 · down tube · 64 mm",
-    "de": "Flaschenhalter-Gewinde M5 · Unterrohr · 64 mm",
-    "es": "Roscas de portabidón M5 · tubo diagonal · 64 mm",
-    "fr": "Inserts porte-bidon M5 · tube diagonal · 64 mm",
-    "pt": "Roscas de porta-caramanhola M5 · tubo diagonal · 64 mm"
+    "de": "Gewindebuchsen Flaschenhalter M5 · Unterrohr · 64 mm",
+    "es": "Insertos roscados de portabidón M5 · tubo diagonal · 64 mm",
+    "fr": "Inserts filetés porte-bidon M5 · tube diagonal · 64 mm",
+    "pt": "Inserts roscados de porta-caramanhola M5 · tubo diagonal · 64 mm"
   },
   "features.preset.bottle-bosses-m5-64-seat": {
-    "it": "Boss borraccia M5 · piantone · 64 mm",
+    "it": "Boccole borraccia M5 · piantone · 64 mm",
     "en": "Bottle bosses M5 · seat tube · 64 mm",
-    "de": "Flaschenhalter-Gewinde M5 · Sitzrohr · 64 mm",
-    "es": "Roscas de portabidón M5 · tubo del sillín · 64 mm",
-    "fr": "Inserts porte-bidon M5 · tube de selle · 64 mm",
-    "pt": "Roscas de porta-caramanhola M5 · tubo do selim · 64 mm"
+    "de": "Gewindebuchsen Flaschenhalter M5 · Sitzrohr · 64 mm",
+    "es": "Insertos roscados de portabidón M5 · tubo del sillín · 64 mm",
+    "fr": "Inserts filetés porte-bidon M5 · tube de selle · 64 mm",
+    "pt": "Inserts roscados de porta-caramanhola M5 · tubo do selim · 64 mm"
   },
   "features.preset.boss-m4-down-tube": {
-    "it": "Boss M4 · sotto l’obliquo",
+    "it": "Boccola M4 · sotto l’obliquo",
     "en": "M4 boss · under the down tube",
-    "de": "M4-Gewinde · unter dem Unterrohr",
-    "es": "Rosca M4 · bajo el tubo diagonal",
-    "fr": "Insert M4 · sous le tube diagonal",
-    "pt": "Rosca M4 · sob o tubo diagonal"
+    "de": "Gewindebuchse M4 · unter dem Unterrohr",
+    "es": "Inserto roscado M4 · bajo el tubo diagonal",
+    "fr": "Insert fileté M4 · sous le tube diagonal",
+    "pt": "Insert roscado M4 · sob o tubo diagonal"
   },
   "features.preset.rivnut-m5-64": {
     "it": "Inserti filettati M5 · obliquo · 64 mm",
@@ -494,7 +494,7 @@
     "de": "M5-Nietmuttern · Unterrohr · 64 mm",
     "es": "Remaches roscados M5 · tubo diagonal · 64 mm",
     "fr": "Écrous à sertir M5 · tube diagonal · 64 mm",
-    "pt": "Rebites roscados M5 · tubo diagonal · 64 mm"
+    "pt": "Porcas rebite M5 · tubo diagonal · 64 mm"
   },
   "features.preset.rack-eyelet-left": {
     "it": "Occhiello portapacchi · fodero alto sinistro",
@@ -513,12 +513,12 @@
     "pt": "Olhal de bagageiro · escora superior direita"
   },
   "features.preset.bb-cable-guide-m5": {
-    "it": "Boss guida cavi sotto il movimento",
+    "it": "Boccola guida cavi sotto il movimento",
     "en": "Cable guide boss under the bottom bracket",
-    "de": "Kabelführungs-Gewinde unter dem Tretlager",
-    "es": "Rosca de guía de cables bajo el pedalier",
-    "fr": "Insert de guide-câble sous le boîtier",
-    "pt": "Rosca de guia de cabos sob o movimento pedaleiro"
+    "de": "Gewindebuchse Kabelführung unter dem Tretlager",
+    "es": "Inserto roscado de guía de cables bajo el pedalier",
+    "fr": "Insert fileté de guide-câble sous le boîtier",
+    "pt": "Insert roscado de guia de cabos sob o movimento pedaleiro"
   },
   "features.preset.port-entry-down-tube": {
     "it": "Ingresso cavo · obliquo sinistro",
@@ -961,12 +961,12 @@
     "pt": "{tube}: fechado sem respiro e unido por {methods}. Fure um respiro antes de o aquecer."
   },
   "features.vents.help": {
-    "it": "Un tubo chiuso va sfiatato prima di saldarlo o brasarlo. Ogni foro nel tubo lo sfiata: porte, scarichi, il foro sotto un boss. I foderi dipendono da forcellini e tappi: indicali tu. Ogni aggiunta è un solo passo da annullare.",
+    "it": "Un tubo chiuso va sfiatato prima di saldarlo o brasarlo. Ogni foro nel tubo lo sfiata: porte, scarichi, il foro sotto una boccola. I foderi dipendono da forcellini e tappi: indicali tu. Ogni aggiunta è un solo passo da annullare.",
     "en": "A sealed tube needs a vent before welding or brazing. Any hole into the tube vents it: ports, drains, the hole under a boss. The stays depend on their dropouts and caps: mark them. Each addition is one undo step.",
-    "de": "Ein geschlossenes Rohr braucht vor dem Schweißen oder Löten eine Entlüftung. Jedes Loch ins Rohr entlüftet es: Öffnungen, Abläufe, das Loch unter einer Öse. Die Streben hängen von Ausfallenden und Kappen ab: markiere sie. Jedes Hinzufügen ist ein Rückgängig-Schritt.",
-    "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
-    "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
-    "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
+    "de": "Ein geschlossenes Rohr braucht vor dem Schweißen oder Löten eine Entlüftung. Jedes Loch ins Rohr entlüftet es: Öffnungen, Abläufe, das Loch unter einer Gewindebuchse. Die Streben hängen von Ausfallenden und Kappen ab: markiere sie. Jedes Hinzufügen ist ein Rückgängig-Schritt.",
+    "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto roscado. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
+    "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert fileté. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
+    "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert roscado. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
   },
   "features.preset.down-tube-shifters": {
     "it": "Perni cambio sul tubo obliquo · Coppia",

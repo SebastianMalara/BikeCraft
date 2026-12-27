@@ -805,8 +805,8 @@ impl<'a> Template<'a> {
         let (mut sides, positive) = if side[1].abs() >= side[0].abs() {
             (
                 [
-                    l.choose("SX", "LEFT", "LINKS", "IZQ", "GAUCHE", "ESQ"),
-                    l.choose("DX", "RIGHT", "RECHTS", "DER", "DROITE", "DIR"),
+                    crate::hole_wrap::short_sides(l)[0],
+                    crate::hole_wrap::short_sides(l)[1],
                 ],
                 side[1],
             )
@@ -880,9 +880,14 @@ impl<'a> Template<'a> {
         )
     }
 
+    /// The word on the datum line.
+    pub(crate) fn quarter_top(&self) -> &'static str {
+        self.language.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "CIMA")
+    }
+
     fn quarters(&self) -> [&'static str; 5] {
         let l = self.language;
-        let top = l.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "CIMA");
+        let top = self.quarter_top();
         [
             top,
             l.choose(
@@ -1299,14 +1304,6 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
-    fn braze_caption(&self, hole: &WrapHole) -> String {
-        let caption = &hole.caption[1];
-        if matches!(self.language, Language::It) {
-            return caption.replacen("R ", "DX ", 1).replacen("L ", "SX ", 1);
-        }
-        caption.clone()
-    }
-
     fn braze_anchor(hole: &WrapHole) -> Point {
         [hole.center[0], hole.center[1] - hole.radius - 4.]
     }
@@ -1330,7 +1327,7 @@ impl<'a> Template<'a> {
             .map(|hole| {
                 if hole.braze.is_some() {
                     let [x, y] = Self::braze_anchor(hole);
-                    return json!({"text":self.braze_caption(hole), "x":x, "y":y, "centered":true});
+                    return json!({"text":hole.caption[1], "x":x, "y":y, "centered":true});
                 }
                 let [x, y] = hole.label(self.width);
                 json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})
@@ -1788,6 +1785,8 @@ impl<'a> Template<'a> {
             let [top, _, bottom, ..] = self.quarters();
             let sides = format!("{top} / {first} / {bottom} / {second} / {top}");
             for (i, line) in [sides.as_str(), &meta, warning, print].iter().enumerate() {
+                // DXF text is plain letters, like the names on the sheet.
+                let line = crate::hole_wrap::plain(line);
                 let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
             }
             let x = self.width + 10.;
@@ -2062,7 +2061,7 @@ impl<'a> Template<'a> {
             if hole.braze.is_some() {
                 let [x, y] = project(Self::braze_anchor(hole));
                 if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
-                    let caption = self.braze_caption(hole);
+                    let caption = &hole.caption[1];
                     let half = caption.len() as f64;
                     let right = MARGIN + (self.width - x0).min(view_w);
                     self.pdf_text(
@@ -2070,7 +2069,7 @@ impl<'a> Template<'a> {
                         (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
                         y,
                         11.,
-                        &caption,
+                        caption,
                     );
                 }
                 continue;

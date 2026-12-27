@@ -116,7 +116,10 @@ impl WrapHole {
     }
     /// Which way the wrap reads, with the shared short term for the shell.
     pub(crate) fn direction(&self, language: Language) -> &'static str {
-        if self.head_at_top {
+        Self::way(language, self.head_at_top)
+    }
+    fn way(language: Language, head_at_top: bool) -> &'static str {
+        if head_at_top {
             language.choose(
                 "Sterzo > MC",
                 "HT > BB",
@@ -176,8 +179,21 @@ fn name(row: &Value, ascii: bool, language: Language) -> String {
     if !ascii {
         return name;
     }
-    name.chars()
+    plain(&name)
+}
+
+/// Drawing text without the accents, as the PDF captions and the DXF write it.
+pub(crate) fn plain(text: &str) -> String {
+    text.replace('ß', "ss")
+        .chars()
         .map(|c| match c {
+            'Ä' | 'Á' | 'À' | 'Â' | 'Ã' => 'A',
+            'É' | 'È' | 'Ê' => 'E',
+            'Í' | 'Ì' => 'I',
+            'Ö' | 'Ó' | 'Ô' | 'Õ' => 'O',
+            'Ü' | 'Ú' => 'U',
+            'Ç' => 'C',
+            'Ñ' => 'N',
             'ä' | 'á' | 'à' | 'â' | 'ã' => 'a',
             'é' | 'è' | 'ê' => 'e',
             'í' | 'ì' => 'i',
@@ -195,7 +211,7 @@ fn name(row: &Value, ascii: bool, language: Language) -> String {
 /// The size, thread and tool angle a hole's caption shows.
 fn caption(row: &Value, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
-        let side = if row["side"] == "right" { "R" } else { "L" };
+        let side = short_sides(language)[usize::from(row["side"] == "right")];
         // With more than one pair on the frame, each mark says which.
         let pair = if row["several_pairs"] == true {
             let mount = row["feature"].as_str().unwrap_or_default();
@@ -333,8 +349,12 @@ pub(crate) fn place(
             }
         }
         out.push(WrapHole {
+            // The sheet carries both sides, so its header names the mount.
             braze: row["braze"].as_str().map(|mark| {
-                format!("{mark} / {}", name(row, true, language))
+                let mount = row["feature"].as_str().unwrap_or_default();
+                let mount = crate::family_names::Named::Mount(mount);
+                let mount = crate::family_names::record_name(language as usize, mount);
+                format!("{mark} / {}", plain(&mount))
             }),
             drive_first: sense > 0.,
             head_at_top: along < 0.,
@@ -375,6 +395,26 @@ pub(crate) fn valid_host(host: &str) -> bool {
             | "seat_left"
             | "seat_drive"
     ) || crate::topology::valid_member_id(host.strip_prefix("extra_tube_").unwrap_or(host))
+}
+
+/// The short side terms, left then right, as the miter templates print them.
+pub(crate) fn short_sides(language: Language) -> [&'static str; 2] {
+    [
+        language.choose("SX", "LEFT", "LINKS", "IZQ", "GAUCHE", "ESQ"),
+        language.choose("DX", "RIGHT", "RECHTS", "DER", "DROITE", "DIR"),
+    ]
+}
+
+/// The wraps' short words by language number, for the app's drawings: top,
+/// bottom bracket, head tube, left, right.
+pub fn short_terms(language: usize) -> [&'static str; 5] {
+    use Language::*;
+    let language = [It, En, De, Es, Fr, Pt][language];
+    let shell = Template::drill("", language, 1., false).quarter_top();
+    let way = WrapHole::way(language, false);
+    let (bb, head) = way.split_once(" > ").unwrap_or((way, way));
+    let [left, right] = short_sides(language);
+    [shell, bb, head, left, right]
 }
 
 /// A host's name on paper: a standard member, a tube a family made, a numbered

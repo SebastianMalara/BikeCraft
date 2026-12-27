@@ -101,10 +101,10 @@ fn description(l: Lang, tubes: &bikecraft_core::FamilyTubes, code: &str, w: &Val
     match code {
         "butt_short" | "sockets_overlap" => crate::forms::officina::cut_diagnostic(l, tubes, detail),
         "angle_limit" => format!(
-            "{} · {} {:+.1}°",
+            "{} · {} {}°",
             l.t("run.angle_limit"),
             l.t(if detail["field"] == "head_angle" { "run.ha" } else { "run.sa" }),
-            detail["change_deg"].as_f64().unwrap_or_default()
+            l.signed_number(detail["change_deg"].as_f64().unwrap_or_default(), 1)
         ),
         "toe_unchecked" if detail["missing"] == "shoes" => l.t("run.addShoes").into(),
         "toe_unchecked" => l.t("run.shoes").into(),
@@ -277,6 +277,13 @@ mod tests {
         assert_eq!(app.doc().history.current(), start + 1);
         app.go_to(start);
         assert_eq!(app.doc().document, large);
+    }
+
+    #[test]
+    fn a_changed_angle_uses_the_decimal_mark() {
+        let warning = json!({"detail":{"field":"head_angle","change_deg":1.5}});
+        let text = description(Lang::De, &Default::default(), "angle_limit", &warning);
+        assert!(text.ends_with("+1,5°"), "{text}");
     }
 
     #[test]
