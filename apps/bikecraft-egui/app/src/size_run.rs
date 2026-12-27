@@ -105,7 +105,15 @@ fn say(ui: &mut Ui, under: &Option<(String, String)>, at: &mut Option<egui::Id>,
         ui.skip_ahead_auto_ids(1);
         return;
     };
-    let caption = ui.colored_label(theme::tokens(ui.ctx()).error, said);
+    let hidden = ui.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("size-run-unseen"))).unwrap_or(false);
+    let caption = if hidden {
+        // Reserve the inline rect without painting or exposing a second copy when the strip above Create shows.
+        let font = theme::font(theme::size::FONT_SMALL);
+        let galley = ui.painter().layout(said.clone(), font, theme::tokens(ui.ctx()).error, ui.available_width());
+        ui.allocate_exact_size(galley.size(), egui::Sense::hover()).1
+    } else {
+        ui.colored_label(theme::tokens(ui.ctx()).error, said)
+    };
     let seen = egui::Id::NULL.with("size-run-said");
     let typing = ui.memory(|m| m.focused()).is_some_and(|focused| drawn.iter().any(|(_, id)| *id == focused));
     if !typing && ui.data(|d| d.get_temp::<String>(seen)).as_ref() != Some(said) {

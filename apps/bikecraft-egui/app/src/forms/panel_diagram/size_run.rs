@@ -380,7 +380,7 @@ pub(super) fn row_sentence(lang: Lang, row: &Value) -> Option<String> {
 
 /// Marks the refused box as the other panels do, and gives it focus back once for each
 /// sentence, when the person leaves it.
-fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
+fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id, hidden: bool) {
     let Some((key, said)) = &state.refused else {
         state.focused = None;
         return;
@@ -390,7 +390,9 @@ fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
     ui.painter().rect_stroke(field.rect, 4., egui::Stroke::new(1.5, error), egui::StrokeKind::Outside);
     if ui.ctx().has_accesskit_node(id) {
         ui.ctx().accesskit_node_builder(id, |node| node.set_invalid(egui::accesskit::Invalid::True));
-        describe(ui, id, caption);
+        if !hidden {
+            describe(ui, id, caption);
+        }
     }
     if state.focused.as_ref() != Some(said) && field.lost_focus() {
         state.focused = Some(said.clone());
@@ -516,6 +518,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         body.set_clip_rect(clip);
         body.set_max_height(clip.height().max(0.));
     }
+    body.data_mut(|d| d.insert_temp(Id::NULL.with("size-run-unseen"), notice_rect.is_some()));
 
     let mut inspect_now = false;
     let mut follow = false;
@@ -587,8 +590,15 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             let message = message.to_owned();
             let below = state.under.as_ref().is_some_and(|(_, said)| *said == message);
-            let caption = (!bad_step && !below && !message.is_empty())
-                .then(|| ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id);
+            let caption = (!bad_step && !below && !message.is_empty()).then(|| {
+                if notice_rect.is_some() {
+                    let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
+                    let galley = ui.painter().layout(message, font, app.tokens.error, ui.available_width());
+                    ui.allocate_exact_size(galley.size(), egui::Sense::hover()).1.id
+                } else {
+                    ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id
+                }
+            });
             // The boxes below keep their ids, and the focus, whether or not a message shows.
             if caption.is_none() {
                 ui.skip_ahead_auto_ids(1);
@@ -609,7 +619,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             inspect_now = state.panel_diagram_inspect_action(app, ui);
             sentence = state.said_at.or(caption);
             if let Some(caption) = sentence.filter(|_| fresh) {
-                mark(&mut state, ui, app.tokens.error, caption);
+                mark(&mut state, ui, app.tokens.error, caption, notice_rect.is_some());
             }
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
                 let rect = focused.rect;
@@ -654,6 +664,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         )
         .id
     });
+    if let (Some(reason), Some((key, _))) = (reason, &state.refused) {
+        if let Some(&(_, id)) = state.boxes.iter().find(|(k, _)| k == key) {
+            describe(ui, id, reason);
+        }
+    }
     let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > bikecraft_ui_kit::panels::FOOTER_HEIGHT);
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();

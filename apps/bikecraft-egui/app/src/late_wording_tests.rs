@@ -2716,3 +2716,89 @@ fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
         assert_eq!(radius_invalid.len(), 1, "{size:?} after off: expected only lever radius invalid, got {radius_invalid:?}");
     }
 }
+
+#[test]
+fn a_partly_visible_size_run_reason_shows_once() {
+    use egui::{Rect, Shape, epaint::ClippedShape, vec2};
+    let lang = Lang::It;
+    let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
+    let said = closed(lang, &field, "450 mm", "1100 mm");
+    fn flat<'a>(shape: &'a Shape, clip: Rect, out: &mut Vec<(&'a Shape, Rect)>) {
+        match shape {
+            Shape::Vec(all) => all.iter().for_each(|s| flat(s, clip, out)),
+            Shape::Noop => {}
+            s => out.push((s, s.visual_bounding_rect().intersect(clip))),
+        }
+    }
+    let mut h = sizes_at(lang, vec2(1440., 900.));
+    open_header(&mut h, lang.t("run.details"));
+    tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
+    settle(&mut h, |h| read(h).contains(&said));
+    app(&mut h).settings.ui_scale = 1.5;
+    h.run_steps(8);
+    h.set_size(vec2(390., 844.) / 1.5);
+    h.run_steps(16);
+    h.ctx.memory_mut(|m| {
+        if let Some(id) = m.focused() {
+            m.surrender_focus(id);
+        }
+    });
+    h.run_steps(4);
+    // Scroll to the top, then sweep down in small steps across the entire ScrollArea.
+    let mut duplicates = Vec::new();
+    let mut clipped = Vec::new();
+    let mut seen_copies = 0usize;
+    let scroll_point = app(&mut h)
+        .probe
+        .layout
+        .as_ref()
+        .and_then(|l| l.params)
+        .map_or(h.ctx.content_rect().center(), |r| egui::pos2(r.center().x, r.top() + 80.));
+    h.hover_at(scroll_point);
+    h.run_steps(2);
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0., 6000.),
+        modifiers: egui::Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+    });
+    h.run_steps(6);
+    for step in 0..80 {
+        h.hover_at(scroll_point);
+        if step > 0 {
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., -16.),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+            });
+            h.run_steps(2);
+        }
+        h.event(egui::Event::PointerGone);
+        h.run_steps(3);
+        let shapes: Vec<ClippedShape> = h.output().shapes.clone();
+        let mut all = Vec::new();
+        for c in &shapes {
+            flat(&c.shape, c.clip_rect, &mut all);
+        }
+        let matching: Vec<_> = all
+            .iter()
+            .filter(|(shape, rect)| matches!(shape, Shape::Text(t) if t.galley.job.text == said) && rect.shrink(1.).is_positive())
+            .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
+            .collect();
+        seen_copies += matching.len();
+        if matching.len() > 1 {
+            duplicates.push(format!("step {step}: {} copies at {matching:?}", matching.len()));
+        }
+        for (full, vis) in matching {
+            if full.height() - vis.height() > 2.0 {
+                clipped.push(format!("step {step}: full {full:?} clipped to {vis:?}"));
+            }
+        }
+    }
+    assert!(seen_copies > 0, "never saw the refusal sentence");
+    assert!(duplicates.is_empty(), "{}", duplicates.join("\n"));
+    assert!(clipped.is_empty(), "{}", clipped.join("\n"));
+}
