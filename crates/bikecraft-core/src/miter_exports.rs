@@ -1135,12 +1135,10 @@ impl<'a> Template<'a> {
         }
         label(12., 70., 9., self.header.clone());
         if let Some(h) = self.braze() {
-            label(
-                12.,
-                49.,
-                9.,
-                format!("{} / {}", h.braze.as_deref().unwrap(), h.direction(self.language)),
-            );
+            let line = format!("{} / {}", h.braze.as_deref().unwrap(), h.direction(self.language));
+            // A long project name takes a smaller letter, so the line stays on the sheet.
+            let size = 9. * (90. / line.chars().count() as f64).min(1.);
+            label(12., 49., size, line);
             label(106., 55., 10., self.instructions()[0].into());
             label(171., 61., 9., "100 x 100 mm".into());
         }
@@ -1805,7 +1803,11 @@ impl<'a> Template<'a> {
             dxf_path(&mut out, "CLOCK", line);
         }
         if let Some(plane) = self.frame_plane {
-            for (x, label) in [(plane.front, "FRONT"), (plane.back, "BACK")] {
+            let l = self.language;
+            let front = l.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE");
+            let back = l.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS");
+            for (x, label) in [(plane.front, front), (plane.back, back)] {
+                let label = crate::hole_wrap::plain(label);
                 dxf_path(&mut out, "FRAME", &[[x, 0.], [x, self.depth]]);
                 let _ = write!(
                     out,

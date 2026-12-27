@@ -27,15 +27,17 @@ pub(crate) fn pairs(solved: &Value) -> impl Iterator<Item = &Value> {
 /// diameter and never goes to a drill schedule or a machine tool.
 pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
     let mut rows = crate::bb_shell::drill_rows(solved);
+    crate::family_names::with_ends(&mut rows, solved);
     let revision = params["template_revision"]
         .as_str()
         .filter(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))
         .unwrap_or("-");
-    let project: String = plain(name)
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || " ._-?".contains(*c))
-        .take(24)
-        .collect();
+    // The whole name: only one too long for a DXF text line (255) is cut, and says so.
+    let mut project: String = plain(name).chars().filter(|c| c.is_ascii_graphic() || *c == ' ').collect();
+    if project.len() > 180 {
+        project.truncate(177);
+        project.push_str("...");
+    }
     for m in pairs(solved) {
         for b in m["bosses"].as_array().into_iter().flatten() {
             if !b["developed_mm"].is_array() {
@@ -167,12 +169,11 @@ fn decimal(text: String, language: Language) -> String {
 
 /// The fitting a row belongs to, in words; the plain-letter caption drops the
 /// accents its fonts lack.
-fn name(row: &Value, ascii: bool, language: Language) -> String {
-    let name = crate::family_names::row_name(language as usize, row);
+fn name(named: &str, ascii: bool) -> String {
     if !ascii {
-        return name;
+        return named.to_owned();
     }
-    plain(&name)
+    plain(named)
 }
 
 /// Drawing text without the accents, as the PDF captions and the DXF write it.
@@ -199,7 +200,7 @@ pub(crate) fn plain(text: &str) -> String {
 }
 
 /// The size, thread and tool angle a hole's caption shows.
-fn caption(row: &Value, ascii: bool, language: Language) -> String {
+fn caption(row: &Value, named: &str, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
         let side = short_sides(language)[usize::from(row["side"] == "right")];
         // With more than one pair on the frame, each mark says which.
@@ -219,7 +220,7 @@ fn caption(row: &Value, ascii: bool, language: Language) -> String {
             if ascii { " deg" } else { "°" }
         );
     }
-    let mut text = name(row, ascii, language);
+    let mut text = name(named, ascii);
     let (diameter, by, angle, degree) = if ascii {
         ("D", "x", " tool ", "deg")
     } else {
@@ -270,7 +271,8 @@ pub(crate) fn place(
     language: Language,
 ) -> Vec<WrapHole> {
     let mut out = Vec::new();
-    for row in rows {
+    let names = crate::family_names::row_names(language as usize, rows);
+    for (row, named) in rows.iter().zip(&names) {
         let (Ok(at), Some((t, top))) = (vector(&row["surface_mm"]), top(row)) else {
             continue;
         };
@@ -353,7 +355,7 @@ pub(crate) fn place(
             angle_deg: number(&row["angle_deg"]),
             outlines,
             radius,
-            caption: [caption(row, false, language), plain(&caption(row, true, language))],
+            caption: [caption(row, named, false, language), plain(&caption(row, named, true, language))],
         });
     }
     out

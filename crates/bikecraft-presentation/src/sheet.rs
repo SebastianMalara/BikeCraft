@@ -543,7 +543,11 @@ pub(crate) fn compose(
         || title.to_owned(),
         |m| format!("{} · {title}", m["label"].as_str().unwrap_or_default()),
     );
-    let title: String = title.chars().filter(|c| !c.is_control()).take(72).collect();
+    // The title's letter shrinks to fit, so it is cut only past any real name, and says so.
+    let mut title: String = title.chars().filter(|c| !c.is_control()).collect();
+    if title.chars().count() > 160 {
+        title = title.chars().take(159).chain(['…']).collect();
+    }
     let orientation = match settings.orientation {
         Orientation::Portrait => "verticale",
         Orientation::Landscape => "orizzontale",

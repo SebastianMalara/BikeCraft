@@ -496,11 +496,11 @@ pub(super) fn hole_table(
     rows.push(second_line);
     let number =
         |v: &Value, unit: &str| v.as_f64().map_or("—".into(), |x| format!("{x:.1}{unit}"));
-    let names: Vec<Cell> = holes
-        .iter()
-        .map(|h| std::array::from_fn(|l| bikecraft_core::row_name(l, h)))
-        .collect();
-    for (h, plain) in holes.iter().zip(&names) {
+    let mut ends = holes.clone();
+    bikecraft_core::with_ends(&mut ends, resolved);
+    let ends: Vec<&Value> = ends.iter().collect();
+    let names: [Vec<String>; 6] = std::array::from_fn(|l| bikecraft_core::row_names(l, &ends));
+    for (i, h) in holes.iter().enumerate() {
         let kind = match h["fitting"].as_str() {
             Some(fitting @ ("vent" | "drain")) => fitting,
             _ if matches!(h["kind"].as_str(), Some("boss" | "slot" | "relief")) => {
@@ -508,31 +508,7 @@ pub(super) fn hole_table(
             }
             _ => "port",
         };
-        // Two records may read the same on one tube: then each says which end
-        // of the tube it is placed from, or else its id.
-        let name: Cell = std::array::from_fn(|l| {
-            let clash: Vec<&Value> = holes
-                .iter()
-                .zip(&names)
-                .filter(|(other, its)| {
-                    other["feature"] != h["feature"] && other["host"] == h["host"] && its[l] == plain[l]
-                })
-                .map(|(other, _)| other)
-                .collect();
-            let end = |row: &Value| {
-                let guides = resolved["guides"].as_array().into_iter().flatten();
-                let guide = guides.into_iter().find(|g| g["id"] == row["feature"]);
-                guide.map_or("", |g| bikecraft_core::guide_end(l, g))
-            };
-            match h["feature"].as_str() {
-                Some(_) if clash.is_empty() => plain[l].clone(),
-                Some(id) if end(h).is_empty() || clash.iter().any(|other| end(other) == end(h)) => {
-                    format!("{} ({id})", plain[l])
-                }
-                Some(_) => format!("{} · {}", plain[l], end(h)),
-                None => plain[l].clone(),
-            }
-        });
+        let name: Cell = std::array::from_fn(|l| names[l][i].clone());
         rows.push(vec![
             name,
             label(kind),

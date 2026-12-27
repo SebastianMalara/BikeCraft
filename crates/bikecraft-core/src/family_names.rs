@@ -516,6 +516,42 @@ pub fn row_name(language: usize, row: &Value) -> String {
     }
 }
 
+/// Gives each drill row the end of the tube its guide is placed from, for
+/// [`row_names`].
+pub fn with_ends(rows: &mut [Value], solved: &Value) {
+    let guides = solved["cables"]["guides"].as_array().into_iter().flatten();
+    for guide in guides {
+        for row in rows.iter_mut().filter(|row| row["feature"] == guide["id"]) {
+            row["placement"] = guide["placement"].clone();
+        }
+    }
+}
+
+/// The holes of a drill table or a wrap, each by a name no other record's hole
+/// on the same tube has, told apart as the app's lists are.
+pub fn row_names(language: usize, rows: &[&Value]) -> Vec<String> {
+    let names: Vec<String> = rows.iter().map(|row| row_name(language, row)).collect();
+    rows.iter()
+        .zip(&names)
+        .map(|(row, name)| {
+            let feature = |row: &Value| row["feature"].as_str().or(row["id"].as_str()).unwrap_or_default().to_owned();
+            // The row itself first, then one row of each other record that reads the same.
+            let mut alike: Vec<(String, &Value)> = vec![(feature(row), row)];
+            for (other, its) in rows.iter().zip(&names) {
+                let id = feature(other);
+                if its == name && other["host"] == row["host"] && alike.iter().all(|(seen, _)| *seen != id) {
+                    alike.push((id, other));
+                }
+            }
+            let parts: Vec<[&str; 4]> = alike
+                .iter()
+                .map(|(id, row)| [name.as_str(), "", guide_end(language, row), id.as_str()])
+                .collect();
+            told_apart(&parts).swap_remove(0)
+        })
+        .collect()
+}
+
 /// `name`, with the id in brackets when another record of the same list or
 /// sheet reads the same. `others` are the names of all the records, this one
 /// included.
@@ -1231,6 +1267,21 @@ mod tests {
     fn a_solved_guide_says_its_end_as_the_saved_one_does() {
         for reference in [json!("end"), json!({"kind":"end"})] {
             assert_eq!(super::guide_end(1, &json!({"placement":{"reference":reference}})), "Tube end");
+        }
+    }
+
+    /// R14-03: two vents on one tube never read the same on a table or a wrap.
+    #[test]
+    fn two_holes_on_one_tube_are_told_apart() {
+        let row = |id: &str, end: &str| {
+            json!({"id":id,"feature":id,"kind":"port","fitting":"vent","host":"top_tube","placement":{"reference":{"kind":end}}})
+        };
+        let (a, b, c) = (row("vent-top-tube", "end"), row("vent-down-tube", "start"), row("vent-head-tube", "start"));
+        for language in 0..6 {
+            let two = super::row_names(language, &[&a, &b]);
+            assert!(two[0] != two[1] && !two.iter().any(|n| n.contains("vent-")), "{two:?}");
+            let three = super::row_names(language, &[&a, &b, &c]);
+            assert_eq!(three.iter().collect::<std::collections::BTreeSet<_>>().len(), 3, "{three:?}");
         }
     }
 

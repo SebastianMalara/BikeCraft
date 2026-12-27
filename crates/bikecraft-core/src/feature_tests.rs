@@ -1853,6 +1853,18 @@ fn braze_dxf_keeps_the_letters_of_the_project_name() {
     }
 }
 
+/// R14-05: the whole project name stays on a braze sheet.
+#[test]
+fn a_braze_sheet_keeps_the_whole_project_name() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    doc["frame"]["geometry"]["name"] = json!("Łódź Ångström Ærø - ČŽŠ long distance road frame");
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        assert!(dxf.contains("Lodz Angstrom AEro - CZS long distance road frame / Rev"), "{language}");
+    }
+}
+
 /// R13-05: the numbers printed on a braze sheet take the language's mark.
 #[test]
 fn braze_sheet_numbers_take_the_languages_decimal_mark() {

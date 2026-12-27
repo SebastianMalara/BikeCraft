@@ -44,7 +44,7 @@ pub mod ground;
     feature = "defer-template-files",
     not(feature = "shop-sheet-data")
 )))]
-pub use family_names::{family_ids, fitting_words};
+pub use family_names::{row_names, with_ends, family_ids, fitting_words};
 pub use hole_wrap::{short_terms, tube_name};
 pub use family_names::{
     family_name, generated_number, guide_named, linked_name, name_families_with,
@@ -565,14 +565,15 @@ const STARTUP: bool = cfg!(all(
     not(feature = "shop-sheet-data")
 ));
 
-fn member_mark(document: &Value, name: &str) -> Option<String> {
+/// `(name_room, label_room)`: the most letters of the name and of the size label.
+fn member_mark(document: &Value, name: &str, room: (usize, usize)) -> Option<String> {
     // Workshop CSVs and every loose template must stay identifiable
     // when separated from the family, even after a sibling is edited.
-    bench::member_stamp(document).map(|stamp| {
+    bench::member_stamp(document, room.1).map(|stamp| {
         let name = name
             .chars()
             .filter(|c| !c.is_control())
-            .take(24)
+            .take(room.0)
             .collect::<String>();
         format!("{name} / {stamp}")
     })
@@ -626,7 +627,7 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
             .as_bool()
             .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
     };
-    let member = member_mark(document, &spec.name);
+    let member = member_mark(document, &spec.name, (usize::MAX, usize::MAX));
     let date = p["print_date"].as_str().unwrap_or_default();
     let project = match &member {
         Some(mark) if date.is_empty() => mark.clone(),
@@ -1234,7 +1235,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::load_document(document)?["geometry"].clone()
             };
             let mut spec = models::frame_spec(&geometry)?;
-            let member_mark = member_mark(document, &spec.name);
+            let member_mark = member_mark(document, &spec.name, (24, 18));
             if spec
                 .topology
                 .as_ref()

@@ -118,14 +118,16 @@ pub fn butt(report: &Value) -> Option<[f64; 2]> {
 
 // Workshop pages and loose wraps must refer to the same size, even
 // after another size in the project has been edited.
-pub(crate) fn member_stamp(document: &Value) -> Option<String> {
+/// `room` is the most letters of the size label: paper takes it whole, the
+/// workshop CSVs keep their short cell.
+pub(crate) fn member_stamp(document: &Value, room: usize) -> Option<String> {
     use crate::{json, size_run};
     size_run::active(document).map(|row| {
         let label = row["label"]
             .as_str()
             .unwrap_or_default()
             .chars()
-            .take(18)
+            .take(room)
             .collect::<String>();
         let hash = json::revision(&size_run::single(document));
         format!("{label} ({}) / r{}", row["id"], &hash[..12])
@@ -133,7 +135,7 @@ pub(crate) fn member_stamp(document: &Value) -> Option<String> {
 }
 
 pub fn stamp(document: &Value, date: &str) -> String {
-    let mut stamp = member_stamp(document)
+    let mut stamp = member_stamp(document, usize::MAX)
         .unwrap_or_else(|| format!("rev {}", &crate::json::revision(document)[..8]));
     if !date.is_empty() {
         stamp.push_str(" · ");
