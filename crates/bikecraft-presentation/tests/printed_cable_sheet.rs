@@ -456,3 +456,47 @@ fn tags_keep_their_full_names() {
         assert_eq!((tags.len(), read.len()), (count, count), "{name} {language}");
     }
 }
+
+/// A long project name stays readable: on two lines when one is not enough,
+/// cut with "…" only when two are not either, and never past the frame.
+#[test]
+fn a_long_title_stays_readable_and_whole_when_it_can() {
+    let (options, resources, documents) = (options(), resources(), documents());
+    let words = "Telaio artigianale da viaggio per Maria e Giovanni ".repeat(8);
+    let names = [60, 120, 300].map(|n| words[..n].trim_end().to_owned());
+    for name in names.iter().chain([&"W".repeat(120)]) {
+        let mut document = documents[0].1.clone();
+        let frame = if document.get("frame").is_some() { &mut document["frame"] } else { &mut document };
+        frame["geometry"]["name"] = json!(name);
+        for (paper, orientation) in PAPERS {
+            let at = format!("{} {paper} {orientation}", name.len());
+            let settings = json!({"paper":paper,"orientation":orientation,"language":"it","scale":20});
+            let Some(sheet) = sheet(&document, "side", settings, &resources) else { continue };
+            let svg = sheet["svg"].as_str().unwrap().replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
+            let bottom: f32 = svg.split("<path d=\"M10 ").nth(1).unwrap().split('h').next().unwrap().parse().unwrap();
+            let tree = usvg::Tree::from_str(&svg, &options).unwrap();
+            let mut all = Vec::new();
+            texts(tree.root(), &mut all);
+            let px = tree.size().width() / sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32;
+            let width = sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32;
+            let title: Vec<&Text> = all
+                .iter()
+                .filter(|t| t.bounds.top() > bottom * px && t.bounds.top() < (bottom + 9.) * px && t.bounds.left() < 20. * px)
+                .collect();
+            assert!(!title.is_empty() && title.len() <= 2, "{at}: {} lines", title.len());
+            for line in &title {
+                assert!(line.size >= 2.5, "{at}: {} mm letters", line.size);
+                assert!(line.bounds.right() <= (width - 10.) * px, "{at}: past the frame: {}", line.value);
+            }
+            let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+            let shown = letters(&title.iter().map(|t| t.value.as_str()).collect::<Vec<_>>().join(" "));
+            let whole = letters(name);
+            // 300 letters fit a wide A3, and 120 every paper.
+            if name.len() <= 120 && !name.starts_with('W') || (paper, orientation) == ("a3", "landscape") {
+                assert_eq!(shown, whole, "{at}");
+            } else {
+                assert!(shown == whole || shown.ends_with('…') && whole.starts_with(shown.trim_end_matches('…')), "{at}: {shown}");
+            }
+        }
+    }
+}

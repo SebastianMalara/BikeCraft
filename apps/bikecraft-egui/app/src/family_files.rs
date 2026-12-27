@@ -140,8 +140,44 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
 }
 
 fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
-    let (table, csv) = family_table(app, app.doc().history.document(), None);
+    let (lang, document) = (app.lang(), app.doc().history.document());
+    let (mut table, csv) = family_table(app, document, None);
+    if pdf {
+        // What the archive says under the same table: why a size has no measures or no cuts.
+        table.notes = frame(document)["size_family"]["members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| {
+                let id = m["id"].as_i64()?;
+                let cuts = activate(document, id)
+                    .map_err(|e| e.message)
+                    .and_then(|d| app.engine.query("frame.workshop", json!({"document":d})))
+                    .map(|shop| blocked(lang, document, &shop))
+                    .map_err(|e| crate::export_job::reason(lang, &e));
+                withheld(lang, document, id, cuts.as_ref().map(|cuts| (cuts.as_slice(), None)))
+            })
+            .collect();
+    }
     if pdf { Ok(Export::encode("family.pdf", Job::Table { table })) } else { Ok(Export::ready("family.csv", csv)) }
+}
+
+/// The cuts of a size that are not made, in the words the window shows.
+fn blocked(lang: crate::i18n::Lang, document: &Value, shop: &Value) -> Vec<String> {
+    let tubes = crate::forms::telaio::tubes_of(document);
+    shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, &tubes, d)).collect()
+}
+
+/// The line under the table of `family.pdf` for a size that lacks something:
+/// its cuts, its DXF, or the whole of it.
+fn withheld(lang: crate::i18n::Lang, document: &Value, id: i64, files: Result<(&[String], Option<&String>), &String>) -> Option<(bool, String)> {
+    let error = match files {
+        Ok((blocked, _)) if !blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), blocked.join(", ")),
+        Ok((_, dxf)) => format!("DXF · {}", dxf?),
+        Err(e) => format!("{} · {e}", lang.t("run.skip")),
+    };
+    let member = frame(document)["size_family"]["members"].as_array()?.iter().find(|r| r["id"] == id)?;
+    Some((false, format!("{} · {error}", member["label"].as_str()?)))
 }
 
 fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
@@ -176,7 +212,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
     .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
     let scene = app.engine.side(&d, lang.code())?.scene;
     let members = &shop["cutlist"]["members"];
-    let blocked = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, &crate::forms::telaio::tubes_of(document), d)).collect();
+    let blocked = blocked(lang, document, &shop);
     let templates = officina::scene_joints(lang, &scene, &d).into_iter().map(|j| j.0).collect();
     let mut labels = officina::tube_labels(lang, &crate::forms::telaio::tubes_of(document), members);
     for row in &mut labels {
@@ -310,15 +346,7 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     // What is withheld, in the words the window shows, under the table of `family.pdf`.
     table.notes = members
         .iter()
-        .filter_map(|m| {
-            let error = match &m.files {
-                Ok(f) if !f.blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), f.blocked.join(", ")),
-                Ok(f) => format!("DXF · {}", f.model.as_ref().err()?),
-                Err(e) => format!("{} · {e}", lang.t("run.skip")),
-            };
-            let member = frame(document)["size_family"]["members"].as_array()?.iter().find(|r| r["id"] == m.id)?;
-            Some((false, format!("{} · {error}", member["label"].as_str()?)))
-        })
+        .filter_map(|m| withheld(lang, document, m.id, m.files.as_ref().map(|f| (f.blocked.as_slice(), f.model.as_ref().err()))))
         .collect();
     let package = family::Package {
         document: document.clone(),
@@ -502,6 +530,46 @@ mod tests {
             let blocked = &package.members[0].files.as_ref().unwrap().blocked;
             assert!(!blocked.is_empty());
             assert!(package.table.notes.iter().any(|note| blocked.iter().all(|why| note.1.contains(why))), "{:?}", package.table.notes);
+        }
+    }
+
+    /// R13: the stand-alone `family.pdf` says what the archive's says: why a
+    /// size has no measures, and why its cuts are withheld.
+    #[test]
+    fn the_stand_alone_family_sheet_prints_every_withheld_reason() {
+        use crate::i18n::Lang;
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            let mut app = bench_frame();
+            app.settings.lang = lang;
+            let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+            let preview = run(json!({"action":"preview","document":app.doc().document}));
+            let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
+            app.commit(result["document"].take(), "size_run", "");
+            let mut p = json!({"action":"preview","document":app.doc().document,"selected":[-2,2],"rules":{"rows":{"-2":{"stack":502.}}}});
+            p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
+            p["action"] = json!("apply");
+            let mut result = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+            app.commit(result["document"].take(), "size_run", "");
+            app.doc_mut().sheet.selected_sizes = vec![-2, 2];
+            let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+            let Export::Encode { job: Job::Table { table: alone }, .. } = table(&app, true).unwrap() else { panic!("expected a sheet") };
+            assert!(!package.table.notes.is_empty());
+            for note in package.table.notes.iter().filter(|note| !note.1.contains(" · DXF · ")) {
+                assert!(alone.notes.contains(note), "{}: {:?} not in {:?}", lang.code(), note, alone.notes);
+            }
+            // A size that cannot be solved says why, on a line of its own.
+            let mut document = app.doc().document.clone();
+            let frame = if document.get("frame").is_some() { &mut document["frame"] } else { &mut document };
+            let member = frame["size_family"]["members"].as_array_mut().unwrap().iter_mut().find(|m| m["id"] == 2).unwrap();
+            let d = &mut member["document"];
+            let geometry = if d.get("frame").is_some() { &mut d["frame"]["geometry"] } else { &mut d["geometry"] };
+            geometry["head_angle"] = json!(5.);
+            let label = member["label"].as_str().unwrap().to_owned();
+            app.commit(document, "size_run", "");
+            let Export::Encode { job: Job::Table { table: alone }, .. } = table(&app, true).unwrap() else { panic!("expected a sheet") };
+            let row = alone.rows.iter().find(|r| r[0] == label).unwrap();
+            assert_eq!(row[7], lang.t("run.failed"), "the size is meant to be unsolvable");
+            assert!(alone.notes.iter().any(|note| note.1.starts_with(&format!("{label} · "))), "{}: {:?}", lang.code(), alone.notes);
         }
     }
 

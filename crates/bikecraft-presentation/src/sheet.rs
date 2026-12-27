@@ -384,6 +384,48 @@ pub(crate) fn revision_field(value: &Value, path: &str) -> CoreResult<String> {
         .ok_or_else(|| invalid(path, "Expected a revision id (64 lowercase hex digits)"))
 }
 
+/// The title block's heading and its letter: one line while the letter stays
+/// readable, else two, and only when those are not enough a cut that says "…".
+fn title_lines(title: &str, width: f64) -> (Vec<String>, f64) {
+    // A bold letter's width against its size, on the generous side.
+    let em = |c: char| match c {
+        'W' | 'M' | 'm' | 'w' | '@' | '…' => 1.12,
+        ' ' | 'i' | 'l' | 'j' | '.' | ',' | ':' | '\'' | '·' => 0.42,
+        c if c >= '\u{2e80}' => 1.05,
+        c if c.is_uppercase() => 0.86,
+        _ => 0.72,
+    };
+    let length = |text: &str| text.chars().map(em).sum::<f64>();
+    let one = 4.5_f64.min(width / length(title).max(1.));
+    if one >= 3.2 {
+        return (vec![title.to_owned()], one);
+    }
+    // The start of `text` that fits `room`, ended at a space where there is one.
+    let head = |text: &str, room: f64| {
+        let mut used = 0.;
+        let fits = text.char_indices().find(|(_, c)| {
+            used += em(*c);
+            used > room
+        });
+        let Some((end, _)) = fits else { return text.len() };
+        text[..=end].rfind(' ').filter(|at| *at > 0).unwrap_or(end)
+    };
+    let mut font = 3.5;
+    loop {
+        let room = width / font;
+        let (first, rest) = title.split_at(head(title, room));
+        let rest = rest.trim_start();
+        if length(rest) <= room {
+            return (vec![first.to_owned(), rest.to_owned()], font);
+        }
+        if font <= 2.5 {
+            let cut = rest[..head(rest, room - em('…'))].trim_end();
+            return (vec![first.to_owned(), format!("{cut}…")], font);
+        }
+        font -= 0.5;
+    }
+}
+
 pub(crate) fn compose(
     doc: &Value,
     spec: &bikecraft_core::models::FrameSpec,
@@ -543,7 +585,6 @@ pub(crate) fn compose(
         || title.to_owned(),
         |m| format!("{} · {title}", m["label"].as_str().unwrap_or_default()),
     );
-    // Never cut: its letter shrinks to fit the sheet.
     let title: String = title.chars().filter(|c| !c.is_control()).collect();
     let orientation = match settings.orientation {
         Orientation::Portrait => "verticale",
@@ -663,9 +704,14 @@ pub(crate) fn compose(
         }
         svg.push_str("</g>");
     }
-    let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
+    let (title_lines, title_font) = title_lines(&title, available_w - 8.);
     let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
-    write!(svg, r##"<g font-family="{family}" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
+    let heading: String = title_lines
+        .iter()
+        .zip(if title_lines.len() == 1 { [8., 8.] } else { [4.5, 8.5] })
+        .map(|(line, dy)| format!(r#"<text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text>"#, bottom + dy, super::esc(line)))
+        .collect();
+    write!(svg, r##"<g font-family="{family}" fill="#1c302a">{heading}<text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
     let r = width - MARGIN - 54.;
     let ry = bottom + 23.;
     write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">{ruler_label}</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();

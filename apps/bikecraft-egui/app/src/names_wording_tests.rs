@@ -172,3 +172,16 @@ fn the_portuguese_guide_is_feminine() {
         }
     }
 }
+
+/// R13: what is built on a guide is told apart as the guide is.
+#[test]
+fn the_parts_of_two_vents_are_told_apart() {
+    for lang in LANGS {
+        let vent = |id: &str, end: &str| json!({"id":id,"kind":"port","fitting":"vent","tube":"top_tube","placement":{"reference":end}});
+        let document = json!({"cables":{"guides":[vent("vent-top-tube","start"), vent("vent-down-tube","end")]}});
+        for suffix in ["_base", "_1_clip", "_1_stop"] {
+            let [a, b] = ["vent-top-tube", "vent-down-tube"].map(|id| crate::forms::record_names::part(lang, &document, &format!("{id}{suffix}")));
+            assert!(a != b && !b.contains("vent-"), "{}{suffix}: {a} / {b}", lang.code());
+        }
+    }
+}

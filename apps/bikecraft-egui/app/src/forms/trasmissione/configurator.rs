@@ -1820,7 +1820,8 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             + 52.0
             + 2.0 * ui.spacing().item_spacing.x;
         ui.allocate_ui_with_layout(
-            vec2(ui.available_width().max(cadence_width).min(ui.available_width().max(180.0)), size::CONTROL_HEIGHT),
+            // Wider than what is left of the row, it starts a row of its own.
+            vec2(ui.available_width().max(cadence_width), size::CONTROL_HEIGHT),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
                 ui.label(RichText::new(tr("driveConfig.cadenceUnit")).size(size::FONT_SMALL).color(t.text_dim));
