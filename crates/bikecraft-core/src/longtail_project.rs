@@ -289,7 +289,12 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     g.insert("longtail".into(), configuration.clone());
     // The rebuilt rear has no bridges.
     models::retain_member_materials(&source, &mut document);
-    geometry::follow_cargo_clamp(&mut document["geometry"], None);
+    // A Long-tail's own collar station cannot move here (seat length and inset are
+    // not among GEOMETRY_FIELDS), so its saved ends stay, wherever they were put.
+    // Passing the old geometry would still pull those above the station down.
+    if !own {
+        geometry::follow_cargo_clamp(&mut document["geometry"], None);
+    }
     document = documents::load_document(&document)?;
     let study = longtail::study(
         &json!({"document":document,"configuration":configuration}),

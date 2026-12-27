@@ -2445,6 +2445,31 @@ mod member_materials_tests {
     }
 
     #[test]
+    fn longtail_apply_leaves_a_hand_made_end_above_the_collar_station() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let brace = json!({"id": "bench-brace", "diameter_mm": 19.0, "wall_mm": 1.0,
+            "start": {"tube": "down_tube", "fraction": 0.72},
+            "end": {"tube": "seat_tube", "fraction": 0.99}});
+        doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+            .push(brace);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_width_mm": 165.0}}),
+            &res,
+        )["document"]
+            .clone();
+        let last = |d: &Value| {
+            let list = d["geometry"]["topology"]["extra_tubes"].as_array().unwrap();
+            list.last().unwrap().clone()
+        };
+        assert_eq!(last(&next), last(&doc));
+    }
+
+    #[test]
     fn longtail_apply_refuses_a_kept_member_the_new_deck_leaves_no_length() {
         let res = resources();
         let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
