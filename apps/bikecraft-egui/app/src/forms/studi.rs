@@ -869,6 +869,10 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     let family_matches = study.family().is_some_and(|family| doc["special_frame"]["family"] == family);
     if let Some(result) = result {
         results(ctx, &mut form, study, result);
+        // Beside a refusal they are the last good readings: greyed, not current.
+        if let Some(table) = form.fields.last_mut() {
+            table.enabled = shown_error.is_none();
+        }
         if frame_only && (family_matches || (study == Study::Longtail && doc["special_frame"].is_null())) {
             let eligible = match study {
                 Study::LongJohn => result["state"] == "solved",
@@ -1388,4 +1392,72 @@ fn apply_project(app: &BikeCraftApp, study: Study, solved: &Preview) -> Result<V
             "name":doc["geometry"]["name"], "geometry":geometry, "configuration":configuration,
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{APPLY_PROJECT, WINDOW_APPLY};
+    use crate::app::BikeCraftApp;
+    use crate::settings::Settings;
+
+    fn example(name: &str) -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../examples/{name}.json"));
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    }
+
+    fn app(study: &str) -> BikeCraftApp {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let document = if study == "longtail" {
+            example("longtail-wizard-project")
+        } else {
+            let fixture = if study == "tandem" { "tandem-two-station-study" } else { "bakfiets-long-john-study" };
+            let family = if study == "tandem" { "tandem" } else { "long_john" };
+            let payload = serde_json::json!({"family": family, "variant": "diamond", "configuration": example(fixture)});
+            a.engine.operation("project.special_frame.apply", payload).unwrap()
+        };
+        assert!(a.load(document, None, "opened", true));
+        a
+    }
+
+    fn typed(a: &mut BikeCraftApp, field: &str, value: &str) {
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == field).unwrap_or_else(|| panic!("missing {field}"));
+        let mut draft = a.panel().unwrap().draft.clone();
+        draft[i] = value.to_owned();
+        a.typed(draft);
+    }
+
+    /// Whether the results are drawn as current: a disabled row is greyed.
+    fn current(a: &BikeCraftApp) -> bool {
+        a.form().unwrap().field("study.results").expect("study results").enabled
+    }
+
+    #[test]
+    fn a_refused_value_dims_the_results_until_it_is_answered() {
+        for (study, field, refused, press) in [
+            // The frame refuses the deck: the preview alone accepts it.
+            ("longtail", "deck_top_from_axle_mm", "260", APPLY_PROJECT),
+            ("longtail", "deck_length_mm", "1", WINDOW_APPLY),
+            ("long_john", "bucket_length_mm", "x", WINDOW_APPLY),
+            ("tandem", "stoker_seat_length_mm", "x", WINDOW_APPLY),
+        ] {
+            let mut a = app(study);
+            a.open_command(study);
+            assert!(current(&a), "{study}");
+            let good = a.panel().unwrap().draft.clone();
+            let i = a.form().unwrap().fields.iter().position(|f| f.key == field).unwrap();
+            for escape in [false, true] {
+                typed(&mut a, field, refused);
+                a.form_action(press);
+                assert!(a.panel().unwrap().error.is_some(), "{study} {field}");
+                assert!(!current(&a), "{study} {field}");
+                if escape {
+                    a.typed(good.clone());
+                } else {
+                    typed(&mut a, field, &good[i]);
+                }
+                assert!(a.panel().unwrap().error.is_none(), "{study} {field}");
+                assert!(current(&a), "{study} {field}");
+            }
+        }
+    }
 }
