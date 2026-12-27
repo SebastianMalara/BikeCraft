@@ -422,6 +422,20 @@ fn special_frame_refusals_show_in_the_panel() {
 }
 
 #[test]
+fn a_deck_the_tyre_touches_is_refused_with_the_clearance_it_needs() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("special");
+    a.form_select("family", "longtail".into());
+    set(a, "cfg.deck_top_from_axle_mm", "240");
+    let before = doc(a);
+    assert!(!a.apply_panel());
+    let err = a.panel().unwrap().error.clone().unwrap();
+    assert_eq!(err, a.lang().f("diagram.refusal.deckTyre", &[("clearance", "10 mm")]));
+    assert_eq!(bytes(&doc(a)), bytes(&before));
+}
+
+#[test]
 fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     let mut h = with_sample();
     let a = app(&mut h);

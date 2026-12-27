@@ -266,6 +266,13 @@ pub(crate) fn validate_project_clearance(
             "validation_error",
             "/payload/document/geometry/longtail",
             "Longtail deck does not provide the requested rear tyre clearance",
+        )
+        .refused(
+            "deck_tyre",
+            "deck_top_from_axle_mm",
+            "min_tire_clearance_mm",
+            Some(configuration.min_tire_clearance_mm),
+            None,
         ));
     }
     Ok(())

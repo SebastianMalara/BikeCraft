@@ -305,6 +305,13 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "validation_error",
             "/payload/configuration/deck_top_from_axle_mm",
             "Longtail deck does not provide the requested rear tyre clearance",
+        )
+        .refused(
+            "deck_tyre",
+            "deck_top_from_axle_mm",
+            "min_tire_clearance_mm",
+            configuration["min_tire_clearance_mm"].as_f64(),
+            None,
         ));
     }
     let spec = models::frame_spec(&document["geometry"])?;

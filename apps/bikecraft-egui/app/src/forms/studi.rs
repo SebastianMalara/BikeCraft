@@ -1225,15 +1225,8 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         // What is saved must solve too, on the frame that is committed, not only what is shown.
         let mut next = before.clone();
         if applying_geometry {
-            match apply_project(app, study, &solved) {
-                Ok(document) => next = document,
-                // The frame stays strict about its own deck; name that field.
-                Err(error) if error.contains("rear tyre clearance") => {
-                    let shown = super::diagram::study_error(ctx.lang, &form, "deck underside");
-                    return Err(app.focus_panel_error(field, shown));
-                }
-                Err(error) => return Err(error),
-            }
+            // A refusal is worded where the panel shows it, from its rule's data.
+            next = apply_project(app, study, &solved)?;
         }
         let framed = !same(before, &next);
         let saved_before = studies.clone();

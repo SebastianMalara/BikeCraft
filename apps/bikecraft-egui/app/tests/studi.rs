@@ -949,6 +949,17 @@ fn the_frame_still_refuses_a_deck_its_tyre_touches() {
     assert_eq!(a.doc().document, before);
 }
 
+#[test]
+fn a_deck_the_tyre_touches_names_the_clearance_it_needs() {
+    let mut a = study_after_deck_292(310.0);
+    a.open_command("longtail");
+    set(&mut a, "deck_top_from_axle_mm", "260");
+    a.form_action("apply_project");
+    let error = a.panel().unwrap().error.clone().expect("the frame refuses the deck");
+    let why = a.lang().f("diagram.refusal.deckTyre", &[("clearance", "10 mm")]);
+    assert!(error.contains(&why), "{error}");
+}
+
 /// A saved study no frame can calculate (its deck ends ahead of the rear axle) is
 /// kept as it is, and both the message and the calculation name that limit.
 #[test]
