@@ -204,6 +204,8 @@ pub struct Fail {
     pub text: String,
     /// `Some` for an engine message.
     pub core: Option<Option<Box<bikecraft_core::Refusal>>>,
+    /// The form refused one box it names: an edit elsewhere cannot answer it.
+    pub boxed: bool,
 }
 
 pub struct Engine {
@@ -525,15 +527,32 @@ impl Engine {
 
     fn remember(&self, text: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
         if let Ok(mut last) = self.last.lock() {
-            *last = Some(Fail { text, core: Some(refusal) });
+            *last = Some(Fail { text, core: Some(refusal), boxed: false });
         }
     }
 
     /// The failure whose sentence is `text`, with the data of the call that
     /// gave it. Take it where the call returns: the next refusal replaces it.
     pub fn failure(&self, text: String) -> Fail {
-        let core = self.last.lock().ok().and_then(|last| last.as_ref().filter(|f| f.text == text).and_then(|f| f.core.clone()));
-        Fail { text, core }
+        let kept = self.last.lock().ok().and_then(|last| last.as_ref().filter(|f| f.text == text).cloned());
+        kept.unwrap_or(Fail { text, ..Fail::default() })
+    }
+
+    /// Says that `text` refuses one box by name ([`Fail::boxed`]).
+    pub(crate) fn boxed(&self, text: &str) {
+        self.restore(Fail { boxed: true, ..self.failure(text.to_owned()) });
+    }
+
+    /// The whole failure of a call that just gave `result`: a cache keeps it
+    /// beside the result and [`put_back`](Self::put_back) gives it on each hit.
+    pub(crate) fn taken<T>(&self, result: &Result<T, String>) -> Option<Fail> {
+        result.as_ref().err().map(|text| self.failure(text.clone()))
+    }
+
+    pub(crate) fn put_back(&self, fail: &Option<Fail>) {
+        if let Some(fail) = fail {
+            self.restore(fail.clone());
+        }
     }
 
     /// Put a taken failure back, after calls made only to ask about it.

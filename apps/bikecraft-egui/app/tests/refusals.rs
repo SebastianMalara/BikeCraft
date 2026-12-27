@@ -169,7 +169,20 @@ fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
                 if target.cmd == "primary" {
                     assert_eq!(panel.focus, Some(target.index), "{at}: field");
                 } else {
-                    assert_eq!(panel.error_field, Some(target.index), "{at}: marked field");
+                    // A note with no text is refused for the text, whatever else was typed.
+                    let text = target.cmd == "add_note" && panel.error.as_deref() == Some(app.lang().t("annotation.errorText"));
+                    // And some sentences are about no box at all: none is marked.
+                    let none = ["inspection.empty", "p4.runInputs"].iter().any(|key| panel.error.as_deref() == Some(app.lang().t(key)));
+                    let about = if text { panel.draft_keys.iter().position(|k| k == "label") } else { (!none).then_some(target.index) };
+                    // "Fill the highlighted field" highlights the one still to fill.
+                    let fill = panel.error.as_deref() == Some(app.lang().t("mass.invalid"))
+                        && panel.error_field.is_some_and(|i| panel.draft[i].is_empty());
+                    // A typed value the basis would leave out marks the basis to choose.
+                    let basis = ["diagram.refusal.massCenter", "diagram.refusal.massVolume", "diagram.refusal.massValue"]
+                        .iter()
+                        .any(|key| panel.error.as_deref() == Some(app.lang().t(key)))
+                        && panel.error_field.is_some_and(|i| panel.draft_keys[i].ends_with("basis"));
+                    assert!(fill || basis || panel.error_field == about, "{at}: marked field {:?}, {about:?}", panel.error_field);
                 }
             }
         }
@@ -274,7 +287,7 @@ fn a_check_the_buttons_reach_by_another_road_is_worded() {
 }
 
 /// Outcomes per language: refused, saved, accepted without saving.
-const TALLY: (usize, usize, usize) = (1489, 54, 181);
+const TALLY: (usize, usize, usize) = (1493, 54, 177);
 
 /// Engine text on screen: an identifier, the core's English, or the fallback.
 fn leaked(app: &BikeCraftApp) -> Option<String> {
@@ -754,4 +767,41 @@ fn every_grey_button_says_why_on_a_phone() {
         assert!(grey_panels.len() > 25, "{size}: {grey_panels:?}");
         assert!(silent.is_empty(), "{size}: a grey button with no reason on screen: {silent:?}");
     }
+}
+
+/// Undoing the edit that was refused is always a cure: no sentence or mark outlives it.
+#[test]
+fn a_refused_box_put_back_leaves_no_refusal() {
+    let targets = targets();
+    let mut app = app(Lang::It, PROJECTS[0]);
+    let mut loaded = PROJECTS[0];
+    let (mut refused, mut stuck) = (0, Vec::new());
+    for target in &targets {
+        if target.cmd == "primary" {
+            continue;
+        }
+        if loaded != target.project {
+            app = self::app(Lang::It, target.project);
+            loaded = target.project;
+        }
+        for bad in ["9999999", "-9999999", "abc"] {
+            target.open(&mut app);
+            let was = app.panel().unwrap().draft.clone();
+            let mut draft = was.clone();
+            draft[target.index] = bad.into();
+            app.panel_mut().unwrap().draft = draft;
+            if app.apply_panel() {
+                loaded = "";
+                break;
+            }
+            refused += 1;
+            app.typed(was);
+            let panel = app.panel().unwrap();
+            if panel.error.is_some() || panel.error_field.is_some() {
+                stuck.push(format!("{} {bad}: {:?}", target.name(), panel.error));
+            }
+        }
+    }
+    assert!(refused > 500, "{refused}");
+    assert!(stuck.is_empty(), "{}: {stuck:#?}", stuck.len());
 }

@@ -102,18 +102,10 @@ impl std::error::Error for HostError {}
 /// Run one core operation through the versioned contract, as the Python host's
 /// `native_runtime.run` and the Online adapter's `run` do.
 pub fn run(operation: &str, payload: Value, resources: &Resources) -> Result<Value, HostError> {
-    let out = bikecraft_core::execute(
+    // The typed call, so a refusal keeps its field and limits for a UI that words them.
+    bikecraft_core::execute_typed(
         &json!({"contract_version": 1, "operation": operation, "payload": payload}),
         resources,
-    );
-    if out["ok"] == json!(true) {
-        return Ok(out["result"].clone());
-    }
-    let e = &out["errors"][0];
-    Err(HostError::new(
-        e["code"].as_str().unwrap_or("core_error"),
-        e["message"]
-            .as_str()
-            .unwrap_or("The core rejected the request."),
-    ))
+    )
+    .map_err(HostError::from)
 }

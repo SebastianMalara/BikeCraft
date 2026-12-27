@@ -758,6 +758,150 @@ mod tests {
         assert!(install(Lang::De, "{}").is_err());
     }
 
+    /// On the web a text of a deferred table is "?" until it arrives with the second
+    /// module, and these tests load every table together. So startup code that names
+    /// such a key must, a few lines away, ask whether the module's texts are here
+    /// (`READY`) or ask for that key (`ASKS`), or be listed in `REVIEWED` with the
+    /// reason it cannot be shown too early. `Lang::find` does not count: it may answer
+    /// in another language that is already loaded.
+    ///
+    /// A scan of the source, not a proof: it sees only keys written as a literal (or a
+    /// literal head before `{`), takes a `READY` call nearby as covering this text,
+    /// and trusts the files it leaves out and the lines of `REVIEWED`.
+    #[test]
+    fn startup_code_looks_before_it_asks_for_a_deferred_text() {
+        /// Calls that ask whether the module's texts are here.
+        const READY: &[&str] = &["status_for(", "Status::Ready", " ready("];
+        /// Calls that ask for one key in the language on screen.
+        const ASKS: &[&str] = &[".has(", "study_text(", "deferred_text("];
+        /// `(file, keys, why)`; a key with `{` is one built at run time.
+        const REVIEWED: &[(&str, &[&str], &str)] = &[
+            ("app.rs", &["diagram.shoes.pending_side", "diagram.derailleurs.pending_side"], "`has` below the match"),
+            ("commands.rs", &["diagram.exp.miter", "diagram.exp.csv", "diagram.exp.bom"], "`deferred_text` below the match"),
+            ("form_ui.rs", &["diagram.frame_wrap.height", "diagram.chain.pending"], "written only on a drawing, shown when ready"),
+            (
+                "forms/verifiche.rs",
+                &["diagram.refusal.massCenter", "diagram.refusal.massVolume", "diagram.refusal.massValue"],
+                "`has` where the chosen one is said",
+            ),
+            ("form_ui.rs", &["slide.rearward", "slide.forward"], "the slider's rows are built by the module, once ready"),
+            (
+                "forms/ciclista.rs",
+                &[
+                    "diagram.posture.err_config",
+                    "diagram.posture.err_foot_motion",
+                    "diagram.posture.err_ankle_shoe",
+                    "diagram.posture.err_phase",
+                    "diagram.shoes.err_bounds",
+                    "diagram.shoes.err_reference",
+                    "diagram.posture.gap_row_both",
+                    "diagram.posture.gap_row_bar",
+                    "diagram.posture.gap_row_pedal_right",
+                    "diagram.posture.gap_row_pedal_left",
+                    "diagram.posture.gap_row_pedal",
+                ],
+                "a list of keys, `has` where it is used",
+            ),
+            (
+                "forms/componenti.rs",
+                &[
+                    "diagram.seating.err_min_insertion",
+                    "diagram.seating.err_dropper_compression",
+                    "diagram.seating.err_dropper_collar",
+                    "diagram.seating.err_no_solution",
+                    "diagram.wheels.bounds",
+                    "diagram.wheels.mismatch",
+                    "diagram.wheels.channel",
+                    "diagram.wheels.radial",
+                    "diagram.wheels.reference",
+                ],
+                "a list of keys, `has` where it is used",
+            ),
+            ("forms/componenti/deferred.rs", &["mine.route", "mine.slot", "mine.start", "mine.edit"], "selector names, not texts"),
+            (
+                "export_job.rs",
+                &["diagram.reason.{message}", "diagram.reason.overlap", "diagram.reason.attachmentEnd", "diagram.reason.glyph"],
+                "`has` above them",
+            ),
+            ("forms/officina.rs", &["run.{code}"], "a startup `run.` key"),
+            ("forms/telaio.rs", &["mine.joint.{id}"], "`has` inside the loop over the two keys"),
+            ("forms/tubi.rs", &["diagram.refusal.freeWaypoints", "diagram.refusal.mountTubeLength"], "`has` below the list"),
+            ("forms/quote.rs", &["parts.{view}"], "a document path, not a text"),
+            ("forms/studi.rs", &["diagram.studies.saved"], "read through `study_text`"),
+            (
+                "forms/trasmissione.rs",
+                &[
+                    "diagram.derailleurs.state_absent_row",
+                    "diagram.derailleurs.state_direct_only",
+                    "diagram.derailleurs.state_cage_hidden",
+                    "diagram.derailleurs.state_single_ring",
+                ],
+                "a list of keys, `has` where it is used",
+            ),
+            ("forms/tubi.rs", &["mine.noTubes"], "`mine` is only there once ready"),
+            (
+                "forms/tubi/plan.rs",
+                &["plan.sc2.ring", "plan.sc2.nominalTyre", "plan.sc2.fittedTyre", "plan.sc2.unavailable"],
+                "the canvas labels, drawn by the plan view behind `plan_door`",
+            ),
+            ("forms/tubi/plates.rs", &["plan.{side}"], "a document path, not a text"),
+            ("forms/verifiche.rs", &["diagram.check_steering.no_drive_cta", "diagram.check_steering.no_shoes_cta"], "`has` below the match"),
+            (
+                "size_run.rs",
+                &["run.sizeRun.deltaFrom"],
+                "drawn only from the Size Run window, behind `diagram::size_run_window`",
+            ),
+        ];
+        fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    sources(&path, out);
+                } else {
+                    out.push(path);
+                }
+            }
+        }
+        let deferred: HashMap<String, serde_json::Value> = SHELL
+            .iter()
+            .filter(|(name, _)| *name == "shell-mine.json" || name.starts_with("shell-diagram"))
+            .flat_map(|(_, text)| serde_json::from_str::<HashMap<String, serde_json::Value>>(text).unwrap())
+            .collect();
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+        let mut files = Vec::new();
+        sources(root, &mut files);
+        files.sort();
+        let mut found = Vec::new();
+        for path in files {
+            let file = path.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/");
+            // The deferred code itself (its doors wait for the texts), this file and tests.
+            if ["panel_diagram", "my_parts", "lazy_parts_shapes", "i18n.rs", "_tests.rs"].iter().any(|s| file.contains(s)) {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let code = text.split("#[cfg(test)]\nmod ").next().unwrap();
+            let lines: Vec<&str> = code.lines().collect();
+            for (n, line) in lines.iter().enumerate() {
+                let near = &lines[n.saturating_sub(8)..lines.len().min(n + 4)];
+                if near.iter().any(|l| READY.iter().any(|call| l.contains(call))) {
+                    continue;
+                }
+                // The name a line gives its key, for a later `has(&name)`.
+                let name = line.trim_start().strip_prefix("let ").and_then(|l| l.split([' ', ':', '=']).next());
+                for key in line.split('"').skip(1).step_by(2) {
+                    let built = key.split_once('{').is_some_and(|(head, _)| head.contains('.') && deferred.keys().any(|k| k.starts_with(head)));
+                    let asked = near.iter().filter(|l| ASKS.iter().any(|call| l.contains(call))).any(|l| {
+                        l.contains(&format!("\"{key}\"")) || name.is_some_and(|n| l.contains(&format!("({n})")) || l.contains(&format!("(&{n})")))
+                    });
+                    if (deferred.contains_key(key) || built) && !asked && !REVIEWED.iter().any(|(f, keys, _)| *f == file && keys.contains(&key)) {
+                        found.push(format!("{file}:{} {key}", n + 1));
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "startup code asks for a deferred text without looking: {found:#?}");
+    }
+
     /// `build.rs` writes the web copies of every `shell*.json` in the folder, and the
     /// app embeds the files in [`SHELL_FILES`]: the two lists must agree.
     #[test]

@@ -84,17 +84,19 @@ fn apply_fit(d: &Draft) -> Outcome {
 }
 
 type Report = Result<Rc<Value>, String>;
+/// A result beside the whole of its failure.
+type Kept = (Value, Report, Option<crate::engine::Fail>);
 
 thread_local! {
     // Forms are built during layout. Keep the last result per named request,
     // including errors, so repeated frames never rerun a core study.
-    static REPORTS: RefCell<BTreeMap<&'static str, (Value, Report)>> = const { RefCell::new(BTreeMap::new()) };
+    static REPORTS: RefCell<BTreeMap<&'static str, Kept>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> Report {
     let doc = &ctx.app.doc().document;
     REPORTS.with_borrow_mut(|reports| {
-        let entry = reports.entry(slot).or_insert_with(|| (Value::Null, Ok(Rc::new(Value::Null))));
+        let entry = reports.entry(slot).or_insert_with(|| (Value::Null, Ok(Rc::new(Value::Null)), None));
         let hits = entry.0["document"] == *doc
             && params.as_object().is_some_and(|p| {
                 entry.0.as_object().is_some_and(|cached| cached.len() == p.len() + 1)
@@ -104,8 +106,10 @@ pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> 
             let mut payload = params;
             payload["document"] = doc.clone();
             let result = ctx.app.engine.query(op, payload.clone()).map(Rc::new);
-            *entry = (payload, result);
+            let fail = ctx.app.engine.taken(&result);
+            *entry = (payload, result, fail);
         }
+        ctx.app.engine.put_back(&entry.2);
         entry.1.clone()
     })
 }
@@ -316,13 +320,8 @@ fn save_profile(d: &Draft) -> Outcome {
             && previous["estimated_fields"].as_array().is_some_and(|fields| fields.iter().any(|f| f == key));
         if let Some(value) = if from_prefill { prefill[key].as_f64() } else { draft.as_f64() } {
             if !(lo..=hi).contains(&value) {
-                return Err(assisted::range(
-                    d.app.lang(),
-                    d.app.lang().t(&format!("riderProfile.field.{key}")),
-                    d.app.settings.units,
-                    lo,
-                    hi,
-                ));
+                let said = assisted::range(d.app.lang(), d.app.lang().t(&format!("riderProfile.field.{key}")), d.app.settings.units, lo, hi);
+                return Err(d.field_error(key, said));
             }
             body.insert(key.into(), json!(value));
             if from_prefill || old_estimate {
@@ -964,8 +963,20 @@ fn save_shoes(d: &Draft) -> Outcome {
             d.app.reference_frame,
             Map::from_iter([("drivetrain_changes".into(), json!({"pedal_fit":pedal_fit}))]),
         )
-        .map_err(|e| localize_rider_error(d.app, e))
+        .map_err(|e| shoe_refusal(d, localize_rider_error(d.app, e)))
         .map(Some)
+}
+
+/// The box a shoe sentence is about: the axle's own, or the only measure changed.
+fn shoe_refusal(d: &Draft, said: String) -> String {
+    if said == d.app.lang().t("diagram.shoes.err_reference") {
+        return d.field_error("fore_aft_mm", said);
+    }
+    let mut measures = d.edits.iter().filter(|(f, _)| SHOE.iter().any(|row| row.0 == f.key));
+    match (measures.next(), measures.next()) {
+        (Some((f, _)), None) => d.field_error(&f.key, said),
+        _ => said,
+    }
 }
 
 fn visibility(ctx: &Ctx) -> Form {

@@ -173,28 +173,11 @@ fn the_portuguese_guide_is_feminine() {
     }
 }
 
-/// F-R15-02: a size the engine cannot build says so in the reader's words,
-/// by its name and with what to change.
+/// F-R16-04: under an export the model's one refusal says only what is true
+/// there: nothing is waiting in a panel.
 #[test]
-fn a_size_no_frame_fits_is_named_in_the_readers_words() {
+fn an_export_the_model_refuses_says_it_failed() {
     for lang in LANGS {
-        let mut app = app(lang);
-        app.new_from_starter("metal_endurance_road_m");
-        let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
-        // A seat tube 350 mm shorter for each size down, as typed in box C.
-        let mut request = json!({"action":"preview","document":app.doc().document});
-        let rules = run(request.clone())["rules"].take();
-        request["rules"] = rules;
-        request["rules"]["down"] = json!([0., 0., 350.]);
-        let rows = run(request)["rows"].take();
-        let failed = rows.as_array().unwrap().iter().find(|r| r["error"]["message"] == "Invalid frame specification");
-        let failed = failed.unwrap_or_else(|| panic!("a size no frame fits: {rows}"));
-        let said = crate::size_run::panel_diagram::row_sentence(lang, failed).unwrap();
-        let label = failed["label"].as_str().unwrap();
-        assert!(said.contains(label) && !said.contains("Invalid") && said != "?", "{}: {said}", lang.code());
-        assert_eq!(said, lang.f("run.sizeRun.rowFrame", &[("size", label)]));
-        // Under an export the same reason says only what is true there: nothing
-        // is waiting in a panel (F-R16-04).
         let reason = crate::export_job::reason(lang, "Invalid frame specification");
         assert_eq!(reason, lang.t("core.exportFailed"), "{}", lang.code());
     }

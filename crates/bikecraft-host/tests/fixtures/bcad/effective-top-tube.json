@@ -313,6 +313,7 @@
   "ignored_count": 2,
   "warnings": [
    "La quota del piantone indica la sommità fisica. Il risalto sopra il giunto viene dal preset BikeCraft.",
+   "Forcella, serie sterzo o tubo sterzo del file non sono stati letti del tutto. Si usano i valori del preset: controllali.",
    "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.",
    "Alcune quote vengono ricalcolate dalle modalità importate usando il preset."
   ]

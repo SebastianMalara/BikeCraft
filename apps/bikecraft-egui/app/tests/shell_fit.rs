@@ -77,6 +77,8 @@ fn projects(hs: &mut Harness<'static, State>, count: usize) {
 struct Shown {
     id: Id,
     label: String,
+    /// What a list shows as picked.
+    value: String,
     role: Option<Role>,
     focusable: bool,
     rect: Rect,
@@ -94,6 +96,7 @@ fn widgets(ctx: &egui::Context, layer: LayerId) -> Vec<Shown> {
                 Shown {
                     id: w.id,
                     label: info.and_then(|i| i.label.clone()).unwrap_or_default(),
+                    value: info.and_then(|i| i.current_text_value.clone()).unwrap_or_default(),
                     role: info.map(|i| i.role),
                     focusable: w.enabled && w.sense.is_focusable(),
                     rect: w.rect,
@@ -2634,13 +2637,16 @@ fn turned_goes_idle(hs: &mut Harness<'static, State>, _cmd: &str) -> Vec<String>
     let mut out = Vec::new();
     let scale = app(hs).settings.ui_scale;
     let from = hs.ctx.content_rect().size() * scale;
-    // A list's name is the salt of its id: the rest of the id is where the layout put it. The
-    // accessory panels' view picker is not drawn on a phone, and no list stands for it there.
+    // A list is known by what it shows as picked: its id moves with the layout, and egui's
+    // printed names live in a bounded map shared by every test thread. The accessory panels'
+    // view picker is not drawn on a phone, and no list stands for it there.
     let lists = |hs: &Harness<'static, State>| -> Vec<String> {
         let shown = panel_place(hs).map(|(layer, _)| widgets(&hs.ctx, layer)).unwrap_or_default();
-        let salt = |id: Id| format!("{id:?}").rsplit(".with(IdSalt::new(").next().unwrap_or_default().to_owned();
-        let all = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| salt(w.id));
-        all.filter(|name| !name.contains("accessory-view")).collect()
+        let picker = hs.state().as_ref().expect("app").lang().t("diagram.acc.picker");
+        let views: Vec<String> =
+            hs.query_all_by(|n| n.role() == Role::ComboBox && n.label().as_deref() == Some(picker)).filter_map(|n| n.value()).collect();
+        let all = shown.into_iter().filter(|w| w.role == Some(Role::ComboBox)).map(|w| w.value);
+        all.filter(|value| !views.contains(value)).collect()
     };
     let before = lists(hs);
     for size in [vec2(1440.0, 900.0), vec2(1024.0, 600.0), vec2(844.0, 390.0), vec2(390.0, 844.0), from] {

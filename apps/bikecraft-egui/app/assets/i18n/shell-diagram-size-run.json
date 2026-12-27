@@ -451,6 +451,14 @@
     "fr": "Saisissez un nombre valide en mm.",
     "pt": "Introduza um número válido em mm."
   },
+  "run.sizeRun.deltaFrom": {
+    "it": "Δ rispetto alla taglia precedente ({size})",
+    "en": "Δ from the previous size ({size})",
+    "de": "Δ zur vorherigen Größe ({size})",
+    "es": "Δ con respecto a la talla anterior ({size})",
+    "fr": "Δ par rapport à la taille précédente ({size})",
+    "pt": "Δ em relação ao tamanho anterior ({size})"
+  },
   "run.sizeRun.rowGround": {
     "it": "Taglia {size}: le quote richieste non si raggiungono. Cambia i valori di questa taglia, il modo di calcolo o i blocchi.",
     "en": "Size {size}: the requested dimensions cannot be reached. Change this size’s values, the solve mode or the locks.",
@@ -475,12 +483,12 @@
     "fr": "La taille {size} ne peut pas être résolue. Modifiez ses valeurs ou excluez-la.",
     "pt": "O tamanho {size} não se resolve. Altere os seus valores ou exclua-o."
   },
-  "run.sizeRun.deltaFrom": {
-    "it": "Δ rispetto alla taglia precedente ({size})",
-    "en": "Δ from the previous size ({size})",
-    "de": "Δ zur vorherigen Größe ({size})",
-    "es": "Δ con respecto a la talla anterior ({size})",
-    "fr": "Δ par rapport à la taille précédente ({size})",
-    "pt": "Δ em relação ao tamanho anterior ({size})"
+  "run.sizeRun.standardOnly": {
+    "it": "Le taglie si creano solo da un telaio standard: per questa geometria non sono disponibili.",
+    "en": "Sizes are made only from a standard frame: they are not available for this geometry.",
+    "de": "Größen entstehen nur aus einem Standardrahmen: Für diese Geometrie sind sie nicht verfügbar.",
+    "es": "Las tallas solo se crean a partir de un cuadro estándar: no están disponibles para esta geometría.",
+    "fr": "Les tailles ne se créent qu’à partir d’un cadre standard : elles ne sont pas disponibles pour cette géométrie.",
+    "pt": "Os tamanhos só se criam a partir de um quadro normal: não estão disponíveis para esta geometria."
   }
 }

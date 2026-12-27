@@ -18,20 +18,23 @@ const FINE: [&str; 2] = ["gap_mm", "adhesive_gap_mm"];
 
 /// The `project.joining` report (or the core's error), shared by the form's builds.
 type Report = Rc<Result<Value, String>>;
+/// A report beside its project's revision and the whole of its failure.
+type Kept = ((u64, u64), Report, Option<crate::engine::Fail>);
 
 thread_local! {
-    static REPORT: RefCell<Option<((u64, u64), Report)>> = const { RefCell::new(None) };
+    static REPORT: RefCell<Option<Kept>> = const { RefCell::new(None) };
 }
 
 /// The `project.joining` report of the active document, once per revision.
 fn report(app: &BikeCraftApp) -> Report {
     let revision = (app.doc().id, app.generation);
     REPORT.with_borrow_mut(|cache| {
-        if let Some((_, out)) = cache.as_ref().filter(|(rev, _)| *rev == revision) {
+        if let Some((_, out, fail)) = cache.as_ref().filter(|(rev, ..)| *rev == revision) {
+            app.engine.put_back(fail);
             return out.clone();
         }
         let out = Rc::new(app.engine.query("project.joining", json!({"document": app.doc().document})).map(|r| r["joining"].clone()));
-        *cache = Some((revision, out.clone()));
+        *cache = Some((revision, out.clone(), app.engine.taken(&out)));
         out
     })
 }

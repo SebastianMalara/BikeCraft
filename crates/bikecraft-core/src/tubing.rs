@@ -270,7 +270,15 @@ impl TubeOverride {
                 && self.stock_length_mm <= 5000.
                 && (2..=16).contains(&self.stations.len()))
             {
-                return invalid("Invalid tube stock");
+                let mut refused = invalid("Invalid tube stock");
+                if !(self.stock_length_mm > 0. && self.stock_length_mm <= 5000.) {
+                    refused = refused.map_err(|error| {
+                        error
+                            .range("stock_length_mm", 0., 5000., false)
+                            .half_open(false)
+                    });
+                }
+                return refused;
             }
             if self.stations[0].s_mm != 0.
                 || self.stations.last().unwrap().s_mm != self.stock_length_mm

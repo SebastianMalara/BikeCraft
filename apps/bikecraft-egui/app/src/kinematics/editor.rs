@@ -6,6 +6,12 @@ use bikecraft_ui_kit::widgets;
 use super::{presets::point, Lang, Text};
 
 pub(super) fn show(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> bool {
+    // Ids of its own: the travel slider and the apply error above it come and go with the
+    // typed value, and must not take the focus and the text with them.
+    ui.scope_builder(egui::UiBuilder::new().scope_id(egui::Id::unique("study-editor")), |ui| fields(ui, study, lang, tr)).inner
+}
+
+fn fields(ui: &mut Ui, study: &mut Study, lang: Lang, tr: &Text) -> bool {
     ui.strong(tr("kinematics.dimensions"));
     let was_four_bar = matches!(study.layout, Layout::FourBar { .. });
     let mut four_bar = was_four_bar;

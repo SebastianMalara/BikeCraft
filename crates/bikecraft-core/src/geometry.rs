@@ -144,7 +144,13 @@ fn seat_joint(
         return Err(CoreError::geometry(format!(
             "{label} must keep the joint on the upper straight section of the seat tube"
         ))
-        .limit("below", field, norm(tangent) - taken));
+        .limit("below", field, norm(tangent) - taken)
+        // The stay's joint is measured from the seat joint's; the other way round not.
+        .against(if field == "seat_stay_drop" {
+            "seat_joint_inset"
+        } else {
+            "seat_stay_drop"
+        }));
     }
     Ok(sub(cap, scale(unit(tangent)?, inset)))
 }

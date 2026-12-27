@@ -536,7 +536,8 @@ impl Assembly {
                 return Err(CoreError::validation(
                     "Steerer diameter must be less than frame head bore",
                 )
-                .limit("below", "steerer_diameter_mm", spec.head_id));
+                .limit("below", "steerer_diameter_mm", spec.head_id)
+                .against("head_id"));
             }
             if !frontend::matching_dimensions(front.fork_hub_old_mm, self.wheels.front.hub_old_mm) {
                 return Err(

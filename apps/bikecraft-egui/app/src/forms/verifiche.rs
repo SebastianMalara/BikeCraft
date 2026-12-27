@@ -266,6 +266,22 @@ fn mass_edit(app: &BikeCraftApp, changes: Value) -> Outcome {
     }
 }
 
+/// The Mass boxes a record can leave out: without a centre basis, without the calculated
+/// basis, and with it.
+pub(crate) const LEFT_OUT: [&[&str]; 3] = [
+    &["center_x", "center_y", "center_z", "uncertainty_x", "uncertainty_y", "uncertainty_z", "center_source"],
+    &[
+        "volume_mm3",
+        "volume_uncertainty_mm3",
+        "volume_source",
+        "material_name",
+        "material_source",
+        "density_g_cm3",
+        "density_uncertainty_g_cm3",
+    ],
+    &["mass_g", "mass_uncertainty_g"],
+];
+
 fn save_mass(d: &Draft) -> Outcome {
     let item = d.sel("item", "new");
     let (kind, id) = item.split_once(':').unwrap_or(("load", ""));
@@ -275,20 +291,36 @@ fn save_mass(d: &Draft) -> Outcome {
     } else {
         loads.iter().find(|row| row["id"] == id).map_or(&Value::Null, |row| &row["record"])
     };
-    let err = || d.app.lang().t("mass.invalid").to_string();
+    // The box that is missing is the one highlighted.
+    let err = |key: &str| d.field_error(key, d.app.lang().t("mass.invalid").to_string());
     let number = |key: &str, previous: &Value| d.get(key).unwrap_or(previous).clone();
     let text = |key: &str| d.text(key).filter(|s| !s.is_empty());
-    let basis = text("basis").ok_or_else(err)?;
+    let basis = text("basis").ok_or_else(|| err("basis"))?;
     let calculated = basis == "calculated";
     let mass = if calculated { Value::Null } else { number("mass_g", &current["mass_g"]) };
     let source = if calculated || mass.is_number() {
-        text("source").ok_or_else(err)?
+        text("source").ok_or_else(|| err("source"))?
     } else {
         text("source").unwrap_or_else(|| d.app.lang().t("mass.state.missing").into())
     };
     let quantity = if kind == "component" { json!(1) } else { number("quantity", current.get("quantity").unwrap_or(&json!(1))) };
-    let quantity = quantity.as_f64().filter(|n| n.fract() == 0. && (1. ..=1000.).contains(n)).ok_or_else(err)? as u32;
+    let quantity = quantity.as_f64().filter(|n| n.fract() == 0. && (1. ..=1000.).contains(n)).ok_or_else(|| err("quantity"))? as u32;
     let center_basis = text("center_basis");
+    // A typed value the chosen basis leaves out of the record is not dropped without a word.
+    let typed = |key: &&str| {
+        d.form.fields.iter().zip(d.draft).any(|(f, t)| f.key == **key && !t.trim().is_empty() && t.trim() != f.value.trim())
+    };
+    let [center, volume, value] = LEFT_OUT;
+    let unused: [(bool, &str, &str, &[&str]); 3] = [
+        (center_basis.is_none(), "center_basis", "diagram.refusal.massCenter", center),
+        (!calculated, "basis", "diagram.refusal.massVolume", volume),
+        (calculated, "basis", "diagram.refusal.massValue", value),
+    ];
+    if let Some(&(_, on, said, _)) = unused.iter().find(|(applies, _, _, keys)| *applies && keys.iter().any(typed)) {
+        let lang = d.app.lang();
+        // The sentences load with the panel's drawing; until then the general one.
+        return Err(d.field_error(on, lang.t(if lang.has(said) { said } else { "refusal.fallback" }).to_string()));
+    }
     // studio.js massRecordFromEditor. Omit unqualified calculated geometry.
     let mut record = json!({"basis":basis,"source":source,"quantity":quantity,
         "variant":text("variant"),"mass_g":mass,
@@ -308,7 +340,7 @@ fn save_mass(d: &Draft) -> Outcome {
             .map(|(i, axis)| number(&format!("uncertainty_{axis}"), &current["center_uncertainty_mm"][i]))
             .collect::<Vec<_>>();
         record["center_mm"] = json!(center);
-        record["center_source"] = json!(text("center_source").ok_or_else(err)?);
+        record["center_source"] = json!(text("center_source").ok_or_else(|| err("center_source"))?);
         if uncertainty.iter().any(Value::is_number) {
             record["center_uncertainty_mm"] = json!(uncertainty);
         }
@@ -319,10 +351,10 @@ fn save_mass(d: &Draft) -> Outcome {
         }
         record["volume_basis"] = json!("qualified_physical");
         record["volume_mm3"] = number("volume_mm3", &current["volume_mm3"]);
-        record["volume_source"] = json!(text("volume_source").ok_or_else(err)?);
+        record["volume_source"] = json!(text("volume_source").ok_or_else(|| err("volume_source"))?);
         record["volume_uncertainty_mm3"] = number("volume_uncertainty_mm3", &current["volume_uncertainty_mm3"]);
-        record["material"] = json!({"name":text("material_name").ok_or_else(err)?,
-            "source":text("material_source").ok_or_else(err)?,
+        record["material"] = json!({"name":text("material_name").ok_or_else(|| err("material_name"))?,
+            "source":text("material_source").ok_or_else(|| err("material_source"))?,
             "density_g_cm3":number("density_g_cm3",&current["material"]["density_g_cm3"]),
             "density_uncertainty_g_cm3":number("density_uncertainty_g_cm3",&current["material"]["density_uncertainty_g_cm3"])});
     }
@@ -339,7 +371,7 @@ fn save_mass(d: &Draft) -> Outcome {
         } else {
             (loads, id.to_string())
         };
-        let row = json!({"id":id,"label":text("label").ok_or_else(err)?,"category":text("category").ok_or_else(err)?,"record":record});
+        let row = json!({"id":id,"label":text("label").ok_or_else(|| err("label"))?,"category":text("category").ok_or_else(|| err("category"))?,"record":record});
         if let Some(existing) = loads.iter_mut().find(|entry| entry["id"] == id) {
             *existing = row;
         } else {
@@ -409,17 +441,23 @@ fn tolerances(ctx: &Ctx) -> Form {
 fn save_tolerances(d: &Draft) -> Outcome {
     let current = &d.doc()["mass_properties"]["ground_uncertainty"];
     let err = || d.app.lang().t("massSupport.invalid").to_string();
+    // What is typed wrong is said before what is still empty.
+    for (field, ..) in SUPPORT {
+        if let Some(value) = d.get(field).and_then(Value::as_f64) {
+            d.in_range(field, Unit::Mm, value, 0., 500.)?;
+        }
+    }
     let mut values = Vec::with_capacity(SUPPORT.len());
     for (field, _, key, index) in SUPPORT {
         let value = d
             .get(field)
             .unwrap_or_else(|| support_value(current, key, index))
             .as_f64()
-            .filter(|v| (0. ..=500.).contains(v))
-            .ok_or_else(err)?;
+            .ok_or_else(|| d.field_error(field, err()))?;
+        d.in_range(field, Unit::Mm, value, 0., 500.)?;
         values.push(value);
     }
-    let source = d.text("source").filter(|s| !s.is_empty()).ok_or_else(err)?;
+    let source = d.text("source").filter(|s| !s.is_empty()).ok_or_else(|| d.field_error("source", err()))?;
     // mass-support.js submit, including axial tolerance order.
     mass_edit(
         d.app,

@@ -896,6 +896,9 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
             true
         }
         Err(error) => {
+            if draft.error_field.get().is_some() && app.engine.failure(error.clone()).core.is_none() {
+                app.engine.boxed(&error);
+            }
             let field =
                 draft.error_field.get().or_else(|| p.draft.iter().zip(&p.draft_base).position(|(text, base)| text.trim() != base.trim()));
             app.refuse_panel(field, error)

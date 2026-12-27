@@ -1,5 +1,12 @@
 --- a/src/web/events.rs
 +++ b/src/web/events.rs
+@@ -1,5 +1,5 @@
+ use crate::web::string_from_js_value;
+-
++// Modified by BikeCraft for the web build (eframe-0.38-web-input.patch).
+ use super::{
+     AppRunner, Closure, DEBUG_RESIZE, JsCast as _, JsValue, WebRunner, button_from_mouse_event,
+     location_hash, modifiers_from_kb_event, modifiers_from_mouse_event, modifiers_from_wheel_event,
 @@ -229,7 +229,20 @@
          let should_stop_propagation = (runner.web_options.should_stop_propagation)(&egui_event);
          runner.input.raw.events.push(egui_event);

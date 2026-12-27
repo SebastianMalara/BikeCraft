@@ -51,13 +51,32 @@ const EAR: [f64; 2] = [9., 8.];
 impl SeatSlot {
     pub(crate) fn validate(&self) -> CoreResult<()> {
         let relief = self.relief_diameter_mm;
-        if !(10. ..=150.).contains(&self.length_mm)
-            || !(0.5..=8.).contains(&self.width_mm)
-            || !(-180. ..=180.).contains(&self.angle_deg)
-            || !(relief == 0. || (self.width_mm..=12.).contains(&relief))
-        {
-            return Err(CoreError::validation(
+        let refused = || {
+            CoreError::validation(
                 "Seat slot: length 10–150 mm, width 0.5–8 mm, angle −180…180°, relief 0 or width–12 mm",
+            )
+        };
+        for (field, value, lo, hi) in [
+            ("seat_slot.length_mm", self.length_mm, 10., 150.),
+            ("seat_slot.width_mm", self.width_mm, 0.5, 8.),
+        ] {
+            if !(lo..=hi).contains(&value) {
+                return Err(refused().range_of(field, lo, hi));
+            }
+        }
+        if !(-180. ..=180.).contains(&self.angle_deg) {
+            return Err(refused()
+                .range_of("seat_slot.angle_deg", -180., 180.)
+                .unit("deg"));
+        }
+        // Two answers are right here (none, or width to 12): no single range says it.
+        if !(relief == 0. || (self.width_mm..=12.).contains(&relief)) {
+            return Err(refused().refused(
+                "zero_or",
+                "seat_slot.relief_diameter_mm",
+                "seat_slot.width_mm",
+                Some(self.width_mm),
+                Some(12.),
             ));
         }
         Ok(())

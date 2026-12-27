@@ -889,26 +889,54 @@ fn export(app: &BikeCraftApp, key: &str) -> Result<Export, String> {
 pub fn morph_payload(app: &BikeCraftApp) -> Result<Value, String> {
     let reference =
         with(app, |c| c.reference.as_ref().map(|r| r.document.clone())).ok_or_else(|| app.lang().t("comparison.captureHelp").to_owned())?;
-    let int = |key: &str, default: f64| draft_text(app, key).and_then(|t| t.replace(',', ".").parse::<f64>().ok()).unwrap_or(default);
+    let frames = gif_number(app, "frames", 12.0, (2.0, 48.0))?;
     Ok(json!({
-        "from": reference, "to": app.doc().document, "frame_count": int("frames", 12.0) as i64,
+        "from": reference, "to": app.doc().document, "frame_count": frames as i64,
         "alignment": draft_text(app, "alignment").unwrap_or_else(|| "bb".into()), "language": app.lang().code(),
     }))
 }
 
 /// The GIF settings (`width_px`, `delay_ms`, `repeat`, `boomerang`).
-pub fn gif_settings(app: &BikeCraftApp) -> Value {
-    let int = |key: &str, default: f64| draft_text(app, key).and_then(|t| t.replace(',', ".").parse::<f64>().ok()).unwrap_or(default);
+pub fn gif_settings(app: &BikeCraftApp) -> Result<Value, String> {
+    let width = gif_number(app, "width", 800.0, (160.0, 1200.0))?;
+    let delay = gif_delay(app)?;
     let check = |key: &str, default: bool| draft_text(app, key).map_or(default, |t| t == "true");
-    // `valueAsNumber` through JSON.stringify: whole numbers print without a fraction.
-    let js = |n: f64| if n.fract() == 0.0 && n.abs() < 9e15 { json!(n as i64) } else { json!(n) };
-    json!({"width_px": js(int("width", 800.0)), "delay_ms": js(int("delay", 120.0)), "repeat": check("repeat", true), "boomerang": check("boomerang", false)})
+    Ok(json!({"width_px": width as i64, "delay_ms": delay as i64, "repeat": check("repeat", true), "boomerang": check("boomerang", false)}))
+}
+
+/// A GIF box as typed: empty keeps its default; anything else that is not a whole
+/// number in its range is refused on that box.
+fn gif_number(app: &BikeCraftApp, key: &'static str, default: f64, range: (f64, f64)) -> Result<f64, String> {
+    let text = draft_text(app, key).unwrap_or_default();
+    let value = if text.is_empty() { default } else { text.replace(',', ".").parse().unwrap_or(f64::NAN) };
+    super::not_whole(app, key, key, range, value).map_or(Ok(value), Err)
+}
+
+/// The delay box, by the encoder's own range and step: empty keeps its default.
+fn gif_delay(app: &BikeCraftApp) -> Result<f64, String> {
+    use sheet_pdf::animation::{DELAY_MS, DELAY_STEP_MS};
+    let (min, max) = (f64::from(*DELAY_MS.start()), f64::from(*DELAY_MS.end()));
+    let text = draft_text(app, "delay").unwrap_or_default();
+    let value = if text.is_empty() { 120.0 } else { text.replace(',', ".").parse().unwrap_or(f64::NAN) };
+    if (min..=max).contains(&value) && value % f64::from(DELAY_STEP_MS) == 0.0 {
+        return Ok(value);
+    }
+    let said = format!("delay must be from {min} to {max} ms in steps of {DELAY_STEP_MS} ms");
+    let refusal = bikecraft_core::Refusal {
+        rule: "step",
+        names: ["delay", "", ""],
+        nums: [Some(min), Some(max)],
+        words: Some(Box::new(["delay".to_owned(), String::new()])),
+        ..Default::default()
+    };
+    app.engine.restore(crate::engine::Fail { text: said.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
+    Err(said)
 }
 
 fn gif(app: &BikeCraftApp) -> Result<Job, String> {
     let animation = morph::from_payload(&morph_payload(app)?, app.engine.resources()).map_err(|e| app.engine.refused(e))?;
     let frames: Vec<String> = serde_json::from_value(animation["frames"].clone()).map_err(|e| e.to_string())?;
-    let options = gif_settings(app);
+    let options = gif_settings(app)?;
     serde_json::from_value::<sheet_pdf::animation::Options>(options.clone()).map_err(|_| app.lang().t("core.exportFailed").to_owned())?;
     let frames = frames.iter().map(|svg| preview::paper_svg(app, svg)).collect::<Result<_, _>>()?;
     Ok(Job::Gif { frames, options, background: Some(theme::PAPER.to_array()) })

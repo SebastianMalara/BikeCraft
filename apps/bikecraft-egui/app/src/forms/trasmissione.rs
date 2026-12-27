@@ -463,16 +463,6 @@ fn apply_gears(d: &Draft) -> Outcome {
             row[key] = v.clone();
         }
     }
-    // The core reads the count as unsigned: refuse it here, with the core's own bounds.
-    let (low, high) = bikecraft_core::CHAINRING_BOLTS;
-    if let Some(count) = d.num("bolts/count", Unit::Plain).filter(|_| d.get("bolts/count").is_some()) {
-        if !(f64::from(low)..=f64::from(high)).contains(&count) {
-            let label = d.form.field("bolts/count").map(|f| f.label.clone()).unwrap_or_default();
-            let args = [("field", label), ("min", low.to_string()), ("max", high.to_string())];
-            let message = d.app.lang().f("geometry.range.closed", &args.each_ref().map(|(k, v)| (*k, v.as_str())));
-            return Err(d.field_error("bolts/count", message));
-        }
-    }
     if d.get("bolts").is_some() || d.touched("bolts/") {
         row["bolt_heads"] = if d.text("bolts").as_deref() == Some("true") || d.touched("bolts/") && d.get("bolts") != Some(&json!(false)) {
             Value::Object(

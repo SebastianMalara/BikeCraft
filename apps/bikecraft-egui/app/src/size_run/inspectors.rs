@@ -152,7 +152,19 @@ pub(super) fn contact_letter(key: &str) -> char {
     }
 }
 
-pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value, cell: &mut Value, link: &mut Option<Link>) {
+/// Where the contact boxes are recorded: their rule name, the frame's boxes, and the
+/// sentence that may stand under one of their rows.
+type Places<'a> = (&'a str, &'a mut Vec<(String, egui::Id)>, &'a Option<(String, String)>, &'a mut Option<egui::Id>);
+
+pub(super) fn fit(
+    ui: &mut Ui,
+    l: Lang,
+    options: &usvg::Options<'_>,
+    row: &Value,
+    cell: &mut Value,
+    link: &mut Option<Link>,
+    (at_box, boxes, under, said_at): Places<'_>,
+) {
     let post = &row["post"];
     if post["insertion_mm"].is_number() {
         ui.horizontal_wrapped(|ui| {
@@ -181,9 +193,18 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value
     }
     egui::CollapsingHeader::new(l.t("run.contacts")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let mut fields = Vec::new();
-        for target in row["fit"].as_array().into_iter().flatten() {
+        // A size the preview did not make has its contact boxes all the same.
+        let bare = [
+            ("saddle_height", &["saddle_height"][..]),
+            ("saddle_xy", &["saddle_x", "saddle_z"]),
+            ("handlebar_xy", &["bar_x", "bar_z"]),
+            ("hands_xy", &["hands_x", "hands_z"]),
+        ]
+        .map(|(id, inputs)| json!({"id":id,"inputs":inputs,"status":"unchecked"}));
+        for target in row["fit"].as_array().map_or(&bare[..], Vec::as_slice) {
             let name = target["id"].as_str().unwrap();
-            ui.horizontal_wrapped(|ui| {
+            let from = boxes.len();
+            super::fixed_row(ui, egui::Id::unique(("size-contact", at_box, name)), |ui| {
                 if inspection_link(ui, l.t(&format!("fit.target.{name}"))).clicked() {
                     *link = Some(Link::new("assisted_fit", name));
                 }
@@ -195,8 +216,10 @@ pub(super) fn fit(ui: &mut Ui, l: Lang, options: &usvg::Options<'_>, row: &Value
                     let label = format!("{letter} {name} · {}", mm(l, at));
                     let field = input(ui, l, &label, &mut cell["fit"][k], at.as_f64().unwrap_or_default());
                     fields.push((k, name, field.id));
+                    boxes.push((format!("{at_box}{k}"), field.id));
                 }
             });
+            say(ui, under, said_at, &boxes[from..]);
             let s = &target["suggestion"];
             if s.is_object() && target["status"] == "proposal" {
                 let message = if name.starts_with("saddle") {

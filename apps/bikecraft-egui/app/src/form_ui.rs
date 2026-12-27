@@ -2940,12 +2940,17 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     if let Some(p) = app.panel_mut() {
         p.sel.remove("z_ret");
-        // A refusal may be about a chain or belt value that a new mode turned off.
-        if (slider || p.cmd == "chain") && p.draft != draft {
+        // A new chain mode turns boxes off, so it answers any refusal there. In the slider
+        // and miter-pack panels any edit does, unless the refusal is of one box: that one,
+        // as every other, is left to `typed`.
+        let mode = form.fields.iter().position(|f| f.key == "mode");
+        let new_mode = p.cmd == "chain" && mode.is_some_and(|i| p.draft.get(i) != draft.get(i));
+        let pack = form.field("pack").is_some();
+        let one_box = p.failed.as_ref().is_some_and(|f| f.boxed);
+        if p.draft != draft && (new_mode || (slider || pack) && !one_box) {
             p.error = None;
         }
-        if form.field("pack").is_some() && p.draft != draft {
-            p.error = None;
+        if pack && p.draft != draft {
             p.sel.remove("pack_status");
         }
     }

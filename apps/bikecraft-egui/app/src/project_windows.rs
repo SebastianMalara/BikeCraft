@@ -167,7 +167,8 @@ impl BikeCraftApp {
         }
     }
 
-    fn archive_input(&self) -> Result<(Value, String), String> {
+    fn archive_input(&mut self) -> Result<(Value, String), String> {
+        self.announcements.retry();
         if !self.has_doc() {
             return Err(self.lang().t("archive_no_project").to_string());
         }
@@ -240,6 +241,7 @@ impl BikeCraftApp {
     }
 
     fn load_archived(&mut self, revision: &str, as_template: bool) -> bool {
+        self.announcements.retry();
         let lang = self.lang();
         match archive::get(self.store.as_ref(), revision) {
             Ok((_, document)) => self.open_revision(document, as_template),
@@ -264,6 +266,7 @@ impl BikeCraftApp {
 
     /// **Share encrypted** on an archive row: the sharing window for that revision.
     pub fn share_archived(&mut self, revision: &str) {
+        self.announcements.retry();
         let lang = self.lang();
         match archive::get(self.store.as_ref(), revision) {
             Ok((row, document)) => {
@@ -297,6 +300,7 @@ impl BikeCraftApp {
     /// downloaded, the key shown to copy. Returns the file, `None` when the save
     /// dialog was cancelled (no key is shown then).
     pub fn share_export(&mut self) -> Result<Option<Vec<u8>>, String> {
+        self.announcements.retry();
         let lang = self.lang();
         let document = match self.share.as_ref().and_then(|w| w.source.as_ref()) {
             Some((document, ..)) => document.clone(),
@@ -343,6 +347,7 @@ impl BikeCraftApp {
     /// **Open encrypted copy**: authenticate and decrypt with the key typed, then
     /// open the project in a new tab, unsaved. A wrong key or file changes nothing.
     pub fn share_import(&mut self) -> bool {
+        self.announcements.retry();
         let lang = self.lang();
         let Some(w) = self.share.as_ref() else { return false };
         let Some((label, bytes)) = w.file.as_ref() else { return false };
@@ -485,6 +490,7 @@ impl BikeCraftApp {
     /// **Download JSON** of an archived revision (Studio's Save format), without
     /// touching the open projects.
     pub fn download_archived(&mut self, revision: &str) {
+        self.announcements.retry();
         let lang = self.lang();
         let result = archive::get(self.store.as_ref(), revision).map_err(|e| lang.t(e.key()).to_string()).and_then(|(row, document)| {
             let name = format!("bikecraft-{}.json", archive::short(&row.revision));
