@@ -494,9 +494,15 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     let applying = state.apply;
     let next = state.update(app, body);
     let mut notice_rect = None;
-    if invalid_steps(&state) {
+    // By the create button: why it is grey, when that is not on screen elsewhere.
+    let footnote = if invalid_steps(&state) {
+        Some(lang.t("run.sizeRun.number").to_owned())
+    } else {
+        state.refused.as_ref().filter(|_| state.unseen).map(|(_, said)| said.clone())
+    };
+    if let Some(text) = &footnote {
         let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
-        let galley = ui.painter().layout(lang.t("run.sizeRun.number").into(), font, app.tokens.error, foot.width() - 24.);
+        let galley = ui.painter().layout(text.clone(), font, app.tokens.error, foot.width() - 24.);
         let bottom = body.max_rect().bottom();
         let top = bottom - galley.size().y;
         notice_rect = Some(Rect::from_min_max(egui::pos2(foot.left() + 12., top), egui::pos2(foot.right() - 12., bottom)));
@@ -508,6 +514,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
 
     let mut inspect_now = false;
     let mut follow = false;
+    // Where this frame put the refusal's sentence.
+    let mut sentence = None;
     let opened = app.panel().unwrap().opened;
     let width = crate::form_ui::drawing_width(body);
     let scroll = egui::ScrollArea::vertical()
@@ -594,7 +602,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             state.comparison(ui, lang, app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
-            if let Some(caption) = state.said_at.or(caption).filter(|_| fresh) {
+            sentence = state.said_at.or(caption);
+            if let Some(caption) = sentence.filter(|_| fresh) {
                 mark(&mut state, ui, app.tokens.error, caption);
             }
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
@@ -614,6 +623,17 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     if follow {
         body.ctx().request_discard("the box being typed in stays where it is");
     }
+    if state.refused.is_some() && state.key == state.request_key(app) {
+        let seen = sentence.and_then(|id| body.ctx().read_response(id)).is_some_and(|r| {
+            r.rect.top() >= scroll.inner_rect.top() - 1. && r.rect.bottom() <= scroll.inner_rect.bottom() + 1.
+        });
+        if state.unseen == seen {
+            state.unseen = !seen;
+            body.ctx().request_repaint();
+        }
+    } else if state.refused.is_none() {
+        state.unseen = false;
+    }
     state.pending = !state.excluded.is_empty() || state.rules != state.baseline || invalid_steps(&state);
     let reserved = notice_rect.map_or(0., |r| r.height() + 4.);
     crate::form_ui::remember_height(app, ui.ctx(), scroll.content_size.y + inset + reserved, None);
@@ -621,7 +641,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         ui.put(
             r,
             egui::Label::new(
-                egui::RichText::new(lang.t("run.sizeRun.number")).size(bikecraft_ui_kit::theme::size::FONT_SMALL).color(app.tokens.error),
+                egui::RichText::new(footnote.as_deref().unwrap_or_default())
+                    .size(bikecraft_ui_kit::theme::size::FONT_SMALL)
+                    .color(app.tokens.error),
             )
             .wrap(),
         )

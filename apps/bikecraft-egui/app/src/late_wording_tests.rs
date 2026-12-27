@@ -1816,6 +1816,50 @@ fn a_size_run_sentence_stands_under_its_box() {
     }
 }
 
+/// R19-01: with the marked box scrolled away, the reason stands by the grey button.
+#[test]
+fn a_refusal_out_of_sight_is_said_by_the_create_button() {
+    let lang = Lang::It;
+    for size in [egui::vec2(1440., 900.), egui::vec2(390., 844.)] {
+        let mut h = sizes_at(lang, size);
+        open_header(&mut h, lang.t("run.details"));
+        tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "100");
+        let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
+        let said = closed(lang, &field, "450 mm", "1100 mm");
+        let on_screen = |h: &Harness<'static, State>| {
+            h.query_all_by_role(egui::Role::Label)
+                .filter(|n| n.accesskit_node().value().is_some_and(|v| v == said))
+                .filter(|n| n.rect().top() >= 0. && n.rect().bottom() <= size.y)
+                .count()
+        };
+        settle(&mut h, |h| on_screen(h) == 1);
+        assert_eq!(on_screen(&h), 1, "{size:?} by the box: {:?}", read(&h));
+        // To the top of the window's content, away from the box.
+        let over = h.query_all_by_role(egui::Role::SpinButton).next().unwrap().rect().center();
+        for _ in 0..12 {
+            h.hover_at(over);
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0., 600.),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+            });
+            h.run_steps(4);
+        }
+        h.run_steps(8);
+        let button = create_buttons(&h, lang)[0].clone();
+        assert!(button.1, "{size:?}: create enabled");
+        let top = h.get_by_role_and_label(egui::Role::Button, &button.0).rect().top();
+        let by_button = h
+            .query_all_by_role(egui::Role::Label)
+            .filter(|n| n.accesskit_node().value().is_some_and(|v| v == said))
+            .filter(|n| n.rect().bottom() <= top + 1. && n.rect().bottom() > top - 40.)
+            .count();
+        assert_eq!(by_button, 1, "{size:?} scrolled away: {top} {:?}", h.query_all_by_label(&said).map(|n| n.rect()).collect::<Vec<_>>());
+    }
+}
+
 #[test]
 fn an_emptied_size_count_is_asked_for_not_replaced() {
     for lang in [Lang::It, Lang::De] {

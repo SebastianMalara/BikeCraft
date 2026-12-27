@@ -83,6 +83,8 @@ pub struct Editor {
     focused: Option<String>,
     // The sentence that stands under its box, as (box, sentence), and where it was drawn.
     under: Option<(String, String)>,
+    // The refusal's sentence is out of sight: it is said by the create button too.
+    unseen: bool,
     said_at: Option<egui::Id>,
     // The box being typed in: where it stood in the scrolled content, and how tall that was.
     held: Option<(egui::Id, f32, f32)>,

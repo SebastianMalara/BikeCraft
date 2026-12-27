@@ -63,6 +63,34 @@ fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
     (error.ends_with(IMAGE_TOO_LARGE) && lang.has(image)).then(|| lang.t(image).to_owned())
 }
 
+/// A failed export of the web worker. Its reason is a code until it is written: the
+/// sentences for it arrive late, and follow the window's language.
+#[cfg(any(target_family = "wasm", test))]
+struct Failure {
+    name: String,
+    error: String,
+    said: Option<(crate::i18n::Lang, String)>,
+}
+
+#[cfg(any(target_family = "wasm", test))]
+impl Failure {
+    /// The sentence to put up now, as (the one it replaces, the new one). `None` while
+    /// the words for a reason code are on their way, and once it is said in `lang`.
+    fn word(&mut self, lang: crate::i18n::Lang) -> Option<(Option<String>, String)> {
+        use crate::forms::componenti::deferred;
+        use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
+        let coded = self.error.ends_with(GIF_TOO_LARGE) || self.error.ends_with(IMAGE_TOO_LARGE);
+        let said_in = self.said.as_ref().map(|(said_in, _)| *said_in);
+        if said_in == Some(lang) || coded && deferred::status_for(lang) == deferred::Status::Loading {
+            return None;
+        }
+        // The worker's and the browser's own words are not for the person.
+        let why = why(lang, &self.error).unwrap_or_else(|| lang.t("core.exportFailed").to_owned());
+        let text = format!("{}: {why}", self.name);
+        Some((self.said.replace((lang, text.clone())).map(|(_, old)| old), text))
+    }
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
@@ -255,6 +283,8 @@ export function fetch_fonts() {
         finished: Option<(Pending, Result<(), String>)>,
         /// A failure shown on the card when its panel is no longer open.
         error: Option<String>,
+        /// The last failure and the panel that asked, for as long as its sentence is up.
+        failure: Option<(Option<u64>, super::Failure)>,
         fonts: Fonts,
         finished_at: Option<f64>,
     }
@@ -301,6 +331,7 @@ export function fetch_fonts() {
         drop(job);
         let ctx = STATE.with_borrow_mut(|s| {
             s.error = None;
+            s.failure = None;
             s.pending = Some(Pending { name: name.clone(), panel, then });
             s.ctx.clone()
         });
@@ -362,6 +393,34 @@ export function fetch_fonts() {
         });
     }
 
+    /// Writes the last failure's sentence on its panel, or on the card once the panel
+    /// is gone, and rewrites it there when the language changes.
+    fn word_failure(app: &mut BikeCraftApp) {
+        let Some((asked, mut failure)) = STATE.with_borrow_mut(|s| s.failure.take()) else { return };
+        if let Some((old, text)) = failure.word(app.lang()) {
+            let shown = STATE.with_borrow(|s| s.error.clone());
+            let on_card = old.is_some() && shown == old;
+            if let Some(panel) = app.panel_mut().filter(|p| !on_card && asked == Some(p.opened)) {
+                // The panel may say something else by now.
+                if old.is_some() && panel.error != old {
+                    return;
+                }
+                panel.error = Some(text.clone());
+            } else if old.is_some() && !on_card {
+                return;
+            } else {
+                if !on_card {
+                    app.announcements.alert(&text);
+                }
+                STATE.with_borrow_mut(|s| s.error = Some(text.clone()));
+            }
+            if let Some(old) = old {
+                app.announcements.reworded(&old, &text);
+            }
+        }
+        STATE.with_borrow_mut(|s| s.failure = Some((asked, failure)));
+    }
+
     pub fn show(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let finished = STATE.with_borrow_mut(|s| {
@@ -383,18 +442,12 @@ export function fetch_fonts() {
                 }
                 Err(error) if error.is_empty() => {}
                 Err(error) => {
-                    // The worker's and the browser's own words are not for the person.
-                    let why = super::why(app.lang(), &error).unwrap_or_else(|| app.lang().t("core.exportFailed").to_owned());
-                    let text = format!("{}: {why}", pending.name);
-                    if let Some(panel) = app.panel_mut().filter(|p| pending.panel == Some(p.opened)) {
-                        panel.error = Some(text);
-                    } else {
-                        app.announcements.alert(&text);
-                        STATE.with_borrow_mut(|s| s.error = Some(text));
-                    }
+                    let failure = super::Failure { name: pending.name, error, said: None };
+                    STATE.with_borrow_mut(|s| s.failure = Some((pending.panel, failure)));
                 }
             }
         }
+        word_failure(app);
         let (name, error) = STATE.with_borrow(|s| (s.pending.as_ref().map(|p| p.name.clone()), s.error.clone()));
         if name.is_none() && error.is_none() {
             return;
@@ -452,6 +505,32 @@ pub use web::{finished_at, now};
 mod tests {
     use super::*;
     use crate::i18n::Lang;
+
+    /// R19-02: a reason code is not lost while its words are on their way, and its
+    /// sentence follows the language.
+    #[test]
+    fn a_coded_failure_waits_for_its_words() {
+        use crate::forms::componenti::deferred::{Status, TEXTS};
+        let mut failure = Failure { name: "morph.gif".into(), error: "Error: gif_too_large".into(), said: None };
+        TEXTS.set(Status::Loading);
+        assert_eq!(failure.word(Lang::It), None);
+        TEXTS.set(Status::Ready);
+        let (old, said) = failure.word(Lang::It).unwrap();
+        assert_eq!((old, &said), (None, &format!("morph.gif: {}", Lang::It.t("diagram.export.gifTooLarge"))));
+        assert_eq!(failure.word(Lang::It), None);
+        TEXTS.set(Status::Loading);
+        assert_eq!(failure.word(Lang::De), None);
+        TEXTS.set(Status::Ready);
+        let german = format!("morph.gif: {}", Lang::De.t("diagram.export.gifTooLarge"));
+        assert_eq!(failure.word(Lang::De), Some((Some(said), german)));
+        // Words that will not come, and a failure with no code, say the general sentence.
+        for (error, words) in [("gif_too_large", Status::Ready), ("boom", Status::Loading)] {
+            let mut failure = Failure { name: "a".into(), error: error.into(), said: None };
+            TEXTS.set(words);
+            assert!(failure.word(Lang::En).is_some(), "{error}");
+        }
+        TEXTS.set(Status::Ready);
+    }
 
     /// R4-11: the size limits are named, in every language; anything else is not guessed.
     #[test]
