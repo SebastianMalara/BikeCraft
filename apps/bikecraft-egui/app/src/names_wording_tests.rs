@@ -199,6 +199,13 @@ fn a_size_no_frame_fits_is_named_in_the_readers_words() {
     }
 }
 
+/// F-R15-03: a body's export file spells out the letters it cannot keep. The
+/// drawing exports take their words from `officina::file_word`, tested there.
+#[test]
+fn a_body_file_keeps_every_letter() {
+    assert_eq!(crate::forms::genera::body_file_name("Łódź Ærø ½", "step"), "Lodz-AEro-1-2.step");
+}
+
 /// F-R15-06: "Vented by" says what a typed id is, as the pickers do.
 #[test]
 fn a_typed_vent_has_its_kind_beside_it() {

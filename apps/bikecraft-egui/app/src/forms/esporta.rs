@@ -837,26 +837,8 @@ fn sheet_name(lang: Lang, view: sheet::View, extension: &str) -> String {
     format!("{}.{extension}", file_word(&lang.f("file.sheetName", &[("view", &label)])))
 }
 
-// Studio's fileWord for the six shipped filename translations.
-fn file_word(text: &str) -> String {
-    let mut word = String::new();
-    for c in text.to_lowercase().chars() {
-        match c {
-            'a'..='z' | '0'..='9' => word.push(c),
-            'à' | 'á' | 'â' | 'ã' | 'ä' => word.push('a'),
-            'è' | 'é' | 'ê' | 'ë' => word.push('e'),
-            'ì' | 'í' | 'î' | 'ï' => word.push('i'),
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => word.push('o'),
-            'ù' | 'ú' | 'û' | 'ü' => word.push('u'),
-            'ç' => word.push('c'),
-            'ñ' => word.push('n'),
-            'ß' => word.push_str("ss"),
-            _ if !word.is_empty() && !word.ends_with('-') => word.push('-'),
-            _ => {}
-        }
-    }
-    word.trim_end_matches('-').into()
-}
+// The same words as the workshop's files: plain letters from the drawings' table.
+use super::officina::file_word;
 
 fn image_file(app: &BikeCraftApp, scope: &str) -> Result<FileExport, String> {
     use sheet_pdf::raster::{Format, Size};
