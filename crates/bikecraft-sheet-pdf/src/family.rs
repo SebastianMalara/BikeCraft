@@ -34,7 +34,11 @@ pub struct Files {
     pub cuts: String,
     pub labels: Vec<[String; 4]>,
     pub templates: Vec<String>,
+    /// Why the cuts are withheld, as `manifest.json` records it.
     pub blocked: Vec<String>,
+    /// The same in the names the window shows.
+    #[serde(default)]
+    pub blocked_said: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -49,7 +53,8 @@ pub struct Package {
     pub plan_columns: Vec<String>,
     pub plan_title: String,
     pub kerf_label: String,
-    /// The writers' own sentences in the person's words, for `manifest.json`.
+    /// The words for [`super::reasons::say`], by key: the `message` beside each
+    /// `reason` of `manifest.json`.
     #[serde(default)]
     pub reasons: Value,
 }
@@ -161,6 +166,8 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
     index.add(&family, "family.pdf", table(&summary))?;
     let count = members.len();
     let mut total = 0;
+    let tube_names: std::collections::BTreeMap<String, String> =
+        members.iter().filter_map(|m| m.files.as_ref().ok()).flat_map(|files| files.names.clone()).collect();
     for (i, Member { id, files }) in members.into_iter().enumerate() {
         let doc = size_run::activate(&document, id).map_err(|e| e.message)?;
         let hash = revision(&size_run::single(&doc));
@@ -228,6 +235,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         if !files.blocked.is_empty() {
             identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels", "stock"]);
             identity["reason"] = json!(files.blocked.join(", "));
+            identity["message"] = json!(files.blocked_said.join(", "));
             index.skipped.push(identity);
             continue;
         }
@@ -242,8 +250,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
             &name("drilling.csv"),
             Ok(files.drilling.into_bytes()),
         )?;
-        let tube = |id: &str| files.names.get(id).cloned().unwrap_or_else(|| id.into());
-        let stock = bikecraft_stock::plan_named(&files.project, &files.stock, &Value::Null, &tube);
+        let stock = bikecraft_stock::plan(&files.project, &files.stock, &Value::Null);
         let printed = stock.as_ref().map_err(Clone::clone).and_then(|(plan, _)| {
             let number = |v: &Value| {
                 let text = format!("{:.2}", v.as_f64().unwrap_or_default());
@@ -282,9 +289,14 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
             )?;
         }
     }
+    let word = |key: &str| reasons[key].as_str().map(str::to_owned);
+    let member = |id: &str| tube_names.get(id).cloned().unwrap_or_else(|| id.into());
     for entry in &mut index.skipped {
-        if let Some(text) = entry["reason"].as_str().and_then(|r| reasons.get(r)) {
-            entry["reason"] = text.clone();
+        if entry["message"].is_null() {
+            let said = entry["reason"].as_str().and_then(|why| super::reasons::say(why, &word, &member));
+            if let Some(said) = said.or_else(|| word("core.exportFailed")) {
+                entry["message"] = said.into();
+            }
         }
     }
     let manifest =

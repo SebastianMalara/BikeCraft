@@ -231,11 +231,13 @@ pub fn tubes_of(document: &Value) -> FamilyTubes {
 /// An added tube's or joint's name: a family's own have one, the numbered ones
 /// are translated, a typed one stays as typed.
 pub fn extra_tube_label(lang: crate::i18n::Lang, tubes: &FamilyTubes, id: &str) -> String {
-    let id = id.strip_prefix("joint:").unwrap_or(id);
-    // A tube and a family's joint may share an id: a tube of the frame wins.
+    let nominal = id.strip_prefix("joint:");
+    let id = nominal.unwrap_or(id);
+    // A tube and a family's joint may share an id: `joint:` says which is meant,
+    // and without it a tube of the frame wins.
     let tube = id.strip_prefix("extra_tube_").unwrap_or(id);
-    let joint = !tubes.added(tube) && tubes.joint(tube);
-    tubes.distinct(id, |id| {
+    let joint = tubes.joint(tube) && (nominal.is_some() || !tubes.added(tube));
+    let name = |id: &str| {
         if joint || tubes.made(id) {
             for key in [format!("shop.memberLabels.{id}"), format!("mine.joint.{id}")] {
                 if lang.has(&key) {
@@ -252,7 +254,12 @@ pub fn extra_tube_label(lang: crate::i18n::Lang, tubes: &FamilyTubes, id: &str) 
         id.strip_prefix("aggiuntivo-")
             .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
             .map_or_else(|| id.to_owned(), |n| lang.f("extraTube.name", &[("n", n)]))
-    })
+    };
+    // The joint's own name needs no telling apart from the tube's.
+    if nominal.is_some() && joint {
+        return name(id);
+    }
+    tubes.distinct(id, name)
 }
 
 /// Where the core's web startup module gets the name of a family tube, or a

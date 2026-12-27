@@ -13,6 +13,7 @@ pub mod miter_pack;
 pub mod table;
 
 pub mod raster;
+pub mod reasons;
 #[cfg(feature = "shop-sheets")]
 pub mod shop;
 pub mod workshop;

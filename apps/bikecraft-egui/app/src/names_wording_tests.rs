@@ -64,7 +64,7 @@ fn every_refusal_names_the_record_as_the_picker_does() {
 #[test]
 fn every_withheld_reason_has_words() {
     for lang in LANGS {
-        for sentence in crate::export_job::REASONS {
+        for sentence in bikecraft_sheet_pdf::reasons::SENTENCES {
             assert!(lang.find(&format!("diagram.reason.{sentence}")).is_some(), "{}: {sentence}", lang.code());
         }
         for message in [

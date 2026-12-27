@@ -929,7 +929,7 @@ fn gif_delay(app: &BikeCraftApp) -> Result<f64, String> {
         words: Some(Box::new(["delay".to_owned(), String::new()])),
         ..Default::default()
     };
-    app.engine.restore(crate::engine::Fail { text: said.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
+    app.engine.restore(crate::engine::Fail { text: said.clone(), core: Some(Some(Box::new(refusal))), ..Default::default() });
     Err(said)
 }
 

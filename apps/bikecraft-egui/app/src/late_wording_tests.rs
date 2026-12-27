@@ -2418,3 +2418,50 @@ fn a_size_run_refusal_follows_the_language() {
     settle(&mut h, |h| read(h).contains(&said(Lang::It)));
     assert!(read(&h).contains(&said(Lang::It)) && !read(&h).contains(&said(Lang::En)), "{:?}", read(&h));
 }
+
+/// S4: a refusal of Features whose sentence has its own words keeps the core's
+/// sentence until they are here; while they do not come, the general one stays.
+#[test]
+fn a_features_refusal_is_kept_until_its_words_arrive() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("features");
+    app(&mut h).form_select("preset", "bottle-bosses-m5-64".into());
+    app(&mut h).form_action("add");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(4);
+    let found = app(&mut h).form().and_then(|form| form.fields.iter().position(|f| f.key == "offset_mm"));
+    TEXTS.set(Status::Loading);
+    app(&mut h).panel_mut().unwrap().draft[found.expect("the offset box")] = "1900".into();
+    h.run_steps(2);
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(4);
+    let general = Lang::It.t("refusal.fallback");
+    assert_eq!(error(&mut h).as_deref(), Some(general));
+    TEXTS.set(Status::Failed);
+    h.run_steps(8);
+    assert_eq!(error(&mut h).as_deref(), Some(general), "never arriving");
+    TEXTS.set(Status::Ready);
+    h.run_steps(8);
+    let said = error(&mut h).unwrap_or_default();
+    assert!(said != general && said.contains("Attacco 1"), "{said}");
+}
+
+/// The same for the two other sentences whose words come late: the joint gap
+/// and a route's free waypoints.
+#[test]
+fn a_late_cable_sentence_keeps_what_the_core_said() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    for message in [
+        "Joint seat_top is 120 mm from the down_tube centreline.",
+        "Cable route linea-1 requires distinct one-based indices of free waypoints.",
+    ] {
+        TEXTS.set(Status::Loading);
+        let app = app(&mut h);
+        let said = crate::forms::tubi::cable_error(app, &app.doc().document, message);
+        assert_eq!(said, Lang::It.t("refusal.fallback"), "{message}");
+        assert_eq!(app.engine.failure(said).raw.as_deref(), Some(message));
+        TEXTS.set(Status::Ready);
+        let said = crate::forms::tubi::cable_error(app, &app.doc().document, message);
+        assert_ne!(said, Lang::It.t("refusal.fallback"), "{message}");
+    }
+}

@@ -327,7 +327,7 @@ impl ParamPanel {
 
     /// The refusal has rule data: the general sentence shown for it is not the last word.
     pub(crate) fn wording_due(&self) -> bool {
-        self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
+        self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))) || f.raw.is_some())
     }
 }
 
@@ -983,7 +983,10 @@ impl BikeCraftApp {
             }
             return;
         }
-        let (named, text) = self.worded(Some(&fail));
+        let (named, text) = match &fail.raw {
+            Some(raw) => (None, Some(crate::forms::tubi::cable_error(self, &self.doc().document, raw))),
+            None => self.worded(Some(&fail)),
+        };
         let field = named.or_else(|| self.panel().and_then(|p| p.error_field));
         self.reveal(field);
         // The keyboard moves to the box only if nothing else took it since the press.
@@ -1193,7 +1196,7 @@ impl BikeCraftApp {
             k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
             k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
             "validation_error" | "geometry_error" => {
-                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), boxed: false })
+                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), ..Fail::default() })
             }
             _ => e.message.clone(),
         }
@@ -2547,7 +2550,7 @@ impl BikeCraftApp {
                 p.focus = Some(index);
                 p.error_field = Some(index);
                 p.error.clone_from(&field.error);
-                p.failed = field.error.clone().map(|text| Box::new(Fail { text, core: None, boxed: true }));
+                p.failed = field.error.clone().map(|text| Box::new(Fail { text, boxed: true, ..Fail::default() }));
             }
             return false;
         }

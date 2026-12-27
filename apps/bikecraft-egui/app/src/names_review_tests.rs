@@ -105,6 +105,10 @@ fn an_added_tube_keeps_its_own_id_whatever_it_looks_like() {
         &json!({"type":"cargo"}),
     );
     assert_eq!(crate::forms::telaio::extra_tube_label(Lang::De, &tubes, "column-top"), "column-top");
+    // Picked as a joint, it is the joint: the tube of the same id does not rename it.
+    let tubes = bikecraft_core::FamilyTubes::of(&json!({"topology":{"extra_tubes":[{"id":"column-top"}]}}), &json!({"family":"long_john"}));
+    assert_eq!(crate::forms::telaio::extra_tube_label(Lang::De, &tubes, "column-top"), "column-top");
+    assert_eq!(crate::forms::telaio::extra_tube_label(Lang::De, &tubes, "joint:column-top"), "Oberes Ende der Lenksäule");
 }
 
 #[test]
@@ -298,16 +302,19 @@ fn the_bom_file_calls_each_part_what_the_screen_does() {
     assert!(text.contains(r#""inventory","front_wheel","Ruota anteriore""#), "{text}");
 }
 
+/// M6: the CSV is read by programs; the printed plan is the one with names.
 #[test]
-fn the_cutting_plan_file_calls_each_tube_what_the_print_does() {
-    let mut app = app(Lang::It);
+fn the_cutting_plan_file_keeps_the_tube_ids_in_every_language() {
+    for lang in Lang::ALL {
+    let mut app = app(lang);
     let document = road(&app);
     open(&mut app, document);
     app.open_command("cut_list");
     app.form_select("view", "stock".into());
     let (_, bytes) = crate::forms::officina::export_bytes(&mut app, "download").unwrap().expect("a file");
     let text = String::from_utf8(bytes).unwrap();
-    assert!(text.contains("Obliquo ") && !text.contains("down_tube "), "{text}");
+    assert!(text.contains("down_tube "), "{}: {text}", lang.code());
+    }
 }
 
 fn shifter_road(lang: Lang) -> BikeCraftApp {

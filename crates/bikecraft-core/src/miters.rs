@@ -1936,6 +1936,9 @@ fn study_output(
                 source.profile.first().map(|s| s[1]),
             )
     });
+    if let Some(template) = &template {
+        template.check_captions()?;
+    }
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);

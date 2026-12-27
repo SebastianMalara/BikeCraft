@@ -28,7 +28,7 @@ fn esc(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn advance(font: &ttf_parser::Face<'_>, c: char, size: f64) -> f64 {
+pub(crate) fn advance(font: &ttf_parser::Face<'_>, c: char, size: f64) -> f64 {
     let em = font.units_per_em();
     let units = font
         .glyph_index(c)

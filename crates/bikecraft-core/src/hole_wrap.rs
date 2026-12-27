@@ -585,6 +585,7 @@ pub(crate) fn drill_study(
                 ..Default::default()
             },
         );
+    template.check_captions()?;
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",

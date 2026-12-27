@@ -6,7 +6,7 @@ use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::{hole_wrap::WrapHole, wrap_captions::{Caption, Sheet}, CoreError, CoreResult};
+use crate::{hole_wrap::WrapHole, wrap_captions::{Sheet, Words}, CoreError, CoreResult};
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub(crate) enum Language {
@@ -245,6 +245,10 @@ const OVERLAP: f64 = 15.;
 const MARGIN: f64 = 12.;
 const TOP: f64 = 80.;
 const FOOTER: f64 = 64.;
+/// Letters on a line of the list of numbered holes above a printed outline,
+/// and the lines' pitch.
+const LIST_ROOM: usize = 90;
+const LIST_STEP: f64 = 4.;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -1291,8 +1295,40 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
+    /// Refuses a wrap on which some hole can be given neither its words nor a
+    /// number, on screen as on paper.
+    pub(crate) fn check_captions(&self) -> CoreResult<()> {
+        if self.try_captions().is_some() && self.paper().try_captions().is_some() {
+            return Ok(());
+        }
+        let mut error = CoreError::validation(self.language.choose(
+            "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",
+            "There is no room on the tube even for a number by every hole. Space the holes apart or remove some.",
+            "Auf dem Rohr ist nicht einmal Platz für eine Nummer an jeder Bohrung. Bohrungen weiter auseinander setzen oder einige entfernen.",
+            "En el tubo no hay sitio ni para un número junto a cada taladro. Separar los taladros o quitar alguno.",
+            "Le tube n’a pas la place, même pour un numéro par perçage. Espacez les perçages ou retirez-en.",
+            "No tubo não há espaço nem para um número junto de cada furo. Afaste os furos ou retire alguns.",
+        ));
+        error.refusal = Some(Box::new(crate::Refusal { rule: "caption_room", ..Default::default() }));
+        Err(error)
+    }
+
+    /// The listed holes' lines, `i` for Unicode (0) or plain (1) letters.
+    fn listed(words: &Words<'_>, i: usize, room: usize) -> Vec<String> {
+        words.list.iter().flat_map(|line| within(&line[i], room)).collect()
+    }
+
+    /// The height the list takes above a printed outline.
+    fn head(&self) -> f64 {
+        LIST_STEP * Self::listed(&self.captions(), 1, LIST_ROOM).len() as f64
+    }
+
     /// Every hole's words, placed once for all the writers of this wrap.
-    fn captions(&self) -> Vec<Caption<'_>> {
+    fn captions(&self) -> Words<'_> {
+        self.try_captions().unwrap_or_default()
+    }
+
+    fn try_captions(&self) -> Option<Words<'_>> {
         let mut lines = vec![self.outer.clone(), self.inner.clone(), self.mark.clone()];
         lines.extend(self.hole_paths(false));
         lines.extend(self.hole_paths(true));
@@ -1327,7 +1363,9 @@ impl<'a> Template<'a> {
             .map(|path| json!(path))
             .collect();
         let mut hole_labels = Vec::<Value>::new();
-        for caption in self.captions() {
+        let words = self.captions();
+        let hole_list = Self::listed(&words, 1, LIST_ROOM);
+        for caption in words.captions {
             for (i, text) in caption.lines[1].iter().enumerate() {
                 let y = caption.baseline(i);
                 hole_labels.push(if caption.hole.braze.is_some() {
@@ -1348,7 +1386,10 @@ impl<'a> Template<'a> {
             "mark_caption": self.mark_caption(),
             "mark_at": self.mark.first().copied(),
             "hole_paths": hole_paths,
+            // Printed lines, several for a hole whose words are broken.
             "hole_labels": hole_labels,
+            // The words of the holes that carry only a number.
+            "hole_list": hole_list,
             "flat": self.flat,
             "notes":self.notes(), "drill":self.drill,
             "touches_edge": self.touches_edge,
@@ -1389,7 +1430,7 @@ impl<'a> Template<'a> {
             Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
                 let template = self.paper();
-                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5.);
+                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5., template.head());
                 json!({
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
@@ -1499,7 +1540,11 @@ impl<'a> Template<'a> {
             "Controlo de impressão · 100 mm",
         );
         let paper_width = (width + 32.).max(210.);
-        let paper_height = (depth + TOP + FOOTER + 6.).max(200.);
+        let words = self.captions();
+        let list = Self::listed(&words, 0, LIST_ROOM);
+        // The list opens the space it takes above the outline.
+        let head = LIST_STEP * list.len() as f64;
+        let paper_height = (depth + TOP + FOOTER + 6.).max(200.) + head;
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26">"##
         );
@@ -1522,6 +1567,14 @@ impl<'a> Template<'a> {
                 let _ = write!(svg, "{x:.3} {y:.3} ");
             }
             svg.push_str(r#""/>"#);
+        }
+
+        for (i, line) in list.iter().enumerate() {
+            let y = TOP - 6. + LIST_STEP * i as f64;
+            let _ = write!(svg, r#"<text x="14" y="{y}">{}</text>"#, esc(line));
+        }
+        if head > 0. {
+            let _ = write!(svg, r#"<g transform="translate(0 {head})">"#);
         }
 
         if !self.flat {
@@ -1595,7 +1648,7 @@ impl<'a> Template<'a> {
             );
         }
         if !self.holes.is_empty() {
-            let captions = self.captions();
+            let captions = words.captions;
             for is_braze in [false, true] {
                 if !self.holes.iter().any(|h| h.braze.is_some() == is_braze) {
                     continue;
@@ -1710,6 +1763,9 @@ impl<'a> Template<'a> {
                 notes.tape
             );
         }
+        if head > 0. {
+            svg.push_str("</g>");
+        }
         svg.push_str("</g></svg>");
         svg
     }
@@ -1770,6 +1826,10 @@ impl<'a> Template<'a> {
                 dxf_path(&mut out, layer, &path);
             }
         }
+        // The lines above the outline, from the lowest up: the braze notes,
+        // then the list of numbered holes.
+        let words = self.captions();
+        let mut header = Vec::new();
         if let Some(h) = self.braze() {
             let [first, second] = h.sides(self.language);
             let [warning, print] = self.instructions();
@@ -1785,20 +1845,25 @@ impl<'a> Template<'a> {
             // No line leaves the wrap: a CAD letter is about 0.65 of its height
             // wide. The lines stack upwards, so a broken one goes last part first.
             let room = ((self.width / (4. * 0.65)) as usize).max(1);
-            let parts = [sides.as_str(), &meta, warning, print].into_iter().flat_map(|line| {
+            header.extend([sides.as_str(), &meta, warning, print].into_iter().flat_map(|line| {
                 // DXF text is plain letters, like the names on the sheet.
                 within(&crate::hole_wrap::plain(line), room).into_iter().rev()
-            });
-            for (i, line) in parts.enumerate() {
-                let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
-            }
+            }));
             let x = self.width + 10.;
             dxf_path(&mut out, "SCALE", &[[x, 0.], [x, 100.]]);
             for y in [0., 100.] {
                 dxf_path(&mut out, "SCALE", &[[x - 2., y], [x + 2., y]]);
             }
         }
-        for caption in self.captions() {
+        // The braze notes are the larger letters; a drill wrap's list takes the captions' size.
+        let (layer, size) = if braze { ("BRAZE", 4.) } else { ("HOLES", 2.5) };
+        let room = ((self.width / (size * 0.65)) as usize).max(1);
+        let listed = words.list.iter().rev().flat_map(|line| within(&crate::hole_wrap::plain(&line[1]), room).into_iter().rev());
+        header.extend(listed);
+        for (i, line) in header.iter().enumerate() {
+            let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n{size}\n1\n{line}\n100\nAcDbText\n",10+i*6);
+        }
+        for caption in words.captions {
             let layer = if caption.hole.braze.is_some() {
                 "BRAZE"
             } else {
@@ -1849,7 +1914,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
-        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5.);
+        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5., self.head());
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
         let catalog = Ref::new(1);
@@ -1910,7 +1975,9 @@ impl<'a> Template<'a> {
         let row = index / tiles.columns;
         let [x0, y0] = tiles.origin(col, row);
         let [view_w, view_h] = tiles.viewport;
-        let top = height - TOP;
+        let words = self.captions();
+        let list = Self::listed(&words, 1, LIST_ROOM);
+        let top = height - TOP - LIST_STEP * list.len() as f64;
         let notes = self.notes();
         for (x, y, size, value) in &notes.labels {
             self.pdf_text(&mut content, *x, height - y, *size as f32, value);
@@ -1981,6 +2048,10 @@ impl<'a> Template<'a> {
                     self.language.number(y0, 1),
                 ),
             );
+        }
+
+        for (i, line) in list.iter().enumerate() {
+            self.pdf_text(&mut content, MARGIN, height - TOP + 6. - LIST_STEP * i as f64, 9., line);
         }
 
         let project = |[x, y]: Point| [MARGIN + x - x0, top - y + y0];
@@ -2066,7 +2137,7 @@ impl<'a> Template<'a> {
             }
         }
         content.restore_state();
-        for caption in self.captions() {
+        for caption in words.captions {
             let braze = caption.hole.braze.is_some();
             for (i, line) in caption.lines[1].iter().enumerate() {
                 if braze {
@@ -2259,9 +2330,8 @@ pub fn prepared_template_file(
     )?
     .ok_or_else(|| CoreError::validation("Missing template format"))?;
     let pages = if let Export::Pdf(paper, _) = format {
-        let width = job[0]["width"].as_f64().unwrap_or_default();
-        let depth = job[0]["depth"].as_f64().unwrap_or_default();
-        Tiles::new(paper, width, depth + 5.).count()
+        let template = Template::deserialize(&job[0]).map_err(|e| CoreError::validation(e.to_string()))?;
+        Tiles::new(paper, template.width, template.depth + 5., template.paper().head()).count()
     } else {
         1
     };
@@ -2276,7 +2346,7 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
         Deserialize::deserialize(job).map_err(|e| e.to_string())?;
     if let Export::Pdf(paper, _) = format {
         let printable = template.paper();
-        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5.);
+        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5., printable.head());
         if tiles.columns.saturating_mul(tiles.rows) > 120 {
             return Err("Too many template pages".into());
         }
@@ -2339,9 +2409,10 @@ struct Tiles {
 }
 
 impl Tiles {
-    fn new(paper: Paper, width: f64, height: f64) -> Self {
+    /// `head` is the height of the list of numbered holes under the page header.
+    fn new(paper: Paper, width: f64, height: f64, head: f64) -> Self {
         let [w, h] = paper.size();
-        let viewport = [w - 2. * MARGIN, h - TOP - FOOTER];
+        let viewport = [w - 2. * MARGIN, h - TOP - FOOTER - head];
         let count = |span: f64, space: f64| {
             (((span - space).max(0.) / (space - OVERLAP)).ceil() as usize).saturating_add(1)
         };
@@ -2579,7 +2650,7 @@ mod tests {
 
     #[test]
     fn tiles_cover_both_axes_and_share_registration_coordinates() {
-        let tiles = Tiles::new(Paper::A4, 500., 398.);
+        let tiles = Tiles::new(Paper::A4, 500., 398., 0.);
         assert_eq!([tiles.columns, tiles.rows], [3, 3]);
         assert_eq!(tiles.origin(1, 1), [171., 138.]);
         assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);

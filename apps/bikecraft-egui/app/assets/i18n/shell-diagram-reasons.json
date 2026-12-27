@@ -151,6 +151,14 @@
   "fr": "{member} : une fixation chevauche l’extrémité ajustée.",
   "pt": "{member}: uma fixação sobrepõe-se à extremidade ajustada."
  },
+ "diagram.reason.page": {
+  "it": "Pagina {page}. {why}",
+  "en": "Page {page}. {why}",
+  "de": "Seite {page}. {why}",
+  "es": "Página {page}. {why}",
+  "fr": "Page {page}. {why}",
+  "pt": "Página {page}. {why}"
+ },
  "diagram.reason.glyph": {
   "it": "Il font del disegno non ha il carattere {code}. Modifica il testo o esporta la tavola SVG.",
   "en": "The drawing font lacks the character {code}. Change the text or export the sheet as SVG.",

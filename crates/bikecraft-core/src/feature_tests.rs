@@ -2301,6 +2301,27 @@ fn hole_captions_stay_inside_the_wrap_and_off_every_line() {
     let mut wrong = Vec::new();
     for language in ["it", "en", "de", "es", "fr", "pt"] {
         for (joint, wrap) in holed_wraps(&r, language, "dxf") {
+            // The rendered sheet names every hole once, in the holes' order.
+            let svg = wrap["template_svg"].as_str().unwrap();
+            let mut named: Vec<&str> = svg.split("<text data-feature=\"").skip(1).filter_map(|t| t.split('"').next()).collect();
+            named.dedup();
+            // A joint of the frame without the shifters has nothing to name.
+            let labelled = !wrap["template_geometry"]["hole_labels"].as_array().unwrap().is_empty();
+            assert_eq!(!named.is_empty(), labelled, "{language} {joint}");
+            // The braze wrap reports no drilled holes: its two marks are the shifter pair.
+            if joint == "down_head" && labelled {
+                assert_eq!(named, ["pair_right", "pair_left"], "{language}");
+            }
+            if let Some(holes) = wrap["holes"].as_array().filter(|holes| !holes.is_empty()) {
+                let mut ids: Vec<&str> = holes.iter().filter_map(|h| h["id"].as_str()).collect();
+                ids.dedup();
+                assert_eq!(named, ids, "{language} {joint}");
+                let mut centres: Vec<&Value> = wrap["template_geometry"]["hole_labels"].as_array().unwrap().iter().map(|l| &l["center"]).collect();
+                centres.dedup();
+                if centres.iter().all(|c| !c.is_null()) {
+                    assert_eq!(centres.len(), holes.len(), "{language} {joint}: one group of lines per hole");
+                }
+            }
             let g = &wrap["template_geometry"];
             let (width, depth) = (g["width"].as_f64().unwrap(), g["depth"].as_f64().unwrap());
             let outer = points(&g["outer"]);
@@ -2406,4 +2427,51 @@ fn dxf_caption_faults(name: &str, dxf: &str, wrap: &Value) -> Vec<String> {
         }
     }
     wrong
+}
+
+/// M7: long port ids on a 57 mm stay, two at one station, on a wrap several
+/// sheets long: a number by each hole that has no room, its words in the list,
+/// and nothing off the wrap, over a line or over other words.
+#[test]
+fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
+    let r = resources();
+    let port = |id: &str, station: f64, angle: f64| {
+        json!({"id":id,"kind":"port","tube":"chain_left","length_mm":6,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+    };
+    // Two long names at one station, and a short one far along the stay.
+    let guides =
+        [port("abcdefghijklmnopqrstuvwxyzabcdef", 55., 100.), port("zyxwvutsrqponmlkjihgfedcbazyxwvu", 55., -100.), port("far", 320., 100.)];
+    let doc = assembly::set_cables(&road_with_stays(&r), &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    for language in ["it", "de"] {
+        for format in ["dxf", "pdf"] {
+            let extra = json!({"template_language":language,"template_format":format,"include_template_geometry":true});
+            let wrap = miter(&doc, "drill:chain_left", extra, &r);
+            let holes = wrap["holes"].as_array().unwrap().len();
+            let geometry = &wrap["template_geometry"];
+            let labels = geometry["hole_labels"].as_array().unwrap();
+            let listed: Vec<&str> = geometry["hole_list"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+            // One group of printed lines per hole, in the holes' order.
+            let mut centres: Vec<&Value> = labels.iter().map(|l| &l["center"]).collect();
+            centres.dedup();
+            assert_eq!(centres.len(), holes, "{labels:?}");
+            let numbers: Vec<&str> = labels.iter().filter_map(|l| l["text"].as_str()).filter(|t| t.parse::<u32>().is_ok()).collect();
+            assert_eq!(numbers, ["1", "2"], "{labels:?}");
+            let joined = listed.concat();
+            for (number, id) in [("1 = ", "abcdefghijklmnopqrstuvwxyzabcdef"), ("2 = ", "zyxwvutsrqponmlkjihgfedcbazyxwvu")] {
+                assert!(joined.contains(number) && joined.contains(id), "{listed:?}");
+            }
+            let file = decoded(&wrap["template_export"]);
+            if format == "dxf" {
+                assert_eq!(dxf_caption_faults(language, &file, &wrap), Vec::<String>::new());
+                assert!(file.contains("\n1 = ") && file.contains("\n2 = "), "the list is above the outline");
+                let svg = wrap["template_svg"].as_str().unwrap();
+                assert!(svg.contains(">1 = ") && svg.contains(">1</text>") && svg.contains(">2</text>"), "{svg}");
+            } else {
+                let pages = wrap["template_export"]["pages"].as_u64().unwrap() as usize;
+                assert!(pages > 1, "{pages}");
+                assert_eq!(file.matches("(1 = ").count(), pages, "the list is on every sheet");
+            }
+        }
+    }
 }

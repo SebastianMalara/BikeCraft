@@ -250,13 +250,28 @@ pub(crate) fn check_cut(app: &BikeCraftApp, key: &str) -> Result<(), String> {
 }
 
 pub(crate) fn cut_diagnostic(lang: Lang, tubes: &FamilyTubes, d: &Value) -> String {
-    let member = member_label(lang, tubes, d["member"].as_str().unwrap_or_default());
+    let member = |id: &str| member_label(lang, tubes, id);
+    diagnostic(lang, d, &member, &|id| joint_name(lang, tubes, id))
+}
+
+/// The same as `manifest.json` records it, as main wrote it: a tube without a
+/// word of its own and the joint are their ids.
+pub(crate) fn recorded_diagnostic(lang: Lang, d: &Value) -> String {
+    let member = |id: &str| {
+        let word = |key: &str| lang.find(&format!("shop.memberLabels.{key}")).map(str::to_owned);
+        word(id).or_else(|| word(id.strip_prefix("extra_tube_")?)).unwrap_or_else(|| id.to_owned())
+    };
+    diagnostic(lang, d, &member, &str::to_owned)
+}
+
+fn diagnostic(lang: Lang, d: &Value, label: &dyn Fn(&str) -> String, joint: &dyn Fn(&str) -> String) -> String {
+    let member = label(d["member"].as_str().unwrap_or_default());
     match d["code"].as_str() {
         Some("tube_intersection") => {
             return format!(
                 "{} · {member} / {}",
                 lang.t("run.tube_intersection"),
-                member_label(lang, tubes, d["other"].as_str().unwrap_or_default())
+                label(d["other"].as_str().unwrap_or_default())
             )
         }
         Some("stock_short") => return format!("{} · {member} · {} mm", lang.t("run.stock_short"), number(lang, &d["shortfall_mm"])),
@@ -264,7 +279,7 @@ pub(crate) fn cut_diagnostic(lang: Lang, tubes: &FamilyTubes, d: &Value) -> Stri
             return lang.t(&format!("run.{code}")).into()
         }
         Some("cut_incomplete") => {
-            let joint = joint_name(lang, tubes, d["joint"].as_str().unwrap_or_default());
+            let joint = joint(d["joint"].as_str().unwrap_or_default());
             return format!("{} · {member} · {joint}", lang.t("run.cut_incomplete"))
         }
         _ => (),

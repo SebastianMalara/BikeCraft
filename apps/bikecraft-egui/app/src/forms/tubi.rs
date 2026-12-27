@@ -2084,6 +2084,15 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     f.notes.push(c.t("cables.route.help"));
 }
 
+/// The general sentence for one whose words are on their way, keeping `message`
+/// with the failure so that it is said when they arrive.
+fn awaited(app: &BikeCraftApp, message: &str) -> String {
+    let said = app.lang().t("refusal.fallback").to_owned();
+    let core = app.engine.failure(message.to_owned()).core;
+    app.engine.restore(crate::engine::Fail { text: said.clone(), core, raw: Some(message.to_owned()), ..Default::default() });
+    said
+}
+
 /// Studio's `cableError`: the core's cable messages in the user's words.
 pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -> String {
     let lang = app.lang();
@@ -2115,9 +2124,10 @@ pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -
     if let Some((joint, (gap, tube))) = joint.and_then(|r| r.split_once(" is ")).and_then(|(j, r)| Some((j, r.split_once(" mm from the ")?))) {
         let joint = super::features::joint_label(lang, joint);
         let tube = super::features::host_name(lang, &app.tubes(), tube);
-        // A late text: until it is here the panel says its general sentence.
-        let key = if lang.has("diagram.refusal.jointGap") { "diagram.refusal.jointGap" } else { "refusal.fallback" };
-        return lang.f(key, &[("joint", &joint), ("gap", gap), ("tube", &tube)]);
+        if !lang.has("diagram.refusal.jointGap") {
+            return awaited(app, message);
+        }
+        return lang.f("diagram.refusal.jointGap", &[("joint", &joint), ("gap", gap), ("tube", &tube)]);
     }
     for (prefix, suffix, key) in [
         ("Cable guide "," exceeds the usable tube length.", "cables.error.guideTubeLength"),
@@ -2134,7 +2144,9 @@ pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -
                 "Accessory " => super::record_names::record(lang, document, super::record_names::Of::Mount, id),
                 _ => fitting(id),
             };
-            let key = if lang.has(key) { key } else { "refusal.fallback" };
+            if !lang.has(key) {
+                return awaited(app, message);
+            }
             return lang.f(key, &[("id", &name)]);
         }
     }

@@ -298,6 +298,8 @@ fn strings(value: &Value, out: &mut Vec<String>) {
     }
 }
 
+const UNPRINTED: &[&str] = &[];
+
 /// The files the panels never show: the combined pack and its tube sheets, the
 /// joint sheet's PDF, and the cable sheet.
 fn files(app: &mut BikeCraftApp, document: &Value, lang: Lang, texts: &mut Vec<(String, String)>) {
@@ -824,15 +826,21 @@ fn no_generated_id_is_shown_and_typed_names_stay(lang: Lang) {
         joints.extend(["bb_shell", "seat_tube", "down_tube", "top_tube", "head_tube"].map(|tube| format!("drill:{tube}")));
         // Every page the miter pack can print.
         let mut printed = 0;
+        let mut unprinted = Vec::new();
         for joint in &joints {
             let request = json!({"contract_version":1,"operation":"frame.miter",
                 "payload":{"document":document,"joint":joint,"template_language":lang.code()}});
-            let Ok(report) = bikecraft_core::execute_typed(&request, engine.resources()) else { continue };
-            let Some(svg) = report["template_svg"].as_str() else { continue };
+            let report = bikecraft_core::execute_typed(&request, engine.resources()).ok();
+            let Some(svg) = report.as_ref().and_then(|report| report["template_svg"].as_str()) else {
+                unprinted.push(joint.clone());
+                continue;
+            };
             printed += 1;
             texts.extend(svg.split('>').filter_map(|part| part.split('<').next()).map(|t| (format!("pack {joint}"), t.to_owned())));
         }
         assert!(printed > 10, "{printed} pages of {joints:?}");
+        // Exactly these have nothing to print: a page that goes missing fails here.
+        assert_eq!(unprinted, UNPRINTED, "{}", lang.code());
         // Each gusset's flat pattern.
         for id in ["top_head", "rinforzo-mio"] {
             let request = json!({"contract_version":1,"operation":"frame.miter",

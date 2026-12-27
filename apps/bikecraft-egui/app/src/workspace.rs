@@ -573,7 +573,7 @@ pub fn driver_label(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes
     let short = |m: &str| lang.has(m).then(|| lang.t(m).split(" (").next().unwrap_or_default().to_string());
     let axis = |n: &str| ["X", "Y", "Z"].get(n.parse::<usize>().ok()?).copied();
     let of = |part: String, what: String| Some(format!("{part} · {what}"));
-    let joint = || extra_tube_name(lang, tubes, node.strip_prefix("joint:").unwrap_or(node));
+    let joint = || extra_tube_name(lang, tubes, node);
     let path: Vec<&str> = driver.strip_prefix("v/").unwrap_or(driver).split('/').collect();
     match path[..] {
         [field] => short(&format!("geometry.field.{field}")),
@@ -2253,7 +2253,7 @@ mod late_module_tests {
         panel.draft[before] = "abc".into();
         panel.error = Some("refused".into());
         panel.error_field = Some(before);
-        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())), boxed: false }));
+        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())), ..Default::default() }));
         set(Status::Ready);
         app(&mut h).applied_i18n = u64::MAX;
         app(&mut h).refresh_late();

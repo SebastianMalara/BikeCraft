@@ -1,4 +1,12 @@
 {
+ "diagram.refusal.captionRoom": {
+  "it": "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",
+  "en": "There is no room on the tube even for a number by every hole. Space the holes apart or remove some.",
+  "de": "Auf dem Rohr ist nicht einmal Platz für eine Nummer an jeder Bohrung. Bohrungen weiter auseinander setzen oder einige entfernen.",
+  "es": "En el tubo no hay sitio ni para un número junto a cada taladro. Separa los taladros o quita alguno.",
+  "fr": "Le tube n’a pas la place, même pour un numéro par perçage. Espacez les perçages ou retirez-en.",
+  "pt": "No tubo não há espaço nem para um número junto de cada furo. Afaste os furos ou retire alguns."
+ },
   "diagram.refusal.step": {
     "it": "{field}: usa un valore tra {min} e {max} ms, a passi di {step} ms.",
     "en": "{field}: use a value from {min} to {max} ms, in steps of {step} ms.",

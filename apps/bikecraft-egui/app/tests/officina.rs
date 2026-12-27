@@ -962,11 +962,9 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let stock = json!({"kerf_mm": 3.0, "pieces": [
         {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
         {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
-    // The app's file calls each tube by the printed plan's name.
-    let lang = a.lang();
-    let tube = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).unwrap_or(id).to_owned();
-    let (_, csv) = bikecraft_stock::plan_named(project, members, &stock, &tube).unwrap();
-    assert!(csv.contains("Down tube ") && !csv.contains("down_tube "), "{csv}");
+    // The app's file is the plan's own: tube ids, the same in every language.
+    let (_, csv) = bikecraft_stock::plan(project, members, &stock).unwrap();
+    assert!(csv.contains("down_tube "), "{csv}");
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "cut-plan.csv");
     assert_eq!(bytes, csv.as_bytes());

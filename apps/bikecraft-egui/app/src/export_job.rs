@@ -50,34 +50,19 @@ impl Export {
     }
 }
 
-/// The sentences of the core and of the file writers that can reach a person
-/// as the reason a file was withheld. Their words are `diagram.reason.<sentence>`,
-/// in the deferred texts.
-pub(crate) const REASONS: &[&str] = &[
-    "Tube stock is too short for this cut",
-    "Invalid cut length/trim",
-    "Invalid facing or reaming allowance",
-    "Invalid fixture tilt, extension or support spacing",
-    "Invalid stock pieces or saw kerf",
-    "No data",
-    "Size run exceeds the export limit. Select fewer sizes.",
-    "The member changed. Export the selection again.",
-    "I font del disegno non sono ancora caricati.",
-    "I font del disegno non sono validi.",
-    "Le tavole superano il limite complessivo del PDF.",
-    "La tavola supera il limite di dimensione.",
-    "Le dimensioni fisiche della tavola non corrispondono.",
-    "Non è stato possibile completare il PDF.",
-    "Vista o revisione DXF non valida.",
-    "Coordinate DXF non valide.",
-    "La vista DXF deve mantenere le dimensioni del modello.",
-];
+/// The words of one key, for [`bikecraft_sheet_pdf::reasons::say`].
+pub(crate) fn words(lang: crate::i18n::Lang) -> impl Fn(&str) -> Option<String> {
+    move |key| lang.find(key).map(str::to_owned)
+}
+
+/// `run.<member>` names a tube as the cut list does.
+fn said(lang: crate::i18n::Lang, message: &str) -> Option<String> {
+    let member = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).map_or_else(|| id.to_owned(), str::to_owned);
+    bikecraft_sheet_pdf::reasons::say(message, &words(lang), &member)
+}
 
 /// `message` in the person's words; a sentence not listed stays as it is.
 pub(crate) fn reason(lang: crate::i18n::Lang, message: &str) -> String {
-    if message == "Tube stock is too short for the curved cut" {
-        return lang.t("tube.stockError").into();
-    }
     // The model's one sentence for every limit it has: never shown in English,
     // and nothing here to say which limit.
     if message == "Invalid frame specification" {
@@ -87,49 +72,19 @@ pub(crate) fn reason(lang: crate::i18n::Lang, message: &str) -> String {
     if !lang.has("diagram.reason.glyph") {
         return lang.t("core.exportFailed").into();
     }
-    if let Some(text) = lang.find(&format!("diagram.reason.{message}")) {
-        return text.into();
-    }
-    // `run.<member>` names a tube as the cut list does.
-    let member = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).map_or_else(|| id.to_owned(), str::to_owned);
-    if let Some(id) = message.strip_suffix(": overlapping end cuts") {
-        return lang.f("diagram.reason.overlap", &[("member", &member(id))]);
-    }
-    if let Some(id) = message.strip_prefix("Attachment overlaps the fitted end of ") {
-        return lang.f("diagram.reason.attachmentEnd", &[("member", &member(id))]);
-    }
-    if let Some((_, rest)) = message.split_once(" non contiene il carattere ") {
-        let code = rest.split_once('.').map_or(rest, |(code, _)| code);
-        return lang.f("diagram.reason.glyph", &[("code", code)]);
-    }
-    message.to_owned()
+    said(lang, message).unwrap_or_else(|| message.to_owned())
 }
 
 /// Whether a failure is one whose words [`why`] gives.
+#[cfg(any(target_family = "wasm", test))]
 fn has_words(error: &str) -> bool {
-    use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
-    error.ends_with(GIF_TOO_LARGE)
-        || error.ends_with(IMAGE_TOO_LARGE)
-        || error.contains(" non contiene il carattere ")
-        || REASONS.contains(&error)
+    bikecraft_sheet_pdf::reasons::say(error, &|_| Some(String::new()), &str::to_owned).is_some()
 }
 
 /// What the person can do about an encoder's reason; `None` for any other
 /// failure, and until the sentences have arrived.
 fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
-    use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
-    // The browser may put words of its own before the reason.
-    let error = error.strip_prefix("Error: ").unwrap_or(error);
-    // A writer's own sentence: its words come with the other late texts.
-    if has_words(error) && !error.ends_with(GIF_TOO_LARGE) && !error.ends_with(IMAGE_TOO_LARGE) {
-        return lang.has("diagram.reason.glyph").then(|| reason(lang, error));
-    }
-    if error.ends_with(GIF_TOO_LARGE) {
-        let gif = "diagram.export.gifTooLarge";
-        return lang.has(gif).then(|| lang.t(gif).to_owned());
-    }
-    let image = "diagram.export.imageTooLarge";
-    (error.ends_with(IMAGE_TOO_LARGE) && lang.has(image)).then(|| lang.t(image).to_owned())
+    said(lang, error)
 }
 
 /// A failed export of the web worker. Its reason stays as it came until it is written: the
@@ -147,7 +102,7 @@ impl Failure {
     /// the words for a reason code are on their way, and once it is said in `lang`.
     fn word(&mut self, lang: crate::i18n::Lang) -> Option<(Option<String>, String)> {
         use crate::forms::componenti::deferred;
-        let coded = has_words(self.error.strip_prefix("Error: ").unwrap_or(&self.error));
+        let coded = has_words(&self.error);
         let said_in = self.said.as_ref().map(|(said_in, _)| *said_in);
         if said_in == Some(lang) || coded && deferred::status_for(lang) == deferred::Status::Loading {
             return None;
@@ -617,6 +572,13 @@ mod tests {
                 assert_eq!(said, format!("a.pdf: {own}"), "{}", lang.code());
                 assert!(!said.contains(lang.t("core.exportFailed")), "{said}");
                 assert_eq!(said.contains("U+4E2D"), error == glyph, "{said}");
+                // The page is said too.
+                assert_eq!(said.contains(" 1. "), error == glyph, "{said}");
+                // Words that never come leave the general sentence.
+                let mut failure = Failure { name: "a.pdf".into(), error: error.into(), said: None };
+                TEXTS.set(Status::Failed);
+                assert_eq!(failure.word(lang).unwrap().1, format!("a.pdf: {}", lang.t("core.exportFailed")));
+                TEXTS.set(Status::Ready);
             }
         }
     }

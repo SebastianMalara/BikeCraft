@@ -62,6 +62,8 @@ pub fn plan_rows(
 }
 
 const HEADER_MM: f64 = 2.6;
+/// The lines of the plan's table one A4 page holds.
+const PAGE_LINES: usize = 48;
 
 /// #240: the plan's table on A4 pages, one cut per line under its piece.
 /// `rows` are the app's table rows; their fifth cell lists the cuts joined by "; ".
@@ -72,7 +74,7 @@ pub fn cut_plan_sheets(
     rows: &[Vec<String>],
 ) -> Vec<Sheet> {
     // Room for "Origin · location" (about 40 characters) before the stock length.
-    let mut widths = vec![12.0, 28.0, 44.0, 18.0, 68.0, 16.0];
+    let mut widths = vec![12.0, 28.0, 44.0, 20.0, 62.0, 20.0];
     let mut size = HEADER_MM;
     let mut head = header.to_vec();
     // The headers take the room of the other tables' rule. Without fonts they
@@ -97,29 +99,38 @@ pub fn cut_plan_sheets(
     let mut lines: Vec<(bool, Vec<String>)> = (0..head_lines)
         .map(|i| (true, head.iter().map(|h| h.split('\n').nth(i).unwrap_or_default().into()).collect()))
         .collect();
+    let columns = widths.len();
+    // A cell's words stay inside its column, as the headers do.
+    let fit = |text: &str, column: usize| match &font {
+        Some(font) if !text.is_empty() => crate::table::wrap(font, text, widths[column] - 2.0, HEADER_MM),
+        _ => vec![text.to_owned()],
+    };
+    let mut pages = vec![std::mem::take(&mut lines)];
     for row in rows {
-        let mut row = row.clone();
-        let cuts = row.get_mut(4).map(std::mem::take).unwrap_or_default();
-        let mut cuts = cuts.split("; ");
-        if let Some(cell) = row.get_mut(4) {
-            *cell = cuts.next().unwrap_or_default().into();
+        let cells: Vec<Vec<String>> = (0..columns)
+            .map(|i| {
+                let cell = row.get(i).map_or("", String::as_str);
+                // One cut per line, under its piece.
+                let parts = if i == 4 { cell.split("; ").collect() } else { vec![cell] };
+                parts.into_iter().flat_map(|part| fit(part, i)).collect()
+            })
+            .collect();
+        let height = cells.iter().map(Vec::len).max().unwrap_or(1);
+        // A row stays whole on a page where one page can hold it.
+        let used = pages.last().map_or(0, Vec::len);
+        if used + height > PAGE_LINES && height <= PAGE_LINES {
+            pages.push(Vec::new());
         }
-        lines.push((false, row));
-        lines.extend(cuts.map(|c| {
-            (
-                false,
-                vec![
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    c.into(),
-                ],
-            )
-        }));
+        for line in 0..height {
+            if pages.last().is_some_and(|page| page.len() == PAGE_LINES) {
+                pages.push(Vec::new());
+            }
+            let cells = cells.iter().map(|cell| cell.get(line).cloned().unwrap_or_default()).collect();
+            pages.last_mut().expect("a page").push((false, cells));
+        }
     }
-    lines
-        .chunks(48)
+    pages
+        .iter()
         .map(|page| {
             let mut svg = format!(
                 r#"<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="DejaVu Sans" font-size="2.6"><rect width="210" height="297" fill="white"/><text x="12" y="16" font-size="4.5">{}</text><text x="12" y="22">{}</text>"#,
@@ -205,4 +216,48 @@ pub fn label_sheets(paper: &str, seam: &str, labels: &[[String; 4]]) -> Vec<Shee
             Sheet { svg: svg + "</svg>", page_mm: page }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::*;
+
+    /// S6: long locations, ids and tube names break inside their column, a
+    /// piece's lines stay on one page, and the letters keep their size.
+    #[test]
+    fn a_long_cell_breaks_inside_its_column_and_its_row_stays_whole() {
+        let font = ttf_parser::Face::parse(crate::fonts().unwrap().0, 0).unwrap();
+        let long = "Scaffale-".repeat(7);
+        let header: Vec<String> = ["Id", "Spec", "Origin", "Stock", "Cuts", "Offcut"].map(String::from).into();
+        let row = |i: usize| -> Vec<String> {
+            let cuts = ["Extra tube with a very long typed name of its own 0–533.4"; 3].join("; ");
+            vec![format!("H{i}-{long}"), "ZONA12750".into(), format!("In hand · {long}"), "750 mm".into(), cuts, "12 mm".into()]
+        };
+        let rows: Vec<Vec<String>> = (0..12).map(row).collect();
+        let sheets = cut_plan_sheets("Plan", "Kerf 1 mm", &header, &rows);
+        assert!(sheets.len() > 1);
+        let mut seen = 0;
+        let mut joined = String::new();
+        for sheet in &sheets {
+            assert!(!sheet.svg.contains("font-size=\"2\""));
+            let mut ids = 0;
+            for text in sheet.svg.split("<text x=\"").skip(1) {
+                let (x, rest) = text.split_once('"').unwrap();
+                let x: f64 = x.parse().unwrap();
+                let body = rest.split_once('>').unwrap().1.split_once('<').unwrap().0;
+                let width: f64 = body.chars().map(|c| crate::table::advance(&font, c, HEADER_MM)).sum();
+                // The columns start at 12, 24, 52, 96, 116 and 178 millimetres.
+                let right = [12., 24., 52., 96., 116., 178., 198.].into_iter().find(|edge| *edge > x + 0.01).unwrap();
+                if body != "Plan" && body != "Kerf 1 mm" {
+                    assert!(x + width <= right + 0.01, "{body:?} at {x} passes {right}");
+                }
+                ids += usize::from(body.starts_with('H') && x < 13.);
+                joined.push_str(body);
+            }
+            seen += ids;
+            assert_eq!(sheet.svg.matches("ZONA12750").count(), ids, "a row split over two pages");
+        }
+        assert_eq!(seen, rows.len());
+        assert_eq!(joined.matches("750 mm").count(), rows.len());
+    }
 }

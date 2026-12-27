@@ -144,6 +144,7 @@ fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
     let (mut table, csv) = family_table(app, document, None);
     if pdf {
         // What the archive says under the same table: why a size has no measures or no cuts.
+        let tubes = crate::forms::telaio::tubes_of(document);
         table.notes = frame(document)["size_family"]["members"]
             .as_array()
             .into_iter()
@@ -153,7 +154,7 @@ fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
                 let cuts = activate(document, id)
                     .map_err(|e| e.message)
                     .and_then(|d| app.engine.query("frame.workshop", json!({"document":d})))
-                    .map(|shop| blocked(lang, document, &shop))
+                    .map(|shop| blocked(lang, &tubes, &shop))
                     .map_err(|e| crate::export_job::reason(lang, &e));
                 withheld(lang, document, id, cuts.as_ref().map(|cuts| (cuts.as_slice(), None)))
             })
@@ -162,25 +163,37 @@ fn table(app: &BikeCraftApp, pdf: bool) -> Result<Export, String> {
     if pdf { Ok(Export::encode("family.pdf", Job::Table { table })) } else { Ok(Export::ready("family.csv", csv)) }
 }
 
+/// What the archive's `message` lines are written from, by key.
+fn words(lang: crate::i18n::Lang) -> Value {
+    let keys = bikecraft_sheet_pdf::reasons::keys().chain(["core.exportFailed".to_owned()]);
+    Value::Object(keys.filter_map(|key| lang.find(&key).map(|word| (key, word.into()))).collect())
+}
+
 /// The cuts of a size that are not made, in the words the window shows.
-fn blocked(lang: crate::i18n::Lang, document: &Value, shop: &Value) -> Vec<String> {
-    let tubes = crate::forms::telaio::tubes_of(document);
-    shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, &tubes, d)).collect()
+fn blocked(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, shop: &Value) -> Vec<String> {
+    shop["cutlist"]["diagnostics"].as_array().into_iter().flatten().map(|d| officina::cut_diagnostic(lang, tubes, d)).collect()
 }
 
 /// The line under the table of `family.pdf` for a size that lacks something:
 /// its cuts, its DXF, or the whole of it.
 fn withheld(lang: crate::i18n::Lang, document: &Value, id: i64, files: Result<(&[String], Option<&String>), &String>) -> Option<(bool, String)> {
+    let why = |e: &str| crate::export_job::reason(lang, e);
     let error = match files {
         Ok((blocked, _)) if !blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), blocked.join(", ")),
-        Ok((_, dxf)) => format!("DXF · {}", dxf?),
-        Err(e) => format!("{} · {e}", lang.t("run.skip")),
+        Ok((_, dxf)) => format!("DXF · {}", why(dxf?)),
+        Err(e) => format!("{} · {}", lang.t("run.skip"), why(e)),
     };
     let member = frame(document)["size_family"]["members"].as_array()?.iter().find(|r| r["id"] == id)?;
     Some((false, format!("{} · {error}", member["label"].as_str()?)))
 }
 
-fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, id: i64) -> Result<family::Files, String> {
+fn member_files(
+    app: &BikeCraftApp,
+    document: &Value,
+    family: &bikecraft_core::FamilyTubes,
+    options: &sheet::Options,
+    id: i64,
+) -> Result<family::Files, String> {
     let lang = app.lang();
     let doc = app.doc();
     let mut d = activate(document, id).map_err(|e| e.message)?;
@@ -208,13 +221,15 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         app.engine.resources(),
         doc.sheet.centerlines,
     )
-    .map_err(|e| crate::export_job::reason(lang, &e.message))
+    .map_err(|e| e.message)
     .and_then(|v| v["svg"].as_str().map(str::to_owned).ok_or_else(|| lang.t("run.failed").into()));
     let scene = app.engine.side(&d, lang.code())?.scene;
     let members = &shop["cutlist"]["members"];
-    let blocked = blocked(lang, document, &shop);
+    let diagnostics = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten();
+    let recorded = diagnostics.map(|d| officina::recorded_diagnostic(lang, d)).collect();
+    let said = blocked(lang, family, &shop);
     let templates = officina::scene_joints(lang, &scene, &d).into_iter().map(|j| j.0).collect();
-    let mut labels = officina::tube_labels(lang, &crate::forms::telaio::tubes_of(document), members);
+    let mut labels = officina::tube_labels(lang, family, members);
     for row in &mut labels {
         row[2] = format!("{size} ({id}) · r{} · {}", &hash[..12], row[2]);
     }
@@ -226,12 +241,12 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         for r in &mut inventory {
             r["record"] = Value::Null;
         }
-        let report = esporta::named_rows(lang, &crate::forms::telaio::tubes_of(document), document, &json!({"inventory":inventory}));
+        let report = esporta::named_rows(lang, family, document, &json!({"inventory":inventory}));
         esporta::mass_csv(&report, &esporta::catalog_evidence(&scene, lang))
     });
     let text = |key: &str| shop[key].as_str().unwrap_or_default().to_owned();
     let title = |key: &str| format!("{} · {}", text("project"), lang.t(key));
-    let joints = officina::joint_table(lang, &crate::forms::telaio::tubes_of(document), &shop, &hash);
+    let joints = officina::joint_table(lang, family, &shop, &hash);
     let cut_sheet = Table {
         title: title("shop.cutlist"),
         columns: vec![
@@ -259,7 +274,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
                     .collect::<Vec<_>>()
                     .join(" / ");
                 vec![
-                    crate::workspace::part_label(lang, &app.tubes(), m["id"].as_str().unwrap_or_default()),
+                    crate::workspace::part_label(lang, family, m["id"].as_str().unwrap_or_default()),
                     m["stock"]["code"].as_str().map_or("—", bikecraft_core::parts::label).into(),
                     officina::number(lang, &m["developed_length_mm"]),
                     officina::number(lang, &m["lengths"]["cut_mm"]),
@@ -269,7 +284,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
             .collect(),
         notes: vec![(false, format!("mm · {}", lang.t("run.review")))],
     };
-    let (columns, rows) = officina::fixture_rows(lang, &crate::forms::telaio::tubes_of(document), &shop);
+    let (columns, rows) = officina::fixture_rows(lang, family, &shop);
     let fixture_sheet = Table {
         title: title("shop.fixture"),
         columns,
@@ -302,7 +317,7 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         .into_iter()
         .flatten()
         .filter_map(|m| m["id"].as_str())
-        .map(|id| (id.to_owned(), officina::member_label(lang, &crate::forms::telaio::tubes_of(document), id)))
+        .map(|id| (id.to_owned(), officina::member_label(lang, family, id)))
         .chain(["buy", "no_stock", "special_order"].map(|s| (s.to_owned(), lang.t(&format!("shop.source.{s}")).into())))
         .collect();
     Ok(family::Files {
@@ -320,7 +335,8 @@ fn member_files(app: &BikeCraftApp, document: &Value, options: &sheet::Options, 
         cuts: text("cutlist_csv"),
         labels,
         templates,
-        blocked,
+        blocked: recorded,
+        blocked_said: said,
         stock: members.clone(),
         project: text("project"),
     })
@@ -334,9 +350,11 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let doc = app.doc();
     let document = doc.history.document();
     let ids = &doc.sheet.selected_sizes;
+    // The sizes share the frame's family: its tubes are named from one list.
+    let tubes = crate::forms::telaio::tubes_of(document);
     let members = ids
         .iter()
-        .map(|&id| family::Member { id, files: member_files(app, document, &options, id).map_err(|e| crate::export_job::reason(lang, &e)) })
+        .map(|&id| family::Member { id, files: member_files(app, document, &tubes, &options, id) })
         .collect::<Vec<_>>();
     let paper = match options.paper.as_str() {
         "a3" | "letter" => options.paper,
@@ -346,7 +364,7 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     // What is withheld, in the words the window shows, under the table of `family.pdf`.
     table.notes = members
         .iter()
-        .filter_map(|m| withheld(lang, document, m.id, m.files.as_ref().map(|f| (f.blocked.as_slice(), f.model.as_ref().err()))))
+        .filter_map(|m| withheld(lang, document, m.id, m.files.as_ref().map(|f| (f.blocked_said.as_slice(), f.model.as_ref().err()))))
         .collect();
     let package = family::Package {
         document: document.clone(),
@@ -359,7 +377,7 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
         plan_columns: officina::plan_columns(lang),
         plan_title: lang.t("shop.plan").into(),
         kerf_label: lang.t("shop.kerf").into(),
-        reasons: Value::Object(crate::i18n::deferred_texts(lang, "diagram.reason.").map(|(sentence, words)| (sentence.to_owned(), words.into())).collect()),
+        reasons: words(lang),
     };
     Ok(Export::encode("sizes.zip", Job::FamilyArchive { package: Box::new(package) }))
 }
@@ -368,7 +386,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
     let lang = app.lang();
     egui::CollapsingHeader::new(lang.t("run.files")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         // The words for a withheld file come with the deferred texts: ask for them now.
-        crate::forms::componenti::deferred::status_for(lang);
+        let waiting = crate::forms::componenti::deferred::status_for(lang) == crate::forms::componenti::deferred::Status::Loading;
         let mut file = None;
         if ui.button(lang.t("run.copy")).clicked() {
             let d = app.doc().history.document();
@@ -377,7 +395,8 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.label(lang.t("run.table"));
             for ext in ["CSV", "PDF"] {
-                if ui.button(ext).clicked() {
+                // The PDF says why something is withheld: it waits for those words.
+                if ui.add_enabled(ext == "CSV" || !waiting, egui::Button::new(ext)).clicked() {
                     file = Some(table(app, ext == "PDF"))
                 }
             }
@@ -399,9 +418,8 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
                 }
             }
         });
-        if !ids.is_empty()
-            && ui.button(format!("{} · ZIP ({})", lang.t("run.files"), ids.len())).on_hover_text(lang.t("run.archive")).clicked()
-        {
+        let zip = || egui::Button::new(format!("{} · ZIP ({})", lang.t("run.files"), ids.len()));
+        if !ids.is_empty() && ui.add_enabled(!waiting, zip()).on_hover_text(lang.t("run.archive")).clicked() {
             let archive = archive(app);
             if let Ok(Export::Encode { job: Job::FamilyArchive { package }, .. }) = &archive {
                 let notes = package.table.notes.iter().map(|note| note.1.clone()).collect();
@@ -613,6 +631,43 @@ mod tests {
         }
     }
 
+    /// S4: the files that say why something is withheld wait for those words;
+    /// if they never come, they export with the general sentence.
+    #[test]
+    fn the_size_files_that_give_reasons_wait_for_their_words() {
+        use crate::forms::componenti::deferred::{Status, TEXTS};
+        use egui_kittest::kittest::{NodeT as _, Queryable as _};
+        let mut app = bench_frame();
+        let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+        let preview = run(json!({"action":"preview","document":app.doc().document}));
+        let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
+        app.commit(result["document"].take(), "size_run", "");
+        app.doc_mut().sheet.selected_sizes = vec![0];
+        let (title, zip) = (app.lang().t("run.files"), format!("{} · ZIP (1)", app.lang().t("run.files")));
+        let mut fonts = false;
+        let mut h = egui_kittest::Harness::new_ui_state(
+            move |ui, app: &mut BikeCraftApp| {
+                // The first frame only gives this window the app's fonts.
+                if std::mem::replace(&mut fonts, true) {
+                    menu(app, ui);
+                } else {
+                    BikeCraftApp::new(ui.ctx(), Default::default(), false);
+                }
+            },
+            app,
+        );
+        h.run();
+        h.get_by_label(title).click();
+        h.run();
+        for (status, waits) in [(Status::Loading, true), (Status::Ready, false), (Status::Failed, false)] {
+            TEXTS.set(status);
+            h.run_steps(2);
+            let disabled = |label: &str| h.get_by_label(label).accesskit_node().is_disabled();
+            assert_eq!([disabled("PDF"), disabled(&zip), disabled("CSV")], [waits, waits, false]);
+        }
+        TEXTS.set(Status::Ready);
+    }
+
     #[test]
     fn family_sheet_breaks_between_translated_checks_and_csv_keeps_codes() {
         let mut app = bench_frame();
@@ -799,5 +854,31 @@ mod tests {
         assert!(officina::pack_progress(&app).is_none());
         app.form_select("paper", "letter".into());
         assert!(!app.form().unwrap().notes.contains(&previous));
+    }
+
+    /// M6: `reason` in the manifest is a machine value, the same in every
+    /// language where main's was; `message` says it for people.
+    #[test]
+    fn the_manifest_keeps_its_reason_and_says_it_in_a_message() {
+        let mut app = bench_frame();
+        let mut p = json!({"action":"preview","document":app.doc().document,"selected":[-2,2],"rules":{"rows":{"-2":{"stack":502.}}}});
+        p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
+        p["action"] = json!("apply");
+        let mut result = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+        app.commit(result["document"].take(), "size_run", "");
+        app.doc_mut().sheet.selected_sizes = vec![-2, 2];
+        let skipped = |app: &mut BikeCraftApp, lang: crate::i18n::Lang| {
+            app.settings.lang = lang;
+            let Export::Encode { job: Job::FamilyArchive { mut package }, .. } = archive(app).unwrap() else { panic!("expected archive") };
+            // A writer's refusal, the same for every language of the archive.
+            let size = package.members.iter_mut().find(|m| m.id == 2).unwrap();
+            size.files = Err("Tube stock is too short for the curved cut".into());
+            let report = family::encode(*package, app.engine.resources()).unwrap().manifest;
+            report["skipped"].as_array().unwrap().iter().find(|f| f["member_id"] == 2).unwrap().clone()
+        };
+        let (en, de) = (skipped(&mut app, crate::i18n::Lang::En), skipped(&mut app, crate::i18n::Lang::De));
+        assert_eq!(en["reason"], "Tube stock is too short for the curved cut");
+        assert_eq!(de["reason"], en["reason"]);
+        assert!(de["message"].is_string() && de["message"] != en["message"], "{de} {en}");
     }
 }

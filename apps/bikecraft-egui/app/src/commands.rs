@@ -610,6 +610,16 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert!(ids("sterzo", Lang::It).contains(&"steering".to_string()));
+        // The plane commands carry the tree's names, and their old words still find them.
+        for (command, view, old) in
+            [("view_chainstay", crate::sheet::View::Chainstay, "orizzontali"), ("view_seatstay", crate::sheet::View::Seatstay, "verticali")]
+        {
+            let name = view.label(Lang::It);
+            assert_eq!(Lang::It.t(find(command).unwrap().label), name);
+            for query in [name, old, &format!("piano foderi {old}")] {
+                assert!(ids(query, Lang::It).contains(&command.to_string()), "{query}");
+            }
+        }
         for query in ["motore", "batteria"] {
             assert_eq!(ids(query, Lang::It).iter().filter(|id| id.as_str() == "power_unit").count(), 1);
         }

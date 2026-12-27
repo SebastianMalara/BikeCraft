@@ -697,12 +697,18 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
             return Err(format!("“{}” spans {:?} in {window:?}", w.label, w.rect.x_range()));
         }
     }
-    // The window's own Cancel is whole wherever it sits, footer or beside the title.
+    // The controls that leave the panel are found by what they are, wherever they were
+    // drawn: one is there, and each is whole inside the panel, footer or beside the title.
     let lang = hs.state().as_ref().unwrap().settings.lang;
-    if let Some(w) = inside.iter().find(|w| w.role == Some(Role::Button) && w.label == lang.t("cancel")) {
-        if place.height() >= 88.0 && !place.contains_rect(w.rect) {
-            return Err(format!("“{}” at {:?} in {place:?}", w.label, w.rect));
-        }
+    let leaving: Vec<Shown> = widgets(&hs.ctx, layer)
+        .into_iter()
+        .filter(|w| w.role == Some(Role::Button) && ["cancel", "close", "done"].iter().any(|key| w.label == lang.t(key)))
+        .collect();
+    if leaving.is_empty() {
+        return Err("no Cancel, Close or Done".into());
+    }
+    if let Some(w) = leaving.iter().find(|w| place.height() >= 88.0 && !place.expand(0.1).contains_rect(w.rect)) {
+        return Err(format!("“{}” at {:?} in {place:?}", w.label, w.rect));
     }
     // At 562x260 points the toolbar and the bars leave a docked panel less room than its own
     // header and footer. That is the workspace's limit, not the panel's.

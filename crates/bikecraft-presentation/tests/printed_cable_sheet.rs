@@ -323,12 +323,17 @@ fn as_many_sheets_export_as_before() {
 fn fixed_labels_stay_inside_the_frame_at_small_scales() {
     let (resources, options, documents) = (resources(), options(), documents());
     let mut found = Vec::new();
+    // A refused sheet checks nothing: each one is named here, so none is lost unseen.
+    let mut refused = Vec::new();
     for (name, document) in &documents {
         for view in ["side", "top", "seat_plan"] {
             for scale in [20, 50, 100, 200] {
                 for (face, language) in [("sans", "fr"), ("mono", "de")] {
                     let settings = json!({"paper":"a3","orientation":"landscape","language":language,"font":face,"scale":scale});
-                    let Some(sheet) = sheet(document, view, settings, &resources) else { continue };
+                    let Some(sheet) = sheet(document, view, settings, &resources) else {
+                        refused.push(format!("{name} {view} 1:{scale} {language}"));
+                        continue;
+                    };
                     let cut = faults(&sheet, &options)[0].clone();
                     found.extend(cut.iter().map(|f| format!("{name} {view} 1:{scale} {language}: {f}")));
                 }
@@ -337,7 +342,10 @@ fn fixed_labels_stay_inside_the_frame_at_small_scales() {
     }
     let first = found.iter().take(12).cloned().collect::<Vec<_>>().join("\n");
     assert!(found.is_empty(), "{} found\n{first}", found.len());
+    assert_eq!(refused, REFUSED_AT_A_SMALL_SCALE);
 }
+
+const REFUSED_AT_A_SMALL_SCALE: &[&str] = &[];
 
 /// The sizes in a refusal use the decimal mark of the language it is said in.
 #[test]
@@ -499,7 +507,9 @@ fn a_title_of_any_letters_prints_on_every_paper() {
         frame["geometry"]["name"] = json!(name.trim());
         for (paper, orientation) in PAPERS {
             let settings = json!({"paper":paper,"orientation":orientation,"language":"it","scale":20});
-            sheet(&document, "side", settings, &resources);
+            // Some papers are too small for this frame at 1:20: the name changes none of that.
+            let plain = sheet(&documents[0].1, "side", settings.clone(), &resources).is_some();
+            assert_eq!(sheet(&document, "side", settings, &resources).is_some(), plain, "{count} letters on {paper} {orientation}");
         }
     }
 }
@@ -511,6 +521,7 @@ fn a_long_title_stays_readable_and_whole_when_it_can() {
     let (options, resources, documents) = (options(), resources(), documents());
     let words = "Telaio artigianale da viaggio per Maria e Giovanni ".repeat(8);
     let names = [60, 120, 300].map(|n| words[..n].trim_end().to_owned());
+    let mut checked = 0;
     for name in names.iter().chain([&"W".repeat(120)]) {
         let mut document = documents[0].1.clone();
         let frame = if document.get("frame").is_some() { &mut document["frame"] } else { &mut document };
@@ -518,7 +529,11 @@ fn a_long_title_stays_readable_and_whole_when_it_can() {
         for (paper, orientation) in PAPERS {
             let at = format!("{} {paper} {orientation}", name.len());
             let settings = json!({"paper":paper,"orientation":orientation,"language":"it","scale":20});
-            let Some(sheet) = sheet(&document, "side", settings, &resources) else { continue };
+            let plain = sheet(&documents[0].1, "side", settings.clone(), &resources).is_some();
+            let sheet = sheet(&document, "side", settings, &resources);
+            assert_eq!(sheet.is_some(), plain, "{at}");
+            let Some(sheet) = sheet else { continue };
+            checked += 1;
             let svg = sheet["svg"].as_str().unwrap().replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
             let bottom: f32 = svg.split("<path d=\"M10 ").nth(1).unwrap().split('h').next().unwrap().parse().unwrap();
             let tree = usvg::Tree::from_str(&svg, &options).unwrap();
@@ -546,4 +561,5 @@ fn a_long_title_stays_readable_and_whole_when_it_can() {
             }
         }
     }
+    assert!(checked >= 12, "{checked} sheets checked");
 }

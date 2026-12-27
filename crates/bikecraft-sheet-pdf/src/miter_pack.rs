@@ -322,6 +322,8 @@ struct Geometry {
     #[serde(default)]
     hole_labels: Vec<HoleLabel>,
     #[serde(default)]
+    hole_list: Vec<String>,
+    #[serde(default)]
     flat: bool,
     /// #295: the seat tube's FRONT and BACK generators, in wrap millimetres.
     #[serde(default)]
@@ -353,6 +355,8 @@ struct Notes {
     legend: String,
     print: String,
 }
+/// One printed line by a hole, not one hole: broken words are several lines,
+/// each placed and clipped on its own.
 #[derive(Deserialize, Serialize)]
 struct HoleLabel {
     center: Option<[f64; 2]>,
@@ -372,6 +376,8 @@ struct Plan {
     lines: usize,
     origin: [f64; 2],
     has_hole: bool,
+    /// The height of the list of numbered holes, above the template body.
+    head: f64,
 }
 
 fn paper_size(id: &str) -> Result<[f64; 2], String> {
@@ -417,7 +423,9 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 },
             viewport[0],
         );
-        let lines = count(template.geometry.depth + 5., viewport[1]);
+        let head = 4. * template.geometry.hole_list.len() as f64;
+        let body = viewport[1] - head;
+        let lines = count(template.geometry.depth + 5., body);
         // Leave room for the contents before allocating a tile per page.
         if out.len() + columns * lines >= MAX_PAGES {
             return Err(format!("The template pack exceeds {MAX_PAGES} pages."));
@@ -426,7 +434,7 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
             let (column, line) = (index % columns, index / columns);
             let origin = [
                 column as f64 * (viewport[0] - OVERLAP),
-                line as f64 * (viewport[1] - OVERLAP),
+                line as f64 * (body - OVERLAP),
             ];
             let has_hole = template
                 .geometry
@@ -435,7 +443,7 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 .filter_map(|h| h.center)
                 .any(|center| {
                     (0..2)
-                        .all(|axis| (0. ..=viewport[axis]).contains(&(center[axis] - origin[axis])))
+                        .all(|axis| (0. ..=[viewport[0], body][axis]).contains(&(center[axis] - origin[axis])))
                 });
             out.push(Plan {
                 row: template.row,
@@ -445,6 +453,7 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 lines,
                 origin,
                 has_hole,
+                head,
             });
         }
     }
@@ -986,12 +995,14 @@ fn template_sheet(
         }
         draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 36., &ink.text);
     }
-    let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
+    // The list of numbered holes opens its own space above the body.
+    let top = TOP + plan.head;
+    let viewport = [paper[0] - 2. * MARGIN, paper[1] - top - FOOTER];
     svg.push_str(&format!(
-        r#"<defs><clipPath id="sheet"><rect x="{}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
+        r#"<defs><clipPath id="sheet"><rect x="{}" y="{top}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
         MARGIN - 0.3, viewport[0] + 0.6, viewport[1]
     ));
-    let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], TOP + y - plan.origin[1]];
+    let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], top + y - plan.origin[1]];
     svg.push_str(r#"<g clip-path="url(#sheet)" fill="none">"#);
     for (lines, color) in [(&geometry.hatching, "#d9d9d9"), (&geometry.tab, "#969696")] {
         for line in lines {
@@ -1049,9 +1060,12 @@ fn template_sheet(
             "",
         );
     }
+    for (i, line) in geometry.hole_list.iter().enumerate() {
+        draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + 4. * i as f64, &ink.text);
+    }
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
-        if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
+        if (MARGIN..MARGIN + viewport[0]).contains(&x) && (top..top + viewport[1]).contains(&y) {
             let (x, anchor) = if label.centered {
                 let half = text_width(&label.text, 3.2) / 2. + 2.;
                 let right = MARGIN + (geometry.width - plan.origin[0]).min(viewport[0]);
@@ -1070,8 +1084,8 @@ fn template_sheet(
         }
     }
     if let Some(at) = geometry.mark_at {
-        let y = TOP + at[1] - plan.origin[1];
-        if (TOP..TOP + viewport[1]).contains(&y) {
+        let y = top + at[1] - plan.origin[1];
+        if (top..top + viewport[1]).contains(&y) {
             svg.push_str(&format!(
                 r#"<text x="{:.3}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 MARGIN + 2.,
@@ -1096,18 +1110,18 @@ fn template_sheet(
     svg.push_str("</g>");
     if let Some(notes) = &geometry.notes {
         if !geometry.flat {
-            let bottom = map([0., geometry.depth + 5.])[1].min(TOP + viewport[1]);
+            let bottom = map([0., geometry.depth + 5.])[1].min(top + viewport[1]);
             for (i, (line, word)) in geometry.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && geometry.width < 82. {
                     3.5
                 } else {
                     0.
                 };
-                for (p, y) in [(line[0], TOP - 2. - step), (line[1], bottom + 4. + step)] {
+                for (p, y) in [(line[0], top - 2. - step), (line[1], bottom + 4. + step)] {
                     let [x, _] = map(p);
                     if (MARGIN - 0.01..=right + 0.01).contains(&x) {
                         let place = (x - text_width(word, 3.2) / 2.)
-                            .clamp(if y > TOP { 11. } else { 7. }, right - 10.);
+                            .clamp(if y > top { 11. } else { 7. }, right - 10.);
                         draw_text(&mut svg, &Line::new(place, 3.2, word), y, &ink.text);
                     }
                 }
@@ -1184,7 +1198,7 @@ fn template_sheet(
                     svg.push_str(&format!(
                         r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
                         x.clamp(MARGIN, paper[0] - MARGIN - 14.),
-                        TOP - if index % 2 == 0 { 1. } else { 5. },
+                        top - if index % 2 == 0 { 1. } else { 5. },
                         ink.dim,
                         esc(label)
                     ));
@@ -1390,6 +1404,7 @@ mod tests {
             mark_at: None,
             hole_paths: Vec::new(),
             hole_labels: Vec::new(),
+            hole_list: Vec::new(),
             flat: false,
             frame_plane: None,
             sides: Default::default(),
@@ -1514,6 +1529,33 @@ mod tests {
         assert!(!sheets[0].svg.contains(">2<"));
         assert!(sheets[1].svg.contains("R +20.0 deg"));
         assert!(sheets[2].svg.contains("Port"));
+    }
+
+    /// N9: `hole_labels` are printed lines. A caption of two lines across the
+    /// edge of a sheet prints both, and the list of numbered holes is above
+    /// the body of every sheet.
+    #[test]
+    fn a_caption_across_a_sheet_edge_prints_every_line_beside_the_list() {
+        let mut pack = pack("a4", vec![(120., 250.)]);
+        let geometry = &mut pack.templates[0].geometry;
+        for (text, y) in [("First line", 150.), ("Second line", 154.)] {
+            geometry.hole_labels.push(HoleLabel {
+                center: Some([30., 145.]),
+                centered: false,
+                text: text.into(),
+                x: 40.,
+                y,
+            });
+        }
+        geometry.hole_list = vec!["1 = a listed hole".into()];
+        let sheets = pages(&pack).unwrap();
+        let tiles = &sheets[1..];
+        assert!(tiles.len() > 1);
+        for line in ["First line", "Second line"] {
+            assert!(tiles.iter().any(|sheet| sheet.svg.contains(line)), "{line}");
+        }
+        assert!(tiles.iter().all(|sheet| sheet.svg.contains("1 = a listed hole")));
+        assert!(tiles.iter().all(|sheet| sheet.svg.contains(r#"y="84" width="#)), "the body starts under the list");
     }
 
     #[test]

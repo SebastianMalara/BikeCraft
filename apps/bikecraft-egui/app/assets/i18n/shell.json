@@ -944,7 +944,7 @@
     "pt": "UCI"
   },
   "cmd.view_chainstay": {
-    "it": "Piano foderi orizz.",
+    "it": "Piano foderi bassi",
     "en": "Chainstay plane",
     "de": "Kettenstrebenebene",
     "es": "Plano de vainas",
@@ -960,7 +960,7 @@
     "pt": "Vista superior do guiador"
   },
   "cmd.view_seatstay": {
-    "it": "Piano foderi vert.",
+    "it": "Piano foderi alti",
     "en": "Seatstay plane",
     "de": "Sitzstrebenebene",
     "es": "Plano de tirantes",
@@ -3207,7 +3207,23 @@
     "fr": "Couleur non valide : saisissez #RRGGBB.",
     "pt": "Cor inválida: escreva #RRGGBB."
   },
-  "cmdOld.bottles": {
+  "cmdOld.view_chainstay": {
+  "it": "Piano foderi orizz. orizzontali",
+  "en": "Chainstay plane",
+  "de": "Kettenstrebenebene",
+  "es": "Plano de vainas",
+  "fr": "Plan des bases",
+  "pt": "Plano escoras inf."
+ },
+ "cmdOld.view_seatstay": {
+  "it": "Piano foderi vert. verticali",
+  "en": "Seatstay plane",
+  "de": "Sitzstrebenebene",
+  "es": "Plano de tirantes",
+  "fr": "Plan des haubans",
+  "pt": "Plano escoras sup."
+ },
+ "cmdOld.bottles": {
     "it": "Attacco sul tubo",
     "en": "Tube mount",
     "de": "Rohrhalterung Befestigung Halter Halterung",

@@ -206,6 +206,9 @@ pub struct Fail {
     pub core: Option<Option<Box<bikecraft_core::Refusal>>>,
     /// The form refused one box it names: an edit elsewhere cannot answer it.
     pub boxed: bool,
+    /// The core's sentence while its words are on their way: `text` is then a
+    /// general one, written again when they arrive.
+    pub raw: Option<String>,
 }
 
 pub struct Engine {
@@ -527,7 +530,7 @@ impl Engine {
 
     fn remember(&self, text: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
         if let Ok(mut last) = self.last.lock() {
-            *last = Some(Fail { text, core: Some(refusal), boxed: false });
+            *last = Some(Fail { text, core: Some(refusal), ..Fail::default() });
         }
     }
 
