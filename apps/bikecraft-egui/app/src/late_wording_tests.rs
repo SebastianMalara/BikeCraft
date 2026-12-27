@@ -1948,3 +1948,183 @@ fn creating_saves_exactly_the_sizes_asked_for() {
         assert_eq!(made, ids, "{smaller} smaller, {larger} larger");
     }
 }
+
+// ----- round 15d: typing never loses a digit in the size run window --------------------------
+
+/// The number boxes of the size run, all headers open and all optional boxes ticked, as
+/// (role, name).
+fn every_size_box(h: &mut Harness<'static, State>, lang: Lang) -> Vec<(egui::Role, String)> {
+    for header in ["run.angleLimits", "run.targets", "run.details", "run.contacts"] {
+        open_header(h, lang.t(header));
+    }
+    let optional = |h: &Harness<'static, State>| {
+        h.query_all_by_role(egui::Role::CheckBox)
+            .filter(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::False))
+            .filter_map(|n| n.accesskit_node().label().map(|l| l.to_string()))
+            .find(|l| l.len() > 2 && l.as_bytes()[1] == b' ' && (b'A'..=b'H').contains(&l.as_bytes()[0]))
+    };
+    for _ in 0..40 {
+        let Some(name) = optional(h) else { break };
+        h.get_by_role_and_label(egui::Role::CheckBox, &name).click_accesskit();
+        quiet(h, lang);
+    }
+    [egui::Role::SpinButton, egui::Role::TextInput]
+        .into_iter()
+        .flat_map(|role| h.query_all_by_role(role).filter_map(move |n| Some((role, n.accesskit_node().label()?.to_string()))).collect::<Vec<_>>())
+        // The two labels are text boxes too.
+        .filter(|(_, name)| name != lang.t("run.sizeRun.base") && name != lang.t("run.size") && name != lang.t("search"))
+        .collect()
+}
+
+/// Runs until the preview has answered.
+fn quiet(h: &mut Harness<'static, State>, lang: Lang) {
+    h.run_steps(4);
+    settle(h, |h| !read(h).iter().any(|t| t == lang.t("run.loading")));
+}
+
+fn focused(h: &Harness<'static, State>) -> Option<(String, egui::Rect)> {
+    let n = h.query_all_by(|n| n.is_focused()).next()?;
+    Some((n.accesskit_node().value().unwrap_or_default().to_string(), n.rect()))
+}
+
+/// Types `text` over the box's content one key at a time, the preview answering in between.
+/// Returns what went wrong, if anything did.
+fn type_slowly(h: &mut Harness<'static, State>, lang: Lang, role: egui::Role, name: &str, text: &str) -> Option<String> {
+    let node = h.query_all_by_role(role).find(|n| n.accesskit_node().label().is_some_and(|l| l == name));
+    let Some(node) = node else { return Some(format!("{name}: no box for {text:?}; {:?}", read(h))) };
+    node.focus();
+    quiet(h, lang);
+    let Some((_, start)) = focused(h) else { return Some(format!("{name}: not focused")) };
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.step();
+    let mut typed = String::new();
+    let mut bad = None;
+    for c in text.chars() {
+        typed.push(c);
+        h.event(egui::Event::Text(c.to_string()));
+        quiet(h, lang);
+        match focused(h) {
+            Some((value, at)) if value == typed && (at.top() - start.top()).abs() < 1.0 => {}
+            other => {
+                bad = Some(format!("{name}: typed {typed:?}, box began at {} and has {other:?}", start.top()));
+                break;
+            }
+        }
+    }
+    h.key_press(egui::Key::Tab);
+    quiet(h, lang);
+    bad
+}
+
+#[test]
+fn typing_in_the_size_run_never_loses_a_digit_or_moves_the_box() {
+    let lang = Lang::It;
+    for size in [egui::vec2(1700., 1000.), egui::vec2(390., 844.)] {
+        let mut h = sizes_at(lang, size);
+        let boxes = every_size_box(&mut h, lang);
+        assert!(boxes.len() >= 25, "{boxes:?}");
+        let mut bad = Vec::new();
+        for (role, name) in &boxes {
+            // Refused at the first digit, unsolvable on the way, long, and with decimals.
+            for text in ["5000", "569,99", "1234,5"] {
+                let was = h.query_all_by_role(*role)
+                    .find(|n| n.accesskit_node().label().is_some_and(|l| l == *name))
+                    .and_then(|n| n.accesskit_node().value().map(|v| v.to_string()));
+                let wrong = type_slowly(&mut h, lang, *role, name, text);
+                // The box goes back to what it held, for the next one; after a loss, start over.
+                // A count typed digit by digit passes through fewer sizes, and the window
+                // moves to another one: the next box starts from a new window too.
+                let count = name.contains(lang.t("run.sizeRun.count"));
+                match was.filter(|_| wrong.is_none() && !count) {
+                    Some(was) => {
+                        let _ = type_slowly(&mut h, lang, *role, name, if was.is_empty() { "0" } else { &was });
+                    }
+                    None => {
+                        h = sizes_at(lang, size);
+                        every_size_box(&mut h, lang);
+                    }
+                }
+                bad.extend(wrong);
+            }
+        }
+        assert!(bad.is_empty(), "{size:?}: {} of {}\n{}", bad.len(), boxes.len() * 3, bad.join("\n"));
+    }
+}
+
+#[test]
+fn what_is_typed_one_digit_at_a_time_is_what_the_size_is_made_with() {
+    let lang = Lang::It;
+    for size in [egui::vec2(1700., 1000.), egui::vec2(390., 844.)] {
+        let mut h = sizes_at(lang, size);
+        let boxes = every_size_box(&mut h, lang);
+        let named = |start: &str| boxes.iter().find(|(_, name)| name.starts_with(start)).unwrap_or_else(|| panic!("no {start}: {boxes:?}"));
+        let typed = [
+            ("A Stack", "stack", "569,99", 569.99),
+            ("B Reach", "reach", "375,25", 375.25),
+            ("C Piantone", "seat_length", "455,5", 455.5),
+            ("A Cavallo", "inseam", "780,5", 780.5),
+        ];
+        for (start, _, text, _) in typed {
+            let (role, name) = named(start);
+            // The step box of the same name ends in its unit.
+            let (role, name) = if *role == egui::Role::SpinButton { (*role, name.clone()) } else { (egui::Role::SpinButton, start.to_owned()) };
+            assert_eq!(type_slowly(&mut h, lang, role, &name, text), None);
+        }
+        let ready = [(lang.f("run.create", &[("n", "4")]), false)];
+        settle(&mut h, |h| create_buttons(h, lang) == ready);
+        assert_eq!(create_buttons(&h, lang), ready, "{size:?}: {:?}", read(&h));
+        h.get_by_role_and_label(egui::Role::Button, &ready[0].0).click_accesskit();
+        settle(&mut h, |_| false);
+        let saved = app(&mut h).doc().document.clone();
+        let row = &crate::engine::frame(&saved)["size_family"]["rules"]["rows"]["-2"];
+        for (_, key, _, value) in typed {
+            assert_eq!(row[key].as_f64(), Some(value), "{size:?} {key}: {row}");
+        }
+        let made = bikecraft_core::size_run::activate(&saved, -2).unwrap();
+        for (_, key, _, value) in &typed[..3] {
+            let got = crate::engine::frame(&made)["geometry"][key].as_f64().unwrap();
+            assert!((got - value).abs() < 0.001, "{size:?} {key}: {got} for {value}");
+        }
+    }
+}
+
+/// Studies the leverage curve while it is typed in: a study that cannot be solved takes its
+/// slider away above the fields.
+#[test]
+fn typing_in_the_kinematics_view_never_loses_a_digit() {
+    for size in [egui::vec2(1700., 1000.), egui::vec2(390., 844.)] {
+        let open = || {
+            let mut h = harness(size, PROJECTS[0]);
+            app(&mut h).open_command("kinematics");
+            h.run_steps(8);
+            h
+        };
+        let boxes: Vec<(egui::Role, String)> = {
+            let h = open();
+            [egui::Role::SpinButton]
+                .into_iter()
+                .flat_map(|role| h.query_all_by_role(role).filter_map(move |n| Some((role, n.accesskit_node().label()?.to_string()))).collect::<Vec<_>>())
+                .collect()
+        };
+        assert!(boxes.len() >= 3, "{boxes:?}");
+        let mut bad = Vec::new();
+        for (role, name) in &boxes {
+            let mut h = open();
+            h.query_all_by_role(*role).find(|n| n.accesskit_node().label().is_some_and(|l| l == *name)).unwrap().focus();
+            h.run_steps(4);
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.step();
+            let mut typed = String::new();
+            for c in "123456".chars() {
+                typed.push(c);
+                h.event(egui::Event::Text(c.to_string()));
+                h.run_steps(4);
+                if focused(&h).is_none_or(|(value, _)| value != typed) {
+                    bad.push(format!("{name}: typed {typed:?} has {:?}", focused(&h)));
+                    break;
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{size:?}: {bad:?}");
+    }
+}

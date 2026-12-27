@@ -2,7 +2,7 @@
 use crate::forms::diagram::{self, Slot, Spec};
 use egui::{Id, Ui};
 
-use super::{input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
+use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
 use crate::export_job;
 use bikecraft_core::size_run::{self, active};
 use bikecraft_sheet_pdf::job::Job;
@@ -83,7 +83,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 value => value.and_then(Value::as_f64).unwrap_or(2.),
             };
             let from = state.boxes.len();
-            ui.horizontal_wrapped(|ui| {
+            fixed_row(ui, Id::unique(("size-count", count)), |ui| {
                 let heading = ui.strong(l.t(title));
                 let count_label = ui.label(l.t("run.sizeRun.count"));
                 let number = measure(l, &mut n)
@@ -127,7 +127,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             let mut values =
                 draft.clone().unwrap_or_else(|| if has_source { steps[i].map(|n| l.number(n, 2)) } else { Default::default() });
             let mut changed = false;
-            ui.horizontal_wrapped(|ui| {
+            fixed_row(ui, Id::unique(("size-steps", key)), |ui| {
                 let names = ["Stack", "Reach", l.t("run.sizeRun.seat")];
                 let labels: [_; 3] = std::array::from_fn(|j| format!("{} {}", char::from(b'A' + (i * 3 + j) as u8), names[j]));
                 let font = egui::TextStyle::Body.resolve(ui.style());
@@ -169,6 +169,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                             .inner;
                         changed |= input.changed();
                         fields.push((field, name, input.id));
+                        state.boxes.push((field.into(), input.id));
                     });
                 }
             });
@@ -202,33 +203,29 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     guide(ui, options, l, "size_run", &fields);
     egui::CollapsingHeader::new(l.t("run.angleLimits")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let from = state.boxes.len();
-        let fields = ui
-            .horizontal_wrapped(|ui| {
-                [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
-                    let name = l.t(name);
-                    let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], 0.).id;
-                    state.boxes.push((key.into(), id));
-                    (key, name, id)
-                })
+        let fields = fixed_row(ui, Id::unique("size-angles"), |ui| {
+            [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
+                let name = l.t(name);
+                let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], 0.).id;
+                state.boxes.push((key.into(), id));
+                (key, name, id)
             })
-            .inner;
+        });
         say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_angles", &fields);
     });
     egui::CollapsingHeader::new(l.t("run.targets")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
         let from = state.boxes.len();
-        let fields = ui
-            .horizontal_wrapped(|ui| {
-                [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
-                    |(key, name, initial, letter)| {
-                        let name = l.t(name);
-                        let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], initial).id;
-                        state.boxes.push((key.into(), id));
-                        (key, name, id)
-                    },
-                )
-            })
-            .inner;
+        let fields = fixed_row(ui, Id::unique("size-targets"), |ui| {
+            [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
+                |(key, name, initial, letter)| {
+                    let name = l.t(name);
+                    let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], initial).id;
+                    state.boxes.push((key.into(), id));
+                    (key, name, id)
+                },
+            )
+        });
         say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_targets", &fields);
         ui.horizontal_wrapped(|ui| {
@@ -243,6 +240,32 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             }
         });
     });
+}
+
+/// Keeps the box being typed in where it is on screen, whatever the live preview puts in or
+/// takes out above it: the scroll follows, and true says so. While the box has the focus the
+/// content does not get shorter either, or the end of the scroll would push it down.
+fn hold(state: &mut Editor, ui: &mut Ui) -> bool {
+    let focused = ui.memory(|m| m.focused()).filter(|id| state.boxes.iter().any(|(_, b)| b == id));
+    let Some((id, field)) = focused.and_then(|id| Some((id, ui.ctx().read_response(id)?))) else {
+        state.held = None;
+        return false;
+    };
+    let y = field.rect.top() - ui.min_rect().top();
+    let mut moved = 0.;
+    if let Some((_, was, height)) = state.held.filter(|held| held.0 == id) {
+        moved = y - was;
+        let short = height + moved - ui.min_rect().height();
+        if short > 0. {
+            ui.add_space(short);
+        }
+    }
+    state.held = Some((id, y, ui.min_rect().height()));
+    let follow = moved.abs() >= 0.5;
+    if follow {
+        ui.scroll_with_delta_animation(egui::vec2(0., -moved), egui::style::ScrollAnimation::none());
+    }
+    follow
 }
 
 /// The first typed number the engine would refuse, as (its box, its sentence). `rows` are
@@ -469,6 +492,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
 
     let mut inspect_now = false;
+    let mut follow = false;
     let opened = app.panel().unwrap().opened;
     let width = crate::form_ui::drawing_width(body);
     let scroll = egui::ScrollArea::vertical()
@@ -568,7 +592,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     focused.scroll_to_me(Some(egui::Align::Center));
                 }
             }
+            follow = hold(&mut state, ui);
         });
+    // Drawn again before it is shown, with the scroll moved.
+    if follow {
+        body.ctx().request_discard("the box being typed in stays where it is");
+    }
     state.pending = !state.excluded.is_empty() || state.rules != state.baseline || invalid_steps(&state);
     let reserved = notice_rect.map_or(0., |r| r.height() + 4.);
     crate::form_ui::remember_height(app, ui.ctx(), scroll.content_size.y + inset + reserved, None);

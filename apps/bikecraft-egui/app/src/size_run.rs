@@ -82,8 +82,16 @@ pub struct Editor {
     // The sentence that stands under its box, as (box, sentence), and where it was drawn.
     under: Option<(String, String)>,
     said_at: Option<egui::Id>,
+    // The box being typed in: where it stood in the scrolled content, and how tall that was.
+    held: Option<(egui::Id, f32, f32)>,
     recover: bool,
     confirm_requested: bool,
+}
+
+/// A row of boxes whose ids, and with them the focus and the text being typed, do not
+/// depend on what stands above it: a preview may put a message or a block there.
+fn fixed_row<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.scope_builder(egui::UiBuilder::new().scope_id(id), |ui| ui.horizontal_wrapped(add).inner).inner
 }
 
 /// Says a refusal directly under the row of boxes `drawn` holds, if it is about one of
@@ -95,8 +103,10 @@ fn say(ui: &mut Ui, under: &Option<(String, String)>, at: &mut Option<egui::Id>,
     };
     let caption = ui.colored_label(theme::tokens(ui.ctx()).error, said);
     let seen = egui::Id::NULL.with("size-run-said");
-    if ui.data(|d| d.get_temp::<String>(seen)).as_ref() != Some(said) {
-        // Below the fold it would not be read; scrolling leaves the focus where it is.
+    let typing = ui.memory(|m| m.focused()).is_some_and(|focused| drawn.iter().any(|(_, id)| *id == focused));
+    if !typing && ui.data(|d| d.get_temp::<String>(seen)).as_ref() != Some(said) {
+        // Below the fold it would not be read; scrolling leaves the focus where it is. A box
+        // being typed in does not move: the sentence comes into view when it is left.
         caption.scroll_to_me(None);
         ui.data_mut(|d| d.insert_temp(seen, said.clone()));
     }
@@ -545,7 +555,7 @@ impl Editor {
                 }
                 if self.inspect != 0 {
                     let from = self.boxes.len();
-                    ui.horizontal_wrapped(|ui| {
+                    fixed_row(ui, egui::Id::unique(("size-name", self.inspect)), |ui| {
                         let invalid = self.invalid_label && self.edited_label == self.inspect;
                         if text(ui, l.t("run.size"), self.inspect, &mut cell["label"], invalid) {
                             self.edited_label = self.inspect;
@@ -568,7 +578,7 @@ impl Editor {
                         ("rear_tire_height", l.t("geometry.field.rear_tire_height")),
                     ] {
                         let from = self.boxes.len();
-                        ui.horizontal_wrapped(|ui| {
+                        fixed_row(ui, egui::Id::unique(("size-override", self.inspect, key)), |ui| {
                             let initial = match key {
                                 "wheel_bsd" => 584.,
                                 "front_tire_height" | "rear_tire_height" => row["solved"][key].as_f64().unwrap_or(32.),
@@ -617,7 +627,7 @@ impl Editor {
                 }
                 let mut fields = Vec::new();
                 let from = self.boxes.len();
-                ui.horizontal_wrapped(|ui| {
+                fixed_row(ui, egui::Id::unique(("size-rider", self.inspect)), |ui| {
                     for (k, n) in [("inseam", 800.), ("arm", 620.), ("torso", 560.), ("foot", 260.)] {
                         let name = l.t(&format!("riderProfile.field.{k}_mm"));
                         let letter = char::from(b'A' + fields.len() as u8);
@@ -634,7 +644,7 @@ impl Editor {
                 });
                 say(ui, &self.under, &mut self.said_at, &self.boxes[from..]);
                 let from = self.boxes.len();
-                ui.horizontal_wrapped(|ui| {
+                fixed_row(ui, egui::Id::unique(("size-band", self.inspect)), |ui| {
                     for (k, key, sign) in [("lower", "run.lower", -1.), ("upper", "run.upper", 1.)] {
                         let halfway = row["rider"]["height"].as_f64().unwrap_or(1700.) + sign * half_step;
                         let name = l.t(key);
@@ -642,8 +652,11 @@ impl Editor {
                         let field = input(ui, l, &format!("{letter} {name}"), &mut cell[k], halfway);
                         self.boxes.push((format!("rows/{}/{k}", self.inspect), field.id));
                         fields.push((k, name, field.id));
+                        // The preview's room comes and goes before the next box.
                         if row["rider"][k].is_object() {
                             ui.label(format!("{} {} mm", l.t("run.room"), mm(l, &row["rider"][k]["room"])));
+                        } else {
+                            ui.skip_ahead_auto_ids(1);
                         }
                     }
                 });

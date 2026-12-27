@@ -196,7 +196,7 @@ pub(super) fn fit(
         for target in row["fit"].as_array().into_iter().flatten() {
             let name = target["id"].as_str().unwrap();
             let from = boxes.len();
-            ui.horizontal_wrapped(|ui| {
+            super::fixed_row(ui, egui::Id::unique(("size-contact", at_box, name)), |ui| {
                 if inspection_link(ui, l.t(&format!("fit.target.{name}"))).clicked() {
                     *link = Some(Link::new("assisted_fit", name));
                 }
