@@ -57,6 +57,14 @@
   "fr": "Total des tubes avec matériau",
   "pt": "Total dos tubos com material"
  },
+ "boss_clearance": {
+  "it": "Luce",
+  "en": "Clearance",
+  "de": "Abstand",
+  "es": "Holgura",
+  "fr": "Jeu",
+  "pt": "Folga"
+ },
   "tube.generatedSource": {
     "en": "Initial study dimensions",
     "it": "Quote iniziali di studio",

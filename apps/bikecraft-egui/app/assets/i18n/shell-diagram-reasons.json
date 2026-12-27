@@ -191,94 +191,6 @@
   "fr": "Plaque GAUCHE, épaisseur {t} mm, vue de droite, avant ->\nPlaque DROITE, épaisseur {t} mm, vue de droite, avant ->\nPlaque de patte générique : non certifiée pour une norme d’axe ou de patte de dérailleur",
   "pt": "Placa ESQUERDA, espessura {t} mm, vista da direita, frente ->\nPlaca DIREITA, espessura {t} mm, vista da direita, frente ->\nPlaca de ponteira genérica: não certificada para nenhuma norma de eixo ou gancheira"
  },
- "componenti.value": {
-  "de": "Wert",
-  "en": "Value",
-  "es": "Valor",
-  "fr": "Valeur",
-  "it": "Valore",
-  "pt": "Valor"
- },
- "componenti.dimension": {
-  "de": "Maß",
-  "en": "Dimension",
-  "es": "Cota",
-  "fr": "Cote",
-  "it": "Quota",
-  "pt": "Cota"
- },
- "componenti.before": {
-  "de": "Vorher",
-  "en": "Before",
-  "es": "Antes",
-  "fr": "Avant",
-  "it": "Prima",
-  "pt": "Antes"
- },
- "componenti.after": {
-  "de": "Nachher",
-  "en": "After",
-  "es": "Después",
-  "fr": "Après",
-  "it": "Dopo",
-  "pt": "Depois"
- },
- "import.csvUnitHint": {
-  "it": "Se le misure sono in pollici o in cm, scegli l’unità qui sopra: la tabella viene riletta.",
-  "en": "If the sizes are in inches or cm, pick the unit above: the table is read again.",
-  "de": "Sind die Maße in Zoll oder cm, wähle oben die Einheit: die Tabelle wird neu gelesen.",
-  "es": "Si las medidas están en pulgadas o cm, elige la unidad arriba: la tabla se vuelve a leer.",
-  "fr": "Si les cotes sont en pouces ou en cm, choisissez l’unité ci-dessus : le tableau est relu.",
-  "pt": "Se as medidas estão em polegadas ou cm, escolha a unidade acima: a tabela é lida de novo."
- },
- "import.csvRows": {
-  "it": "Righe nel file ({count})",
-  "en": "Rows in the file ({count})",
-  "de": "Zeilen in der Datei ({count})",
-  "es": "Filas en el archivo ({count})",
-  "fr": "Lignes du fichier ({count})",
-  "pt": "Linhas no ficheiro ({count})"
- },
- "import.csvOpenMany": {
-  "it": "Apri {count} progetti",
-  "en": "Open {count} projects",
-  "de": "{count} Projekte öffnen",
-  "es": "Abrir {count} proyectos",
-  "fr": "Ouvrir {count} projets",
-  "pt": "Abrir {count} projetos"
- },
- "import.csvLength": {
-  "it": "Unità delle lunghezze",
-  "en": "Length unit",
-  "de": "Längeneinheit",
-  "es": "Unidad de longitud",
-  "fr": "Unité de longueur",
-  "pt": "Unidade de comprimento"
- },
- "import.csvPresetFile": {
-  "it": "File preset (JSON)…",
-  "en": "Preset file (JSON)…",
-  "de": "Vorlagendatei (JSON)…",
-  "es": "Archivo de preset (JSON)…",
-  "fr": "Fichier de préréglage (JSON)…",
-  "pt": "Ficheiro de preset (JSON)…"
- },
- "import.csvAngle": {
-  "it": "Unità degli angoli",
-  "en": "Angle unit",
-  "de": "Winkeleinheit",
-  "es": "Unidad de ángulo",
-  "fr": "Unité d’angle",
-  "pt": "Unidade de ângulo"
- },
- "import.csvAll": {
-  "it": "Tutte",
-  "en": "All",
-  "de": "Alle",
-  "es": "Todas",
-  "fr": "Toutes",
-  "pt": "Todas"
- },
  "inspection.download": {
   "it": "Scarica collaudo (CSV)",
   "en": "Download inspection (CSV)",
@@ -398,14 +310,6 @@
   "es": "Descargar planos de los tubos (PDF)",
   "fr": "Télécharger les fiches de coupe (PDF)",
   "pt": "Descarregar folhas dos tubos (PDF)"
- },
- "miter.gusset.joint": {
-  "it": "Fazzoletto {id} · sagoma piana",
-  "en": "Gusset {id} · flat pattern",
-  "de": "Knotenblech {id} · Zuschnitt",
-  "es": "Cartela {id} · patrón plano",
-  "fr": "Gousset {id} · gabarit à plat",
-  "pt": "Reforço {id} · molde plano"
  },
  "miter.gusset.title": {
   "it": "Sagoma piana del fazzoletto",
@@ -662,29 +566,5 @@
   "es": "Tubo",
   "fr": "Tube",
   "pt": "Tubo"
- },
- "boss_clearance": {
-  "it": "Luce",
-  "en": "Clearance",
-  "de": "Abstand",
-  "es": "Holgura",
-  "fr": "Jeu",
-  "pt": "Folga"
- },
- "letter_hint": {
-  "it": "Clicca una lettera per andare al suo campo",
-  "en": "Click a letter to go to its field",
-  "de": "Klicke auf einen Buchstaben, um zu seinem Feld zu springen",
-  "es": "Haz clic en una letra para ir a su campo",
-  "fr": "Cliquez sur une lettre pour aller à son champ",
-  "pt": "Clique numa letra para ir para o respetivo campo"
- },
- "import.previewing": {
-  "it": "Anteprima",
-  "en": "Preview",
-  "de": "Vorschau",
-  "es": "Vista previa",
-  "fr": "Aperçu",
-  "pt": "Pré-visual."
  }
 }

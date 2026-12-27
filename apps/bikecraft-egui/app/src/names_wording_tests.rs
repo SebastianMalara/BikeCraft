@@ -155,7 +155,7 @@ fn a_two_millimetre_vent_moves_without_a_new_length() {
 #[test]
 fn two_vents_on_one_tube_are_told_apart() {
     for lang in LANGS {
-        let vent = |id: &str, end: &str| json!({"id":id,"kind":"port","fitting":"vent","tube":"top_tube","reference":end});
+        let vent = |id: &str, end: &str| json!({"id":id,"kind":"port","fitting":"vent","tube":"top_tube","placement":{"reference":end}});
         let document = json!({"cables":{"guides":[vent("vent-top-tube","start"), vent("vent-down-tube","end")]}});
         let [a, b] = ["vent-top-tube", "vent-down-tube"].map(|id| crate::forms::record_names::part(lang, &document, id));
         assert!(a != b && !b.contains("vent-"), "{}: {a} / {b}", lang.code());

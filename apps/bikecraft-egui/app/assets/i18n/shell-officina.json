@@ -79,6 +79,14 @@
     "fr": "Périmètre différent. Trous exclus de ce gabarit · {holes}",
     "pt": "Perímetro diferente. Furos omitidos neste molde · {holes}"
   },
+  "miter.gusset.joint": {
+    "it": "Fazzoletto {id} · sagoma piana",
+    "en": "Gusset {id} · flat pattern",
+    "de": "Knotenblech {id} · Zuschnitt",
+    "es": "Cartela {id} · patrón plano",
+    "fr": "Gousset {id} · gabarit à plat",
+    "pt": "Reforço {id} · molde plano"
+  },
   "officina.loading": {
     "it": "Caricamento dell'officina…",
     "en": "Loading the workshop…",

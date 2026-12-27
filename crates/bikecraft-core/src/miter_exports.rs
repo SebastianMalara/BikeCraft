@@ -51,6 +51,10 @@ impl Language {
             Self::Pt => pt,
         }
     }
+    /// The front and back of the frame plane, short.
+    pub(crate) fn plane_words(self) -> [&'static str; 2] {
+        [self.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"), self.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS")]
+    }
     fn number(self, value: f64, digits: usize) -> String {
         let text = format!("{value:.digits$}");
         if !matches!(self, Self::En) {
@@ -812,10 +816,7 @@ impl<'a> Template<'a> {
             )
         } else {
             (
-                [
-                    l.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"),
-                    l.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS"),
-                ],
+                l.plane_words(),
                 side[0],
             )
         };
@@ -1803,9 +1804,7 @@ impl<'a> Template<'a> {
             dxf_path(&mut out, "CLOCK", line);
         }
         if let Some(plane) = self.frame_plane {
-            let l = self.language;
-            let front = l.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE");
-            let back = l.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS");
+            let [front, back] = self.language.plane_words();
             for (x, label) in [(plane.front, front), (plane.back, back)] {
                 let label = crate::hole_wrap::plain(label);
                 dxf_path(&mut out, "FRAME", &[[x, 0.], [x, self.depth]]);

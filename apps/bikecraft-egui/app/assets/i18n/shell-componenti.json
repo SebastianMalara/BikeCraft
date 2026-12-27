@@ -7,6 +7,14 @@
     "it": "Aggiungi",
     "pt": "Adicionar"
   },
+  "componenti.after": {
+    "de": "Nachher",
+    "en": "After",
+    "es": "Después",
+    "fr": "Après",
+    "it": "Dopo",
+    "pt": "Depois"
+  },
   "componenti.bb": {
     "de": "Tretlager",
     "en": "Bottom bracket",
@@ -14,6 +22,14 @@
     "fr": "Boîtier de pédalier",
     "it": "Movimento centrale",
     "pt": "Movimento pedaleiro"
+  },
+  "componenti.before": {
+    "de": "Vorher",
+    "en": "Before",
+    "es": "Antes",
+    "fr": "Avant",
+    "it": "Prima",
+    "pt": "Antes"
   },
   "componenti.cargo": {
     "de": "Gepäck",
@@ -38,6 +54,14 @@
     "fr": "Dégagement",
     "it": "Luce",
     "pt": "Folga"
+  },
+  "componenti.dimension": {
+    "de": "Maß",
+    "en": "Dimension",
+    "es": "Cota",
+    "fr": "Cote",
+    "it": "Quota",
+    "pt": "Cota"
   },
   "componenti.facing": {
     "de": "Ausrichtung",
@@ -350,6 +374,14 @@
     "fr": "Matrice de transformation",
     "it": "Matrice di trasformazione",
     "pt": "Matriz de transformação"
+  },
+  "componenti.value": {
+    "de": "Wert",
+    "en": "Value",
+    "es": "Valor",
+    "fr": "Valeur",
+    "it": "Valore",
+    "pt": "Valor"
   },
   "componenti.vertexRequired": {
     "de": "Gib für jeden Eckpunkt beide Koordinaten ein.",

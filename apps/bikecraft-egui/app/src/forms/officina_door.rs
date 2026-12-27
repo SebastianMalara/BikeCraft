@@ -1,7 +1,7 @@
 //! Guard the workshop, miter, CNC and frame-bag panels until the shared deferred
 //! web module is ready (dt3 headroom). The panels' build, instant and action
 //! functions and the files their buttons write live in [`super::lazy_officina`];
-//! this door waits for [`deferred::module_status`], shows the loading text and
+//! this door waits for [`deferred::status_for`], shows the loading text and
 //! recovers with Try again after a failed download, as the comparison panels do.
 //! The Disegno tree group and the pack run stay in [`super::officina`], so the
 //! startup download never calls into the deferred module before it is loaded.
@@ -41,7 +41,8 @@ macro_rules! panel {
     ($name:ident) => {
         #[inline(never)]
         fn $name(c: &Ctx) -> Form {
-            let status = deferred::module_status();
+            // The module and its texts: the panels' own words load with the parts file.
+            let status = deferred::status_for(c.lang);
             gate(status, || lazy_officina::$name(c)).unwrap_or_else(|| waiting(c, status))
         }
     };
