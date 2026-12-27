@@ -318,6 +318,14 @@ mod tests {
         assert_ne!(lightness("extra:1"), lightness("extra:2"));
     }
 
+    /// A project's colour is text a file may carry: anything else is no colour.
+    #[test]
+    fn a_colour_of_any_letters_is_no_colour() {
+        for hue in ["#€€", "#中中", "#ź1ź", "#é1234", "#👨", "#", ""] {
+            assert_eq!(parse_hex(hue), None, "{hue}");
+        }
+    }
+
     #[test]
     fn marks_follow_the_members_and_colours() {
         let svg = crate::svg_tree::parse(r##"<svg xmlns="http://www.w3.org/2000/svg"><g data-tube="top_tube"><path d="M0 0"/></g><g data-tube="seat_tube" data-seat-sleeve=""><path/></g><polyline data-rear-part="chain_left"/><g data-rear-part="dropout_left"><path/></g><g data-component="fork" data-front-end="fork_crown"><rect/></g></svg>"##).unwrap();
