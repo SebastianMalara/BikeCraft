@@ -2659,3 +2659,34 @@ fn a_size_run_refusal_follows_the_language() {
     settle(&mut h, |h| read(h).contains(&said(Lang::It)));
     assert!(read(&h).contains(&said(Lang::It)) && !read(&h).contains(&said(Lang::En)), "{:?}", read(&h));
 }
+
+#[test]
+fn a_disabled_battery_length_does_not_refuse_and_never_shows_english() {
+    for lang in [Lang::It, Lang::De] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).open_command("power_unit");
+        h.run_steps(8);
+        app(&mut h).form_instant("battery_mount", "downtube_inner");
+        h.run_steps(5);
+        put(&mut h, "battery_length_mm", "5000");
+        assert!(!app(&mut h).apply_panel(), "{lang:?}: 5000 on downtube_inner must refuse");
+        h.run_steps(5);
+        let notes = app(&mut h).form().map(|f| f.notes.clone()).unwrap_or_default();
+        let err = error(&mut h).unwrap_or_default();
+        assert!(
+            !err.contains("must be between") && !notes.iter().any(|n| n.contains("must be between")),
+            "{lang:?}: raw English leaked: err={err:?} notes={notes:?}"
+        );
+        app(&mut h).form_instant("battery_mount", "none");
+        h.run_steps(5);
+        assert!(app(&mut h).apply_panel(), "{lang:?}: none must accept: {:?} {:?}", error(&mut h), app(&mut h).form().map(|f| f.notes));
+        h.run_steps(5);
+        let notes = app(&mut h).form().map(|f| f.notes.clone()).unwrap_or_default();
+        assert!(
+            error(&mut h).is_none() && !notes.iter().any(|n| n.contains("must be between")),
+            "{lang:?}: residual error/English after none: {:?} {notes:?}",
+            error(&mut h)
+        );
+    }
+}

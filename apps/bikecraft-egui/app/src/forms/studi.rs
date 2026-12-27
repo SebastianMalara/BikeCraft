@@ -709,9 +709,8 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     let mut initial_study_error = None;
     if let Err(error) = &solved {
         if study == Study::Power {
-            let message = engine_error(ctx, error);
-            if shown_error != Some(&message) {
-                form.notes.push(message);
+            if shown_error.is_none() {
+                form.notes.push(engine_error(ctx, error));
             }
         } else {
             initial_study_error = Some(form.fields.len());
@@ -882,7 +881,7 @@ fn engine_error(ctx: &Ctx, error: &str) -> String {
     } else if error.contains("requires a configured rear rack") {
         ctx.t("special.power.rackError")
     } else {
-        error.to_owned()
+        super::localize_refusal(ctx.app, &ctx.app.engine.failure(error.to_owned())).1
     }
 }
 
