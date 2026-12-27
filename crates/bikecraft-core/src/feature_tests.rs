@@ -2467,6 +2467,12 @@ fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
                 assert!(file.contains("\n1 = ") && file.contains("\n2 = "), "the list is above the outline");
                 let svg = wrap["template_svg"].as_str().unwrap();
                 assert!(svg.contains(">1 = ") && svg.contains(">1</text>") && svg.contains(">2</text>"), "{svg}");
+                // The list moves the outline, its angle words and the arrow below it together.
+                let head = 4. * listed.len() as f64;
+                let depth = geometry["depth"].as_f64().unwrap();
+                for moved in [format!("translate(2 {})", 50. + head), format!(r#"y="{}" text-anchor"#, 78. + head), format!("M14 {}v8", 96. + head + depth)] {
+                    assert!(svg.contains(&moved), "{moved}: {svg}");
+                }
             } else {
                 let pages = wrap["template_export"]["pages"].as_u64().unwrap() as usize;
                 assert!(pages > 1, "{pages}");

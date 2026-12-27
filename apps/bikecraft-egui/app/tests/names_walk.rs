@@ -298,7 +298,35 @@ fn strings(value: &Value, out: &mut Vec<String>) {
     }
 }
 
-const UNPRINTED: &[&str] = &[];
+// Tree entries that are no joint (parts, guides, mounts, lines), and two tubes with no hole.
+const UNPRINTED: &[&str] = &[
+    "component:accessory_mounts",
+    "component:cable_clip:guida-21",
+    "component:cable_guide:guida-2",
+    "component:cable_route:linea-mia",
+    "component:cable_route:percorso-1",
+    "component:cable_stop:guida-20",
+    "component:frame",
+    "component:front_wheel",
+    "component:rear_wheel",
+    "drill:bb_shell",
+    "drill:head_tube",
+    "fillet_extra:aggiuntivo-1:start",
+    "g:drain-seat-tube",
+    "g:guida-1",
+    "g:guida-2",
+    "g:guida-20",
+    "g:guida-21",
+    "g:vent-down-tube",
+    "g:vent-seat-tube",
+    "generic-wheel-rear:1",
+    "generic-wheel:1",
+    "m:attacco-1",
+    "m:attacco-2",
+    "m:portaborraccia-mia",
+    "r:linea-mia",
+    "r:percorso-1",
+];
 
 /// The files the panels never show: the combined pack and its tube sheets, the
 /// joint sheet's PDF, and the cable sheet.

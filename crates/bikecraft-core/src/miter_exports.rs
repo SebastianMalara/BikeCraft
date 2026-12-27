@@ -1573,9 +1573,8 @@ impl<'a> Template<'a> {
             let y = TOP - 6. + LIST_STEP * i as f64;
             let _ = write!(svg, r#"<text x="14" y="{y}">{}</text>"#, esc(line));
         }
-        if head > 0. {
-            let _ = write!(svg, r#"<g transform="translate(0 {head})">"#);
-        }
+        // Where the outline's paper starts, under the list.
+        let top = TOP + head;
 
         if !self.flat {
             for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
@@ -1585,11 +1584,11 @@ impl<'a> Template<'a> {
                     0.
                 };
                 for ([x, _], y) in [
-                    (line[0], TOP - 2. - step),
-                    (line[1], TOP + depth + 10. + step),
+                    (line[0], top - 2. - step),
+                    (line[1], top + depth + 10. + step),
                 ] {
                     // The vertical gauge is at x = 9 alongside the lower labels.
-                    let (x, anchor) = if y > TOP && x < 1. {
+                    let (x, anchor) = if y > top && x < 1. {
                         (12., "start")
                     } else {
                         (12. + x, "middle")
@@ -1604,7 +1603,7 @@ impl<'a> Template<'a> {
         let _ = write!(
             svg,
             r#"</g><g transform="translate(2 {})" fill="none" stroke-width="0.27">"#,
-            TOP - 30.
+            top - 30.
         );
         for ([[x, y], [u, v]], color) in self
             .hatching()
@@ -1730,7 +1729,7 @@ impl<'a> Template<'a> {
             }
             svg.push_str("</g>");
         }
-        let y = TOP + depth + 16.;
+        let y = top + depth + 16.;
         let print = &notes.print;
         let _ = write!(
             svg,
@@ -1762,9 +1761,6 @@ impl<'a> Template<'a> {
                 y + 6.,
                 notes.tape
             );
-        }
-        if head > 0. {
-            svg.push_str("</g>");
         }
         svg.push_str("</g></svg>");
         svg
