@@ -1796,7 +1796,7 @@ pub(crate) fn item_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyT
     if named != id {
         super::record_names::guide(lang, tubes, document, id)
     } else {
-        lang.f("cables.item", &[("kind", &kind), ("id", &named)])
+        lang.f("cables.item", &[("kind", kind), ("id", &named)])
     }
 }
 
