@@ -350,5 +350,29 @@
     "es": "Longitud de la maneta",
     "fr": "Longueur du levier",
     "pt": "Comprimento da manete"
+  },
+  "diagram.refusal.massCenter": {
+    "it": "Scegli una base del baricentro oppure svuota i campi del baricentro.",
+    "en": "Choose a centre basis, or empty the centre boxes.",
+    "de": "Wähle eine Basis für den Schwerpunkt oder leere die Schwerpunktfelder.",
+    "es": "Elige una base del centro de masa o vacía los campos del centro.",
+    "fr": "Choisissez une base du centre de masse ou videz les champs du centre.",
+    "pt": "Escolha uma base do centro de massa ou esvazie os campos do centro."
+  },
+  "diagram.refusal.massVolume": {
+    "it": "Volume e materiale valgono solo con la base «Calcolata»: scegli quella base o svuota quei campi.",
+    "en": "Volume and material count only with the “Calculated” basis: choose it or empty those boxes.",
+    "de": "Volumen und Material zählen nur mit der Basis „Berechnet“: Wähle sie oder leere diese Felder.",
+    "es": "El volumen y el material solo cuentan con la base «Calculada»: elígela o vacía esos campos.",
+    "fr": "Le volume et le matériau ne comptent qu’avec la base « Calculée » : choisissez-la ou videz ces champs.",
+    "pt": "Volume e material só contam com a base «Calculada»: escolha-a ou esvazie esses campos."
+  },
+  "diagram.refusal.massValue": {
+    "it": "Con la base «Calcolata» la massa si ricava dal volume: scegli un’altra base o svuota la massa e la sua incertezza.",
+    "en": "With the “Calculated” basis the mass comes from the volume: choose another basis or empty the mass and its uncertainty.",
+    "de": "Mit der Basis „Berechnet“ ergibt sich die Masse aus dem Volumen: Wähle eine andere Basis oder leere Masse und Unsicherheit.",
+    "es": "Con la base «Calculada» la masa sale del volumen: elige otra base o vacía la masa y su incertidumbre.",
+    "fr": "Avec la base « Calculée », la masse vient du volume : choisissez une autre base ou videz la masse et son incertitude.",
+    "pt": "Com a base «Calculada» a massa vem do volume: escolha outra base ou esvazie a massa e a sua incerteza."
   }
 }

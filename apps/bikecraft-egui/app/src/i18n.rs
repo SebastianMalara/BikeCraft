@@ -745,6 +745,11 @@ mod tests {
             ("app.rs", &["diagram.shoes.pending_side", "diagram.derailleurs.pending_side"], "`has` below the match"),
             ("commands.rs", &["diagram.exp.miter", "diagram.exp.csv", "diagram.exp.bom"], "`deferred_text` below the match"),
             ("form_ui.rs", &["diagram.frame_wrap.height", "diagram.chain.pending"], "written only on a drawing, shown when ready"),
+            (
+                "forms/verifiche.rs",
+                &["diagram.refusal.massCenter", "diagram.refusal.massVolume", "diagram.refusal.massValue"],
+                "`has` where the chosen one is said",
+            ),
             ("form_ui.rs", &["slide.rearward", "slide.forward"], "the slider's rows are built by the module, once ready"),
             (
                 "forms/ciclista.rs",

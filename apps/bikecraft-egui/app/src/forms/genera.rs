@@ -408,16 +408,18 @@ fn stage_decal(app: &mut BikeCraftApp, art: Art) -> Result<(), String> {
     let include = mark_key(&mark, "include");
     pending.push(mark);
 
-    let old_len = panel.draft.len();
     let revision = draft_revision(app);
-    let panel = app.panel_mut().unwrap();
-    panel.sel.insert(REVISION.into(), revision);
-    panel.sel.insert(STAGED.into(), json!(pending).to_string());
-    panel.error = None;
+    let marks = json!(pending).to_string();
+    crate::forms::tubi::restructure(
+        app,
+        |sel| {
+            sel.insert(REVISION.into(), revision);
+            sel.insert(STAGED.into(), marks);
+        },
+        &[(include, "true".into())],
+    );
     let form = app.form().unwrap();
-    let panel = app.panel_mut().unwrap();
-    panel.draft.extend(form.fields[old_len..].iter().map(|f| if f.key == include { "true".into() } else { f.value.clone() }));
-    panel.focus = form.fields.iter().position(|f| f.key == focus);
+    app.panel_mut().unwrap().focus = form.fields.iter().position(|f| f.key == focus);
     Ok(())
 }
 

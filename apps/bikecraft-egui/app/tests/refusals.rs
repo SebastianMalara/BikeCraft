@@ -177,7 +177,12 @@ fn every_numeric_field_refuses_bad_values_in_all_six_languages() {
                     // "Fill the highlighted field" highlights the one still to fill.
                     let fill = panel.error.as_deref() == Some(app.lang().t("mass.invalid"))
                         && panel.error_field.is_some_and(|i| panel.draft[i].is_empty());
-                    assert!(fill || panel.error_field == about, "{at}: marked field {:?}, {about:?}", panel.error_field);
+                    // A typed value the basis would leave out marks the basis to choose.
+                    let basis = ["diagram.refusal.massCenter", "diagram.refusal.massVolume", "diagram.refusal.massValue"]
+                        .iter()
+                        .any(|key| panel.error.as_deref() == Some(app.lang().t(key)))
+                        && panel.error_field.is_some_and(|i| panel.draft_keys[i].ends_with("basis"));
+                    assert!(fill || basis || panel.error_field == about, "{at}: marked field {:?}, {about:?}", panel.error_field);
                 }
             }
         }

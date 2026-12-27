@@ -207,6 +207,24 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     });
 }
 
+/// The first rule number outside what the engine takes, named as its box is.
+fn rule_sentence(lang: Lang, rules: &Value) -> Option<String> {
+    [
+        ("height", "run.height", true, " mm"),
+        ("height_step", "run.interval", true, " mm"),
+        ("clearance", "run.room", false, " mm"),
+        ("head_angle_limit", "run.ha", false, "°"),
+        ("seat_angle_limit", "run.sa", false, "°"),
+    ]
+    .into_iter()
+    .find(|&(key, _, positive, _)| rules[key].as_f64().is_some_and(|n| n < 0. || positive && n == 0.))
+    .map(|(_, name, positive, unit)| {
+        let limit = format!("0{unit}");
+        let id = if positive { "diagram.refusal.above" } else { "diagram.refusal.atLeast" };
+        lang.f(id, &[("field", lang.t(name)), ("limit", &limit), ("min", &limit)])
+    })
+}
+
 fn describe(ui: &Ui, field: Id, caption: Id) {
     if ui.ctx().has_accesskit_node(field) && ui.ctx().has_accesskit_node(caption) {
         ui.ctx().accesskit_node_builder(field, |n| n.push_described_by(caption.accesskit_id()));
@@ -331,6 +349,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             let fresh = state.key == state.request_key(app);
             let bad_step = invalid_steps(&state);
             let error = !state.error.is_empty() || state.invalid_label;
+            let rule = rule_sentence(lang, &state.rules);
             let message = if bad_step {
                 lang.t("run.sizeRun.number")
             } else if state.missing_steps() || state.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) {
@@ -343,7 +362,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 if state.invalid_label {
                     lang.t("run.invalidLabel")
                 } else {
-                    &state.error
+                    rule.as_deref().unwrap_or(&state.error)
                 }
             } else if state.reply["can_apply"] == false {
                 lang.t("run.sizeRun.failed")

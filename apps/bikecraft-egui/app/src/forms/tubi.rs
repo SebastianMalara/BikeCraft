@@ -62,12 +62,19 @@ fn pending_edits(app: &BikeCraftApp) -> Option<BTreeMap<String, String>> {
 
 fn restore_edits(app: &mut BikeCraftApp, typed: BTreeMap<String, String>, extra: &[(String, String)]) {
     let Some(new) = app.form() else { return };
+    // Rows added here are recorded too, so a later rebuild of the panel keeps what they hold.
+    let shown: Vec<(String, String)> = new
+        .fields
+        .iter()
+        .map(|f| (f.key.clone(), if matches!(f.kind, Kind::Info) { String::new() } else { f.value.clone() }))
+        .collect();
     let draft: Vec<String> = new
         .fields
         .into_iter()
         .map(|f| extra.iter().find(|(k, _)| *k == f.key).map(|(_, v)| v.clone()).or_else(|| typed.get(&f.key).cloned()).unwrap_or(f.value))
         .collect();
     if let Some(p) = app.panel_mut() {
+        (p.draft_keys, p.draft_base) = shown.into_iter().unzip();
         p.draft = draft;
         p.error = None;
     }
@@ -388,7 +395,11 @@ fn seat_slot(c: &Ctx, f: &mut Form) {
     f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp).letter('P'));
     for w in c.scene()["seat_slot"]["warnings"].as_array().into_iter().flatten() {
         let member = w["member"].as_str().unwrap_or("");
-        let name = c.t(&format!("cables.tube.{member}"));
+        let name = c.t(&match member {
+            "seat_sleeve" => "sleeve.titleUpper".into(),
+            "seat_sleeve_lower" => "sleeve.titleLower".into(),
+            _ => format!("cables.tube.{member}"),
+        });
         let name = if name.starts_with("cables.") { member.to_string() } else { name.to_string() };
         let key = if w["code"] == "slot_through_sleeve" { "slot.warn.sleeve" } else { "slot.warn.joint" };
         f.notes.push(c.lang.f(key, &[("member", &name), ("reach", &c.mm(w["reach_mm"].as_f64()))]));

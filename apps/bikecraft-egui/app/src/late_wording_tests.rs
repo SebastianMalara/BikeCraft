@@ -1130,6 +1130,8 @@ fn a_mass_record_with_something_missing_marks_that_box() {
         typed.extend(FULL);
         typed.retain(|(k, _)| *k != key);
         typed.push((key, value));
+        // Volume and material are typed only where the basis keeps them.
+        typed.retain(|(k, _)| basis == "calculated" || !["volume_", "material_", "density_"].iter().any(|p| k.starts_with(p)));
         type_in(&mut h, &typed);
         let accepted = app(&mut h).apply_panel();
         h.run_steps(3);
@@ -1296,4 +1298,200 @@ fn a_boss_access_limit_names_its_box() {
         c
     };
     refused_on_its_box(vec![case("b.tool_radius_mm", 1., 30.), case("b.approach_length_mm", 5., 300.)]);
+}
+
+// ----- round 14: what a rebuild or a save must not drop, and three late sites -----------
+
+/// Types into a box by its place in the form, as the form stands now.
+fn put(h: &mut Harness<'static, State>, key: &str, text: &str) {
+    let form = app(h).form().unwrap();
+    let i = form.fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("no {key}"));
+    let mut draft = app(h).panel().unwrap().draft.clone();
+    draft[i] = text.into();
+    app(h).typed(draft);
+    h.run_steps(3);
+}
+
+fn holds(h: &mut Harness<'static, State>, key: &str) -> Option<String> {
+    let form = app(h).form()?;
+    let i = form.fields.iter().position(|f| f.key == key)?;
+    app(h).panel()?.draft.get(i).cloned()
+}
+
+fn late_rebuild(h: &mut Harness<'static, State>) {
+    app(h).refresh_late();
+    h.run_steps(3);
+}
+
+#[test]
+fn a_pending_row_survives_a_late_panel_rebuild() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("decals");
+    h.run_steps(3);
+    app(&mut h).form_action("appearance.addText");
+    h.run_steps(3);
+    put(&mut h, "decal-1:station_pct", "60");
+    late_rebuild(&mut h);
+    assert_eq!(holds(&mut h, "decal-1:station_pct").as_deref(), Some("60"), "decal position");
+    assert_eq!(holds(&mut h, "decal-1:include").as_deref(), Some("true"), "decal tick");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    assert_eq!(app(&mut h).doc().document["frame"]["appearance"]["marks"][0]["station_pct"].as_f64(), Some(60.0));
+
+    // The same for rows added by the shared rebuild: a tube's bend.
+    app(&mut h).close_panel();
+    app(&mut h).open_command("profile");
+    h.run_steps(3);
+    app(&mut h).form_action("add_bend");
+    h.run_steps(3);
+    put(&mut h, "nb0.radius_mm", "77");
+    late_rebuild(&mut h);
+    assert_eq!(holds(&mut h, "nb0.radius_mm").as_deref(), Some("77"), "bend radius");
+}
+
+fn refused_with(h: &mut Harness<'static, State>, box_key: &str, sentence: &str) {
+    let history = app(h).doc().history.current();
+    assert!(!app(h).apply_panel(), "saved instead of refusing: {sentence}");
+    h.run_steps(3);
+    assert_eq!((error(h).as_deref(), marked(h).as_deref()), (Some(sentence), Some(box_key)));
+    assert_eq!(app(h).doc().history.current(), history);
+}
+
+#[test]
+fn a_typed_mass_value_the_basis_would_drop_is_refused() {
+    for lang in [Lang::It, Lang::De] {
+        for item in ["new", "load:rider-demo"] {
+            let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+            app(&mut h).settings.lang = lang;
+            let open = |h: &mut Harness<'static, State>| {
+                app(h).close_panel();
+                app(h).open_command("mass");
+                h.run_steps(3);
+                app(h).choose_form_selector("item", item.into());
+                h.run_steps(3);
+                if item == "new" {
+                    put(h, "label", "Zaino");
+                    put(h, "source", "Bilancia");
+                }
+            };
+            for (typed, text) in [("center_x", "120"), ("uncertainty_z", "3"), ("center_source", "Stima")] {
+                open(&mut h);
+                put(&mut h, "center_basis", "");
+                put(&mut h, typed, text);
+                refused_with(&mut h, "center_basis", lang.t("diagram.refusal.massCenter"));
+            }
+            for (typed, text) in
+                [("volume_mm3", "1000"), ("volume_uncertainty_mm3", "5"), ("volume_source", "CAD"), ("density_g_cm3", "2.7")]
+            {
+                open(&mut h);
+                put(&mut h, typed, text);
+                refused_with(&mut h, "basis", lang.t("diagram.refusal.massVolume"));
+            }
+            for typed in ["mass_g", "mass_uncertainty_g"] {
+                open(&mut h);
+                put(&mut h, "basis", "calculated");
+                put(&mut h, typed, "5");
+                refused_with(&mut h, "basis", lang.t("diagram.refusal.massValue"));
+            }
+        }
+    }
+    // Choosing "unknown" over a saved centre nobody typed still removes it.
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("mass");
+    app(&mut h).choose_form_selector("item", "load:rider-demo".into());
+    h.run_steps(3);
+    put(&mut h, "center_basis", "");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+}
+
+#[test]
+fn the_seat_slot_warning_names_the_sleeve() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("sleeves");
+    h.run_steps(3);
+    for (view, check) in [("seat_sleeve", "seat_sleeve.on"), ("seat_slot", "seat_slot.on")] {
+        app(&mut h).choose_form_selector("view", view.into());
+        h.run_steps(3);
+        put(&mut h, check, "true");
+        assert!(app(&mut h).apply_panel(), "{view}: {:?}", error(&mut h));
+        h.run_steps(3);
+    }
+    let notes = app(&mut h).form().unwrap().notes.join(" ");
+    assert!(notes.contains("manicotto superiore") && !notes.contains("seat_sleeve"), "{notes}");
+}
+
+#[test]
+fn a_size_run_or_steering_limit_names_its_box() {
+    use egui_kittest::kittest::Queryable as _;
+    for (lang, sentences) in [
+        (
+            Lang::It,
+            [
+                "Statura: usa un valore maggiore di 0 mm.",
+                "Passo: usa un valore maggiore di 0 mm.",
+                "Margine: usa un valore di almeno 0 mm.",
+            ],
+        ),
+    ] {
+        for ((name, letter, text), sentence) in
+            [("run.height", "A", "-5"), ("run.interval", "B", "0"), ("run.room", "C", "-5")].into_iter().zip(sentences)
+        {
+            let mut h = harness(egui::vec2(1440.0, 1800.0), PROJECTS[0]);
+            app(&mut h).settings.lang = lang;
+            app(&mut h).new_from_starter("metal_endurance_road_l");
+            h.run_steps(5);
+            app(&mut h).run_command("size_run", &egui::Context::default());
+            h.run_steps(8);
+            h.get_by_label(lang.t("run.targets")).click_accesskit();
+            h.run_steps(8);
+            let label = format!("{letter} {}", lang.t(name));
+            h.get_by_role_and_label(egui::Role::CheckBox, &label).click_accesskit();
+            h.run_steps(8);
+            h.get_by_role_and_label(egui::Role::CheckBox, &label).focus();
+            h.run_steps(3);
+            h.key_press(egui::Key::Tab);
+            h.run_steps(3);
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.event(egui::Event::Text(text.into()));
+            h.run_steps(3);
+            h.key_press(egui::Key::Tab);
+            let sentence = sentence.to_string();
+            let shown = |h: &Harness<'static, State>| {
+                h.query_all_by_role(egui::Role::Label).filter_map(|n| n.accesskit_node().value().map(|v| v.to_string())).collect::<Vec<_>>()
+            };
+            for _ in 0..40 {
+                h.run_steps(8);
+                if shown(&h).contains(&sentence) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            assert!(shown(&h).contains(&sentence), "{sentence}: {:?}", shown(&h));
+        }
+    }
+    for lang in [Lang::It, Lang::De] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[3]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).open_command("routing");
+        h.run_steps(3);
+        app(&mut h).form_action("add_steering_route");
+        h.run_steps(5);
+        app(&mut h).choose_form_selector("view", "steering".into());
+        h.run_steps(5);
+        for (key, text, limits) in [("s.from_deg", "-80", ("-70°", "70°")), ("s.to_deg", "80", ("-70°", "70°")), ("s.step_deg", "99", ("1°", "35°"))] {
+            app(&mut h).reset_draft();
+            put(&mut h, key, text);
+            app(&mut h).choose_form_action("run_steering");
+            h.run_steps(5);
+            let label = app(&mut h).form().unwrap().field(key).unwrap().label.clone();
+            let sentence = lang.f("geometry.range.closed", &[("field", &label), ("min", limits.0), ("max", limits.1)]);
+            assert_eq!((error(&mut h), marked(&mut h).as_deref()), (Some(sentence), Some(key)), "{key}");
+        }
+        app(&mut h).reset_draft();
+        put(&mut h, "s.from_deg", "7mm");
+        app(&mut h).choose_form_action("run_steering");
+        h.run_steps(5);
+        let label = app(&mut h).form().unwrap().field("s.from_deg").unwrap().label.clone();
+        let sentence = lang.f("field_invalid", &[("field", &label), ("text", "7mm")]);
+        assert_eq!((error(&mut h), marked(&mut h).as_deref()), (Some(sentence), Some("s.from_deg")));
+    }
 }

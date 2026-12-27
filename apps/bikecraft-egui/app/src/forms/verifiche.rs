@@ -259,6 +259,30 @@ fn save_mass(d: &Draft) -> Outcome {
     let quantity = if kind == "component" { json!(1) } else { number("quantity", current.get("quantity").unwrap_or(&json!(1))) };
     let quantity = quantity.as_f64().filter(|n| n.fract() == 0. && (1. ..=1000.).contains(n)).ok_or_else(|| err("quantity"))? as u32;
     let center_basis = text("center_basis");
+    // A typed value the chosen basis leaves out of the record is not dropped without a word.
+    let typed = |key: &&str| {
+        d.form.fields.iter().zip(d.draft).any(|(f, t)| f.key == **key && !t.trim().is_empty() && t.trim() != f.value.trim())
+    };
+    let center = ["center_x", "center_y", "center_z", "uncertainty_x", "uncertainty_y", "uncertainty_z", "center_source"];
+    let volume = [
+        "volume_mm3",
+        "volume_uncertainty_mm3",
+        "volume_source",
+        "material_name",
+        "material_source",
+        "density_g_cm3",
+        "density_uncertainty_g_cm3",
+    ];
+    let unused: [(bool, &str, &str, &[&str]); 3] = [
+        (center_basis.is_none(), "center_basis", "diagram.refusal.massCenter", &center),
+        (!calculated, "basis", "diagram.refusal.massVolume", &volume),
+        (calculated, "basis", "diagram.refusal.massValue", &["mass_g", "mass_uncertainty_g"]),
+    ];
+    if let Some(&(_, on, said, _)) = unused.iter().find(|(applies, _, _, keys)| *applies && keys.iter().any(typed)) {
+        let lang = d.app.lang();
+        // The sentences load with the panel's drawing; until then the general one.
+        return Err(d.field_error(on, lang.t(if lang.has(said) { said } else { "refusal.fallback" }).to_string()));
+    }
     // studio.js massRecordFromEditor. Omit unqualified calculated geometry.
     let mut record = json!({"basis":basis,"source":source,"quantity":quantity,
         "variant":text("variant"),"mass_g":mass,

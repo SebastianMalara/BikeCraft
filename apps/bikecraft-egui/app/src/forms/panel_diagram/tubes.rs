@@ -1461,23 +1461,10 @@ fn run_boss(app: &mut BikeCraftApp) {
         return;
     };
     // The core's limits, said here because the study is not asked outside them.
-    for (key, label, value, lo, hi) in
-        [("b.tool_radius_mm", "bossAccess.radius", radius, 1.0, 30.0), ("b.approach_length_mm", "bossAccess.length", length, 5.0, 300.0)]
-    {
-        if (lo..=hi).contains(&value) {
-            continue;
+    for (key, value, lo, hi) in [("b.tool_radius_mm", radius, 1.0, 30.0), ("b.approach_length_mm", length, 5.0, 300.0)] {
+        if !(lo..=hi).contains(&value) {
+            return refuse_box(app, key, crate::forms::Unit::Mm, (lo, hi), None);
         }
-        let bound = |v, upper| crate::forms::limit_text(lang, units, crate::forms::Unit::Mm, v, upper);
-        let (min, max) = (bound(lo, false), bound(hi, true));
-        // The box's own name, as the form shows it.
-        let name = app.form().and_then(|form| form.field(key).map(|field| field.label.clone()));
-        let name = name.unwrap_or_else(|| lang.t(label).to_owned());
-        let said = lang.f("geometry.range.closed", &[("field", &name), ("min", &min), ("max", &max)]);
-        if let Some(p) = app.panel_mut() {
-            p.error_field = p.draft_keys.iter().position(|k| k == key);
-            p.error = Some(said);
-        }
-        return;
     }
     let mount = t.get("b.mount").cloned().unwrap_or_default();
     let on = |k: &str| t.get(k).map(String::as_str) == Some("true");
@@ -1523,23 +1510,36 @@ fn run_boss(app: &mut BikeCraftApp) {
     app.reset_draft();
 }
 
+/// A study's own check: the box it refuses, marked, with its limits, or with what was
+/// typed there when that is not a number.
+fn refuse_box(app: &mut BikeCraftApp, key: &str, unit: crate::forms::Unit, (lo, hi): (f64, f64), not_a_number: Option<String>) {
+    let (lang, units) = (app.lang(), app.settings.units);
+    let name = app.form().and_then(|form| form.field(key).map(|field| field.label.clone())).unwrap_or_default();
+    let said = match not_a_number {
+        Some(text) => lang.f("field_invalid", &[("field", &name), ("text", &text)]),
+        None => {
+            let bound = |v, upper| crate::forms::limit_text(lang, units, unit, v, upper);
+            lang.f("geometry.range.closed", &[("field", &name), ("min", &bound(lo, false)), ("max", &bound(hi, true))])
+        }
+    };
+    if let Some(p) = app.panel_mut() {
+        p.error_field = p.draft_keys.iter().position(|k| k == key);
+        p.error = Some(said);
+    }
+}
+
 fn run_steering(app: &mut BikeCraftApp) {
     let t = typed_fields(app);
     let lang = app.lang();
     let units = app.settings.units;
     let num = |k: &str| t.get(k).and_then(|s| crate::forms::parse(units, crate::forms::Unit::Deg, s));
-    let (Some(from), Some(to), Some(step)) = (num("s.from_deg"), num("s.to_deg"), num("s.step_deg")) else {
-        if let Some(p) = app.panel_mut() {
-            p.error = Some(lang.t("cableStudy.failed").to_owned());
+    for (key, lo, hi) in [("s.from_deg", -70.0, 70.0), ("s.to_deg", -70.0, 70.0), ("s.step_deg", 1.0, 35.0)] {
+        if !num(key).is_some_and(|v| (lo..=hi).contains(&v)) {
+            let typed = num(key).is_none().then(|| t.get(key).cloned().unwrap_or_default());
+            return refuse_box(app, key, crate::forms::Unit::Deg, (lo, hi), typed);
         }
-        return;
-    };
-    if !(-70.0..=70.0).contains(&from) || !(-70.0..=70.0).contains(&to) || !(1.0..=35.0).contains(&step) {
-        if let Some(p) = app.panel_mut() {
-            p.error = Some(lang.t("cableStudy.failed").to_owned());
-        }
-        return;
     }
+    let (Some(from), Some(to), Some(step)) = (num("s.from_deg"), num("s.to_deg"), num("s.step_deg")) else { return };
     if from >= to {
         if let Some(p) = app.panel_mut() {
             p.error = Some(lang.t("cableStudy.badRange").to_owned());
