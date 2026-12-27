@@ -24,6 +24,11 @@ selfhost-sources.tsv identifies the original downloads and their SHA-256.
 See licenses.md for platform versions and how to replace the libraries.
 The source archive can be reproduced with scripts/package_selfhost_sources.py.
 
+The web app is built with two crates modified by BikeCraft: eframe 0.38.0
+(src/web/events.rs, changed by eframe-0.38-web-input.patch) and resvg 0.47.0
+(src/image.rs, changed by resvg-0.47-web-images.patch). Both patches are in
+apps/bikecraft-egui/tools of the BikeCraft source.
+
 Cargo, fonts, catalogue model, OCCT LGPL text and exception
 =========================================================
 

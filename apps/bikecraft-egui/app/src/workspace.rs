@@ -161,6 +161,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     if !(list && layout.forced_rail) {
         app.drop_rail_list();
     }
+    app.forget_stale_opener();
     app.probe.canvas = Some(work);
 
     // Where Fit view puts the frame: the area the panels leave uncovered, above
@@ -629,6 +630,18 @@ fn node_tap(node: &Node) -> Option<Tap> {
     })
 }
 
+/// Whether a tap opens a panel with no field for the handle: a tube's, or a component's whose
+/// number is edited elsewhere (the saddle reports the post's length, the stem its spacers).
+fn no_number(tap: &Tap) -> bool {
+    match tap {
+        Tap::Tube(_) => true,
+        Tap::Component(id, key) => {
+            matches!((id.split(':').next(), key.as_str()), (Some("saddle"), "exposed_length_mm") | (Some("stem"), "spacer_stack_mm"))
+        }
+        _ => false,
+    }
+}
+
 fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
     // The command a number goes to when the pending-changes question comes first.
     let (cmd, key) = match tap {
@@ -934,7 +947,7 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
             // What just arrived pushes the number that was asked for: bring it back.
             bikecraft_ui_kit::widgets::content_moves(ctx);
             // Rows that just arrived are not in the draft yet, and would read as typed values.
-            app.refresh_late();
+            app.refresh_on_arrival();
         }
         None => {}
     }
@@ -1287,7 +1300,15 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             note(resp);
         }
         let hovered = !finger && response.as_ref().is_some_and(egui::Response::hovered);
-        let r = if hovered || dragging { h.radius + 1.5 } else { h.radius };
+        // For a finger, a handle with no number of its own is a smaller dot; its hit box is the same.
+        let small = finger && !dragging && tap.as_ref().is_some_and(no_number);
+        let r = if small {
+            h.radius * 0.6
+        } else if hovered || dragging {
+            h.radius + 1.5
+        } else {
+            h.radius
+        };
         if component.is_some() {
             painter.circle(h.at, r + 1.0, d.bg, Stroke::NONE);
             painter.circle(h.at, r, if dragging { d.handle } else { d.bg }, Stroke::new(1.5, d.handle));
@@ -1309,11 +1330,17 @@ fn drawing_view(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect,
             }
             (format!("{} · {names}", lang.t("node_move")), hint, egui::Role::Slider)
         };
+        // A mouse only drags a tube's handle. It senses clicks for the sake of a first tap,
+        // which assistive tools are not to be told about.
+        let drag_only = !finger && matches!(tap, Some(Tap::Tube(_)));
         // A finger's tap is aimed below; a mouse, a key or a screen reader means this widget.
         if let Some(tap) = tap.filter(|t| !matches!(t, Tap::Tube(_)) && own_click(&resp)) {
             open_tap(app, ui.ctx(), tap);
         }
         resp.widget_info(|| egui::WidgetInfo::labeled(role, true, &name));
+        if drag_only {
+            ui.ctx().accesskit_node_builder(resp.id, |node| node.remove_action(egui::accesskit::Action::Click));
+        }
         let resp = resp.on_hover_text(format!("{name}\n{hint}"));
         if hovered || dragging {
             ui.ctx().set_cursor_icon(if dragging {
@@ -1523,6 +1550,7 @@ fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, val
     let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
     if !plan_bend && app.panel_pending() {
         let message = app.lang().t("plan.pending").to_string();
+        app.announcements.retry();
         if let Some(panel) = app.panel_mut() {
             panel.error = Some(message);
         }
@@ -2170,7 +2198,7 @@ mod late_module_tests {
         panel.draft[before] = "abc".into();
         panel.error = Some("refused".into());
         panel.error_field = Some(before);
-        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())) }));
+        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())), boxed: false }));
         set(Status::Ready);
         app(&mut h).applied_i18n = u64::MAX;
         app(&mut h).refresh_late();
@@ -2497,5 +2525,20 @@ mod title_tests {
         assert!(g.rows.len() <= 2 && g.elided);
         assert_eq!(g.job.sections[0].format.font_id.size, TITLE_MIN);
         assert!(g.size().y <= panels::HEADER_HEIGHT, "{:?}", g.size());
+    }
+}
+
+#[cfg(test)]
+mod tap_tests {
+    use super::*;
+
+    /// No example project draws the saddle's or the stem's own handle, so the rule is held here.
+    #[test]
+    fn only_handles_without_a_number_are_drawn_small() {
+        let part = |id: &str, key: &str| no_number(&Tap::Component(id.into(), key.into()));
+        assert!(no_number(&Tap::Tube("top_tube".into())));
+        assert!(part("saddle", "exposed_length_mm") && part("stem", "spacer_stack_mm"));
+        assert!(!part("post", "exposed_length_mm") && !part("headset", "spacer_stack_mm"));
+        assert!(!part("saddle", "saddle_fore_aft_mm") && !no_number(&Tap::Reading("top_tube")));
     }
 }

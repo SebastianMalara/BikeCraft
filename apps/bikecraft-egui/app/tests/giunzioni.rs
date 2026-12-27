@@ -95,7 +95,7 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     // Out of the documented limits: refused, nothing changes.
     set(&mut a, "j.fillet_radius_mm", "16");
     assert!(!a.apply_panel());
-    assert!(error(&a).is_some_and(|e| e.contains("Fillet radius: for Fillet brazing the value goes from 0 mm to 15 mm")), "{:?}", error(&a));
+    assert_eq!(error(&a).as_deref(), Some("This joint (override) · Fillet radius: use a value from 0 mm to 15 mm."));
     assert_eq!(steps(&a), s0 + 2);
     a.reset_draft();
     // Back to the frame default removes the override.

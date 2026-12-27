@@ -40,7 +40,15 @@ CASES = {
     'comment-and-whitespace': ('blank', '<?xml version="1.0"?>\n' + DTD + '\n<properties version="1.0">\n'
         '  <comment>BikeCAD Pro</comment>\n  <!-- a comment -->\n  <entry key="Head angle"> 71.5 </entry>\n'
         '  <entry key="Version">bad version</entry>\n  <entry key="Wheel diameter front">700</entry>\n</properties>\n'),
-    'error-entity': ('road', '<!DOCTYPE properties [<!ENTITY x "data">]><properties>&x;</properties>'),
+    # Level by construction: the fork, lower stack and head tube close the front
+    # axle at the rear axle's height (equal wheels). Synthetic numbers.
+    'level-fork': ('road', bcad({'Version': '20.1', 'Head angle': 72,
+        'Top tube front center measure style': 3, 'FCD textfield': 380, 'Stack': 571,
+        'BB measure style': 0, 'BB textfield': 72, 'CS measure style': 0, 'CS textfield': 415,
+        'Head tube length textfield': 150, 'Lower stack height': 10, 'Fork type': 0,
+        'ForkLengthMeasurement0': 1, 'FORK0L': 380, 'FORK0R': 47,
+        'Wheel diameter front': 680, 'Wheel diameter rear': 680})),
+    'error-entity': ('road','<!DOCTYPE properties [<!ENTITY x "data">]><properties>&x;</properties>'),
     'error-not-properties': ('road', '<unsupported/>'),
     'error-nul': ('road', '\x00<properties/>'),
     'error-latin1': ('road', '<?xml version="1.0" encoding="ISO-8859-1"?><properties/>'),
@@ -55,10 +63,12 @@ CASES = {
 
 for name, (preset, text) in CASES.items():
     (HERE / f'{name}.bcad').write_bytes(text.encode('utf-8'))
+    # The Rust host still writes "BCAD" where Python now writes ".bcad" (default
+    # project name and error texts): the fixtures hold the Rust wording.
     try:
-        result = import_bcad(text, preset)
+        result = import_bcad(text, preset, name='Progetto BCAD')
         out = {'preset': preset, 'result': result}
     except ValueError as exc:
-        out = {'preset': preset, 'error': str(exc)}
+        out = {'preset': preset, 'error': str(exc).replace('.bcad', 'BCAD')}
     (HERE / f'{name}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(name, 'error' if 'error' in out else 'ok', out.get('error', ''))

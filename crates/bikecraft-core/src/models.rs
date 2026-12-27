@@ -352,11 +352,13 @@ impl FrameSpec {
             joining.validate()?;
         }
         crate::bb_shell::check_standard(self)?;
-        for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
-            .into_iter()
-            .flatten()
-        {
-            sleeve.validate()?;
+        for (name, sleeve) in [
+            ("seat_sleeve", &self.seat_sleeve),
+            ("seat_sleeve_lower", &self.seat_sleeve_lower),
+        ] {
+            if let Some(sleeve) = sleeve {
+                sleeve.validate(name)?;
+            }
         }
         if let Some(slot) = &self.seat_slot {
             slot.validate()?;
@@ -497,7 +499,9 @@ impl FrameSpec {
             .bb_bore
             .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
         {
-            return Err(invalid().range("bb_bore", 0., self.bb_od, false));
+            return Err(invalid()
+                .range("bb_bore", 0., self.bb_od, false)
+                .against("bb_od"));
         }
         if self
             .rear_tire_width
@@ -509,30 +513,33 @@ impl FrameSpec {
             return Err(invalid());
         }
         if self.head_id >= self.head_od {
-            return Err(below("head_id", self.head_od));
+            return Err(below("head_id", self.head_od).against("head_od"));
         }
         if let Some(v) = self.head_upper_od {
             if !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id {
-                return Err(invalid().range("head_upper_od", self.head_id.max(30.), 90., false));
+                return Err(invalid()
+                    .range("head_upper_od", self.head_id.max(30.), 90., false)
+                    .against("head_id"));
             }
         }
         if self.seat_wall * 2. >= self.seat_od {
-            return Err(below("seat_wall", self.seat_od / 2.));
+            return Err(below("seat_wall", self.seat_od / 2.).against("seat_od"));
         }
         if self.chainstay <= self.bb_drop.abs() {
-            return Err(above("chainstay", self.bb_drop.abs()));
+            return Err(above("chainstay", self.bb_drop.abs()).against("bb_drop"));
         }
         if self.seat_bend_height >= self.seat_length * 0.7 {
-            return Err(below("seat_bend_height", self.seat_length * 0.7));
+            return Err(below("seat_bend_height", self.seat_length * 0.7).against("seat_length"));
         }
         if self.top_joint_inset + self.down_joint_inset >= self.head_length {
-            return Err(above(
-                "head_length",
-                self.top_joint_inset + self.down_joint_inset,
-            ));
+            // Both insets set the limit: `joint_inset` stands for their two boxes.
+            return Err(
+                above("head_length", self.top_joint_inset + self.down_joint_inset)
+                    .against("joint_inset"),
+            );
         }
         if self.fork_offset >= self.fork_length {
-            return Err(below("fork_offset", self.fork_length));
+            return Err(below("fork_offset", self.fork_length).against("fork_length"));
         }
         if [&self.top_tube, &self.down_tube]
             .iter()

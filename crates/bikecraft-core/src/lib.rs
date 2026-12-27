@@ -127,8 +127,9 @@ pub struct CoreError {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Refusal {
     pub rule: &'static str,
-    /// The refused field, or the two parts that disagree.
-    pub names: [&'static str; 2],
+    /// The refused field with the other inputs its limit reads, or the two parts
+    /// that disagree. Unused places are empty.
+    pub names: [&'static str; 3],
     /// `min` and `max`, the limit, or the two parts' measures.
     pub nums: [Option<f64>; 2],
     /// What the two parts declare when it is a word, or the field when only the request names it.
@@ -138,6 +139,8 @@ pub struct Refusal {
     pub unit: &'static str,
     /// Only whole numbers are accepted.
     pub whole: bool,
+    /// The sprocket a gear rule is about: on the cassette, and its row.
+    pub sprocket: Option<(bool, usize)>,
 }
 
 impl Eq for Refusal {}
@@ -155,12 +158,20 @@ impl CoreError {
     ) -> Self {
         self.refusal = Some(Box::new(Refusal {
             rule,
-            names: [first, second],
+            names: [first, second, ""],
             nums: [a, b],
             words: None,
             unit: "mm",
             whole: false,
+            sprocket: None,
         }));
+        self
+    }
+    /// Which ring or cog the rule refused.
+    pub(crate) fn sprocket(mut self, cassette: bool, row: usize) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.sprocket = Some((cassette, row));
+        }
         self
     }
     /// A measure outside `min`..`max`; `closed` when the bounds are allowed.
@@ -204,10 +215,15 @@ impl CoreError {
     pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
         self.refused(rule, field, "", Some(limit), None)
     }
-    /// The other input the refused rule reads: changing it may mend the refusal.
+    /// Another input the refused rule reads: changing it may mend the refusal.
+    /// A rule can name two.
     pub(crate) fn against(mut self, other: &'static str) -> Self {
         if let Some(refusal) = &mut self.refusal {
-            refusal.names[1] = other;
+            let free = refusal.names[1..].iter_mut().find(|name| name.is_empty());
+            debug_assert!(free.is_some(), "no place left for {other}");
+            if let Some(name) = free {
+                *name = other;
+            }
         }
         self
     }

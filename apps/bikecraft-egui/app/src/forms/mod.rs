@@ -676,6 +676,41 @@ fn changed<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String]) -> Resul
 
 type FormError = (Option<usize>, String);
 
+/// Boxes the core reads as integers and would answer with its parser's words or a
+/// sentence that does not say "whole": the box and its allowed counts.
+const WHOLE: [(&str, f64, f64); 11] = [
+    ("extra_pairs", -10., 10.),
+    ("bolts/count", bikecraft_core::CHAINRING_BOLTS.0 as f64, bikecraft_core::CHAINRING_BOLTS.1 as f64),
+    ("guide_teeth", 8., 30.),
+    ("tension_teeth", 8., 30.),
+    ("quantity", 1., 1000.),
+    ("timing_captain_teeth", 12., 100.),
+    ("timing_stoker_teeth", 12., 100.),
+    ("drive_ring_teeth", 12., 100.),
+    ("rear_cog_teeth", 9., 60.),
+    ("channels", 1., 4.),
+    ("channel", 1., 4.),
+];
+
+fn whole_box(app: &BikeCraftApp, key: &str, v: f64) -> Option<String> {
+    let last = key.rsplit('.').next().unwrap_or(key);
+    let &(name, min, max) = WHOLE.iter().find(|(name, ..)| *name == last)?;
+    not_whole(app, key, name, (min, max), v)
+}
+
+/// A count that is not one, or out of range: refused as the core's own rules are,
+/// so that it is worded with them. `key` is the box, `name` its last part.
+pub(crate) fn not_whole(app: &BikeCraftApp, key: &str, name: &'static str, (min, max): (f64, f64), v: f64) -> Option<String> {
+    if v.fract() == 0. && (min..=max).contains(&v) {
+        return None;
+    }
+    let text = format!("{key} must be a whole number from {min} to {max}");
+    let words = Some(Box::new([key.to_owned(), String::new()]));
+    let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, "", ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
+    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
+    Some(text)
+}
+
 #[inline(never)]
 pub(crate) fn draft_differs(units: Units, unit: Option<Unit>, draft: &str, shown: &str) -> bool {
     draft.trim() != shown.trim()
@@ -704,6 +739,9 @@ fn changed_with_focus<'a>(app: &BikeCraftApp, form: &'a Form, draft: &'a [String
                 } else {
                     let v = parse(units, *unit, text)
                         .ok_or_else(|| (Some(i), lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())])))?;
+                    if let Some(refused) = whole_box(app, &f.key, v) {
+                        return Err((Some(i), refused));
+                    }
                     if let (Some(lo), Some(hi)) = (min, max) {
                         let closed = matches!(f.key.as_str(), "bb_drop" | "slider_position_mm" | "extra_pairs");
                         let inside = if closed { v >= *lo && v <= *hi } else { v > *lo && v < *hi };
@@ -740,6 +778,18 @@ pub struct Draft<'a> {
 
 impl Draft<'_> {
     /// Keep a field-specific validation error with its input.
+    /// Refuses `value` outside the closed range of box `key`, naming both.
+    #[inline(never)]
+    pub(super) fn in_range(&self, key: &str, unit: Unit, value: f64, lo: f64, hi: f64) -> Result<(), String> {
+        if value >= lo - 1e-9 && value <= hi + 1e-9 {
+            return Ok(());
+        }
+        let (lang, units) = (self.app.lang(), self.app.settings.units);
+        let label = self.form.field(key).map_or(key, |field| field.label.as_str());
+        let (a, b) = (limit_text(lang, units, unit, lo, false), limit_text(lang, units, unit, hi, true));
+        Err(self.field_error(key, lang.f("geometry.range.closed", &[("field", label), ("min", &a), ("max", &b)])))
+    }
+
     pub(super) fn field_error(&self, key: &str, message: String) -> String {
         self.error_field.set(self.form.fields.iter().position(|field| field.key == key));
         message
@@ -852,7 +902,8 @@ pub(crate) fn apply_with_focus(
     sel: &BTreeMap<String, String>,
 ) -> Result<Applied, (Option<usize>, String)> {
     let Some(p) = panel(cmd) else { return Ok(None) };
-    let edits = changed_with_focus(app, form, draft)?;
+    // What the values themselves refuse is about the one box.
+    let edits = changed_with_focus(app, form, draft).inspect_err(|(_, message)| app.engine.boxed(message))?;
     let add_tube = cmd == "add_tube";
     // D11: a saved catalogue selection stays eligible only while the catalogue
     // mode wins the draft (D6); a manual edit gates the reapply out.
@@ -866,16 +917,17 @@ pub(crate) fn apply_with_focus(
     Ok((p.apply)(&d)
         .map_err(|message| {
             // Taken first: finding the field may ask the engine again.
-            let fail = app.engine.failure(message.clone());
+            let mut fail = app.engine.failure(message.clone());
+            // A box named by the engine's path, or blamed by the form for its own
+            // words, is all the refusal is about. Any other field is a guess.
+            let path = (cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
+            fail.boxed |= path.is_some() || fail.core.is_none() && d.error_field.get().is_some();
             let field = d
                 .error_field
                 .get()
-                .or_else(|| match cmd {
-                    "sleeves" => tubi::sleeve_error_field(&d, &message),
-                    "headset" => diagram::cockpit_headset_error_field(&d, &message),
-                    _ => None,
-                })
-                .or_else(|| d.first_edit());
+                .or(path)
+                .or_else(|| (cmd == "headset").then(|| diagram::cockpit_headset_error_field(&d, &message)).flatten())
+                .or_else(|| (!app.about_no_box(&message)).then(|| d.first_edit()).flatten());
             // An emptied number the engine cannot read: name the field, not its parser.
             let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
             // The box is to blame only if its saved value back in it changes the answer.
@@ -887,7 +939,11 @@ pub(crate) fn apply_with_focus(
                 (!matches!(again, Err((_, other)) if other == message)).then_some((index, f))
             });
             match blamed {
-                Some((index, f)) => (Some(index), app.lang().f("refusal.empty", &[("field", &f.label)])),
+                Some((index, f)) => {
+                    let said = app.lang().f("refusal.empty", &[("field", &f.label)]);
+                    app.engine.boxed(&said);
+                    (Some(index), said)
+                }
                 None => {
                     app.engine.restore(fail);
                     (field, message)
@@ -907,12 +963,41 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -
     let lang = app.lang();
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
+    // The box is chosen here, so it is the same before the words arrive and after.
+    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal)).map(|field| box_key(app, field));
     let worded = match refusal {
-        Some(refusal) => diagram::refusal(app, refusal),
+        Some(refusal) => diagram::refusal(app, refusal, field.as_deref()),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None => None,
     };
-    worded.unwrap_or_else(|| (None, lang.t("refusal.fallback").to_owned()))
+    (field, worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
+}
+
+/// The core names a joint's measure "default.x" or "<joint>.x"; the panel has a box
+/// for the frame default ("d.x") and one for the chosen joint ("j.x").
+fn box_key(app: &BikeCraftApp, field: &str) -> String {
+    match field.rsplit_once('.').filter(|_| app.panel().is_some_and(|p| p.cmd == "joints")) {
+        Some(("default", key)) => format!("d.{key}"),
+        Some((_, key)) => format!("j.{key}"),
+        None => field.to_owned(),
+    }
+}
+
+/// The form's key for the box a rule refuses; `None` when it blames no one box.
+/// It is the rule's own name, except where the panel has one box per part
+/// (the chain line's): there the refused sprocket picks it.
+fn refused_field<'a>(app: &BikeCraftApp, refusal: &'a bikecraft_core::Refusal) -> Option<&'a str> {
+    if matches!(refusal.rule, "mismatch" | "disc_first" | "no_tube") {
+        return None;
+    }
+    let field = refusal.words.as_ref().map_or(refusal.names[0], |words| words[0].as_str());
+    if let (Some((cassette, _)), Some(form)) = (refusal.sprocket, app.form()) {
+        let part = if cassette { "cassette" } else { "chainrings" };
+        if form.field(field).is_none() && form.field(part).is_some() {
+            return Some(part);
+        }
+    }
+    Some(field)
 }
 
 /// An instant field changed to `value`: the new document (and the history

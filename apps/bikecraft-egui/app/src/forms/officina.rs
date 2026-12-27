@@ -60,26 +60,29 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 // ----- shared helpers -------------------------------------------------------------------------
 
 type Report = Result<Rc<Value>, String>;
+/// A result beside its revision, its request and the whole of its failure.
+type Kept = (String, Value, Report, Option<crate::engine::Fail>);
 
 thread_local! {
     // Forms rebuild during layout and for dirty checks; one result per slot, keyed by
     // the document revision and the request, keeps them from rerunning the core.
-    static REPORTS: RefCell<BTreeMap<&'static str, (String, Value, Report)>> = const { RefCell::new(BTreeMap::new()) };
+    static REPORTS: RefCell<BTreeMap<&'static str, Kept>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// `op` on the active document with `params` (every payload key but `document`).
 pub(crate) fn cached(app: &BikeCraftApp, slot: &'static str, op: &str, params: &Value) -> Report {
     let revision = app.doc().history.revision();
     REPORTS.with_borrow_mut(|reports| {
-        if let Some((rev, p, out)) = reports.get(slot) {
+        if let Some((rev, p, out, fail)) = reports.get(slot) {
             if rev == revision && p == params {
+                app.engine.put_back(fail);
                 return out.clone();
             }
         }
         let mut payload = params.clone();
         payload["document"] = app.doc().document.clone();
         let out = app.engine.query(op, payload).map(Rc::new);
-        reports.insert(slot, (revision.to_owned(), params.clone(), out.clone()));
+        reports.insert(slot, (revision.to_owned(), params.clone(), out.clone(), app.engine.taken(&out)));
         out
     })
 }
@@ -563,13 +566,14 @@ fn template_study(app: &BikeCraftApp, slot: &str, params: &Value, document: &Val
 pub(crate) fn template_report(app: &BikeCraftApp, slot: &'static str, params: &Value, document: &Value) -> Option<Report> {
     let revision = app.doc().history.revision();
     REPORTS.with_borrow_mut(|reports| {
-        if let Some((rev, p, report)) = reports.get(slot) {
+        if let Some((rev, p, report, _)) = reports.get(slot) {
             if rev == revision && p == params {
                 return Some(report.clone());
             }
         }
         let result = template_study(app, slot, params, document, revision)?.map(Rc::new);
-        reports.insert(slot, (revision.to_string(), params.clone(), result.clone()));
+        // A worker's answer comes without rule data.
+        reports.insert(slot, (revision.to_string(), params.clone(), result.clone(), None));
         Some(result)
     })
 }

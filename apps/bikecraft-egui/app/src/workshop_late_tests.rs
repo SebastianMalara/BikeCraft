@@ -433,7 +433,7 @@ fn every_refused_joining_edit_says_why() {
         ("d.filler_alloy", "er4043", tig.clone(), json!({}), &["er4043 non va bene per", "Acciaio"]),
         ("frame_method", "tig", json!({}), json!({"head_tube": "aluminium"}), &["metalli diversi", "Alluminio, Acciaio"]),
         ("frame_method", "tig", json!({}), json!({"head_tube": "carbon"}), &["TIG", "Carbonio"]),
-        ("d.fillet_radius_mm", "99", tig.clone(), json!({}), &["Predefinito", "il valore va da 0 mm a 6 mm"]),
+        ("d.fillet_radius_mm", "99", tig.clone(), json!({}), &["Predefinito", "usa un valore tra 0 mm e 6 mm"]),
         ("frame_method", "fillet_brazed", top(json!({"filler_alloy": "er70s_2"})), json!({}), &["er70s_2 non si usa con"]),
         ("frame_method", "", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["Scegli prima un metodo"]),
         ("frame_method", "bonded", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["non si usa con", "Congiunzioni incollate"]),
@@ -460,6 +460,71 @@ fn every_refused_joining_edit_says_why() {
             let i = p.draft_keys.iter().position(|k| k == key).unwrap();
             assert_eq!(p.draft[i], value, "the choice stays in the panel");
         }
+    }
+}
+
+/// A box or a list changed as a person does it: nothing is applied.
+fn put_draft(h: &mut Harness<'static, State>, key: &str, value: &str) {
+    let p = app(h).panel().unwrap();
+    let mut draft = p.draft.clone();
+    draft[p.draft_keys.iter().position(|k| k == key).unwrap_or_else(|| panic!("no {key} in {}: {:?}", p.cmd, p.draft_keys))] = value.into();
+    app(h).typed(draft);
+    settle(h);
+}
+
+fn refused(h: &mut Harness<'static, State>) -> Option<String> {
+    app(h).apply_panel();
+    settle(h);
+    app(h).panel().unwrap().error.clone()
+}
+
+/// The refusals batch's rules on the panels that take a weight's inputs.
+#[test]
+fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
+    for lang in [Lang::It, Lang::De] {
+        let tig = serde_json::json!({"default": {"method": "tig"}});
+        // A measure out of its limits: its box is marked, and a list that does
+        // not mend it leaves the refusal up.
+        let mut h = joints_with(tig, serde_json::json!({}));
+        app(&mut h).settings.lang = lang;
+        settle(&mut h);
+        let label = |key: &str| lang.t(key).to_owned();
+        put_draft(&mut h, "d.fillet_radius_mm", "99");
+        let said = refused(&mut h).expect("99 mm accepted");
+        assert!(said.contains(&label("joints.weld")) && said.contains("6 mm"), "{lang:?}: {said:?}");
+        let p = app(&mut h).panel().unwrap();
+        let marked = p.error_field.map(|i| p.draft_keys[i].clone());
+        assert_eq!(marked.as_deref(), Some("d.fillet_radius_mm"), "{lang:?}");
+        put_draft(&mut h, "d.filler_alloy", "er80s_d2");
+        assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(said.as_str()), "{lang:?}: still refused");
+        // A new method takes the box away, and the refusal with it.
+        app(&mut h).form_instant("frame_method", "bonded");
+        settle(&mut h);
+        assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: moot");
+
+        // A filler that misses the metal: gone once the list is put back.
+        let mut h = joints_with(serde_json::json!({"default": {"method": "tig"}}), serde_json::json!({}));
+        app(&mut h).settings.lang = lang;
+        settle(&mut h);
+        put_draft(&mut h, "d.filler_alloy", "er4043");
+        let said = refused(&mut h).expect("er4043 accepted on steel");
+        assert!(said.contains("er4043") && said.contains(&label("diagram.mass.material.steel")), "{lang:?}: {said:?}");
+        put_draft(&mut h, "d.filler_alloy", "er70s_2");
+        assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: put back");
+
+        // A material the joints cannot take: kept while another tube changes,
+        // gone once its own list is put back.
+        app(&mut h).close_panel();
+        app(&mut h).open_command("material");
+        settle(&mut h);
+        put_draft(&mut h, "mat.top_tube", "carbon");
+        let said = refused(&mut h).expect("carbon accepted on TIG");
+        assert_ne!(said, lang.t("refusal.fallback"), "{lang:?}");
+        assert!(said.contains(&label("joints.method.tig")), "{lang:?}: {said:?}");
+        put_draft(&mut h, "mat.down_tube", "steel");
+        assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(said.as_str()), "{lang:?}: still refused");
+        put_draft(&mut h, "mat.top_tube", "");
+        assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: put back");
     }
 }
 
@@ -551,4 +616,61 @@ fn a_wait_that_fails_on_screen_hands_retry_the_keyboard() {
     }
     MODULE.set(Status::Ready);
     TEXTS.set(Status::Ready);
+}
+
+/// Retry, a refusal's line and a grey button's reason stay on a small phone, at
+/// the normal and the largest text size.
+#[test]
+fn retry_refusal_and_reason_lines_fit_small_phones() {
+    for (size, scale) in [(egui::vec2(320.0, 568.0), 1.0), (egui::vec2(320.0, 568.0), 1.5), (egui::vec2(390.0, 844.0), 1.0), (egui::vec2(390.0, 844.0), 1.5)] {
+        for lang in Lang::ALL {
+            let at = format!("{size:?} x{scale} {lang:?}");
+            let mut h = phone();
+            app(&mut h).settings.lang = lang;
+            app(&mut h).settings.ui_scale = scale;
+            settle(&mut h);
+            h.set_size(size / scale);
+            settle(&mut h);
+            let screen = h.ctx.content_rect().expand(0.5);
+            let fits = |rect: Option<Rect>, what: &str| {
+                let rect = rect.unwrap_or_else(|| panic!("{at}: no {what}"));
+                assert!(screen.contains_rect(rect), "{at}: {what} off the screen: {rect:?}");
+            };
+            let line = |h: &Harness<'static, State>, text: &str| {
+                h.query_all_by(|n| (n.label().as_deref() == Some(text) || n.value().as_deref() == Some(text)) && n.bounding_box().is_some())
+                    .next()
+                    .map(|n| n.rect())
+            };
+            for cmd in ["cut_list", "cnc"] {
+                app(&mut h).close_panel();
+                settle(&mut h);
+                MODULE.set(Status::Failed);
+                app(&mut h).open_command(cmd);
+                settle(&mut h);
+                fits(line(&h, lang.t("officina.loadFailed")), "failure line");
+                fits(find(&h, Role::Button, lang.t("parts.retry")), "Retry");
+                MODULE.set(Status::Ready);
+                settle(&mut h);
+                // What is under the fold has to be whole once scrolled to.
+                let scroll = |h: &mut Harness<'static, State>| {
+                    h.event(Event::PointerMoved(screen.lerp_inside(egui::vec2(0.5, 0.45))));
+                    let delta = egui::vec2(0.0, -300.0);
+                    let unit = egui::MouseWheelUnit::Point;
+                    h.event(Event::MouseWheel { unit, delta, phase: TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: Default::default() });
+                    h.run_steps(20);
+                };
+                if cmd == "cnc" {
+                    scroll(&mut h);
+                    fits(line(&h, lang.t("officina.needProfile")), "reason under Calculate");
+                } else {
+                    let index = app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == "tilt").expect("tilt");
+                    app(&mut h).panel_mut().unwrap().draft[index] = "999".into();
+                    settle(&mut h);
+                    assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+                    settle(&mut h);
+                    fits(line(&h, lang.t("shop.invalidFixture")), "refusal line");
+                }
+            }
+        }
+    }
 }

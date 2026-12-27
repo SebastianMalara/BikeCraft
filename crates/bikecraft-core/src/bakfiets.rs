@@ -73,11 +73,17 @@ impl Configuration {
             ("bucket_height_mm", self.bucket_height_mm, 50., 650.),
         ] {
             if !(min..=max).contains(&value) {
-                return Err(CoreError::new(
+                let error = CoreError::new(
                     "validation_error",
                     format!("/payload/configuration/{field}"),
                     format!("{field} must be between {min} and {max}"),
-                ));
+                )
+                .range(field, min, max, true);
+                return Err(if field.ends_with("_deg") {
+                    error.unit("deg")
+                } else {
+                    error
+                });
             }
         }
         Ok(())
@@ -182,6 +188,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                     "/payload/handlebar_deg",
                     "Handlebar angle must be between -70 and 70 degrees",
                 )
+                .range("handlebar_deg", -70., 70., true)
+                .unit("deg")
             })?,
     };
     let frame = geometry::solve(&spec, resources)?;

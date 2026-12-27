@@ -1,4 +1,44 @@
 {
+  "diagram.refusal.step": {
+    "it": "{field}: usa un valore tra {min} e {max} ms, a passi di {step} ms.",
+    "en": "{field}: use a value from {min} to {max} ms, in steps of {step} ms.",
+    "de": "{field}: Verwende einen Wert von {min} bis {max} ms in Schritten von {step} ms.",
+    "es": "{field}: usa un valor entre {min} y {max} ms, en pasos de {step} ms.",
+    "fr": "{field} : utilisez une valeur comprise entre {min} et {max} ms, par pas de {step} ms.",
+    "pt": "{field}: use um valor entre {min} e {max} ms, em passos de {step} ms."
+  },
+  "diagram.export.gifTooLarge": {
+    "it": "L’animazione è troppo grande: riduci la larghezza o i fotogrammi.",
+    "en": "The animation is too large: reduce the width or the frames.",
+    "de": "Die Animation ist zu groß: Verringere die Breite oder die Bildanzahl.",
+    "es": "La animación es demasiado grande: reduce la anchura o los fotogramas.",
+    "fr": "L’animation est trop volumineuse : réduisez la largeur ou le nombre d’images.",
+    "pt": "A animação é demasiado grande: reduza a largura ou os fotogramas."
+  },
+  "diagram.export.imageTooLarge": {
+    "it": "L’immagine supererebbe 6000 pixel per lato o 20 megapixel: usa una larghezza o una risoluzione minore.",
+    "en": "The picture would be over 6000 pixels on a side or 20 megapixels: use a smaller width or resolution.",
+    "de": "Das Bild wäre größer als 6000 Pixel je Seite oder 20 Megapixel: Verwende eine kleinere Breite oder Auflösung.",
+    "es": "La imagen superaría 6000 píxeles por lado o 20 megapíxeles: usa una anchura o resolución menor.",
+    "fr": "L’image dépasserait 6000 pixels par côté ou 20 mégapixels : utilisez une largeur ou une résolution plus petite.",
+    "pt": "A imagem ultrapassaria 6000 píxeis por lado ou 20 megapíxeis: use uma largura ou resolução menor."
+  },
+  "diagram.refusal.zeroOr": {
+    "it": "{field}: usa 0, oppure un valore da {min} ({other}) a {max}.",
+    "en": "{field}: use 0, or a value from {min} ({other}) to {max}.",
+    "de": "{field}: Verwende 0 oder einen Wert von {min} ({other}) bis {max}.",
+    "es": "{field}: usa 0, o un valor entre {min} ({other}) y {max}.",
+    "fr": "{field} : utilisez 0, ou une valeur comprise entre {min} ({other}) et {max}.",
+    "pt": "{field}: use 0, ou um valor entre {min} ({other}) e {max}."
+  },
+  "diagram.refusal.beyond": {
+    "it": "Aumenta “{field}” almeno a {n} per correggerla.",
+    "en": "Raise “{field}” to at least {n} to correct it.",
+    "de": "Erhöhe „{field}“ auf mindestens {n}, um das zu korrigieren.",
+    "es": "Sube «{field}» al menos a {n} para corregirlo.",
+    "fr": "Augmentez « {field} » à {n} au moins pour la corriger.",
+    "pt": "Aumente “{field}” para pelo menos {n} para corrigir."
+  },
   "diagram.refusal.below": {
     "it": "{field}: usa un valore minore di {limit}.",
     "en": "{field}: use a value below {limit}.",
@@ -16,28 +56,20 @@
     "pt": "{field}: use um valor superior a {limit}."
   },
   "diagram.refusal.from": {
-    "it": "{field}: usa un valore da {min} in su, ma minore di {max}.",
-    "en": "{field}: use a value from {min} up to, but below, {max}.",
+    "it": "{field}: usa un valore di almeno {min}, ma minore di {max}.",
+    "en": "{field}: use a value of at least {min}, but below {max}.",
     "de": "{field}: Verwende einen Wert ab {min}, aber unter {max}.",
     "es": "{field}: usa un valor desde {min}, pero menor que {max}.",
     "fr": "{field} : utilisez une valeur à partir de {min}, mais inférieure à {max}.",
     "pt": "{field}: use um valor a partir de {min}, mas inferior a {max}."
   },
-  "diagram.refusal.after": {
-    "it": "{field}: usa un valore maggiore di {min}, fino a {max}.",
-    "en": "{field}: use a value above {min}, up to {max}.",
-    "de": "{field}: Verwende einen Wert über {min} bis {max}.",
-    "es": "{field}: usa un valor mayor que {min}, hasta {max}.",
-    "fr": "{field} : utilisez une valeur supérieure à {min}, jusqu’à {max}.",
-    "pt": "{field}: use um valor superior a {min}, até {max}."
-  },
-  "diagram.refusal.whole": {
-    "it": "Solo numeri interi.",
-    "en": "Whole numbers only.",
-    "de": "Nur ganze Zahlen.",
-    "es": "Solo números enteros.",
-    "fr": "Nombres entiers uniquement.",
-    "pt": "Apenas números inteiros."
+  "diagram.refusal.atLeast": {
+    "it": "{field}: usa un valore di almeno {min}.",
+    "en": "{field}: use a value of {min} or more.",
+    "de": "{field}: Verwende einen Wert ab {min}.",
+    "es": "{field}: usa un valor de {min} o más.",
+    "fr": "{field} : utilisez une valeur d’au moins {min}.",
+    "pt": "{field}: use um valor a partir de {min}."
   },
   "diagram.refusal.mismatch": {
     "it": "Le misure non combaciano: {first} {a}, {second} {b}. Imposta la stessa misura o scegli parti compatibili.",
@@ -70,14 +102,6 @@
     "es": "{joint}: hay ajustes sin método. Elige primero un método de unión.",
     "fr": "{joint} : des réglages n’ont pas de méthode. Choisissez d’abord une méthode d’assemblage.",
     "pt": "{joint}: há definições sem método. Escolha primeiro um método de união."
-  },
-  "diagram.refusal.jointRange": {
-    "it": "{joint}, {setting}: per {method} il valore va da {min} a {max}.",
-    "en": "{joint}, {setting}: for {method} the value goes from {min} to {max}.",
-    "de": "{joint}, {setting}: Für {method} liegt der Wert zwischen {min} und {max}.",
-    "es": "{joint}, {setting}: para {method} el valor va de {min} a {max}.",
-    "fr": "{joint}, {setting} : pour {method}, la valeur va de {min} à {max}.",
-    "pt": "{joint}, {setting}: para {method} o valor vai de {min} a {max}."
   },
   "diagram.refusal.jointSetting": {
     "it": "{joint}: «{setting}» non si usa con {method}, ma ha ancora un valore salvato.",
@@ -398,5 +422,29 @@
     "es": "Longitud de la maneta",
     "fr": "Longueur du levier",
     "pt": "Comprimento da manete"
+  },
+  "diagram.refusal.massCenter": {
+    "it": "Scegli una base del baricentro oppure svuota i campi del baricentro.",
+    "en": "Choose a centre basis, or empty the centre boxes.",
+    "de": "Wähle eine Basis für den Schwerpunkt oder leere die Schwerpunktfelder.",
+    "es": "Elige una base del centro de masa o vacía los campos del centro.",
+    "fr": "Choisissez une base du centre de masse ou videz les champs du centre.",
+    "pt": "Escolha uma base do centro de massa ou esvazie os campos do centro."
+  },
+  "diagram.refusal.massVolume": {
+    "it": "Volume e materiale valgono solo con la base «Calcolata»: scegli quella base o svuota quei campi.",
+    "en": "Volume and material count only with the “Calculated” basis: choose it or empty those boxes.",
+    "de": "Volumen und Material zählen nur mit der Basis „Berechnet“: Wähle sie oder leere diese Felder.",
+    "es": "El volumen y el material solo cuentan con la base «Calculada»: elígela o vacía esos campos.",
+    "fr": "Le volume et le matériau ne comptent qu’avec la base « Calculée » : choisissez-la ou videz ces champs.",
+    "pt": "Volume e material só contam com a base «Calculada»: escolha-a ou esvazie esses campos."
+  },
+  "diagram.refusal.massValue": {
+    "it": "Con la base «Calcolata» la massa si ricava dal volume: scegli un’altra base o svuota la massa e la sua incertezza.",
+    "en": "With the “Calculated” basis the mass comes from the volume: choose another basis or empty the mass and its uncertainty.",
+    "de": "Mit der Basis „Berechnet“ ergibt sich die Masse aus dem Volumen: Wähle eine andere Basis oder leere Masse und Unsicherheit.",
+    "es": "Con la base «Calculada» la masa sale del volumen: elige otra base o vacía la masa y su incertidumbre.",
+    "fr": "Avec la base « Calculée », la masse vient du volume : choisissez une autre base ou videz la masse et son incertitude.",
+    "pt": "Com a base «Calculada» a massa vem do volume: escolha outra base ou esvazie a massa e a sua incerteza."
   }
 }

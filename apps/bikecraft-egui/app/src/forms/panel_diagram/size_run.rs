@@ -2,11 +2,14 @@
 use crate::forms::diagram::{self, Slot, Spec};
 use egui::{Id, Ui};
 
-use super::{input, json, numeric_field, projects, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
+use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
 use crate::export_job;
 use bikecraft_core::size_run::{self, active};
 use bikecraft_sheet_pdf::job::Job;
 use bikecraft_ui_kit::widgets;
+
+/// What a count box holds once emptied: a missing value, never a number.
+const EMPTIED: f64 = -1e300;
 
 const STEP_FIELDS: [[&str; 3]; 2] = [["down_stack", "down_reach", "down_seat"], ["up_stack", "up_reach", "up_seat"]];
 
@@ -34,6 +37,8 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             ui.label(l.t("run.sizeRun.suggested"));
         }
     });
+    state.boxes.push(("label/0".into(), Id::unique(("size-label", 0_i64))));
+    say(ui, &state.under, &mut state.said_at, &state.boxes[state.boxes.len() - 1..]);
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(l.t("run.sizeRun.catalogue"));
         let current = state.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
@@ -73,15 +78,39 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                 *draft = serde_json::from_value::<[f64; 3]>(r[key].clone()).ok().map(|steps| steps.map(|n| n.to_string()));
             }
             let has_source = r["source"].is_string();
-            let mut n = r[count].as_i64().unwrap_or(2);
-            ui.horizontal_wrapped(|ui| {
+            let mut n = match r.get(count) {
+                Some(Value::Null) => EMPTIED,
+                value => value.and_then(Value::as_f64).unwrap_or(2.),
+            };
+            let from = state.boxes.len();
+            fixed_row(ui, Id::unique(("size-count", count)), |ui| {
                 let heading = ui.strong(l.t(title));
                 let count_label = ui.label(l.t("run.sizeRun.count"));
-                let count_field = ui.add(egui::DragValue::new(&mut n).range(0..=12)).labelled_by(heading.id).labelled_by(count_label.id);
-                if numeric_field(count_field).changed() {
-                    r[count] = json!(n);
+                let number = measure(l, &mut n)
+                    .custom_formatter(move |v, digits| if v == EMPTIED { String::new() } else { l.number(v, *digits.end()) })
+                    .custom_parser(|s| if s.trim().is_empty() { Some(EMPTIED) } else { parse_step(s) });
+                let count_field = numeric_field(ui.add(number).labelled_by(heading.id).labelled_by(count_label.id));
+                state.boxes.push((count.into(), count_field.id));
+                if count_field.changed() {
+                    // Dragging an emptied box starts from none.
+                    if count_field.dragged() {
+                        n = if n < EMPTIED / 2. { 0. } else { n.round() };
+                    }
+                    r[count] = if n < EMPTIED / 2. {
+                        Value::Null
+                    } else if n.fract() == 0. && n.abs() < 1e9 {
+                        json!(n as i64)
+                    } else {
+                        json!(n)
+                    };
                 }
-                if n == 0 {
+                if n == EMPTIED {
+                    ui.ctx().accesskit_node_builder(count_field.id, |node| {
+                        node.clear_numeric_value();
+                        node.set_value("");
+                    });
+                }
+                if n == 0. {
                     ui.label(l.t("run.sizeRun.unused"));
                 }
                 if draft.is_some() {
@@ -94,10 +123,11 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                     ui.label(l.t("run.sizeRun.inherited"));
                 }
             });
+            say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
             let mut values =
                 draft.clone().unwrap_or_else(|| if has_source { steps[i].map(|n| l.number(n, 2)) } else { Default::default() });
             let mut changed = false;
-            ui.horizontal_wrapped(|ui| {
+            fixed_row(ui, Id::unique(("size-steps", key)), |ui| {
                 let names = ["Stack", "Reach", l.t("run.sizeRun.seat")];
                 let labels: [_; 3] = std::array::from_fn(|j| format!("{} {}", char::from(b'A' + (i * 3 + j) as u8), names[j]));
                 let font = egui::TextStyle::Body.resolve(ui.style());
@@ -139,6 +169,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                             .inner;
                         changed |= input.changed();
                         fields.push((field, name, input.id));
+                        state.boxes.push((field.into(), input.id));
                     });
                 }
             });
@@ -171,27 +202,31 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     }
     guide(ui, options, l, "size_run", &fields);
     egui::CollapsingHeader::new(l.t("run.angleLimits")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
-        let fields = ui
-            .horizontal_wrapped(|ui| {
-                [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
-                    let name = l.t(name);
-                    (key, name, input(ui, l, &format!("{letter} {name}"), &mut r[key], 0.).id)
-                })
+        let from = state.boxes.len();
+        let fields = fixed_row(ui, Id::unique("size-angles"), |ui| {
+            [("head_angle_limit", "run.ha", 'A'), ("seat_angle_limit", "run.sa", 'B')].map(|(key, name, letter)| {
+                let name = l.t(name);
+                let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], 0.).id;
+                state.boxes.push((key.into(), id));
+                (key, name, id)
             })
-            .inner;
+        });
+        say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_angles", &fields);
     });
     egui::CollapsingHeader::new(l.t("run.targets")).wrap_mode(egui::TextWrapMode::Wrap).show(ui, |ui| {
-        let fields = ui
-            .horizontal_wrapped(|ui| {
-                [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
-                    |(key, name, initial, letter)| {
-                        let name = l.t(name);
-                        (key, name, input(ui, l, &format!("{letter} {name}"), &mut r[key], initial).id)
-                    },
-                )
-            })
-            .inner;
+        let from = state.boxes.len();
+        let fields = fixed_row(ui, Id::unique("size-targets"), |ui| {
+            [("height", "run.height", 1756., 'A'), ("height_step", "run.interval", 50., 'B'), ("clearance", "run.room", 50., 'C')].map(
+                |(key, name, initial, letter)| {
+                    let name = l.t(name);
+                    let id = input(ui, l, &format!("{letter} {name}"), &mut r[key], initial).id;
+                    state.boxes.push((key.into(), id));
+                    (key, name, id)
+                },
+            )
+        });
+        say(ui, &state.under, &mut state.said_at, &state.boxes[from..]);
         guide(ui, options, l, "size_run_targets", &fields);
         ui.horizontal_wrapped(|ui| {
             for (group, name) in [
@@ -205,6 +240,164 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             }
         });
     });
+}
+
+/// Keeps the box being typed in where it is on screen, whatever the live preview puts in or
+/// takes out above it: the scroll follows, and true says so. While the box has the focus the
+/// content does not get shorter either, or the end of the scroll would push it down.
+fn hold(state: &mut Editor, ui: &mut Ui) -> bool {
+    let focused = ui.memory(|m| m.focused()).filter(|id| state.boxes.iter().any(|(_, b)| b == id));
+    let Some((id, field)) = focused.and_then(|id| Some((id, ui.ctx().read_response(id)?))) else {
+        state.held = None;
+        return false;
+    };
+    let y = field.rect.top() - ui.min_rect().top();
+    let mut moved = 0.;
+    if let Some((_, was, height)) = state.held.filter(|held| held.0 == id) {
+        moved = y - was;
+        let short = height + moved - ui.min_rect().height();
+        if short > 0. {
+            ui.add_space(short);
+        }
+    }
+    state.held = Some((id, y, ui.min_rect().height()));
+    let follow = moved.abs() >= 0.5;
+    if follow {
+        ui.scroll_with_delta_animation(egui::vec2(0., -moved), egui::style::ScrollAnimation::none());
+    }
+    follow
+}
+
+/// The number typed in the size window that the rules or the engine refuse, as (its box's
+/// rule name, the sentence). `judged` are the rows of the preview of these very rules, or
+/// nothing before it has answered. Before it, only what stops the whole preview is judged:
+/// the counts, the run's own numbers, the rider's measures of every row and the base's
+/// contacts. What one size cannot take is the engine's to say, on that size's row.
+pub(super) fn refusal(lang: Lang, rules: &Value, judged: &Value) -> Option<(String, String)> {
+    let said = |id: &str, field: &str, lo: String, hi: String| lang.f(id, &[("field", field), ("min", &lo), ("max", &hi)]);
+    let closed = "geometry.range.closed";
+    let counts = [("smaller", "run.sizeRun.smaller"), ("larger", "run.sizeRun.larger")];
+    for (key, name) in counts {
+        if rules.get(key).is_some_and(Value::is_null) {
+            return Some((key.into(), lang.f("field_invalid", &[("field", lang.t(name)), ("text", "")])));
+        }
+        let Some(n) = rules[key].as_f64() else { continue };
+        if !(0. ..=12.).contains(&n) {
+            return Some((key.into(), said(closed, lang.t(name), "0".into(), "12".into())));
+        }
+        if n.fract() != 0. {
+            return Some((key.into(), format!("{}: {}", lang.t(name), lang.t("diagram.refusal.whole"))));
+        }
+    }
+    for (key, name, positive, unit) in [
+        ("height", "run.height", true, " mm"),
+        ("height_step", "run.interval", true, " mm"),
+        ("clearance", "run.room", false, " mm"),
+        ("head_angle_limit", "run.ha", false, "°"),
+        ("seat_angle_limit", "run.sa", false, "°"),
+    ] {
+        if rules[key].as_f64().is_some_and(|n| n < 0. || positive && n == 0.) {
+            let limit = format!("0{unit}");
+            let id = if positive { "diagram.refusal.above" } else { "diagram.refusal.atLeast" };
+            return Some((key.into(), lang.f(id, &[("field", lang.t(name)), ("limit", &limit), ("min", &limit)])));
+        }
+    }
+    // A size's sentence: its name as typed, or the engine's for its place in the run.
+    let base = rules["base"].as_str().unwrap_or_default();
+    let refused = |number: i64, key: &str, how: &str, name: &str, lo: f64, hi: f64, unit: &str| {
+        let typed = rules["rows"][number.to_string()]["label"].as_str().filter(|_| number != 0);
+        let size = typed.map_or_else(|| bikecraft_core::size_run::label(base, number as i32), str::to_owned);
+        let mut sentence = said(how, &format!("{size} · {name}"), format!("{lo}{unit}"), format!("{hi}{unit}"));
+        // A size the count no longer reaches has no row: say how to get to it.
+        let (count, count_name) = counts[usize::from(number > 0)];
+        if rules[count].as_i64().is_some_and(|n| number.abs() > n) {
+            let how = [("field", lang.t(count_name)), ("n", &number.abs().to_string())];
+            sentence = format!("{sentence} {}", lang.f("diagram.refusal.beyond", &how));
+        }
+        Some((format!("rows/{number}/{key}"), sentence))
+    };
+    for (id, row) in rules["rows"].as_object()? {
+        let number: i64 = id.parse().unwrap_or_default();
+        for (key, name, lo, hi) in [
+            ("inseam", "riderProfile.field.inseam_mm", 450., 1100.),
+            ("arm", "riderProfile.field.arm_mm", 450., 950.),
+            ("torso", "riderProfile.field.torso_mm", 350., 850.),
+            ("foot", "riderProfile.field.foot_mm", 150., 350.),
+            ("lower", "run.lower", 900., 2300.),
+            ("upper", "run.upper", 900., 2300.),
+        ] {
+            if row[key].as_f64().is_some_and(|n| !(lo..=hi).contains(&n)) {
+                return refused(number, key, closed, lang.t(name), lo, hi, " mm");
+            }
+        }
+        for (key, value) in row["fit"].as_object().into_iter().flatten().filter(|_| number == 0) {
+            if value.as_f64().is_some_and(|n| n.abs() > 10_000.) {
+                let name = lang.t(&format!("fit.input.{key}"));
+                return refused(number, &format!("fit/{key}"), closed, name, -10_000., 10_000., " mm");
+            }
+        }
+    }
+    // A size being made that failed: its box is named when the engine's reason is a range.
+    for row in judged.as_array().into_iter().flatten().filter(|row| row["selected"] == true) {
+        let why = &row["refused"];
+        let (Some(rule), Some(field), Some(lo), Some(hi)) = (why[0].as_str(), why[1].as_str(), why[2].as_f64(), why[3].as_f64()) else {
+            continue;
+        };
+        let (key, name) = match field {
+            "stack" => (field.to_owned(), "Stack"),
+            "reach" => (field.to_owned(), "Reach"),
+            "seat_length" => (field.to_owned(), lang.t("run.seat")),
+            "head_angle" => (field.to_owned(), lang.t("run.ha")),
+            "seat_angle" => (field.to_owned(), lang.t("run.sa")),
+            "front_bsd" | "rear_bsd" => ("wheel_bsd".to_owned(), "BSD"),
+            "front_tire_height" => (field.to_owned(), lang.t("geometry.field.front_tire_height")),
+            "rear_tire_height" => (field.to_owned(), lang.t("geometry.field.rear_tire_height")),
+            _ => match field.strip_prefix("measurement:") {
+                Some(contact) => (format!("fit/{contact}"), lang.t(&format!("fit.input.{contact}"))),
+                None => continue,
+            },
+        };
+        let how = if rule == "open" { "geometry.range.open" } else { closed };
+        let unit = if why[4] == "deg" { "°" } else { " mm" };
+        return refused(row["id"].as_i64()?, &key, how, name, lo, hi, unit);
+    }
+    None
+}
+
+/// Why one size could not be made, named, with what to change; never the engine's words.
+pub(super) fn row_sentence(lang: Lang, row: &Value) -> Option<String> {
+    let message = row["error"]["message"].as_str()?;
+    let locked = ["Cannot satisfy ground", "Locked", "Review Solve", "Unmet ground", "Conflicting"];
+    let id = if locked.iter().any(|part| message.contains(part)) {
+        "run.sizeRun.rowGround"
+    } else if message.contains("Invalid frame specification") {
+        "run.sizeRun.rowFrame"
+    } else {
+        "run.sizeRun.rowOther"
+    };
+    Some(lang.f(id, &[("size", row["label"].as_str().unwrap_or_default())]))
+}
+
+/// Marks the refused box as the other panels do, and gives it focus back once for each
+/// sentence, when the person leaves it.
+fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
+    let Some((key, said)) = &state.refused else {
+        state.focused = None;
+        return;
+    };
+    let Some(&(_, id)) = state.boxes.iter().find(|(k, _)| k == key) else { return };
+    let Some(field) = ui.ctx().read_response(id) else { return };
+    ui.painter().rect_stroke(field.rect, 4., egui::Stroke::new(1.5, error), egui::StrokeKind::Outside);
+    if ui.ctx().has_accesskit_node(id) {
+        ui.ctx().accesskit_node_builder(id, |node| node.set_invalid(egui::accesskit::Invalid::True));
+        describe(ui, id, caption);
+    }
+    if state.focused.as_ref() != Some(said) && field.lost_focus() {
+        state.focused = Some(said.clone());
+        field.scroll_to_me(Some(egui::Align::Center));
+        ui.ctx().data_mut(|d| d.insert_temp(Id::NULL.with("size-run-focus"), Some(id)));
+        ui.ctx().request_repaint();
+    }
 }
 
 fn describe(ui: &Ui, field: Id, caption: Id) {
@@ -292,7 +485,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
     let mut state = state.or_else(|| app.doc_mut().paused_run.take()).unwrap_or_else(|| Box::new(Editor::open(app)));
     if std::mem::take(&mut state.confirm_requested) {
-        if state.reply["can_apply"] == true && !state.missing_steps() && !state.invalid_label && !state.selected().is_empty() {
+        if state.reply["can_apply"] == true && state.error.is_empty() && !state.missing_steps() && !state.invalid_label && !state.selected().is_empty() {
             state.apply = true;
         } else {
             state.recover = true;
@@ -301,12 +494,23 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     let applying = state.apply;
     let next = state.update(app, body);
     let mut notice_rect = None;
-    if invalid_steps(&state) {
+    // By the create button: why it is grey, when that is not on screen elsewhere.
+    let footnote = if invalid_steps(&state) {
+        Some(lang.t("run.sizeRun.number").to_owned())
+    } else {
+        state.refused.as_ref().filter(|_| state.unseen).map(|(_, said)| said.clone())
+    };
+    if let Some(text) = &footnote {
         let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
-        let galley = ui.painter().layout(lang.t("run.sizeRun.number").into(), font, app.tokens.error, foot.width() - 24.);
-        let bottom = body.max_rect().bottom();
+        // Its strip is cut off the foot of the fields: as wide as they are, so that a drawing
+        // standing beside them is not under it, and not there when no field would be left.
+        let room = body.max_rect();
+        let galley = ui.painter().layout(text.clone(), font, app.tokens.error, room.width());
+        let bottom = room.bottom();
         let top = bottom - galley.size().y;
-        notice_rect = Some(Rect::from_min_max(egui::pos2(foot.left() + 12., top), egui::pos2(foot.right() - 12., bottom)));
+        notice_rect = (top - 4. - room.top() >= 24.).then(|| Rect::from_min_max(egui::pos2(room.left(), top), egui::pos2(room.right(), bottom)));
+    }
+    if let Some(top) = notice_rect.map(|r| r.top()) {
         let mut clip = body.clip_rect();
         clip.max.y = top - 4.;
         body.set_clip_rect(clip);
@@ -314,6 +518,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
 
     let mut inspect_now = false;
+    let mut follow = false;
+    // Where this frame put the refusal's sentence.
+    let mut sentence = None;
     let opened = app.panel().unwrap().opened;
     let width = crate::form_ui::drawing_width(body);
     let scroll = egui::ScrollArea::vertical()
@@ -327,12 +534,25 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             if state.apply {
                 ui.disable();
             }
+            // A sentence goes under its box when that box is on screen; else by the comparison.
+            state.under = state
+                .refused
+                .clone()
+                .or_else(|| state.invalid_label.then(|| (format!("label/{}", state.edited_label), lang.t("run.invalidLabel").into())))
+                .filter(|(key, _)| state.boxes.iter().any(|(k, _)| k == key));
+            if state.under.is_none() {
+                ui.data_mut(|d| d.remove_temp::<String>(Id::NULL.with("size-run-said")));
+            }
+            state.said_at = None;
+            state.boxes.clear();
             setup(&mut state, ui, lang, app.engine.svg_options());
             let fresh = state.key == state.request_key(app);
             let bad_step = invalid_steps(&state);
             let error = !state.error.is_empty() || state.invalid_label;
             let message = if bad_step {
                 lang.t("run.sizeRun.number")
+            } else if let Some((_, said)) = state.refused.as_ref().filter(|_| fresh) {
+                said
             } else if state.missing_steps() || state.rules["base"].as_str().is_none_or(|s| s.trim().is_empty()) {
                 lang.t("run.sizeRun.complete")
             } else if state.selected().is_empty() {
@@ -343,7 +563,8 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 if state.invalid_label {
                     lang.t("run.invalidLabel")
                 } else {
-                    &state.error
+                    // A sentence's name, worded as it is drawn.
+                    lang.t(&state.error)
                 }
             } else if state.reply["can_apply"] == false {
                 lang.t("run.sizeRun.failed")
@@ -364,8 +585,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     app.announcements.status(message);
                 }
             }
-            if !bad_step && !message.is_empty() {
-                ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message);
+            let message = message.to_owned();
+            let below = state.under.as_ref().is_some_and(|(_, said)| *said == message);
+            let caption = (!bad_step && !below && !message.is_empty())
+                .then(|| ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id);
+            // The boxes below keep their ids, and the focus, whether or not a message shows.
+            if caption.is_none() {
+                ui.skip_ahead_auto_ids(1);
             }
             if let Some(document) = state.oversized.as_ref().filter(|_| state.key == state.request_key(app)) {
                 let download = ui.button(lang.t("run.download"));
@@ -381,6 +607,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             state.comparison(ui, lang, app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
+            sentence = state.said_at.or(caption);
+            if let Some(caption) = sentence.filter(|_| fresh) {
+                mark(&mut state, ui, app.tokens.error, caption);
+            }
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
                 let rect = focused.rect;
                 let clip = ui.clip_rect();
@@ -392,7 +622,23 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     focused.scroll_to_me(Some(egui::Align::Center));
                 }
             }
+            follow = hold(&mut state, ui);
         });
+    // Drawn again before it is shown, with the scroll moved.
+    if follow {
+        body.ctx().request_discard("the box being typed in stays where it is");
+    }
+    if state.refused.is_some() && state.key == state.request_key(app) {
+        let seen = sentence.and_then(|id| body.ctx().read_response(id)).is_some_and(|r| {
+            r.rect.top() >= scroll.inner_rect.top() - 1. && r.rect.bottom() <= scroll.inner_rect.bottom() + 1.
+        });
+        if state.unseen == seen {
+            state.unseen = !seen;
+            body.ctx().request_repaint();
+        }
+    } else if state.refused.is_none() {
+        state.unseen = false;
+    }
     state.pending = !state.excluded.is_empty() || state.rules != state.baseline || invalid_steps(&state);
     let reserved = notice_rect.map_or(0., |r| r.height() + 4.);
     crate::form_ui::remember_height(app, ui.ctx(), scroll.content_size.y + inset + reserved, None);
@@ -400,7 +646,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         ui.put(
             r,
             egui::Label::new(
-                egui::RichText::new(lang.t("run.sizeRun.number")).size(bikecraft_ui_kit::theme::size::FONT_SMALL).color(app.tokens.error),
+                egui::RichText::new(footnote.as_deref().unwrap_or_default())
+                    .size(bikecraft_ui_kit::theme::size::FONT_SMALL)
+                    .color(app.tokens.error),
             )
             .wrap(),
         )
@@ -422,12 +670,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                 }
                 return;
             }
-            Err(e) => {
+            Err(_) => {
                 state.apply = false;
                 state.apply_revision = None;
                 state.key = state.request_key(app);
-                let message = app.engine.refused(e);
-                state.error = crate::forms::localize_refusal(app, &app.engine.failure(message)).1;
+                state.error = "refusal.fallback".into();
             }
         }
     }
@@ -438,7 +685,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     }
     let count = state.selected().len();
     let enabled = count > 0 && fresh && !state.apply && !state.invalid_label && state.error.is_empty() && state.reply["can_apply"] == true;
-    let label = create_label(lang, count);
+    let label = state.create_label(lang, count);
     if state.create_label != label {
         state.create_label = label;
         ui.ctx().request_repaint();
@@ -468,15 +715,18 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     app.panel_mut().unwrap().sizes = Some(state);
 }
 
-fn create_label(l: Lang, count: usize) -> String {
-    if count == 1 {
-        l.t("run.one").to_owned()
-    } else {
-        l.f("run.create", &[("n", &count.to_string())])
-    }
-}
-
 impl Editor {
+    fn create_label(&self, l: Lang, count: usize) -> String {
+        // A refused count makes no number of sizes: the button names none.
+        if matches!(&self.refused, Some((key, _)) if key == "smaller" || key == "larger") {
+            l.t("cmd.size_run").trim_end_matches('…').to_owned()
+        } else if count == 1 {
+            l.t("run.one").to_owned()
+        } else {
+            l.f("run.create", &[("n", &count.to_string())])
+        }
+    }
+
     fn panel_diagram_inspect_action(&mut self, app: &BikeCraftApp, ui: &mut Ui) -> bool {
         let Some(link) = &self.destination else { return false };
         let l = app.lang();
@@ -509,12 +759,194 @@ impl Editor {
             if !allowed {
                 ui.label(l.t("run.sizeRun.inspectUnavailable"));
             }
-            (format!("{} → {name} · {title}", create_label(l, self.selected().len())), allowed)
+            (format!("{} → {name} · {title}", self.create_label(l, self.selected().len())), allowed)
         };
         let clicked = ui.add_enabled(fresh && allowed, egui::Button::new(label).wrap()).clicked();
         if ui.button(l.t("run.sizeRun.clearLink")).clicked() {
             self.destination = None;
         }
         clicked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+
+    /// The frames the window meets, as the app makes them.
+    fn frames() -> Vec<(&'static str, Value)> {
+        let engine = crate::engine::Engine::new().unwrap();
+        let special = |family: &str, variant: &str| {
+            let mut payload = json!({"family":family});
+            if !variant.is_empty() {
+                payload["variant"] = json!(variant);
+            }
+            engine.operation("project.special_frame.apply", payload).unwrap()
+        };
+        vec![
+            ("standard", engine.new_project("road", "en").unwrap()),
+            ("tandem diamond", special("tandem", "diamond")),
+            ("tandem step-through", special("tandem", "step-through")),
+            ("tandem mixte", special("tandem", "mixte")),
+            ("long john", special("long_john", "")),
+            ("wheel deck", special("wheel_deck", "")),
+        ]
+    }
+
+    fn rules() -> Value {
+        json!({"base":"L","smaller":1,"larger":1,"down":[10,5,10],"up":[10,5,10],"rows":{}})
+    }
+
+    /// The sizes -1 and 1 these rules ask for, minus `excluded`.
+    fn made(rules: &Value, excluded: &[i64]) -> Vec<i64> {
+        let count = |key: &str| rules[key].as_i64().unwrap_or(0);
+        [-1, 1].into_iter().filter(|n| (-count("smaller")..=count("larger")).contains(n) && !excluded.contains(n)).collect()
+    }
+
+    /// The window's refusal for these rules: before the preview, else after its reply.
+    fn window(doc: &Value, rules: &Value, excluded: &[i64]) -> Option<(String, String)> {
+        refusal(Lang::En, rules, &Value::Null).or_else(|| refusal(Lang::En, rules, &preview(doc, rules, excluded).ok()?["rows"]))
+    }
+
+    /// The preview as the window gets it, from its worker's job.
+    fn preview(doc: &Value, rules: &Value, excluded: &[i64]) -> Result<Value, String> {
+        let request = json!({"document":doc,"rules":rules,"action":"preview","selected":made(rules, excluded)});
+        let bytes = bikecraft_sheet_pdf::job::Job::SizeRun { request }.run()?;
+        Ok(serde_json::from_slice(&bytes).unwrap())
+    }
+
+    fn row(reply: &Value, id: i64) -> &Value {
+        reply["rows"].as_array().unwrap().iter().find(|row| row["id"] == id).unwrap()
+    }
+
+    #[test]
+    fn a_frame_box_is_named_only_for_the_range_the_engine_refused() {
+        let mut wrong = Vec::new();
+        let mut named = BTreeSet::new();
+        for (frame_name, doc) in frames() {
+            // Every limit each box has on some frame.
+            for (key, limits) in [
+                ("stack", &[200., 1000.][..]),
+                ("reach", &[100., 700., 2400.]),
+                ("seat_length", &[200., 800.]),
+                ("head_angle", &[45., 90.]),
+                ("seat_angle", &[45., 90.]),
+                ("wheel_bsd", &[100., 900.]),
+                ("front_tire_height", &[10., 150.]),
+                ("rear_tire_height", &[10., 150.]),
+            ] {
+                for &limit in limits {
+                    for value in [limit - 0.5, limit, limit + 0.5] {
+                        let mut r = rules();
+                        r["rows"]["-1"][key] = json!(value);
+                        let reply = preview(&doc, &r, &[]).unwrap();
+                        let Some((at, said)) = window(&doc, &r, &[]) else { continue };
+                        let engine = &row(&reply, -1)["refused"];
+                        let [lo, hi] = [2, 3].map(|i| engine[i].as_f64().unwrap_or(f64::NAN));
+                        // Named: the size failed, for that range, and the typed number is
+                        // outside it.
+                        if !row(&reply, -1)["error"].is_object() || at != format!("rows/-1/{key}") || (lo < value && value < hi) {
+                            wrong.push(format!("{frame_name} {key}={value}: {at} \"{said}\", engine {engine}"));
+                        }
+                        named.insert(key);
+                        // And a number inside it is not refused for it again.
+                        r["rows"]["-1"][key] = json!((value.clamp(lo, hi) + (lo + hi) / 2.) / 2.);
+                        if window(&doc, &r, &[]).is_some_and(|(_, again)| again == said) {
+                            wrong.push(format!("{frame_name} {key}={value}: \"{said}\" again from inside"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+        eprintln!("boxes the engine names: {named:?}");
+        // The other four are targets measured from the ground: the engine says they cannot be
+        // reached, never which range they are outside of.
+        assert_eq!(named, BTreeSet::from(["front_tire_height", "rear_tire_height", "seat_length", "wheel_bsd"]));
+    }
+
+    #[test]
+    fn every_rules_box_is_judged_as_the_preview_judges_it() {
+        let (_, doc) = frames().remove(0);
+        let mut wrong = Vec::new();
+        let mut probe = |name: String, r: Value| {
+            let reply = preview(&doc, &r, &[]);
+            let core = match &reply {
+                Err(_) => true,
+                Ok(reply) => reply["rows"].as_array().unwrap().iter().any(|row| row["error"].is_object() && r["rows"]["-1"]["fit"].is_object()),
+            };
+            let shown = window(&doc, &r, &[]).is_some();
+            if core != shown {
+                let why = reply.map(|reply| reply["rows"].clone().as_array().unwrap().iter().map(|row| row["error"]["message"].clone()).collect::<Vec<_>>());
+                wrong.push(format!("{name}: window {shown}, preview {why:?}"));
+            }
+        };
+        for (key, values) in [
+            ("smaller", &[-1.0_f64, 0., 0.5, 12., 13.][..]),
+            ("larger", &[-1., 0., 0.5, 12., 13.][..]),
+            ("height", &[-0.5, 0., 0.5][..]),
+            ("height_step", &[-0.5, 0., 0.5][..]),
+            ("clearance", &[-0.5, 0., 0.5][..]),
+            ("head_angle_limit", &[-0.5, 0., 0.5][..]),
+            ("seat_angle_limit", &[-0.5, 0., 0.5][..]),
+        ] {
+            for &value in values {
+                let mut r = rules();
+                r[key] = if value.fract() == 0. { json!(value as i64) } else { json!(value) };
+                probe(format!("{key}={value}"), r);
+            }
+        }
+        for (key, lo, hi) in [("inseam", 450., 1100.), ("arm", 450., 950.), ("torso", 350., 850.), ("foot", 150., 350.), ("lower", 900., 2300.), ("upper", 900., 2300.)] {
+            for value in [lo - 0.5, lo, lo + 0.5, hi - 0.5, hi, hi + 0.5] {
+                let mut r = rules();
+                r["rows"]["-1"][key] = json!(value);
+                probe(format!("{key}={value}"), r);
+            }
+        }
+        for key in ["saddle_height", "saddle_x", "saddle_z", "bar_x", "bar_z", "hands_x", "hands_z"] {
+            for value in [-10_000.5, -10_000., 10_000., 10_000.5] {
+                let mut r = rules();
+                r["rows"]["-1"]["fit"][key] = json!(value);
+                probe(format!("fit/{key}={value}"), r);
+            }
+        }
+        assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_size_that_is_not_made_blocks_only_what_the_preview_blocks() {
+        let (_, doc) = frames().remove(0);
+        let mut wrong = Vec::new();
+        // (what, row, excluded sizes, smaller count, field, value)
+        for (row, excluded, smaller, field, value) in [
+            ("0", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[-1][..], 1, "fit/saddle_x", 20_000.),
+            ("-2", &[][..], 1, "fit/saddle_x", 20_000.),
+            ("-1", &[-1][..], 1, "stack", 1500.),
+            ("-2", &[][..], 1, "stack", 1500.),
+            ("-1", &[-1][..], 1, "inseam", 100.),
+            ("-2", &[][..], 1, "inseam", 100.),
+            ("-1", &[-1][..], 1, "lower", 100.),
+            ("-2", &[][..], 1, "lower", 100.),
+        ] {
+            let mut r = rules();
+            r["smaller"] = json!(smaller);
+            match field.split_once('/') {
+                Some((group, key)) => r["rows"][row][group][key] = json!(value),
+                None => r["rows"][row][field] = json!(value),
+            }
+            let blocks = match preview(&doc, &r, excluded) {
+                Err(_) => true,
+                Ok(reply) => reply["can_apply"] == false,
+            };
+            let shown = window(&doc, &r, excluded).is_some();
+            if blocks != shown {
+                wrong.push(format!("row {row} {field}={value} excluded {excluded:?}: window {shown}, preview blocks {blocks}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }

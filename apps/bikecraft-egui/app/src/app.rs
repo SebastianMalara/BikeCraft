@@ -55,12 +55,19 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// What a sentence depends on: language, units, and whether its wording is here.
+type Worded = (Lang, crate::settings::Units, bool);
+
 /// Where an import under review came from.
 pub enum ImportSource {
     /// A `.bcad` project file: its text and the preset that fills what it lacks.
     Bcad {
         text: String,
         preset: String,
+        /// The refusal, kept so that its sentence follows the screen, and the
+        /// language, units and wording module it was last worded with
+        /// ([`BikeCraftApp::word_import`]).
+        refused: Option<Box<(HostError, Worded)>>,
     },
     Bikegeocalc,
     /// A CSV table read with a mapping preset: every row it holds, to open one or
@@ -166,6 +173,13 @@ pub struct ImportReview {
     pub result: Result<Imported, String>,
 }
 
+impl ImportReview {
+    /// Its sentence is the general one while the wording module is on the way.
+    pub(crate) fn wording_due(&self) -> bool {
+        matches!(&self.source, ImportSource::Bcad { refused: Some(refused), .. } if !refused.1 .2)
+    }
+}
+
 struct FileRequest {
     id: u64,
     wizard: Option<u64>,
@@ -184,6 +198,10 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    /// The box the action under way says its refusal is about.
+    aim: Option<usize>,
+    /// The keys of the boxes changed for the press that was last refused.
+    pressed: Vec<String>,
     transient_draft: bool,
     pending_in_background: bool,
     pub(crate) annotation_baseline: Vec<(String, String)>,
@@ -214,8 +232,8 @@ pub struct ParamPanel {
     pub drive_waited: bool,
     /// What the last refusal was about, as it was said.
     pub failed: Option<Box<Fail>>,
-    /// It came from the form's Apply, which can be asked again as the draft changes.
-    applied: bool,
+    /// Where the keyboard was once a refusal waiting for its words had settled.
+    given: Option<Option<egui::Id>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
@@ -235,7 +253,42 @@ impl ParamPanel {
         self.error = None;
         self.error_field = None;
         self.failed = None;
-        self.applied = false;
+    }
+
+    fn note_press(&mut self) {
+        let edited = |(i, key): (usize, &String)| (self.draft.get(i) != self.draft_base.get(i)).then(|| key.clone());
+        self.pressed = self.draft_keys.iter().enumerate().filter_map(edited).collect();
+    }
+
+    /// Whether a change from `old` touches an input the refusal is about. A refusal
+    /// the form made of one box is about that box. One with data is about the marked
+    /// box and those the data names. One with no data is about the marked box and
+    /// those changed for the press, or about any box when it marks none. The core's
+    /// refusals of the six main dimensions, which solve together, are about any box.
+    fn about(&self, old: &[String]) -> bool {
+        let changed = |i: usize| old.get(i) != self.draft.get(i);
+        if self.failed.as_ref().is_some_and(|f| f.boxed) {
+            // A value the Mass basis leaves out answers the refusal as much as the basis does.
+            let left_out = |(i, key): (usize, &String)| {
+                changed(i) && self.pressed.contains(key) && crate::forms::verifiche::LEFT_OUT.iter().any(|keys| keys.contains(&key.as_str()))
+            };
+            return self.error_field.is_some_and(changed) || self.cmd == "mass" && self.draft_keys.iter().enumerate().any(left_out);
+        }
+        let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
+        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
+            return true;
+        }
+        let Some(refusal) = data else {
+            let Some(marked) = self.error_field else { return true };
+            let pressed = |(i, key): (usize, &String)| changed(i) && (i == marked || self.pressed.contains(key));
+            return self.draft_keys.iter().enumerate().any(pressed);
+        };
+        let names = |key: &str| {
+            let last = key.rsplit(['.', ':']).next().unwrap_or(key);
+            // `joint_inset` stands for the two insets behind a head tube's limit.
+            refusal.names.iter().any(|n| last == *n || key == *n || *n == "joint_inset" && last.ends_with(n))
+        };
+        self.error_field.is_some_and(changed) || self.draft_keys.iter().enumerate().any(|(i, key)| changed(i) && names(key))
     }
 
     /// The refusal has rule data: the general sentence shown for it is not the last word.
@@ -542,7 +595,7 @@ pub struct BikeCraftApp {
     /// Set while a list opened from the rail stands in for the panel ([`Self::rail_list_open`]).
     pub(crate) rail_list: Option<(u64, usize)>,
     /// Where the focus goes when that list closes: the icon that opened it, or the field that had it.
-    rail_from: Option<egui::Id>,
+    rail_from: Option<((u64, usize), egui::Id)>,
     pub(crate) focus_back: Option<egui::Id>,
     /// The reading to open when `pending_cmd` is "dimension".
     pub pending_reading: Option<&'static str>,
@@ -854,10 +907,17 @@ impl BikeCraftApp {
             self.relabel();
         } else if !self.applied_module && crate::forms::componenti::deferred::module_here() {
             // The second module arrived on its own, and its rows with it.
-            self.applied_module = true;
-            self.refresh_late();
+            self.refresh_on_arrival();
         }
         self.word_late();
+        self.word_import();
+    }
+
+    /// The second module's rows come into the draft once, by whoever sees it first.
+    pub(crate) fn refresh_on_arrival(&mut self) {
+        if !std::mem::replace(&mut self.applied_module, true) {
+            self.refresh_late();
+        }
     }
 
     /// Words a refusal that came before its wording, once that is here.
@@ -866,14 +926,23 @@ impl BikeCraftApp {
         let Some(p) = self.panel() else { return };
         let Some(said) = p.error.clone().filter(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) else { return };
         let Some(fail) = p.failed.clone().filter(|_| p.wording_due()) else { return };
+        // Once the panel has moved the keyboard, where it stands is where it was left.
+        let now = self.ctx.memory(|m| m.focused());
+        let moved = p.focus.is_none() && p.given.is_some_and(|given| given != now);
         if deferred::status_for(self.lang()) != deferred::Status::Ready {
+            if let Some(p) = self.panel_mut().filter(|p| p.focus.is_none()) {
+                p.given.get_or_insert(now);
+            }
             return;
         }
         let (named, text) = self.worded(Some(&fail));
         let field = named.or_else(|| self.panel().and_then(|p| p.error_field));
         self.reveal(field);
+        // The keyboard moves to the box only if nothing else took it since the press.
         if let Some(p) = self.panel_mut() {
-            p.focus = field;
+            if !moved {
+                p.focus = field;
+            }
             p.error_field = field;
             p.error.clone_from(&text);
         }
@@ -882,66 +951,44 @@ impl BikeCraftApp {
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.
-    pub(crate) fn typed(&mut self, draft: Vec<String>) {
+    pub fn typed(&mut self, draft: Vec<String>) {
         let Some(p) = self.panel_mut() else { return };
         if p.draft == draft {
             return;
         }
         let old = std::mem::replace(&mut p.draft, draft);
+        // Nothing is judged while typing: an edit to what the refusal is about takes
+        // it away, and the next press says what is true then. With every box back as
+        // saved there is nothing left to refuse, and no press to say so.
         if p.error.is_none() {
             return;
         }
-        let marked = p.error_field.is_some_and(|i| old.get(i) != p.draft.get(i));
-        if p.applied {
-            self.judge_again(marked);
-        } else {
-            // The rule's other input, when its data names one; the six main
-            // dimensions solve together, so any of them may have mended it.
-            let core = p.failed.as_ref().and_then(|f| f.core.as_ref());
-            let other = core.and_then(|r| r.as_ref()).map_or("", |r| r.names[1]);
-            let depends = p.draft_keys.iter().zip(old.iter().zip(&p.draft)).any(|(key, (a, b))| a != b && key == other);
-            if marked || depends || p.cmd == "primary" && core.is_some() {
-                p.clear_error();
-            }
+        let gone = p.draft == p.draft_base || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
+        if let Some(p) = self.panel_mut().filter(|_| gone) {
+            p.clear_error();
         }
     }
 
-    /// Asks a form's rules about the new draft: the refusal stays while they
-    /// give the same reason, goes once they pass, and follows the marked field.
-    fn judge_again(&mut self, marked: bool) {
-        let Some(p) = self.panel() else { return };
-        let (cmd, sel, draft, field) = (p.cmd, p.sel.clone(), p.draft.clone(), p.error_field);
-        let (said, before) = (p.failed.as_ref().map(|f| f.text.clone()), p.error.clone().unwrap_or_default());
-        let form = crate::forms::build(self, cmd, &sel);
-        if draft.len() != form.fields.len() {
-            return;
+    /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
+    /// whether the next press would still give that refusal. `None` for any other edit,
+    /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
+    fn still_refused(&self, old: &[String]) -> Option<bool> {
+        let p = self.panel()?;
+        let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
+        if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
+            return None;
         }
-        let again = crate::forms::apply_with_focus(self, cmd, &form, &draft, &sel).map(drop);
-        match again {
-            Ok(()) => {
-                if let Some(p) = self.panel_mut() {
-                    p.clear_error();
-                }
-            }
-            Err((_, text)) if Some(&text) == said.as_ref() => {}
-            // The refused box itself was edited: what it said is about the old text.
-            Err(_) if marked => {
-                if let Some(p) = self.panel_mut() {
-                    p.clear_error();
-                }
-            }
-            // Another box gave the same field a new reason: shown, not spoken.
-            Err((at, text)) => {
-                let fail = Box::new(self.engine.failure(text));
-                let (named, worded) = self.worded(Some(&fail));
-                let Some(p) = self.panel_mut() else { return };
-                if named.or(at) == field {
-                    p.error.clone_from(&worded);
-                    p.failed = Some(fail);
-                    self.announcements.replaced(&before, worded.as_deref().unwrap_or_default());
-                }
-            }
+        let said = &p.failed.as_ref()?.text;
+        let form = self.form()?;
+        let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
+            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
+        });
+        // A window that works by its own button is not judged by Apply either.
+        if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+            return None;
         }
+        let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
+        Some(matches!(answer, Err((_, again)) if again == *said))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
@@ -1118,7 +1165,9 @@ impl BikeCraftApp {
             }
             k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
             k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
-            "validation_error" | "geometry_error" => self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()) }),
+            "validation_error" | "geometry_error" => {
+                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), boxed: false })
+            }
             _ => e.message.clone(),
         }
     }
@@ -1286,7 +1335,7 @@ impl BikeCraftApp {
 
     pub(crate) fn commit_step(&mut self, document: Value, kind: &str, detail: &str) -> bool {
         if self.staged_panel() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return false;
         }
         self.record_step(document, kind, detail)
@@ -1372,7 +1421,7 @@ impl BikeCraftApp {
     pub fn go_to(&mut self, index: usize) {
         if self.staged_panel() || crate::workspace::plan_door::stay_pending(self) {
             let message = self.lang().t("plan.pending").to_string();
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return;
         }
         crate::workspace::plan_door::end_stay(self);
@@ -1836,6 +1885,7 @@ impl BikeCraftApp {
         }
         match answer {
             Some(true) => {
+                self.begin_attempt();
                 let applying_drive = self.panel().is_some_and(|p| p.cmd == DRIVE_CONFIG);
                 if applying_drive {
                     if !crate::forms::trasmissione::drive_door::apply(self, &self.ctx.clone()) {
@@ -2084,10 +2134,15 @@ impl BikeCraftApp {
         }
     }
 
-    /// Apply the typed values; false (and an error in the panel) when they do not solve.
-    pub fn apply_panel(&mut self) -> bool {
+    /// A press on a button that submits: what it is told is said, even if told before.
+    fn begin_attempt(&mut self) {
         self.cancel_drag();
         self.announcements.retry();
+    }
+
+    /// Apply the typed values; false (and an error in the panel) when they do not solve.
+    pub fn apply_panel(&mut self) -> bool {
+        self.begin_attempt();
         let Some(p) = self.panel() else { return false };
         if let (Some(id), "dimension") = (p.target, p.cmd) {
             if !self.panel_pending() {
@@ -2134,6 +2189,7 @@ impl BikeCraftApp {
             }
             let Some(v) = crate::forms::parse(self.settings.units, crate::forms::Unit::Plain, text) else {
                 let msg = lang.f("field_invalid", &[("field", f.label(lang)), ("text", text.trim())]);
+                self.engine.boxed(&msg);
                 return self.refuse_panel(Some(index), msg);
             };
             let unit = if f.angle { "°" } else { self.settings.units.suffix() };
@@ -2230,17 +2286,30 @@ impl BikeCraftApp {
         accepted
     }
 
+    /// The answer to a press or a choice: said even when it is the sentence
+    /// already on screen.
+    fn refuse_press(&mut self, message: String) {
+        self.announcements.retry();
+        self.set_panel_error(Some(message));
+    }
+
     fn set_panel_error(&mut self, e: Option<String>) {
         // A generic error has no field, unless the refused rule names one.
         let fail = e.map(|e| Box::new(self.engine.failure(e)));
         let (named, e) = self.worded(fail.as_deref());
-        let field = named.or_else(|| e.as_ref().and_then(|_| self.first_edited()));
+        let aim = self.panel_mut().and_then(|p| p.aim.take()).filter(|_| e.is_some());
+        let mut fail = fail;
+        if let (Some(fail), Some(_)) = (&mut fail, aim) {
+            fail.boxed |= fail.core.is_none();
+        }
+        let field = named.or(aim).or_else(|| e.as_deref().and_then(|e| self.guessed(e)));
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
+            p.note_press();
             p.error = e;
             p.error_field = field;
             p.failed = fail;
-            p.applied = false;
+            p.given = None;
         }
     }
 
@@ -2267,19 +2336,36 @@ impl BikeCraftApp {
         p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
+    /// Whether a sentence is about no box, so that none is to be marked.
+    #[inline(never)]
+    pub(crate) fn about_no_box(&self, said: &str) -> bool {
+        let lang = self.lang();
+        // The shoe sentence loads with the drawings: look before asking for it.
+        let shoes = lang.has("diagram.shoes.err_bounds") && said == lang.t("diagram.shoes.err_bounds");
+        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs")
+    }
+
+    /// The box to mark when neither the rule nor the form names one.
+    fn guessed(&self, said: &str) -> Option<usize> {
+        (!self.about_no_box(said)).then(|| self.first_edited()).flatten()
+    }
+
     #[inline(never)]
     pub(crate) fn refuse_panel(&mut self, field: Option<usize>, error: String) -> bool {
         // The refused rule's own field wins over the caller's guess.
         let fail = Box::new(self.engine.failure(error));
         let (named, error) = self.worded(Some(&fail));
-        let field = named.or(field).or_else(|| self.first_edited());
-        self.reveal(field);
+        let field = named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)));
+        // With no box to mark, the keyboard stays on the one being edited.
+        let focus = field.or_else(|| self.first_edited());
+        self.reveal(focus);
         if let Some(panel) = self.panel_mut() {
-            panel.focus = field;
+            panel.note_press();
+            panel.focus = focus;
             panel.error_field = field;
             panel.error = error;
             panel.failed = Some(fail);
-            panel.applied = false;
+            panel.given = None;
         }
         self.ctx.request_repaint();
         false
@@ -2289,6 +2375,17 @@ impl BikeCraftApp {
     pub(crate) fn invalid_panel_field(&mut self, key: &str, error: String) -> String {
         let field = self.panel().and_then(|p| p.draft_keys.iter().position(|name| name == key));
         self.focus_panel_error(field, error)
+    }
+
+    /// [`Self::invalid_panel_field`] whose box is also the one marked: for a
+    /// sentence that reaches the panel's error line with no field of its own.
+    #[cold]
+    pub(crate) fn mark_panel_field(&mut self, key: &str, error: String) -> String {
+        let error = self.invalid_panel_field(key, error);
+        if let Some(panel) = self.panel_mut() {
+            panel.aim = panel.focus;
+        }
+        error
     }
 
     #[cold]
@@ -2380,7 +2477,7 @@ impl BikeCraftApp {
     /// Apply the draft of a [`crate::forms`] panel as one undo step.
     fn apply_form(&mut self) -> bool {
         if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return false;
         }
         let Some(p) = self.panel() else { return false };
@@ -2395,7 +2492,7 @@ impl BikeCraftApp {
                 // A save that waits for the library's lock keeps the window.
                 Ok(_) => !crate::forms::componenti::deferred::parked(self),
                 Err(e) => {
-                    self.set_panel_error(Some(e));
+                    self.refuse_press(e);
                     false
                 }
             };
@@ -2423,6 +2520,7 @@ impl BikeCraftApp {
                 p.focus = Some(index);
                 p.error_field = Some(index);
                 p.error.clone_from(&field.error);
+                p.failed = field.error.clone().map(|text| Box::new(Fail { text, core: None, boxed: true }));
             }
             return false;
         }
@@ -2454,9 +2552,6 @@ impl BikeCraftApp {
             }
             Err((field, e)) => {
                 self.refuse_panel(field, e);
-                if let Some(p) = self.panel_mut() {
-                    p.applied = true;
-                }
                 false
             }
         }
@@ -2513,14 +2608,14 @@ impl BikeCraftApp {
             match self.flush_selected_fields() {
                 Ok(Some(next)) => {
                     if let Err(error) = self.stage_panel_document(next, "") {
-                        self.set_panel_error(Some(error));
+                        self.refuse_press(error);
                         return;
                     }
                     self.reset_draft();
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                     return;
                 }
             }
@@ -2540,8 +2635,7 @@ impl BikeCraftApp {
         }
         if key == crate::forms::studi::SOURCE && self.panel_pending() {
             let msg = crate::forms::studi::study_text(self.lang(), "diagram.studies.pending", "plan.pending");
-            self.announcements.retry();
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         let stay_family = self.panel().and_then(|p| crate::forms::tubi::plan::family(p.cmd));
@@ -2572,8 +2666,7 @@ impl BikeCraftApp {
                 _ => "plan.pending",
             };
             let msg = if lang.has(err_key) { lang.t(err_key) } else { lang.t("plan.pending") };
-            self.announcements.retry();
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         if key == "diagram_view" || (key == "station" && self.panel().is_some_and(|p| p.cmd == "dimension")) {
@@ -2608,7 +2701,7 @@ impl BikeCraftApp {
             }
         }
         if key == "member" && self.panel().is_some_and(|p| p.cmd == "add_tube") && self.panel_pending() {
-            self.set_panel_error(Some(self.lang().t("extraTube.pending").into()));
+            self.refuse_press(self.lang().t("extraTube.pending").into());
             return;
         }
         if let Some(p) = self.panel_mut() {
@@ -2636,21 +2729,21 @@ impl BikeCraftApp {
         let Some(cmd) = self.panel().map(|p| p.cmd).filter(|_| !crate::forms::componenti::deferred::parked(self)) else { return };
         let independent_stay = key == "per_side" && crate::forms::tubi::plan::family(cmd).is_some();
         if independent_stay && self.typed_panel_pending() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         self.cancel_drag();
         if cmd == "saddle" && key == "position_control" && self.typed_panel_pending() {
             let lang = self.lang();
             let msg = if lang.has("diagram.saddle.pending_mode") { lang.t("diagram.saddle.pending_mode") } else { lang.t("plan.pending") };
-            self.set_panel_error(Some(msg.into()));
+            self.refuse_press(msg.into());
             return;
         }
         let old = self.form().and_then(|f| f.field(key).map(|f| f.value.clone())).unwrap_or_default();
         match crate::forms::instant(self, cmd, key, value) {
             Ok(Some((next, detail))) => {
                 if let Err(error) = self.stage_panel_document(next, "") {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                 } else if let Some(panel) = self.panel_mut().filter(|p| p.preview_base.is_some()) {
                     let edits = &mut panel.preview_fields;
                     match edits.iter().position(|(field, _, _)| field == key) {
@@ -2662,7 +2755,8 @@ impl BikeCraftApp {
             }
             Ok(None) if key == "head_override" => self.refresh_draft(),
             Ok(None) => self.reset_draft(),
-            Err(e) => self.set_panel_error(Some(e)),
+            // A choice refused again is an attempt again: it is said again.
+            Err(e) => self.refuse_press(e),
         }
     }
 
@@ -2772,11 +2866,10 @@ impl BikeCraftApp {
         }
         if key == "unlock_catalog" && self.typed_panel_pending() {
             let message = self.lang().t("plan.pending").to_string();
-            self.set_panel_error(Some(message));
+            self.refuse_press(message);
             return;
         }
-        self.cancel_drag();
-        self.announcements.retry();
+        self.begin_attempt();
         if key == "edit_profile" {
             let Some(member) = self.panel().and_then(|p| p.sel.get("member")).cloned() else { return };
             let Some(at) = self.form().and_then(|f| f.field(key).map(|field| field.value.clone())) else { return };
@@ -2794,7 +2887,7 @@ impl BikeCraftApp {
         let headset_mount = cmd == "headset" && key == "mount_front";
         if !headset_mount {
             if let Some(message) = crate::forms::componenti::cockpit_block_error(self) {
-                self.set_panel_error(Some(message));
+                self.refuse_press(message);
                 return;
             }
         }
@@ -2806,7 +2899,7 @@ impl BikeCraftApp {
         }
         if cmd == "routing" && matches!(key, "add_guide" | "add_route" | "add_steering_route" | "add_bottle_mount" | "remove_item") {
             if let Err(error) = self.stage_form_action(cmd, key, &name) {
-                self.set_panel_error(Some(error));
+                self.refuse_press(error);
             } else if key != "remove_item"
                 && (matches!(key, "add_guide" | "add_route") || !self.probe.layout.is_some_and(|l| l.forced_sheet))
             {
@@ -2829,7 +2922,7 @@ impl BikeCraftApp {
             && matches!(key, "add" | "remove" | "save_outline" | "clear_outline");
         if stage {
             if let Err(error) = self.stage_form_action(cmd, key, &name) {
-                self.set_panel_error(Some(error));
+                self.refuse_press(error);
             }
             return;
         }
@@ -2838,7 +2931,7 @@ impl BikeCraftApp {
             "mount_front" | "mount_seat" | "catalog_apply" | "catalog_restore" | "mine.apply" | "make_active" | "apply_proposal"
         ) || key.starts_with("grid/");
         if !headset_mount && (self.staged_panel() || confirm && self.typed_panel_pending()) && (confirm || key.starts_with("slide.")) {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         // D6: a headset mount keeps the pending draft (A and the pickers):
@@ -2849,7 +2942,7 @@ impl BikeCraftApp {
         match crate::forms::action(self, cmd, key) {
             Ok(Some((next, _))) if cmd == "vents" || (key == "unlock_catalog" && crate::forms::tubi::plan::family(cmd).is_some()) => {
                 if let Err(error) = self.stage_panel_document(next, &name) {
-                    self.set_panel_error(Some(error));
+                    self.refuse_press(error);
                 }
             }
             Ok(Some((next, _))) => {
@@ -2878,7 +2971,7 @@ impl BikeCraftApp {
     /// reading back to its automatic lane, one undo step; nothing when none moved.
     pub fn reset_reading_layout(&mut self) {
         if self.staged_panel() {
-            self.set_panel_error(Some(self.lang().t("plan.pending").into()));
+            self.refuse_press(self.lang().t("plan.pending").into());
             return;
         }
         let doc = &self.doc().document;
@@ -2969,7 +3062,7 @@ impl BikeCraftApp {
     /// saved preference stays. `opener` takes the focus back, unless a field had it.
     pub(crate) fn open_tree(&mut self, forced: bool, opener: egui::Id) {
         let field = self.ctx.memory(|m| m.focused()).filter(|_| self.ctx.text_edit_focused());
-        self.rail_from = Some(field.unwrap_or(opener));
+        self.rail_from = Some((self.rail_list_key(), field.unwrap_or(opener)));
         if forced {
             self.rail_list = Some(self.rail_list_key());
         } else {
@@ -2988,8 +3081,15 @@ impl BikeCraftApp {
 
     pub(crate) fn close_rail_list(&mut self) {
         self.rail_list = None;
-        self.focus_back = Some(self.rail_from.take().unwrap_or(crate::tree::rail_id("expand")));
+        self.focus_back = Some(self.rail_from.take().map_or_else(|| crate::tree::rail_id("expand"), |(_, id)| id));
         self.ctx.request_repaint();
+    }
+
+    /// Another project or workspace ends what was remembered for this one.
+    pub(crate) fn forget_stale_opener(&mut self) {
+        if self.has_doc() && self.rail_from.is_some_and(|(key, _)| key != self.rail_list_key()) {
+            self.rail_from = None;
+        }
     }
 
     fn set_params_collapsed(&mut self, collapsed: bool) {
@@ -3569,7 +3669,17 @@ impl BikeCraftApp {
     /// Import a `.bcad` text over `preset` and show the review.
     pub fn review_bcad(&mut self, file: String, text: String, preset: String) {
         let lang = self.lang();
-        let result = bcad::import(&text, &preset, None, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|import| {
+        // A `.bcad` file carries no project name: the default one is in the user's language.
+        let name = Some(lang.t("import.bcadDefaultName"));
+        // A refusal is kept with the review: its sentence follows the screen.
+        let mut refused = None;
+        let outcome = bcad::import(&text, &preset, name, self.engine.resources());
+        let result = outcome.map_err(|e| {
+            let said = self.host_error(&e);
+            refused = e.refusal.is_some().then(|| Box::new((e, self.worded_now())));
+            said
+        });
+        let result = result.map(|import| {
             let report = &import.report;
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();
@@ -3602,7 +3712,33 @@ impl BikeCraftApp {
                 notes,
             }
         });
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset }, file, result });
+        // A file arriving is an attempt: the same refusal twice is said twice.
+        self.announcements.retry();
+        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result });
+    }
+
+    fn worded_now(&self) -> Worded {
+        use crate::forms::componenti::deferred;
+        (self.lang(), self.settings.units, deferred::status_for(self.lang()) == deferred::Status::Ready)
+    }
+
+    /// Words a kept `.bcad` refusal again when the language, the units or the
+    /// arrival of its wording change the sentence.
+    pub(crate) fn word_import(&mut self) {
+        let Some(ImportReview { source: ImportSource::Bcad { refused: Some(refused), .. }, .. }) = &self.import_review else { return };
+        let now = self.worded_now();
+        if refused.1 == now {
+            return;
+        }
+        let said = self.host_error(&refused.0);
+        let Some(review) = self.import_review.as_mut() else { return };
+        if let ImportSource::Bcad { refused: Some(refused), .. } = &mut review.source {
+            refused.1 = now;
+        }
+        if let Err(old) = std::mem::replace(&mut review.result, Err(said.clone())) {
+            // The same attempt: nothing is said again.
+            self.announcements.reworded(&old, &said);
+        }
     }
 
     /// Import a geometry-calculator file or link and show the review.
@@ -3803,6 +3939,13 @@ impl BikeCraftApp {
         // A modal swallows every shortcut that is not its own: nothing behind it may change.
         // Zoom stays: it changes nothing in the project, and helps to read the dialog.
         let modal = ctx.memory(|m| m.top_modal_layer().is_some());
+        let allowed = |app: &Self, id: &str| {
+            !modal
+                || matches!(id, "zoom_in" | "zoom_out")
+                // Fit view also goes to the project: not from another screen behind a dialog.
+                || (id == "fit_view" && app.screen == Screen::Work)
+                || (id == "settings" && app.settings_open)
+        };
         if !colour_popup_open {
             for c in shifted.chain(plain) {
                 let Some(s) = c.shortcut else { continue };
@@ -3812,18 +3955,12 @@ impl BikeCraftApp {
                 if matches!(c.id, "undo" | "redo") {
                     continue;
                 }
-                if ctx.input_mut(|i| i.consume_shortcut(&s.egui()))
-                    && (!modal
-                        || matches!(c.id, "zoom_in" | "zoom_out")
-                        // Fit view also goes to the project: not from another screen behind a dialog.
-                        || (c.id == "fit_view" && self.screen == Screen::Work)
-                        || (c.id == "settings" && self.settings_open))
-                {
+                if ctx.input_mut(|i| i.consume_shortcut(&s.egui())) && allowed(self, c.id) {
                     self.run_command(c.id, ctx);
                 }
             }
             // ⌘+ also arrives as Plus on some layouts.
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Plus))) && allowed(self, "zoom_in") {
                 self.run(Action::ZoomIn, ctx);
             }
         }
@@ -3961,6 +4098,8 @@ impl BikeCraftApp {
 
     /// Draw one frame into `ui` (the whole window).
     pub fn ui(&mut self, ui: &mut Ui) {
+        #[cfg(target_family = "wasm")]
+        crate::io::set_lang(self.lang());
         let ctx = ui.ctx().clone();
         bikecraft_ui_kit::widgets::follow_window(&ctx);
         // The window's close button or ⌘Q: ask first when projects have unsaved changes.

@@ -1,0 +1,41 @@
+--- a/src/image.rs
++++ b/src/image.rs
+@@ -1,6 +1,6 @@
+ // Copyright 2018 the Resvg Authors
+ // SPDX-License-Identifier: Apache-2.0 OR MIT
+-
++// Modified by BikeCraft for the web build (resvg-0.47-web-images.patch).
+ pub fn render(
+     image: &usvg::Image,
+     transform: tiny_skia::Transform,
+@@ -54,6 +54,7 @@
+ }
+
+ #[cfg(feature = "raster-images")]
++#[allow(dead_code)]
+ mod raster_images {
+     use crate::OptionLog;
+     use std::io::Cursor;
+@@ -62,17 +63,14 @@
+     fn decode_raster(image: &usvg::ImageKind) -> Option<tiny_skia::Pixmap> {
+         match image {
+             usvg::ImageKind::SVG(_) => None,
+-            usvg::ImageKind::JPEG(data) => {
+-                decode_jpeg(data).log_none(|| log::warn!("Failed to decode a JPEG image."))
+-            }
+             usvg::ImageKind::PNG(data) => {
+                 decode_png(data).log_none(|| log::warn!("Failed to decode a PNG image."))
+             }
+-            usvg::ImageKind::GIF(data) => {
+-                decode_gif(data).log_none(|| log::warn!("Failed to decode a GIF image."))
+-            }
+-            usvg::ImageKind::WEBP(data) => {
+-                decode_webp(data).log_none(|| log::warn!("Failed to decode a WebP image."))
++            // The web app's drawings hold no other picture than the PNG it makes of a
++            // photo, so the startup module leaves the other decoders out.
++            _ => {
++                log::warn!("Only PNG images are drawn in this build.");
++                None
+             }
+         }
+     }
