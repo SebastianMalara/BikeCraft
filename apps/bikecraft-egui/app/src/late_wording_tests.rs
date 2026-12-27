@@ -2690,3 +2690,29 @@ fn a_disabled_battery_length_does_not_refuse_and_never_shows_english() {
         );
     }
 }
+
+#[test]
+fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
+    for size in [egui::vec2(1440.0, 900.0), egui::vec2(390.0, 844.0)] {
+        let mut h = harness(size, PROJECTS[0]);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        app(&mut h).choose_form_selector("analysis", "mounted".into());
+        h.run_steps(5);
+        put(&mut h, "left:hand", "30");
+        put(&mut h, "left:lever", "true");
+        put(&mut h, "left:radius", "abc");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(6);
+        let radius_invalid: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label().unwrap_or_default()).collect();
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{size:?}: marked {:?}", marked(&mut h));
+        assert_eq!(radius_invalid.len(), 1, "{size:?}: expected only lever radius invalid, got {radius_invalid:?}");
+        put(&mut h, "left:lever", "false");
+        h.run_steps(4);
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(6);
+        let radius_invalid: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label().unwrap_or_default()).collect();
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{size:?} after off: marked {:?}", marked(&mut h));
+        assert_eq!(radius_invalid.len(), 1, "{size:?} after off: expected only lever radius invalid, got {radius_invalid:?}");
+    }
+}

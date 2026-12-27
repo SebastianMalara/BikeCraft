@@ -806,10 +806,18 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
         app.open_command(crate::app::DRIVE_CONFIG);
         return Ok(None);
     }
-    let ctx = context(app);
     let cmd = app.panel().expect("active form").cmd;
     let form = app.form().expect("registered form");
-    let inputs = draft_values(app, &form)?;
+    let inputs = match super::ciclista::draft_values_with_focus(app, &form) {
+        Ok(inputs) => inputs,
+        Err((field, message)) => {
+            return Err(match field.and_then(|i| form.fields.get(i)) {
+                Some(f) => app.mark_panel_field(&f.key, message),
+                None => message,
+            });
+        }
+    };
+    let ctx = context(app);
     let Some((state_key, slot, op, args)) = check_request(&ctx, cmd, action, inputs)? else { return Ok(None) };
     cached(&ctx, slot, op, args.clone())?;
     store(app, &state_key, &args);
