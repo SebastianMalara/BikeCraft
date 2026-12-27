@@ -600,6 +600,8 @@ fn rear_triangle(c: &Ctx) -> Form {
         }
     }
     if profile {
+        // The file's captions come with the late texts: ask for them before the click.
+        crate::forms::componenti::deferred::status_for(c.lang);
         f.push(Field::new("export_dxf", c.t("rear.plate.dxf"), Kind::Button, ""));
         f.notes.push(c.t("rear.plate.generic"));
     }
@@ -893,7 +895,15 @@ fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
         "export_dxf" => {
             let dropouts = &d.drawing.scene["rear_triangle"]["dropouts"];
-            let text = bikecraft_core::dropout_plate::dxf(dropouts).map_err(|e| e.to_string())?;
+            let lang = app.lang();
+            if !crate::i18n::parts_loaded(lang) {
+                crate::forms::componenti::deferred::status_for(lang);
+                return Err(lang.t("diagram.loading").into());
+            }
+            let thickness = lang.number(dropouts["plate_thickness_mm"].as_f64().unwrap_or_default(), 1);
+            let [left, right] = ["diagram.reason.dxf.plate.left", "diagram.reason.dxf.plate.right"].map(|k| lang.f(k, &[("t", &thickness)]));
+            let words = [left.as_str(), right.as_str(), lang.t("diagram.reason.dxf.plate.note")];
+            let text = bikecraft_core::dropout_plate::dxf(dropouts, words).map_err(|e| e.to_string())?;
             let name = crate::io::file_name_for(&app.doc_name()).replace(".json", "-dropout-plates.dxf");
             crate::io::export_file(&name, text.as_bytes())?;
             Ok(None)
@@ -1796,6 +1806,10 @@ pub(crate) fn item_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyT
     if named != id {
         super::record_names::guide(lang, tubes, document, id)
     } else {
+        // A typed id is beside the word Features and the tree use: what the record is fitted with.
+        let guides = document["cables"]["guides"].as_array().into_iter().flatten();
+        let fitting = guides.filter(|g| g["id"] == id && g["kind"] == "port").find_map(|g| g["fitting"].as_str());
+        let kind = fitting.filter(|f| *f != "cable").map_or(kind, |f| lang.t(&format!("features.type.{f}")));
         lang.f("cables.item", &[("kind", kind), ("id", &named)])
     }
 }
@@ -2138,7 +2152,8 @@ fn apply_routing(d: &Draft) -> Outcome {
             "id": id,
             "kind": kind,
             "tube": d.text("g.tube").unwrap_or_default(),
-            "length_mm": n("length_mm", (3.0, 60.0))?,
+            // The core's limit: only a vent or drain port may be shorter than 3 mm (#229).
+            "length_mm": n("length_mm", (if kind == "port" && matches!(old["fitting"].as_str(), Some("vent" | "drain")) { 2.0 } else { 3.0 }, 60.0))?,
             "width_mm": n("width_mm", (2.0, 15.0))?,
             "channels": n("channels", (1.0, 4.0))?.round() as u64,
             "stand_off_mm": n("stand_off_mm", (0.0, 20.0))?,

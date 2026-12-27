@@ -182,5 +182,29 @@
   "es": "{joint}: a {gap} mm del eje de {tube}, demasiado lejos.",
   "fr": "{joint} : à {gap} mm de l’axe {tube}, trop loin.",
   "pt": "{joint}: a {gap} mm do eixo de {tube}, demasiado longe."
+ },
+ "diagram.reason.dxf.plate.left": {
+  "it": "Piastra SINISTRA, spessore {t} mm, vista da destra, avanti ->",
+  "en": "LEFT plate, {t} mm thick, seen from the right, front ->",
+  "de": "LINKE Platte, {t} mm dick, von rechts gesehen, vorne ->",
+  "es": "Placa IZQUIERDA, espesor {t} mm, vista desde la derecha, delante ->",
+  "fr": "Plaque GAUCHE, épaisseur {t} mm, vue de droite, avant ->",
+  "pt": "Placa ESQUERDA, espessura {t} mm, vista da direita, frente ->"
+ },
+ "diagram.reason.dxf.plate.right": {
+  "it": "Piastra DESTRA, spessore {t} mm, vista da destra, avanti ->",
+  "en": "RIGHT plate, {t} mm thick, seen from the right, front ->",
+  "de": "RECHTE Platte, {t} mm dick, von rechts gesehen, vorne ->",
+  "es": "Placa DERECHA, espesor {t} mm, vista desde la derecha, delante ->",
+  "fr": "Plaque DROITE, épaisseur {t} mm, vue de droite, avant ->",
+  "pt": "Placa DIREITA, espessura {t} mm, vista da direita, frente ->"
+ },
+ "diagram.reason.dxf.plate.note": {
+  "it": "Piastra forcellino generica: non certificata per alcuno standard di perno o attacco cambio",
+  "en": "Generic dropout plate: not certified for any axle or hanger standard",
+  "de": "Generische Ausfallenden-Platte: für keinen Achs- oder Schaltaugen-Standard zertifiziert",
+  "es": "Placa de puntera genérica: no certificada para ningún estándar de eje o patilla",
+  "fr": "Plaque de patte générique : non certifiée pour une norme d’axe ou de patte de dérailleur",
+  "pt": "Placa de ponteira genérica: não certificada para nenhuma norma de eixo ou gancheira"
  }
 }

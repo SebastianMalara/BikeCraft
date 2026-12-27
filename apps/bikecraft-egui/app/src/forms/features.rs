@@ -384,7 +384,11 @@ fn guide_rows(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, docu
 
 /// A feature's name: a mount's, or a guide record's.
 fn item_name(lang: crate::i18n::Lang, document: &Value, mount: bool, id: &str) -> String {
-    record(lang, document, if mount { Of::Mount } else { Of::Guide }, id)
+    if mount {
+        record(lang, document, Of::Mount, id)
+    } else {
+        super::record_names::part(lang, document, id)
+    }
 }
 
 fn shifters(c: &Ctx, f: &mut Form, item: &Item) {

@@ -114,3 +114,61 @@ fn sides_are_right_and_left() {
     left.sort();
     assert!(left.is_empty(), "{}", left.join("\n"));
 }
+
+/// R14-02: a typed id keeps its place, and the word beside it says what the record is fitted with.
+#[test]
+fn a_typed_port_is_called_by_its_fitting() {
+    for lang in LANGS {
+        let mut app = app(lang);
+        app.new_from_starter("metal_endurance_road_m");
+        for fitting in ["vent", "drain", "grommet", "electronic"] {
+            let document = json!({"cables":{"guides":[{"id":"custom-vent-name","kind":"port","fitting":fitting}]}});
+            let shown = crate::forms::tubi::item_name(lang, &app.tubes(), &document, "cables.kind.port", "custom-vent-name");
+            assert_eq!(shown, format!("{} · custom-vent-name", lang.t(&format!("features.type.{fitting}"))), "{}", lang.code());
+        }
+    }
+}
+
+/// R14-04: the 2 mm vent the app proposes can be moved to another tube as it is.
+#[test]
+fn a_two_millimetre_vent_moves_without_a_new_length() {
+    for lang in LANGS {
+        let mut app = app(lang);
+        app.new_from_starter("metal_endurance_road_m");
+        let vent = json!({"id":"vent-top-tube","kind":"port","fitting":"vent","tube":"top_tube","reference":"start",
+            "distance_mm":90.0,"clock_deg":180.0,"length_mm":2.0,"width_mm":2.0,"channels":1,"stand_off_mm":0.0});
+        let changes = json!({"document":app.doc().document,"changes":{"guides":[vent]}});
+        let document = app.engine.operation("assembly.cables", changes).unwrap();
+        app.commit(document, "vent", "");
+        app.open_command("routing");
+        app.form_select("item", "g:vent-top-tube".into());
+        let at = app.form().unwrap().fields.iter().position(|f| f.key == "g.tube").unwrap();
+        app.panel_mut().unwrap().draft[at] = "down_tube".into();
+        app.apply_panel();
+        assert_eq!(app.panel().and_then(|p| p.error.clone()), None, "{}", lang.code());
+        let guide = &app.doc().document["cables"]["guides"][0];
+        assert_eq!((guide["tube"].as_str(), guide["length_mm"].as_f64()), (Some("down_tube"), Some(2.0)), "{}", lang.code());
+    }
+}
+
+/// R14-03: two vents on one tube do not read the same in the vents and Features tables.
+#[test]
+fn two_vents_on_one_tube_are_told_apart() {
+    for lang in LANGS {
+        let vent = |id: &str, end: &str| json!({"id":id,"kind":"port","fitting":"vent","tube":"top_tube","reference":end});
+        let document = json!({"cables":{"guides":[vent("vent-top-tube","start"), vent("vent-top-tube-2","end")]}});
+        let [a, b] = ["vent-top-tube", "vent-top-tube-2"].map(|id| crate::forms::record_names::part(lang, &document, id));
+        assert!(a != b && !b.contains("vent-"), "{}: {a} / {b}", lang.code());
+    }
+}
+
+/// R14-10: the Portuguese guide is feminine wherever it takes an article.
+#[test]
+fn the_portuguese_guide_is_feminine() {
+    for text in [include_str!("../assets/i18n/shell-diagrams-tubes.json"), include_str!("../assets/i18n/shell-diagram-tubes-sc2.json")] {
+        for wrong in ["um novo guia", "um guia", "do guia", "o guia escolhido"] {
+            let line = text.lines().find(|l| l.trim_start().starts_with("\"pt\"") && l.contains(&format!("{wrong} ")));
+            assert_eq!(line, None, "{wrong}");
+        }
+    }
+}

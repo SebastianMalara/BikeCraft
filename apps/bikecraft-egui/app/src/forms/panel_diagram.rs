@@ -244,6 +244,10 @@ fn cable_guide_svg(lang: Lang, spec: &Spec) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // Two lines: centred under its half of the drawing, one line of a long language starts outside it.
+    let note = text(lang, "cable_guide", "placed_note");
+    let half = note.match_indices(' ').min_by_key(|(at, _)| at.abs_diff(note.len() / 2)).map_or(note.len(), |m| m.0);
+    let (placed_a, placed_b) = note.split_at(half);
     crate::i18n::fill(
         &filtered,
         &[
@@ -254,7 +258,8 @@ fn cable_guide_svg(lang: Lang, spec: &Spec) -> String {
             ("up", text(lang, "cable_guide", "up")),
             ("example_tag", text(lang, "cable_guide", "example")),
             ("clip_only", text(lang, "cable_guide", "clip_only")),
-            ("placed_note", text(lang, "cable_guide", "placed_note")),
+            ("placed_a", placed_a),
+            ("placed_b", placed_b.trim_start()),
         ],
     )
 }
@@ -2025,6 +2030,14 @@ mod tests {
                 let spec = make_spec(id, &state);
                 let svg = cable_guide_svg(l, &spec);
                 assert!(!svg.contains('{'), "{id} {tube}:{mode} in {} has unfilled placeholder", l.code());
+                // R14-01: a centred caption stays inside the drawing. A letter at 12.5 is under 6.4 wide.
+                for run in svg.split(r#"text-anchor="middle">"#).skip(1) {
+                    let words = run.split('<').next().unwrap_or_default();
+                    let at = svg.split(run).next().unwrap_or_default().rsplit(r#"<text x=""#).next().unwrap_or_default();
+                    let x: f32 = at.split('"').next().and_then(|x| x.parse().ok()).unwrap_or(170.0);
+                    let half = words.chars().count() as f32 * 6.4 / 2.0;
+                    assert!(x - half >= 0.0 && x + half <= 340.0, "{}: {words} is cut", l.code());
+                }
                 let guides = annotated(&svg);
                 if mode != "placed" {
                     let highlighted = lit_svg(&svg, "g.reference", 2.0);

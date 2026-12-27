@@ -79,6 +79,8 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
     let mut csv = String::new();
     bikecraft_core::write_csv_row(&mut csv, columns.iter().cloned());
     let mut rows = Vec::new();
+    // Why a size has no measures, printed under the table.
+    let mut notes = Vec::new();
     for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
         if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
             continue;
@@ -88,7 +90,11 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
         let hash = revision(&d);
         let assembly = d.get("assembly_version").is_some();
         let op = if assembly { "assembly.solve" } else { "frame.solve" };
-        let Ok(solved) = app.engine.query(op, json!({"document":d,"space":"ground"})) else {
+        let solved = app.engine.query(op, json!({"document":d,"space":"ground"}));
+        if let Err(e) = &solved {
+            notes.push((false, format!("{} · {}", row[0], crate::export_job::reason(lang, e))));
+        }
+        let Ok(solved) = solved else {
             row.resize(6, "—".into());
             row.extend([hash[..12].into(), lang.t("run.failed").into()]);
             bikecraft_core::write_csv_row(&mut csv, row.iter().cloned());
@@ -133,7 +139,7 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
             columns,
             widths: vec![16., 17., 17., 18., 18., 20., 28., 46.],
             rows,
-            notes: vec![],
+            notes,
         },
         csv,
     )
@@ -301,12 +307,25 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let members = ids
         .iter()
         .map(|&id| family::Member { id, files: member_files(app, document, &options, id).map_err(|e| crate::export_job::reason(lang, &e)) })
-        .collect();
+        .collect::<Vec<_>>();
     let paper = match options.paper.as_str() {
         "a3" | "letter" => options.paper,
         _ => "a4".into(),
     };
-    let (table, csv) = family_table(app, document, Some(ids));
+    let (mut table, csv) = family_table(app, document, Some(ids));
+    // What is withheld, in the words the window shows, under the table of `family.pdf`.
+    table.notes = members
+        .iter()
+        .filter_map(|m| {
+            let error = match &m.files {
+                Ok(f) if !f.blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), f.blocked.join(", ")),
+                Ok(f) => format!("DXF · {}", f.model.as_ref().err()?),
+                Err(e) => format!("{} · {e}", lang.t("run.skip")),
+            };
+            let member = frame(document)["size_family"]["members"].as_array()?.iter().find(|r| r["id"] == m.id)?;
+            Some((false, format!("{} · {error}", member["label"].as_str()?)))
+        })
+        .collect();
     let package = family::Package {
         document: document.clone(),
         members,
@@ -363,20 +382,7 @@ pub fn menu(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
         {
             let archive = archive(app);
             if let Ok(Export::Encode { job: Job::FamilyArchive { package }, .. }) = &archive {
-                let mut notes = Vec::new();
-                for m in &package.members {
-                    let error = match &m.files {
-                        Ok(f) if !f.blocked.is_empty() => format!("{} · {}", lang.t("run.withheld"), f.blocked.join(", ")),
-                        Ok(f) => match &f.model {
-                            Err(e) => format!("DXF · {e}"),
-                            Ok(_) => continue,
-                        },
-                        Err(e) => format!("{} · {e}", lang.t("run.skip")),
-                    };
-                    let member =
-                        frame(&package.document)["size_family"]["members"].as_array().unwrap().iter().find(|r| r["id"] == m.id).unwrap();
-                    notes.push(format!("{} · {error}", member["label"].as_str().unwrap()));
-                }
+                let notes = package.table.notes.iter().map(|note| note.1.clone()).collect();
                 app.doc_mut().sheet.export_notes = (app.doc().history.revision().to_owned(), notes);
             }
             file = Some(archive)
@@ -479,6 +485,30 @@ mod tests {
         let lang = app.lang();
         assert_eq!(table.rows[0][7], format!("{}\n{}", lang.t("run.post_bore_unchecked"), lang.t("run.sockets_overlap")));
         assert!(csv.lines().nth(1).unwrap().ends_with(",\"post_bore_unchecked, sockets_overlap\""));
+    }
+
+    /// R14-07: `family.pdf` says why something of a size is withheld.
+    #[test]
+    fn the_family_sheet_of_an_archive_prints_every_withheld_reason() {
+        use crate::i18n::Lang;
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            let mut app = bench_frame();
+            app.settings.lang = lang;
+            let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+            let preview = run(json!({"action":"preview","document":app.doc().document}));
+            let mut result = run(json!({"action":"apply","document":app.doc().document,"expected":preview["expected"]}));
+            app.commit(result["document"].take(), "size_run", "");
+            let mut p = json!({"action":"preview","document":app.doc().document,"selected":[-2,2],"rules":{"rows":{"-2":{"stack":502.}}}});
+            p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
+            p["action"] = json!("apply");
+            let mut result = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+            app.commit(result["document"].take(), "size_run", "");
+            app.doc_mut().sheet.selected_sizes = vec![-2, 2];
+            let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+            let blocked = &package.members[0].files.as_ref().unwrap().blocked;
+            assert!(!blocked.is_empty());
+            assert!(package.table.notes.iter().any(|note| blocked.iter().all(|why| note.1.contains(why))), "{:?}", package.table.notes);
+        }
     }
 
     #[test]

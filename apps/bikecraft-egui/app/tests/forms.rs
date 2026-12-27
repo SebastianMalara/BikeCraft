@@ -609,7 +609,7 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
     a.form_action("export_dxf");
     assert!(a.panel().unwrap().error.is_none(), "{:?}", a.panel().unwrap().error);
     assert_eq!(steps(a), before);
-    let dxf = dropout_plate::dxf(&scene(a)).unwrap();
+    let dxf = dropout_plate::dxf(&scene(a), ["SINISTRA", "DESTRA", "NOTA"]).unwrap();
     assert_eq!(dxf.matches("\nCIRCLE\n").count(), 2 + 3, "left: axle, eyelet; drive: axle, eyelet, hanger");
     // Read the same drawing coordinates the DXF uses, before the SVG's Z flip.
     let profiles = dropout_plate::profiles(&scene(a)).unwrap();
@@ -634,7 +634,7 @@ fn dropout_plate_fittings_fit_and_export_from_the_rear_editor() {
         }
     }
     assert_eq!(steps(a), before);
-    assert!(dxf.contains(dropout_plate::GENERIC_NOTE));
+    assert!(dxf.contains("\nNOTA\n"));
     assert_eq!(a.form().unwrap().notes.last().map(String::as_str), Some(a.lang().t("rear.plate.generic")));
     // (The sample's sleeved chain stays have no CAD plan; the core test
     // `dxf_matches_the_3d_plate_bodies_within_0_05_mm` covers the 3D plates.)
