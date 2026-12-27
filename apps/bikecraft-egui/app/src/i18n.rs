@@ -786,7 +786,11 @@ mod tests {
             ("forms/componenti/deferred.rs", &["mine.route", "mine.slot", "mine.start", "mine.edit"], "selector names, not texts"),
             ("forms/officina.rs", &["run.{code}"], "a startup `run.` key"),
             ("forms/quote.rs", &["parts.{view}"], "a document path, not a text"),
-            ("forms/studi.rs", &["diagram.studies.saved"], "read through `study_text`"),
+            (
+                "forms/studi.rs",
+                &["diagram.studies.saved", "diagram.studies.unchanged", "diagram.studies.kept", "diagram.studies.keptBroken"],
+                "read through `study_text`",
+            ),
             (
                 "forms/trasmissione.rs",
                 &[
