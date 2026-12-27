@@ -416,6 +416,36 @@ fn a_long_joint_table_stays_readable_and_whole() {
     }
 }
 
+/// F-R16-01: the joint table's headers, as drawn, stand apart and on the paper.
+#[test]
+fn the_joint_table_s_headers_stand_apart_in_every_language() {
+    let (resources, options, documents) = (resources(), options(), documents());
+    let document = with_tubes(&documents[0].1, 0);
+    for (face, _) in FACES {
+        for language in LANGUAGES {
+            let settings = json!({"paper":"a3","orientation":"landscape","language":language,"font":face,"scale":20});
+            let at = format!("{face} {language}");
+            let sheet = sheet(&document, "side", settings, &resources).expect(&at);
+            let svg = sheet["svg"].as_str().unwrap().replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
+            let tree = usvg::Tree::from_str(&svg, &options).unwrap();
+            let px = tree.size().width() / sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32;
+            let right = (sheet["sheet"]["page_mm"][0].as_f64().unwrap() as f32 - 10.) * px;
+            let mut all = Vec::new();
+            texts(tree.root(), &mut all);
+            all.retain(|t| (t.size - 1.8).abs() < 1e-3);
+            let top = all.iter().map(|t| t.bounds.top()).fold(f32::MAX, f32::min);
+            all.retain(|t| t.bounds.top() < top + px);
+            all.sort_by(|a, b| a.bounds.left().total_cmp(&b.bounds.left()));
+            assert_eq!(all.len(), 5, "{at}");
+            for pair in all.windows(2) {
+                let gap = (pair[1].bounds.left() - pair[0].bounds.right()) / px;
+                assert!(gap >= 0.3, "{at}: {:?} and {:?} are {gap:.2} mm apart", pair[0].value, pair[1].value);
+            }
+            assert!(all[4].bounds.right() <= right, "{at}: {:?}", all[4].value);
+        }
+    }
+}
+
 /// A list too long for the paper is refused, never cut short.
 #[test]
 fn a_joint_table_too_long_for_the_paper_asks_for_a_larger_one() {

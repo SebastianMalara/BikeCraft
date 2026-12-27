@@ -193,9 +193,10 @@ fn a_size_no_frame_fits_is_named_in_the_readers_words() {
         let label = failed["label"].as_str().unwrap();
         assert!(said.contains(label) && !said.contains("Invalid") && said != "?", "{}: {said}", lang.code());
         assert_eq!(said, lang.f("run.sizeRun.rowFrame", &[("size", label)]));
-        // The same reason under a printed table is in the reader's words too.
+        // Under an export the same reason says only what is true there: nothing
+        // is waiting in a panel (F-R16-04).
         let reason = crate::export_job::reason(lang, "Invalid frame specification");
-        assert!(!reason.contains("Invalid"), "{}: {reason}", lang.code());
+        assert_eq!(reason, lang.t("core.exportFailed"), "{}", lang.code());
     }
 }
 

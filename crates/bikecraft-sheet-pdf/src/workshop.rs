@@ -61,6 +61,8 @@ pub fn plan_rows(
         .collect()
 }
 
+const HEADER_MM: f64 = 2.6;
+
 /// #240: the plan's table on A4 pages, one cut per line under its piece.
 /// `rows` are the app's table rows; their fifth cell lists the cuts joined by "; ".
 pub fn cut_plan_sheets(
@@ -70,8 +72,31 @@ pub fn cut_plan_sheets(
     rows: &[Vec<String>],
 ) -> Vec<Sheet> {
     // Room for "Origin · location" (about 40 characters) before the stock length.
-    let x = [12.0, 24.0, 52.0, 96.0, 114.0, 182.0];
-    let mut lines: Vec<(bool, Vec<String>)> = vec![(true, header.to_vec())];
+    let mut widths = vec![12.0, 28.0, 44.0, 18.0, 68.0, 16.0];
+    let mut size = HEADER_MM;
+    let mut head = header.to_vec();
+    // The headers take the room of the other tables' rule. Without fonts they
+    // stay as they are: nothing can be encoded then either.
+    let font = crate::fonts().ok().and_then(|f| ttf_parser::Face::parse(f.0, 0).ok());
+    if let Some(font) = &font {
+        (widths, size) = crate::table::header_room(font, header, &widths, HEADER_MM, widths.iter().sum());
+        head = header
+            .iter()
+            .zip(&widths)
+            .map(|(cell, w)| crate::table::wrap(font, cell, w - 2.0, size).join("\n"))
+            .collect();
+    }
+    let x: Vec<f64> = widths
+        .iter()
+        .scan(12.0, |x, w| {
+            *x += w;
+            Some(*x - w)
+        })
+        .collect();
+    let head_lines = head.iter().map(|h| h.split('\n').count()).max().unwrap_or(1);
+    let mut lines: Vec<(bool, Vec<String>)> = (0..head_lines)
+        .map(|i| (true, head.iter().map(|h| h.split('\n').nth(i).unwrap_or_default().into()).collect()))
+        .collect();
     for row in rows {
         let mut row = row.clone();
         let cuts = row.get_mut(4).map(std::mem::take).unwrap_or_default();
@@ -103,8 +128,8 @@ pub fn cut_plan_sheets(
             );
             for (i, (bold, cells)) in page.iter().enumerate() {
                 let y = 32.0 + i as f64 * 5.2;
-                let weight = if *bold { r#" font-weight="bold""# } else { "" };
-                for (cell, x) in cells.iter().zip(x) {
+                let weight = if *bold { format!(r#" font-weight="bold" font-size="{size}""#) } else { String::new() };
+                for (cell, x) in cells.iter().zip(&x) {
                     svg += &format!(r#"<text x="{x}" y="{y:.1}"{weight}>{}</text>"#, esc(cell));
                 }
             }

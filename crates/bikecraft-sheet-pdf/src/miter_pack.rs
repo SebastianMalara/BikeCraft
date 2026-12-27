@@ -1444,6 +1444,26 @@ mod tests {
         }
     }
 
+    /// F-R16-01: the contents table's headers, as drawn, stand apart.
+    #[test]
+    fn the_contents_table_s_headers_stand_apart_in_every_language() {
+        use crate::header_tests::{apart, drawn};
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            for paper in ["a4", "a3", "letter"] {
+                let mut pack = pack(paper, vec![(100., 80.)]);
+                pack.language = language.into();
+                let words = words(language);
+                let titles = [words.joint, words.tube, words.end, words.pages, words.status];
+                let texts = drawn(&pages(&pack).unwrap()[0]);
+                // The header is the first line that holds them all.
+                let top = texts.iter().find(|t| t.0 == words.joint).unwrap().1;
+                let head: Vec<_> = texts.iter().filter(|t| t.1[1] < top[3] && top[1] < t.1[3]).collect();
+                assert!(titles.iter().all(|title| head.iter().any(|t| t.0 == *title)), "{language} {paper}: {head:?}");
+                apart(&head, paper_size(paper).unwrap()[0] - MARGIN, &format!("{language} {paper}"));
+            }
+        }
+    }
+
     #[test]
     fn italian_drive_side_rows_keep_diameter_wall_and_unit_together() {
         for paper in ["a4", "letter"] {

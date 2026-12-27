@@ -442,6 +442,130 @@ mod tests {
         app
     }
 
+    /// The letters recheck 16 asked about, typed as every name a person can give.
+    const TYPED: &str = "Łódź ½ ß Æ ø Š 中";
+
+    /// A project whose size, measured tube and added fork are all called `name`.
+    fn named_after(name: &str) -> BikeCraftApp {
+        let mut app = bench_frame();
+        let parts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/parts/v1");
+        let mut document = app.doc().document.clone();
+        for (slot, file, keys) in [
+            ("top_tube", "tube-datasheet.bcpart.json", &["family"][..]),
+            ("fork", "fork-measured.bcpart.json", &["name"][..]),
+        ] {
+            let mut part: Value = serde_json::from_slice(&std::fs::read(parts.join(file)).unwrap()).unwrap();
+            for key in keys {
+                part["record"][key] = json!(name);
+            }
+            let user = bikecraft_core::parts::Origin::User;
+            document = bikecraft_core::parts::apply(&document, slot, &part, user, &json!({}), app.engine.resources()).unwrap()["document"]
+                .take();
+        }
+        let run = |p: Value| bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+        let preview = run(json!({"action":"preview","document":document}));
+        let mut family = run(json!({"action":"apply","document":document,"expected":preview["expected"]}))["document"].take();
+        let frame = if family.get("frame").is_some() { &mut family["frame"] } else { &mut family };
+        let active = frame["size_family"]["active"].clone();
+        for member in frame["size_family"]["members"].as_array_mut().unwrap() {
+            if member["id"] == active {
+                member["label"] = json!(name);
+            }
+        }
+        app.commit(family, "size_run", "");
+        app.doc_mut().sheet.selected_sizes = vec![active.as_i64().unwrap()];
+        app
+    }
+
+    /// The three ZIP archives and the loose files, each with what it holds.
+    fn written(app: &mut BikeCraftApp) -> Vec<(&'static str, Result<Vec<u8>, String>)> {
+        let bytes = |out: Result<Export, String>| out.and_then(Export::into_bytes).map(|(_, bytes)| bytes);
+        let named = |out: Result<Export, String>| out.and_then(Export::into_bytes).map(|(name, _)| name.into_bytes());
+        let mut out = vec![
+            ("family.csv", bytes(table(app, false))),
+            ("family.pdf", bytes(table(app, true))),
+            ("sizes.zip", bytes(archive(app))),
+        ];
+        let recovery = Job::FamilyRecovery { document: app.doc().document.clone(), limit: bikecraft_host::project::MAX_PROJECT_BYTES };
+        out.push(("family.zip", bytes(Ok(Export::encode("family.zip", recovery)))));
+        app.open_command("export_svg");
+        for (writer, key) in [
+            ("sheets.zip", "download_zip"),
+            ("sheet svg", "download_svg"),
+            ("sheet pdf", "download_pdf"),
+            ("mass csv", "download_bom"),
+            ("tube csv", "download_tubes"),
+        ] {
+            out.push((writer, bytes(esporta::export(app, key))));
+        }
+        out.push(("sheet file name", named(esporta::export(app, "download_pdf"))));
+        app.open_command("cut_list");
+        for (writer, view, key) in [
+            ("cut list csv", "cutlist", "download"),
+            ("stock csv", "stock", "download"),
+            ("stock pdf", "stock", "print"),
+            ("fixture csv", "fixture", "download"),
+            ("tube labels", "cutlist", "labels"),
+        ] {
+            app.form_select("view", view.into());
+            let file = crate::forms::officina::export_bytes(app, key);
+            out.push((writer, file.map(|f| f.map_or_else(Vec::new, |f| f.1))));
+        }
+        out
+    }
+
+    /// Recheck 16, not reached: each writer either holds the whole name or, for a
+    /// PDF whose face lacks a letter, says which one. None stops or prints "?".
+    #[test]
+    fn typed_names_keep_their_letters_in_every_file() {
+        // These print the size's name (and the ZIPs the parts' names, as text).
+        let whole =
+            ["family.csv", "sizes.zip", "family.zip", "sheet svg", "cut list csv", "stock csv", "fixture csv"];
+        // The PDFs that print it: their letters are compressed, so what shows
+        // is that the face has every one of them, or that it says it has not.
+        let pdf = ["family.pdf", "sheets.zip", "sheet pdf", "sheet file name", "stock pdf", "tube labels"];
+        for name in [TYPED, TYPED.strip_suffix(" 中").unwrap()] {
+            let mut app = named_after(name);
+            let lacks = name == TYPED;
+            for (writer, file) in written(&mut app) {
+                let at = format!("{name}: {writer}");
+                if lacks && pdf.contains(&writer) {
+                    let said = file.expect_err(&at);
+                    assert!(said.contains("U+4E2D"), "{at}: {said}");
+                    continue;
+                }
+                let bytes = file.unwrap_or_else(|said| panic!("{at}: {said}"));
+                let text = String::from_utf8_lossy(&bytes);
+                if whole.contains(&writer) || writer == "sheets.zip" {
+                    assert!(text.contains(name), "{at}");
+                }
+                assert!(!text.contains("?ód") && !text.contains("?odz"), "{at}");
+                // A PDF of the sizes that the face cannot print is listed as left out.
+                if writer == "sizes.zip" {
+                    assert_eq!(text.contains("U+4E2D"), lacks, "{at}");
+                }
+                // The added fork and the measured tube stay whole where a part is written.
+                if writer == "family.zip" {
+                    assert!(text.matches(name).count() >= 3, "{at}");
+                }
+            }
+        }
+    }
+
+    /// A vent and a cable guide have no name of their own, only an id of plain
+    /// letters: these are refused, and nothing stops.
+    #[test]
+    fn a_vent_or_guide_takes_no_typed_name() {
+        let app = bench_frame();
+        for fitting in ["vent", "cable"] {
+            let mut document = app.doc().document.clone();
+            document["cables"] = json!({"guides":[{"id":TYPED,"tube":"top_tube","kind":"port","fitting":fitting,"length_mm":2,
+                "width_mm":2,"channels":1,"stand_off_mm":0,
+                "placement":{"reference":"start","offset_mm":100,"around":"angle","angle_deg":0}}],"routes":[]});
+            assert!(app.engine.normalize(&document).is_err(), "{fitting}");
+        }
+    }
+
     #[test]
     fn archive_uses_the_committed_active_size_during_a_preview() {
         let mut app = bench_frame();

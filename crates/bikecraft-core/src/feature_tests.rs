@@ -1817,6 +1817,22 @@ fn braze_dxf(doc: &Value, language: &str, r: &Resources) -> String {
     decoded(&miter(doc, "down_head", extra, r)["template_export"])
 }
 
+/// The lines above the wrap read from the top, as one text: a narrow wrap
+/// breaks them.
+fn braze_header(dxf: &str) -> String {
+    let lines: Vec<&str> = dxf.lines().collect();
+    let mut texts: Vec<(f64, &str)> = lines
+        .split(|line| *line == "AcDbEntity")
+        .filter(|e| e.get(1) == Some(&"BRAZE") && e.contains(&"AcDbText"))
+        .filter_map(|e| {
+            let value = |code: &str| e.chunks_exact(2).find(|p| p[0] == code).map(|p| p[1]);
+            (value("10") == Some("0")).then(|| (value("20").unwrap().parse().unwrap(), value("1").unwrap()))
+        })
+        .collect();
+    texts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    texts.into_iter().map(|t| t.1).collect::<Vec<_>>().join(" ")
+}
+
 /// The sheet carries both sides, so its header names the mount and no side.
 #[test]
 fn a_braze_sheet_header_names_the_mount() {
@@ -1824,8 +1840,8 @@ fn a_braze_sheet_header_names_the_mount() {
     let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
     for language in ["it", "de", "es", "fr", "pt"] {
         let dxf = braze_dxf(&doc, language, &r);
-        let header = dxf.lines().find(|line| line.contains("decaf12345 /")).unwrap();
-        assert!(header.contains("/ pair / "), "{language}: {header}");
+        let header = braze_header(&dxf);
+        assert!(header.contains("decaf12345 / pair / "), "{language}: {header}");
     }
 }
 
@@ -1849,7 +1865,55 @@ fn braze_dxf_keeps_the_letters_of_the_project_name() {
     doc["frame"]["geometry"]["name"] = json!("Contrôle Łódź Ærø");
     for language in ["it", "en", "de", "es", "fr", "pt"] {
         let dxf = braze_dxf(&doc, language, &r);
-        assert!(dxf.contains("Controle Lodz AEro / Rev"), "{language}");
+        assert!(braze_header(&dxf).contains("Controle Lodz AEro / Rev"), "{language}");
+    }
+}
+
+/// F-R16-02: the lines above a braze wrap stay within its width, whatever the
+/// project's name, and keep every letter of it.
+#[test]
+fn a_braze_dxf_s_lines_stay_within_the_wrap() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    let long = "Long distance road frame for Anna ".repeat(4);
+    for name in ["Albarda", "Łódź ½ ß Æ ø Š 中", &long[..60], long[..120].trim_end()] {
+        doc["frame"]["geometry"]["name"] = json!(name);
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            let dxf = braze_dxf(&doc, language, &r);
+            let lines: Vec<&str> = dxf.lines().collect();
+            let mut texts = Vec::new();
+            let (mut width, mut top) = (0f64, f64::MIN);
+            for entity in lines.split(|line| *line == "AcDbEntity") {
+                // Group code and value pairs; the layer's code stands first.
+                let layer = entity.get(1).copied().unwrap_or_default();
+                let pairs: Vec<_> = entity.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+                let numbers = |code: &str| pairs.iter().filter(|p| p.0 == code).filter_map(|p| p.1.parse::<f64>().ok()).collect::<Vec<_>>();
+                if layer == "OUTER" {
+                    width = numbers("10").into_iter().fold(width, f64::max);
+                    top = numbers("20").into_iter().fold(top, f64::max);
+                } else if entity.contains(&"AcDbText") && layer == "BRAZE" {
+                    let text = entity[entity.iter().position(|l| *l == "1").unwrap() + 1];
+                    // The lines of the header start at the left edge.
+                    if numbers("10").first() == Some(&0.) {
+                        texts.push((numbers("20")[0], numbers("40")[0], text));
+                    }
+                }
+            }
+            assert!(width > 0. && texts.len() >= 4, "{language}: {width} {texts:?}");
+            for (y, size, text) in &texts {
+                // A CAD font's letter is about 0.62 of its height wide.
+                let room = text.chars().count() as f64 * size * 0.65;
+                assert!(room <= width, "{language} {name}: {text:?} needs {room:.0} of {width:.0} mm");
+                assert!(*y > top, "{language}: {text:?} at {y} is over the wrap, up to {top}");
+            }
+            texts.sort_by(|a, b| b.0.total_cmp(&a.0));
+            assert!(texts.windows(2).all(|p| p[0].0 - p[1].0 >= p[0].1 * 1.2), "{language}: {texts:?}");
+            // Read from the top, the pieces say what the one line said.
+            let said = texts.iter().map(|t| t.2).collect::<Vec<_>>().join(" ");
+            let flat = |text: &str| text.split_whitespace().collect::<String>();
+            let kept = crate::hole_wrap::plain(name);
+            assert!(flat(&said).contains(&flat(&kept)), "{language}: {kept:?} in {said:?}");
+        }
     }
 }
 
@@ -1861,7 +1925,8 @@ fn a_braze_sheet_keeps_the_whole_project_name() {
     doc["frame"]["geometry"]["name"] = json!("Łódź Ångström Ærø - ČŽŠ long distance road frame");
     for language in ["it", "en", "de", "es", "fr", "pt"] {
         let dxf = braze_dxf(&doc, language, &r);
-        assert!(dxf.contains("Lodz Angstrom AEro - CZS long distance road frame / Rev"), "{language}");
+        let header = braze_header(&dxf);
+        assert!(header.contains("Lodz Angstrom AEro - CZS long distance road frame / Rev"), "{language}: {header}");
     }
 }
 
@@ -1872,7 +1937,7 @@ fn braze_sheet_numbers_take_the_languages_decimal_mark() {
     let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
     for language in ["it", "en", "de", "es", "fr", "pt"] {
         let dxf = braze_dxf(&doc, language, &r);
-        let header = dxf.lines().find(|line| line.contains("decaf12345 /")).unwrap();
+        let header = braze_header(&dxf);
         let mark = if language == "en" { '.' } else { ',' };
         assert!(header.contains(&format!("+0{mark}00 mm")), "{language}: {header}");
         let width = header.split(" mm / ").next().unwrap().rsplit(' ').next().unwrap();

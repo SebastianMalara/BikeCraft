@@ -1770,9 +1770,14 @@ impl<'a> Template<'a> {
             );
             let [top, _, bottom, ..] = self.quarters();
             let sides = format!("{top} / {first} / {bottom} / {second} / {top}");
-            for (i, line) in [sides.as_str(), &meta, warning, print].iter().enumerate() {
+            // No line leaves the wrap: a CAD letter is about 0.65 of its height
+            // wide. The lines stack upwards, so a broken one goes last part first.
+            let room = ((self.width / (4. * 0.65)) as usize).max(1);
+            let parts = [sides.as_str(), &meta, warning, print].into_iter().flat_map(|line| {
                 // DXF text is plain letters, like the names on the sheet.
-                let line = crate::hole_wrap::plain(line);
+                within(&crate::hole_wrap::plain(line), room).into_iter().rev()
+            });
+            for (i, line) in parts.enumerate() {
                 let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
             }
             let x = self.width + 10.;
@@ -2256,6 +2261,27 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
         }
     }
     Ok(template.encode(format, joint, stock, section))
+}
+
+/// `text` in lines of at most `room` letters, broken between words; only a
+/// longer word is cut.
+fn within(text: &str, room: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in text.split_whitespace() {
+        let line = lines.last_mut().expect("never empty");
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > room {
+            lines.push(String::new());
+        } else if !line.is_empty() {
+            line.push(' ');
+        }
+        for letter in word.chars() {
+            if lines.last().expect("never empty").chars().count() == room {
+                lines.push(String::new());
+            }
+            lines.last_mut().expect("never empty").push(letter);
+        }
+    }
+    lines
 }
 
 fn dxf_path(out: &mut String, layer: &str, points: &[Point]) {

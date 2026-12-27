@@ -79,9 +79,10 @@ pub(crate) fn reason(lang: crate::i18n::Lang, message: &str) -> String {
     if message == "Tube stock is too short for the curved cut" {
         return lang.t("tube.stockError").into();
     }
-    // The model's one sentence for every limit it has: never shown in English.
+    // The model's one sentence for every limit it has: never shown in English,
+    // and nothing here to say which limit.
     if message == "Invalid frame specification" {
-        return lang.t("refusal.fallback").into();
+        return lang.t("core.exportFailed").into();
     }
     if let Some(text) = lang.find(&format!("diagram.reason.{message}")) {
         return text.into();

@@ -39,7 +39,7 @@ fn advance(font: &ttf_parser::Face<'_>, c: char, size: f64) -> f64 {
 
 /// Measure the same face the PDF embeds. Prefer word boundaries, but a long
 /// identifier or translated heading must also stay inside its column.
-fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<String> {
+pub(crate) fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<String> {
     let advance = |c| advance(font, c, size);
     let space = advance(' ');
     let mut lines = Vec::new();
@@ -77,29 +77,35 @@ fn wrap(font: &ttf_parser::Face<'_>, text: &str, width: f64, size: f64) -> Vec<S
 
 /// No header breaks inside a word: a column too narrow for its longest one takes
 /// the room from the others, and only when all of them are full do the headers'
-/// letters get smaller. Returns the column widths and the header's size.
-fn header_room(font: &ttf_parser::Face<'_>, table: &Table) -> (Vec<f64>, f64) {
-    let need: Vec<f64> = table
-        .columns
+/// letters get smaller. `widths` are the columns wanted, `size` the headers'
+/// letters and `content` the width they share. Returns the widths and the size.
+pub(crate) fn header_room(
+    font: &ttf_parser::Face<'_>,
+    columns: &[String],
+    widths: &[f64],
+    size: f64,
+    content: f64,
+) -> (Vec<f64>, f64) {
+    let need: Vec<f64> = columns
         .iter()
         .map(|header| {
             // One line each, so the widest word; 2 mm is the gap between columns.
-            let longest = header.split_whitespace().map(|word| word.chars().map(|c| advance(font, c, TABLE_MM)).sum());
+            let longest = header.split_whitespace().map(|word| word.chars().map(|c| advance(font, c, size)).sum());
             longest.fold(0., f64::max)
         })
         .collect();
     let gaps = 2. * need.len() as f64;
-    let shrink = ((CONTENT_MM - gaps) / need.iter().sum::<f64>()).min(1.);
+    let shrink = ((content - gaps) / need.iter().sum::<f64>()).min(1.);
     // A hair over, so that rounding never breaks the word it was measured on.
     let need: Vec<f64> = need.iter().map(|n| n * shrink + 2.01).collect();
-    let short: f64 = table.widths.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
-    let free = (CONTENT_MM - table.widths.iter().sum::<f64>()).max(0.);
-    let slack: f64 = table.widths.iter().zip(&need).map(|(w, n)| (w - n).max(0.)).sum();
+    let short: f64 = widths.iter().zip(&need).map(|(w, n)| (n - w).max(0.)).sum();
+    let free = (content - widths.iter().sum::<f64>()).max(0.);
+    let slack: f64 = widths.iter().zip(&need).map(|(w, n)| (w - n).max(0.)).sum();
     let taken = ((short - free).max(0.) / slack).min(1.);
     let taken = if slack > 0. { taken } else { 0. };
-    let widths = table.widths.iter().zip(&need).map(|(w, n)| if w < n { *n } else { w - (w - n) * taken });
+    let widths = widths.iter().zip(&need).map(|(w, n)| if w < n { *n } else { w - (w - n) * taken });
     // A shade under, for the same reason.
-    (widths.collect(), if shrink < 1. { TABLE_MM * shrink * 0.999 } else { TABLE_MM })
+    (widths.collect(), if shrink < 1. { size * shrink * 0.999 } else { size })
 }
 
 /// Keep each row or note on one page when it fits. A longer block can
@@ -157,7 +163,7 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
         y += gap;
         Ok(())
     };
-    let (widths, header_mm) = header_room(&font, table);
+    let (widths, header_mm) = header_room(&font, &table.columns, &table.widths, TABLE_MM, CONTENT_MM);
     for (i, row) in std::iter::once(&table.columns)
         .chain(&table.rows)
         .enumerate()
