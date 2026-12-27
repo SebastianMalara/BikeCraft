@@ -25,6 +25,7 @@ mod crank_sweep;
 pub mod documents;
 pub mod drive_config;
 mod drivetrain;
+pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, EXTRA_PAIRS};
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod fenders;
@@ -114,9 +115,152 @@ pub struct CoreError {
     pub code: String,
     pub path: String,
     pub message: String,
+    /// The refused rule and its values, for a UI that words it in its own
+    /// language. Never serialised: hosts keep `message`.
+    #[serde(skip)]
+    pub refusal: Option<Box<Refusal>>,
 }
 
+/// Kept this flat on purpose: every rule builds one, and the startup module pays
+/// for each line of it at every call.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Refusal {
+    pub rule: &'static str,
+    /// The refused field with the other inputs its limit reads, or the two parts
+    /// that disagree. Unused places are empty.
+    pub names: [&'static str; 3],
+    /// `min` and `max`, the limit, or the two parts' measures.
+    pub nums: [Option<f64>; 2],
+    /// What the two parts declare when it is a word, or the field when only the request names it.
+    pub words: Option<Box<[String; 2]>>,
+    /// What the numbers count: "mm", "deg", "rpm", "pct" (0 to 100), "fraction" (0 to 1,
+    /// typed as a percentage), "count", or "" for a bare number.
+    pub unit: &'static str,
+    /// Only whole numbers are accepted.
+    pub whole: bool,
+    /// The sprocket a gear rule is about: on the cassette, and its row.
+    pub sprocket: Option<(bool, usize)>,
+}
+
+impl Eq for Refusal {}
+
 impl CoreError {
+    #[cold]
+    #[inline(never)]
+    pub fn refused(
+        mut self,
+        rule: &'static str,
+        first: &'static str,
+        second: &'static str,
+        a: Option<f64>,
+        b: Option<f64>,
+    ) -> Self {
+        self.refusal = Some(Box::new(Refusal {
+            rule,
+            names: [first, second, ""],
+            nums: [a, b],
+            words: None,
+            unit: "mm",
+            whole: false,
+            sprocket: None,
+        }));
+        self
+    }
+    /// Which ring or cog the rule refused.
+    pub(crate) fn sprocket(mut self, cassette: bool, row: usize) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.sprocket = Some((cassette, row));
+        }
+        self
+    }
+    /// A measure outside `min`..`max`; `closed` when the bounds are allowed.
+    pub fn range(self, field: &'static str, min: f64, max: f64, closed: bool) -> Self {
+        let rule = if closed { "closed" } else { "open" };
+        self.refused(rule, field, "", Some(min), Some(max))
+    }
+    /// A range with one end allowed: "from" `min`, or up to and with `max`.
+    pub(crate) fn half_open(mut self, min_allowed: bool) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.rule = if min_allowed { "from" } else { "after" };
+        }
+        self
+    }
+    /// The refused numbers are not millimetres: say what they are.
+    pub(crate) fn unit(mut self, unit: &'static str) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.unit = unit;
+        }
+        self
+    }
+    /// A number of things: no unit, whole numbers only.
+    pub(crate) fn count(mut self) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            refusal.unit = "count";
+            refusal.whole = true;
+        }
+        self
+    }
+    /// [`range`](Self::range) with its bounds allowed, for a field only the request names.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn range_of(self, field: &str, min: f64, max: f64) -> Self {
+        let mut error = self.range("", min, max, true);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([field.into(), String::new()]));
+        }
+        error
+    }
+    /// A measure that has to stay below, or above, `limit`.
+    pub fn limit(self, rule: &'static str, field: &'static str, limit: f64) -> Self {
+        self.refused(rule, field, "", Some(limit), None)
+    }
+    /// Another input the refused rule reads: changing it may mend the refusal.
+    /// A rule can name two.
+    pub(crate) fn against(mut self, other: &'static str) -> Self {
+        if let Some(refusal) = &mut self.refusal {
+            let free = refusal.names[1..].iter_mut().find(|name| name.is_empty());
+            debug_assert!(free.is_some(), "no place left for {other}");
+            if let Some(name) = free {
+                *name = other;
+            }
+        }
+        self
+    }
+    /// Ground dimensions that cannot be met: `field` is the first one asked for.
+    pub(crate) fn unreachable(self, field: Option<&String>) -> Self {
+        let mut error = self.refused("unreachable", "", "", None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = field.map(|field| Box::new([field.clone(), String::new()]));
+        }
+        error
+    }
+    /// Two measures that have to agree and do not.
+    pub fn mismatch(
+        self,
+        first: &'static str,
+        a: impl Into<Option<f64>>,
+        second: &'static str,
+        b: impl Into<Option<f64>>,
+    ) -> Self {
+        self.refused("mismatch", first, second, a.into(), b.into())
+    }
+    /// [`mismatch`](Self::mismatch) for parts that declare a word.
+    #[cold]
+    #[inline(never)]
+    pub fn mismatch_words(
+        self,
+        first: &'static str,
+        a: &str,
+        second: &'static str,
+        b: &str,
+    ) -> Self {
+        let mut error = self.refused("mismatch", first, second, None, None);
+        if let Some(refusal) = &mut error.refusal {
+            refusal.words = Some(Box::new([a.into(), b.into()]));
+        }
+        error
+    }
+
     pub fn new(
         code: impl Into<String>,
         path: impl Into<String>,
@@ -126,6 +270,7 @@ impl CoreError {
             code: code.into(),
             path: path.into(),
             message: message.into(),
+            refusal: None,
         }
     }
     pub fn validation(message: impl Into<String>) -> Self {
@@ -616,6 +761,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "drivetrain_changes",
             "brake_changes",
             "mass_properties_changes",
+            "member_materials",
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.rider" => &["document", "configuration", "phase_deg", "include_frames"],
@@ -743,16 +889,26 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             .iter()
             .filter(|(k, _)| k.as_str() != "document")
             .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
-        if p["changes"]
-            .as_object()
-            .is_some_and(|c| c.len() == 1 && c.contains_key("seat_joint_inset"))
-            && p.as_object().unwrap().iter().all(|(key, value)| {
-                matches!(key.as_str(), "changes" | "document") || value.is_null()
-            })
+        // The allowlist: a material-only edit, or `seat_joint_inset` alone,
+        // with or without materials.
+        if crate::projects::is_map_only_edit(p)
+            || p["changes"]
+                .as_object()
+                .is_some_and(|c| c.len() == 1 && c.contains_key("seat_joint_inset"))
+                && p.as_object().unwrap().iter().all(|(key, value)| {
+                    matches!(key.as_str(), "changes" | "document" | "member_materials")
+                        || value.is_null()
+                })
         {
             let mut updated =
                 projects::apply_geometry(&special_frames::bare(&p["document"]), p, resources)?;
             updated["special_frame"] = p["document"]["special_frame"].clone();
+            // The bare frame does not show a legacy Long John's steering column.
+            if p["member_materials"].is_null() {
+                let source = documents::load_document(&p["document"])?;
+                models::retain_member_materials(&source, &mut updated);
+            }
+            models::check_member_materials(p, &updated)?;
             special_frames::resolve(&updated, resources)?;
             return Ok(json!({"document":updated}));
         }
@@ -1334,13 +1490,15 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             "/payload/angle_deg",
                             "angle_deg must be between 0 and 80",
                         )
+                        .range("angle_deg", 0., lean::LIMIT_DEG, true)
+                        .unit("deg")
                     })?,
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
             lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
         }
         "project.fork_steering_envelope" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1351,6 +1509,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
+                        .unit(study_unit(key))
                     }),
             };
             let from = number("from_deg", -110., 110., -30.)?;
@@ -1360,7 +1520,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "validation_error",
                     "/payload",
                     "from_deg must be less than to_deg",
-                ));
+                )
+                .limit("below", "from_deg", to)
+                .against("to_deg")
+                .unit("deg"));
             }
             fork_travel::steering_domain(
                 &solve_steering_document(object_member(p, "document")?, resources)?,
@@ -1372,7 +1535,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )
         }
         "project.fork_travel" => {
-            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+            let number = |key: &'static str, min: f64, max: f64, default: f64| match p.get(key) {
                 None => Ok(default),
                 Some(value) => value
                     .as_f64()
@@ -1383,6 +1546,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
+                        .unit(study_unit(key))
                     }),
             };
             let step = number("max_step_mm", 2.5, 25., 5.)?;
@@ -1446,7 +1611,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 }
             };
             let limit = if front { 110. } else { 70. };
-            let number = |key: &str, min: f64, max: f64| {
+            let number = |key: &'static str, min: f64, max: f64| {
                 p[key]
                     .as_f64()
                     .filter(|value| (min..=max).contains(value))
@@ -1456,6 +1621,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             format!("/payload/{key}"),
                             format!("{key} must be between {min} and {max}"),
                         )
+                        .range(key, min, max, true)
+                        .unit(study_unit(key))
                     })
             };
             let angle = if p.get("angle_deg").is_some() {
@@ -1831,13 +1998,29 @@ pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<
             "validation_error",
             "/payload/angle_deg",
             format!("angle_deg must be between -{limit} and {limit}"),
-        ));
+        )
+        .range("angle_deg", -limit, limit, true)
+        .unit("deg"));
     }
     steering::analyze(solved, angle_deg, None, 1., front)
 }
 
+/// What a study's refused input counts.
+fn study_unit(key: &str) -> &'static str {
+    match key {
+        "from_deg" | "to_deg" | "max_step_deg" | "steering_angle_deg" | "angle_deg"
+        | "step_deg" => "deg",
+        _ => "mm",
+    }
+}
+
+/// [`execute`] for a Rust caller: the result, or the error with its refusal data.
+pub fn execute_typed(request: &Value, resources: &Resources) -> CoreResult<Value> {
+    validate_request(request).and_then(|(op, p)| dispatch(op, p, resources))
+}
+
 pub fn execute(request: &Value, resources: &Resources) -> Value {
-    let outcome = validate_request(request).and_then(|(op, p)| dispatch(op, p, resources));
+    let outcome = execute_typed(request, resources);
     response(
         request
             .get("request_id")
@@ -1926,5 +2109,622 @@ mod catalog_tests {
             .unwrap();
         evidence["citations"][0]["source_id"] = json!("missing-source");
         assert!(Resources::from_catalog(&bad_citation).is_err());
+    }
+}
+
+#[cfg(test)]
+mod member_materials_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn resources() -> Resources {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+
+    fn call(operation: &str, payload: Value, resources: &Resources) -> Value {
+        let response = execute(
+            &json!({"contract_version": 1, "operation": operation, "payload": payload}),
+            resources,
+        );
+        assert_eq!(response["ok"], true, "{operation}: {response}");
+        response["result"].clone()
+    }
+
+    fn call_err(operation: &str, payload: Value, resources: &Resources) -> Value {
+        let response = execute(
+            &json!({"contract_version": 1, "operation": operation, "payload": payload}),
+            resources,
+        );
+        assert_eq!(response["ok"], false, "{operation} should fail: {response}");
+        response
+    }
+
+    /// Build a legacy special_frame document (long_john) for dispatch tests.
+    /// Legacy Long John requires `front_offset_x_mm` in the configuration;
+    /// without it, the apply route creates a material Long John instead.
+    fn legacy_long_john(resources: &Resources) -> Value {
+        let created = call("project.new", json!({"preset": "gravel"}), resources);
+        let doc = created["document"].clone();
+        let applied = call(
+            "project.special_frame.apply",
+            json!({
+                "document": doc,
+                "family": "long_john",
+                "variant": "diamond",
+                "configuration": {"front_offset_x_mm": 500.0}
+            }),
+            resources,
+        );
+        applied["document"].clone()
+    }
+
+    #[test]
+    fn special_frame_map_only_edit_keeps_marker_unchanged() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+        let marker_before = doc["special_frame"].clone();
+        assert!(marker_before.is_object());
+
+        // Map-only edit on a legacy special frame.
+        let result = call(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "member_materials": {"head_tube": "carbon", "steering_column": "steel"}
+            }),
+            &res,
+        );
+        let updated = &result["document"];
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "steering_column": "steel"})
+        );
+        assert_eq!(
+            updated["special_frame"], marker_before,
+            "marker must be unchanged"
+        );
+    }
+
+    #[test]
+    fn special_frame_seat_joint_inset_plus_map_keeps_marker() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+        let marker_before = doc["special_frame"].clone();
+
+        // The existing allowlist: seat_joint_inset alone, now also with a map.
+        let result = call(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "changes": {"seat_joint_inset": 35.0},
+                "member_materials": {"head_tube": "aluminium"}
+            }),
+            &res,
+        );
+        let updated = &result["document"];
+        assert_eq!(updated["geometry"]["seat_joint_inset"], json!(35.0));
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "aluminium"})
+        );
+        assert_eq!(updated["special_frame"], marker_before);
+    }
+
+    #[test]
+    fn special_frame_other_geometry_field_plus_map_is_refused() {
+        let res = resources();
+        let doc = legacy_long_john(&res);
+
+        // A geometry field outside the allowlist is still refused, even with a map.
+        call_err(
+            "project.geometry",
+            json!({
+                "document": doc,
+                "changes": {"reach": 500.0},
+                "member_materials": {"head_tube": "carbon"}
+            }),
+            &res,
+        );
+    }
+
+    #[test]
+    fn special_frame_apply_without_change_type_retains_materials() {
+        let res = resources();
+        // A material Long John (no front_offset_x_mm) has a steering-column tube.
+        let cargo = call(
+            "project.special_frame.apply",
+            json!({"document": road(&res), "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        let chosen = with_map(
+            "project.geometry",
+            json!({"document": cargo["document"]}),
+            json!({"head_tube": "carbon", "steering_column": "steel"}),
+            &res,
+        );
+
+        // Regenerating it without change_type keeps both choices.
+        let result = call(
+            "project.special_frame.apply",
+            json!({"document": chosen, "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        let updated = &result["document"];
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            json!({"head_tube": "carbon", "steering_column": "steel"})
+        );
+
+        // Apply wheel_deck without change_type: steering_column must be dropped.
+        let result2 = call(
+            "project.special_frame.apply",
+            json!({"document": updated.clone(), "family": "wheel_deck", "variant": "diamond"}),
+            &res,
+        );
+        let updated2 = &result2["document"];
+        assert_eq!(
+            updated2["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"}),
+            "wheel_deck drops steering_column only"
+        );
+    }
+
+    #[test]
+    fn rear_triangle_bridge_removal_drops_material_and_readd_starts_unset() {
+        let res = resources();
+
+        // Create a road document and build a rear_triangle configuration
+        // with a chain_bridge (pattern from assembly.rs mounted_slider).
+        let created = call("project.new", json!({"preset": "road"}), &res);
+        let doc = created["document"].clone();
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let mut rear_with_bridge = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear_with_bridge["bridges"] = json!({"chain_bridge": {
+            "axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0
+        }});
+        let rear_no_bridge = json!(crate::rear_triangle::defaults(&spec).unwrap());
+
+        // Apply the rear_triangle with the bridge via the public operation.
+        let with_bridge = call(
+            "project.rear_triangle",
+            json!({"document": doc, "configuration": rear_with_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        assert!(
+            with_bridge["geometry"]["rear_triangle"]["bridges"]["chain_bridge"].is_object(),
+            "bridge must be present"
+        );
+
+        // Set materials via a map-only edit.
+        let with_materials = call(
+            "project.geometry",
+            json!({
+                "document": with_bridge,
+                "member_materials": {
+                    "head_tube": "steel",
+                    "chain_left": "aluminium",
+                    "chain_bridge": "carbon"
+                }
+            }),
+            &res,
+        )["document"]
+            .clone();
+        let map = with_materials["geometry"]["member_materials"]
+            .as_object()
+            .unwrap();
+        assert_eq!(map.get("chain_bridge").unwrap(), &json!("carbon"));
+
+        // Remove the bridge: rear_triangle without bridges.
+        let without_bridge = call(
+            "project.rear_triangle",
+            json!({"document": with_materials, "configuration": rear_no_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        let map2 = without_bridge["geometry"]["member_materials"]
+            .as_object()
+            .unwrap();
+        assert!(
+            map2.get("chain_bridge").is_none(),
+            "removed bridge drops its material"
+        );
+        assert_eq!(map2.get("head_tube").unwrap(), &json!("steel"));
+        assert_eq!(map2.get("chain_left").unwrap(), &json!("aluminium"));
+
+        // Add the bridge back: it starts unset.
+        let readded = call(
+            "project.rear_triangle",
+            json!({"document": without_bridge, "configuration": rear_with_bridge}),
+            &res,
+        )["document"]
+            .clone();
+        assert!(
+            readded["geometry"]["rear_triangle"]["bridges"]["chain_bridge"].is_object(),
+            "bridge must be back"
+        );
+        let map3 = readded["geometry"]["member_materials"].as_object().unwrap();
+        assert!(
+            map3.get("chain_bridge").is_none(),
+            "re-added bridge starts unset"
+        );
+        assert_eq!(map3.get("head_tube").unwrap(), &json!("steel"));
+        assert_eq!(map3.get("chain_left").unwrap(), &json!("aluminium"));
+    }
+
+    fn with_map(operation: &str, mut payload: Value, map: Value, res: &Resources) -> Value {
+        payload["document"]["geometry"]["member_materials"] = map;
+        call(operation, payload, res)["document"].clone()
+    }
+
+    fn road(resources: &Resources) -> Value {
+        call("project.new", json!({"preset": "road"}), resources)["document"].clone()
+    }
+
+    fn frame_and_stays() -> Value {
+        json!({"head_tube": "steel", "chain_left": "carbon", "chain_drive": "titanium",
+               "seat_left": "aluminium", "seat_drive": "steel"})
+    }
+
+    /// Every saved project in a JSON value: a frame, the frame of an assembly,
+    /// or a bare specification.
+    fn projects_in(value: &Value, found: &mut Vec<Value>) {
+        if value["schema_version"].is_number() && value["geometry"].is_object()
+            || value["reach"].is_number() && value["head_angle"].is_number()
+        {
+            found.push(value.clone());
+        } else if let Some(object) = value.as_object() {
+            object.values().for_each(|v| projects_in(v, found));
+        }
+    }
+
+    #[test]
+    fn retention_keeps_the_stays_of_every_example_frame() {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            // Subdirectories and non-JSON files hold no project.
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let Ok(value) = serde_json::from_str(&text) else {
+                continue;
+            };
+            let mut found = Vec::new();
+            projects_in(&value, &mut found);
+            for project in found {
+                let project = documents::load_document(&project).unwrap();
+                let spec = models::frame_spec(&project["geometry"]).unwrap();
+                // The frame as resolved says which stays it has.
+                let graph = crate::connectivity::report(&spec).unwrap();
+                let mut source = project.clone();
+                source["geometry"]["member_materials"] = frame_and_stays();
+                let mut target = project.clone();
+                models::retain_member_materials(&source, &mut target);
+                for member in graph["members"].as_array().unwrap() {
+                    let id = member["id"].as_str().unwrap();
+                    if let Some(material) = source["geometry"]["member_materials"].get(id) {
+                        assert_eq!(
+                            &target["geometry"]["member_materials"][id],
+                            material,
+                            "{}: {id}",
+                            path.display()
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert!(checked >= 150, "only {checked} members checked");
+    }
+
+    #[test]
+    fn topology_edits_on_an_ordinary_frame_keep_the_stays() {
+        let res = resources();
+        let doc = road(&res);
+        assert!(doc["geometry"].get("rear_triangle").is_none());
+        let changed = with_map(
+            "project.special_frame.apply",
+            json!({"document": doc, "family": "ordinary", "variant": "step-through",
+                   "change_type": true}),
+            frame_and_stays(),
+            &res,
+        );
+        assert_eq!(changed["geometry"]["member_materials"], frame_and_stays());
+        let edited = with_map(
+            "project.geometry",
+            json!({"document": doc, "changes": {"topology": changed["geometry"]["topology"]}}),
+            frame_and_stays(),
+            &res,
+        );
+        assert_eq!(edited["geometry"]["member_materials"], frame_and_stays());
+    }
+
+    #[test]
+    fn longtail_apply_drops_a_removed_bridge() {
+        let res = resources();
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-559-406-frame.json"
+        ))
+        .unwrap();
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        let mut rear = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear["bridges"] = json!({"chain_bridge": {
+            "axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0
+        }});
+        let doc = call(
+            "project.rear_triangle",
+            json!({"document": doc, "configuration": rear}),
+            &res,
+        )["document"]
+            .clone();
+        let mut map = frame_and_stays();
+        map["chain_bridge"] = json!("carbon");
+        let applied = with_map(
+            "project.longtail.apply",
+            json!({"document": doc}),
+            map,
+            &res,
+        );
+        assert!(applied["geometry"]["rear_triangle"]
+            .get("bridges")
+            .is_none());
+        assert_eq!(applied["geometry"]["member_materials"], frame_and_stays());
+    }
+
+    #[test]
+    fn long_john_frame_type_changes_follow_the_steering_member() {
+        let res = resources();
+        let change = |doc: &Value, family: &str, variant: &str| {
+            call(
+                "project.special_frame.apply",
+                json!({"document": doc, "family": family, "variant": variant,
+                       "change_type": true}),
+                &res,
+            )["document"]
+                .clone()
+        };
+        let long_john = with_map(
+            "project.geometry",
+            json!({"document": change(&road(&res), "long_john", "diamond")}),
+            json!({"head_tube": "carbon", "steering_column": "steel"}),
+            &res,
+        );
+        let both = json!({"head_tube": "carbon", "steering_column": "steel"});
+        let regenerated = change(&long_john, "long_john", "step-through");
+        assert_eq!(regenerated["geometry"]["member_materials"], both);
+        for (family, variant) in [("ordinary", "diamond"), ("wheel_deck", "diamond")] {
+            let left = change(&long_john, family, variant);
+            assert_eq!(
+                left["geometry"]["member_materials"],
+                json!({"head_tube": "carbon"}),
+                "{family}"
+            );
+            let back = change(&left, "long_john", "diamond");
+            assert_eq!(
+                back["geometry"]["member_materials"],
+                json!({"head_tube": "carbon"}),
+                "back from {family}: the column starts unset"
+            );
+        }
+    }
+
+    #[test]
+    fn legacy_long_john_seat_joint_edit_keeps_the_column() {
+        let res = resources();
+        let mut doc = legacy_long_john(&res);
+        let spec = models::frame_spec(&doc["geometry"]).unwrap();
+        doc["geometry"]["rear_triangle"] = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        doc["geometry"]["member_materials"] =
+            json!({"head_tube": "carbon", "steering_column": "steel"});
+        let updated = call(
+            "project.geometry",
+            json!({"document": doc, "changes": {"seat_joint_inset": 70.0}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_ne!(
+            updated["geometry"]["rear_triangle"], doc["geometry"]["rear_triangle"],
+            "the edit must move a seat stay, or nothing is exercised"
+        );
+        assert_eq!(
+            updated["geometry"]["member_materials"],
+            doc["geometry"]["member_materials"]
+        );
+    }
+
+    #[test]
+    fn locked_frame_takes_a_template_that_differs_only_in_materials() {
+        let res = resources();
+        let mut doc = road(&res);
+        let mut template = call(
+            "project.template.extract",
+            json!({"document": doc, "kind": "geometry"}),
+            &res,
+        )["template"]
+            .clone();
+        template["data"]["geometry"]["member_materials"] = json!({"head_tube": "carbon"});
+        doc["constraints"]["frame_locked"] = json!(true);
+        let applied = call(
+            "project.template.apply",
+            json!({"document": doc, "template": template}),
+            &res,
+        );
+        assert_eq!(
+            applied["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+        // A dimension that differs is still refused.
+        template["data"]["geometry"]["reach"] = json!(399.0);
+        call_err(
+            "project.template.apply",
+            json!({"document": doc, "template": template}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn mixed_edit_is_refused_whole() {
+        let res = resources();
+        let mut doc = road(&res);
+        doc["constraints"]["locked_fields"] = json!(["reach"]);
+        let refused = |changes: Value, map: Value| {
+            call_err(
+                "project.geometry",
+                json!({"document": doc, "changes": changes, "member_materials": map}),
+                &res,
+            )["errors"][0]["message"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        // A refused geometry change is not dropped in favour of the map.
+        let message = refused(json!({"reach": 999.0}), json!({"head_tube": "carbon"}));
+        assert!(message.contains("reach"), "{message}");
+        // A refused map does not let the accepted geometry change through.
+        refused(json!({"seat_od": 31.8}), json!({"top_tube": "carbon"}));
+    }
+
+    #[test]
+    fn a_saved_null_map_is_refused() {
+        let res = resources();
+        let mut doc = road(&res);
+        doc["geometry"]["member_materials"] = Value::Null;
+        assert!(documents::load_document(&doc).is_err());
+    }
+
+    #[test]
+    fn the_old_bare_form_keeps_its_materials_through_a_special_frame() {
+        let res = resources();
+        let mut bare = road(&res)["geometry"].clone();
+        bare["member_materials"] = json!({"head_tube": "carbon"});
+        let applied = call(
+            "project.special_frame.apply",
+            json!({"document": bare, "family": "wheel_deck", "variant": "diamond"}),
+            &res,
+        );
+        assert_eq!(
+            applied["document"]["geometry"]["member_materials"],
+            json!({"head_tube": "carbon"})
+        );
+    }
+
+    fn with_bridge(document: &Value) -> Value {
+        let spec = models::frame_spec(&document["geometry"]).unwrap();
+        let mut rear = json!(crate::rear_triangle::defaults(&spec).unwrap());
+        rear["bridges"] = json!({"chain_bridge": {
+            "axle_to_center_xz_mm": 290.0, "diameter_mm": 14.0, "wall_mm": 1.0
+        }});
+        rear
+    }
+
+    #[test]
+    fn an_edit_naming_an_absent_tube_is_refused() {
+        let res = resources();
+        let doc = road(&res);
+        for changes in [json!({}), json!({"seat_od": 31.8})] {
+            for key in ["chain_bridge", "steering_column"] {
+                let refused = call_err(
+                    "project.geometry",
+                    json!({"document": doc, "changes": changes, "member_materials": {key: "carbon"}}),
+                    &res,
+                );
+                assert_eq!(
+                    refused["errors"][0]["message"],
+                    format!("This frame has no {key} tube: leave it out of member_materials.")
+                );
+            }
+        }
+        // A legacy special frame goes through its own branch: same rule.
+        call_err(
+            "project.geometry",
+            json!({"document": legacy_long_john(&res),
+                   "member_materials": {"chain_bridge": "carbon"}}),
+            &res,
+        );
+        // The edit that adds the tube may give its material.
+        let added = call(
+            "project.geometry",
+            json!({"document": doc, "changes": {"rear_triangle": with_bridge(&doc)},
+                   "member_materials": {"chain_bridge": "carbon"}}),
+            &res,
+        );
+        assert_eq!(
+            added["document"]["geometry"]["member_materials"],
+            json!({"chain_bridge": "carbon"})
+        );
+    }
+
+    #[test]
+    fn an_entry_for_an_absent_tube_does_not_wake_up() {
+        let res = resources();
+        let mut doc = road(&res);
+        doc["geometry"]["member_materials"] =
+            json!({"head_tube": "steel", "chain_bridge": "carbon", "steering_column": "carbon"});
+        let doc = documents::load_document(&doc).expect("a hand-made file still opens");
+        let added = call(
+            "project.rear_triangle",
+            json!({"document": doc, "configuration": with_bridge(&doc)}),
+            &res,
+        );
+        let cargo = call(
+            "project.special_frame.apply",
+            json!({"document": doc, "family": "long_john", "variant": "diamond"}),
+            &res,
+        );
+        for applied in [added, cargo] {
+            assert_eq!(
+                applied["document"]["geometry"]["member_materials"],
+                json!({"head_tube": "steel"})
+            );
+        }
+    }
+
+    #[test]
+    fn a_null_ground_target_is_an_omitted_one() {
+        let res = resources();
+        let edit = |extra: Value| {
+            let mut payload = json!({"document": road(&res), "changes": {"seat_od": 31.8}});
+            payload
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            call("project.geometry", payload, &res)
+        };
+        assert_eq!(edit(json!({"ground_targets": null})), edit(json!({})));
+    }
+
+    #[test]
+    fn joining_incompatibility_blocks_only_the_edit_that_introduces_it() {
+        let res = resources();
+        let mut doc = road(&res);
+        // A titanium (Dedacciai) top tube cannot be brazed.
+        doc["geometry"]["top_tube"]["code"] = json!("MTO317T101");
+        let mut lugged = doc.clone();
+        lugged["geometry"]["joining"] = json!({"default": {"method": "fillet_brazed"}});
+        let lugged = documents::load_document(&lugged).unwrap();
+        let report = call("project.joining", json!({"document": lugged}), &res);
+        assert!(
+            report.to_string().contains("incompatible_material"),
+            "{report}"
+        );
+        // Already there: neither a map-only nor a mixed edit is blocked.
+        for changes in [json!({}), json!({"name": "renamed"})] {
+            call(
+                "project.geometry",
+                json!({"document": lugged, "changes": changes,
+                       "member_materials": {"head_tube": "carbon"}}),
+                &res,
+            );
+        }
+        // Newly introduced by the geometry half: the whole edit is refused.
+        call_err(
+            "project.geometry",
+            json!({"document": documents::load_document(&doc).unwrap(),
+                   "changes": {"joining": {"default": {"method": "fillet_brazed"}}},
+                   "member_materials": {"head_tube": "carbon"}}),
+            &res,
+        );
     }
 }

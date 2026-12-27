@@ -127,6 +127,51 @@ mod tests {
         rect
     }
 
+    /// Configura: the refused input is marked, the reason is announced and has a
+    /// line of its own, clear of Cancel and Apply.
+    #[test]
+    fn a_refused_crank_length_in_configure_is_marked_said_and_clear_of_the_buttons() {
+        for (size, lang) in PHONES.into_iter().flat_map(|s| Lang::ALL.map(|l| (s, l))) {
+            let context = format!("{size} {lang:?}");
+            let mut h = harness(size, lang);
+            open(&mut h, "drive_wizard");
+            let crank = Id::NULL.with(0usize);
+            h.ctx.memory_mut(|m| m.request_focus(crank));
+            h.run_steps(3);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("999".into()));
+            h.run_steps(2);
+            h.key_press(egui::Key::Tab);
+            h.run_steps(2);
+            assert!(!app(&mut h).apply_drive(), "{context}");
+            h.run_steps(8);
+            let error = app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.clone().expect("refused");
+            let reason = label(&h, &error);
+            for button in [lang.t("apply"), lang.t("cancel")] {
+                let button = h.get_by_role_and_label(Role::Button, button).rect();
+                assert!(!reason.intersects(button), "{context}: {reason:?} over {button:?}");
+            }
+            assert_eq!(h.query_all_by(|n| n.role() == Role::Alert && n.label().as_deref() == Some(error.as_str())).count(), 1, "{context}");
+            assert_eq!(h.query_all_by(|n| n.data().invalid().is_some()).count(), 1, "{context}: marked");
+        }
+    }
+
+    /// A screen reader reads each of Configura's boxes by the words beside it.
+    #[test]
+    fn every_box_in_configure_has_the_name_beside_it() {
+        use egui_kittest::kittest::NodeT as _;
+        for lang in Lang::ALL {
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            open(&mut h, "drive_wizard");
+            let names: Vec<_> = h.query_all_by(|n| n.role() == Role::TextInput).map(|n| n.accesskit_node().label()).collect();
+            assert!(names.len() >= 4, "{lang:?}: {names:?}");
+            for key in ["driveConfig.ringTeeth", "driveConfig.crankLength", "driveConfig.cogTeeth", "driveConfig.cadence"] {
+                assert!(names.iter().any(|n| n.as_deref() == Some(lang.t(key))), "{lang:?} {key}: {names:?}");
+            }
+            assert!(names.iter().all(|n| n.as_deref().is_some_and(|n| !n.is_empty())), "{lang:?}: {names:?}");
+        }
+    }
+
     /// The waiting window's bottom button had the focus: the wizard that takes its place
     /// keeps it on its bottom button, not on the Close at the top.
     #[test]
@@ -144,6 +189,33 @@ mod tests {
             deferred::MODULE.set(Status::Ready);
             h.run_steps(8);
             assert!(h.query_all_by_label(cancel).any(|n| n.accesskit_node().is_focused()), "{size:?}: Cancel is not focused");
+        }
+    }
+
+    /// Try again in the waiting window, then the arrival: the keyboard still ends on the
+    /// wizard's bottom button.
+    #[test]
+    fn a_retried_wizard_arrives_with_its_bottom_button_focused() {
+        use egui_kittest::kittest::NodeT as _;
+        for size in [Vec2::new(390.0, 844.0), Vec2::new(1440.0, 900.0)] {
+            for drawn_while_loading in [true, false] {
+                deferred::MODULE.set(Status::Failed);
+                let mut h = harness(size, Lang::En);
+                app(&mut h).open_sample();
+                h.run_steps(4);
+                open(&mut h, crate::app::DRIVE_CONFIG);
+                let (retry, cancel) = (app(&mut h).lang().t("parts.retry"), app(&mut h).lang().t("cancel"));
+                h.get_by_role_and_label(Role::Button, retry).click();
+                h.run_steps(2);
+                if drawn_while_loading {
+                    deferred::MODULE.set(Status::Loading);
+                    h.run_steps(4);
+                }
+                deferred::MODULE.set(Status::Ready);
+                h.run_steps(8);
+                let focused = h.query_all_by_label(cancel).any(|n| n.accesskit_node().is_focused());
+                assert!(focused, "{size:?} {drawn_while_loading}: Cancel is not focused");
+            }
         }
     }
 

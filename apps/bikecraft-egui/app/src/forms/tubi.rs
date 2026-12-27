@@ -62,12 +62,19 @@ fn pending_edits(app: &BikeCraftApp) -> Option<BTreeMap<String, String>> {
 
 fn restore_edits(app: &mut BikeCraftApp, typed: BTreeMap<String, String>, extra: &[(String, String)]) {
     let Some(new) = app.form() else { return };
+    // Rows added here are recorded too, so a later rebuild of the panel keeps what they hold.
+    let shown: Vec<(String, String)> = new
+        .fields
+        .iter()
+        .map(|f| (f.key.clone(), if matches!(f.kind, Kind::Info) { String::new() } else { f.value.clone() }))
+        .collect();
     let draft: Vec<String> = new
         .fields
         .into_iter()
         .map(|f| extra.iter().find(|(k, _)| *k == f.key).map(|(_, v)| v.clone()).or_else(|| typed.get(&f.key).cloned()).unwrap_or(f.value))
         .collect();
     if let Some(p) = app.panel_mut() {
+        (p.draft_keys, p.draft_base) = shown.into_iter().unzip();
         p.draft = draft;
         p.error = None;
     }
@@ -110,8 +117,8 @@ pub(super) fn read_number(d: &Draft, key: &str, exact: Option<f64>, range: (f64,
     };
     if v < range.0 - 1e-9 || v > range.1 + 1e-9 {
         d.error_field.set(Some(index));
-        let u = crate::forms::unit_text(units, unit);
-        let (a, b) = (format!("{}{u}", format(lang, units, unit, range.0)), format!("{}{u}", format(lang, units, unit, range.1)));
+        let read = |v, upper| crate::forms::limit_text(lang, units, unit, v, upper);
+        let (a, b) = (read(range.0, false), read(range.1, true));
         return Err(lang.f("geometry.range.closed", &[("field", &f.label), ("min", &a), ("max", &b)]));
     }
     Ok(v)
@@ -388,7 +395,11 @@ fn seat_slot(c: &Ctx, f: &mut Form) {
     f.push(c.choice("seat_slot.clamp", "slot.clamp", options, clamp).letter('P'));
     for w in c.scene()["seat_slot"]["warnings"].as_array().into_iter().flatten() {
         let member = w["member"].as_str().unwrap_or("");
-        let name = c.t(&format!("cables.tube.{member}"));
+        let name = c.t(&match member {
+            "seat_sleeve" => "sleeve.titleUpper".into(),
+            "seat_sleeve_lower" => "sleeve.titleLower".into(),
+            _ => format!("cables.tube.{member}"),
+        });
         let name = if name.starts_with("cables.") { member.to_string() } else { name.to_string() };
         let key = if w["code"] == "slot_through_sleeve" { "slot.warn.sleeve" } else { "slot.warn.joint" };
         f.notes.push(c.lang.f(key, &[("member", &name), ("reach", &c.mm(w["reach_mm"].as_f64()))]));
@@ -1311,7 +1322,7 @@ fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
     let stock = read_number(d, "stock_length_mm", Some(p.draft["stock_length_mm"].as_f64().unwrap_or(1000.0)), (0.0, 5000.0))?;
     let source = d.text("source").unwrap_or_default();
     if source.is_empty() {
-        return Err(lang.f("field_invalid", &[("field", lang.t("tube.source")), ("text", "")]));
+        return Err(lang.f("componenti.invalidIdentity", &[("field", lang.t("tube.source"))]));
     }
     let mut bends = Vec::new();
     for b in &p.bends {
@@ -1340,6 +1351,7 @@ fn profile_draft(d: &Draft, p: &Profile) -> Result<Value, String> {
         if row.node == Node::Station && d.text(&format!("{}.remove", row.key)).as_deref() == Some("true") {
             continue;
         }
+        section::limits(d, row, true).map_err(|(field, message)| d.field_error(&format!("{}.{field}", row.key), message))?;
         let section = read_section(d, row)?;
         let pos = match row.node {
             Node::Start => 0.0,

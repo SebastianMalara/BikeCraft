@@ -18,6 +18,9 @@
 # loads when the view first opens (app/src/workspace/plan_door.rs).
 # Comparison panels and the drivetrain configurator share this module; their
 # doors wait for it, and shared helpers stay in primary.
+# The workshop, miter, CNC and frame-bag panels (forms/lazy_officina.rs, behind
+# forms/officina_door.rs) share it too (dt3 headroom); the Disegno tree group,
+# the pack run and the shared helpers stay in primary.
 set -e
 cd "$(dirname "$0")"
 for tool in wasm-opt wasm-split; do
@@ -94,12 +97,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # calls to My parts and the plan view, and select comparison and drivetrain
   # functions only when their outside callers go through the guarded doors.
   graph="$out/call-graph.dot"
+  # The workshop (lazy_officina) is selected below, with the other pruned families.
   lazy='my_parts|chainstay_plan|panel_diagram'
   # shellcheck disable=SC2086
   wasm-opt -q "$wasm" $features --print-call-graph > "$graph"
   sed -En 's/^  "([^"]*('"$lazy"')[^"]*)" \[style="filled", fillcolor="white"\];$/\1/p' "$graph" | sort -u > "$out/parts.txt"
   calls=$(grep -E '" -> "[^"]*('"$lazy"')' "$graph" |
-    grep -v -E '^  "[^"]*('"$lazy"'|componenti::deferred::|workspace::plan_door::|forms::diagram::)[^"]*" ->' || true)
+    grep -v -E '^  "[^"]*('"$lazy"'|componenti::deferred::|workspace::plan_door::|forms::diagram::|forms::officina_door::)[^"]*" ->' || true)
   if [ -n "$calls" ] || ! grep -q my_parts "$out/parts.txt" || ! grep -q chainstay_plan "$out/parts.txt" || ! grep -q panel_diagram "$out/parts.txt"; then
     echo "build-web.sh: My parts, the plan view and the panel drawings must be called only from app/src/forms/componenti/deferred.rs, app/src/workspace/plan_door.rs and app/src/forms/diagram.rs:" >&2
     echo "${calls:-no my_parts, chainstay_plan or panel_diagram functions found}" >&2
@@ -108,20 +112,8 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # LLVM can merge a deferred helper with an unrelated function. Leave shared
   # helpers in primary, along with everything they call, until every remaining
   # call comes from a guarded door or another moved function.
-  awk '
-    /\[style="filled", fillcolor="white"\]/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); selected[q[2]]=1 }
-    /" -> "/ && /(lazy_compare|lazy_drive|lazy_parts_shapes)/ { split($0, q, "\""); if (q[4] ~ /(lazy_compare|lazy_drive|lazy_parts_shapes)/) { from[++n]=q[2]; to[n]=q[4] } }
-    END {
-      do {
-        changed=0
-        for (i=1; i<=n; i++)
-          if (selected[to[i]] && !selected[from[i]] && from[i] !~ /(forms::compare_door::|trasmissione::drive_door::|componenti::deferred::)/) {
-            delete selected[to[i]]; changed=1
-          }
-      } while (changed)
-      for (name in selected) if (selected[name]) print name
-    }
-  ' "$graph" >> "$out/parts.txt"
+  sh tools/parts-doors-test.sh
+  awk -f tools/parts-doors.awk "$graph" >> "$out/parts.txt"
   if ! grep -q lazy_compare "$out/parts.txt" || ! grep -q 'lazy_drive::window' "$out/parts.txt"; then
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
@@ -145,6 +137,13 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     exit 1
   fi
   mv "$out/split.txt" "$out/parts.txt"
+  # On the list the splitter gets, so no later pass can drop an entry point unseen.
+  for entry in workshop miter cnc bag workshop_action miter_action cnc_action bag_action miter_instant; do
+    if ! grep -q "lazy_officina::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded officina $entry is missing from the deferred module (called past forms::officina_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
   mkdir -p "$out/parts"
   # shellcheck disable=SC2086
   wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \

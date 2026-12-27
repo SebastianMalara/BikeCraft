@@ -229,11 +229,19 @@ impl Configuration {
             ("rear_cog_teeth", self.rear_cog_teeth.into(), 9., 60.),
         ] {
             if !(lo..=hi).contains(&value) {
-                return Err(CoreError::new(
+                let error = CoreError::new(
                     "validation_error",
                     format!("/payload/configuration/{key}"),
                     format!("{key} must be between {lo} and {hi}"),
-                ));
+                )
+                .range(key, lo, hi, true);
+                return Err(if key.ends_with("_teeth") {
+                    error.count()
+                } else if key.ends_with("_deg") {
+                    error.unit("deg")
+                } else {
+                    error
+                });
             }
         }
         Ok(())
@@ -314,7 +322,14 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     {
         return Err(CoreError::geometry(
             "Seat stay drop must keep the joint on the upper straight section of the seat tube",
-        ));
+        )
+        .limit(
+            "below",
+            "seat_stay_drop",
+            geometry::norm(sub(stoker_top, stoker_bb)) - spec.seat_joint_inset,
+        )
+        .against("stoker_seat_length_mm")
+        .against("seat_joint_inset"));
     }
     let stoker_stay_joint = sub(stoker_joint, scale(seat_axis, spec.seat_stay_drop));
     let captain_axis = unit(sub(captain_top, previous))?;
@@ -830,6 +845,30 @@ mod mechanical_checks {
         assert!(distinct_members(&axes));
         axes.insert("zero".into(), [[10., 0., 0.], [10., 0., 0.]]);
         assert!(!distinct_members(&axes));
+    }
+
+    fn catalog() -> Resources {
+        Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_stay_drop_refusal_names_both_inputs_of_its_limit() {
+        let mut document = documents::load_document(&json!({})).unwrap();
+        document["geometry"]["seat_length"] = json!(600);
+        document["geometry"]["seat_stay_drop"] = json!(300);
+        let refused = study(
+            &json!({"document": document, "configuration": {"stoker_seat_length_mm": 280}}),
+            &catalog(),
+        )
+        .unwrap_err();
+        let names = refused.refusal.unwrap().names;
+        for input in ["stoker_seat_length_mm", "seat_joint_inset"] {
+            assert!(names.contains(&input), "{input} not in {names:?}");
+        }
     }
 
     #[test]

@@ -1206,12 +1206,12 @@ fn stem_diagram_letters_and_each_confirmation_are_preserved() {
     set(app(&mut h), "stem_steerer_clamp_diameter_mm", "31.8");
     assert!(!app(&mut h).apply_panel());
     let steerer_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
-    assert!(steerer_err.contains("Forcella") && steerer_err.contains("28.6"), "steerer err: {steerer_err}");
+    assert!(steerer_err.contains("cannotto della forcella") && steerer_err.contains("28,6"), "steerer err: {steerer_err}");
     set(app(&mut h), "stem_steerer_clamp_diameter_mm", "28.6");
     set(app(&mut h), "stem_bar_clamp_diameter_mm", "25.4");
     assert!(!app(&mut h).apply_panel());
     let bar_err = app(&mut h).panel().and_then(|p| p.error.clone()).unwrap_or_default();
-    assert!(bar_err.contains("Manubrio") && bar_err.contains("31.8"), "bar err: {bar_err}");
+    assert!(bar_err.contains("diametro del manubrio") && bar_err.contains("31,8"), "bar err: {bar_err}");
     set(app(&mut h), "stem_bar_clamp_diameter_mm", "31.8");
 
     // Invalid Apply adds no step, then each changed Apply is undoable.
@@ -2619,7 +2619,7 @@ fn slider_rejects_bad_position_inline_and_a_post_mount_brake_on_a_flat_insert() 
     set(a, "mount_family", "post_mount");
     assert!(!a.apply_panel());
     let reason = a.panel().unwrap().error.as_deref().unwrap();
-    assert!(reason.contains("flat_mount") && reason.contains("post_mount"), "{reason}");
+    assert!(reason.contains("flat mount") && reason.contains("post mount"), "{reason}");
     assert_eq!(a.doc().document, before);
 }
 
@@ -2681,4 +2681,112 @@ fn slider_picker_localizes_every_variant_and_keeps_fixture_spacing_distinct() {
             }
         }
     }
+}
+
+/// A cable guide's channels and a waypoint's channel are counts: a fraction is
+/// refused with the range, never rounded or saved.
+#[test]
+fn a_fraction_of_a_cable_channel_is_refused_and_not_rounded() {
+    for key in ["g.channels", "w0.channel"] {
+        let mut h = with_sample();
+        app(&mut h).open_command("routing");
+        app(&mut h).form_action("add_guide");
+        if key == "w0.channel" {
+            app(&mut h).form_action("add_route");
+            settle(&mut h);
+            set(app(&mut h), "w0.type", "guide");
+        }
+        settle(&mut h);
+        let before = (app(&mut h).doc().document.clone(), steps(app(&mut h)));
+        set(app(&mut h), key, "1.5");
+        settle(&mut h);
+        assert!(!app(&mut h).apply_panel(), "{key}: accepted");
+        settle(&mut h);
+        let lang = app(&mut h).lang();
+        let said = app(&mut h).panel().unwrap().error.clone().unwrap();
+        assert!(said.contains(lang.t("diagram.refusal.whole")) && said.contains('1') && said.contains('4'), "{key}: {said}");
+        let panel = app(&mut h).panel().unwrap();
+        assert_eq!(panel.error_field.map(|i| panel.draft_keys[i].as_str()), Some(key), "{said}");
+        assert_eq!((app(&mut h).doc().document.clone(), steps(app(&mut h))), before, "{key}");
+    }
+}
+
+/// Types over a box as a person does, through the window's own reading of its boxes.
+fn type_box(h: &mut Harness<'static, State>, key: &str, text: &str) {
+    h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", key))));
+    h.run_steps(2);
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(egui::Id::NULL.with(("form-field", key))), "no box {key}");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(text.to_owned()));
+    h.run_steps(3);
+    let panel = app(h).panel().unwrap();
+    let i = panel.draft_keys.iter().position(|k| k == key).unwrap_or_else(|| panic!("{key} in {:?}", panel.draft_keys));
+    assert_eq!(panel.draft[i], text, "{key} not typed");
+}
+
+/// Press on a refused box, type in another one, then in its own: the sentence
+/// stays through the first and goes with the second.
+fn refusal_keeps_to_its_box(h: &mut Harness<'static, State>, key: &str, bad: &str, other: &str, typed: &str, good: &str) -> Option<String> {
+    settle(h);
+    type_box(h, key, bad);
+    assert!(!app(h).apply_panel(), "{key} {bad:?}: accepted");
+    settle(h);
+    let said = app(h).panel().unwrap().error.clone().expect("a sentence");
+    type_box(h, other, typed);
+    let after = app(h).panel().unwrap().error.clone();
+    if after.as_ref() != Some(&said) {
+        return Some(format!("{key}={bad:?} {said:?}: typing {other} left {after:?}"));
+    }
+    type_box(h, key, good);
+    let after = app(h).panel().unwrap().error.clone();
+    after.map(|e| format!("{key}={bad:?}: typing {key} left {e:?}"))
+}
+
+/// R8B-02: a count box's refusal is about that box only, typed as a person types, in
+/// the chain panel too, which used to drop every refusal on any edit.
+#[test]
+fn a_refusal_of_one_box_stays_while_another_is_typed() {
+    let chain = |h: &mut Harness<'static, State>| {
+        let doc = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+        assert!(app(h).load(doc, None, "opened", true));
+        app(h).open_command("chain");
+    };
+    let mut wrong = Vec::new();
+    // (A blank box is not refused here: the value is then left to the core.)
+    for bad in ["1.5", "abc"] {
+        let mut h = harness();
+        chain(&mut h);
+        wrong.extend(refusal_keeps_to_its_box(&mut h, "extra_pairs", bad, "chain_pitch_mm", "13", "1"));
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+}
+
+/// A chain panel's mode turns boxes off: choosing another one takes the refusal of
+/// such a box with it.
+#[test]
+fn a_new_chain_mode_takes_a_refusal_away() {
+    let mut h = harness();
+    let doc = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    assert!(app(&mut h).load(doc, None, "opened", true));
+    app(&mut h).open_command("chain");
+    settle(&mut h);
+    type_box(&mut h, "extra_pairs", "1.5");
+    assert!(!app(&mut h).apply_panel());
+    settle(&mut h);
+    assert!(app(&mut h).panel().unwrap().error.is_some());
+    let (label, belt) = {
+        let form = app(&mut h).form().unwrap();
+        let mode = form.field("mode").unwrap();
+        let Kind::Choice(options) = &mode.kind else { panic!("mode is not a list") };
+        (mode.label.clone(), options.iter().find(|(v, _)| v == "belt").unwrap().1.clone())
+    };
+    {
+        use egui_kittest::kittest::Queryable as _;
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, &label).click();
+        h.run_steps(3);
+        h.get_by_label(&belt).click();
+        h.run_steps(3);
+    }
+    let panel = app(&mut h).panel().unwrap();
+    assert_eq!(panel.error, None, "{:?}", panel.draft);
 }

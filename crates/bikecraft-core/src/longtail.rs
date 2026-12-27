@@ -53,31 +53,27 @@ impl Configuration {
                 0.,
                 200.,
             ),
+            // Absent loads stand for an allowed value.
+            (
+                "load_height_mm",
+                self.load_height_mm.unwrap_or(0.),
+                0.,
+                1500.,
+            ),
+            (
+                "load_width_mm",
+                self.load_width_mm.unwrap_or(50.),
+                50.,
+                700.,
+            ),
         ] {
             if !value.is_finite() || !(min..=max).contains(&value) {
                 return Err(CoreError::new(
                     "validation_error",
                     format!("/payload/configuration/{field}"),
                     format!("{field} must be between {min} and {max}"),
-                ));
-            }
-        }
-        if let Some(height) = self.load_height_mm {
-            if !height.is_finite() || !(0.0..=1500.).contains(&height) {
-                return Err(CoreError::new(
-                    "validation_error",
-                    "/payload/configuration/load_height_mm",
-                    "load_height_mm must be between 0 and 1500",
-                ));
-            }
-        }
-        if let Some(width) = self.load_width_mm {
-            if !width.is_finite() || !(50.0..=700.).contains(&width) {
-                return Err(CoreError::new(
-                    "validation_error",
-                    "/payload/configuration/load_width_mm",
-                    "load_width_mm must be between 50 and 700",
-                ));
+                )
+                .range(field, min, max, true));
             }
         }
         if self.deck_front_from_axle_mm - self.deck_length_mm >= 0. {

@@ -118,7 +118,17 @@ struct Run {
     /// Chromium drops anchor downloads that follow each other within a few
     /// milliseconds: the next step waits until then.
     resume_at: f64,
+    /// When the wait for the wrap preview began.
+    wrap_since: Option<f64>,
     results: Vec<Value>,
+}
+
+/// Stop the run with an explicit failed result.
+#[cfg(target_family = "wasm")]
+fn fail(run: &mut Run, why: &str) {
+    run.results.push(json!({"label": "smoke", "ms": 0, "error": why}));
+    run.next = STEPS.len() + 1;
+    publish(&run.results, true);
 }
 
 #[cfg(target_family = "wasm")]
@@ -161,11 +171,33 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
             publish(&run.results, true);
             return;
         };
+        // The deferred panels' doors drop actions while the shared module
+        // loads; wait for it before driving their buttons. A module that failed
+        // ends the run with that as its result, not with actions that do nothing.
+        // The sheet exports before them run without it: "pdf-cold" is cold.
+        use crate::forms::componenti::deferred::{Status, module_status};
+        if run.next >= STEPS.iter().position(|s| matches!(s, Open("miter_templates"))).unwrap_or(0) {
+            let status = module_status();
+            if status == Status::Failed {
+                fail(run, "the deferred module failed to load");
+                return;
+            }
+            if status == Status::Loading {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                return;
+            }
+        }
         // The worker prepares the wrap asynchronously after Calculate.
         if matches!(step, Select("format", "pdf"))
             && app.panel().is_some_and(|p| p.cmd == "miter_templates")
             && crate::forms::officina::miter_preview_svg(app).is_none()
         {
+            let since = *run.wrap_since.get_or_insert_with(crate::export_job::now);
+            if crate::export_job::now() - since > 60_000.0 {
+                fail(run, "the wrap preview did not arrive within a minute");
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
             return;
         }
         run.next += 1;

@@ -132,11 +132,18 @@ impl Configuration {
                 .map(|((key, lo, hi), value)| (key, value, lo, hi)),
         ) {
             if !(lo..=hi).contains(&value) {
+                let unit = match key {
+                    "rotation_deg" => "deg",
+                    "battery_station_pct" => "pct",
+                    _ => "mm",
+                };
                 return Err(CoreError::new(
                     "validation_error",
                     format!("/payload/configuration/{key}"),
                     format!("{key} must be between {lo} and {hi}"),
-                ));
+                )
+                .range(key, lo, hi, true)
+                .unit(unit));
             }
         }
         if self.source.chars().count() > 300 {

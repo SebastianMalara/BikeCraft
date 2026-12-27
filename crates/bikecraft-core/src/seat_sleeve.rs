@@ -20,15 +20,20 @@ pub struct SeatSleeve {
 }
 
 impl SeatSleeve {
-    pub(crate) fn validate(&self) -> CoreResult<()> {
-        if !(5. ..=300.).contains(&self.length_mm)
-            || !(0.2..=10.).contains(&self.wall_mm)
-            || !(0. ..=300.).contains(&self.setback_mm)
-            || !(0. ..=5.).contains(&self.radial_gap_mm)
-        {
-            return Err(CoreError::validation(
-                "Seat sleeve dimensions are out of bounds",
-            ));
+    /// `name` is the frame field the sleeve is stored in.
+    pub(crate) fn validate(&self, name: &str) -> CoreResult<()> {
+        for (key, value, lo, hi) in [
+            ("length_mm", self.length_mm, 5., 300.),
+            ("wall_mm", self.wall_mm, 0.2, 10.),
+            ("setback_mm", self.setback_mm, 0., 300.),
+            ("radial_gap_mm", self.radial_gap_mm, 0., 5.),
+        ] {
+            if !(lo..=hi).contains(&value) {
+                return Err(
+                    CoreError::validation("Seat sleeve dimensions are out of bounds")
+                        .range_of(&format!("{name}.{key}"), lo, hi),
+                );
+            }
         }
         Ok(())
     }

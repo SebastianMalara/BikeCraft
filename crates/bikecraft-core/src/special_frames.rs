@@ -161,7 +161,18 @@ pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         json!({"family":family,"variant":variant,"configuration":study["configuration"],"geometry":study,"base_geometry":geometry::solve(&spec,resources)?}),
     )
 }
+/// Every replacement keeps the materials of the members the new frame has.
 pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut source = Value::Null;
+    let mut result = replace(payload, resources, &mut source)?;
+    if let Some(document) = result.get_mut("document") {
+        models::retain_member_materials(&source, document);
+    }
+    Ok(result)
+}
+
+/// `loaded` receives the source as loaded: the raw one may be in the old bare form.
+fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreResult<Value> {
     let family = crate::member(payload, "family")?
         .as_str()
         .ok_or_else(|| error("Special frame family must be text"))?;
@@ -195,6 +206,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
                 "Unlock the frame and its dimensions before applying a special frame",
             ));
         }
+        *loaded = source;
     }
     if let Some(geometry) = payload.get("geometry") {
         if !geometry

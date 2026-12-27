@@ -55,21 +55,27 @@ impl Default for FrontDerailleur {
 impl FrontDerailleur {
     pub(super) fn validate(&self) -> CoreResult<()> {
         let bounds = [
-            (self.mount_height_mm, 25., 300.),
-            (self.direct_spacing_mm, 12., 50.),
-            (self.pitch_gap_mm, 0., 40.),
-            (self.cage_length_mm, 25., 120.),
-            (self.cage_width_mm, 5., 35.),
-            (self.cage_angle_deg, -15., 60.),
-            (self.cage_yaw_deg, -20., 20.),
+            ("mount_height_mm", self.mount_height_mm, 25., 300.),
+            ("direct_spacing_mm", self.direct_spacing_mm, 12., 50.),
+            ("pitch_gap_mm", self.pitch_gap_mm, 0., 40.),
+            ("cage_length_mm", self.cage_length_mm, 25., 120.),
+            ("cage_width_mm", self.cage_width_mm, 5., 35.),
+            ("cage_angle_deg", self.cage_angle_deg, -15., 60.),
+            ("cage_yaw_deg", self.cage_yaw_deg, -20., 20.),
         ];
-        if bounds
-            .iter()
-            .any(|&(value, min, max)| !(min..=max).contains(&value))
-        {
-            return Err(CoreError::validation(
-                "Front derailleur dimensions are out of bounds",
-            ));
+        for (field, value, min, max) in bounds {
+            if !(min..=max).contains(&value) {
+                let unit = if matches!(field, "cage_angle_deg" | "cage_yaw_deg") {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(
+                    CoreError::validation("Front derailleur dimensions are out of bounds")
+                        .range(field, min, max, true)
+                        .unit(unit),
+                );
+            }
         }
         Ok(())
     }

@@ -53,6 +53,16 @@ pub(crate) fn stay_heading(app: &BikeCraftApp, label: &str) -> Option<String> {
     if deferred::module_here() { crate::workspace::chainstay_plan::new_heading(app, label) } else { None }
 }
 
+/// An engine refusal in words (`panel_diagram/refusal.rs`); `None` while the module and
+/// its texts are still on their way (the first ask starts the load).
+#[inline(never)]
+pub(crate) fn refusal(app: &BikeCraftApp, refusal: &bikecraft_core::Refusal, field: Option<&str>) -> Option<String> {
+    match deferred::status_for(app.lang()) {
+        Status::Ready => panel_diagram::refusal::localize(app, refusal, field),
+        _ => None,
+    }
+}
+
 /// Result of a deferred check diagram (`forms/panel_diagram/checks.rs`).
 pub(crate) struct CheckShown {
     pub datum: Option<(usize, Id)>,
@@ -303,7 +313,7 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 
 /// The loading note, or the failure with Try again, framed where the drawing will be. A screen
 /// reader hears it (a polite status while loading, an alert when it failed).
-fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
+pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status) -> Option<egui::Response> {
     let t = theme::tokens(ui.ctx());
     let failed = status == Status::Failed;
     let mut retry = None;

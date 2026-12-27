@@ -669,3 +669,19 @@ fn kinematics_study_survives_edits_and_project_save_and_reopen() {
     future["suspension_kinematics"]["version"] = serde_json::json!(2);
     assert!(project::open(&project::save(&future), &resources).is_err());
 }
+
+/// `run` says what the JSON contract says, code and text, and keeps the refused
+/// field's data beside them.
+#[test]
+fn a_refused_document_keeps_its_code_and_text_and_carries_the_refusal() {
+    let resources = resources();
+    let new = serde_json::json!({"preset": "gravel", "name": "x"});
+    let base = bikecraft_host::run("project.new", new, &resources).unwrap()["document"].clone();
+    let payload = serde_json::json!({"document": base, "changes": {"reach": 99999}});
+    let request = serde_json::json!({"contract_version": 1, "operation": "project.geometry", "payload": payload.clone()});
+    let said = bikecraft_core::execute(&request, &resources)["errors"][0].clone();
+    let error = bikecraft_host::run("project.geometry", payload, &resources).unwrap_err();
+    assert_eq!(said["code"], error.key.as_str());
+    assert_eq!(said["message"], error.message.as_str());
+    assert!(error.refusal.is_some(), "{error:?}");
+}

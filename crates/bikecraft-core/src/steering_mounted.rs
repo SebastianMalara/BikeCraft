@@ -72,7 +72,13 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
             .map_err(|_| invalid("Mounted clearance requires a fitted cockpit"))?;
         if let Some(radius) = model.hand_radius_mm {
             if !(5. ..=100.).contains(&radius) {
-                return Err(invalid("Hand radius must be between 5 and 100 mm"));
+                return Err(
+                    invalid("Hand radius must be between 5 and 100 mm").range_of(
+                        &format!("{side}:hand"),
+                        5.,
+                        100.,
+                    ),
+                );
             }
             shapes.push(Capsule {
                 id: format!("hand_{side}"),
@@ -82,14 +88,23 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
             });
         }
         if let Some(lever) = model.lever {
-            if !(1. ..=50.).contains(&lever.radius_mm)
-                || [lever.start_offset_mm, lever.end_offset_mm]
-                    .into_iter()
-                    .flatten()
-                    .any(|v| !(-250. ..=250.).contains(&v))
-                || !(1. ..=250.).contains(&distance(lever.start_offset_mm, lever.end_offset_mm))
-            {
-                return Err(invalid("Lever radius must be 1–50 mm, offsets within ±250 mm and centerline length 1–250 mm"));
+            let refused = |field: String, min, max| {
+                Err(invalid("Lever radius must be 1–50 mm, offsets within ±250 mm and centerline length 1–250 mm")
+                    .range_of(&field, min, max))
+            };
+            if !(1. ..=50.).contains(&lever.radius_mm) {
+                return refused(format!("{side}:radius"), 1., 50.);
+            }
+            for (end, offset) in [
+                ("start", lever.start_offset_mm),
+                ("end", lever.end_offset_mm),
+            ] {
+                if let Some(axis) = offset.iter().position(|v| !(-250. ..=250.).contains(v)) {
+                    return refused(format!("{side}:{end}{axis}"), -250., 250.);
+                }
+            }
+            if !(1. ..=250.).contains(&distance(lever.start_offset_mm, lever.end_offset_mm)) {
+                return refused("lever_length".into(), 1., 250.);
             }
             shapes.push(Capsule {
                 id: format!("lever_{side}"),

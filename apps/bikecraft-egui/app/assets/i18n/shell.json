@@ -3126,5 +3126,69 @@
     "es": "Vista previa",
     "fr": "Aperçu",
     "pt": "Pré-visual."
+  },
+  "refusal.fallback": {
+    "it": "Le modifiche sono ancora nel pannello. Controlla i valori inseriti e riprova.",
+    "en": "Your edits are still in the panel. Check the values and try again.",
+    "de": "Deine Änderungen sind noch im Panel. Prüfe die Werte und versuche es erneut.",
+    "es": "Las modificaciones siguen en el panel. Revisa los valores e inténtalo de nuevo.",
+    "fr": "Vos modifications sont encore dans le panneau. Vérifiez les valeurs et réessayez.",
+    "pt": "As alterações ainda estão no painel. Verifique os valores e tente novamente."
+  },
+  "refusal.project": {
+    "it": "Il progetto contiene dati non validi e non si può disegnare.",
+    "en": "The project holds invalid data and cannot be drawn.",
+    "de": "Das Projekt enthält ungültige Daten und kann nicht gezeichnet werden.",
+    "es": "El proyecto contiene datos no válidos y no se puede dibujar.",
+    "fr": "Le projet contient des données non valides et ne peut pas être dessiné.",
+    "pt": "O projeto contém dados inválidos e não pode ser desenhado."
+  },
+  "refusal.editToApply": {
+    "it": "Modifica un valore per applicare.",
+    "en": "Edit a value to apply.",
+    "de": "Ändere einen Wert, um anzuwenden.",
+    "es": "Modifica un valor para aplicar.",
+    "fr": "Modifiez une valeur pour appliquer.",
+    "pt": "Modifique um valor para aplicar."
+  },
+  "refusal.empty": {
+    "it": "{field}: inserisci un numero.",
+    "en": "{field}: enter a number.",
+    "de": "{field}: Gib eine Zahl ein.",
+    "es": "{field}: escribe un número.",
+    "fr": "{field} : saisissez un nombre.",
+    "pt": "{field}: introduza um número."
+  },
+  "diagram.refusal.after": {
+    "it": "{field}: usa un valore maggiore di {min}, fino a {max}.",
+    "en": "{field}: use a value above {min}, up to {max}.",
+    "de": "{field}: Verwende einen Wert über {min} bis {max}.",
+    "es": "{field}: usa un valor mayor que {min}, hasta {max}.",
+    "fr": "{field} : utilisez une valeur supérieure à {min}, jusqu’à {max}.",
+    "pt": "{field}: use um valor superior a {min}, até {max}."
+  },
+  "diagram.refusal.whole": {
+    "it": "Solo numeri interi.",
+    "en": "Whole numbers only.",
+    "de": "Nur ganze Zahlen.",
+    "es": "Solo números enteros.",
+    "fr": "Nombres entiers uniquement.",
+    "pt": "Apenas números inteiros."
+  },
+  "geometry.range.closed": {
+    "it": "{field}: usa un valore tra {min} e {max}.",
+    "en": "{field}: use a value from {min} to {max}.",
+    "de": "{field}: Verwende einen Wert von {min} bis {max}.",
+    "es": "{field}: usa un valor entre {min} y {max}.",
+    "fr": "{field} : utilisez une valeur comprise entre {min} et {max}.",
+    "pt": "{field}: use um valor entre {min} e {max}."
+  },
+  "geometry.range.open": {
+    "it": "{field}: usa un valore maggiore di {min} e minore di {max}.",
+    "en": "{field}: use a value above {min} and below {max}.",
+    "de": "{field}: Verwende einen Wert über {min} und unter {max}.",
+    "es": "{field}: usa un valor mayor que {min} y menor que {max}.",
+    "fr": "{field} : utilisez une valeur supérieure à {min} et inférieure à {max}.",
+    "pt": "{field}: use um valor superior a {min} e inferior a {max}."
   }
 }

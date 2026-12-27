@@ -104,14 +104,19 @@ impl Cargo {
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
         if let Some(b) = &self.frame_bag {
-            if !within(&[
-                (b.width_mm, 20., 220.),
-                (b.gap_mm, 0., 60.),
-                (b.offset_x_mm, -300., 300.),
-                (b.offset_z_mm, -300., 300.),
-                (b.area_percent.unwrap_or(100.), 1., 100.),
-            ]) {
-                return Err(CoreError::validation("Invalid frame bag dimensions."));
+            for (field, value, min, max) in [
+                ("width_mm", b.width_mm, 20., 220.),
+                ("gap_mm", b.gap_mm, 0., 60.),
+                ("offset_x_mm", b.offset_x_mm, -300., 300.),
+                ("offset_z_mm", b.offset_z_mm, -300., 300.),
+                ("area_percent", b.area_percent.unwrap_or(100.), 1., 100.),
+            ] {
+                if !within(&[(value, min, max)]) {
+                    let unit = if field == "area_percent" { "pct" } else { "mm" };
+                    return Err(CoreError::validation("Invalid frame bag dimensions.")
+                        .range(field, min, max, true)
+                        .unit(unit));
+                }
             }
             if let Some(outline) = &b.outline_mm {
                 if b.area_percent.is_some() {
@@ -133,14 +138,17 @@ impl Cargo {
             }
         }
         if let Some(r) = &self.rack_load {
-            if !within(&[
-                (r.length_mm, 40., 550.),
-                (r.width_mm, 40., 380.),
-                (r.height_mm, 25., 400.),
-                (r.offset_mm, -350., 350.),
-                (r.lateral_mm, -180., 180.),
-            ]) {
-                return Err(CoreError::validation("Invalid rack load dimensions."));
+            for (field, value, min, max) in [
+                ("length_mm", r.length_mm, 40., 550.),
+                ("width_mm", r.width_mm, 40., 380.),
+                ("height_mm", r.height_mm, 25., 400.),
+                ("offset_mm", r.offset_mm, -350., 350.),
+                ("lateral_mm", r.lateral_mm, -180., 180.),
+            ] {
+                if !within(&[(value, min, max)]) {
+                    return Err(CoreError::validation("Invalid rack load dimensions.")
+                        .range(field, min, max, true));
+                }
             }
         }
         for pannier in self.pannier_left.iter().chain(self.pannier_right.iter()) {

@@ -194,7 +194,18 @@ pub(super) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             row[1] = parse(app.settings.units, Unit::Mm, &row[1]).map_or_else(String::new, |mm| mm.to_string());
             let qty = validate_row(&row).map_err(|cell| {
                 let key = FIELDS[cell];
-                let message = form.field(key).map_or_else(invalid, |field| format!("{}\n{}", field.label, invalid()));
+                let message = form.field(key).map_or_else(invalid, |field| {
+                    let units = app.settings.units;
+                    let (min, max) = match cell {
+                        1 => {
+                            let dim = |v, upper| crate::forms::limit_text(lang, units, crate::forms::Unit::Mm, v, upper);
+                            (dim(1., false), dim(10_000., true))
+                        }
+                        2 => ("1".into(), "100".into()),
+                        _ => return format!("{}\n{}", field.label, invalid()),
+                    };
+                    lang.f("geometry.range.closed", &[("field", &field.label), ("min", &min), ("max", &max)])
+                });
                 app.invalid_panel_field(key, message)
             })?;
             row[2] = qty.to_string();

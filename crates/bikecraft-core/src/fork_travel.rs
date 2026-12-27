@@ -152,7 +152,8 @@ pub(crate) fn steering_domain(
             "validation_error",
             "/payload",
             "Requested grid exceeds 256 poses; increase a step",
-        ));
+        )
+        .refused("grid", "max_step_deg", "", None, None));
     }
     let mut grid: Vec<Vec<Value>> = Vec::new();
     let mut crown = Value::Null;

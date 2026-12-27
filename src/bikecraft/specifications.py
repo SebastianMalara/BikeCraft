@@ -74,7 +74,8 @@ DimensionId = Literal[
 DimensionStep = Annotated[int, Field(strict=True, ge=-20, le=20)]
 
 # Embedded parts are snapshots rather than fields in the geometry evidence map.
-GEOMETRY_EVIDENCE_FIELDS = tuple(name for name in FrameSpec.model_fields if name != 'parts_used')
+# member_materials is a sparse validated map outside FIELDS: no evidence is written for it.
+GEOMETRY_EVIDENCE_FIELDS = tuple(name for name in FrameSpec.model_fields if name not in ('parts_used', 'member_materials'))
 
 
 StudyDimensions = Annotated[dict[str, SavedNumber], Field(max_length=19)]
@@ -254,7 +255,7 @@ class SpecDocument(StrictModel):
 def from_geometry(geometry: FrameSpec, *, origin_format='native_v1', evidence=None):
     return SpecDocument(schema_version=1,units=Units(length='mm',angle='deg'),
         conventions=Conventions(coordinates='bb_origin_x_forward_y_left_z_up',seat_angle_reference='bb_to_seat_top_chord'),
-        geometry=geometry,evidence={key: value for key, value in (evidence or {}).items() if key != 'parts_used'},
+        geometry=geometry,evidence={key: value for key, value in (evidence or {}).items() if key not in ('parts_used', 'member_materials')},
         origin_format=origin_format)
 
 
@@ -279,6 +280,8 @@ def compare_documents(before: dict, after: dict):
     a,b=load_document(before),load_document(after)
     ga,gb=a.geometry.model_dump(),b.geometry.model_dump()
     geometry_changes=[{'field':key,'before':ga.get(key),'after':gb.get(key)} for key in GEOMETRY_EVIDENCE_FIELDS if ga.get(key)!=gb.get(key)]
+    ma,mb=ga.get('member_materials') or {},gb.get('member_materials') or {}
+    material_changes=[{'field':'member_materials','before':ma,'after':mb}] if ma!=mb else []
     evidence_changes=[{'field':key,'before':a.evidence[key].model_dump() if key in a.evidence else None,'after':b.evidence[key].model_dump() if key in b.evidence else None}
                       for key in GEOMETRY_EVIDENCE_FIELDS if a.evidence.get(key)!=b.evidence.get(key)]
     ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
@@ -286,7 +289,7 @@ def compare_documents(before: dict, after: dict):
     return {**({'drawing_annotations_changed':True} if a.drawing_annotations != b.drawing_annotations else {}),
             **({'appearance_changed':True} if a.appearance != b.appearance else {}),
             **({'inspection_changed':True} if a.inspection != b.inspection else {}),
-            'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
+            'geometry_changes':geometry_changes,'material_changes':material_changes,'evidence_changes':evidence_changes,
             'constraints_changes':constraints_changes,
             'requires_geometry_rebuild':bool(geometry_changes),
             'origin_format_changed':a.origin_format!=b.origin_format}

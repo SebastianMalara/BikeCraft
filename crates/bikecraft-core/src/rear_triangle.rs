@@ -167,7 +167,21 @@ impl Dropouts {
             .iter()
             .any(|x| !x.is_finite() || x.abs() > 100.)
         {
-            return invalid("Invalid dropout dimensions");
+            let mut refused = invalid("Invalid dropout dimensions");
+            for (field, x, lo, hi) in [
+                ("left_reference_y_mm", self.left_reference_y_mm, 0., 200.),
+                ("drive_reference_y_mm", self.drive_reference_y_mm, -200., 0.),
+                ("plate_length_mm", self.plate_length_mm, 5., 200.),
+                ("plate_height_mm", self.plate_height_mm, 5., 200.),
+                ("plate_thickness_mm", self.plate_thickness_mm, 0., 40.),
+                ("axle_diameter_mm", self.axle_diameter_mm, 1., 40.),
+            ] {
+                if !in_open(x, lo, hi) {
+                    refused = refused.map_err(|error| error.range(field, lo, hi, false));
+                    break;
+                }
+            }
+            return refused;
         }
         if self.slider_min_mm > self.slider_max_mm
             || self.slider_position_mm < self.slider_min_mm
@@ -286,18 +300,26 @@ impl Stay {
     }
 
     fn validate(&self) -> CoreResult<()> {
-        if !self.diameter_mm.is_finite()
-            || self.diameter_mm <= 2.
-            || self.diameter_mm >= 80.
-            || !self.wall_mm.is_finite()
-            || self.wall_mm <= 0.
-            || self.wall_mm >= 20.
-            || 2. * self.wall_mm >= self.diameter_mm
-            || self
-                .start_offset_mm
-                .iter()
-                .chain(self.end_offset_mm.iter())
-                .any(|x| !x.is_finite() || x.abs() > 500.)
+        for (field, value, min, max) in [
+            ("diameter_mm", self.diameter_mm, 2., 80.),
+            ("wall_mm", self.wall_mm, 0., 20.),
+        ] {
+            if !(value.is_finite() && min < value && value < max) {
+                return Err(
+                    CoreError::validation("Invalid stay dimensions").range(field, min, max, false)
+                );
+            }
+        }
+        if 2. * self.wall_mm >= self.diameter_mm {
+            return Err(CoreError::validation("Invalid stay dimensions")
+                .limit("below", "wall_mm", self.diameter_mm / 2.)
+                .against("diameter_mm"));
+        }
+        if self
+            .start_offset_mm
+            .iter()
+            .chain(self.end_offset_mm.iter())
+            .any(|x| !x.is_finite() || x.abs() > 500.)
             || self.bends.len() > 3
         {
             return invalid("Invalid stay dimensions");

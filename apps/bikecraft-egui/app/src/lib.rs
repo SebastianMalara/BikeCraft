@@ -126,3 +126,8 @@ fn first_frame_mark() {
         el.remove();
     }
 }
+
+#[cfg(test)]
+mod late_wording_tests;
+#[cfg(test)]
+mod workshop_late_tests;

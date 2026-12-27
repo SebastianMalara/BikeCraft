@@ -53,7 +53,7 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
                 await page.waitForFunction(() => {
                     const canvas = document.querySelector('canvas');
                     const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
-                    return active?.getAttribute('aria-label')?.startsWith('Close');
+                    return active?.getAttribute('aria-label') === 'Cancel';
                 });
             }
             if (query === 'configure') {
@@ -86,9 +86,39 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
             await page.waitForFunction(() => {
                 const canvas = document.querySelector('canvas');
                 const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
-                return active?.getAttribute('aria-label')?.startsWith('Close');
+                return active?.getAttribute('aria-label') === 'Cancel';
             });
             await first.close();
+        }
+        // Workshop panels: their real Retry, and no rows acted on before the module is here.
+        // Each lands where a warm open of it does: the cut list's card moves, the frame bag's stays.
+        for (const [panel, landing] of [['cut_list', 'Move panel'], ['frame_bag', 'Close (Esc)']]) {
+            const workshop = await browser.newContext({ viewport: { width: 1650, height: 962 } });
+            const page = await workshop.newPage();
+            const requests = [], errors = [];
+            let fail = true;
+            page.on('pageerror', e => errors.push(String(e)));
+            page.on('request', r => { if (moduleUrl.test(r.url())) requests.push(r.url()); });
+            await page.route(moduleUrl, async route => { await new Promise(resolve => setTimeout(resolve, 700)); if (fail) await route.abort('failed'); else await route.continue(); });
+            await page.goto(base + '?screen=work&lang=en&panel=' + panel);
+            await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
+            await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent.includes('Loading the workshop'));
+            await page.waitForFunction(() => document.querySelector('[role=alert]')?.textContent.includes('The workshop could not be loaded'));
+            const focused = () => page.evaluate(() => {
+                const canvas = document.querySelector('canvas');
+                return document.getElementById(canvas?.getAttribute('aria-activedescendant'))?.getAttribute('aria-label') ?? '';
+            });
+            assert.equal(await focused(), 'Try again');
+            fail = false;
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => performance.getEntriesByName('bikecraft-parts-module').length > 0, null, { timeout: 30000 });
+            // The panel's own loading note goes; the status region keeps the last line said.
+            await page.waitForFunction(() => !document.querySelector('#studio-tree').textContent.includes('Loading the workshop'));
+            await page.waitForTimeout(1000);
+            assert.equal(await focused(), landing, panel);
+            assert.equal(requests.length, 2, 'retry must request the module again');
+            assert.deepEqual(errors, []);
+            await workshop.close();
         }
         // My Parts uses the same loader and must announce and focus retry too.
         const context = await browser.newContext({ viewport: { width: 1650, height: 962 } });

@@ -31,6 +31,8 @@ def test_registry_covers_current_numeric_dimensions():
         'seat_slot','gussets',
         # Pinned parts are records, not dimensions.
         'parts_used',
+        # Member material choices are a sparse map outside FIELDS, not dimensions.
+        'member_materials',
     }
 
 

@@ -135,20 +135,25 @@ pub(crate) fn validate(mounts: &[Mount]) -> CoreResult<()> {
             || !matches!(m.reference.as_deref(), None | Some("start" | "end"))
             || !matches!(m.equipment.as_str(), "bosses" | "cage" | "bottle")
             || !(1..=3).contains(&m.count)
-            || [
-                (m.distance_mm.unwrap_or(0.), 0., 2000.),
-                (m.clock_deg.unwrap_or(0.), -180., 180.),
-                (m.spacing_mm, 20., 160.),
-                (m.boss_diameter_mm, 7., 20.),
-                (m.boss_height_mm, 1., 30.),
-                (m.bottle_diameter_mm, 35., 150.),
-                (m.bottle_height_mm, 60., 400.),
-                (m.bottle_offset_mm, -120., 120.),
-            ]
-            .into_iter()
-            .any(|(value, min, max)| !(min..=max).contains(&value))
         {
             return Err(CoreError::validation("Invalid accessory mount parameters"));
+        }
+        for (field, value, min, max) in [
+            ("distance_mm", m.distance_mm.unwrap_or(0.), 0., 2000.),
+            ("clock_deg", m.clock_deg.unwrap_or(0.), -180., 180.),
+            ("spacing_mm", m.spacing_mm, 20., 160.),
+            ("boss_diameter_mm", m.boss_diameter_mm, 7., 20.),
+            ("boss_height_mm", m.boss_height_mm, 1., 30.),
+            ("bottle_diameter_mm", m.bottle_diameter_mm, 35., 150.),
+            ("bottle_height_mm", m.bottle_height_mm, 60., 400.),
+            ("bottle_offset_mm", m.bottle_offset_mm, -120., 120.),
+        ] {
+            if !(min..=max).contains(&value) {
+                let unit = if field == "clock_deg" { "deg" } else { "mm" };
+                return Err(CoreError::validation("Invalid accessory mount parameters")
+                    .range(field, min, max, true)
+                    .unit(unit));
+            }
         }
         if let Some(placement) = &m.placement {
             placement.validate()?;

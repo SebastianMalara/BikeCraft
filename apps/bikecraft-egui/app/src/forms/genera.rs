@@ -35,7 +35,7 @@ pub const PANELS: &[Panel] = &[
 ];
 
 fn read(app: &BikeCraftApp) -> Result<Appearance, String> {
-    engine::frame(&app.doc().document).get("appearance").map_or_else(|| Ok(Appearance::default()), appearance::read).map_err(|e| e.message)
+    engine::frame(&app.doc().document).get("appearance").map_or_else(|| Ok(Appearance::default()), appearance::read).map_err(|e| app.engine.refused(e))
 }
 
 fn part_label(c: &Ctx, part: &str) -> String {
@@ -283,8 +283,21 @@ fn apply_decals(d: &Draft) -> Outcome {
             }
             next["color"] = json!(colour.to_ascii_lowercase());
         }
-        for &(field, _) in PLACEMENT {
+        for &(field, unit) in PLACEMENT {
             if let Some(value) = d.get(&mark_key(mark, field)) {
+                let (lo, hi) = match field {
+                    "station_pct" => (0., 100.),
+                    "offset_mm" => (-60., 60.),
+                    "size_mm" => (4., 120.),
+                    _ => (-180., 180.),
+                };
+                // The station is typed in percent; its parsed value is a fraction.
+                let key = mark_key(mark, field);
+                match value.as_f64() {
+                    Some(v) if field == "station_pct" => d.in_range(&key, Unit::Percent, v * 100., lo, hi)?,
+                    Some(v) => d.in_range(&key, unit, v, lo, hi)?,
+                    None => {}
+                }
                 next[field] = if field == "station_pct" {
                     // The form's percentage parser yields a fraction; Studio
                     // sends the exact percentage typed into its input.
@@ -299,7 +312,7 @@ fn apply_decals(d: &Draft) -> Outcome {
         if let Some(i) = d.form.fields.iter().position(|f| f.key == text_key && d.get(&f.key).is_some()) {
             let text = &d.draft[i];
             if text.trim().is_empty() || text.chars().count() > 40 || text.chars().any(char::is_control) {
-                return Err(d.field_error(&text_key, "Text decals require one line of up to 40 characters".into()));
+                return Err(d.field_error(&text_key, d.app.lang().t("refusal.decalText").into()));
             }
             next["art"]["text"] = json!(text);
         }
@@ -395,16 +408,18 @@ fn stage_decal(app: &mut BikeCraftApp, art: Art) -> Result<(), String> {
     let include = mark_key(&mark, "include");
     pending.push(mark);
 
-    let old_len = panel.draft.len();
     let revision = draft_revision(app);
-    let panel = app.panel_mut().unwrap();
-    panel.sel.insert(REVISION.into(), revision);
-    panel.sel.insert(STAGED.into(), json!(pending).to_string());
-    panel.error = None;
+    let marks = json!(pending).to_string();
+    crate::forms::tubi::restructure(
+        app,
+        |sel| {
+            sel.insert(REVISION.into(), revision);
+            sel.insert(STAGED.into(), marks);
+        },
+        &[(include, "true".into())],
+    );
     let form = app.form().unwrap();
-    let panel = app.panel_mut().unwrap();
-    panel.draft.extend(form.fields[old_len..].iter().map(|f| if f.key == include { "true".into() } else { f.value.clone() }));
-    panel.focus = form.fields.iter().position(|f| f.key == focus);
+    app.panel_mut().unwrap().focus = form.fields.iter().position(|f| f.key == focus);
     Ok(())
 }
 
@@ -967,7 +982,7 @@ pub(crate) fn preview(app: &BikeCraftApp) -> Option<Result<bikecraft_core::cad::
     #[cfg(not(target_family = "wasm"))]
     Some(
         bikecraft_core::cad::preview_mesh_with(&app.doc().document, bikecraft_core::cad::Space::Ground, cope(app), app.engine.resources())
-            .map_err(|e| e.message),
+            .map_err(|e| app.engine.refused(e)),
     )
 }
 
@@ -1251,7 +1266,7 @@ fn mass(app: &BikeCraftApp) -> Result<(Value, Vec<Value>, Value), String> {
             Some(&json!(lang.code())),
             None,
         )
-        .map_err(|e| e.message)?;
+        .map_err(|e| app.engine.refused(e))?;
         (preview["mass_properties"].clone(), super::esporta::catalog_evidence(&preview, lang))
     } else {
         (scene["mass_properties"].clone(), super::esporta::catalog_evidence(scene, lang))

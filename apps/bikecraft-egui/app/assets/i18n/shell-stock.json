@@ -328,12 +328,12 @@
     "pt": "Selecione um tubo para o editar. Retire-o manualmente após o corte. Exporte uma cópia antes de apagar os dados locais. A importação CSV adiciona linhas."
   },
   "inventory.invalid": {
-    "it": "Controlla spec,length_mm,quantity,location. Lunghezza da 1 a 10000 mm, quantità da 1 a 100, massimo 500 barre. Specifica e posizione fino a 80 byte. Evita il punto e virgola nella posizione.",
-    "en": "Check spec,length_mm,quantity,location. Length 1 to 10000 mm, quantity 1 to 100, maximum 500 tubes. Specification and location up to 80 bytes each. Avoid semicolons in locations.",
-    "de": "Prüfe spec,length_mm,quantity,location. Länge 1 bis 10000 mm, Anzahl 1 bis 100, höchstens 500 Rohre. Spezifikation und Lagerort je bis 80 Byte. Kein Semikolon im Lagerort.",
-    "es": "Revisa spec,length_mm,quantity,location. Longitud de 1 a 10000 mm, cantidad de 1 a 100, máximo 500 tubos. Especificación y ubicación de hasta 80 bytes. Evita el punto y coma en la ubicación.",
-    "fr": "Vérifiez spec,length_mm,quantity,location. Longueur de 1 à 10000 mm, quantité de 1 à 100, maximum 500 tubes. Spécification et emplacement de 80 octets maximum chacun. Évitez les points-virgules dans l’emplacement.",
-    "pt": "Verifique spec,length_mm,quantity,location. Comprimento de 1 a 10000 mm, quantidade de 1 a 100, máximo de 500 tubos. Especificação e local até 80 bytes cada. Evite ponto e vírgula no local."
+    "it": "Controlla specifica, lunghezza, quantità e posizione. Lunghezza da 1 a 10000 mm, quantità da 1 a 100, massimo 500 barre. Specifica e posizione fino a 80 byte. Evita il punto e virgola nella posizione.",
+    "en": "Check specification, length, quantity and location. Length 1 to 10000 mm, quantity 1 to 100, maximum 500 tubes. Specification and location up to 80 bytes each. Avoid semicolons in locations.",
+    "de": "Prüfe Spezifikation, Länge, Anzahl und Lagerort. Länge 1 bis 10000 mm, Anzahl 1 bis 100, höchstens 500 Rohre. Spezifikation und Lagerort je bis 80 Byte. Kein Semikolon im Lagerort.",
+    "es": "Revisa especificación, longitud, cantidad y ubicación. Longitud de 1 a 10000 mm, cantidad de 1 a 100, máximo 500 tubos. Especificación y ubicación de hasta 80 bytes. Evita el punto y coma en la ubicación.",
+    "fr": "Vérifiez la spécification, la longueur, la quantité et l’emplacement. Longueur de 1 à 10000 mm, quantité de 1 à 100, maximum 500 tubes. Spécification et emplacement de 80 octets maximum chacun. Évitez les points-virgules dans l’emplacement.",
+    "pt": "Verifique a especificação, o comprimento, a quantidade e o local. Comprimento de 1 a 10000 mm, quantidade de 1 a 100, máximo de 500 tubos. Especificação e local até 80 bytes cada. Evite ponto e vírgula no local."
   },
   "inventory.unsaved": {
     "it": "Magazzino non salvato. Esporta il CSV prima di ricaricare Studio.",

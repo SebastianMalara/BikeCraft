@@ -1623,6 +1623,14 @@
     "fr": "Cet arrière prend de {min} à {max} pignons",
     "pt": "Esta traseira leva de {min} a {max} carretos"
   },
+  "driveConfig.mix.oneCog": {
+    "en": "This rear takes 1 cog",
+    "it": "Questa scelta dietro prende 1 pignone",
+    "de": "Diese Hinterseite nimmt 1 Ritzel",
+    "es": "Este trasero admite 1 piñón",
+    "fr": "Cet arrière prend 1 pignon",
+    "pt": "Esta traseira leva 1 carreto"
+  },
   "driveConfig.rule.chooseProduct": {
     "en": "Choose the hub or gearbox",
     "it": "Scegli il mozzo o il cambio",
@@ -2174,5 +2182,13 @@
     "es": "Fijado por la correa del catálogo",
     "fr": "Fixé par la courroie du catalogue",
     "pt": "Definido pela correia do catálogo"
+  },
+  "driveConfig.rangeError": {
+    "it": "{field}: usa un valore tra {min} e {max}.",
+    "en": "{field}: use a value between {min} and {max}.",
+    "de": "{field}: Verwende einen Wert zwischen {min} und {max}.",
+    "es": "{field}: usa un valor entre {min} y {max}.",
+    "fr": "{field} : utilise une valeur entre {min} et {max}.",
+    "pt": "{field}: usa um valor entre {min} e {max}."
   }
 }

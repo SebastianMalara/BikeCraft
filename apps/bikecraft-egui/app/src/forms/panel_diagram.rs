@@ -14,6 +14,7 @@ use crate::i18n::Lang;
 pub(super) mod accessories;
 pub(super) mod add_tube;
 mod checks;
+pub(super) mod refusal;
 pub(super) mod cockpit;
 pub(super) mod color_sc2;
 pub(super) mod fit;
@@ -1357,6 +1358,7 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
 /// Full import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list, and Rule Zero
 /// multi-view diagrams) inside `panel_diagram` so `wasm-split` excludes it from startup WASM.
 pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
+    app.word_import();
     let Some(review) = app.import_review.as_ref() else { return };
     let lang = app.lang();
     let ctx = ui.ctx().clone();
@@ -1925,7 +1927,6 @@ mod tests {
             ["stem_length_mm", "stem_angle_deg", "stem_clamp_height_mm", "stem_steerer_clamp_diameter_mm", "stem_bar_clamp_diameter_mm"];
         for l in Lang::ALL {
             assert!(l.has("diagram.stem.spacers"), "spacers label in {}", l.code());
-            assert!(l.has("diagram.stem.err_steerer_clamp") && l.has("diagram.stem.err_bar_clamp"), "bore errors in {}", l.code());
             let svg = text(l, "stem", "svg").replace("{spacers}", text(l, "stem", "spacers"));
             assert!(svg.contains("0°") && svg.contains(text(l, "stem", "spacers")) && !svg.contains("{spacers}"));
         }

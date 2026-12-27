@@ -2,7 +2,7 @@
 //! chunk; `forms::diagram` is its only entry door.
 
 use super::super::componenti::{
-    catalog_rows, cockpit_panel, geometry, keep_cockpit_targets, localize_cockpit_bore_error, selected_side, snapshot_name, string,
+    catalog_rows, cockpit_panel, geometry, keep_cockpit_targets, selected_side, snapshot_name, string,
     WHEEL_SIZES,
 };
 use super::super::{parse, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
@@ -710,7 +710,6 @@ pub(crate) fn apply_mounted(d: &Draft<'_>) -> Outcome {
     let next = match geometry(d.app, &frame, extra) {
         Ok(Some(next)) => next,
         Ok(None) => d.doc().clone(),
-        Err(error) if matches!(d.cmd, "stem" | "handlebar") => return Err(localize_cockpit_bore_error(d, error)),
         Err(error) => return Err(error),
     };
     if apply_manual {
@@ -830,6 +829,10 @@ pub(crate) fn apply_wheels(d: &Draft<'_>) -> Outcome {
     let mut extra = Map::from_iter([("wheel_changes".into(), json!({(side):changes}))]);
     keep_cockpit_targets(d.scene(), &mut extra);
     geometry(d.app, &[], extra).map_err(|error| {
+        // A rule that names its field and limit is worded from its data (`localize_refusal`).
+        if matches!(d.app.engine.failure(error.clone()).core, Some(Some(_))) {
+            return error;
+        }
         let translations = [
             ("Wheel label or dimensions are out of bounds", "diagram.wheels.bounds"),
             ("Tire BSD differs from rim BSD", "diagram.wheels.mismatch"),

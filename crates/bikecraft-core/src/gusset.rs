@@ -60,16 +60,23 @@ pub(crate) fn validate(gussets: &[Gusset]) -> CoreResult<()> {
             && g.id
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-        if !id_ok
-            || gussets[..i].iter().any(|o| o.id == g.id)
-            || !JOINTS.contains(&g.joint.as_str())
-            || !(10. ..=250.).contains(&g.length_mm)
-            || !(10. ..=250.).contains(&g.height_mm)
-            || !(0.5..=6.).contains(&g.thickness_mm)
-        {
-            return Err(CoreError::validation(
+        let refused = || {
+            CoreError::validation(
                 "Gusset: unique id, joint top_head, down_head or down_bb, length and height 10–250 mm, thickness 0.5–6 mm",
-            ));
+            )
+        };
+        if !id_ok || gussets[..i].iter().any(|o| o.id == g.id) || !JOINTS.contains(&g.joint.as_str())
+        {
+            return Err(refused());
+        }
+        for (key, value, lo, hi) in [
+            ("length_mm", g.length_mm, 10., 250.),
+            ("height_mm", g.height_mm, 10., 250.),
+            ("thickness_mm", g.thickness_mm, 0.5, 6.),
+        ] {
+            if !(lo..=hi).contains(&value) {
+                return Err(refused().range_of(&format!("gusset.{}.{key}", g.joint), lo, hi));
+            }
         }
     }
     Ok(())

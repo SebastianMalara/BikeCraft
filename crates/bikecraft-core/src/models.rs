@@ -128,12 +128,100 @@ pub struct FrameSpec {
     /// How the joints are made (#232); absent means "method not set".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joining: Option<crate::joining::Joining>,
+    /// Per-member material choices for the head tube and the stays.
+    /// A sparse map outside `FIELDS`: absent when empty, never in evidence.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub member_materials: std::collections::BTreeMap<String, crate::tubing::TubeMaterial>,
     /// Parts the project pins (#310), `<reference>@<digest>` → `{origin, part}`.
     /// A tube assignment whose code is a pin key is cut from that copy
     /// ([`crate::parts::stock`]), so the project needs no library.
     #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
     pub parts_used: serde_json::Map<String, Value>,
     pub source_id: String,
+}
+
+/// The stable member keys `member_materials` accepts.
+pub const MEMBER_MATERIAL_KEYS: &[&str] = &[
+    "head_tube",
+    "chain_left",
+    "chain_drive",
+    "seat_left",
+    "seat_drive",
+    "chain_bridge",
+    "seat_bridge",
+    "steering_column",
+];
+
+/// Whether the frame of this frame document has the member. The head tube
+/// always exists. A frame without a `rear_triangle` block still has its four
+/// stays; a block has the stays and bridges it names. `steering_column` exists
+/// on a Long John only, material or legacy (a `wheel_deck` extra named
+/// `steering-column` is outside this feature).
+fn has_member(document: &Value, key: &str) -> bool {
+    let geometry = &document["geometry"];
+    let rear = &geometry["rear_triangle"];
+    match key {
+        "head_tube" => true,
+        "steering_column" => match geometry["front_cargo"]["family"].as_str() {
+            Some(family) => {
+                family == "long_john"
+                    && geometry["topology"]["extra_tubes"]
+                        .as_array()
+                        .is_some_and(|t| t.iter().any(|t| t["id"] == "steering-column"))
+            }
+            None => document["special_frame"]["family"] == "long_john",
+        },
+        "chain_bridge" | "seat_bridge" => !rear["bridges"][key].is_null(),
+        _ => rear.is_null() || !rear["stays"][key].is_null(),
+    }
+}
+
+/// The member id the interface names the material `key`'s tube by.
+fn tube_name(key: &str) -> &'static str {
+    match key {
+        "head_tube" => "head_tube",
+        "chain_left" => "chainstay_left",
+        "chain_drive" => "chainstay_drive",
+        "seat_left" => "seatstay_left",
+        "seat_drive" => "seatstay_drive",
+        "chain_bridge" => "chain_bridge",
+        "seat_bridge" => "seat_bridge",
+        _ => "steering_column",
+    }
+}
+
+/// An edit may only name tubes the resulting frame has.
+pub fn check_member_materials(payload: &Value, result: &Value) -> CoreResult<()> {
+    let frame = result.get("frame").unwrap_or(result);
+    let named = payload["member_materials"].as_object();
+    match named.and_then(|map| map.keys().find(|key| !has_member(frame, key))) {
+        Some(key) => Err(CoreError::validation(format!(
+            "This frame has no {key} tube: leave it out of member_materials."
+        ))
+        .refused("no_tube", tube_name(key), "", None, None)),
+        None => Ok(()),
+    }
+}
+
+/// Copy the source document's `member_materials` to the target, keeping only the
+/// members that exist both before and after the change. Every route that can
+/// remove or replace a member calls it, with the loaded source.
+pub fn retain_member_materials(source: &Value, target_document: &mut Value) {
+    let Some(mut map) = source["geometry"]["member_materials"].as_object().cloned() else {
+        return;
+    };
+    for &key in MEMBER_MATERIAL_KEYS {
+        if !(has_member(source, key) && has_member(target_document, key)) {
+            map.remove(key);
+        }
+    }
+    if let Some(geometry) = target_document["geometry"].as_object_mut() {
+        if map.is_empty() {
+            geometry.remove("member_materials");
+        } else {
+            geometry.insert("member_materials".into(), map.into());
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -202,6 +290,7 @@ impl Default for FrameSpec {
             front_cargo: None,
             tandem_variant: None,
             joining: None,
+            member_materials: Default::default(),
             parts_used: Default::default(),
             source_id: "nordest-albarda3".into(),
         }
@@ -228,6 +317,13 @@ impl FrameSpec {
 
     pub fn validate(&self) -> CoreResult<()> {
         crate::longtail_project::validate(self)?;
+        for key in self.member_materials.keys() {
+            if !MEMBER_MATERIAL_KEYS.contains(&key.as_str()) {
+                return Err(CoreError::validation(format!(
+                    "Unknown member material key: {key}"
+                )));
+            }
+        }
         if let Some(variant) = &self.tandem_variant {
             if !matches!(
                 variant.as_str(),
@@ -256,11 +352,13 @@ impl FrameSpec {
             joining.validate()?;
         }
         crate::bb_shell::check_standard(self)?;
-        for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
-            .into_iter()
-            .flatten()
-        {
-            sleeve.validate()?;
+        for (name, sleeve) in [
+            ("seat_sleeve", &self.seat_sleeve),
+            ("seat_sleeve_lower", &self.seat_sleeve_lower),
+        ] {
+            if let Some(sleeve) = sleeve {
+                sleeve.validate(name)?;
+            }
         }
         if let Some(slot) = &self.seat_slot {
             slot.validate()?;
@@ -326,81 +424,128 @@ impl FrameSpec {
             }
             tube.validate()?;
         }
+        let reach_max = if self.front_cargo.is_some() || self.tandem_variant.is_some() {
+            2400.
+        } else {
+            700.
+        };
         let ranges = [
-            (
-                self.reach,
-                100.,
-                if self.front_cargo.is_some() || self.tandem_variant.is_some() {
-                    2400.
-                } else {
-                    700.
-                },
-            ),
-            (self.stack, 200., 1000.),
-            (self.head_angle, 45., 90.),
-            (self.head_length, 30., 400.),
-            (self.seat_angle, 45., 90.),
-            (self.seat_length, 200., 800.),
-            (self.chainstay, 200., 700.),
-            (self.rear_old, 50., 250.),
-            (self.bb_width, 30., 150.),
-            (self.bb_od, 20., 80.),
-            (self.head_od, 30., 90.),
-            (self.head_id, 20., 80.),
-            (self.seat_od, 20., 50.),
-            (self.seat_wall, 0., 5.),
-            (self.seat_bend_height, 20., 300.),
-            (self.fork_length, 200., 700.),
-            (self.front_bsd, 100., 900.),
-            (self.front_tire_height, 10., 150.),
-            (self.rear_bsd, 100., 900.),
-            (self.rear_tire_height, 10., 150.),
+            ("reach", self.reach, 100., reach_max),
+            ("stack", self.stack, 200., 1000.),
+            ("head_angle", self.head_angle, 45., 90.),
+            ("head_length", self.head_length, 30., 400.),
+            ("seat_angle", self.seat_angle, 45., 90.),
+            ("seat_length", self.seat_length, 200., 800.),
+            ("chainstay", self.chainstay, 200., 700.),
+            ("rear_old", self.rear_old, 50., 250.),
+            ("bb_width", self.bb_width, 30., 150.),
+            ("bb_od", self.bb_od, 20., 80.),
+            ("head_od", self.head_od, 30., 90.),
+            ("head_id", self.head_id, 20., 80.),
+            ("seat_od", self.seat_od, 20., 50.),
+            ("seat_wall", self.seat_wall, 0., 5.),
+            ("seat_bend_height", self.seat_bend_height, 20., 300.),
+            ("fork_length", self.fork_length, 200., 700.),
+            ("front_bsd", self.front_bsd, 100., 900.),
+            ("front_tire_height", self.front_tire_height, 10., 150.),
+            ("rear_bsd", self.rear_bsd, 100., 900.),
+            ("rear_tire_height", self.rear_tire_height, 10., 150.),
         ];
         let inclusive_zero = [
-            (self.seat_joint_inset, 100.),
-            (self.top_joint_inset, 100.),
-            (self.down_joint_inset, 100.),
-            (self.fork_offset, 100.),
-            (self.lower_headset_stack, 50.),
+            ("seat_joint_inset", self.seat_joint_inset, 100.),
+            ("top_joint_inset", self.top_joint_inset, 100.),
+            ("down_joint_inset", self.down_joint_inset, 100.),
+            ("fork_offset", self.fork_offset, 100.),
+            ("lower_headset_stack", self.lower_headset_stack, 50.),
         ];
         if !self.seat_stay_drop.is_finite() || self.seat_stay_drop < 0. {
-            return Err(CoreError::validation("Seat stay drop cannot be negative"));
+            return Err(
+                CoreError::validation("Seat stay drop cannot be negative").limit(
+                    "above",
+                    "seat_stay_drop",
+                    0.,
+                ),
+            );
         }
         if self.seat_stay_drop > 0. && self.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
             return Err(CoreError::geometry("Seat stay drop requires a seat tube"));
         }
-        if ranges
-            .iter()
-            .any(|&(x, a, b)| !x.is_finite() || x <= a || x >= b)
-            || inclusive_zero
-                .iter()
-                .any(|&(x, b)| !x.is_finite() || x < 0. || x >= b)
-            || !self.seat_bend_offset.is_finite()
-            || self.seat_bend_offset.abs() >= 70.
-            || !self.bb_drop.is_finite()
-            || self.bb_drop < -100.
-            || self.bb_drop > 150.
-            || self
-                .bb_bore
-                .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
-            || self
-                .rear_tire_width
-                .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
-            || !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str())
-            || self.head_id >= self.head_od
-            || self
-                .head_upper_od
-                .is_some_and(|v| !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id)
-            || self.seat_wall * 2. >= self.seat_od
-            || self.chainstay <= self.bb_drop.abs()
-            || self.seat_bend_height >= self.seat_length * 0.7
-            || self.top_joint_inset + self.down_joint_inset >= self.head_length
-            || self.fork_offset >= self.fork_length
-            || [&self.top_tube, &self.down_tube]
-                .iter()
-                .any(|a| !a.trim_start.is_finite() || a.trim_start < 0.)
+        // Every refusal below keeps the historical message; the data names the rule.
+        let invalid = || CoreError::validation("Invalid frame specification");
+        let below = |field: &'static str, limit: f64| invalid().limit("below", field, limit);
+        let above = |field: &'static str, limit: f64| invalid().limit("above", field, limit);
+        for (field, x, min, max) in ranges {
+            if !x.is_finite() || x <= min || x >= max {
+                let unit = if matches!(field, "head_angle" | "seat_angle") {
+                    "deg"
+                } else {
+                    "mm"
+                };
+                return Err(invalid().range(field, min, max, false).unit(unit));
+            }
+        }
+        for (field, x, max) in inclusive_zero {
+            if !x.is_finite() || x < 0. || x >= max {
+                return Err(invalid().range(field, 0., max, false).half_open(true));
+            }
+        }
+        if !self.seat_bend_offset.is_finite() || self.seat_bend_offset.abs() >= 70. {
+            return Err(invalid().range("seat_bend_offset", -70., 70., false));
+        }
+        if !self.bb_drop.is_finite() || self.bb_drop < -100. || self.bb_drop > 150. {
+            return Err(invalid().range("bb_drop", -100., 150., true));
+        }
+        if self
+            .bb_bore
+            .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
         {
-            return Err(CoreError::validation("Invalid frame specification"));
+            return Err(invalid()
+                .range("bb_bore", 0., self.bb_od, false)
+                .against("bb_od"));
+        }
+        if self
+            .rear_tire_width
+            .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
+        {
+            return Err(invalid().range("rear_tire_width", 10., 150., false));
+        }
+        if !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str()) {
+            return Err(invalid());
+        }
+        if self.head_id >= self.head_od {
+            return Err(below("head_id", self.head_od).against("head_od"));
+        }
+        if let Some(v) = self.head_upper_od {
+            if !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id {
+                return Err(invalid()
+                    .range("head_upper_od", self.head_id.max(30.), 90., false)
+                    .against("head_id"));
+            }
+        }
+        if self.seat_wall * 2. >= self.seat_od {
+            return Err(below("seat_wall", self.seat_od / 2.).against("seat_od"));
+        }
+        if self.chainstay <= self.bb_drop.abs() {
+            return Err(above("chainstay", self.bb_drop.abs()).against("bb_drop"));
+        }
+        if self.seat_bend_height >= self.seat_length * 0.7 {
+            return Err(below("seat_bend_height", self.seat_length * 0.7).against("seat_length"));
+        }
+        if self.top_joint_inset + self.down_joint_inset >= self.head_length {
+            // Both insets set the limit: `joint_inset` stands for their two boxes.
+            return Err(
+                above("head_length", self.top_joint_inset + self.down_joint_inset)
+                    .against("joint_inset"),
+            );
+        }
+        if self.fork_offset >= self.fork_length {
+            return Err(below("fork_offset", self.fork_length).against("fork_length"));
+        }
+        if [&self.top_tube, &self.down_tube]
+            .iter()
+            .any(|a| !a.trim_start.is_finite() || a.trim_start < 0.)
+        {
+            return Err(invalid());
         }
         Ok(())
     }
@@ -521,5 +666,49 @@ mod tests {
         assert_eq!(coerced.reach, 382.);
         assert!(coerced.top_tube.reverse);
         assert!(frame_spec(&json!({"seat_bend_height": 290, "seat_length": 300})).is_err());
+    }
+
+    #[test]
+    fn member_materials_accepts_only_the_eight_keys_and_four_materials() {
+        // All eight keys with all four materials are accepted.
+        let all_keys = MEMBER_MATERIAL_KEYS;
+        assert_eq!(all_keys.len(), 8);
+        for key in all_keys {
+            for material in ["steel", "aluminium", "titanium", "carbon"] {
+                let spec = frame_spec(&json!({"member_materials": {(*key): material}})).unwrap();
+                assert_eq!(spec.member_materials.len(), 1);
+            }
+        }
+        // A sparse map with a subset is accepted.
+        let spec = frame_spec(&json!({
+            "member_materials": {"head_tube": "steel", "chain_left": "carbon"}
+        }))
+        .unwrap();
+        assert_eq!(spec.member_materials.len(), 2);
+        // Unknown keys are refused with a clear message.
+        let err = frame_spec(&json!({"member_materials": {"top_tube": "steel"}}))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("Unknown member material key"), "{err}");
+        // Unknown materials are refused by Serde's enum deserialization.
+        assert!(frame_spec(&json!({"member_materials": {"head_tube": "unobtainium"}})).is_err());
+        // Non-string values are refused.
+        assert!(frame_spec(&json!({"member_materials": {"head_tube": 42}})).is_err());
+        // Empty map deserializes to an empty BTreeMap.
+        let spec = frame_spec(&json!({"member_materials": {}})).unwrap();
+        assert!(spec.member_materials.is_empty());
+        // Absent field deserializes to an empty BTreeMap.
+        let spec = frame_spec(&json!({})).unwrap();
+        assert!(spec.member_materials.is_empty());
+    }
+
+    #[test]
+    fn member_materials_is_absent_from_serialized_spec_when_empty() {
+        let spec = frame_spec(&json!({})).unwrap();
+        let value = serde_json::to_value(&spec).unwrap();
+        assert!(value.get("member_materials").is_none());
+        let spec = frame_spec(&json!({"member_materials": {"head_tube": "steel"}})).unwrap();
+        let value = serde_json::to_value(&spec).unwrap();
+        assert_eq!(value["member_materials"], json!({"head_tube": "steel"}));
     }
 }

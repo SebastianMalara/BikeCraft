@@ -597,7 +597,8 @@ fn posture_diagram_letters_session_undo_and_missing_components() {
     assert!(!a.panel_pending(), "readout rows must not make posture pending on open");
 
     // Localized validation failure on duplicate phases.
-    set(&mut a, "vary_pitch", "true");
+    // Varia is a selector since E5: toggling it rebuilds the form in place.
+    a.choose_form_selector("vary_pitch", "true".into());
     set(&mut a, "phase_a_deg", "90");
     set(&mut a, "phase_b_deg", "90");
     assert!(!a.apply_panel());
@@ -902,4 +903,93 @@ fn posture_gap_readout_matches_highlighted_contact_and_caption() {
         assert_eq!(gap.label, lang.t("diagram.posture.gap_row_bar"));
     }
     assert!(h.query_by_label(lang.t("diagram.posture.pose_gap_bar")).is_some(), "T caption names handlebar");
+}
+
+#[test]
+fn varia_off_disables_the_four_pitch_inputs_and_restores_their_drafts() {
+    // E5: with Varia off, the four phase/tilt inputs are disabled; toggling it
+    // on brings them back with what was typed; Apply commits once.
+    let mut app = app();
+    app.open_command("posture");
+    // The fixture saves no foot_motion: Varia starts off and the pitch inputs
+    // are disabled.
+    let form = app.form().unwrap();
+    let vary = form.field("vary_pitch").expect("vary_pitch");
+    assert_eq!(vary.value, "false", "fixture saves no foot_motion");
+    for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
+        assert!(!form.field(key).expect(key).enabled, "{key} disabled while Varia is off");
+    }
+    // The independent pedal phase stays available.
+    assert!(form.field("phase_deg").expect("phase_deg").enabled, "phase_deg stays enabled");
+    // Turn Varia on: the pitch inputs enable.
+    app.choose_form_selector("vary_pitch", "true".into());
+    let form = app.form().unwrap();
+    for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
+        assert!(form.field(key).expect(key).enabled, "{key} enabled while Varia is on");
+    }
+    // Type a draft into Fase B, then turn Varia off: the field disables but keeps the draft.
+    set(&mut app, "phase_b_deg", "271");
+    app.choose_form_selector("vary_pitch", "false".into());
+    let form = app.form().unwrap();
+    for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
+        assert!(!form.field(key).expect(key).enabled, "{key} disabled again");
+    }
+    // Turn Varia back on: the typed draft returns.
+    app.choose_form_selector("vary_pitch", "true".into());
+    let form = app.form().unwrap();
+    for key in ["phase_a_deg", "pitch_a_deg", "phase_b_deg", "pitch_b_deg"] {
+        assert!(form.field(key).expect(key).enabled, "{key} enabled again");
+    }
+    let panel = app.panel().unwrap();
+    let idx = panel.draft_keys.iter().position(|k| k == "phase_b_deg").unwrap();
+    assert_eq!(panel.draft[idx].trim(), "271", "typed draft survives the off/on round trip");
+    // Apply commits once.
+    let steps = app.doc().history.steps().len();
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    assert_eq!(app.doc().history.steps().len(), steps + 1, "one undo step");
+}
+
+#[test]
+fn varia_off_apply_keeps_the_saved_foot_motion() {
+    // E5: with Varia off, Apply writes foot_motion null and does not commit the
+    // disabled fields' drafts; the saved JSON changes only by the toggle.
+    let mut app = app();
+    app.open_command("posture");
+    // Turn Varia on, type a pitch value, then turn Varia off again.
+    app.choose_form_selector("vary_pitch", "true".into());
+    set(&mut app, "phase_b_deg", "271");
+    app.choose_form_selector("vary_pitch", "false".into());
+    assert!(app.apply_panel(), "{:?}", app.panel().unwrap().error);
+    let doc = &app.doc().document;
+    assert!(doc["rider"]["configuration"]["foot_motion"].is_null(), "Varia off writes null foot_motion");
+}
+
+#[test]
+fn unmounted_posture_names_the_missing_part_and_offers_its_setup() {
+    // E6: a project without a drivetrain shows the missing part and one button
+    // that opens Configura.
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    let mut doc = equipped();
+    doc["drivetrain"] = Value::Null;
+    doc["rider"] = Value::Null;
+    assert!(app.load(doc, None, "opened", true));
+    app.open_command("posture");
+    let form = app.form().unwrap();
+    let button = form.field("open_setup").expect("setup button");
+    assert!(button.label.contains("Configura") || button.label.contains("Open"), "button names the setup panel: {}", button.label);
+    // The note names the missing part.
+    assert!(form.notes.iter().any(|n| n.contains("drivetrain")), "note names the drivetrain: {:?}", form.notes);
+}
+
+#[test]
+fn unmounted_shoes_offers_configura() {
+    // E6: shoes without a drivetrain offer one button that opens Configura.
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    let mut doc = equipped();
+    doc["drivetrain"] = Value::Null;
+    assert!(app.load(doc, None, "opened", true));
+    app.open_command("shoes");
+    let form = app.form().unwrap();
+    let button = form.field("open_setup").expect("setup button");
+    assert!(button.label.contains("Configura") || button.label.contains("Open"), "button names Configura: {}", button.label);
 }

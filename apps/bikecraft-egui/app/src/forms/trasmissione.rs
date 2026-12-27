@@ -685,6 +685,7 @@ fn chainline(c: &Ctx) -> Form {
     let marks = vec![('A', [0.07, 0.15]), ('B', [0.07, 0.47])];
     f.push(Field::new("chainline_view", title, Kind::Diagram { svg, height: 188., marks }, "").hint(legend));
     for (p, value, letter) in [(RINGS, front[0], 'A'), (COGS, rear[0], 'B')] {
+        // No rule of the panel's own: the core's range for a chain line is the one rule.
         f.push(c.num(p.key, &format!("mounted.{}", p.key), Unit::Mm, Some(value)).letter(letter));
     }
     let offset = n("chainline_offset_mm");

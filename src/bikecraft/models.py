@@ -148,6 +148,8 @@ class FrameSpec(StrictModel):
     longtail: LongtailConfiguration | None = Field(default=None, exclude_if=lambda v: v is None)
     joining: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None,
                                            description="Joining methods per joint; validated by the native core (docs/specs/joining.md)")
+    member_materials: dict[Literal['head_tube','chain_left','chain_drive','seat_left','seat_drive','chain_bridge','seat_bridge','steering_column'], Literal['steel','aluminium','titanium','carbon']] = Field(default_factory=dict, exclude_if=lambda v: not v,
+                                           description="Per-member material choices for the head tube and the stays; a sparse map outside FIELDS, absent when empty")
     source_id: str = "nordest-albarda3"
 
     def require_cad(self):

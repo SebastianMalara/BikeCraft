@@ -47,6 +47,8 @@ pub(crate) struct Announcements {
     previous_error: String,
     previous_status: String,
     milestone: Option<usize>,
+    /// Since when a general refusal has been waiting for its rule's own sentence.
+    held: Option<f64>,
     deferred: Vec<(Id, bool)>,
     deferred_seen: Vec<Id>,
     pub toast: bool,
@@ -89,6 +91,14 @@ impl Announcements {
     pub fn retry(&mut self) {
         self.previous_error.clear();
     }
+
+    /// A refusal's sentence changed within one attempt. If it was already
+    /// spoken, the new one is not: one attempt, one alert.
+    pub fn reworded(&mut self, old: &str, new: &str) {
+        if self.previous_error == old {
+            new.clone_into(&mut self.previous_error);
+        }
+    }
 }
 
 pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
@@ -103,10 +113,25 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
         (w.error.as_ref(), Some(&w.status))
     } else if let Some(w) = &app.archive {
         (w.error.as_ref(), Some(&w.status))
+    } else if let Some(review) = &app.import_review {
+        (review.result.as_ref().err(), None)
     } else {
-        (panel.and_then(|p| p.error.as_ref()), panel.and_then(|p| p.sel.get("pack_status")))
+        (panel.and_then(|p| p.error.as_ref().or_else(|| p.drive.as_ref()?.error.as_ref())), panel.and_then(|p| p.sel.get("pack_status")))
     };
-    let error = error.map_or("", String::as_str);
+    let mut error = error.map_or("", String::as_str);
+    // While the module loads, the general sentence is shown but not yet spoken: its
+    // rule's own is on the way, and two alerts in a row help nobody.
+    let file = app.import_review.as_ref().is_some_and(|r| r.wording_due());
+    if file || panel.is_some_and(|p| p.wording_due()) && error == lang.t("refusal.fallback") {
+        let now = ctx.input(|i| i.time);
+        let left = 3.0 - (now - *live.held.get_or_insert(now));
+        if left > 0.0 {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+            error = "";
+        }
+    } else {
+        live.held = None;
+    }
     let status = status.map_or("", String::as_str);
     if error != live.previous_error {
         error.clone_into(&mut live.previous_error);

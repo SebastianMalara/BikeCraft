@@ -201,6 +201,8 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let asked = ui.data_mut(|d| d.remove_temp::<usize>(Id::NULL.with(TAP_FOCUS)));
     if let (Some(index), Some(panel)) = (asked, app.panel_mut()) {
         panel.focus = Some(index);
+        // A tap asks again in full: this is not the form's own second look at the row.
+        crate::form_ui::forget_recheck(ui.ctx(), panel.opened);
     }
     // For `panel_header`: the right edge of a parameter card whose header has fewer
     // buttons than usual, and the room they take. A sheet has its close button; a closed
@@ -1548,6 +1550,7 @@ fn start_drag(app: &mut BikeCraftApp, target: DragTarget, start: egui::Pos2, val
     let plan_bend = matches!(&target, DragTarget::PlanBend { .. });
     if !plan_bend && app.panel_pending() {
         let message = app.lang().t("plan.pending").to_string();
+        app.announcements.retry();
         if let Some(panel) = app.panel_mut() {
             panel.error = Some(message);
         }
@@ -2105,6 +2108,107 @@ mod late_module_tests {
         set(Status::Ready);
     }
 
+    /// A value refused while a tapped number still waits for the module: what arrives keeps
+    /// the typed text, adds no refusal of another field and moves no focus.
+    #[test]
+    fn what_a_waiting_number_brings_keeps_what_was_typed() {
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        fn steps(h: &mut H) {
+            for _ in 0..8 {
+                h.step();
+            }
+        }
+        // The module adds rows above the field: find it by its key every time.
+        fn typed(h: &mut H) -> (u64, String, Option<String>) {
+            let p = app(h).panel().expect("panel");
+            let i = p.draft_keys.iter().position(|k| k == "lower_headset_stack").expect("field");
+            let focused = p.focus.and_then(|f| p.draft_keys.get(f).cloned());
+            (p.opened, p.draft[i].clone(), focused)
+        }
+        for size in [vec2(1440.0, 900.0), vec2(390.0, 844.0)] {
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+            let mut h: H = egui_kittest::Harness::builder().with_size(size).build_ui_state(
+                |ui, app: &mut State| {
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            app(&mut h).open_sample();
+            steps(&mut h);
+            deferred::MODULE.set(Status::Loading);
+            deferred::TEXTS.set(Status::Loading);
+            let ctx = h.ctx.clone();
+            open_component(app(&mut h), &ctx, "headset", "lower_headset_stack");
+            steps(&mut h);
+            assert!(ctx.data(|d| d.get_temp::<Waiting>(waiting_id())).is_some(), "{size:?}: no number waits");
+            let panel = app(&mut h).panel_mut().expect("panel");
+            let i = panel.draft_keys.iter().position(|k| k == "lower_headset_stack").expect("field");
+            panel.draft[i] = "abc".into();
+            assert!(!app(&mut h).apply_panel(), "{size:?}: accepted");
+            steps(&mut h);
+            let before = typed(&mut h);
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+            steps(&mut h);
+            assert!(ctx.data(|d| d.get_temp::<Waiting>(waiting_id())).is_none(), "{size:?}: still waiting");
+            assert_eq!(typed(&mut h), before, "{size:?}");
+        }
+    }
+
+    /// A refused field keeps its outline when the module adds rows above it, and a refusal
+    /// that still waits for its wording stays the panel's.
+    #[test]
+    fn a_marked_field_stays_marked_when_rows_arrive_above_it() {
+        type State = Option<BikeCraftApp>;
+        type H = egui_kittest::Harness<'static, State>;
+        fn app(h: &mut H) -> &mut BikeCraftApp {
+            h.state_mut().as_mut().unwrap()
+        }
+        fn steps(h: &mut H) {
+            for _ in 0..8 {
+                h.step();
+            }
+        }
+        let set = |status| {
+            deferred::MODULE.set(status);
+            deferred::TEXTS.set(status);
+        };
+        set(Status::Ready);
+        let mut h: H = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut State| {
+                app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), crate::settings::Settings::default(), false)).ui(ui)
+            },
+            None,
+        );
+        h.step();
+        app(&mut h).open_sample();
+        steps(&mut h);
+        set(Status::Loading);
+        app(&mut h).open_command("headset");
+        steps(&mut h);
+        let row = |h: &mut H| app(h).panel().and_then(|p| p.draft_keys.iter().position(|k| k == "lower_headset_stack")).expect("field");
+        let before = row(&mut h);
+        let panel = app(&mut h).panel_mut().expect("panel");
+        panel.draft[before] = "abc".into();
+        panel.error = Some("refused".into());
+        panel.error_field = Some(before);
+        panel.failed = Some(Box::new(crate::engine::Fail { text: "message".into(), core: Some(Some(Box::default())), boxed: false }));
+        set(Status::Ready);
+        app(&mut h).applied_i18n = u64::MAX;
+        app(&mut h).refresh_late();
+        let after = row(&mut h);
+        assert_ne!(after, before, "no row arrived above the field");
+        let p = app(&mut h).panel().expect("panel");
+        assert_eq!((p.draft[after].as_str(), p.error.as_deref(), p.error_field), ("abc", Some("refused"), Some(after)));
+        assert!(p.wording_due(), "the waiting wording is dropped");
+    }
+
     /// The second module changes nothing the user did meanwhile: typed text, applied and
     /// refused or still being typed, the error and its field, the focus, the caret.
     #[test]
@@ -2151,6 +2255,11 @@ mod late_module_tests {
             let keys = p.draft_keys.iter().cloned().chain((p.draft_keys.len()..p.draft.len()).map(|i| i.to_string()));
             let typed: Vec<(String, String)> = keys.zip(p.draft.iter().cloned()).collect();
             (p.cmd, typed, p.error.clone(), at, focused, caret.map(|c| (c.primary.index, c.secondary.index)))
+        };
+        // The outlined field, by key: rows move.
+        let outline = |h: &mut H| {
+            let p = app(h).panel().expect("panel");
+            p.error_field.map(|i| p.draft_keys.get(i).cloned().unwrap_or_else(|| i.to_string()))
         };
         let sample = open(vec2(1440.0, 900.0));
         let drawing = &sample.state().as_ref().unwrap().doc().drawing;
@@ -2237,6 +2346,7 @@ mod late_module_tests {
                         continue;
                     }
                     let before = state(&mut h);
+                    let outlined = outline(&mut h);
                     if before.1.iter().any(|row| row.1 == "9999") {
                         println!("typed {}", before.0);
                     }
@@ -2253,8 +2363,19 @@ mod late_module_tests {
                     if before.5.is_none() {
                         kept.5 = None;
                     }
-                    if kept != before {
-                        failed.push(format!("{size} {name} apply {apply}:\n  {before:?}\n  {after:?}"));
+                    let still_outlined = outline(&mut h);
+                    // A general sentence may give way to the rule's own: the one the same
+                    // Apply gives now that the module is here, for the same field.
+                    if after.2 != before.2 && before.2.as_deref() == Some(app(&mut h).lang().t("refusal.fallback")) {
+                        app(&mut h).apply_panel();
+                        steps(&mut h);
+                        let own = app(&mut h).panel().and_then(|p| p.error.clone());
+                        if own.is_some() && own == after.2 && outline(&mut h) == outlined {
+                            kept.2 = before.2.clone();
+                        }
+                    }
+                    if kept != before || still_outlined != outlined {
+                        failed.push(format!("{size} {name} apply {apply}:\n  {outlined:?} {before:?}\n  {still_outlined:?} {after:?}"));
                     }
                 }
             }

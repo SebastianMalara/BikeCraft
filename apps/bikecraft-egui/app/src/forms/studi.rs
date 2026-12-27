@@ -498,6 +498,7 @@ struct CachedPreview {
     lang: crate::i18n::Lang,
     inputs: Value,
     preview: Result<Rc<Preview>, String>,
+    fail: Option<crate::engine::Fail>,
 }
 
 thread_local! {
@@ -513,6 +514,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
         if let Some(hit) = cache.as_ref().filter(|hit| {
             hit.revision == revision && hit.study == study && hit.source == source && hit.lang == ctx.lang && hit.inputs == *inputs
         }) {
+            ctx.app.engine.put_back(&hit.fail);
             return hit.preview.clone();
         }
         let preview = solve(ctx, study, inputs, &source).map(Rc::new);
@@ -523,6 +525,7 @@ fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, Strin
             lang: ctx.lang,
             inputs: inputs.clone(),
             preview: preview.clone(),
+            fail: ctx.app.engine.taken(&preview),
         });
         preview
     })
@@ -718,7 +721,8 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     // The motor's readings are not shown beside an error: they would be the last good ones.
     let stale = study == Study::Power && shown_error.is_some();
     let result = solved.as_ref().ok().map(|p| &p.result).filter(|_| !stale);
-    let config = result.map_or(&inputs[CONFIG], |value| &value[CONFIG]);
+    // The numbers in the fields are not readings: a refusal leaves them as they were.
+    let config = solved.as_ref().map_or(&inputs[CONFIG], |p| &p.result[CONFIG]);
     let saved = study.stored(ctx.app);
     if study != Study::Power && (if study == Study::Longtail { &saved[study.source(ctx)] } else { saved }).is_object() {
         let status = if shown_error.is_none() { study_text(ctx.lang, SAVED, "done") } else { "" };
@@ -1009,7 +1013,14 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     } else {
         let inputs = edited_inputs(&ctx, study, edits)?;
         preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
-            if study == Study::Power { engine_error(&ctx, &error) } else { super::diagram::study_error(ctx.lang, &form, &error) }
+            // A rule with its data is worded where the panel shows it: keep the core's text.
+            if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
+                error
+            } else if study == Study::Power {
+                engine_error(&ctx, &error)
+            } else {
+                super::diagram::study_error(ctx.lang, &form, &error)
+            }
         })
     };
     let (solved, mut inputs) = match solved {

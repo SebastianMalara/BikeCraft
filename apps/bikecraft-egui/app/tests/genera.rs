@@ -250,7 +250,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
     for (cmd, field, invalid, error) in [
         ("colours", "base", "#f60", "Invalid color, part or number of decals"),
         ("decals", "decal-1:station_pct", "101", "Invalid decal identifier, tube, placement or color"),
-        ("decals", "decal-1:text", "", "Text decals require one line of up to 40 characters"),
+        ("decals", "decal-1:text", "", ""),
     ] {
         app.close_panel();
         app.open_command(cmd);
@@ -259,6 +259,15 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
         }
         set(&mut app, field, invalid);
         assert!(!app.apply_panel());
+        // A placement outside its range is told with the box and its limits, never in the core's English.
+        // The text rule is the form's own, in the panel's language.
+        let label = app.form().unwrap().field(field).map(|f| f.label.clone()).unwrap_or_default();
+        let station = app.lang().f("geometry.range.closed", &[("field", label.as_str()), ("min", "0%"), ("max", "100%")]);
+        let error = match field {
+            "decal-1:station_pct" => &station,
+            "decal-1:text" => app.lang().t("refusal.decalText"),
+            _ => error,
+        };
         assert_eq!(app.panel().unwrap().error.as_deref(), Some(error));
         assert_eq!(bytes(&app), before);
         assert_eq!(app.doc().history.steps().len(), 1);

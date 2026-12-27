@@ -193,11 +193,13 @@ fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
             "Il template deve contenere tutte le quote del telaio.",
         ));
     }
-    // Pinned copies are not dimensions: a tube's code already names its
-    // digest, and a template carries neither component copies nor unused ones.
+    // Neither pinned copies nor tube materials are dimensions: a tube's code
+    // already names its digest, and materials change under a frame lock.
     let dimensions = |geometry: &Value| {
         let mut geometry = geometry.clone();
-        geometry.as_object_mut().unwrap().remove("parts_used");
+        let fields = geometry.as_object_mut().unwrap();
+        fields.remove("parts_used");
+        fields.remove("member_materials");
         geometry
     };
     let constraints = &section["constraints"];
