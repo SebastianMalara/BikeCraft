@@ -690,8 +690,7 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
     if !window.expand(0.1).contains_rect(place) {
         return Err(format!("the panel is at {place:?} in {window:?}"));
     }
-    // A floating panel has its own layer.
-    let layer = hs.ctx.memory(|m| m.top_modal_layer()).or(panel_place(hs).map(|(layer, _)| layer)).unwrap_or(LayerId::background());
+    let layer = hs.ctx.memory(|m| m.top_modal_layer()).unwrap_or(LayerId::background());
     let inside: Vec<Shown> = widgets(&hs.ctx, layer).into_iter().filter(|w| place.expand(1.0).contains(w.rect.center())).collect();
     for w in inside.iter().filter(|w| w.role.is_some()) {
         if w.rect.left() < window.left() - 0.1 || w.rect.right() > window.right() + 0.1 {
@@ -701,7 +700,9 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
     // The controls that leave the panel are found by what they are, wherever they were
     // drawn: one is there, and each is whole inside the panel, footer or beside the title.
     let lang = hs.state().as_ref().unwrap().settings.lang;
-    let leaving: Vec<Shown> = widgets(&hs.ctx, layer)
+    // A floating panel has its own layer.
+    let own = panel_place(hs).map_or(layer, |(own, _)| own);
+    let leaving: Vec<Shown> = widgets(&hs.ctx, own)
         .into_iter()
         .filter(|w| w.role == Some(Role::Button) && ["cancel", "close", "done"].iter().any(|key| w.label == lang.t(key)))
         .collect();
