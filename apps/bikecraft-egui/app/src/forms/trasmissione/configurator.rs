@@ -1820,10 +1820,11 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
             + 52.0
             + 2.0 * ui.spacing().item_spacing.x;
         ui.allocate_ui_with_layout(
-            // Wider than what is left of the row, it starts a row of its own.
-            vec2(ui.available_width().max(cadence_width), size::CONTROL_HEIGHT),
+            vec2(ui.available_width().max(cadence_width).min(ui.available_width().max(180.0)), size::CONTROL_HEIGHT),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
+                // The row ends where the scroll bar floats: a unit as wide as "U/min" keeps clear of it.
+                ui.add_space(4.0);
                 ui.label(RichText::new(tr("driveConfig.cadenceUnit")).size(size::FONT_SMALL).color(t.text_dim));
                 if let Some(v) = number_field(ui, lang, &mut c.numbers[CADENCE], CADENCE, c.state.cadence, (0, 40.0), 20.0..=200.0) {
                     c.state.cadence = v;
