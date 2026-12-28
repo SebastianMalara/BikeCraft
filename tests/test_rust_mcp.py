@@ -1257,6 +1257,19 @@ async def test_archive_workflow_matches_python_contract_and_payloads(binaries, t
         for py, rs in zip(*results):
             assert_shape(rs, py)
             assert_parity(rs, py)
+        # A retired multi-user database makes a neighbouring single-user archive misleading.
+        for server, root in zip((python, rust), roots, strict=True):
+            marker = root / "studio-multiuser.sqlite"
+            marker.touch()
+            existing = {path.name for path in root.iterdir()}
+            for name, arguments in (
+                ("project_archive_list", {}),
+                ("project_archive_get", {"revision": "0" * 64}),
+                ("project_archive_save", {"document": frame}),
+            ):
+                refused = await server.call_tool(name, arguments)
+                assert marker.name in fixture_result(refused, True), name
+            assert {path.name for path in root.iterdir()} == existing
 
 
 @pytest.mark.asyncio

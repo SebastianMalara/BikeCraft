@@ -19,6 +19,8 @@ use crate::{
 };
 
 const ARCHIVE_SIZE: &str = "Il progetto supera il limite di 512 kB dell’archivio.";
+const MULTIUSER_DB: &str = "studio-multiuser.sqlite";
+const MULTIUSER_ARCHIVE: &str = "La cartella contiene un archivio multiutente (studio-multiuser.sqlite): esporta i progetti con la versione che lo gestiva.";
 
 fn root() -> Result<PathBuf, &'static str> {
     env::var_os("BIKECRAFT_DATA_DIR")
@@ -45,7 +47,18 @@ fn root() -> Result<PathBuf, &'static str> {
 pub(crate) fn writable(engine: &Engine) -> Result<DirectoryFiles, &'static str> {
     let paths = engine.write_paths.as_ref().ok_or(WRITE_REFUSAL)?;
     let (dir, _) = paths.create_dir(&root()?)?;
+    if dir.exists(MULTIUSER_DB) {
+        return Err(MULTIUSER_ARCHIVE);
+    }
     Ok(DirectoryFiles(dir))
+}
+
+fn readable() -> Result<Files, &'static str> {
+    let root = root()?;
+    if root.join(MULTIUSER_DB).exists() {
+        return Err(MULTIUSER_ARCHIVE);
+    }
+    Ok(Files(root))
 }
 
 fn entry(row: &Row) -> Value {
@@ -105,7 +118,7 @@ fn list(args: &Value) -> ToolResult {
                 .ok_or("Pagina dell’archivio non valida.")? as u64,
         )
     };
-    let rows = archive::list(&Files(root()?), query).map_err(refuse)?;
+    let rows = archive::list(&readable()?, query).map_err(refuse)?;
     let mut rows = rows
         .iter()
         .filter(|row| before.is_none_or(|before| row.sequence < before));
@@ -163,11 +176,11 @@ pub fn call(
             if !task_archive::valid_revision(revision) {
                 return Err("Identificatore di revisione non valido.".into());
             }
-            let (row, document) = archive::get(&Files(root()?), revision).map_err(refuse)?;
+            let (row, document) = archive::get(&readable()?, revision).map_err(refuse)?;
             Ok(json!({"entry": entry(&row), "document": document}))
         }
         "project_task_get" => task_archive::get(
-            &Files(root()?),
+            &readable()?,
             revision(&args),
             args["include_step"] == true,
         ),
