@@ -3017,7 +3017,10 @@ fn a_steering_refusal_marks_only_its_own_box() {
         (false, &[("angle_deg", "20"), ("step_deg", "")], "apply", Some("step_deg")),
         (false, &[("angle_deg", "500")], "sweep", Some("angle_deg")),
         (false, &[("angle_deg", "20"), ("step_deg", "99")], "sweep", Some("step_deg")),
-        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", None),
+        // Sizes left in a lever that is not ticked are what "a hand or a lever" is about.
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:radius", ""), ("left:start0", ""),
+            ("left:start1", ""), ("left:start2", ""), ("left:end0", ""), ("left:end1", ""), ("left:end2", "")], "pose", None),
         (true, &[("angle_deg", "20"), ("left:hand", "500")], "pose", Some("left:hand")),
         (true, &[("angle_deg", "20"), ("left:radius", "99")], "pose", Some("left:radius")),
         (true, &[("angle_deg", "20"), ("left:start0", "999")], "pose", Some("left:start0")),
