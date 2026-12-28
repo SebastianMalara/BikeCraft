@@ -2798,3 +2798,214 @@ fn a_partly_visible_size_run_reason_shows_once() {
     assert!(duplicates.is_empty(), "{}", duplicates.join("\n"));
     assert!(clipped.is_empty(), "{}", clipped.join("\n"));
 }
+
+// ----- the motor without a battery, and what the independent review found --------------
+
+fn power(lang: Lang) -> Harness<'static, State> {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).settings.lang = lang;
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    app(&mut h).form_instant("battery_mount", "downtube_inner");
+    h.run_steps(5);
+    h
+}
+
+fn saved_battery(h: &mut Harness<'static, State>) -> serde_json::Value {
+    crate::forms::studi::saved_power(&app(h).doc().document).expect("a saved motor")["configuration"].clone()
+}
+
+/// The sentence of a refusal is made from the boxes being built: building them again
+/// for it would build the window inside itself until the stack ends.
+#[test]
+fn a_support_refused_before_saving_does_not_build_the_window_inside_itself() {
+    let lang = Lang::It;
+    let mut h = power(lang);
+    put(&mut h, "battery_length_mm", "5000");
+    app(&mut h).form_instant("battery_mount", "downtube_outer");
+    h.run_steps(8);
+    let said = error(&mut h).expect("5000 is refused on the other support");
+    let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+    assert!(said.to_lowercase().contains(&label.to_lowercase()), "{said} / {label}");
+    // And with no refusal up, the window itself words what the support in hand refuses.
+    app(&mut h).panel_mut().unwrap().error = None;
+    h.run_steps(4);
+    let notes = app(&mut h).form().unwrap().notes;
+    assert!(notes.iter().any(|n| n.to_lowercase().contains(&label.to_lowercase())), "{notes:?}");
+}
+
+/// With "no battery" the battery boxes are not read: nothing typed in them refuses,
+/// and the project keeps the last good values, which come back with the support.
+#[test]
+fn choosing_no_battery_does_not_read_the_battery_boxes() {
+    for bad in ["abc", "", "5000"] {
+        for refused_first in [false, true] {
+            for save_first in [false, true] {
+                let at = format!("{bad:?} refused_first {refused_first} save_first {save_first}");
+                let mut h = power(Lang::It);
+                let good = if save_first {
+                    put(&mut h, "battery_length_mm", "400");
+                    assert!(app(&mut h).apply_panel(), "{at}: {:?}", error(&mut h));
+                    h.run_steps(5);
+                    400.0
+                } else {
+                    310.0
+                };
+                put(&mut h, "battery_length_mm", bad);
+                if refused_first {
+                    app(&mut h).form_instant("battery_mount", "downtube_outer");
+                    h.run_steps(5);
+                    assert!(error(&mut h).is_some(), "{at}: the outer support refuses");
+                }
+                app(&mut h).form_instant("battery_mount", "none");
+                h.run_steps(5);
+                assert_eq!(error(&mut h), None, "{at}");
+                assert_eq!(app(&mut h).form().unwrap().field("battery_mount").unwrap().value, "none", "{at}");
+                assert!(app(&mut h).apply_panel(), "{at}: {:?}", error(&mut h));
+                h.run_steps(5);
+                let saved = saved_battery(&mut h);
+                assert_eq!((saved["battery_mount"].as_str(), saved["battery_length_mm"].as_f64()), (Some("none"), Some(good)), "{at}");
+                app(&mut h).form_instant("battery_mount", "downtube_inner");
+                h.run_steps(5);
+                assert_eq!(error(&mut h), None, "{at}: the support again");
+                let shown = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().value.clone();
+                assert_eq!(shown, format!("{good}"), "{at}");
+            }
+        }
+    }
+}
+
+/// A change of a list asks whether the next press would refuse the same: it solves
+/// nothing that is kept, and leaves no failure behind.
+#[test]
+fn the_check_after_a_list_change_changes_nothing() {
+    let kept = |h: &mut Harness<'static, State>| (crate::forms::studi::kept(), crate::forms::officina::kept(), app(h).engine.kept());
+    // (panel, the box refused, its value, a list, a box put right with the change)
+    for (cmd, key, bad, list, fixed) in [
+        ("longtail", "deck_length_mm", "5000", "rear_bsd", None),
+        ("power_unit", "housing_length_mm", "5000", "kind", None),
+        ("cut_list", "lower", "999", "origin", None),
+        ("cut_list", "lower", "999", "origin", Some("0")),
+    ] {
+        let at = format!("{cmd} {list} {fixed:?}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        put(&mut h, key, bad);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        h.run_steps(5);
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
+        let other = other_choice(&mut h, list);
+        let panel = app(&mut h).panel().unwrap();
+        let place = |k: &str| panel.draft_keys.iter().position(|name| name == k).unwrap();
+        let mut draft = panel.draft.clone();
+        draft[place(list)] = other;
+        if let Some(value) = fixed {
+            draft[place(key)] = value.into();
+        }
+        let before = kept(&mut h);
+        app(&mut h).typed(draft);
+        assert_eq!(kept(&mut h), before, "{at}");
+        assert_eq!(error(&mut h), fixed.is_none().then(|| said.clone()), "{at}");
+        h.run_steps(3);
+        let accepted = app(&mut h).apply_panel();
+        assert_eq!(accepted, fixed.is_some(), "{at}: {:?}", error(&mut h));
+        if fixed.is_none() {
+            assert_eq!(error(&mut h), Some(said), "{at}: the next press says the same");
+        }
+    }
+}
+
+/// A list that only picks what the window shows rebuilds it: the refusal goes, and
+/// the next press says it again.
+#[test]
+fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
+    for (cmd, key, bad, list) in [
+        ("longtail", "deck_length_mm", "5000", crate::forms::studi::SOURCE),
+        ("cut_list", "lower", "999", "view"),
+        ("tube_stock", "inventory.spec", "", "inventory.row"),
+        ("tube_stock", "inventory.spec", "", "view"),
+    ] {
+        let at = format!("{cmd} {list}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        if cmd == "tube_stock" {
+            // A piece in stock, so that the list of pieces has a row to pick.
+            for (key, value) in [("inventory.spec", "31.8 x 0.9"), ("inventory.mm", "600"), ("inventory.qty", "1")] {
+                put(&mut h, key, value);
+            }
+            app(&mut h).choose_form_action("inventory.save");
+            h.run_steps(5);
+        }
+        put(&mut h, key, bad);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        h.run_steps(5);
+        assert!(error(&mut h).is_some(), "{at}: nothing refused");
+        let other = other_choice(&mut h, list);
+        app(&mut h).choose_form_selector(list, other);
+        h.run_steps(5);
+        assert_eq!(error(&mut h), None, "{at}");
+    }
+}
+
+/// Each refusal of the steering panel marks the box that is wrong; a rule about a
+/// group marks none, not the box that happened to be edited.
+#[test]
+fn a_steering_refusal_marks_only_its_own_box() {
+    let lever = [("left:hand", "40"), ("left:lever", "true"), ("left:radius", "10"), ("left:start0", "0"), ("left:start1", "20"),
+        ("left:start2", "0"), ("left:end0", "60"), ("left:end1", "20"), ("left:end2", "0")];
+    let lang = Lang::It;
+    // (mounted, what is typed over a good lever study, the press, the box marked)
+    type Case<'a> = (bool, &'a [(&'a str, &'a str)], &'a str, Option<&'a str>);
+    let cases: &[Case] = &[
+        (false, &[("angle_deg", "20"), ("step_deg", "")], "sweep", Some("step_deg")),
+        (false, &[("angle_deg", "20"), ("step_deg", "")], "apply", Some("step_deg")),
+        (false, &[("angle_deg", "500")], "sweep", Some("angle_deg")),
+        (false, &[("angle_deg", "20"), ("step_deg", "99")], "sweep", Some("step_deg")),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", None),
+        (true, &[("angle_deg", "20"), ("left:hand", "500")], "pose", Some("left:hand")),
+        (true, &[("angle_deg", "20"), ("left:radius", "99")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:start0", "999")], "pose", Some("left:start0")),
+        (true, &[("angle_deg", "20"), ("left:radius", "")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:start1", "")], "pose", Some("left:start1")),
+        (true, &[("angle_deg", "20"), ("left:end2", "abc")], "pose", Some("left:end2")),
+        (true, &[("left:hand", "30"), ("left:end0", "0")], "pose", None),
+        (true, &[("left:hand", "30"), ("left:end0", "0")], "apply", None),
+    ];
+    for (mounted, typed, press, mark) in cases {
+        let at = format!("{typed:?} {press}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        if *mounted {
+            app(&mut h).choose_form_selector("analysis", "mounted".into());
+            h.run_steps(5);
+            for (key, value) in lever {
+                put(&mut h, key, value);
+            }
+        }
+        for (key, value) in *typed {
+            put(&mut h, key, value);
+        }
+        let done = if *press == "apply" {
+            app(&mut h).apply_panel()
+        } else {
+            app(&mut h).choose_form_action(press);
+            h.run_steps(8);
+            error(&mut h).is_none()
+        };
+        h.run_steps(5);
+        assert!(!done, "{at}: accepted");
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
+        assert_ne!(said, lang.t("refusal.fallback"), "{at}");
+        assert_eq!(marked(&mut h).as_deref(), *mark, "{at}: {said}");
+        let invalid = h.query_all_by(|n| n.data().invalid().is_some()).count();
+        assert_eq!(invalid, usize::from(mark.is_some()), "{at}: {said}");
+        // A rule about the two ends of a lever goes when one of them is put right.
+        if typed.contains(&("left:end0", "0")) {
+            put(&mut h, "left:end0", "60");
+            assert_eq!(error(&mut h), None, "{at}");
+        }
+    }
+}

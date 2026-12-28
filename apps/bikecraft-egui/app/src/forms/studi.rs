@@ -507,6 +507,12 @@ thread_local! {
     static PREVIEW: RefCell<Option<CachedPreview>> = const { RefCell::new(None) };
 }
 
+/// The request whose report is kept, for a test that proves a check leaves it alone.
+#[cfg(test)]
+pub(crate) fn kept() -> String {
+    PREVIEW.with_borrow(|cache| cache.as_ref().map_or_else(String::new, |c| format!("{} {}", c.source, c.inputs)))
+}
+
 fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, String> {
     let revision = ctx.app.doc().history.revision();
     let source = study.source(ctx);

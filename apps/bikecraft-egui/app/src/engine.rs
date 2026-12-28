@@ -553,6 +553,12 @@ impl Engine {
         }
     }
 
+    /// What the last refused call left, for a test that proves a check leaves it alone.
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> String {
+        format!("{:?}", self.last.lock().ok().and_then(|last| last.clone()).map(|f| f.text))
+    }
+
     /// Put a taken failure back, after calls made only to ask about it.
     pub(crate) fn restore(&self, fail: Fail) {
         if let Ok(mut last) = self.last.lock() {

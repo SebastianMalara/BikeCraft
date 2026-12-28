@@ -705,4 +705,49 @@ mod tests {
             assert!(!msg.contains("1 chainrings"), "{lang:?}: {msg:?}");
         }
     }
+
+    /// The name in the sentence is the name on the box, for one sprocket and for many.
+    #[test]
+    fn a_repeated_count_names_the_box_as_it_is_named() {
+        use bikecraft_core::drive_config::{Front, Rear};
+        for lang in Lang::ALL {
+            for (front, rear, typed) in [
+                (Front::Rings, Rear::Cog, "18 / 18"),
+                (Front::Rings, Rear::Cassette, "11 / 13 / 11"),
+                (Front::Gearbox, Rear::Cog, "18 / 18"),
+                (Front::Gearbox, Rear::Cog, "front 30 / 30"),
+                (Front::Rings, Rear::Cassette, "front 50 / 50"),
+            ] {
+                let (rings, typed) = typed.strip_prefix("front ").map_or((false, typed), |t| (true, t));
+                let at = format!("{lang:?} {front:?} {rear:?} {typed}");
+                let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+                app(&mut h).open_sample();
+                h.run_steps(4);
+                open(&mut h, crate::app::DRIVE_CONFIG);
+                let drive = app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap();
+                drive.set_front(front);
+                drive.set_rear(rear);
+                // A catalogue part fixes its own counts: these are typed by hand.
+                drive.state.crankset.clear();
+                drive.state.cassette.clear();
+                h.run_steps(6);
+                let drive = app(&mut h).panel().unwrap().drive.as_ref().unwrap();
+                let shown = drive.teeth_shown(rings);
+                let node = h
+                    .query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(shown.as_str()))
+                    .next()
+                    .unwrap_or_else(|| panic!("{at}: no box holding {shown}"));
+                let name = node.accesskit_node().label().unwrap_or_default();
+                node.focus();
+                h.run_steps(2);
+                h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+                h.event(Event::Text(typed.into()));
+                h.run_steps(2);
+                let ctx = h.ctx.clone();
+                assert!(!super::super::configurator::apply(app(&mut h), &ctx), "{at}: applied");
+                let said = app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.clone().unwrap_or_default();
+                assert_eq!(said, lang.f("driveConfig.mix.duplicateTeeth", &[("field", &name)]), "{at}");
+            }
+        }
+    }
 }

@@ -69,6 +69,12 @@ thread_local! {
     static REPORTS: RefCell<BTreeMap<&'static str, Kept>> = const { RefCell::new(BTreeMap::new()) };
 }
 
+/// The requests whose reports are kept, for a test that proves a check leaves them alone.
+#[cfg(test)]
+pub(crate) fn kept() -> String {
+    REPORTS.with_borrow(|reports| reports.iter().map(|(slot, kept)| format!("{slot} {}", kept.1)).collect())
+}
+
 /// `op` on the active document with `params` (every payload key but `document`).
 pub(crate) fn cached(app: &BikeCraftApp, slot: &'static str, op: &str, params: &Value) -> Report {
     let revision = app.doc().history.revision();

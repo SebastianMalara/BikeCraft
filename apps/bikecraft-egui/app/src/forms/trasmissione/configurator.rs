@@ -276,6 +276,12 @@ impl DriveConfig {
         self.pending_text || self.state != self.initial
     }
 
+    /// What a teeth box holds, for a test that looks for it on screen.
+    #[cfg(test)]
+    pub(super) fn teeth_shown(&self, rings: bool) -> String {
+        if rings { self.ring_text.clone() } else { self.cog_text.clone() }
+    }
+
     fn rejected_input(&self) -> Option<(usize, &str)> {
         for (index, text) in self.numbers.iter().enumerate() {
             if let Some(text) = text {
