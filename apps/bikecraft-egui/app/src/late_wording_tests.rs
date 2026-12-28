@@ -3553,6 +3553,87 @@ fn a_kept_support_without_its_host_still_says_so() {
     assert_eq!(host_notes(&mut h), gone);
 }
 
+/// The tube editor marks a section out of its limits while it is typed, with the reason
+/// beside the box. So a list takes the refusal away and leaves the box its own mark,
+/// also after rows were added without a new draft.
+#[test]
+fn a_tube_box_keeps_only_its_live_mark_after_a_list() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/gravel-mass.json"));
+    app(&mut h).open_command("profile");
+    h.run_steps(5);
+    app(&mut h).form_action("add_station");
+    h.run_steps(5);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(app(&mut h).panel().unwrap().picks, crate::app::picks(&form.fields), "after rows were added");
+    let other = match &form.field("material").unwrap().kind {
+        Kind::Choice(options) => options.iter().find(|o| o.0 != form.field("material").unwrap().value).unwrap().0.clone(),
+        _ => panic!("material is no list"),
+    };
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    for (i, field) in form.fields.iter().enumerate() {
+        if field.key.ends_with(".height_mm") {
+            draft[i] = "99999".into();
+        }
+    }
+    app(&mut h).typed(draft);
+    h.run_steps(5);
+    // The reason is the line under the box, and the box's own description.
+    let box_says = |h: &Harness<'static, State>| {
+        let node = h
+            .query_all_by_role(egui::Role::TextInput)
+            .find(|n| n.accesskit_node().value().is_some_and(|v| v == "99999"))
+            .expect("the height box");
+        let data = node.accesskit_node();
+        let lines: Vec<String> = data.data().described_by().iter().filter_map(|id| {
+            h.query_all_by_role(egui::Role::Label).find(|l| l.accesskit_node().locate().0 == *id).and_then(|l| l.accesskit_node().value())
+        }).collect();
+        (data.data().invalid().is_some(), lines)
+    };
+    let typed = box_says(&h);
+    assert!(typed.0 && typed.1.len() == 1, "before Apply: {typed:?}");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(error(&mut h).as_deref(), Some(typed.1[0].as_str()), "Apply says the line's own sentence");
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    let at = app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == "material").unwrap();
+    draft[at] = other;
+    app(&mut h).typed(draft);
+    h.run_steps(5);
+    assert_eq!(error(&mut h), None);
+    // The focused box now shows its hint too.
+    let after = box_says(&h);
+    assert!(after.0 && after.1.contains(&typed.1[0]), "after the list: {after:?}");
+    assert_eq!(app(&mut h).announcements.heard(), "");
+}
+
+/// The panels with their own selector handling drop a refusal with the form it judged.
+#[test]
+fn a_selector_takes_a_refusal_away_in_the_panels_that_rebuild_on_it() {
+    for cmd in ["special", "from_catalog", "chainstays"] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/gravel-mass.json"));
+        app(&mut h).open_command(cmd);
+        h.run_steps(5);
+        let (key, value) = app(&mut h)
+            .form()
+            .unwrap()
+            .fields
+            .iter()
+            .filter(|f| f.behaviour == crate::forms::Behaviour::Selector)
+            .find_map(|f| match &f.kind {
+                Kind::Choice(options) | Kind::Chips(options) => {
+                    options.iter().find(|o| o.0 != f.value).map(|o| (f.key.clone(), o.0.clone()))
+                }
+                Kind::Switch(options) => options.iter().find(|o| o.0 != f.value).map(|o| (f.key.clone(), o.0.to_owned())),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{cmd}: no selector"));
+        app(&mut h).panel_mut().unwrap().error = Some("refused".into());
+        app(&mut h).choose_form_selector(&key, value);
+        h.run_steps(5);
+        assert_eq!(error(&mut h), None, "{cmd} {key}");
+    }
+}
+
 /// With the count wrong the step box says nothing of its own; once the count is right it
 /// has its flag and its sentence. In either order of correction.
 #[test]

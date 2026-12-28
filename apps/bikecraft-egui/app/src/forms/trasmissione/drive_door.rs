@@ -761,6 +761,41 @@ mod tests {
         }
     }
 
+    /// A choice that refills or changes the draft takes the refusal away, whether or
+    /// not the refusal names a box.
+    #[test]
+    fn a_choice_takes_a_configura_refusal_away() {
+        use super::super::configurator::DriveConfig;
+        let hg = bikecraft_core::drive_config::freehub_bodies().into_iter().find(|(_, name)| name.contains("HG")).unwrap().0;
+        type Choose<'a> = &'a dyn Fn(&mut DriveConfig);
+        let choices: [(&str, Choose); 3] = [
+            ("freehub", &|d| d.pick("freehub", hg)),
+            ("speeds", &|d| d.set_speeds(if d.state.speeds == 11 { 12 } else { 11 })),
+            ("line", &|d| d.set_line(bikecraft_core::drive_config::Line::Belt)),
+        ];
+        for (at, choose) in choices {
+            let mut h = harness(Vec2::new(1440.0, 900.0), Lang::It);
+            open(&mut h, crate::app::DRIVE_CONFIG);
+            h.run_steps(4);
+            let held = app(&mut h).panel().unwrap().drive.as_ref().unwrap().teeth_shown(true);
+            h.query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(held.as_str())).next().expect("rings").focus();
+            h.run_steps(2);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("50 / 50".into()));
+            h.run_steps(2);
+            assert!(!app(&mut h).apply_drive(), "{at}");
+            h.run_steps(8);
+            let drive = app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap();
+            assert!(drive.error.is_some(), "{at}");
+            let before = drive.state.clone();
+            choose(drive);
+            assert_ne!(drive.state, before, "{at}: nothing chosen");
+            h.run_steps(8);
+            assert_eq!(app(&mut h).panel().unwrap().drive.as_ref().unwrap().error, None, "{at}");
+            assert_eq!(app(&mut h).announcements.heard(), "", "{at}: still said");
+        }
+    }
+
     /// Configura gives no green verdict while a typed value is refused, and an alert
     /// that a valid Apply answered is not left behind.
     #[test]

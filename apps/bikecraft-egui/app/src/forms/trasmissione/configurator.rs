@@ -62,8 +62,8 @@ pub struct DriveConfig {
     initial: State,
     pub scale: Scale,
     pub error: Option<String>,
-    /// The box an engine refusal is about, and the choices it judged.
-    refused: Option<(usize, State)>,
+    /// The box an engine refusal is about, if it names one, and the choices it judged.
+    refused: Option<(Option<usize>, State)>,
     /// The frame's nominal centre distance (bottom bracket to rear axle), mm.
     pub centre_mm: f64,
     /// The rear wheel's outer diameter, mm.
@@ -892,7 +892,7 @@ pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
                 _ => None,
             };
             if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
-                drive.refused = key.map(|key| (key, drive.state.clone()));
+                drive.refused = Some((key, drive.state.clone()));
                 drive.error = Some(e);
             }
             false
@@ -1343,7 +1343,7 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_ca
             (config.refused, config.error) = (None, None);
         }
         // Mark the refused input, as the other panels do.
-        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().map(|(key, _)| *key));
+        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().and_then(|(key, _)| *key));
         if let Some(field) = config.error.as_ref().and(rejected).and_then(|key| ui.ctx().read_response(Id::NULL.with(key))) {
             ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
                 field.rect.expand(3.0),
