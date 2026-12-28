@@ -383,7 +383,7 @@
                 39.53476860975679
               ],
               "max_entry_mm": 0.0,
-              "centre_deg": 1.1202640471837966e-14,
+              "centre_deg": 1.2330393504000974e-14,
               "method": null,
               "kind": "miter",
               "gap_mm": 0.0
@@ -642,6 +642,119 @@
       "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
       "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."
     ],
+    "member_masses": {
+      "members": [
+        {
+          "member": "head_tube",
+          "volume_mm3": 84446.01052849364,
+          "volume_source": "frustum_with_bore",
+          "basis": "unavailable",
+          "excluded": [
+            "facing_reaming_machining"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "unknown_material_density",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "seat_left",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "seat_drive",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "chain_left",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "chain_drive",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        }
+      ],
+      "subtotal_mass_g": null,
+      "missing_count": 5,
+      "exclusions": [
+        "bb_shell",
+        "legacy_yoke",
+        "longtail_second_row",
+        "tandem_rails",
+        "other_extra_tubes"
+      ],
+      "fitted_extras_outside_subtotal": []
+    },
     "stock_plan": {
       "kerf_mm": 2.5,
       "specs": [

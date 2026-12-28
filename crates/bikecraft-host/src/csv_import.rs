@@ -783,6 +783,9 @@ pub fn import_mapped_row(
     let defaulted_fields: BTreeSet<_> = fields
         .iter()
         .copied()
+        // These sparse maps are not geometry evidence fields or CSV inputs.
+        // The compatibility report still counts their defaults.
+        .chain(["parts_used", "member_materials"])
         .filter(|field| !targets.contains(field) && !matches!(*field, "name" | "source_id"))
         .collect();
     Ok(json!({

@@ -24,6 +24,18 @@
         "redistribution": "Published facts only, with attribution"
       },
       {
+        "id": "columbus-2024",
+        "url": "https://www.columbus1919.com/wp-content/uploads/2023/11/Columbus-2024-Steel-Tubes-Catalog_2023.pdf",
+        "title": "Columbus 2024 Steel Tubes Catalog",
+        "filename": "Columbus-2024-Steel-Tubes-Catalog_2023.pdf",
+        "reviewed_on": "2026-12-17",
+        "page_numbering": "1-based PDF page",
+        "redistribution": "Not established; source PDF not bundled",
+        "tube_supplier": "columbus",
+        "catalog_year": 2024,
+        "catalog_status": "archived"
+      },
+      {
         "id": "columbus-2021",
         "url": "https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf",
         "title": "Columbus Steel Catalogue 2021",
@@ -7236,15 +7248,286 @@
         "redistribution": "Published facts only, with attribution",
         "publisher": "Campagnolo S.r.l.",
         "official": true
+      },
+      {
+        "id": "slider-p1",
+        "title": "Adjustable Dropouts pp. 1–2",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Paragon Machine Works",
+        "url": "https://www.paragonmachineworks.com/files/public-docs/FAQAdjustableDropouts.pdf",
+        "page_numbering": "PDF pages 1–2",
+        "official": true
+      },
+      {
+        "id": "slider-p2",
+        "title": "2020 Product List pp. 23–24",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Paragon Machine Works",
+        "url": "https://paragonmachineworks.com/files/public-docs/ParagonProductList2020.pdf#page=23",
+        "page_numbering": "PDF pages 23–24",
+        "official": true
+      },
+      {
+        "id": "slider-p3",
+        "title": "DR4041 flat A1",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Paragon Machine Works",
+        "url": "https://www.paragonmachineworks.com/files/public-docs/DR4041_Flat.PDF",
+        "page_numbering": "DR4041 flat drawing, A1",
+        "official": true
+      },
+      {
+        "id": "slider-p4",
+        "title": "Dummy Axle Reference p. 3",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Paragon Machine Works",
+        "url": "https://paragonmachineworks.com/files/public-docs/Dummy%20Axle%20Reference_Website.pdf#page=3",
+        "page_numbering": "PDF page 3",
+        "official": true
+      },
+      {
+        "id": "slider-sb1",
+        "title": "Rear dropout slots",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Sheldon Brown",
+        "url": "https://www.sheldonbrown.com/raleigh26.html",
+        "page_numbering": "Web article, unpaginated, rear dropout slots",
+        "official": false
+      },
+      {
+        "id": "slider-f1",
+        "title": "slider insert non drive side select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/slider-insert-non-drive-side-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f2",
+        "title": "slider insert drive side select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/slider-insert-drive-side-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f3",
+        "title": "dropout stainless conventional slider plate select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/dropout-stainless-conventional-slider-plate-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f4",
+        "title": "skewer combohead rear m12x1 5 for dedicated sliding dropout select hub width",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/skewer-combohead-rear-m12x1-5-for-dedicated-sliding-dropout-select-hub-width",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f5",
+        "title": "dedicated slider insert non drive side select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/dedicated-slider-insert-non-drive-side-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f6",
+        "title": "dedicated slider insert drive side select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/dedicated-slider-insert-drive-side-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-f7",
+        "title": "dropout stainless dedicated slider select version",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Firsthand Framebuilding",
+        "url": "https://firsthand.bike/products/dropout-stainless-dedicated-slider-select-version",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-a1",
+        "title": "Alternator Flat Mount",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Salsa",
+        "url": "https://www.salsacycles.com/products/alternator_flat_mount_driveside_single_speed_dropout_plate",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-a2",
+        "title": "2020 Stormchaser",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Salsa",
+        "url": "https://www.salsacycles.com/products/2020_stormchaser_frameset",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-s1",
+        "title": "BT-DH variants",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Seido",
+        "url": "https://www.seido-components.com/products/derailleur-hanger",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-s2",
+        "title": "Arise Tour",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Bombtrack",
+        "url": "https://bombtrack.com/products/bombtrack-arise-tour",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-s3",
+        "title": "Sliding dropouts",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Seido",
+        "url": "https://www.seido-components.com/blogs/lifestyle/sliding-dropouts",
+        "page_numbering": "Web article, unpaginated, sliding dropouts",
+        "official": true
+      },
+      {
+        "id": "slider-s4",
+        "title": "Bombtrack MY22 p. 7",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Amsler",
+        "url": "https://www.amslershop.ch/shop/resources/downloads/H9049R/Bombtrack_MY22_Spare%2B_Part_Code_Overview_Public_20211105.pdf#page=7",
+        "page_numbering": "PDF page 7",
+        "official": false
+      },
+      {
+        "id": "slider-q1",
+        "title": "17 4 stainless slider dropout pair hardware kit included",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Q’s Frame Bits",
+        "url": "https://qsframebits.com/product/17-4-stainless-slider-dropout-pair-hardware-kit-included/",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-q2",
+        "title": "6 4 titanium slider dropout pair hardware kit included",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Q’s Frame Bits",
+        "url": "https://qsframebits.com/product/6-4-titanium-slider-dropout-pair-hardware-kit-included/",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-q3",
+        "title": "slider insert non drive side is mount",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Q’s Frame Bits",
+        "url": "https://qsframebits.com/product/slider-insert-non-drive-side-is-mount/",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-q4",
+        "title": "slider insert drive side with derailleur hanger m12 x 1 5",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Q’s Frame Bits",
+        "url": "https://qsframebits.com/product/slider-insert-drive-side-with-derailleur-hanger-m12-x-1-5/",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-q5",
+        "title": "slider insert drive side without derailleur hanger m12 x 1 5",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Q’s Frame Bits",
+        "url": "https://qsframebits.com/product/slider-insert-drive-side-without-derailleur-hanger-m12-x-1-5/",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-r1",
+        "title": "sliding modular dropout steel receivers only",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Framebuilder Supply",
+        "url": "https://framebuildersupply.com/products/sliding-modular-dropout-steel-receivers-only",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-r2",
+        "title": "slider dropouts only thru axle 12x1 5 with flat mount tab",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Framebuilder Supply",
+        "url": "https://framebuildersupply.com/products/slider-dropouts-only-thru-axle-12x1-5-with-flat-mount-tab",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-r3",
+        "title": "udh thru axle modular slider dropouts only with without eyelets 12mm x 1 5 thread pitch",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Framebuilder Supply",
+        "url": "https://framebuildersupply.com/products/udh-thru-axle-modular-slider-dropouts-only-with-without-eyelets-12mm-x-1-5-thread-pitch",
+        "page_numbering": "Web product page, unpaginated",
+        "official": false
+      },
+      {
+        "id": "slider-i1",
+        "title": "94851 tange ird sliding dropout insert set 135mm qr 3900",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Interloc Racing",
+        "url": "https://www.interlocracing.com/shop/94851-tange-ird-sliding-dropout-insert-set-135mm-qr-3900",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-i2",
+        "title": "ls sp 012 ird sliding dropout insert 142mm thru axle left side flat mount 6497",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Interloc Racing",
+        "url": "https://www.interlocracing.com/shop/ls-sp-012-ird-sliding-dropout-insert-142mm-thru-axle-left-side-flat-mount-6497",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-i3",
+        "title": "94849 ird sliding dropout insert shimano e thru right side 2434",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Interloc Racing",
+        "url": "https://www.interlocracing.com/shop/94849-ird-sliding-dropout-insert-shimano-e-thru-right-side-2434",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
+      },
+      {
+        "id": "slider-i4",
+        "title": "94850 tange ird sliding dropouts full set 3899",
+        "reviewed_on": "2026-12-17",
+        "publisher": "Interloc Racing",
+        "url": "https://www.interlocracing.com/shop/94850-tange-ird-sliding-dropouts-full-set-3899",
+        "page_numbering": "Web product page, unpaginated",
+        "official": true
       }
     ],
     "curation": {
-      "tube_scope": "Straight round, constant outside diameter; counts in tube_counts_by_source",
+      "tube_scope": "Straight round, nominal constant outside diameter; externally butted exceptions documented in docs/CATALOGO.md; counts in tube_counts_by_source",
       "verification": "Source transcription and numerical consistency, not manufacturer endorsement",
       "unknown_dimensions": "Absent; never inferred from product photographs"
     },
     "tube_counts_by_source": {
-      "columbus-2021": 32,
+      "columbus-2024": 1,
+      "columbus-2021": 36,
       "dedacciai-steel-2025": 6,
       "dedacciai-zero-2017": 14,
       "tubes-133-dedacciai-aluminium-2017": 17,

@@ -3,7 +3,7 @@
   "arguments": {},
   "expected": {
     "schema_version": 1,
-    "catalog_sha256": "3a4832d0452f4b0b1851280f9194f8caefe59e817aa82f668147a6735f3d3d8e",
+    "catalog_sha256": "f616083649cf8a6eb59d8847670a89522dd267a1d7710090a352dc1e80b96f06",
     "sources": [
       {
         "id": "ab-104",
@@ -408,6 +408,10 @@
       {
         "id": "columbus-2023-bent-stays",
         "sha256": "ea240d44758e20ce6b5539b842e2bc1e68ed5f1d87795cc212f59ce57bcb5400"
+      },
+      {
+        "id": "columbus-2024",
+        "sha256": null
       },
       {
         "id": "component-134-columbus-cross",
@@ -1840,6 +1844,126 @@
       {
         "id": "shimano-spec-handbook-2024-2025-v032-grx-crank",
         "sha256": "c55491c105a91d003cdfe9f4bf4b859de738dbf46593b253440f54daa975f61d"
+      },
+      {
+        "id": "slider-a1",
+        "sha256": null
+      },
+      {
+        "id": "slider-a2",
+        "sha256": null
+      },
+      {
+        "id": "slider-f1",
+        "sha256": null
+      },
+      {
+        "id": "slider-f2",
+        "sha256": null
+      },
+      {
+        "id": "slider-f3",
+        "sha256": null
+      },
+      {
+        "id": "slider-f4",
+        "sha256": null
+      },
+      {
+        "id": "slider-f5",
+        "sha256": null
+      },
+      {
+        "id": "slider-f6",
+        "sha256": null
+      },
+      {
+        "id": "slider-f7",
+        "sha256": null
+      },
+      {
+        "id": "slider-i1",
+        "sha256": null
+      },
+      {
+        "id": "slider-i2",
+        "sha256": null
+      },
+      {
+        "id": "slider-i3",
+        "sha256": null
+      },
+      {
+        "id": "slider-i4",
+        "sha256": null
+      },
+      {
+        "id": "slider-p1",
+        "sha256": null
+      },
+      {
+        "id": "slider-p2",
+        "sha256": null
+      },
+      {
+        "id": "slider-p3",
+        "sha256": null
+      },
+      {
+        "id": "slider-p4",
+        "sha256": null
+      },
+      {
+        "id": "slider-q1",
+        "sha256": null
+      },
+      {
+        "id": "slider-q2",
+        "sha256": null
+      },
+      {
+        "id": "slider-q3",
+        "sha256": null
+      },
+      {
+        "id": "slider-q4",
+        "sha256": null
+      },
+      {
+        "id": "slider-q5",
+        "sha256": null
+      },
+      {
+        "id": "slider-r1",
+        "sha256": null
+      },
+      {
+        "id": "slider-r2",
+        "sha256": null
+      },
+      {
+        "id": "slider-r3",
+        "sha256": null
+      },
+      {
+        "id": "slider-s1",
+        "sha256": null
+      },
+      {
+        "id": "slider-s2",
+        "sha256": null
+      },
+      {
+        "id": "slider-s3",
+        "sha256": null
+      },
+      {
+        "id": "slider-s4",
+        "sha256": null
+      },
+      {
+        "id": "slider-sb1",
+        "sha256": null
       },
       {
         "id": "sp2025-b",

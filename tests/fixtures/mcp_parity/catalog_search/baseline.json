@@ -38,6 +38,29 @@
       },
       {
         "kind": "tube",
+        "id": "SLFL13635",
+        "code": "SLFL13635",
+        "family": "Life",
+        "od": 35.0,
+        "length": 635.0,
+        "thickness": [
+          0.7,
+          0.5,
+          0.5
+        ],
+        "lengths": [
+          135,
+          40,
+          460,
+          0,
+          0
+        ],
+        "source_id": "columbus-2024",
+        "source_page": 16,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
         "id": "SLFL12650",
         "code": "SLFL12650",
         "family": "Life",

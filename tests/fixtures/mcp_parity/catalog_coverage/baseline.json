@@ -4,7 +4,7 @@
   "expected": {
     "schema_version": 1,
     "catalog": {
-      "tube_records": 198,
+      "tube_records": 203,
       "tube_families": [
         {
           "family": "29'r",
@@ -72,11 +72,11 @@
         },
         {
           "family": "Life",
-          "record_count": 6
+          "record_count": 7
         },
         {
           "family": "Spirit HSS",
-          "record_count": 3
+          "record_count": 7
         },
         {
           "family": "Zona",
@@ -91,7 +91,7 @@
           "record_count": 11
         }
       ],
-      "component_records": 1887,
+      "component_records": 1918,
       "component_kinds": [
         {
           "kind": "bb_shell",
@@ -171,10 +171,11 @@
         },
         {
           "kind": "dropout",
-          "record_count": 2,
+          "record_count": 33,
           "geometry_quality": {
-            "dimensioned": 1,
-            "exact_asset": 1
+            "dimensioned": 17,
+            "exact_asset": 1,
+            "metadata": 15
           },
           "records_with_conflicts": 0
         },
@@ -279,9 +280,9 @@
         }
       ],
       "sources": {
-        "total": 776,
+        "total": 807,
         "hash_declared": 28,
-        "hash_missing": 748
+        "hash_missing": 779
       }
     },
     "reusable_presets": {

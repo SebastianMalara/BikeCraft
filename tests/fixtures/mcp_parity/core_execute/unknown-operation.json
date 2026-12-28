@@ -37,7 +37,7 @@
     },
     "host_adapter": {
       "catalog_source": "$ROOT/src/bikecraft/data/catalog.json",
-      "catalog_sha256": "c53fdf40c1098e682474a2172f87373c7e921c4f54acd422dcc08238060d604f"
+      "catalog_sha256": "2ebb453317abaa5a180ef8b4626eae7ed1dc24f4efc5179b40fc89b564036c28"
     },
     "request_id": "mcp-parity",
     "ok": false,
