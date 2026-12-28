@@ -2729,3 +2729,38 @@ fn a_refused_guide_is_named_by_what_its_box_says() {
     assert!(said.contains(Lang::It.t("cables.kind.clip")), "{said}");
 }
 
+
+/// Round 20, S11: a refused fitting is named by the record Apply sent, kind and
+/// name both: a generated guide changed into a port is the port it would be, and
+/// a port changed into a guide no longer wears its saved fitting.
+#[test]
+fn a_refused_fitting_is_named_by_the_rejected_record() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    let app = app(&mut h);
+    let guide = |id: &str, kind: &str, fitting: Option<&str>| {
+        let mut g = serde_json::json!({"id":id,"kind":kind,"tube":"down_tube","length_mm":20,"width_mm":8,"channels":1,"stand_off_mm":0,
+            "reference":"start","distance_mm":100,"clock_deg":180});
+        if let Some(fitting) = fitting {
+            g["fitting"] = serde_json::json!(fitting);
+        }
+        g
+    };
+    let saved = |app: &BikeCraftApp, guides: Vec<serde_json::Value>| {
+        let mut document = app.doc().document.clone();
+        document["cables"] = serde_json::json!({"guides":guides,"routes":[]});
+        document
+    };
+    app.open_command("features");
+    for (id, before, after) in [("guida-1", ("guide", None), "port"), ("mio", ("port", Some("drain")), "guide")] {
+        let document = saved(app, vec![guide(id, before.0, before.1)]);
+        let wanted = saved(app, vec![guide(id, after, None)]);
+        let panel = app.panel_mut().unwrap();
+        panel.draft_keys = vec!["item".into(), "g.kind".into()];
+        panel.draft = vec![format!("g:{id}"), after.into()];
+        let kind = format!("cables.kind.{after}");
+        let name = crate::forms::tubi::item_name(Lang::It, &app.tubes(), &wanted, &kind, id);
+        let message = format!("Cable guide {id} exceeds the usable tube length.");
+        let said = crate::forms::tubi::cable_error(app, &document, &message);
+        assert_eq!(said, Lang::It.f("cables.error.guideTubeLength", &[("id", &name)]), "{id} {before:?} -> {after}");
+    }
+}

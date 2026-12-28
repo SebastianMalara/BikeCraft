@@ -2108,11 +2108,22 @@ pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -
         p.draft.get(p.draft_keys.iter().position(|k| k == key)?).map(String::as_str)
     };
     let fitting = |id: &str| {
-        let guides = document["cables"]["guides"].as_array().into_iter().flatten();
-        let saved = guides.filter(|g| g["id"] == id).find_map(|g| g["kind"].as_str());
+        // The record Apply sent: the saved one with the kind in the box, and a
+        // saved fitting only if it is still a port.
         let typed = boxed("g.kind").filter(|kind| !kind.is_empty() && boxed("item").and_then(|item| item.strip_prefix("g:")) == Some(id));
-        let kind = typed.or(saved).unwrap_or("guide");
-        item_name(lang, &app.tubes(), document, &format!("cables.kind.{kind}"), id)
+        let mut rejected = document.clone();
+        let mut kind = typed.unwrap_or("guide").to_owned();
+        let guides = rejected["cables"]["guides"].as_array_mut().into_iter().flatten();
+        for g in guides.filter(|g| g["id"] == id) {
+            if let Some(typed) = typed {
+                g["kind"] = json!(typed);
+            }
+            kind = g["kind"].as_str().unwrap_or("guide").to_owned();
+            if let Some(record) = g.as_object_mut().filter(|_| kind != "port") {
+                record.remove("fitting");
+            }
+        }
+        item_name(lang, &app.tubes(), &rejected, &format!("cables.kind.{kind}"), id)
     };
     let key = match message {
         "Cable guides require unique IDs and at most 32 entries." => Some("cables.error.guideLimit"),
