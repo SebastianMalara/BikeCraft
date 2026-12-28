@@ -519,7 +519,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
         let text = text.trim();
         let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
             let message = format!("{}\n{}", field.label, invalid());
-            return Err(app.invalid_panel_field(&field.key, message));
+            return Err(app.mark_panel_field(&field.key, message));
         };
         total += qty;
         hand.push([field.label.clone(), text.to_owned()]);
@@ -527,7 +527,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
     let kerf = typed(app, "kerf")
         .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
         .filter(|value| (0.0..=10.0).contains(value))
-        .ok_or_else(|| app.invalid_panel_field("kerf", invalid()))?;
+        .ok_or_else(|| app.mark_panel_field("kerf", invalid()))?;
     Ok(json!({"kerf_mm": kerf, "hand": hand}))
 }
 
@@ -683,7 +683,7 @@ fn setup_from(
 fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
     let form = app.form().unwrap_or_default();
     let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
-    setup_from(app, &form, &draft, &sel).map_err(|(key, message)| app.invalid_panel_field(key, message))
+    setup_from(app, &form, &draft, &sel).map_err(|(key, message)| app.mark_panel_field(key, message))
 }
 
 /// (field key, setup key, unit, range) of the typed setup.

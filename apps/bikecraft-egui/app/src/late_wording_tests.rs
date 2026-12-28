@@ -3066,3 +3066,22 @@ fn a_steering_refusal_marks_only_its_own_box() {
         }
     }
 }
+
+/// The next press after a choice marks the box that is wrong, not the list just touched.
+#[test]
+fn a_workshop_setup_refusal_marks_its_box_after_the_origin_changes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("cut_list");
+    h.run_steps(5);
+    put(&mut h, "lower", "999");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(marked(&mut h).as_deref(), Some("lower"));
+    // Origine is a field of the form, so picking another value edits it as typing does.
+    let other = other_choice(&mut h, "origin");
+    put(&mut h, "origin", &other);
+    h.run_steps(8);
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(marked(&mut h).as_deref(), Some("lower"));
+}
