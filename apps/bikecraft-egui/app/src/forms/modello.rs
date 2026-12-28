@@ -451,15 +451,13 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 
 #[cfg(test)]
 mod tests {
-    use super::omitted_note_for;
+    use super::{omitted_note, omitted_note_for, BikeCraftApp};
     use crate::i18n::Lang;
 
     #[test]
     fn native_preview_does_not_report_built_sleeves_as_omitted() {
-        use bikecraft_core::cad::{preview_mesh, Space};
         use serde_json::{json, Value};
 
-        let engine = crate::engine::Engine::new().unwrap();
         let mut document: Value = serde_json::from_str(include_str!(
             "../../../../../tests/fixtures/core_contract/v1/assembly_flat.json"
         )).unwrap();
@@ -467,11 +465,15 @@ mod tests {
             document["frame"]["geometry"][key] =
                 json!({"length_mm": 60, "wall_mm": 1.5, "setback_mm": 8, "radial_gap_mm": 0.2});
         }
-        let mesh = preview_mesh(&document, Space::Ground, engine.resources()).unwrap();
+        let ctx = egui::Context::default();
+        let mut app = BikeCraftApp::new(&ctx, Default::default(), false);
+        assert!(app.load(document, None, "open", false));
+        crate::model3d::load(&mut app);
+        let model = app.doc().model.model.as_ref().unwrap();
         for key in ["seat_sleeve", "seat_sleeve_lower"] {
-            assert!(mesh.bodies.iter().any(|body| body.id == key), "{key}");
+            assert!(model.bodies.iter().any(|body| body.id == key), "{key}");
         }
-        assert!(omitted_note_for(Lang::En, &mesh.omitted, false).is_none());
+        assert!(omitted_note(Lang::En, &model.omitted).is_none());
     }
 
     #[test]
