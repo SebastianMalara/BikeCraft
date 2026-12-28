@@ -160,8 +160,93 @@ fn supported(c: &Ctx, form: &mut Form) -> bool {
     }
 }
 
+/// The editable drawing part exposed by Fork or Wheels on marker-based special
+/// frames (`special_frame`): tandem (fork, both wheels) and long john (rear wheel).
+/// Ordinary-geometry special frames (no `special_frame` marker, including wheel
+/// deck, material tandem and material long john) keep the normal Fork/Wheels forms.
+fn special_part(doc: &Value, cmd: &str, side: &str) -> Option<&'static str> {
+    match (doc["special_frame"]["family"].as_str()?, cmd, side) {
+        ("tandem", "fork", _) => Some("fork"),
+        ("tandem", "wheels", "front") => Some("wheel.front"),
+        ("tandem" | "long_john", "wheels", "rear") => Some("wheel.rear"),
+        _ => None,
+    }
+}
+
+/// Deferred guidance naming the Long John study command on screen without
+/// growing startup texts.
+fn long_john_study_note(c: &Ctx) -> String {
+    let _ = deferred::status_for(c.lang);
+    if c.lang.has("diagram.wheels.longJohnStudy") {
+        c.lang.f("diagram.wheels.longJohnStudy", &[("study", c.lang.t("cmd.long_john"))])
+    } else {
+        c.t("componenti.special")
+    }
+}
+
+/// Numbers from the drawing's own part list that actually have a handle on screen.
+fn special_handles(c: &Ctx, part: &str) -> Vec<(String, f64)> {
+    let drawing = &c.app.doc().drawing;
+    c.scene()["editable_parts"][part]["primary"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let key = row["key"].as_str()?;
+            let value = row["value"].as_f64()?;
+            let node_id = format!("component/{part}/{key}");
+            drawing
+                .component_nodes
+                .iter()
+                .any(|n| n.component.as_deref() == Some(part) && n.id == node_id)
+                .then(|| (key.to_owned(), value))
+        })
+        .collect()
+}
+
+fn special_field_label(c: &Ctx, key: &str) -> String {
+    let wheel_key = format!("wheel.{key}");
+    if c.lang.has(&wheel_key) { wheel_key } else { format!("geometry.field.{key}") }
+}
+
+fn apply_special_component(d: &Draft<'_>, part: &str) -> Outcome {
+    let mut next = d.doc().clone();
+    for (field, value) in &d.edits {
+        let Some(v) = value.as_f64() else {
+            return Err(d.field_error(&field.key, d.app.lang().f("refusal.empty", &[("field", &field.label)])));
+        };
+        next = d.engine().change_component(&next, d.scene(), part, &field.key, v).map_err(|err| d.field_error(&field.key, err))?;
+    }
+    Ok(Some(next))
+}
+
 fn fork(c: &Ctx) -> Form {
     let mut form = Form::default();
+    if let Some(part) = special_part(&c.app.doc().document, "fork", "") {
+        let rows = special_handles(c, part);
+        if rows.is_empty() {
+            form.notes.push(c.t("componenti.special"));
+            return form;
+        }
+        form.diagram = Some("fork");
+        if c.locked() {
+            form.notes.push(c.t("drawing.sideLocked"));
+        }
+        for (i, (key, value)) in rows.into_iter().enumerate() {
+            let letter = match key.as_str() {
+                "fork_length" => 'A',
+                "fork_offset" => 'B',
+                _ => char::from(b'A' + i as u8),
+            };
+            let label = special_field_label(c, &key);
+            form.push(c.num(&key, &label, Unit::Mm, Some(value)).letter(letter).enabled(!c.locked()));
+        }
+        return form;
+    }
+    if c.app.doc().document["special_frame"]["family"] == "long_john" {
+        form.notes.push(long_john_study_note(c));
+        return form;
+    }
     if !supported(c, &mut form) {
         return form;
     }
@@ -368,6 +453,11 @@ fn mount(app: &mut BikeCraftApp, key: &str) -> Outcome {
 }
 
 fn apply_mounted(d: &Draft<'_>) -> Outcome {
+    if d.cmd == "fork" {
+        if let Some(part) = special_part(d.doc(), "fork", "") {
+            return apply_special_component(d, part);
+        }
+    }
     if cockpit_panel(d.cmd) {
         if let Some(outcome) = super::diagram::cockpit_apply_mounted(d) {
             return outcome;
@@ -649,7 +739,53 @@ pub(super) const WHEEL_SIZES: &[(i32, &str)] = &[(622, "700c / 29″"), (584, "6
 
 fn wheels(c: &Ctx) -> Form {
     let mut form = Form::default();
-    let side = side(c, &mut form);
+    let long_john = c.app.doc().document["special_frame"]["family"] == "long_john";
+    // On marker-based Long John only the rear wheel is editable here: omit the
+    // front/rear selector so a pending rear draft cannot be parked behind a
+    // read-only refusal view.
+    let side = if long_john { "rear" } else { side(c, &mut form) };
+    if let Some(part) = special_part(&c.app.doc().document, "wheels", side) {
+        let rows = special_handles(c, part);
+        if rows.is_empty() {
+            form.notes.push(if long_john { long_john_study_note(c) } else { c.t("componenti.special") });
+            return form;
+        }
+        form.diagram = Some("wheels");
+        if c.locked() {
+            form.notes.push(c.t("drawing.sideLocked"));
+        }
+        if long_john {
+            form.notes.push(long_john_study_note(c));
+        }
+        let has_rim = rows.iter().any(|(k, _)| k == "rim_bsd_mm");
+        let anchor = Anchor::Point(if side == "front" { "front_axle" } else { "rear_axle" });
+        let bsd_help = c.t("wheelGuide.bsd");
+        let height_help = c.t("wheelGuide.height");
+        for (i, (key, value)) in rows.into_iter().enumerate() {
+            let letter = match key.as_str() {
+                "front_bsd" | "rear_bsd" | "tire_bsd_mm" => 'A',
+                "rim_bsd_mm" => 'B',
+                "front_tire_height" | "rear_tire_height" | "tire_height_mm" => {
+                    if has_rim {
+                        'C'
+                    } else {
+                        'B'
+                    }
+                }
+                _ => char::from(b'A' + i as u8),
+            };
+            let label = special_field_label(c, &key);
+            let mut field = c.num(&key, &label, Unit::Mm, Some(value)).letter(letter).enabled(!c.locked());
+            if key.ends_with("_bsd") || key.ends_with("_bsd_mm") {
+                field.anchor = Some(anchor);
+                field.hint = Some(bsd_help.clone());
+            } else if key.ends_with("_tire_height") || key == "tire_height_mm" {
+                field.hint = Some(height_help.clone());
+            }
+            form.push(field);
+        }
+        return form;
+    }
     if !supported(c, &mut form) {
         return form;
     }
@@ -717,6 +853,10 @@ fn wheels(c: &Ctx) -> Form {
 }
 
 fn apply_wheels(d: &Draft<'_>) -> Outcome {
+    let side = if d.doc()["special_frame"]["family"] == "long_john" { "rear" } else { selected_side(d.sel) };
+    if let Some(part) = special_part(d.doc(), "wheels", side) {
+        return apply_special_component(d, part);
+    }
     if let Some(outcome) = super::diagram::cockpit_apply_wheels(d) {
         return outcome;
     }

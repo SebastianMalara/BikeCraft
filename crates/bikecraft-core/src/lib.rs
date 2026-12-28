@@ -2378,6 +2378,482 @@ mod member_materials_tests {
         call("project.new", json!({"preset": "road"}), resources)["document"].clone()
     }
 
+    /// A Long-tail with a brace station, a wall and a rear stay changed by hand.
+    fn hand_edited_longtail(res: &Resources, wall: f64) -> Value {
+        let mut doc = call("project.longtail.apply", json!({}), res)["document"].clone();
+        for tube in doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+        {
+            match tube["id"].as_str().unwrap() {
+                "longtail-brace-drive" => tube["start"]["fraction"] = json!(0.7),
+                "longtail-rail-left" => tube["wall_mm"] = json!(wall),
+                _ => {}
+            }
+        }
+        doc["geometry"]["rear_triangle"]["stays"]["chain_drive"]["diameter_mm"] = json!(22.0);
+        doc
+    }
+
+    #[test]
+    fn longtail_apply_keeps_the_hand_edits_of_a_longtail_frame() {
+        let res = resources();
+        let doc = hand_edited_longtail(&res, 1.4);
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_width_mm": 165.0}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(next["geometry"]["longtail"]["deck_width_mm"], 165.0);
+        assert_eq!(
+            next["geometry"]["rear_triangle"],
+            doc["geometry"]["rear_triangle"]
+        );
+        for id in ["longtail-brace-drive", "longtail-rail-left"] {
+            let tube = |d: &Value| {
+                let list = d["geometry"]["topology"]["extra_tubes"].as_array().unwrap();
+                list.iter().find(|t| t["id"] == id).unwrap().clone()
+            };
+            assert_eq!(tube(&next), tube(&doc), "{id}");
+        }
+    }
+
+    #[test]
+    fn longtail_apply_refuses_a_kept_wall_the_new_deck_cannot_hold() {
+        let res = resources();
+        let doc = hand_edited_longtail(&res, 4.0);
+        call_err(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_thickness_mm": 7.0}}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn longtail_apply_keeps_a_hand_made_member_with_the_longtail_prefix() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let brace = json!({"id": "longtail-bench-brace", "diameter_mm": 19.0, "wall_mm": 1.0,
+            "start": {"tube": "seat_tube", "fraction": 0.48},
+            "end": {"tube": "down_tube", "fraction": 0.72}});
+        doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+            .push(brace);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_width_mm": 165.0}}),
+            &res,
+        )["document"]
+            .clone();
+        let tubes = |d: &Value| {
+            d["geometry"]["topology"]["extra_tubes"]
+                .as_array()
+                .unwrap()
+                .clone()
+        };
+        let ids = |d: &Value| tubes(d).iter().map(|t| t["id"].clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&next), ids(&doc), "members and their order");
+        assert_eq!(tubes(&next).last(), tubes(&doc).last());
+    }
+
+    #[test]
+    fn longtail_apply_leaves_a_hand_made_end_above_the_collar_station() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let brace = json!({"id": "bench-brace", "diameter_mm": 19.0, "wall_mm": 1.0,
+            "start": {"tube": "down_tube", "fraction": 0.72},
+            "end": {"tube": "seat_tube", "fraction": 0.99}});
+        doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+            .push(brace);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_width_mm": 165.0}}),
+            &res,
+        )["document"]
+            .clone();
+        let last = |d: &Value| {
+            let list = d["geometry"]["topology"]["extra_tubes"].as_array().unwrap();
+            list.last().unwrap().clone()
+        };
+        assert_eq!(last(&next), last(&doc));
+    }
+
+    #[test]
+    fn a_resent_seat_tube_length_leaves_a_hand_made_end_where_it_is() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let brace = json!({"id": "bench-brace", "diameter_mm": 19.0, "wall_mm": 1.0,
+            "start": {"tube": "down_tube", "fraction": 0.72},
+            "end": {"tube": "seat_tube", "fraction": 0.99}});
+        doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+            .push(brace);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let length = doc["geometry"]["seat_length"].as_f64().unwrap();
+        let inset = doc["geometry"]["seat_joint_inset"].as_f64().unwrap();
+        let end = |changes: Value| {
+            let next = call(
+                "project.geometry",
+                json!({"document": doc, "changes": changes}),
+                &res,
+            )["document"]
+                .clone();
+            let list = next["geometry"]["topology"]["extra_tubes"]
+                .as_array()
+                .unwrap();
+            list.last().unwrap()["end"]["fraction"].as_f64().unwrap()
+        };
+        // A size run sends the length it keeps, with the numbers it changes.
+        assert_eq!(end(json!({"seat_length": length, "reach": 482.0})), 0.99);
+        assert_eq!(end(json!({"seat_joint_inset": inset})), 0.99);
+        let shorter = length - 30.0;
+        assert_eq!(end(json!({"seat_length": shorter})), 1.0 - inset / shorter);
+    }
+
+    #[test]
+    fn longtail_apply_keeps_the_rules_of_a_driven_frame() {
+        let res = resources();
+        let doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        for (constraint, mode, field, said) in [
+            ("mode", "handlebar_xy", "reach", "require a mounted cockpit"),
+            ("mode", "hand_polar", "stack", "require a mounted cockpit"),
+            (
+                "mode",
+                "handlebar_distances",
+                "reach",
+                "mounted cockpit and saddle",
+            ),
+            (
+                "rear_mode",
+                "rear_wheel_gap",
+                "chainstay",
+                "Chainstay is derived",
+            ),
+        ] {
+            let mut driven = doc.clone();
+            driven["constraints"][constraint] = json!(mode);
+            let driven =
+                call("document.normalize", json!({"document": driven}), &res)["document"].clone();
+            let next = driven["geometry"][field].as_f64().unwrap() - 5.0;
+            let error = call_err(
+                "project.longtail.apply",
+                json!({"document": driven, "geometry": {field: next}}),
+                &res,
+            );
+            let message = error["errors"][0]["message"].as_str().unwrap();
+            assert!(message.contains(said), "{mode}: {message}");
+            // The deck alone is no edit of the frame's numbers.
+            call(
+                "project.longtail.apply",
+                json!({"document": driven, "configuration": {"deck_width_mm": 165.0}}),
+                &res,
+            );
+        }
+    }
+
+    #[test]
+    fn longtail_apply_judges_a_strut_on_the_new_deck() {
+        let res = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-wizard-project.json"
+        ))
+        .unwrap();
+        // About 30 mm long on the 150 mm deck with the old axle, 50 mm on the 250 mm one.
+        let topology = &mut doc["geometry"]["topology"];
+        topology["joints"].as_array_mut().unwrap().push(
+            json!({"id": "mine-end", "reference": "bb", "position_mm": [-103.36, 75.0, 329.5]}),
+        );
+        topology["extra_tubes"].as_array_mut().unwrap().push(
+            json!({"id": "mine", "start": {"tube": "joint:longtail-front-left", "fraction": 0.0},
+                "end": {"tube": "joint:mine-end", "fraction": 0.0}, "diameter_mm": 16.0, "wall_mm": 1.0}),
+        );
+        call(
+            "project.longtail.apply",
+            json!({"document": doc, "geometry": {"chainstay": 620.0},
+                "configuration": {"deck_width_mm": 250.0}}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn longtail_apply_keeps_what_the_frame_edit_says_of_a_number() {
+        let res = resources();
+        let doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let reach = doc["geometry"]["reach"].as_f64().unwrap();
+        // A change too small to count is not one, as in the frame edit.
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "geometry": {"reach": reach + 5e-10}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(next["geometry"]["reach"].as_f64(), Some(reach));
+        // A value the frame derives comes with its evidence.
+        let mut driven = doc.clone();
+        driven["constraints"]["rear_mode"] = json!("rear_axle_seat_horizontal");
+        let driven =
+            call("document.normalize", json!({"document": driven}), &res)["document"].clone();
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": driven, "geometry": {"bb_drop": 50.0}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_ne!(
+            next["geometry"]["chainstay"],
+            driven["geometry"]["chainstay"]
+        );
+        assert_eq!(
+            next["evidence"]["chainstay"]["note"],
+            "Updated by geometry transaction."
+        );
+    }
+
+    #[test]
+    fn a_resent_seat_joint_inset_leaves_a_hosted_stay_where_it_is() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let stay = |d: &Value| {
+            d["geometry"]["rear_triangle"]["stays"]["seat_left"]["start_host"]["fraction"]
+                .as_f64()
+                .unwrap()
+        };
+        doc["geometry"]["rear_triangle"]["stays"]["seat_left"]["start_host"]["fraction"] =
+            json!(0.99);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let inset = doc["geometry"]["seat_joint_inset"].as_f64().unwrap();
+        let next = call(
+            "project.geometry",
+            json!({"document": doc, "changes": {"seat_joint_inset": inset}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(stay(&next), 0.99);
+    }
+
+    #[test]
+    fn longtail_apply_refuses_a_kept_member_the_new_deck_leaves_no_length() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let topology = &mut doc["geometry"]["topology"];
+        // A joint where the deck's back left corner will be at 750 mm long.
+        let corner = topology["joints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["id"] == "longtail-back-left")
+            .unwrap()["position_mm"]
+            .clone();
+        let at = json!([corner[0].as_f64().unwrap() + 50.0, corner[1], corner[2]]);
+        topology["joints"].as_array_mut().unwrap().push(
+            json!({"id": "longtail-bench-stop", "reference": "rear_axle", "position_mm": at}),
+        );
+        topology["extra_tubes"].as_array_mut().unwrap().push(
+            json!({"id": "longtail-bench-strut", "diameter_mm": 12.0, "wall_mm": 1.0,
+            "start": {"tube": "joint:longtail-bench-stop", "fraction": 0.0},
+            "end": {"tube": "joint:longtail-back-left", "fraction": 0.0}}),
+        );
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        call_err(
+            "project.longtail.apply",
+            json!({"document": doc, "configuration": {"deck_length_mm": 750.0}}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn long_john_apply_without_a_full_configuration_keeps_the_frame() {
+        let res = resources();
+        let configuration: Value = serde_json::from_str(include_str!(
+            "../../../examples/bakfiets-long-john-study.json"
+        ))
+        .unwrap();
+        let mut doc = call(
+            "project.special_frame.apply",
+            json!({"family": "long_john", "variant": "diamond", "configuration": configuration}),
+            &res,
+        )["document"]
+            .clone();
+        let geometry = doc["geometry"].as_object_mut().unwrap();
+        geometry.insert("head_od".into(), json!(56.0));
+        crate::longtail_project::material_rear(geometry);
+        for stay in geometry["rear_triangle"]["stays"]
+            .as_object_mut()
+            .unwrap()
+            .values_mut()
+        {
+            stay.as_object_mut().unwrap().remove("start_host");
+        }
+        geometry["rear_triangle"]["stays"]["chain_drive"]["diameter_mm"] = json!(22.0);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let request = |extra: Value| {
+            let mut p = json!({"document": doc, "family": "long_john", "variant": "diamond"});
+            p.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            call("project.special_frame.apply", p, &res)["document"].clone()
+        };
+        for extra in [json!({}), json!({"configuration": null})] {
+            let next = request(extra);
+            assert_eq!(next["geometry"], doc["geometry"]);
+            assert_eq!(next["special_frame"], doc["special_frame"]);
+        }
+        let next = request(json!({"configuration": {"bucket_length_mm": 700.0}}));
+        assert_eq!(next["geometry"], doc["geometry"]);
+        assert_eq!(
+            next["special_frame"]["configuration"]["bucket_length_mm"],
+            700.0
+        );
+        // The material route is asked for with one of its own dimensions.
+        let material = request(json!({"configuration": {"deck_length_mm": 750.0}}));
+        assert!(material["special_frame"].is_null());
+        assert_eq!(material["geometry"]["front_cargo"]["family"], "long_john");
+    }
+
+    /// An omitted variant is the loaded frame's, so hand edits stay; a material
+    /// dimension or another variant still builds the frame anew.
+    #[test]
+    fn special_frame_apply_without_a_variant_keeps_a_marked_frame() {
+        let res = resources();
+        for (family, fixture, key, value) in [
+            (
+                "tandem",
+                include_str!("../../../examples/tandem-two-station-study.json"),
+                "boom_x_mm",
+                745.0,
+            ),
+            (
+                "long_john",
+                include_str!("../../../examples/bakfiets-long-john-study.json"),
+                "bucket_length_mm",
+                700.0,
+            ),
+        ] {
+            let configuration: Value = serde_json::from_str(fixture).unwrap();
+            let mut doc = call(
+                "project.special_frame.apply",
+                json!({"family": family, "variant": "mixte", "configuration": configuration}),
+                &res,
+            )["document"]
+                .clone();
+            assert_eq!(doc["special_frame"]["variant"], "mixte", "{family}");
+            doc["geometry"]["head_od"] = json!(56.0);
+            doc["geometry"]["down_tube"]["trim_start"] = json!(9.0);
+            let doc =
+                call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+            let request = |extra: &Value| {
+                let mut p = json!({"document": doc, "family": family});
+                p.as_object_mut()
+                    .unwrap()
+                    .extend(extra.as_object().unwrap().clone());
+                call("project.special_frame.apply", p, &res)["document"].clone()
+            };
+            for configuration in [
+                json!({}),
+                json!({"configuration": null}),
+                json!({"configuration": {key: value}}),
+            ] {
+                for variant in [
+                    json!({}),
+                    json!({"variant": null}),
+                    json!({"variant": "mixte"}),
+                ] {
+                    let mut extra = configuration.clone();
+                    extra
+                        .as_object_mut()
+                        .unwrap()
+                        .extend(variant.as_object().unwrap().clone());
+                    let next = request(&extra);
+                    assert_eq!(next["geometry"], doc["geometry"], "{family} {extra}");
+                    assert_eq!(
+                        next["special_frame"]["variant"], "mixte",
+                        "{family} {extra}"
+                    );
+                }
+            }
+            let other = request(&json!({"variant": "step-through"}));
+            // Without a configuration a long john is rebuilt on the material deck, unmarked.
+            let built = if other["special_frame"].is_null() {
+                &other["geometry"]["front_cargo"]
+            } else {
+                &other["special_frame"]
+            };
+            assert_eq!(built["variant"], "step-through", "{family}");
+            assert_ne!(other["geometry"]["head_od"], 56.0, "{family}");
+            if family == "long_john" {
+                let material = request(&json!({"configuration": {"deck_length_mm": 750.0}}));
+                assert_eq!(material["geometry"]["front_cargo"]["variant"], "mixte");
+            }
+        }
+    }
+
+    #[test]
+    fn special_frame_apply_on_its_own_frame_changes_only_what_is_given() {
+        let res = resources();
+        for (family, fixture, key, value) in [
+            (
+                "tandem",
+                include_str!("../../../examples/tandem-two-station-study.json"),
+                "boom_x_mm",
+                745.0,
+            ),
+            (
+                "long_john",
+                include_str!("../../../examples/bakfiets-long-john-study.json"),
+                "bucket_length_mm",
+                700.0,
+            ),
+        ] {
+            let mut configuration: Value = serde_json::from_str(fixture).unwrap();
+            let mut doc = call(
+                "project.special_frame.apply",
+                json!({"family": family, "variant": "diamond", "configuration": configuration}),
+                &res,
+            )["document"]
+                .clone();
+            doc["geometry"]["down_tube"]["trim_start"] = json!(9.0);
+            // A Tandem cannot hold a custom rear triangle: its study then has no member graph.
+            if family == "long_john" {
+                let geometry = doc["geometry"].as_object_mut().unwrap();
+                crate::longtail_project::material_rear(geometry);
+                for stay in geometry["rear_triangle"]["stays"]
+                    .as_object_mut()
+                    .unwrap()
+                    .values_mut()
+                {
+                    stay.as_object_mut().unwrap().remove("start_host");
+                }
+                geometry["rear_triangle"]["stays"]["chain_drive"]["diameter_mm"] = json!(22.0);
+            }
+            let doc =
+                call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+            configuration[key] = json!(value);
+            let request = |doc: &Value| {
+                json!({"document": doc, "family": family, "variant": "diamond",
+                       "name": doc["geometry"]["name"], "configuration": configuration,
+                       "geometry": {"reach": doc["geometry"]["reach"]}})
+            };
+            let next = call("project.special_frame.apply", request(&doc), &res)["document"].clone();
+            assert_eq!(next["geometry"], doc["geometry"], "{family}");
+            assert_eq!(
+                next["special_frame"]["configuration"][key], value,
+                "{family}"
+            );
+
+            // A tube the variant does not have cannot be resolved: refused, not dropped.
+            let mut extra = doc.clone();
+            extra["geometry"]["topology"] = json!({"omit_top_tube": true});
+            call_err("project.special_frame.apply", request(&extra), &res);
+        }
+    }
+
     fn frame_and_stays() -> Value {
         json!({"head_tube": "steel", "chain_left": "carbon", "chain_drive": "titanium",
                "seat_left": "aluminium", "seat_drive": "steel"})

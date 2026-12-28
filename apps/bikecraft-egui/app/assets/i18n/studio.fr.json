@@ -1996,7 +1996,7 @@
   "longtail.error.deckBehind": "Le plateau doit dépasser derrière l’axe arrière : allongez-le ou reculez son début.",
   "longtail.field.bb_drop": "Drop du pédalier (mm)",
   "longtail.field.chainstay": "Base arrière (mm)",
-  "longtail.field.deck_front_from_axle_mm": "Début du plateau depuis l’axe (mm, + avant)",
+  "longtail.field.deck_front_from_axle_mm": "Début du plateau depuis l’axe (+ avant)",
   "longtail.field.deck_length_mm": "Longueur du plateau (mm)",
   "longtail.field.deck_thickness_mm": "Épaisseur du plateau (mm)",
   "longtail.field.deck_top_from_axle_mm": "Plateau au-dessus de l’axe (mm)",

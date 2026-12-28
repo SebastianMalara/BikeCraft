@@ -809,7 +809,11 @@ mod tests {
             ("forms/esporta.rs", &["diagram.mass.filler.line"], "desktop only, where every text is in the binary"),
             ("forms/officina.rs", &["run.{code}"], "a startup `run.` key"),
             ("forms/quote.rs", &["parts.{view}"], "a document path, not a text"),
-            ("forms/studi.rs", &["diagram.studies.saved"], "read through `study_text`"),
+            (
+                "forms/studi.rs",
+                &["diagram.studies.saved", "diagram.studies.unchanged", "diagram.studies.kept", "diagram.studies.keptBroken"],
+                "read through `study_text`",
+            ),
             (
                 "forms/trasmissione.rs",
                 &[
