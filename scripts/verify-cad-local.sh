@@ -106,6 +106,7 @@ cad_jobs_ok=1
 cargo test --release --locked -p bikecraft-cli --features bikecraft-core-cli/step,bikecraft-cli/worker-hold \
   --test cad_jobs > "$logs/rust-cad-jobs.log" 2>&1 || cad_jobs_ok=0
 for witness in job_lifecycle_through_mcp_and_detached_workers a_running_build_stops_at_its_timeout \
+  cancel_during_kernel_step_write_ends_the_worker_without_publishing \
   two_servers_share_one_output_root publication_keeps_the_deadline_and_never_blocks_cancel; do
   grep -q "^test $witness \.\.\. ok$" "$logs/rust-cad-jobs.log" || cad_jobs_ok=0
 done

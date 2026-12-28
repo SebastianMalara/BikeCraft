@@ -37,7 +37,7 @@ use serde_json::{json, Value};
 pub const ATTACHED_ERROR: &str = "CAD planning supports frame, wheel, front-end and frame feature geometry. Remove other attached geometry in a study copy.";
 
 const FRAME_SCOPE: &str =
-    "CAD planning requires tubular chainstays without sleeves. Custom profiles require distinct stations and a separated planar sweep; sections the exact sweeps cannot describe are lofted through their resolved planes.";
+    "Custom CAD profiles require distinct stations and a separated planar sweep. Sections that exact sweeps cannot describe are lofted through their resolved planes.";
 
 /// Assembly sections that have attached geometry in an assembly document. The plan
 /// builds those in [MODELLED_SECTIONS]; [plan] refuses a document that populates

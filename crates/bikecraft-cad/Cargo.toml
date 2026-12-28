@@ -10,6 +10,8 @@ description = "Portable CAD body plans for BikeCraft"
 [features]
 step = ["dep:cadrum"]
 step-source = ["step", "cadrum/source"]
+# Test barrier in the OCCT output callback, used by CAD job integration tests.
+worker-hold = ["step"]
 
 [dependencies]
 serde.workspace = true

@@ -11,7 +11,7 @@ description = "Shared BikeCraft host services for project files, revision storag
 step = ["bikecraft-core/step", "dep:rustix", "dep:windows-sys", "dep:bikecraft-cad", "bikecraft-cad/step"]
 step-source = ["step", "bikecraft-core/step-source"]
 # Test barrier for the CAD job integration tests only (BIKECRAFT_CAD_WORKER_HOLD).
-worker-hold = ["step"]
+worker-hold = ["step", "bikecraft-cad/worker-hold"]
 
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }

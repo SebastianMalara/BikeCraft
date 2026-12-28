@@ -504,6 +504,31 @@ fn study_jobs_build_tandem_and_cargo_documents() {
 }
 
 #[test]
+fn cancel_during_kernel_step_write_ends_the_worker_without_publishing() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = temp.path().join("output");
+    let holds = temp.path().join("holds");
+    fs::create_dir(&holds).unwrap();
+    let marker = hold(&holds, "step-write");
+    let mut mcp = Server::with_env(
+        Some(temp.path()),
+        &output,
+        &[("BIKECRAFT_CAD_WORKER_HOLD", holds.as_os_str())],
+    );
+    let started = mcp.ok("build_job_start", json!({"document": example("albarda-custom-m.json")}));
+    let id = started["job_id"].as_str().unwrap();
+    reached(&holds, "step-write");
+    assert_eq!(mcp.ok("build_job_status", json!({"job_id": id}))["status"], "running");
+    assert_eq!(mcp.ok("build_job_cancel", json!({"job_id": id}))["status"], "cancelling");
+    assert_eq!(code(&mcp.finish_within(id, 15)), ("cancelled", "cancelled"));
+    exits(&started);
+    assert!(marker.exists(), "cancellation never released the STEP writer");
+    let folder = output.join("jobs").join(id);
+    assert!(!folder.join("attempt-0001").exists());
+    assert!(!staged(&folder, 1));
+}
+
+#[test]
 fn a_running_build_stops_at_its_timeout() {
     let temp = tempfile::tempdir().unwrap();
     let output = temp.path().join("output");

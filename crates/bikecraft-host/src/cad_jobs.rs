@@ -57,23 +57,8 @@ fn storage(_: impl std::fmt::Debug) -> HostError {
     )
 }
 
-/// Test barrier, built only with the `worker-hold` feature for the job
-/// integration tests: with `BIKECRAFT_CAD_WORKER_HOLD` naming a folder and a
-/// file `stage` in it, the worker writes `stage.reached` and waits while that
-/// file exists. Without the feature the variable is ignored.
 #[cfg(feature = "worker-hold")]
-pub(crate) fn hold(stage: &str) {
-    if let Some(folder) = std::env::var_os("BIKECRAFT_CAD_WORKER_HOLD") {
-        let folder = Path::new(&folder);
-        let marker = folder.join(stage);
-        if marker.exists() {
-            let _ = fs::write(folder.join(format!("{stage}.reached")), b"");
-        }
-        while marker.exists() {
-            thread::sleep(Duration::from_millis(20));
-        }
-    }
-}
+pub(crate) use bikecraft_cad::step::hold;
 
 #[cfg(not(feature = "worker-hold"))]
 pub(crate) fn hold(_: &str) {}

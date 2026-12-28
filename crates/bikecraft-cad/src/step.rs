@@ -19,6 +19,44 @@ type Result<T> = std::result::Result<T, String>;
 // Serialize our STEP exchanges through the native OCCT translator.
 static STEP_EXCHANGE: Mutex<()> = Mutex::new(());
 
+/// Job-test barrier. Signal when a marked stage is reached and wait for release.
+#[cfg(feature = "worker-hold")]
+#[doc(hidden)]
+pub fn hold(stage: &str) {
+    use std::{fs, path::Path, thread, time::Duration};
+
+    if let Some(folder) = std::env::var_os("BIKECRAFT_CAD_WORKER_HOLD") {
+        let folder = Path::new(&folder);
+        let marker = folder.join(stage);
+        if marker.exists() {
+            let _ = fs::write(folder.join(format!("{stage}.reached")), b"");
+        }
+        while marker.exists() {
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[cfg(feature = "worker-hold")]
+#[derive(Default)]
+struct HeldStepWriter(Vec<u8>);
+
+#[cfg(feature = "worker-hold")]
+impl std::io::Write for HeldStepWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        // cadrum flushes its 8192-byte buffer while OCCT is still writing.
+        // Ignore the short tail, which can arrive when the stream is destroyed.
+        if self.0.is_empty() && data.len() == 8192 {
+            hold("step-write");
+        }
+        self.0.write(data)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
 /// STEP file contents and the checks completed before returning them.
 #[derive(Debug, Serialize)]
 pub struct StepExport {
@@ -186,8 +224,13 @@ fn write_named<'a>(
     let _exchange = STEP_EXCHANGE
         .lock()
         .map_err(|_| "STEP exchange lock is poisoned")?;
+    #[cfg(not(feature = "worker-hold"))]
     let mut bytes = Vec::new();
+    #[cfg(feature = "worker-hold")]
+    let mut bytes = HeldStepWriter::default();
     Solid::write_step(solids, &mut bytes, OPTIONS).map_err(kernel_error("write STEP"))?;
+    #[cfg(feature = "worker-hold")]
+    let bytes = bytes.0;
     let text = String::from_utf8(bytes).map_err(kernel_error("decode STEP"))?;
     let mut step = names::name_solids(&text, names)?;
     if !omitted.is_empty() {

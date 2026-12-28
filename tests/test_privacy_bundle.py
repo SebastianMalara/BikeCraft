@@ -82,22 +82,23 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 
 
 def written_storage_keys():
-    """Every key the app writes to browser storage, read from the writing calls."""
-    app = ROOT / "apps/bikecraft-egui/app/src"
-    sources = {path: path.read_text(encoding="utf-8") for path in app.rglob("*.rs")
-               if not path.name.endswith("tests.rs") and path.name != "selfhost.rs"}
+    """Every browser storage key written by the app or its shared host."""
+    roots = (ROOT / "apps/bikecraft-egui/app/src", ROOT / "crates/bikecraft-host/src")
     # localStorage itself, the app's `Store`, and eframe's storage.
     write = re.compile(r"(?:\bset_item\(|\bstore\.set\(|\beframe::set_value\(\s*storage,)\s*&?([\w:]+)")
     keys = {}
-    for path, source in sources.items():
-        if path.name == "store.rs":  # the `Store` itself passes its caller's key on
-            continue
-        for name in write.findall(source):
-            constant = name.rsplit("::", 1)[-1]
-            owner = sources[app / f"{name.split('::')[0]}.rs"] if "::" in name and not name.startswith("Self::") else source
-            value = re.search(rf'const {constant}: &str = "([^"]+)";', owner)
-            assert value, f"{path.name}: write the storage key {name} as a string constant"
-            keys[value[1]] = path.name
+    for root in roots:
+        sources = {path: path.read_text(encoding="utf-8") for path in root.rglob("*.rs")
+                   if not path.name.endswith("tests.rs") and path.name != "selfhost.rs"}
+        for path, source in sources.items():
+            if path.name == "store.rs":  # Store adapters forward their caller's key.
+                continue
+            for name in write.findall(source):
+                qualifier, _, constant = name.rpartition("::")
+                owner = sources[root / f"{qualifier}.rs"] if qualifier not in ("", "Self") else source
+                value = re.search(rf'const {constant}: &str = "([^"]+)";', owner)
+                assert value, f"{path.name}: write the storage key {name} as a string constant"
+                keys[value[1]] = path.name
     return keys
 
 

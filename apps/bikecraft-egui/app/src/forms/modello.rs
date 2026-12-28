@@ -455,6 +455,35 @@ mod tests {
     use crate::i18n::Lang;
 
     #[test]
+    fn native_preview_does_not_report_built_sleeves_as_omitted() {
+        use bikecraft_core::cad::{preview_mesh, Space};
+        use serde_json::{json, Value};
+
+        let engine = crate::engine::Engine::new().unwrap();
+        let mut document: Value = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/core_contract/v1/assembly_flat.json"
+        )).unwrap();
+        for key in ["seat_sleeve", "seat_sleeve_lower"] {
+            document["frame"]["geometry"][key] =
+                json!({"length_mm": 60, "wall_mm": 1.5, "setback_mm": 8, "radial_gap_mm": 0.2});
+        }
+        let mesh = preview_mesh(&document, Space::Ground, engine.resources()).unwrap();
+        for key in ["seat_sleeve", "seat_sleeve_lower"] {
+            assert!(mesh.bodies.iter().any(|body| body.id == key), "{key}");
+        }
+        assert!(omitted_note_for(Lang::En, &mesh.omitted, false).is_none());
+    }
+
+    #[test]
+    fn online_preview_names_the_sleeves_reported_by_the_worker() {
+        let omitted = ["seat_sleeve".to_owned(), "seat_sleeve_lower".to_owned()];
+        assert_eq!(
+            omitted_note_for(Lang::En, &omitted, true).as_deref(),
+            Some("Not in this model: Upper sleeve, Lower sleeve."),
+        );
+    }
+
+    #[test]
     fn omitted_note_drops_native_cad_sentence_on_online_only() {
         let attached = vec!["rack".to_string(), "fenders".to_string()];
         let structural = vec!["sliding_dropouts".to_string()];
