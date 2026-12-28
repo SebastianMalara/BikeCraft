@@ -1718,7 +1718,7 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
 
 @mcp.tool()
 def frame_solve(spec: FrameSpec) -> dict:
-    """Solve centreline points and tube cuts, without modifying SolidCraft."""
+    """Solve frame centreline points and tube cuts."""
     return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})
 
 @mcp.tool()
