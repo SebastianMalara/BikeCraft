@@ -989,17 +989,21 @@ impl BikeCraftApp {
         if !switched || form.fields.len() != p.draft.len() {
             return None;
         }
-        let answer = if form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
-            let check = match p.cmd {
-                "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel),
-                "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel),
-                _ => return None,
-            };
-            // No answer without new work: the refusal goes, and the next press says it again.
-            check.unwrap_or(Ok(()))
-        } else {
-            crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel).map(|_| ()).map_err(|(_, again)| again)
+        // Asking changes nothing: no kept result and no last failure.
+        let ask = || {
+            Some(if form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+                let check = match p.cmd {
+                    "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel),
+                    "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel),
+                    _ => return None,
+                };
+                // No answer without new work: the refusal goes, and the next press says it again.
+                check.unwrap_or(Ok(()))
+            } else {
+                crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel).map(|_| ()).map_err(|(_, again)| again)
+            })
         };
+        let answer = self.engine.aside(|| crate::forms::ciclista::aside(ask))?;
         Some(matches!(answer, Err(again) if again == *said))
     }
 

@@ -118,6 +118,14 @@ pub(crate) fn context(app: &BikeCraftApp) -> Ctx<'_> {
     Ctx { lang: app.lang(), units: app.settings.units, app, sel: &app.panel().expect("active form").sel }
 }
 
+/// `ask` calls made only to find out something: the kept results are as they were afterwards.
+pub(crate) fn aside<T>(ask: impl FnOnce() -> T) -> T {
+    let before = REPORTS.with_borrow(Clone::clone);
+    let answer = ask();
+    REPORTS.with_borrow_mut(|reports| *reports = before);
+    answer
+}
+
 pub(super) fn draft_values(app: &BikeCraftApp, form: &Form) -> Result<Map<String, Value>, String> {
     draft_values_with_focus(app, form).map_err(|(_, message)| message)
 }

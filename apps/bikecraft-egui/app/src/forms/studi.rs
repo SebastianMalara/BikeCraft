@@ -1031,7 +1031,7 @@ fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
 }
 
 /// What [`action`]'s Apply would refuse, for `BikeCraftApp::still_refused` after a list
-/// changes. It solves outside the kept report and leaves no failure behind.
+/// changes. It solves outside the kept report; the caller keeps the last failure.
 pub(crate) fn check_apply(
     app: &BikeCraftApp,
     cmd: &'static str,
@@ -1041,13 +1041,13 @@ pub(crate) fn check_apply(
 ) -> Option<Result<(), String>> {
     let study = Study::from_command(cmd).filter(|s| matches!(s, Study::Longtail | Study::Power))?;
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
-    Some(app.engine.aside(|| match request(&ctx, study, form, draft, WINDOW_APPLY) {
+    Some(match request(&ctx, study, form, draft, WINDOW_APPLY) {
         Ok(None) => Ok(()),
         Ok(Some((_, inputs))) => {
             solve(&ctx, study, &inputs, &study.source(&ctx)).map(drop).map_err(|error| refusal(&ctx, study, form, error))
         }
         Err((_, error)) => Err(error),
-    }))
+    })
 }
 
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {

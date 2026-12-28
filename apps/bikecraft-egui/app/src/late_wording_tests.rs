@@ -2801,9 +2801,8 @@ fn a_partly_visible_size_run_reason_shows_once() {
                     .filter(|(shape, rect)| matches!(shape, Shape::Text(t) if t.galley.job.text == said) && rect.shrink(1.).is_positive())
                     .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
                     .collect();
-                let read_out = h
-                    .query_all_by(|n| n.role() != Role::Alert && (n.label().is_some_and(|l| l == said) || n.value().is_some_and(|v| v == said)))
-                    .count();
+                // The live regions are counted elsewhere: these are the sentences in the tree.
+                let read_out = read(&h).iter().filter(|text| **text == said).count();
                 let whole = painted.iter().all(|(full, shown)| full.height() - shown.height() <= 2.);
                 if pass > 0 && (painted.len() != 1 || !whole || read_out != 1) {
                     wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: painted {painted:?}, read {read_out}"));
@@ -2968,8 +2967,8 @@ fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
     for (cmd, key, bad, list) in [
         ("longtail", "deck_length_mm", "5000", crate::forms::studi::SOURCE),
         ("cut_list", "lower", "999", "view"),
-        ("tube_stock", "inventory.spec", "", "inventory.row"),
-        ("tube_stock", "inventory.spec", "", "view"),
+        ("tube_stock", "inventory.qty", "5000", "inventory.row"),
+        ("tube_stock", "inventory.qty", "5000", "view"),
     ] {
         let at = format!("{cmd} {list}");
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
@@ -2990,7 +2989,18 @@ fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
         let other = other_choice(&mut h, list);
         app(&mut h).choose_form_selector(list, other);
         h.run_steps(5);
-        assert_eq!(error(&mut h), None, "{at}");
+        // Unapplied typing is kept until the person gives it up.
+        if let Some(discard) = h.query_by_role_and_label(Role::Button, Lang::It.t("discard")) {
+            discard.click();
+            h.run_steps(5);
+        }
+        if list == crate::forms::studi::SOURCE {
+            // This list keeps unapplied typing: its own notice takes the refusal's place.
+            let notice = app(&mut h).lang().t("diagram.studies.pending");
+            assert_eq!(error(&mut h).as_deref(), Some(notice), "{at}");
+        } else {
+            assert_eq!(error(&mut h), None, "{at}");
+        }
     }
 }
 

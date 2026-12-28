@@ -700,7 +700,7 @@ const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
 /// What [`workshop_action`]'s Apply would refuse, for `BikeCraftApp::still_refused`
 /// after a list changes. Only the fixture view has a list that is typed with its boxes
 /// (the origin): every other view is `None`, and its refusal goes until the next press.
-/// It solves outside the kept reports and leaves no failure behind.
+/// It solves outside the kept reports; the caller keeps the last failure.
 pub(crate) fn check_apply(
     app: &BikeCraftApp,
     form: &Form,
@@ -711,10 +711,8 @@ pub(crate) fn check_apply(
         return None;
     }
     Some(setup_from(app, form, draft, sel).map_err(|(_, message)| message).and_then(|setup| {
-        app.engine.aside(|| {
-            let payload = json!({"setup": setup, "document": app.doc().document});
-            app.engine.query("frame.workshop", payload).map(drop).map_err(|error| workshop_error(app.lang(), &error))
-        })
+        let payload = json!({"setup": setup, "document": app.doc().document});
+        app.engine.query("frame.workshop", payload).map(drop).map_err(|error| workshop_error(app.lang(), &error))
     }))
 }
 

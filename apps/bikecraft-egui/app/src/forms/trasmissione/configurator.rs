@@ -781,7 +781,8 @@ impl DriveConfig {
         match () {
             _ if rings && plan.front == Front::Rings => "driveConfig.ringTeeth",
             _ if rings => "driveConfig.frontTeeth",
-            _ if plan.cogs.len() > 1 => "driveConfig.cogTeeth",
+            // A cassette is a list even before its counts are typed.
+            _ if plan.cogs.len() > 1 || matches!(plan.rear, Rear::Cassette | Rear::HubCassette) => "driveConfig.cogTeeth",
             _ => "driveConfig.cog",
         }
     }

@@ -843,14 +843,13 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
     };
     let ctx = context(app);
     let request = check_request(&ctx, &form, cmd, action, inputs);
-    let Some((state_key, slot, op, args)) = request.map_err(|(key, message)| match key {
-        Some(key) => app.mark_panel_field(&key, message),
-        None => message,
-    })?
-    else {
-        return Ok(None);
+    let request = match request {
+        Ok(request) => request,
+        Err((Some(key), message)) => return Err(app.mark_panel_field(&key, message)),
+        Err((None, message)) => return Err(message),
     };
-    cached(&ctx, slot, op, args.clone())?;
+    let Some((state_key, slot, op, args)) = request else { return Ok(None) };
+    cached(&context(app), slot, op, args.clone())?;
     store(app, &state_key, &args);
     Ok(None)
 }
