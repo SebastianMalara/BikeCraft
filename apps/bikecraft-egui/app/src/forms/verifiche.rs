@@ -800,7 +800,12 @@ fn check_request(
                     }
                 }
                 if mounted["left"].is_null() && mounted["right"].is_null() {
-                    return Err((None, ctx.t("steering.mountedNeedShapes")));
+                    // A size typed for a lever that is not ticked is what the sentence is about.
+                    let stray = ["left", "right"]
+                        .iter()
+                        .flat_map(|side| ["radius", "start0", "start1", "start2", "end0", "end1", "end2"].map(|key| format!("{side}:{key}")))
+                        .find(|key| inputs[key].is_number());
+                    return Err((stray, ctx.t("steering.mountedNeedShapes")));
                 }
                 args["mounted_clearance"] = mounted;
             }
