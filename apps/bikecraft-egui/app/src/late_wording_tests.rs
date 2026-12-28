@@ -3403,10 +3403,7 @@ fn a_refused_motor_support_leaves_its_sentence_nowhere() {
                 put(&mut h, "kind", &other);
             }
             "corrected" => put(&mut h, "battery_length_mm", "350"),
-            "language" => {
-                app(&mut h).settings.lang = Lang::En;
-                app(&mut h).typed(Vec::new());
-            }
+            "language" => app(&mut h).settings.lang = Lang::En,
             "undo" => {
                 let at = app(&mut h).doc().history.current();
                 app(&mut h).go_to(at - 1);
