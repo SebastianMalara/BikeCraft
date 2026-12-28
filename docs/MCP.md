@@ -262,7 +262,7 @@ Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md
 
 Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.
 
-`geometry_import_bikegeocalc(source, kind)` previews a new project from a geometry calculator JSON export (`kind: "file"`) or a complete share link (`kind: "link"`), decoded locally, with the measurements read, derived and assumed. It is a single-user tool: see [Multi-user Self-hosted](#multi-user-self-hosted). [Import contract](specs/geometry-calculator-import.md)
+`geometry_import_bikegeocalc(source, kind)` previews a new project from a geometry calculator JSON export (`kind: "file"`) or a complete share link (`kind: "link"`), decoded locally, with the measurements read, derived and assumed. [Import contract](specs/geometry-calculator-import.md)
 
 `import_preset_save`, `import_preset_list` e `geometry_import_preset` aggiungono preset persistenti, conversioni di unità esplicite e import multi-riga. Formato e limiti: [IMPORT_PRESETS.md](IMPORT_PRESETS.md).
 

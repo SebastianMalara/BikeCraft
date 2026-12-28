@@ -54,8 +54,8 @@ The template can preserve a calibrated photo. Validation against a photograph of
 
 ## Reuse a project from the archive
 
-In **Reusable templates**, choose **Entire project** and **Save as template in archive**. Online keeps the snapshot in this browser’s revision archive. Self-hosted keeps it in the server’s project archive. The archive’s usual size limits and access rules apply.
+In **Reusable templates**, choose **Entire project** and **Save as template in archive**. Online keeps the snapshot in this browser’s revision archive. The native app keeps it in its local project archive. The archive’s usual size limits and access rules apply.
 
 Use **Browse archive** in **Reusable templates**, then **Start from template** beside any revision. This opens a new, unsaved project with the archived name and settings. Edits to the new project leave the archived revision available for reuse.
 
-In Online, open **Reusable templates** from Start or choose **Save as template…** in the project menu. Applying an entire-project file opens a new tab. Applying a part template edits the active project and offers **Undo**. The project template chooser accepts project and part files. Self-hosted Studio provides the drawing visibility and sheet templates described above.
+In Online, open **Reusable templates** from Start or choose **Save as template…** in the project menu. Applying an entire-project file opens a new tab. Applying a part template edits the active project and offers **Undo**. The project template chooser accepts project and part files.
