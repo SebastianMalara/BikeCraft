@@ -821,7 +821,9 @@ fn check_request(
                             let key = format!("{side}:{part}");
                             if inputs[&key].as_f64().is_some_and(|v| !(min..=max).contains(&v)) {
                                 let label = form.field(&key).map_or(key.as_str(), |f| f.label.as_str());
-                                let (min, max) = (ctx.mm(Some(min)), ctx.mm(Some(max)));
+                                // Printed on the allowed side: what is asked for is accepted when typed back.
+                                let printed = |v, upper| super::limit_text(ctx.lang, ctx.units, Unit::Mm, v, upper);
+                                let (min, max) = (printed(min, false), printed(max, true));
                                 let message =
                                     ctx.lang.f("geometry.range.closed", &[("field", label), ("min", &min), ("max", &max)]);
                                 return Err((Some(key), message));
