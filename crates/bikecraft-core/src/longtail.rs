@@ -253,6 +253,18 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     resolved(&spec, &configuration, &frame)
 }
 
+/// A gap within a millionth of a millimetre of the minimum is enough: the
+/// minimum is printed rounded, and that number typed back must pass.
+fn gap_state(gap: f64, minimum: f64) -> &'static str {
+    if gap < 0. {
+        "overlap"
+    } else if gap < minimum - 1e-6 {
+        "tight"
+    } else {
+        "clear"
+    }
+}
+
 /// The one refusal of a deck its tyre touches, with the gap asked for.
 pub(crate) fn deck_tyre_refusal(path: &str, minimum: Option<f64>) -> CoreError {
     CoreError::new(
@@ -367,12 +379,9 @@ fn resolved(
         [rear_axle_ground[0], rear_axle_ground[1]],
         rear_radius,
     );
-    let clearance_state = match clearance {
-        None => "not_overlapping",
-        Some((gap, _)) if gap < 0. => "overlap",
-        Some((gap, _)) if gap < configuration.min_tire_clearance_mm => "tight",
-        Some(_) => "clear",
-    };
+    let clearance_state = clearance.map_or("not_overlapping", |(gap, _)| {
+        gap_state(gap, configuration.min_tire_clearance_mm)
+    });
 
     let overall_wheels = wheelbase + front_radius + rear_radius;
     let load = configuration.load_height_mm.map(|height| {
@@ -566,6 +575,13 @@ fn resolved(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_gap_a_millionth_under_the_minimum_is_enough() {
+        assert_eq!(super::gap_state(10.0, 10.000_000_5), "clear");
+        assert_eq!(super::gap_state(10.0, 10.000_002), "tight");
+        assert_eq!(super::gap_state(-0.000_000_5, 0.0), "overlap");
+    }
+
     use super::*;
 
     #[test]

@@ -2518,6 +2518,69 @@ mod member_materials_tests {
     }
 
     #[test]
+    fn longtail_apply_keeps_the_rules_of_a_driven_frame() {
+        let res = resources();
+        let doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        for (constraint, mode, field, said) in [
+            ("mode", "handlebar_xy", "reach", "require a mounted cockpit"),
+            ("mode", "hand_polar", "stack", "require a mounted cockpit"),
+            (
+                "mode",
+                "handlebar_distances",
+                "reach",
+                "mounted cockpit and saddle",
+            ),
+            (
+                "rear_mode",
+                "rear_wheel_gap",
+                "chainstay",
+                "Chainstay is derived",
+            ),
+        ] {
+            let mut driven = doc.clone();
+            driven["constraints"][constraint] = json!(mode);
+            let driven =
+                call("document.normalize", json!({"document": driven}), &res)["document"].clone();
+            let next = driven["geometry"][field].as_f64().unwrap() - 5.0;
+            let error = call_err(
+                "project.longtail.apply",
+                json!({"document": driven, "geometry": {field: next}}),
+                &res,
+            );
+            let message = error["errors"][0]["message"].as_str().unwrap();
+            assert!(message.contains(said), "{mode}: {message}");
+            // The deck alone is no edit of the frame's numbers.
+            call(
+                "project.longtail.apply",
+                json!({"document": driven, "configuration": {"deck_width_mm": 165.0}}),
+                &res,
+            );
+        }
+    }
+
+    #[test]
+    fn a_resent_seat_joint_inset_leaves_a_hosted_stay_where_it_is() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let stay = |d: &Value| {
+            d["geometry"]["rear_triangle"]["stays"]["seat_left"]["start_host"]["fraction"]
+                .as_f64()
+                .unwrap()
+        };
+        doc["geometry"]["rear_triangle"]["stays"]["seat_left"]["start_host"]["fraction"] =
+            json!(0.99);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let inset = doc["geometry"]["seat_joint_inset"].as_f64().unwrap();
+        let next = call(
+            "project.geometry",
+            json!({"document": doc, "changes": {"seat_joint_inset": inset}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(stay(&next), 0.99);
+    }
+
+    #[test]
     fn longtail_apply_refuses_a_kept_member_the_new_deck_leaves_no_length() {
         let res = resources();
         let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();

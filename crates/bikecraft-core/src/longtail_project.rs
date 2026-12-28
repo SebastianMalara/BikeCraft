@@ -167,9 +167,15 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     };
     let source = document.clone();
     if document["constraints"]["frame_locked"] == true {
-        return Err(CoreError::validation(
-            "Unlock the frame before changing its longtail layout",
-        ));
+        return Err(
+            CoreError::validation("Unlock the frame before changing its longtail layout").refused(
+                "frame_locked",
+                "",
+                "",
+                None,
+                None,
+            ),
+        );
     }
     let mut configuration: Value = serde_json::from_str(include_str!(
         "../../../examples/longtail-559-406-study.json"
@@ -273,9 +279,28 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             {
                 return Err(CoreError::validation(format!(
                     "Longtail geometry field is locked: {key}"
-                )));
+                ))
+                .refused("field_locked", "", "", None, None));
             }
             g.insert(key.clone(), value.clone());
+        }
+    }
+    // A number that moves is a frame edit too: what that refuses is refused here,
+    // and what it derives comes with it.
+    let moved: serde_json::Map<String, Value> = payload
+        .get("geometry")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(key, value)| source["geometry"][key.as_str()].as_f64() != value.as_f64())
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    if payload.get("document").is_some() && !moved.is_empty() {
+        let edited = crate::projects::driven_geometry(&source, moved, resources)?;
+        for (key, value) in edited["geometry"].as_object().into_iter().flatten() {
+            if value.is_number() && source["geometry"][key.as_str()].as_f64() != value.as_f64() {
+                g.insert(key.clone(), value.clone());
+            }
         }
     }
     if payload.get("document").is_none() && topology["step_through"].is_object() {

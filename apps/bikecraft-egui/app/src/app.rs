@@ -299,7 +299,19 @@ impl ParamPanel {
 }
 
 /// What else the deck-to-tyre gap reads, besides the two inputs its rule names.
-const TYRE_GAP: [&str; 5] = ["deck_thickness_mm", "deck_front_from_axle_mm", "deck_length_mm", "rear_bsd", "rear_tire_height"];
+const TYRE_GAP: [&str; 10] = [
+    "deck_thickness_mm",
+    "deck_front_from_axle_mm",
+    "deck_length_mm",
+    "rear_bsd",
+    "rear_tire_height",
+    // The Wheels panel's own boxes and lists.
+    "rim_bsd_mm",
+    "tire_bsd_mm",
+    "tire_height_mm",
+    "wheel_size",
+    "etrto",
+];
 
 /// The command of the drivetrain configurator window.
 pub const DRIVE_CONFIG: &str = crate::forms::trasmissione::configurator::CMD;

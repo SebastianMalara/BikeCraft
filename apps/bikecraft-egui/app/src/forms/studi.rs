@@ -1610,4 +1610,119 @@ mod tests {
         assert_ne!(line(&a), italian);
         assert!(line(&a).starts_with(a.lang().t("diagram.studies.keptBroken")) && line(&a).contains("100"), "{}", line(&a));
     }
+
+    fn level_with_a_study(a: &mut BikeCraftApp) -> serde_json::Value {
+        let mut document = level_longtail(a);
+        let mut configuration = document["geometry"]["longtail"].clone();
+        configuration["deck_top_from_axle_mm"] = serde_json::json!(330.0);
+        document["studies"]["longtail"] = serde_json::json!({"source": "project", "project": {"configuration": configuration}});
+        document
+    }
+
+    /// What a screen reader finds in the alert region after the next update.
+    fn heard(a: &mut BikeCraftApp) -> String {
+        crate::a11y::update(a, &egui::Context::default());
+        a.announcements.heard().trim_end_matches('\u{200b}').to_owned()
+    }
+
+    #[test]
+    fn an_answered_refusal_is_not_left_to_be_read() {
+        for way in ["typing", "numbers", "undo", "row"] {
+            let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+            let document = level_with_a_study(&mut a);
+            assert!(a.load(document, None, "opened", true));
+            a.open_command("longtail");
+            if way == "undo" {
+                typed(&mut a, "deck_width_mm", "160");
+                a.form_action(APPLY_PROJECT);
+                assert!(!refused(&a), "a step to take back");
+                a.close_panel();
+                a.open_command("longtail");
+            }
+            typed(&mut a, "rear_tire_height", "75");
+            a.form_action(APPLY_PROJECT);
+            assert!(refused(&a), "{way}");
+            assert_eq!(Some(heard(&mut a)), a.panel().unwrap().error.clone(), "{way}: spoken");
+            match way {
+                "typing" => typed(&mut a, "rear_tire_height", "50"),
+                "numbers" => a.form_action(NUMBERS),
+                "undo" => a.run_command("undo", &egui::Context::default()),
+                _ => a.form_select("rear_bsd", "451".to_owned()),
+            }
+            assert!(a.panel().is_none_or(|p| p.error.is_none()), "{way}: still shown");
+            assert_eq!(heard(&mut a), "", "{way}");
+        }
+    }
+
+    #[test]
+    fn a_mounted_tyre_that_answers_the_deck_takes_the_refusal_away() {
+        for (field, value) in [("tire_height_mm", "45"), ("rim_bsd_mm", "406"), ("tire_bsd_mm", "406")] {
+            let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+            let mut document = example("albarda-custom-assembly");
+            document["frame"] = level_longtail(&mut a);
+            for side in ["front", "rear"] {
+                for (key, mm) in [("rim_bsd_mm", 406.0), ("tire_bsd_mm", 406.0), ("tire_height_mm", 50.0)] {
+                    document["wheels"][side][key] = serde_json::json!(mm);
+                }
+                if side == "rear" {
+                    document["wheels"][side]["hub_old_mm"] = serde_json::json!(135.0);
+                }
+            }
+            assert!(a.load(document, None, "opened", true), "{}", a.toasts.last().map_or(String::new(), |t| t.text.clone()));
+            a.open_command("wheels");
+            a.form_select("side", "rear".to_owned());
+            typed(&mut a, "rim_bsd_mm", "451");
+            typed(&mut a, "tire_bsd_mm", "451");
+            assert!(!a.apply_panel(), "the tyre touches");
+            typed(&mut a, field, value);
+            assert!(!refused(&a), "{field}: {:?}", a.panel().unwrap().error);
+        }
+    }
+
+    #[test]
+    fn a_locked_frame_or_reach_is_said_in_every_language() {
+        for lang in [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt] {
+            for (key, value, sentence) in
+                [("frame_locked", serde_json::json!(true), "extraTube.locked"), ("locked_fields", serde_json::json!(["reach"]), "fit.locked")]
+            {
+                let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+                let mut document = level_longtail(&mut a);
+                document["constraints"][key] = value;
+                assert!(a.load(document, None, "opened", true));
+                a.open_command("longtail");
+                typed(&mut a, "reach", "470");
+                a.form_action(APPLY_PROJECT);
+                let said = a.panel().unwrap().error.clone().unwrap_or_default();
+                assert_eq!(said, a.lang().t(sentence), "{lang:?} {key}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_study_the_new_frame_makes_impossible_is_kept_and_says_why() {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let mut document = example("longtail-wizard-project");
+        let mut configuration = document["geometry"]["longtail"].clone();
+        // Behind the bottom bracket with 650 chainstays, ahead of it with 640.
+        configuration["deck_front_from_axle_mm"] = serde_json::json!(642.0);
+        let study = serde_json::json!({"configuration": configuration});
+        document["studies"]["longtail"] = serde_json::json!({"source": "project", "project": study.clone()});
+        assert!(a.load(document, None, "opened", true));
+        a.open_command("longtail");
+        typed(&mut a, "chainstay", "640");
+        a.form_action(APPLY_PROJECT);
+        assert!(a.panel().is_none_or(|p| p.error.is_none()), "{:?}", a.panel().map(|p| &p.error));
+        assert_eq!(a.doc().document["geometry"]["chainstay"], 640.0);
+        assert_eq!(a.doc().document["studies"]["longtail"]["project"]["configuration"]["deck_front_from_axle_mm"], 642.0);
+        let kept = a.lang().t("diagram.studies.keptBroken");
+        let line = a.form().unwrap().field("study.saved").unwrap().label.clone();
+        assert!(line.starts_with(kept) && line.len() > kept.len() + 10, "{line}");
+        // Asking for the study's numbers again says which of them cannot stand.
+        a.close_panel();
+        a.open_command("longtail");
+        a.form_action(NUMBERS);
+        a.form_action(WINDOW_APPLY);
+        let said = a.panel().unwrap().error.clone().unwrap_or_default();
+        assert!(said.starts_with("Inizio piano"), "{said}");
+    }
 }
