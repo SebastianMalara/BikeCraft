@@ -3514,7 +3514,7 @@ fn a_step_box_waits_for_the_count_to_be_right() {
         let good = step(&h).0;
         type_step(&mut h, "abc");
         type_count(&mut h, "99");
-        settle(&mut h, |h| read(h).iter().any(|t| *t == count_said));
+        settle(&mut h, |h| read(h).contains(&count_said));
         assert_eq!(step(&h).0.as_deref(), Some("abc"));
         assert!(count(&h), "the count is not marked");
         assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), count_said);
