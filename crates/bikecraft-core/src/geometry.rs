@@ -1078,4 +1078,49 @@ mod tests {
             }
         }
     }
+
+    /// An optional station is added and taken away again on frames of three starters.
+    /// The joints follow the first declared height, as they did before centreline
+    /// stations were read here, whatever the rest of the profile does.
+    #[test]
+    fn step_through_stations_can_be_removed_and_the_first_height_places_the_joints() {
+        let resources = resources();
+        let topology = json!({"omit_top_tube":false,"extra_tubes":[],
+            "step_through":{"spacing_diameters":1.5,"head_offset_mm":0.0,"seat_offset_mm":0.0}});
+        let section = |height: f64| json!({"kind":"oval","width_mm":28.0,"height_mm":height,"wall_mm":0.9,"corner_radius_mm":0.0});
+        let row = |key: &str, value: f64, height: f64| {
+            let mut station = section(height);
+            station[key] = json!(value);
+            station
+        };
+        for preset in ["gravel", "road", "city"] {
+            let base = crate::projects::new(preset, None, &resources).unwrap();
+            let change = |document: &Value, changes: Value| {
+                command("project.geometry", json!({"document":document,"changes":changes}), &resources)
+                    .unwrap_or_else(|e| panic!("{preset} {changes}: {}", e.message))["document"]
+                    .clone()
+            };
+            let doc = change(&base, json!({"topology":topology}));
+            let upper = |stations: Value| {
+                let edited = change(&doc, json!({"tube_overrides":{"top_tube":stations}}));
+                let frame = command("frame.solve", json!({"document":edited["geometry"]}), &resources).unwrap();
+                (frame["tubes"]["top_tube"]["start"].clone(), frame["tubes"]["top_tube"]["end"].clone())
+            };
+            let centreline = |at: &[(f64, f64)]| {
+                json!({"source":"test","roll_deg":0.0,"bends":[],
+                    "centreline_stations":at.iter().map(|&(at, h)| row("at", at, h)).collect::<Vec<_>>()})
+            };
+            let stock = |at: &[(f64, f64)]| {
+                json!({"source":"test","roll_deg":0.0,"bends":[],"stock_length_mm":1200.0,"trim_start_mm":0.0,"reverse":false,
+                    "stations":at.iter().map(|&(s, h)| row("s_mm", s, h)).collect::<Vec<_>>()})
+            };
+            let four = upper(centreline(&[(0.0, 35.0), (0.25, 40.0), (0.5, 32.0), (1.0, 30.0)]));
+            let removed = upper(centreline(&[(0.0, 35.0), (0.5, 32.0), (1.0, 30.0)]));
+            assert_eq!(removed, four, "{preset}: the optional station places nothing");
+            let uniform = upper(stock(&[(0.0, 35.0), (1200.0, 35.0)]));
+            let tapered = upper(stock(&[(0.0, 35.0), (400.0, 40.0), (1200.0, 28.0)]));
+            let trimmed = upper(stock(&[(0.0, 35.0), (1200.0, 28.0)]));
+            assert_eq!((&tapered, &trimmed, &removed), (&uniform, &uniform, &uniform), "{preset}");
+        }
+    }
 }

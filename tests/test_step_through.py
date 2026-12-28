@@ -69,6 +69,17 @@ def test_bent_seat_and_python_reference_match():
     assert native['ground_metrics']['standover_mm'] == pytest.approx(reference['ground_metrics']['standover_mm'])
 
 
+def test_centreline_upper_tube_override_in_both_solvers():
+    document = twin()
+    station = lambda at: {'at': at, 'kind': 'round', 'width_mm': 35, 'height_mm': 35, 'wall_mm': .9}
+    document['geometry']['tube_overrides'] = {
+        'top_tube': {'source': 'test', 'centreline_stations': [station(at) for at in (0, .5, 1)]}}
+    native = native_solve(document)
+    reference = reference_solve(load_project(document).geometry)
+    for end in ['start', 'end']:
+        assert native['tubes']['top_tube'][end] == pytest.approx(reference['tubes']['top_tube'][end])
+
+
 def test_city_wizard_creates_twin_by_default():
     from bikecraft.project_wizard import wizard_action
 

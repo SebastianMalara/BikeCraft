@@ -2713,9 +2713,12 @@ fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
     }
 }
 
+/// One copy of the sentence in every frame that is shown, painted and read out, while the
+/// fields scroll either way past its box; and both placements are met on the way.
 #[test]
 fn a_partly_visible_size_run_reason_shows_once() {
     use egui::{Rect, Shape, epaint::ClippedShape, vec2};
+    use egui_kittest::kittest::Queryable as _;
     let lang = Lang::It;
     let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
     let said = closed(lang, &field, "450 mm", "1100 mm");
@@ -2726,77 +2729,68 @@ fn a_partly_visible_size_run_reason_shows_once() {
             s => out.push((s, s.visual_bounding_rect().intersect(clip))),
         }
     }
-    let mut h = sizes_at(lang, vec2(1440., 900.));
-    open_header(&mut h, lang.t("run.details"));
-    tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
-    settle(&mut h, |h| read(h).contains(&said));
-    app(&mut h).settings.ui_scale = 1.5;
-    h.run_steps(8);
-    h.set_size(vec2(390., 844.) / 1.5);
-    h.run_steps(16);
-    h.ctx.memory_mut(|m| {
-        if let Some(id) = m.focused() {
-            m.surrender_focus(id);
-        }
-    });
-    h.run_steps(4);
-    // Scroll to the top, then sweep down in small steps across the entire ScrollArea.
-    let mut duplicates = Vec::new();
-    let mut clipped = Vec::new();
-    let mut seen_copies = 0usize;
-    let scroll_point = app(&mut h)
-        .probe
-        .layout
-        .as_ref()
-        .and_then(|l| l.params)
-        .map_or(h.ctx.content_rect().center(), |r| egui::pos2(r.center().x, r.top() + 80.));
-    h.hover_at(scroll_point);
-    h.run_steps(2);
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: vec2(0., 6000.),
-        modifiers: egui::Modifiers::NONE,
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Wheel,
-    });
-    h.run_steps(6);
-    for step in 0..80 {
-        h.hover_at(scroll_point);
-        if step > 0 {
+    let mut wrong = Vec::new();
+    let (mut inline, mut by_create) = (0, 0);
+    for (size, scale) in [(vec2(390., 844.), 1.5), (vec2(844., 700.), 1.0), (vec2(1440., 600.), 1.5)] {
+        let mut h = sizes_at(lang, vec2(1440., 900.));
+        open_header(&mut h, lang.t("run.details"));
+        tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
+        settle(&mut h, |h| read(h).contains(&said));
+        app(&mut h).settings.ui_scale = scale;
+        h.run_steps(8);
+        h.set_size(size / scale);
+        h.run_steps(16);
+        h.ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        h.run_steps(4);
+        let point = app(&mut h)
+            .probe
+            .layout
+            .as_ref()
+            .and_then(|l| l.params)
+            .map_or(h.ctx.content_rect().center(), |r| egui::pos2(r.center().x, r.top() + 80.));
+        h.hover_at(point);
+        h.run_steps(2);
+        for (pass, delta) in [6000.].into_iter().chain([-16.; 60]).chain([16.; 60]).enumerate() {
             h.event(egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
-                delta: vec2(0., -16.),
+                delta: vec2(0., delta),
                 modifiers: egui::Modifiers::NONE,
                 phase: egui::TouchPhase::Move,
                 source: egui::MouseWheelSource::Wheel,
             });
-            h.run_steps(2);
-        }
-        h.event(egui::Event::PointerGone);
-        h.run_steps(3);
-        let shapes: Vec<ClippedShape> = h.output().shapes.clone();
-        let mut all = Vec::new();
-        for c in &shapes {
-            flat(&c.shape, c.clip_rect, &mut all);
-        }
-        let matching: Vec<_> = all
-            .iter()
-            .filter(|(shape, rect)| matches!(shape, Shape::Text(t) if t.galley.job.text == said) && rect.shrink(1.).is_positive())
-            .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
-            .collect();
-        seen_copies += matching.len();
-        if matching.len() > 1 {
-            duplicates.push(format!("step {step}: {} copies at {matching:?}", matching.len()));
-        }
-        for (full, vis) in matching {
-            if full.height() - vis.height() > 2.0 {
-                clipped.push(format!("step {step}: full {full:?} clipped to {vis:?}"));
+            // Every frame counts: a wrong one shown for an instant is shown all the same.
+            for frame in 0..3 {
+                h.step();
+                let shapes: Vec<ClippedShape> = h.output().shapes.clone();
+                let mut all = Vec::new();
+                for c in &shapes {
+                    flat(&c.shape, c.clip_rect, &mut all);
+                }
+                let painted: Vec<_> = all
+                    .iter()
+                    .filter(|(shape, rect)| matches!(shape, Shape::Text(t) if t.galley.job.text == said) && rect.shrink(1.).is_positive())
+                    .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
+                    .collect();
+                let read_out = h
+                    .query_all_by(|n| n.role() != Role::Alert && (n.label().is_some_and(|l| l == said) || n.value().is_some_and(|v| v == said)))
+                    .count();
+                let whole = painted.iter().all(|(full, shown)| full.height() - shown.height() <= 2.);
+                if pass > 0 && (painted.len() != 1 || !whole || read_out != 1) {
+                    wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: painted {painted:?}, read {read_out}"));
+                }
+                match h.ctx.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("size-run-unseen"))) {
+                    Some(true) => by_create += 1,
+                    _ => inline += 1,
+                }
             }
         }
     }
-    assert!(seen_copies > 0, "never saw the refusal sentence");
-    assert!(duplicates.is_empty(), "{}", duplicates.join("\n"));
-    assert!(clipped.is_empty(), "{}", clipped.join("\n"));
+    assert!(inline > 0 && by_create > 0, "inline {inline}, by Create {by_create}");
+    assert!(wrong.is_empty(), "{} frames:\n{}", wrong.len(), wrong[..wrong.len().min(30)].join("\n"));
 }
 
 // ----- the motor without a battery, and what the independent review found --------------
