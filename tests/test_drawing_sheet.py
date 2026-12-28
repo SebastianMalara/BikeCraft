@@ -49,7 +49,7 @@ def test_svg_physical_dimensions_and_inner_scale(paper,orientation,size):
 
 
 def test_auto_fit_rejects_a_fixed_scale_without_silently_resizing():
-    with pytest.raises(native_runtime.NativeCoreError, match='foglio offre') as exc:
+    with pytest.raises(native_runtime.NativeCoreError, match='Il foglio A4 orizzontale offre') as exc:
         native_runtime.drawing_sheet(fixture(), scale=5)
     assert exc.value.errors[0]['code'] == 'sheet_does_not_fit'
     with pytest.raises(native_runtime.NativeCoreError, match='Choose a larger sheet') as localized:
