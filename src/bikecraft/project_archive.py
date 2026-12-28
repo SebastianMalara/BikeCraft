@@ -104,6 +104,9 @@ class ProjectArchive:
 
     @contextmanager
     def _database(self, *, create=False):
+        if self.path.with_name('studio-multiuser.sqlite').exists():
+            raise ArchiveUnavailable('La cartella contiene un archivio multiutente (studio-multiuser.sqlite): '
+                                     'esporta i progetti con la versione che lo gestiva.')
         db = None
         try:
             if create:

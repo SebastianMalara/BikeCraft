@@ -60,6 +60,13 @@ def test_private_archive_immutable_revisions_and_pagination(tmp_path):
     assert archive.list('not present')['entries'] == []
 
 
+def test_archive_refuses_a_folder_with_a_multiuser_database(tmp_path):
+    # Its single-user archive is the frozen pre-migration copy: newer revisions would be missing.
+    (tmp_path / 'studio-multiuser.sqlite').touch()
+    with pytest.raises(ArchiveUnavailable, match='studio-multiuser.sqlite'):
+        ProjectArchive(tmp_path).list()
+
+
 def test_archive_rejects_invalid_documents_ids_and_corruption(tmp_path):
     archive = ProjectArchive(tmp_path)
     with pytest.raises(ValueError):
