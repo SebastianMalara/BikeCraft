@@ -564,20 +564,31 @@ pub(crate) fn compose(
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
         let available = format!("{fit_w:.1} × {available_h:.1} mm");
-        let (required, available) = if !matches!(settings.feedback_language, Language::En) {
-            (required.replace('.', ","), available.replace('.', ","))
-        } else {
-            (required, available)
+        // `sheet` names the paper, with its space; `comma` picks the languages
+        // that write a decimal comma.
+        let say = |sheet: &str, comma: bool| {
+            let mark = |n: &String| if comma { n.replace('.', ",") } else { n.clone() };
+            let (required, available) = (mark(&required), mark(&available));
+            match settings.feedback_language {
+                Language::It => format!("Il disegno richiede {required}. Il foglio {sheet}offre {available}. Scegli un foglio più grande o riduci la scala."),
+                Language::En => format!("The drawing needs {required}. The {sheet}sheet offers {available}. Choose a larger sheet or reduce the scale."),
+                Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt {sheet}bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
+                Language::Es => format!("El dibujo necesita {required}. La hoja {sheet}ofrece {available}. Elegir una hoja mayor o reducir la escala."),
+                Language::Fr => format!("Le dessin nécessite {required}. La feuille {sheet}offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
+                Language::Pt => format!("O desenho necessita de {required}. A folha {sheet}disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
+            }
         };
-        let message = match settings.feedback_language {
-            Language::It => format!("Il disegno richiede {required}. Il foglio {paper} offre {available}. Scegli un foglio più grande o riduci la scala."),
-            Language::En => format!("The drawing needs {required}. The {paper} sheet offers {available}. Choose a larger sheet or reduce the scale."),
-            Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt {paper} bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
-            Language::Es => format!("El dibujo necesita {required}. La hoja {paper} ofrece {available}. Elegir una hoja mayor o reducir la escala."),
-            Language::Fr => format!("Le dessin nécessite {required}. La feuille {paper} offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
-            Language::Pt => format!("O desenho necessita de {required}. A folha {paper} disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
-        };
-        CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
+        let message = say(&format!("{paper} "), !matches!(settings.feedback_language, Language::En));
+        // The size archive's `reason` keeps the sentence without the paper,
+        // Italian with a point, as it was first written: passed on as data.
+        let plain = say("", !matches!(settings.feedback_language, Language::En | Language::It));
+        let mut error = CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message);
+        error.refusal = Some(Box::new(bikecraft_core::Refusal {
+            rule: "sheet_does_not_fit",
+            words: Some(Box::new([plain, String::new()])),
+            ..Default::default()
+        }));
+        error
     })?;
     let scale = style.scale.expect("sheet scale");
     let member = bikecraft_core::size_run::active(doc);

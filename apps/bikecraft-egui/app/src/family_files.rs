@@ -205,6 +205,7 @@ fn member_files(
     family: &bikecraft_core::FamilyTubes,
     options: &sheet::Options,
     id: i64,
+    recorded_refusal: &mut Option<String>,
 ) -> Result<family::Files, String> {
     let lang = app.lang();
     let doc = app.doc();
@@ -242,7 +243,7 @@ fn member_files(
     }
     let mut payload = sheet::payload(&d, options, view, lang, doc.sheet.centerlines);
     payload["revision"] = json!(hash);
-    let mut page = sheet::render(&app.engine, &payload, lang, label.clone())?;
+    let mut page = sheet::render_recorded(&app.engine, &payload, lang, label.clone(), recorded_refusal)?;
     page.metadata["member_id"] = json!(id);
     page.metadata["size"] = json!(size);
     page.metadata["status"] = json!("review");
@@ -402,7 +403,11 @@ fn archive(app: &BikeCraftApp) -> Result<Export, String> {
     let tubes = crate::forms::telaio::tubes_of(document);
     let members = ids
         .iter()
-        .map(|&id| family::Member { id, files: member_files(app, document, &tubes, &options, id) })
+        .map(|&id| {
+            let mut recorded = None;
+            let files = member_files(app, document, &tubes, &options, id, &mut recorded);
+            family::Member { id, files, recorded }
+        })
         .collect::<Vec<_>>();
     let paper = match options.paper.as_str() {
         "a3" | "letter" => options.paper,
@@ -927,7 +932,7 @@ mod tests {
         let tubes = |app: &BikeCraftApp| {
             let id = active(&app.doc().document).unwrap()["id"].as_i64().unwrap();
             let family = crate::forms::telaio::tubes_of(&app.doc().document);
-            member_files(app, &app.doc().document, &family, &sheet::Options::for_app(app), id).unwrap().tubes
+            member_files(app, &app.doc().document, &family, &sheet::Options::for_app(app), id, &mut None).unwrap().tubes
         };
         let plain = tubes(&app);
         assert!(!plain.contains("\"filler:"), "{plain}");
@@ -1028,6 +1033,47 @@ mod tests {
         let fitted = app.engine.operation("assembly.cables", json!({"document":app.doc().document,"changes":{"guides":guides,"routes":[]}})).unwrap();
         app.commit(fitted, "size_run", "");
         app
+    }
+
+    /// M8: a size the paper cannot hold keeps main's sentence in `reason`;
+    /// `message` and the summary carry the one that names the sheet.
+    #[test]
+    fn a_size_the_paper_cannot_hold_keeps_main_s_sentence_in_reason() {
+        use crate::i18n::Lang;
+        // Main's words (crates/bikecraft-presentation/src/sheet.rs at ead72849).
+        const MAIN: [(Lang, &str, &str, &str); 6] = [
+            (Lang::It, "Il disegno richiede ", ". Il foglio offre ", ". Scegli un foglio più grande o riduci la scala."),
+            (Lang::En, "The drawing needs ", ". The sheet offers ", ". Choose a larger sheet or reduce the scale."),
+            (Lang::De, "Die Zeichnung benötigt ", ". Das Blatt bietet ", ". Wähle ein größeres Blatt oder verringere den Maßstab."),
+            (Lang::Es, "El dibujo necesita ", ". La hoja ofrece ", ". Elegir una hoja mayor o reducir la escala."),
+            (Lang::Fr, "Le dessin nécessite ", ". La feuille offre ", ". Choisir une feuille plus grande ou réduire l’échelle."),
+            (Lang::Pt, "O desenho necessita de ", ". A folha disponibiliza ", ". Escolher uma folha maior ou reduzir a escala."),
+        ];
+        let mut app = bench_frame();
+        add_a_size(&mut app, -2);
+        app.doc_mut().sheet.selected_sizes = vec![-2];
+        let options = sheet::Options { orientation: "portrait".into(), scale: Some(2), ..sheet::Options::for_app(&app) };
+        sheet::keep_options(app.doc(), options);
+        for (lang, head, middle, tail) in MAIN {
+            app.settings.lang = lang;
+            let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+            let written = family::encode(*package, app.engine.resources()).unwrap();
+            let skipped = written.manifest["skipped"].as_array().unwrap();
+            let entry = skipped.iter().find(|f| f["member_id"] == -2).unwrap();
+            let [reason, message] = ["reason", "message"].map(|key| entry[key].as_str().unwrap_or_else(|| panic!("{key}: {entry}")));
+            let sizes = reason.strip_prefix(head).and_then(|r| r.strip_suffix(tail)).and_then(|r| r.split_once(middle));
+            let (required, available) = sizes.unwrap_or_else(|| panic!("{}: {reason}", lang.code()));
+            // Main wrote a point in Italian too; the other four a comma.
+            let mark = if matches!(lang, Lang::It | Lang::En) { '.' } else { ',' };
+            for size in [required, available] {
+                let numbers = size.strip_suffix(" mm").and_then(|s| s.split_once(" × "));
+                assert!(numbers.is_some_and(|(w, h)| w.contains(mark) && h.contains(mark)), "{}: {reason}", lang.code());
+            }
+            assert!(message != reason && message.contains("A4 "), "{}: {message}", lang.code());
+            let text = pdf_text(&stored(&written.bytes, "family.pdf"));
+            let shown: String = message.chars().take(30).collect();
+            assert!(text.contains(&shown) && text.contains("A4 ") && !text.contains(middle.trim_start_matches(". ")), "{}: {text}", lang.code());
+        }
     }
 
     /// M3: a size's template refused for its captions keeps one `reason` in every

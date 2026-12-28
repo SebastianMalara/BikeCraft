@@ -14,6 +14,10 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 pub struct Member {
     pub id: i64,
     pub files: Result<Files, String>,
+    /// What `manifest.json` records as `reason` when `files` failed and that is
+    /// not the failure's own sentence, which then is its `message`.
+    #[serde(default)]
+    pub recorded: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -171,7 +175,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
     let mut omitted = Vec::new();
     let tube_names: std::collections::BTreeMap<String, String> =
         members.iter().filter_map(|m| m.files.as_ref().ok()).flat_map(|files| files.names.clone()).collect();
-    for (i, Member { id, files }) in members.into_iter().enumerate() {
+    for (i, Member { id, files, recorded }) in members.into_iter().enumerate() {
         let doc = size_run::activate(&document, id).map_err(|e| e.message)?;
         let hash = revision(&size_run::single(&doc));
         let size = &size_run::active(&doc).unwrap()["label"];
@@ -179,7 +183,12 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         let files = match files {
             Ok(files) => files,
             Err(e) => {
-                identity["reason"] = json!(e);
+                if let Some(recorded) = recorded {
+                    identity["reason"] = json!(recorded);
+                    identity["message"] = json!(e);
+                } else {
+                    identity["reason"] = json!(e);
+                }
                 index.skipped.push(identity);
                 continue;
             }
