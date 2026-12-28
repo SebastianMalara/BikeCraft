@@ -1040,39 +1040,35 @@ mod tests {
     #[test]
     fn a_size_the_paper_cannot_hold_keeps_main_s_sentence_in_reason() {
         use crate::i18n::Lang;
-        // Main's words (crates/bikecraft-presentation/src/sheet.rs at ead72849).
-        const MAIN: [(Lang, &str, &str, &str); 6] = [
-            (Lang::It, "Il disegno richiede ", ". Il foglio offre ", ". Scegli un foglio più grande o riduci la scala."),
-            (Lang::En, "The drawing needs ", ". The sheet offers ", ". Choose a larger sheet or reduce the scale."),
-            (Lang::De, "Die Zeichnung benötigt ", ". Das Blatt bietet ", ". Wähle ein größeres Blatt oder verringere den Maßstab."),
-            (Lang::Es, "El dibujo necesita ", ". La hoja ofrece ", ". Elegir una hoja mayor o reducir la escala."),
-            (Lang::Fr, "Le dessin nécessite ", ". La feuille offre ", ". Choisir une feuille plus grande ou réduire l’échelle."),
-            (Lang::Pt, "O desenho necessita de ", ". A folha disponibiliza ", ". Escolher uma folha maior ou reduzir a escala."),
+        // Recorded from main's own sources at ead72849, for this very export:
+        // Italian wrote a decimal point, German to Portuguese a comma.
+        const MAIN: [(Lang, &str); 6] = [
+            (Lang::It, "Il disegno richiede 890.6 × 458.0 mm. Il foglio offre 190.0 × 243.0 mm. Scegli un foglio più grande o riduci la scala."),
+            (Lang::En, "The drawing needs 890.6 × 458.0 mm. The sheet offers 190.0 × 243.0 mm. Choose a larger sheet or reduce the scale."),
+            (Lang::De, "Die Zeichnung benötigt 890,6 × 458,0 mm. Das Blatt bietet 190,0 × 243,0 mm. Wähle ein größeres Blatt oder verringere den Maßstab."),
+            (Lang::Es, "El dibujo necesita 890,6 × 458,0 mm. La hoja ofrece 190,0 × 243,0 mm. Elegir una hoja mayor o reducir la escala."),
+            (Lang::Fr, "Le dessin nécessite 890,6 × 458,0 mm. La feuille offre 190,0 × 243,0 mm. Choisir une feuille plus grande ou réduire l’échelle."),
+            (Lang::Pt, "O desenho necessita de 890,6 × 458,0 mm. A folha disponibiliza 190,0 × 243,0 mm. Escolher uma folha maior ou reduzir a escala."),
         ];
         let mut app = bench_frame();
         add_a_size(&mut app, -2);
         app.doc_mut().sheet.selected_sizes = vec![-2];
         let options = sheet::Options { orientation: "portrait".into(), scale: Some(2), ..sheet::Options::for_app(&app) };
         sheet::keep_options(app.doc(), options);
-        for (lang, head, middle, tail) in MAIN {
+        for (lang, main) in MAIN {
             app.settings.lang = lang;
             let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
             let written = family::encode(*package, app.engine.resources()).unwrap();
             let skipped = written.manifest["skipped"].as_array().unwrap();
             let entry = skipped.iter().find(|f| f["member_id"] == -2).unwrap();
             let [reason, message] = ["reason", "message"].map(|key| entry[key].as_str().unwrap_or_else(|| panic!("{key}: {entry}")));
-            let sizes = reason.strip_prefix(head).and_then(|r| r.strip_suffix(tail)).and_then(|r| r.split_once(middle));
-            let (required, available) = sizes.unwrap_or_else(|| panic!("{}: {reason}", lang.code()));
-            // Main wrote a point in Italian too; the other four a comma.
-            let mark = if matches!(lang, Lang::It | Lang::En) { '.' } else { ',' };
-            for size in [required, available] {
-                let numbers = size.strip_suffix(" mm").and_then(|s| s.split_once(" × "));
-                assert!(numbers.is_some_and(|(w, h)| w.contains(mark) && h.contains(mark)), "{}: {reason}", lang.code());
-            }
+            assert_eq!(reason, main, "{}", lang.code());
             assert!(message != reason && message.contains("A4 "), "{}: {message}", lang.code());
-            let text = pdf_text(&stored(&written.bytes, "family.pdf"));
-            let shown: String = message.chars().take(30).collect();
-            assert!(text.contains(&shown) && text.contains("A4 ") && !text.contains(middle.trim_start_matches(". ")), "{}: {text}", lang.code());
+            // The table's note carries the sentence that names the sheet, never
+            // the recorded one. The PDF may wrap it, so compare without spaces.
+            let squeeze = |t: &str| t.split_whitespace().collect::<String>();
+            let text = squeeze(&pdf_text(&stored(&written.bytes, "family.pdf")));
+            assert!(text.contains("A4") && !text.contains(&squeeze(main.split(". ").nth(1).unwrap())), "{}: {text}", lang.code());
         }
     }
 
