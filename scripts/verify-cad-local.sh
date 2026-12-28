@@ -149,10 +149,10 @@ if ! cargo test --release --locked -p bikecraft-host --features step --test cad_
 fi
 grep -E "^test result|reference volume delta|sections match|measurement matches" "$logs/rust-cad-tasks.log"
 check_checkout
-export BIKECRAFT_CAD_CLI="$CARGO_TARGET_DIR/release/bikecraft"
+export BIKECRAFT_CAD_CLI="$CARGO_TARGET_DIR/release/bikecraft-cli"
 native_hash=$(hash_file "$BIKECRAFT_CORE_BINARY")
 if [[ "$mode" == full ]]; then
-  cli="$CARGO_TARGET_DIR/release/bikecraft"
+  cli="$BIKECRAFT_CAD_CLI"
   cli_hash=$(hash_file "$cli")
   printf 'cli_path=%s\ncli_sha256=%s\n' "$cli" "$cli_hash" >> "$logs/environment.txt"
 fi

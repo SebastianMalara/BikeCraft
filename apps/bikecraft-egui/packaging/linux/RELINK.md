@@ -29,13 +29,13 @@ CMAKE_GENERATOR=Ninja CARGO_BUILD_JOBS=4 CMAKE_BUILD_PARALLEL_LEVEL=4 \
     -p bikecraft-egui --bin bikecraft-linux
 OCCT_ROOT="$kit/occt-relinked" \
   cargo build --manifest-path "$kit/bikecraft-source/Cargo.toml" --offline --locked --release \
-    -p bikecraft-cli --features step-source --target "$target" --target-dir "$kit/target-relinked/cli"
+    -p bikecraft-cli --bin bikecraft-cli --features step-source --target "$target" --target-dir "$kit/target-relinked/cli"
 ```
 
 If you have an ABI-compatible OCCT installation in the layout used by
 cadrum, point `OCCT_ROOT` to it and omit `CADRUM_SOURCE_URL` and
 `CADRUM_SOURCE_PATCHED`. Copy the resulting
 `target-relinked/<target>/release/bikecraft-linux` to `usr/bin/bikecraft`
-and `target-relinked/cli/<target>/release/bikecraft` to `usr/bin/bikecraft-cli`
+and `target-relinked/cli/<target>/release/bikecraft-cli` to `usr/bin/bikecraft-cli`
 in a writable extracted package. Run the app, open a project and export a STEP
 file to exercise the rebuilt library.

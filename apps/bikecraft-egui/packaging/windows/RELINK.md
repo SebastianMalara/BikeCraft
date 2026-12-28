@@ -31,10 +31,10 @@ unset CADRUM_SOURCE_PATCHED CADRUM_BUNDLE_RUNTIME
 cargo build --offline --locked --release --features step-source \
   --target x86_64-pc-windows-gnu -p bikecraft-egui --bin bikecraft
 cargo build --manifest-path "$kit/bikecraft-source/Cargo.toml" --offline --locked --release \
-  -p bikecraft-cli --features step-source --target x86_64-pc-windows-gnu --target-dir "$kit/target-relinked/cli"
+  -p bikecraft-cli --bin bikecraft-cli --features step-source --target x86_64-pc-windows-gnu --target-dir "$kit/target-relinked/cli"
 ```
 
 Replace `BikeCraft.exe` in a writable copy of the portable folder with
 `target-relinked/x86_64-pc-windows-gnu/release/bikecraft.exe` and `bikecraft-cli.exe`
-with `target-relinked/cli/x86_64-pc-windows-gnu/release/bikecraft.exe`. Open a frame
+with `target-relinked/cli/x86_64-pc-windows-gnu/release/bikecraft-cli.exe`. Open a frame
 and export a STEP to exercise your rebuilt library.

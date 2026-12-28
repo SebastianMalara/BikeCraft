@@ -85,7 +85,7 @@ def binaries():
         pytest.skip("Set BIKECRAFT_RUST_INTEGRATION=1 after building both Rust binaries")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     extension = ".exe" if os.name == "nt" else ""
-    paths = tuple(target / "release" / (name + extension) for name in ("bikecraft", "bikecraft-core-cli"))
+    paths = tuple(target / "release" / (name + extension) for name in ("bikecraft-cli", "bikecraft-core-cli"))
     assert all(path.is_file() for path in paths), (
         "Run cargo build --release --locked -p bikecraft-cli -p bikecraft-core-cli"
     )

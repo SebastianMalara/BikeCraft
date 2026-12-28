@@ -65,13 +65,13 @@ if [ "${1:-}" = "--universal" ]; then
     "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/bikecraft" "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/bikecraft"
   cli="$staging/bikecraft-cli-universal"
   lipo -create -output "$cli" \
-    "$CARGO_TARGET_DIR/cli/aarch64-apple-darwin/release/bikecraft" "$CARGO_TARGET_DIR/cli/x86_64-apple-darwin/release/bikecraft"
+    "$CARGO_TARGET_DIR/cli/aarch64-apple-darwin/release/bikecraft-cli" "$CARGO_TARGET_DIR/cli/x86_64-apple-darwin/release/bikecraft-cli"
 else
   build_native "$host"
   build_cli "$host"
   stage_occt_source "$resources/OCCT"
   bin="$CARGO_TARGET_DIR/$host/release/bikecraft"
-  cli="$CARGO_TARGET_DIR/cli/$host/release/bikecraft"
+  cli="$CARGO_TARGET_DIR/cli/$host/release/bikecraft-cli"
 fi
 check_source_snapshot
 stage_application_source "$resources/OCCT" "$revision"
@@ -105,8 +105,24 @@ dmg_name=
 if [ "${1:-}" = "--dmg" ]; then
   dmg_name="BikeCraft-$version-macos-$arch.dmg"
 fi
+verify_package() (
+  package_root="$payload"
+  if [ -n "$dmg_name" ]; then
+    mount="$(mktemp -d /private/tmp/bikecraft-package.XXXXXX)"
+    if ! hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$staging/$dmg_name"; then
+      rmdir "$mount"
+      exit 1
+    fi
+    trap 'hdiutil detach "$mount" >/dev/null && rmdir "$mount"' EXIT
+    package_root="$mount"
+  fi
+  BIKECRAFT_PACKAGE_ROOT="$package_root" "${BIKECRAFT_PACKAGE_PYTHON:-python3}" \
+    -m pytest -q -p no:cacheprovider "$repo/tests/test_egui_release_gate.py::test_packaged_cli_mcp"
+)
+
 touch "$app"
 package_bundle
+verify_package
 destination="$CARGO_TARGET_DIR/macos/BikeCraft.app"
 rm -rf "$destination"
 mv "$app" "$destination"

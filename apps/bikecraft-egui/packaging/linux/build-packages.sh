@@ -74,7 +74,7 @@ CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
     cargo build --locked --release --features linux-package --target "$target" -p bikecraft-egui --bin bikecraft-linux
 CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
     cargo build --manifest-path "$repo/Cargo.toml" --locked --release \
-        -p bikecraft-cli --features step-source --target "$target" --target-dir "$CARGO_TARGET_DIR/cli"
+        -p bikecraft-cli --bin bikecraft-cli --features step-source --target "$target" --target-dir "$CARGO_TARGET_DIR/cli"
 check_checkout
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -82,7 +82,7 @@ package="$stage/BikeCraft.AppDir"
 binary="$package/usr/bin/bikecraft"
 cli="$package/usr/bin/bikecraft-cli"
 install -Dm755 "$CARGO_TARGET_DIR/$target/release/bikecraft-linux" "$binary"
-install -Dm755 "$CARGO_TARGET_DIR/cli/$target/release/bikecraft" "$cli"
+install -Dm755 "$CARGO_TARGET_DIR/cli/$target/release/bikecraft-cli" "$cli"
 strip --strip-unneeded "$binary" "$cli"
 sh "$here/../icon/build-icons.sh" hicolor "$package/usr/share/icons/hicolor"
 install -Dm644 "$here/bikecraft.desktop" "$package/usr/share/applications/bikecraft.desktop"
@@ -148,6 +148,20 @@ ln -s bikecraft.png "$package/.DirIcon"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$appimagetool" --no-appstream \
     --runtime-file "$runtime" --mksquashfs-opt -processors --mksquashfs-opt "$CARGO_BUILD_JOBS" \
     "$package" "$stage/$appimage"
+
+check_package() {
+    BIKECRAFT_PACKAGE_ROOT="$1" BIKECRAFT_PACKAGE_VERSION="$2" "${BIKECRAFT_PACKAGE_PYTHON:-python3}" \
+        -m pytest -q -p no:cacheprovider "$repo/tests/test_egui_release_gate.py::test_packaged_cli_mcp"
+}
+mkdir -p "$stage/check-deb" "$stage/check-appimage"
+dpkg-deb -x "$stage/$deb" "$stage/check-deb"
+check_package "$stage/check-deb" "$(dpkg-deb -f "$stage/$deb" Version)"
+(
+    cd "$stage/check-appimage"
+    "$stage/$appimage" --appimage-extract >/dev/null
+    test "$(readlink squashfs-root/AppRun)" = usr/bin/bikecraft
+    check_package "$PWD/squashfs-root" "$version"
+)
 
 mv "$stage/$deb" "$stage/$appimage" "$output/"
 ls -lh "$output/$deb" "$output/$appimage"

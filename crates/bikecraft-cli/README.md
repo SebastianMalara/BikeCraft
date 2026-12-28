@@ -4,15 +4,15 @@ Build the first Phase 2 slice and try the commands below.
 
 ```sh
 cargo build --release --locked -p bikecraft-cli
-target/release/bikecraft --help
-target/release/bikecraft solve tests/fixtures/core_contract/v1/road.json
-target/release/bikecraft mcp
+target/release/bikecraft-cli --help
+target/release/bikecraft-cli solve tests/fixtures/core_contract/v1/road.json
+target/release/bikecraft-cli mcp
 ```
 
-Use `target/release/bikecraft mcp` as the MCP subprocess command. The Python
+Use `target/release/bikecraft-cli mcp` as the MCP subprocess command. The Python
 `bikecraft` and `bikecraft-mcp` launchers are available from the development
-checkout or Python wheel. `bikecraft tools`
-prints the same metadata as MCP discovery. `bikecraft call TOOL [JSON_FILE]`
+checkout or Python wheel. `bikecraft-cli tools`
+prints the same metadata as MCP discovery. `bikecraft-cli call TOOL [JSON_FILE]`
 runs any listed tool with identical argument and result JSON. It reads from
 stdin when the filename is omitted or is `-`. Named CLI commands follow their
 Python command's input and output conventions. `core-run REQUEST.json` prints
@@ -42,7 +42,7 @@ definitions are stored once and restored to the tools that reference them.
 Runtime validation uses those schemas and the Rust core domain checks.
 
 The `bikecraft-core-cli` library target exposes the existing presentation
-dispatcher so the versioned native host and `bikecraft mcp` use the same
+dispatcher so the versioned native host and `bikecraft-cli mcp` use the same
 SVG, DXF, PDF and raster encoders.
 
 ## Phase 1 and Phase 3 dependencies
@@ -79,16 +79,16 @@ exactly. CLI witnesses also exercise the binary with its embedded catalog.
 
 ## Size families
 
-Both CLIs accept `bikecraft size-run request.json`. The MCP tool
-`project_size_run` accepts the same JSON object. The native host operation
+The Rust CLI accepts `bikecraft-cli size-run request.json`. The Rust MCP server also implements
+`project_size_run` with the same JSON object. The native host operation
 is `project.size_run`. Neither command writes files.
 
 ```sh
-bikecraft new --preset metal_endurance_road_l > base.json
+bikecraft-cli new --preset metal_endurance_road_l > base.json
 jq '{document:.,action:"preview",rules:{height:1756,height_step:50,group:"male",clearance:50}}' base.json > request.json
-bikecraft size-run request.json > preview.json
+bikecraft-cli size-run request.json > preview.json
 jq --slurpfile preview preview.json '. + {action:"apply",expected:$preview[0].expected,selected:[-2,-1,1,2]}' request.json > apply.json
-bikecraft size-run apply.json | jq .document > family.json
+bikecraft-cli size-run apply.json | jq .document > family.json
 ```
 
 The example keeps L active with S, M, XL and XXL. Signed member IDs stay

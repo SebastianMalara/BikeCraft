@@ -203,7 +203,7 @@ fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) 
                 "protocolVersion": version,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "BikeCraft", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification.",
+                "instructions": "Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Run `bikecraft-cli skill bikecraft-mcp` for the embedded agent guide.",
             })
         }
         "initialize" => return Some(error(id, -32600, "Already initialized")),

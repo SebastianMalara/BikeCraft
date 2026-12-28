@@ -6,10 +6,15 @@ license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+default-run = "bikecraft-cli"
+
+[[bin]]
+name = "bikecraft-cli"
+path = "src/main.rs"
 
 [[bin]]
 name = "bikecraft"
-path = "src/main.rs"
+path = "src/bin/bikecraft.rs"
 
 [features]
 # Native STEP builds (cadrum/OCCT) for the CAD build tools, as in the app.

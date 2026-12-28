@@ -7,7 +7,7 @@ use std::{
 
 use serde_json::{json, Value};
 
-const BIN: &str = env!("CARGO_BIN_EXE_bikecraft");
+const BIN: &str = env!("CARGO_BIN_EXE_bikecraft-cli");
 const FORK: &str = "user:paper-fork";
 
 fn document() -> Value {
