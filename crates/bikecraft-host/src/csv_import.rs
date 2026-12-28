@@ -667,7 +667,7 @@ pub fn import_mapped_row(
 ) -> Result<Value, HostError> {
     let bad_input = |message: &str| HostError::new("import.csv_input", message);
     if text.chars().count() > MAX_BYTES {
-        return Err(bad_input("CSV exceeds 1 MB limit"));
+        return Err(bad_input("CSV exceeds the 1,000,000-character limit"));
     }
     let delimiter = match delimiter {
         "," => ',',

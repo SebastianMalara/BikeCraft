@@ -117,8 +117,11 @@ if [ "$cad_jobs_ok" -ne 1 ]; then
 fi
 grep -E "^test result" "$logs/rust-cad-jobs.log"
 # Rebuild the release binary without the test barrier for the packaged tests.
-cargo build --release --locked -p bikecraft-cli --features bikecraft-core-cli/step,bikecraft-cli/step \
-  >> "$logs/rust.log" 2>&1
+if ! cargo build --release --locked -p bikecraft-cli --features step >> "$logs/rust.log" 2>&1; then
+  tail -50 "$logs/rust.log" >&2
+  echo "Exact native CLI rebuild failed. See $logs." >&2
+  exit 1
+fi
 check_checkout
 
 # The step-only unit tests: atomic publish, the Windows rename name bound and

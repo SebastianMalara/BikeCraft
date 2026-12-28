@@ -47,7 +47,7 @@ fn root() -> Result<PathBuf, &'static str> {
 pub(crate) fn writable(engine: &Engine) -> Result<DirectoryFiles, &'static str> {
     let paths = engine.write_paths.as_ref().ok_or(WRITE_REFUSAL)?;
     let (dir, _) = paths.create_dir(&root()?)?;
-    if dir.exists(MULTIUSER_DB) {
+    if dir.symlink_metadata(MULTIUSER_DB).is_ok() {
         return Err(MULTIUSER_ARCHIVE);
     }
     Ok(DirectoryFiles(dir))
@@ -55,7 +55,7 @@ pub(crate) fn writable(engine: &Engine) -> Result<DirectoryFiles, &'static str> 
 
 fn readable() -> Result<Files, &'static str> {
     let root = root()?;
-    if root.join(MULTIUSER_DB).exists() {
+    if root.join(MULTIUSER_DB).symlink_metadata().is_ok() {
         return Err(MULTIUSER_ARCHIVE);
     }
     Ok(Files(root))

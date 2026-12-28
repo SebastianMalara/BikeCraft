@@ -10,19 +10,35 @@ fn mcp_archive_writes_distinguish_missing_and_disallowed_roots() {
     let dir = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     let missing = dir.path().join("missing");
-    assert_refusal(dir.path(), None, "Start MCP with --allow-path");
+    assert_refusal(dir.path(), None, "Start MCP with --allow-path", false);
     assert_refusal(
         outside.path(),
         Some(dir.path()),
         "outside the allowed directories",
+        false,
     );
-    assert_refusal(&missing, Some(&missing), "was missing at startup");
+    assert_refusal(&missing, Some(&missing), "was missing at startup", false);
     assert!(!missing.exists());
     assert!(dir.path().read_dir().unwrap().next().is_none());
     assert!(outside.path().read_dir().unwrap().next().is_none());
 }
 
-fn assert_refusal(root: &std::path::Path, allowed: Option<&std::path::Path>, message: &str) {
+#[cfg(unix)]
+#[test]
+fn dangling_multiuser_archive_marker_refuses_reads_and_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("studio-multiuser.sqlite");
+    std::os::unix::fs::symlink("missing.sqlite", &marker).unwrap();
+    assert_refusal(dir.path(), Some(dir.path()), "studio-multiuser.sqlite", true);
+    assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+}
+
+fn assert_refusal(
+    root: &std::path::Path,
+    allowed: Option<&std::path::Path>,
+    message: &str,
+    list_refused: bool,
+) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_bikecraft"));
     cmd.arg("mcp");
     if let Some(allowed) = allowed {
@@ -67,7 +83,14 @@ fn assert_refusal(root: &std::path::Path, allowed: Option<&std::path::Path>, mes
         .as_str()
         .unwrap()
         .contains(message));
-    assert_eq!(replies[2]["result"]["isError"], false);
+    assert_eq!(replies[2]["result"]["isError"], list_refused);
+    if list_refused {
+        assert!(replies[2]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains(message));
+        return;
+    }
     assert_eq!(
         serde_json::from_str::<Value>(replies[2]["result"]["content"][0]["text"].as_str().unwrap())
             .unwrap(),

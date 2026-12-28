@@ -194,7 +194,7 @@
   "catalog_export_database": {
     "decision": "retire",
     "lane": "L14",
-    "status": "pending",
+    "status": "done",
     "target": null
   },
   "catalog_source_verify": {
@@ -485,7 +485,7 @@
   "project_wizard": {
     "decision": "retire",
     "lane": "L14",
-    "status": "pending",
+    "status": "done",
     "target": null
   },
   "tandem_build": {

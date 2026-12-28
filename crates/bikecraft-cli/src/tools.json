@@ -759,7 +759,7 @@
     },
     {
       "name": "frame_solve",
-      "description": "Solve centreline points and tube cuts, without modifying SolidCraft.",
+      "description": "Solve frame centreline points and tube cuts.",
       "operation": "frame.solve",
       "adapter": "rename_document",
       "input_schema": {"properties": {"spec": {"$ref": "#/$defs/FrameSpec"}}, "required": ["spec"], "title": "frame_solveArguments", "type": "object"},

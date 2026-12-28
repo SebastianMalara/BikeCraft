@@ -9,12 +9,12 @@ target/release/bikecraft-cli solve tests/fixtures/core_contract/v1/road.json
 target/release/bikecraft-cli mcp
 ```
 
-Use `target/release/bikecraft-cli mcp` as the MCP subprocess command. The Python
-`bikecraft` and `bikecraft-mcp` launchers are available from the development
-checkout or Python wheel. `bikecraft-cli tools`
-prints the same metadata as MCP discovery. `bikecraft-cli call TOOL [JSON_FILE]`
-runs any listed tool with identical argument and result JSON. It reads from
-stdin when the filename is omitted or is `-`. Named CLI commands follow their
+Use `target/release/bikecraft-cli mcp` as the MCP subprocess command.
+`bikecraft-cli tools` prints the same metadata as MCP discovery.
+`bikecraft-cli call TOOL [JSON_FILE]` runs tools that do not need a path grant
+with the same argument and result JSON. It reads from stdin when the filename
+is omitted or is `-`. The `--allow-path` option belongs to `mcp`.
+Start MCP with this option for tools that write files. Named CLI commands follow their
 Python command's input and output conventions. `core-run REQUEST.json` prints
 the versioned envelope and exits with status 2 when the core rejects the request.
 The deprecated Rust alias `bikecraft` keeps stderr reserved for JSON diagnostics
@@ -48,24 +48,8 @@ The `bikecraft-core-cli` library target exposes the existing presentation
 dispatcher so the versioned native host and `bikecraft-cli mcp` use the same
 SVG, DXF, PDF and raster encoders.
 
-## Phase 1 and Phase 3 dependencies
-
-The table records the original migration scope. See [the MCP tool list](../../docs/MCP.md) for the tools available in Rust.
-`project_connectivity` supports frame and assembly inputs with an explicit
-study kind, and saved general graphs. Its portable study-document variants
-need the Phase 1 study loaders.
-
-| Phase | Tools | Required work |
-| --- | --- | --- |
-| 1 | `project_archive_save`, `project_archive_list`, `project_archive_get` | Portable revision storage, listing and archive validation. |
-| 1 | `power_unit_document_create`, `power_unit_document_load`, `power_unit_document_solve`, `power_unit_document_apply_battery`, `power_unit_document_apply_housing`, `tandem_document_create`, `tandem_document_load`, `tandem_document_solve`, `beam_document_create`, `beam_document_load`, `beam_document_solve`, `bakfiets_document_create`, `bakfiets_document_load`, `bakfiets_document_solve` | Versioned portable study documents and validation before invoking the relevant solver. |
-| 1 | `project_wizard`, `frame_to_graph` | Wizard draft transitions, and frame-to-graph conversion with representability checks. |
-| 1 | `geometry_import_bcad`, `geometry_import_csv`, `geometry_import_preset`, `import_preset_save`, `import_preset_list` | Import parsers, mappings, provenance and preset persistence. |
-| 1 | `catalog_validate`, `catalog_source_verify`, `catalog_export_database` | Full candidate catalog validation, supplied-source digest checks and SQLite snapshot export. |
-| 1 | `brake_boss_spacing_check`, `brake_paul_racer_reach_check`, `brake_bolt_projection_check`, `brake_post_mount_thread_check`, `brake_rear_flat_mount_height`, `brake_rear_flat_mount_thickness`, `brake_rear_flat_mount_lateral`, `brake_front_flat_thru_slots`, `brake_front_flat_mount_bracket`, `brake_rear_flat_mount_report`, `brake_is_rear_mount_report`, `brake_is_fork_hole_check`, `brake_is_fork_thickness_check`, `brake_is_fork_axle_check`, `brake_post_mount_lateral_check`, `brake_zipp_rotor_seat_check` | The Python measurement models, source-specific evidence tables and report logic. |
-| 1 + 3 | `build_job_start`, `build_job_status`, `build_job_bodies`, `build_job_body_step`, `build_job_cancel`, `build_job_retry`, `project_task_change_stem`, `project_task_check_cage`, `project_task_import_yoke`, `project_task_mount_supplied_yoke`, `project_task_mount_supplied_accessory`, `project_task_mount_catalog_reference`, `project_task_get` | Persistent jobs and task revisions with verified CAD artifact storage and retrieval. |
-| 3 | `power_unit_build`, `tandem_build`, `tandem_document_build`, `beam_document_build`, `bakfiets_document_build`, `bakfiets_build`, `project_cad_plan`, `project_cad_step`, `assembly_build`, `frame_build`, `document_build` | CAD body plans, isolated builds and STEP verification. Portable-study builds also use Phase 1 loaders. |
-| 3 | `component_asset_verify`, `tube_interior_check`, `tube_interior_check_stations` | STEP byte/unit checks and measurements from verified native and STEP geometry. |
+See the [MCP guide](../../docs/MCP.md) for setup, tool names, STEP support and
+migration from the Python server.
 
 ## Golden tests
 
