@@ -8,20 +8,14 @@ completa finché il titolare e il fornitore di hosting non sono configurati.
 
 ## Pagina sempre raggiungibile
 
-La pagina è `privacy.html`, inclusa nel bundle. Il link statico
-`Privacy e dati locali` è inserito nell'header dell'`index.html` generato, non
-nell'`index.html` sorgente: resta raggiungibile anche se lo script di Studio non
-parte. La nota dell'edizione include lo stesso link. La guida utente
-`guide.html` rimanda alla pagina Privacy dalla testata, dalla sezione dedicata
-e dal footer. Non serve alcuna modifica a `index.html`, `studio.js`,
-`studio.py`, `messages.js` o allo schema `project_wizard`/`rider` (file di
-G4wp2).
+La pagina è `privacy.html`, inclusa nel bundle. La guida utente `guide.html`
+rimanda alla pagina Privacy dalla testata, dalla sezione dedicata e dal footer.
 
-La lingua segue la stessa regola di Studio concordata con G4wp2:
+La lingua della pagina segue questa regola:
 
-1. `?lang=it|en|de|es|fr|pt` è solo un hook di prova della pagina.
-2. Una preferenza salvata in `bikecraft:preferences:v1.ui_language` ha la
-   precedenza (una preferenza salvata è una scelta esplicita).
+1. `?lang=it|en|de|es|fr|pt` sceglie la lingua.
+2. Altrimenti vale la preferenza salvata da una versione precedente in
+   `bikecraft:preferences:v1.ui_language`.
 3. Altrimenti si usa `navigator.languages` in ordine, normalizzando `it-IT` a
    `it`, ignorando le lingue non supportate e usando `en` come fallback.
 4. La pagina non scrive nuove preferenze e non crea storage per la lingua.
