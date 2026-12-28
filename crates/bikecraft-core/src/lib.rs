@@ -2559,6 +2559,64 @@ mod member_materials_tests {
     }
 
     #[test]
+    fn longtail_apply_judges_a_strut_on_the_new_deck() {
+        let res = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-wizard-project.json"
+        ))
+        .unwrap();
+        // About 30 mm long on the 150 mm deck with the old axle, 50 mm on the 250 mm one.
+        let topology = &mut doc["geometry"]["topology"];
+        topology["joints"].as_array_mut().unwrap().push(
+            json!({"id": "mine-end", "reference": "bb", "position_mm": [-103.36, 75.0, 329.5]}),
+        );
+        topology["extra_tubes"].as_array_mut().unwrap().push(
+            json!({"id": "mine", "start": {"tube": "joint:longtail-front-left", "fraction": 0.0},
+                "end": {"tube": "joint:mine-end", "fraction": 0.0}, "diameter_mm": 16.0, "wall_mm": 1.0}),
+        );
+        call(
+            "project.longtail.apply",
+            json!({"document": doc, "geometry": {"chainstay": 620.0},
+                "configuration": {"deck_width_mm": 250.0}}),
+            &res,
+        );
+    }
+
+    #[test]
+    fn longtail_apply_keeps_what_the_frame_edit_says_of_a_number() {
+        let res = resources();
+        let doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let reach = doc["geometry"]["reach"].as_f64().unwrap();
+        // A change too small to count is not one, as in the frame edit.
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": doc, "geometry": {"reach": reach + 5e-10}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_eq!(next["geometry"]["reach"].as_f64(), Some(reach));
+        // A value the frame derives comes with its evidence.
+        let mut driven = doc.clone();
+        driven["constraints"]["rear_mode"] = json!("rear_axle_seat_horizontal");
+        let driven =
+            call("document.normalize", json!({"document": driven}), &res)["document"].clone();
+        let next = call(
+            "project.longtail.apply",
+            json!({"document": driven, "geometry": {"bb_drop": 50.0}}),
+            &res,
+        )["document"]
+            .clone();
+        assert_ne!(
+            next["geometry"]["chainstay"],
+            driven["geometry"]["chainstay"]
+        );
+        assert_eq!(
+            next["evidence"]["chainstay"]["note"],
+            "Updated by geometry transaction."
+        );
+    }
+
+    #[test]
     fn a_resent_seat_joint_inset_leaves_a_hosted_stay_where_it_is() {
         let res = resources();
         let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();

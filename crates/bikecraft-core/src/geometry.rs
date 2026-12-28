@@ -334,8 +334,8 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     solve_with_seat_policy(spec, resources, false, true)
 }
 
-/// The frame under a Long-tail deck that is studied or about to be replaced: the
-/// new deck is judged on its own, so the frame's saved one is not.
+/// The frame under a Long-tail deck study: the study brings its own deck and
+/// reports its own gap, so the frame's deck is not judged.
 pub(crate) fn solve_for_deck_study(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     solve_with_seat_policy(spec, resources, false, false)
 }

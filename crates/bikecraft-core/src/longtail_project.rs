@@ -285,6 +285,7 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             g.insert(key.clone(), value.clone());
         }
     }
+    let mut evidence = Vec::new();
     // A number that moves is a frame edit too: what that refuses is refused here,
     // and what it derives comes with it.
     let moved: serde_json::Map<String, Value> = payload
@@ -297,9 +298,13 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .collect();
     if payload.get("document").is_some() && !moved.is_empty() {
         let edited = crate::projects::driven_geometry(&source, moved, resources)?;
+        // The frame edit's numbers, with the evidence it wrote for them.
         for (key, value) in edited["geometry"].as_object().into_iter().flatten() {
-            if value.is_number() && source["geometry"][key.as_str()].as_f64() != value.as_f64() {
+            if value.is_number() && g.get(key).and_then(Value::as_f64) != value.as_f64() {
                 g.insert(key.clone(), value.clone());
+            }
+            if value.is_number() && source["geometry"][key.as_str()].as_f64() != value.as_f64() {
+                evidence.push((key.clone(), edited["evidence"][key.as_str()].clone()));
             }
         }
     }
@@ -312,6 +317,9 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     }
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());
+    for (key, entry) in evidence {
+        document["evidence"][key] = entry;
+    }
     // The rebuilt rear has no bridges.
     models::retain_member_materials(&source, &mut document);
     // A Long-tail's own collar station cannot move here (seat length and inset are

@@ -675,7 +675,7 @@ pub(crate) fn apply_geometry_with_components(
     saddle_references: Option<(crate::interfaces::Vector, crate::interfaces::Vector)>,
     seating: Option<&mut crate::seating::Seating>,
     bound_slider: bool,
-    judge_deck: bool,
+    solve: bool,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -1320,17 +1320,16 @@ pub(crate) fn apply_geometry_with_components(
             }
         }
     }
-    let spec = models::frame_spec(&result["geometry"])?;
-    if judge_deck {
+    if solve {
+        let spec = models::frame_spec(&result["geometry"])?;
         geometry::solve(&spec, resources)?;
-    } else {
-        geometry::solve_for_deck_study(&spec, resources)?;
     }
     Ok(result)
 }
 
 /// The frame's own edit of some numbers, for an operation that then replaces the
-/// Long-tail deck: what it refuses and what it derives, without judging that deck.
+/// Long-tail deck: what it refuses and what it derives. It is not solved: the old
+/// deck and members are about to go, and the caller solves what replaces them.
 pub(crate) fn driven_geometry(
     document: &Value,
     changes: serde_json::Map<String, Value>,
