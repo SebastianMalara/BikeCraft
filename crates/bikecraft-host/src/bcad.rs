@@ -336,6 +336,7 @@ pub fn import(
     let mut mapped: Vec<Value> = Vec::new();
     let mut warnings: Vec<&str> = Vec::new();
     let mut evidence = base["evidence"].as_object().cloned().unwrap_or_default();
+    let mut file_values = Map::new();
     let reference = format!("bcad-sha256:{digest}");
 
     enum Dest {
@@ -362,7 +363,10 @@ pub fn import(
             return Ok(());
         }
         let source_value = match t.computed {
-            Some(value) => value,
+            Some(value) => {
+                file_values.insert(t.key.into(), json!(numeric(&properties, t.key)?));
+                value
+            }
             None => numeric(&properties, t.key)?,
         };
         mapped.push(json!({"key": t.key, "field": t.label.as_deref().unwrap_or(t.field), "value": source_value, "unit": t.unit}));
@@ -627,6 +631,7 @@ pub fn import(
         match drop {
             Some(drop) => {
                 let level = json!((straight * straight - drop * drop).sqrt());
+                file_values.insert("FCD textfield".into(), json!(straight));
                 if let Some(row) = mapped.iter_mut().find(|row| row["field"] == "front_center") {
                     row["value"] = level.clone();
                 }
@@ -718,6 +723,7 @@ pub fn import(
         "bcad_sha256": digest,
         "preset": preset,
         "mapped_fields": mapped,
+        "file_values": file_values,
         "assumed_fields": assumed,
         "ignored_count": list.len() - mapped_keys.len(),
         "warnings": warnings,

@@ -563,8 +563,15 @@ fn alert_texts(h: &Harness<'static, State>) -> Vec<String> {
         .collect()
 }
 
-/// Tests 1-2 (+ extra item 1): two-row CSV shows `In the file`, tilt sentence, each row's
-/// own ground Reach (375.3 / 395.5) regardless of the open bike, and Chainstay stays single-value.
+fn status_texts(h: &Harness<'static, State>) -> Vec<String> {
+    h.query_all_by(|n| n.role() == egui::accesskit::Role::Status)
+        .filter_map(|n| n.accesskit_node().label())
+        .collect()
+}
+
+/// Tests 1-2 (+ extra item 1, findings 3 & 5): two-row CSV shows `In the file`, tilt sentence,
+/// each row's own ground Reach (375.3 / 395.5), 1-decimal seat angle (73.4°), named row checkboxes,
+/// and Chainstay stays single-value.
 #[test]
 fn import_review_csv_shows_in_file_and_ground_values_per_row() {
     let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
@@ -573,9 +580,16 @@ fn import_review_csv_shows_in_file_and_ground_values_per_row() {
     open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
     let labels = dialog_labels(&h);
     assert!(labels.iter().any(|l| l == "In the file"), "{labels:?}");
-    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.63°")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.63°") && l.contains("front higher")), "{labels:?}");
     assert!(labels.iter().any(|l| l.contains("Reach: 382 mm; Ground 375.3 mm")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Seat angle (chord): 74°; Ground 73.4°")), "{labels:?}");
     assert!(labels.iter().any(|l| l.contains("Direct chainstay length: 420 mm") && !l.contains("Ground")), "{labels:?}");
+    let row_checks: Vec<Option<String>> = h
+        .query_all_by(|n| n.role() == egui::accesskit::Role::CheckBox)
+        .map(|n| n.accesskit_node().label())
+        .collect();
+    assert!(row_checks.iter().any(|l| l.as_deref() == Some("Row 0")), "row 0 checkbox needs accessible name: {row_checks:?}");
+    assert!(row_checks.iter().any(|l| l.as_deref() == Some("Row 1")), "row 1 checkbox needs accessible name: {row_checks:?}");
 
     app(&mut h).show_csv_model(1);
     settle(&mut h);
@@ -592,8 +606,21 @@ fn import_review_bcad_level_without_fork_and_effective_top_tube() {
     open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
     let labels = dialog_labels(&h);
     assert!(labels.iter().any(|l| l == "In the file"), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("FORK0L: 380 mm; Converted 382.9 mm")), "FORK0L must show file value 380 and Converted 382.9: {labels:?}");
     assert!(!labels.iter().any(|l| l.contains("With both wheels on the ground")), "{labels:?}");
     assert!(!labels.iter().any(|l| l.contains("; Ground ")), "{labels:?}");
+
+    // Mode-1 front centre converted from straight 595 mm -> file value stays 595 mm, Converted 590.6 mm.
+    let fc_path = scratch("fc-converted.bcad");
+    let raw = std::fs::read_to_string(repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")).unwrap();
+    let fc_bcad = raw
+        .replace("<entry key=\"Top tube front center measure style\">3</entry>", "<entry key=\"Top tube front center measure style\">1</entry>")
+        .replace("<entry key=\"FCD textfield\">380</entry>", "<entry key=\"FCD textfield\">595</entry>")
+        .replace("<entry key=\"Stack\">571</entry>", "");
+    std::fs::write(&fc_path, fc_bcad).unwrap();
+    open_file(&mut h, Purpose::Bcad, fc_path);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("FCD textfield: 595 mm") && l.contains("Converted 590.6 mm")), "FCD must show file 595 and Converted 590.6: {labels:?}");
 
     // Without fork length, preset fork tilts the frame.
     let raw = std::fs::read_to_string(repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")).unwrap();
@@ -670,6 +697,10 @@ fn import_review_bikegeocalc_calculated_rows_and_headset_tilt() {
     assert!(labels[calc_pos..].len() >= 3, "expected calculated rows below heading: {:?}", &labels[calc_pos..]);
     let in_file_pos = labels.iter().position(|l| l == "In the file").expect("In the file heading");
     assert!(calc_pos > in_file_pos, "calculated section must sit below file rows");
+    for derived in ["Axle to crown", "Hoods from handlebar", "Saddle reference from bottom bracket", "Reach", "Stack", "Head angle", "Seat angle"] {
+        assert!(!labels[in_file_pos..calc_pos].iter().any(|l| l.contains(derived)), "{derived} must not sit under In the file: {:?}", &labels[in_file_pos..calc_pos]);
+        assert!(labels[calc_pos..].iter().any(|l| l.contains(derived)), "{derived} should sit under Calculated by BikeCraft: {:?}", &labels[calc_pos..]);
+    }
 
     let mut json: serde_json::Value = serde_json::from_str(&raw).unwrap();
     json.as_object_mut().unwrap().remove("headsetBottomStack");
@@ -677,6 +708,7 @@ fn import_review_bikegeocalc_calculated_rows_and_headset_tilt() {
     settle(&mut h);
     let labels = dialog_labels(&h);
     assert!(labels.iter().any(|l| l.contains("With both wheels on the ground")), "missing headsetBottomStack should tilt: {labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Ground 73.8°")), "seat angle second line must use 1 decimal: {labels:?}");
     assert!(labels.iter().any(|l| l.contains("; Ground ")), "{labels:?}");
 }
 
@@ -725,6 +757,8 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
     assert!(btn.accesskit_node().is_disabled());
     assert_eq!(btn.accesskit_node().description().as_deref(), Some("Choose at least one row."));
+    let announced = status_texts(&h).into_iter().chain(alert_texts(&h)).filter(|t| t.trim_end_matches('\u{200b}') == "Choose at least one row.").count();
+    assert_eq!(announced, 1, "chooseRow must be announced once: status={:?} alert={:?}", status_texts(&h), alert_texts(&h));
 
     // Multi-row CSV: previewed row 0 unsolvable, chosen row 1 good -> button ENABLED.
     if let Some(review) = app(&mut h).import_review.as_mut() {

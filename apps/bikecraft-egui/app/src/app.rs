@@ -187,6 +187,10 @@ pub struct Imported {
     pub rows: Vec<(String, String)>,
     /// Raw geometry field key corresponding to each entry in `rows`.
     pub row_keys: Vec<Option<String>>,
+    /// Converted value shown on the second line when `rows[i]` shows the raw file number.
+    pub row_converted: Vec<Option<String>>,
+    /// `true` when `rows[i]` was calculated by BikeCraft rather than read verbatim from the file.
+    pub row_calculated: Vec<bool>,
     pub notes: Vec<String>,
 }
 
@@ -198,6 +202,8 @@ pub struct ImportReview {
     pub result: Result<Imported, String>,
     /// Translated engine error when reading succeeded but solving failed.
     pub solve_error: Option<String>,
+    /// Non-error disabled reason announced politely (e.g. `Choose at least one row.`).
+    pub reason_status: Option<String>,
 }
 
 impl ImportReview {
@@ -3743,12 +3749,24 @@ impl BikeCraftApp {
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();
             let mut row_keys = Vec::new();
+            let mut row_converted = Vec::new();
+            let file_values = &report["file_values"];
             for m in mapped {
                 let field = m["field"].as_str().unwrap_or("");
-                let label = lang.f("import.pair", &[("label", &self.import_field(field)), ("value", m["key"].as_str().unwrap_or(""))]);
-                rows.push((label, self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
+                let key_name = m["key"].as_str().unwrap_or("");
+                let unit = m["unit"].as_str().unwrap_or("");
+                let label = lang.f("import.pair", &[("label", &self.import_field(field)), ("value", key_name)]);
+                let raw = file_values.get(key_name).filter(|v| v.as_f64() != m["value"].as_f64());
+                if let Some(raw_val) = raw {
+                    rows.push((label, self.quantity(raw_val, unit)));
+                    row_converted.push(Some(self.quantity(&m["value"], unit)));
+                } else {
+                    rows.push((label, self.quantity(&m["value"], unit)));
+                    row_converted.push(None);
+                }
                 row_keys.push((!field.is_empty()).then(|| field.to_owned()));
             }
+            let row_calculated = vec![false; rows.len()];
             let preset_name = self.starters.iter().find(|s| s.0 == preset).map_or(preset.clone(), |s| s.1.clone());
             let mut notes = vec![lang.f(
                 "import.presetNotes",
@@ -3768,12 +3786,15 @@ impl BikeCraftApp {
                 document: import.document,
                 rows,
                 row_keys,
+                row_converted,
+                row_calculated,
                 notes,
             }
         });
         // A file arriving is an attempt: the same refusal twice is said twice.
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result, solve_error: None });
+        self.import_review =
+            Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result, solve_error: None, reason_status: None });
     }
 
     fn worded_now(&self) -> Worded {
@@ -3805,21 +3826,26 @@ impl BikeCraftApp {
         let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
             let mut rows = Vec::new();
             let mut row_keys = Vec::new();
-            for m in ["read", "derived"].iter().flat_map(|k| r[*k].as_array().cloned().unwrap_or_default()) {
-                let field = m["field"].as_str().unwrap_or("");
-                rows.push((self.import_field(field), self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
-                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+            let mut row_calculated = Vec::new();
+            for (is_calc, k) in [(false, "read"), (true, "derived")] {
+                for m in r[k].as_array().cloned().unwrap_or_default() {
+                    let field = m["field"].as_str().unwrap_or("");
+                    rows.push((self.import_field(field), self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
+                    row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+                    row_calculated.push(is_calc);
+                }
             }
+            let row_converted = vec![None; rows.len()];
             let lang = self.lang();
             let mut notes = Vec::new();
             if let Some(bsd) = r["assumed_bsd_mm"].as_f64() {
                 notes.push(lang.f("bikegeocalc.defaultRim", &[("diameter", &format!("{bsd:.0}"))]));
             }
             let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
-            Imported { document: r["document"].clone(), name, rows, row_keys, notes }
+            Imported { document: r["document"].clone(), name, rows, row_keys, row_converted, row_calculated, notes }
         });
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result, solve_error: None });
+        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result, solve_error: None, reason_status: None });
     }
 
     /// Read a CSV text with its preset and units and show the review: every row
@@ -3881,20 +3907,32 @@ impl BikeCraftApp {
         });
         let result = result.map(|notes| self.csv_imported(&csv, notes));
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result, solve_error: None });
+        self.import_review =
+            Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result, solve_error: None, reason_status: None });
     }
 
     /// The review's dimensions and title for the shown model of a CSV import.
     fn csv_imported(&self, csv: &CsvImport, notes: Vec<String>) -> Imported {
         let lang = self.lang();
         let Some(model) = csv.models.get(csv.shown) else {
-            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), row_keys: Vec::new(), notes };
+            return Imported {
+                document: Value::Null,
+                name: String::new(),
+                rows: Vec::new(),
+                row_keys: Vec::new(),
+                row_converted: Vec::new(),
+                row_calculated: Vec::new(),
+                notes,
+            };
         };
+        let n = model.rows.len();
         Imported {
             name: model.label(lang),
             document: model.document.clone(),
             rows: model.rows.clone(),
             row_keys: model.row_keys.clone(),
+            row_converted: vec![None; n],
+            row_calculated: vec![false; n],
             notes,
         }
     }
