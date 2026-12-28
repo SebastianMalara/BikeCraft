@@ -515,6 +515,25 @@ mod tests {
         assert_ne!(prefix(&doc).unwrap(), stem);
     }
 
+    /// A file of an archive that stores its files as they are.
+    fn stored(zip: &[u8], name: &str) -> Vec<u8> {
+        let number = |at: usize, len: usize| zip[at..at + len].iter().rev().fold(0, |n, &b| n << 8 | usize::from(b));
+        let header = (0..zip.len() - 30)
+            .find(|&at| zip[at..].starts_with(b"PK\x03\x04") && zip[at + 30..].starts_with(name.as_bytes()) && number(at + 26, 2) == name.len())
+            .unwrap_or_else(|| panic!("no {name}"));
+        let data = header + 30 + name.len() + number(header + 28, 2);
+        zip[data..data + number(header + 18, 4)].to_vec()
+    }
+
+    /// The text of a PDF on one line, as `pdftotext` reads it.
+    fn pdf_text(pdf: &[u8]) -> String {
+        let path = std::env::temp_dir().join(format!("bikecraft-family-{}.pdf", std::process::id()));
+        std::fs::write(&path, pdf).unwrap();
+        let out = std::process::Command::new("pdftotext").arg(&path).arg("-").output().expect("this test needs pdftotext");
+        std::fs::remove_file(path).unwrap();
+        String::from_utf8(out.stdout).unwrap().split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
     fn bench_frame() -> BikeCraftApp {
         let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
         app.new_from_starter("metal_endurance_road_m");
@@ -1029,9 +1048,21 @@ mod tests {
         let refused = |app: &mut BikeCraftApp, lang: crate::i18n::Lang| {
             app.settings.lang = lang;
             let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(app).unwrap() else { panic!("expected archive") };
-            let report = family::encode(*package, app.engine.resources()).unwrap().manifest;
-            assert!(report["files"].as_array().unwrap().iter().any(|f| f["file"] == "family.pdf"), "{report}");
-            report["skipped"].as_array().unwrap().iter().find(|f| f["joint"] == "drill:head_tube").cloned().unwrap_or_else(|| panic!("{report}"))
+            let written = family::encode(*package, app.engine.resources()).unwrap();
+            let report = written.manifest;
+            let entry = report["skipped"].as_array().unwrap().iter().find(|f| f["joint"] == "drill:head_tube").cloned();
+            let entry = entry.unwrap_or_else(|| panic!("{report}"));
+            // The summary's own note: the template left out, and why.
+            let text = pdf_text(&stored(&written.bytes, "family.pdf"));
+            let name = match lang {
+                crate::i18n::Lang::De => "Steuerrohr",
+                _ => "Head tube",
+            };
+            let why: String = entry["message"].as_str().unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
+            let start: String = why.chars().take(30).collect();
+            let note = text.split(&start).next().unwrap();
+            assert!(text.contains(&start) && note.rsplit(" · ").nth(1).is_some_and(|named| named.contains(name)), "{name} / {start}: {text}");
+            entry
         };
         let (en, de) = (refused(&mut app, crate::i18n::Lang::En), refused(&mut app, crate::i18n::Lang::De));
         assert_eq!(en["reason"], "caption_room", "{en}");
