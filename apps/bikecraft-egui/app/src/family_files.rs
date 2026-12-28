@@ -1055,6 +1055,58 @@ mod tests {
         assert!(clash("seat_left", "stoker-seat").contains("stoker-seat"));
     }
 
+    /// M8: main had no word for these three added tubes, so `reason` keeps their
+    /// ids as the report sends them; `message` says the name the person typed.
+    #[test]
+    fn an_added_tube_main_had_no_word_for_stays_its_id_in_reason() {
+        use crate::i18n::Lang;
+        const NAMES: [&str; 3] = ["stoker-seat", "longherone-left", "longherone-drive"];
+        let mut app = bench_frame();
+        let mut document = app.doc().document.clone();
+        // Three crossing tubes: each one clashes with another.
+        let tubes: Vec<Value> = NAMES
+            .iter()
+            .zip([(0.2, 0.8), (0.8, 0.2), (0.5, 0.5)])
+            .map(|(id, (a, b))| {
+                json!({"id":id,"start":{"tube":"seat_tube","fraction":a},"end":{"tube":"down_tube","fraction":b},
+                    "diameter_mm":25.0,"wall_mm":1.0})
+            })
+            .collect();
+        document["geometry"]["topology"] = json!({"extra_tubes":tubes});
+        app.commit(document, "size_run", "");
+        add_a_size(&mut app, -2);
+        app.doc_mut().sheet.selected_sizes = vec![-2];
+        for (lang, main) in [
+            (Lang::It, "Possibile interferenza tra tubi"),
+            (Lang::En, "Possible tube intersection"),
+            (Lang::De, "Mögliche Rohrüberschneidung"),
+            (Lang::Es, "Posible cruce de tubos"),
+            (Lang::Fr, "Intersection possible de tubes"),
+            (Lang::Pt, "Possível interseção de tubos"),
+        ] {
+            app.settings.lang = lang;
+            let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(&app).unwrap() else { panic!("expected archive") };
+            let report = family::encode(*package, app.engine.resources()).unwrap().manifest;
+            let skipped = report["skipped"].as_array().unwrap().iter().find(|f| !f["withheld"].is_null()).unwrap_or_else(|| panic!("{report}"));
+            let (reason, message) = (skipped["reason"].as_str().unwrap(), skipped["message"].as_str().unwrap());
+            for name in NAMES {
+                assert!(reason.contains(&format!("extra_tube_{name}")), "{name}: {reason}");
+                assert!(message.contains(name), "{name}: {message}");
+            }
+            assert!(message.contains(&format!("{main} · ")) && !message.contains("extra_tube_"), "{message}");
+            // main's sentence with the ids as sent, and nothing else in their place.
+            let mut said = 0;
+            for part in reason.split(", ").filter(|p| p.starts_with(main)) {
+                let pair = part.strip_prefix(&format!("{main} · ")).unwrap_or_else(|| panic!("{part}"));
+                for id in pair.split(" / ").filter(|id| NAMES.iter().any(|n| id.contains(n))) {
+                    assert!(NAMES.iter().any(|n| id == format!("extra_tube_{n}")), "{part}");
+                    said += 1;
+                }
+            }
+            assert!(said >= 3, "{reason}");
+        }
+    }
+
     /// S8: an added tube's end is named, never its id.
     #[test]
     fn an_added_tube_s_end_is_named_on_its_label() {

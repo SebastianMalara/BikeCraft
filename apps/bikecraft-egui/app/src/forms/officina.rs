@@ -273,10 +273,6 @@ pub(crate) fn recorded_word(lang: Lang, key: &str) -> Option<&'static str> {
 /// short names; a tube without one and the joint are their ids.
 pub(crate) fn recorded_diagnostic(lang: Lang, d: &Value) -> String {
     let member = |id: &str| {
-        // Main had no word for these.
-        if matches!(id, "longherone-left" | "longherone-drive" | "stoker-seat") {
-            return id.to_owned();
-        }
         let lookup = match id {
             "chain_left" => "chainstay_left",
             "chain_drive" => "chainstay_drive",
@@ -285,7 +281,11 @@ pub(crate) fn recorded_diagnostic(lang: Lang, d: &Value) -> String {
             "steering_column" => "steering-column",
             other => other,
         };
-        let word = |key: &str| recorded_word(lang, &format!("shop.memberLabels.{key}")).map(str::to_owned);
+        // Main had no word for the three left out, with the prefix or without.
+        let word = |key: &str| {
+            let new = matches!(key, "longherone-left" | "longherone-drive" | "stoker-seat");
+            recorded_word(lang, &format!("shop.memberLabels.{key}")).filter(|_| !new).map(str::to_owned)
+        };
         word(lookup).or_else(|| word(id.strip_prefix("extra_tube_")?)).unwrap_or_else(|| id.to_owned())
     };
     diagnostic(lang, d, &member, &str::to_owned)
