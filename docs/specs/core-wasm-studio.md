@@ -15,7 +15,7 @@ python scripts/build_wasm.py
 bikecraft studio
 ```
 
-Lo script compila in release con `--locked` e genera il modulo e il glue web in `src/bikecraft/studio_assets/wasm/`. Cerca la CLI prima nel percorso indicato da `BIKECRAFT_WASM_BINDGEN`, poi in `build/tools/bin` e infine nel `PATH`; rifiuta versioni differenti. Gli asset generati non sono sorgenti e vanno ricostruiti dopo un checkout o una modifica al core. L'assenza degli asset rende indisponibile il calcolo locale: il messaggio nello Studio offre il recupero dopo la compilazione e il riavvio.
+Lo script compila in release con `--locked` e genera il modulo e il glue web in `build/reference-wasm/`. Cerca la CLI prima nel percorso indicato da `BIKECRAFT_WASM_BINDGEN`, poi in `build/tools/bin` e infine nel `PATH`; rifiuta versioni differenti. Gli asset generati non sono sorgenti e vanno ricostruiti dopo un checkout o una modifica al core. L'assenza degli asset rende indisponibile il calcolo locale: il messaggio nello Studio offre il recupero dopo la compilazione e il riavvio.
 
 ## Verifica e misure
 

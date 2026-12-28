@@ -21,7 +21,7 @@ Fonti del comportamento web: [guida file della 0.47.0](https://github.com/tangen
 
 ## Confine fra geometria e modello CAD
 
-Il binding WASM espone `Engine.execute` sullo stesso core Rust dell'host. `frame.solve`, `tube.cut`, `assembly.solve` e `frame.miter` producono dati geometrici strutturati. La presentazione usa tali dati per viste, tavole e disegni. La mesh mostrata dal visualizzatore CAD della Self-hosted viene scaricata dalla build locale. Quel visualizzatore contiene un lettore OBJ. [Contratto Rust](../../crates/bikecraft-core/src/lib.rs) · [Binding WASM](../../crates/bikecraft-wasm/src/lib.rs) · [Lettore della mesh](../../src/bikecraft/studio_assets/cad-preview.js)
+Il binding WASM espone `Engine.execute` sullo stesso core Rust dell'host. `frame.solve`, `tube.cut`, `assembly.solve` e `frame.miter` producono dati geometrici strutturati. La presentazione usa tali dati per viste, tavole e disegni. La mesh mostrata dal visualizzatore CAD della Self-hosted viene scaricata dalla build locale. Quel visualizzatore contiene un lettore OBJ. [Contratto Rust](../../crates/bikecraft-core/src/lib.rs) · [Binding WASM](../../crates/bikecraft-wasm/src/lib.rs) · Lettore della mesh
 
 | Parte | Già calcolato in Rust/WASM | Lavoro eseguito oggi in Python per SolidCraft |
 |---|---|---|
@@ -69,9 +69,9 @@ solidcraft-cli run commands.json --save frame-native.json --json-out misure.json
 
 ## Percorso consegnato nella 1.0
 
-La generazione resta nella Self-hosted. Da BikeCraft Online si salva il JSON e lo si apre nella Self-hosted. Dopo **Genera 3D → Genera con SolidCraft**, in **Risultati 3D** il comando **Apri in SolidCraft web** è accanto a **File SolidCraft**. Disponibile anche accanto al nativo dello studio beam. Scarica il nativo verificato della revisione e apre l'editor pubblico in una nuova scheda. L'utente sceglie **File → Open from computer** e seleziona il file. BikeCraft non invia il progetto a SolidCraft. [Guida utente](../../src/bikecraft/studio_assets/guide.html#elaborati) · [Guida di SolidCraft](https://docs.solidcraft.io/guide/getting-started.html)
+La generazione resta nella Self-hosted. Da BikeCraft Online si salva il JSON e lo si apre nella Self-hosted. Dopo **Genera 3D → Genera con SolidCraft**, in **Risultati 3D** il comando **Apri in SolidCraft web** è accanto a **File SolidCraft**. Disponibile anche accanto al nativo dello studio beam. Scarica il nativo verificato della revisione e apre l'editor pubblico in una nuova scheda. L'utente sceglie **File → Open from computer** e seleziona il file. BikeCraft non invia il progetto a SolidCraft. Guida utente · [Guida di SolidCraft](https://docs.solidcraft.io/guide/getting-started.html)
 
-Il browser richiede solo la pagina iniziale dell'editor, senza referrer, parametri o collegamento alla scheda di origine. Il parametro `?open=` richiederebbe che l'editor possa recuperare il progetto da un URL ospitato. La scheda Self-hosted ricorda la richiesta di download per URL di artefatto, anche dopo un ricaricamento. Se il download è stato annullato o il file è stato cancellato, **File SolidCraft** consente di scaricarlo di nuovo. [Modulo Studio](../../src/bikecraft/studio_assets/solidcraft-web.js)
+Il browser richiede solo la pagina iniziale dell'editor, senza referrer, parametri o collegamento alla scheda di origine. Il parametro `?open=` richiederebbe che l'editor possa recuperare il progetto da un URL ospitato. La scheda Self-hosted ricorda la richiesta di download per URL di artefatto, anche dopo un ricaricamento. Se il download è stato annullato o il file è stato cancellato, **File SolidCraft** consente di scaricarlo di nuovo. Modulo Studio
 
 Lo smoke genera Albarda Custom M attraverso Studio, confronta lo SHA-256 del file scaricato con il manifest e riapre quel file con la CLI SolidCraft. Controlla nove corpi chiusi per nome, i testi nelle sei lingue, l'attivazione da tastiera e i due ordini di download. Il test intercetta la sola navigazione verso l'editor per verificare destinazione, metodo, assenza di corpo e referrer senza dipendere dal sito esterno. Per ripeterlo, avviare Studio con SolidCraft disponibile e indicare il suo URL:
 
@@ -85,7 +85,7 @@ La prova dal vivo ha aperto la pagina iniziale dell’editor pubblico 0.47.0 e v
 
 Il modulo viene richiesto solo dall'host con capacità CAD. La nota Online e la guida descrivono il percorso in testo semplice. Sul bundle statico la prova browser ha contato 88 GET a risorse locali, zero chiamate a `/api/` e zero richieste esterne. La prova di parità ha confrontato 405 risposte con la Self-hosted. [Smoke Self-hosted](../../scripts/studio_solidcraft_web_smoke.cjs) · [Smoke Online](../../scripts/static_bundle_smoke.cjs) · [Parità](../../scripts/online_host_parity.cjs)
 
-Per integrare le schede di Studio, conservare i link nativi `#native` e `#beam-study-native` nei rispettivi gruppi `#downloads` e `#beam-study-downloads`, la registrazione dell'asset `/solidcraft-web.js` nell'host e l'import dinamico condizionato da `hostCapabilities.cad` in `studio.js`. Il modulo crea il pulsante e il testo con le due chiavi `build.solidcraftWeb.open` e `build.solidcraftWeb.help` dei cataloghi. Gli agganci sono già nel merge `b6693d4`. Lo smoke ripetuto su quel merge ha riaperto nove corpi chiusi, verificato tre aperture su gesto esplicito e due download nei due ordini. Sul bundle integrato sono passati di nuovo il controllo delle 88 GET locali e i 405 confronti di parità. [Route dell'host](../../src/bikecraft/studio.py) · [Avvio di Studio](../../src/bikecraft/studio_assets/studio.js) · [Modulo del comando](../../src/bikecraft/studio_assets/solidcraft-web.js)
+Per integrare le schede di Studio, conservare i link nativi `#native` e `#beam-study-native` nei rispettivi gruppi `#downloads` e `#beam-study-downloads`, la registrazione dell'asset `/solidcraft-web.js` nell'host e l'import dinamico condizionato da `hostCapabilities.cad` in `studio.js`. Il modulo crea il pulsante e il testo con le due chiavi `build.solidcraftWeb.open` e `build.solidcraftWeb.help` dei cataloghi. Gli agganci sono già nel merge `b6693d4`. Lo smoke ripetuto su quel merge ha riaperto nove corpi chiusi, verificato tre aperture su gesto esplicito e due download nei due ordini. Sul bundle integrato sono passati di nuovo il controllo delle 88 GET locali e i 405 confronti di parità. [Route dell'host](../../src/bikecraft/studio.py) · Avvio di Studio · Modulo del comando
 
 ## Compatibilità STEP della Self-hosted
 
@@ -158,7 +158,7 @@ Sulla 0.24.1 anche il codice precedente, estratto da `c3993bf4`, fallisce la rev
 
 ### Versione di riferimento per la Self-hosted 1.0
 
-**SolidCraft 0.48.1 è la versione minima supportata.** È la versione verificata su macOS che, fra le tre confrontate, combina la revisione nativa testata con la lettura completa anche degli STEP Albarda originali. La 0.44.1 mantiene la compatibilità con il piano corretto. La 0.24.1 mantiene la compatibilità con la build da documento e le riaperture Albarda, con i limiti di revisione descritti sopra. La qualifica qui riportata copre macOS arm64. [Guida Self-hosted](../deploy/self-hosting.md)
+**SolidCraft 0.48.1 è la versione minima supportata.** È la versione verificata su macOS che, fra le tre confrontate, combina la revisione nativa testata con la lettura completa anche degli STEP Albarda originali. La 0.44.1 mantiene la compatibilità con il piano corretto. La 0.24.1 mantiene la compatibilità con la build da documento e le riaperture Albarda, con i limiti di revisione descritti sopra. La qualifica qui riportata copre macOS arm64. Guida Self-hosted
 
 | Versioni CLI / MCP | Prove su Albarda Custom M | Suite CAD prima delle correzioni su BikeCraft |
 |---|---|---|

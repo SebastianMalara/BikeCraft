@@ -78,4 +78,4 @@ I test controllano tagli e inversione del butting, volumi con un’integrazione 
 
 Il contratto JSON v1 descrive le operazioni già consegnate. `bikecraft core-schema` esporta gli schemi; `bikecraft core-run request.json` usa il motore nativo e `bikecraft core-run request.json --reference` seleziona esplicitamente il riferimento Python. Le fixture, le prove indipendenti e il benchmark separato di solve, preview e CAD preparano il confronto con Rust e WebAssembly. [Contratto e comandi](docs/specs/core-contract-v1.md) · [Roadmap del core](docs/specs/bikecraft-core.md)
 
-Studio usa il core WASM nel Worker dopo il bootstrap. Per compilare gli asset locali prima di avviare Studio, segui le [istruzioni CORE-03](docs/specs/core-wasm-studio.md)..
+See the [Online build instructions](docs/deploy/online.md) and [local verification guide](docs/planning/LOCAL-VERIFICATION.md).

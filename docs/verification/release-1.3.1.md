@@ -1,5 +1,9 @@
 # BikeCraft 1.3.1 release verification
 
+The archived Self-hosted gate below used the release driver from the recorded
+historical checkout. In those commands, `LEGACY_SELFHOST_RELEASE` points to
+that checkout's release driver.
+
 **The BikeCraft 1.3.1 gate is green without reservations.**
 
 ## Candidate
@@ -29,14 +33,14 @@ The full CAD suite and initial browser matrix used `379abe0f09519db6909309f35242
 | CAD | The dedicated OCP environment uses `cadquery-ocp-novtk==8.0.1.1.0` in site-packages. The CLI child imported it, returned JSON for the initial export, refused the second write and kept the first file unchanged. The full suite uses SolidCraft CLI 0.48.1 and FreeCAD 1.1.4. The first pass took 1,980.68 s, with 2,785 passed, 17 skipped and one failure. A fake-backend timeout test captured an empty backend version and hash at submission. The worker then rejected the changed identity before reaching the simulated timeout. The focused replay passed in 4.92 s and the second full CAD run passed in 2,141.98 s with 2,786 passed, 17 skipped and zero failures, including all 48 OCP, 149 FreeCAD-named and 38 SolidCraft-named tests. The latest commit passed all 266 affected CAD and MCP tests with all integrations active. |
 | Browser | 37/37 Online and 38/38 Self-hosted series passed at the gate viewports, counting the targeted repeats after fixes. Frame-panel, accessibility and quality sweeps caught the same two undersized tube source links. Both editions passed those sweeps after the CSS fix. The Self-hosted equipment smoke also passed after the Rider fix. |
 
-The gate ran on macOS arm64 with Rust 1.93.0, Node 22.23.4, Playwright 1.62.1 and CPython 3.11.13 and 3.12.12. The runners used one browser at a time. Elapsed release times include that wait. The following commands use clean local checkouts and produce local artifacts. [General runner](../../scripts/verify-local.sh) · [Native CAD runner](../../scripts/verify-cad-local.sh) · [Online runner](../../scripts/release_online.py) · [Self-hosted runner](../../scripts/release_selfhost.py)
+The gate ran on macOS arm64 with Rust 1.93.0, Node 22.23.4, Playwright 1.62.1 and CPython 3.11.13 and 3.12.12. The runners used one browser at a time. Elapsed release times include that wait. The following commands use clean local checkouts and produce local artifacts. [General runner](../../scripts/verify-local.sh) · [Native CAD runner](../../scripts/verify-cad-local.sh) · [Online runner](../../scripts/release_online.py) · Self-hosted runner
 
 ```bash
 sha=$(git rev-parse HEAD)
 scripts/verify-local.sh --browser-first
 python scripts/release_online.py --no-deploy --expect-commit "$sha"
 python scripts/release_online.py --no-deploy --privacy-final --expect-commit "$sha"
-python scripts/release_selfhost.py --no-publish --expect-commit "$sha" --linux arm64 amd64
+python "$LEGACY_SELFHOST_RELEASE" --no-publish --expect-commit "$sha" --linux arm64 amd64
 BIKECRAFT_SOLIDCRAFT_INTEGRATION=1 BIKECRAFT_FREECAD_INTEGRATION=1 \
   scripts/verify-cad-local.sh "$sha" --full
 ```

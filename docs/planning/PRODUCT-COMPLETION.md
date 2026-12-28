@@ -13,7 +13,7 @@ Close issues when their implementation and acceptance checks are complete.
 
 ## Edizioni di BikeCraft 1.0
 
-Il 24 novembre 2026 è stata ritirata l’edizione desktop. BikeCraft 1.0 mantiene due edizioni: [Online](../deploy/online.md), con Studio e WebAssembly nel browser, e [Self-hosted](../deploy/self-hosting.md), con host Python, core Rust, CLI, MCP e CAD, da archivio o Docker Compose.
+Il 24 novembre 2026 è stata ritirata l’edizione desktop. BikeCraft 1.0 mantiene due edizioni: [Online](../deploy/online.md), con Studio e WebAssembly nel browser, e Self-hosted, con host Python, core Rust, CLI, MCP e CAD, da archivio o Docker Compose.
 
 ## Stato verificato all’avvio
 

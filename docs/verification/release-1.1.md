@@ -1,5 +1,9 @@
 # Gate locale BikeCraft 1.1.0
 
+The archived Self-hosted gate below used the release driver from the recorded
+historical checkout. In those commands, `LEGACY_SELFHOST_RELEASE` points to
+that checkout's release driver.
+
 ## Portable evidence summary
 
 The recorded gates exercised commit `a145fab9f18e9c82e0773ae51634d2aa5ea1a9eb`.
@@ -111,7 +115,7 @@ source build/final-gate/gate-1.1/env.sh
 scripts/verify-local.sh --browser-first
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$sha"
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$sha" --privacy-final
-"$BIKECRAFT_PACKAGE_PY" scripts/release_selfhost.py --no-publish --expect-commit "$sha" \
+"$BIKECRAFT_PACKAGE_PY" "$LEGACY_SELFHOST_RELEASE" --no-publish --expect-commit "$sha" \
   --linux arm64 amd64 --source-cache build/final-gate/source-cache --evidence "$EVID/pacchetti"
 
 # Dopo il collaudo dei due artefatti sulle porte 39884 e 39885

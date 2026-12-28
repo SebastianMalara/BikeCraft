@@ -270,7 +270,7 @@ I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e 
 
 ## Multi-user Self-hosted
 
-In a multi-user installation (`--multi-user`, [#126](specs/selfhost-multiuser.md)) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and `.bcad` imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import geometry** runs in the browser and then saves to the account archive.
+In a multi-user installation (`--multi-user`, #126) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and `.bcad` imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import geometry** runs in the browser and then saves to the account archive.
 
 ## Libreria e provenienza
 

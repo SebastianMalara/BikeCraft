@@ -39,7 +39,7 @@ stable.
 | Python tests | 228 | 44,278 | 47 test files use the Python reference engine as an oracle |
 | Studio UI (JS) | 125 `.js` | 56,184 | Of which 23,316 are message tables (6 languages: it, en, de, es, fr, pt) |
 | Studio UI (HTML / CSS) | 9 / 5 | 5,642 / 3,153 | `index.html` declares 55 dialogs |
-| Online adapters (`static_demo/`) | 5 | 2,642 | Answer Studio's `/api/…` calls inside the page |
+| Online adapters (`the retired Online adapter`) | 5 | 2,642 | Answer Studio's `/api/…` calls inside the page |
 | Scripts | 135 | 41,045 | 106 Playwright smokes (`.cjs`), build and release tooling |
 | Leptos pilot (`pilot/leptos`) | — | 506 Rust | Opt-in; not adopted (decision on #53, 9 Nov 2026) |
 
@@ -267,7 +267,7 @@ apps/
                                      the desktop app and to WebAssembly for Online; own
                                      workspace so the root workspace still builds without
                                      GPU libraries
-web/ (today src/bikecraft/studio_assets + static_demo)
+web/ (today the retired Studio assets + the retired Online adapter)
                                      web Studio stays JS + WASM until the egui web build
                                      passes the gate (Phase 6); the static folder of Online
                                      is also the "host it yourself" download

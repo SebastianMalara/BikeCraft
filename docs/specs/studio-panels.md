@@ -16,15 +16,15 @@ the keyboard and scrolls with its palette on narrow screens.
 
 ## Come aggiungere una scheda
 
-1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`). [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)
+1. Creare un modulo in `the retired Studio panel directory`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`). Telaio · Avantreno
 2. Definire in `layout` i gruppi di righe canoniche da spostare. Ogni gruppo accetta `mount` (di default il corpo della scheda) e `rows: {primary: [...], advanced: [...]}`. I selettori individuano l’intera riga con etichetta, input e blocco. Il renderer sposta i nodi già collegati al modello e costruisce il dettaglio Avanzate. Per un selettore di sottocomponenti conservare il contenitore che abilita e nasconde i campi.
-3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. [Renderer](../../src/bikecraft/studio_assets/panels/diagram.js)
-4. Importare il modulo nel [registro](../../src/bikecraft/studio_assets/panels/index.js) e inserirlo in ordine nel gruppo di appartenenza di `panelGroups`. Il registro ricava da questi gruppi sia i launcher sia le definizioni da montare. Conservare l’ID della scheda quando si modificano titolo o icona, così le posizioni salvate restano valide. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
+3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. Renderer
+4. Importare il modulo nel registro e inserirlo in ordine nel gruppo di appartenenza di `panelGroups`. Il registro ricava da questi gruppi sia i launcher sia le definizioni da montare. Conservare l’ID della scheda quando si modificano titolo o icona, così le posizioni salvate restano valide. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
 5. Verificare gli ingressi da barra, compiti, disegno ed errore. Provare misura → campo con Invio e campo → misura con focus e puntatore. Verificare varianti, gruppi chiusi, lingua, cambio vista, quote bloccate, annulla e salvataggio/riapertura. Il runner mirato è `node scripts/studio_ux_smoke.cjs --component-panels-only`. Per lo zoom effettivo usare `--component-panels-zoom`.
 
 ## Formato delle schede (alto e orizzontale)
 
-Ogni modulo di scheda sceglie il proprio formato con la proprietà `format` (`"tall"` predefinito oppure `"wide"`), propagata su `data-panel-format` in [studio.js](../../src/bikecraft/studio_assets/studio.js) e risolta in `data-panel-layout` da [palettes.js](../../src/bikecraft/studio_assets/palettes.js) secondo lo spazio disponibile:
+Ogni modulo di scheda sceglie il proprio formato con la proprietà `format` (`"tall"` predefinito oppure `"wide"`), propagata su `data-panel-format` in studio.js e risolta in `data-panel-layout` da palettes.js secondo lo spazio disponibile:
 
 - **Formato `tall`** per le cinque schede brevi. La larghezza iniziale desktop è 351 CSS px (90% di 390). Sotto 900 CSS px tutte le schede usano il formato alto.
 - **Formato `wide`** da 900 CSS px per le tredici schede con più campi. La larghezza iniziale è il 90% di `min(1438px, 100vw - 32px)`. Schema e campi sono affiancati rispettando l’ordine DOM (Tab e lettere A, B, C…).
@@ -63,7 +63,7 @@ Ogni modulo di scheda sceglie il proprio formato con la proprietà `format` (`"t
 ### Contratto per i tre thread
 
 - Sotto `panels/`, le coppie modulo → ID da conservare sono `topology → panel-topology`, `primary → panel-geometry`, `tubes → panel-tubes`, `seat-stays → panel-seat-stays`, `chain-stays → panel-chain-stays`, `fork → panel-fork`, `headset → panel-headset`, `stem → panel-stem`, `handlebar → panel-cockpit`, `saddle → panel-seating`, `seatpost → panel-seatpost`, `wheels → panel-wheels`, `drivetrain → panel-drivetrain`, `brakes → panel-brakes`, `accessories → panel-accessories`, `loads → panel-mass`, `rider → panel-rider`, `project → panel-project`.
-- Ciascun frammento (`frame-messages.js`, `mounted-messages.js`, `equipment-messages.js`) esporta un dizionario con chiavi proprie. Ogni voce ha forma `{it, en, de, es, fr, pt}` con identici segnaposto. L’integratore aggiunge il relativo import e lo spread in [panels/catalogs.js](../../src/bikecraft/studio_assets/panels/catalogs.js), poi la riga del file in ASSETS. Il frammento della barra costituisce un esempio funzionante anche offline. La prova lingue controlla traduzione e ingombro delle etichette. Lo smoke UX verifica completezza e segnaposto di tutto il catalogo.
+- Ciascun frammento (`frame-messages.js`, `mounted-messages.js`, `equipment-messages.js`) esporta un dizionario con chiavi proprie. Ogni voce ha forma `{it, en, de, es, fr, pt}` con identici segnaposto. L’integratore aggiunge il relativo import e lo spread in panels/catalogs.js, poi la riga del file in ASSETS. Il frammento della barra costituisce un esempio funzionante anche offline. La prova lingue controlla traduzione e ingombro delle etichette. Lo smoke UX verifica completezza e segnaposto di tutto il catalogo.
 
 ## Stile degli schemi e ordine di lettura
 
@@ -1435,7 +1435,7 @@ Il pulsante **Vai a un’attività** e gli editor di tavola, confronto, preferen
 
 ## Responsabilità dei moduli integrati
 
-Tutti i moduli elencati hanno come radice `src/bikecraft/studio_assets/panels/`. Ogni famiglia dispone dei propri moduli, di uno smoke e di un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
+Tutti i moduli elencati hanno come radice `the retired Studio panel directory`. Ogni famiglia dispone dei propri moduli, di uno smoke e di un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
 
 | Thread | Schede e moduli esclusivi | Frammento e smoke esclusivi |
 |---|---|---|

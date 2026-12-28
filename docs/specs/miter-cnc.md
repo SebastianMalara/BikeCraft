@@ -10,7 +10,7 @@ Il comando senza `--format gcode` restituisce il rapporto JSON. Il tool MCP `fra
 
 ## Profilo macchina
 
-Usare il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-example.json) come punto di partenza per il backplot. I campi della tabella sono obbligatori. La sezione aggiuntiva `drill` è facoltativa.
+Usare il [profilo di esempio](../../tests/fixtures/cnc/miter-cnc-example.json) come punto di partenza per il backplot. I campi della tabella sono obbligatori. La sezione aggiuntiva `drill` è facoltativa.
 
 | Campo | Convenzione |
 | --- | --- |
@@ -48,7 +48,7 @@ La simulazione delle sgolature lascia all’attrezzaggio reale offset, quota Z, 
 
 ### Foratura degli attacchi
 
-Per gli attacchi salvati su un orizzontale o obliquo tondo e diritto, scegliere entrambe le estremità e caricare un profilo con `machine.drill`. In Studio il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-drill-example.json) è in **Entrambe le estremità**. **Coordinate di foratura** mostra X/A per foro e le quote Z comuni. **Scarica G-code di foratura** esporta il terzo file. In CLI usare il formato dedicato. Via MCP il programma e le coordinate sono in `drill`.
+Per gli attacchi salvati su un orizzontale o obliquo tondo e diritto, scegliere entrambe le estremità e caricare un profilo con `machine.drill`. In Studio il [profilo di esempio](../../tests/fixtures/cnc/miter-cnc-drill-example.json) è in **Entrambe le estremità**. **Coordinate di foratura** mostra X/A per foro e le quote Z comuni. **Scarica G-code di foratura** esporta il terzo file. In CLI usare il formato dedicato. Via MCP il programma e le coordinate sono in `drill`.
 
 ```sh
 bikecraft miter-cnc progetto.json top_seat --end-joint top_head --machine macchina.json --format drill-gcode

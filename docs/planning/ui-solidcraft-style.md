@@ -310,7 +310,7 @@ Rust plan, because one egui UI now serves both editions.
 | U3. Progetto complete | Componenti, Trasmissione (incl. lab #183), Ciclista, Verifiche, Studi; catalogs and parts library; bottom bar (history + key measurements); ~40 BikeCraft icons | L | U2 | Feature parity for editing; §3.7 checks on every tab |
 | U4. Disegno and 3D | Sheet editor, views, dimensions and notes, compare, workshop, all exports (incl. #175); 3D workspace with preview mesh, section, measure, and the 2D/3D switch in Progetto; STEP on native | L | U2, Rust plan Phase 3 for STEP | Parity for output; §3.7 checks with the sheet and the 3D view |
 | U5. Quality | Keyboard and AccessKit, IME and text input on web, UI scale 100–150 %, tablet layout and the phone open/view/export page (Q91), autosave and recovery, performance (start time, wasm size), test suite on `egui_kittest` replacing the DOM Playwright smokes, including the §3.7 automated checks | M | U3, U4 | Release candidate |
-| U6. Switch | Online moves to the egui build when parity with today's Studio is reached (Q90); the JS Studio and `static_demo` adapters are retired; native app signed (Rust plan Phase 5) | S–M | U5 | One UI on both editions |
+| U6. Switch | Online moves to the egui build when parity with today's Studio is reached (Q90); the JS Studio and `the retired Online adapter` adapters are retired; native app signed (Rust plan Phase 5) | S–M | U5 | One UI on both editions |
 
 Total ≈ 4–6 months of agent-assisted work, the same envelope as the Rust
 plan's Phase 4 (which now also covers Online). The order rule of the Rust plan
