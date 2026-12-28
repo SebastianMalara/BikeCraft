@@ -1372,11 +1372,11 @@ def main():
     except native_runtime.NativeCoreUnavailable as exc:
         print(f'Native core unavailable: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
-    except ValueError as exc:
-        print(f'Invalid input: {exc}', file=sys.stderr)
-        raise SystemExit(2) from None
     except ArchiveUnavailable as exc:
         print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from None
+    except ValueError as exc:
+        print(f'Invalid input: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
     except FreeCADRuntimeError as exc:
         print(f'FreeCAD build failed: {exc}', file=sys.stderr)

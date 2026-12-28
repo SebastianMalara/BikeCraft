@@ -1,4 +1,5 @@
 """Witness immutable revisions, concurrent writes, and public archive channels."""
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -65,6 +66,17 @@ def test_archive_refuses_a_folder_with_a_multiuser_database(tmp_path):
     (tmp_path / 'studio-multiuser.sqlite').touch()
     with pytest.raises(ArchiveUnavailable, match='studio-multiuser.sqlite'):
         ProjectArchive(tmp_path).list()
+
+
+def test_mcp_says_why_it_refuses_a_multiuser_folder(tmp_path, monkeypatch):
+    from mcp.server.fastmcp.exceptions import ToolError
+
+    from bikecraft.server import mcp
+
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
+    (tmp_path / 'studio-multiuser.sqlite').touch()
+    with pytest.raises(ToolError, match='studio-multiuser.sqlite'):
+        asyncio.run(mcp.call_tool('project_archive_list', {}))
 
 
 def test_archive_rejects_invalid_documents_ids_and_corruption(tmp_path):
