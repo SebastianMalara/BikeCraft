@@ -890,8 +890,8 @@
   "mine.field.axle_to_crown": {
     "de": "Achse bis Konussitz",
     "en": "Axle to crown race seat",
-    "es": "Eje a asiento de la taza",
-    "fr": "Axe – portée de cône",
+    "es": "Eje a asiento de la pista",
+    "fr": "Axe – portée du cône de fourche",
     "it": "Asse – sede della ralla",
     "pt": "Eixo à sede da pista"
   },
@@ -901,12 +901,12 @@
     "es": "Desplazamiento",
     "fr": "Déport",
     "it": "Offset",
-    "pt": "Avanço"
+    "pt": "Desvio"
   },
   "mine.field.steerer_upper": {
     "de": "Schaftdurchmesser",
     "en": "Steerer diameter",
-    "es": "Diámetro del tubo de dirección",
+    "es": "Diámetro del tubo de la horquilla",
     "fr": "Diamètre du pivot",
     "it": "Diametro del cannotto",
     "pt": "Diâmetro do espigão"
@@ -930,15 +930,15 @@
   "mine.field.crown_race_seat": {
     "de": "Konussitz",
     "en": "Crown race seat",
-    "es": "Asiento de la taza",
-    "fr": "Portée de cône",
+    "es": "Asiento de la pista",
+    "fr": "Portée du cône de fourche",
     "it": "Sede della ralla",
     "pt": "Sede da pista"
   },
   "mine.field.uncut_steerer": {
     "de": "Ungekürzter Schaft",
     "en": "Uncut steerer length",
-    "es": "Tubo de dirección sin cortar",
+    "es": "Tubo de la horquilla sin cortar",
     "fr": "Pivot non coupé",
     "it": "Cannotto non tagliato",
     "pt": "Espigão por cortar"
@@ -970,8 +970,8 @@
   "mine.datum.axle_to_crown": {
     "de": "Von der Achsmitte bis zum Konussitz.",
     "en": "From the axle centre to the crown race seat.",
-    "es": "Del centro del eje al asiento de la taza.",
-    "fr": "Du centre de l'axe à la portée de cône.",
+    "es": "Del centro del eje al asiento de la pista.",
+    "fr": "Du centre de l'axe à la portée du cône de fourche.",
     "it": "Dal centro dell'asse alla sede della ralla.",
     "pt": "Do centro do eixo à sede da pista."
   },
@@ -1106,8 +1106,8 @@
   "mine.datum.direct": {
     "de": "Direkt (Achse bis Konussitz)",
     "en": "Direct (axle to crown race seat)",
-    "es": "Directa (eje a asiento de la taza)",
-    "fr": "Directe (axe – portée de cône)",
+    "es": "Directa (eje a asiento de la pista)",
+    "fr": "Directe (axe – portée du cône de fourche)",
     "it": "Diretta (asse – sede della ralla)",
     "pt": "Direta (eixo à sede da pista)"
   },
@@ -1626,10 +1626,10 @@
   "mine.datum.axle_to_crown_axial": {
     "de": "Entlang der Schaftachse, vom Konussitz bis zum Lot auf die Achsmitte.",
     "en": "Along the steerer axis, from the crown race seat to the point square to the axle centre.",
-    "es": "A lo largo del eje de la dirección, desde el asiento de la pista de corona hasta el punto perpendicular al centro del eje.",
-    "fr": "Le long de l'axe du pivot, du siège de cuvette de té jusqu'au point à l'équerre du centre de l'axe.",
+    "es": "A lo largo del eje de la dirección, desde el asiento de la pista hasta el punto perpendicular al centro del eje.",
+    "fr": "Le long de l'axe du pivot, de la portée du cône de fourche jusqu'au point à l'équerre du centre de l'axe.",
     "it": "Lungo l'asse del cannotto, dalla sede della ralla al punto in perpendicolare col centro dell'asse.",
-    "pt": "Ao longo do eixo do tubo de direção, da sede da pista da coroa até ao ponto perpendicular ao centro do eixo."
+    "pt": "Ao longo do eixo da espiga, da sede da pista da coroa até ao ponto perpendicular ao centro do eixo."
   },
   "mine.oneProblem": {
     "de": "1 Problem vor „Als fertig markieren“ zu beheben",
@@ -1643,9 +1643,9 @@
     "de": "Noch nicht fertig: Korrigiere die rot markierten Werte.",
     "en": "Not ready yet: fix the values marked in red.",
     "es": "Aún no está lista: corrige los valores marcados en rojo.",
-    "fr": "Pas encore prête : corrige les valeurs marquées en rouge.",
+    "fr": "Pas encore prête : corrigez les valeurs marquées en rouge.",
     "it": "Non ancora pronta: correggi i valori segnati in rosso.",
-    "pt": "Ainda não está pronta: corrige os valores marcados a vermelho."
+    "pt": "Ainda não está pronta: corrija os valores marcados a vermelho."
   },
   "mine.deleteNamed": {
     "de": "„{name}“ löschen …",
@@ -1691,17 +1691,17 @@
     "de": "Wand unbekannt: messen, ein Dokument angeben oder einen Konstruktionswert eintragen.",
     "en": "Wall not known: measure it, cite a document or enter a design value.",
     "es": "Pared desconocida: mídela, cita un documento o pon un valor de diseño.",
-    "fr": "Paroi inconnue : mesure-la, cite un document ou saisis une valeur de conception.",
+    "fr": "Paroi inconnue : mesurez-la, citez un document ou saisissez une valeur de conception.",
     "it": "Parete non nota: misurala, cita un documento o indica un valore di progetto.",
-    "pt": "Parede desconhecida: mede-a, cita um documento ou indica um valor de projeto."
+    "pt": "Parede desconhecida: meça-a, cite um documento ou indique um valor de projeto."
   },
   "mine.issue.unknown_zone": {
     "de": "Zonenlänge unbekannt: aus einer Zeichnung oder Messung übernehmen.",
     "en": "Zone length not known: take it from a drawing or a survey.",
     "es": "Longitud de zona desconocida: tómala de un plano o de una medición.",
-    "fr": "Longueur de zone inconnue : prends-la d'un plan ou d'un relevé.",
+    "fr": "Longueur de zone inconnue : prenez-la d'un plan ou d'un relevé.",
     "it": "Lunghezza della zona non nota: prendila da un disegno o da un rilievo.",
-    "pt": "Comprimento da zona desconhecido: tira-o de um desenho ou de um levantamento."
+    "pt": "Comprimento da zona desconhecido: retire-o de um desenho ou de um levantamento."
   },
   "mine.issue.not_positive": {
     "de": "Muss größer als null sein",
@@ -1715,25 +1715,25 @@
     "de": "Ungewöhnlich für diesen Wert: Bezug und Einheit prüfen.",
     "en": "Unusual for this value: check the datum and the unit.",
     "es": "Inusual para este valor: revisa la referencia y la unidad.",
-    "fr": "Inhabituel pour cette valeur : vérifie la référence et l'unité.",
+    "fr": "Inhabituel pour cette valeur : vérifiez la référence et l'unité.",
     "it": "Insolito per questo valore: controlla il riferimento e l'unità.",
-    "pt": "Invulgar para este valor: verifica a referência e a unidade."
+    "pt": "Invulgar para este valor: verifique a referência e a unidade."
   },
   "mine.issue.zero_transition": {
     "de": "Die Wand ändert sich auf 0 mm: Länge des Übergangs eintragen.",
     "en": "The wall changes over 0 mm: enter the taper length.",
     "es": "La pared cambia en 0 mm: indica la longitud de la transición.",
-    "fr": "La paroi change sur 0 mm : saisis la longueur de la transition.",
+    "fr": "La paroi change sur 0 mm : saisissez la longueur de la transition.",
     "it": "La parete cambia in 0 mm: indica la lunghezza della rastremazione.",
-    "pt": "A parede muda em 0 mm: indica o comprimento da transição."
+    "pt": "A parede muda em 0 mm: indique o comprimento da transição."
   },
   "mine.issue.impossible_value": {
     "de": "Dieser Vorlauf passt nicht zu diesem Achse–Konus-Maß: beide Messungen prüfen.",
     "en": "This offset cannot fit this axle-to-crown span: check both readings.",
     "es": "Este avance no cabe en esta distancia eje–corona: revisa ambas lecturas.",
-    "fr": "Ce déport ne tient pas dans cette distance axe–té : vérifie les deux lectures.",
+    "fr": "Ce déport ne tient pas dans cette distance axe–té : vérifiez les deux lectures.",
     "it": "Questo offset non sta in questa distanza asse–testa: controlla entrambe le letture.",
-    "pt": "Este avanço não cabe nesta distância eixo–coroa: verifica as duas leituras."
+    "pt": "Este desvio não cabe nesta distância eixo–coroa: verifique as duas leituras."
   },
   "mine.issue.derived_mismatch": {
     "de": "Die Umrechnung stimmt nicht mehr: aus der Messung neu umrechnen.",
@@ -1747,9 +1747,9 @@
     "de": "Die Zahl weicht vom geschriebenen Text ab: Abschrift prüfen.",
     "en": "The number differs from the text as written: check the transcription.",
     "es": "El número no coincide con el texto escrito: revisa la transcripción.",
-    "fr": "Le nombre diffère du texte écrit : vérifie la transcription.",
+    "fr": "Le nombre diffère du texte écrit : vérifiez la transcription.",
     "it": "Il numero non corrisponde al testo scritto: controlla la trascrizione.",
-    "pt": "O número difere do texto escrito: verifica a transcrição."
+    "pt": "O número difere do texto escrito: verifique a transcrição."
   },
   "mine.issue.wall_profile_unverified": {
     "de": "Die Mittelwand ist ein Konstruktionswert, keine Messung: Masse und Schnitte sind Schätzungen.",
@@ -1763,7 +1763,7 @@
     "de": "Auflösung und Unsicherheit der Messung in mm ergänzen.",
     "en": "Add the resolution and the uncertainty of the measurement, in mm.",
     "es": "Añade la resolución y la incertidumbre de la medida, en mm.",
-    "fr": "Ajoute la résolution et l'incertitude de la mesure, en mm.",
+    "fr": "Ajoutez la résolution et l'incertitude de la mesure, en mm.",
     "it": "Aggiungi risoluzione e incertezza della misura, in mm.",
     "pt": "Acrescenta a resolução e a incerteza da medição, em mm."
   },
@@ -1771,9 +1771,9 @@
     "de": "Das Dokument hat keinen Link, keine Seite und keinen Dateinamen: angeben, wo der Wert nachzulesen ist.",
     "en": "The document has no link, page or file name: add where the value can be read again.",
     "es": "El documento no tiene enlace, página ni nombre de archivo: indica dónde volver a leer el valor.",
-    "fr": "Le document n'a ni lien, ni page, ni nom de fichier : indique où relire la valeur.",
+    "fr": "Le document n'a ni lien, ni page, ni nom de fichier : indiquez où relire la valeur.",
     "it": "Il documento non ha link, pagina o nome file: indica dove rileggere il valore.",
-    "pt": "O documento não tem ligação, página nem nome de ficheiro: indica onde voltar a ler o valor."
+    "pt": "O documento não tem ligação, página nem nome de ficheiro: indique onde voltar a ler o valor."
   },
   "mine.issue.invalid_value": {
     "de": "Dieser Wert ist hier nicht gültig",
@@ -1795,9 +1795,9 @@
     "de": "Wähle die Quelle dieses Werts",
     "en": "Choose the source of this value",
     "es": "Elige la fuente de este valor",
-    "fr": "Choisis la source de cette valeur",
+    "fr": "Choisissez la source de cette valeur",
     "it": "Scegli la fonte di questo valore",
-    "pt": "Escolhe a fonte deste valor"
+    "pt": "Escolha a fonte deste valor"
   },
   "mine.importOne": {
     "de": "1 Teil importieren",
@@ -1822,5 +1822,27 @@
     "fr": "Le numéro de révision de cette pièce est déjà au maximum : elle ne peut plus être enregistrée. Vos valeurs restent dans le formulaire.",
     "it": "Il numero di revisione di questa parte è già al massimo, quindi non può essere salvata di nuovo. I tuoi valori restano nel modulo.",
     "pt": "O número de revisão desta peça já está no máximo, por isso não pode voltar a ser guardada. Os seus valores continuam no formulário."
-  }
+  },
+  "mine.joint.captain-bb-left": {"it": "Movimento anteriore, estremità sinistra", "en": "Captain BB, left end", "de": "Vorderes Tretlager, linkes Ende", "es": "Pedalier delantero, extremo izquierdo", "fr": "Pédalier avant, extrémité gauche", "pt": "Movimento dianteiro, extremidade esquerda"},
+  "mine.joint.captain-bb-drive": {"it": "Movimento anteriore, estremità destra", "en": "Captain BB, drive end", "de": "Vorderes Tretlager, rechtes Ende", "es": "Pedalier delantero, extremo derecho", "fr": "Pédalier avant, extrémité droite", "pt": "Movimento dianteiro, extremidade direita"},
+  "mine.joint.captain-seat-top": {"it": "Cima del piantone anteriore", "en": "Captain seat tube top", "de": "Oberes Ende des Kapitän-Sitzrohrs", "es": "Extremo superior del tubo del sillín delantero", "fr": "Haut du tube de selle avant", "pt": "Topo do tubo do selim dianteiro"},
+  "mine.joint.longtail-front-left": {"it": "Nodo coda anteriore sinistro", "en": "Left front tail joint", "de": "Linker vorderer Heckknoten", "es": "Nudo delantero izquierdo de la cola", "fr": "Nœud arrière avant gauche", "pt": "Nó dianteiro esquerdo da cauda"},
+  "mine.joint.longtail-front-drive": {"it": "Nodo coda anteriore destro", "en": "Right front tail joint", "de": "Rechter vorderer Heckknoten", "es": "Nudo delantero derecho de la cola", "fr": "Nœud arrière avant droit", "pt": "Nó dianteiro direito da cauda"},
+  "mine.joint.longtail-back-left": {"it": "Nodo coda posteriore sinistro", "en": "Left rear tail joint", "de": "Linker hinterer Heckknoten", "es": "Nudo trasero izquierdo de la cola", "fr": "Nœud arrière extrême gauche", "pt": "Nó traseiro esquerdo da cauda"},
+  "mine.joint.longtail-back-drive": {"it": "Nodo coda posteriore destro", "en": "Right rear tail joint", "de": "Rechter hinterer Heckknoten", "es": "Nudo trasero derecho de la cola", "fr": "Nœud arrière extrême droit", "pt": "Nó traseiro direito da cauda"},
+  "mine.joint.mixte-left": {"it": "Nodo mixte sinistro", "en": "Left mixte joint", "de": "Linker Mixte-Knoten", "es": "Nudo mixte izquierdo", "fr": "Nœud mixte gauche", "pt": "Nó mixte esquerdo"},
+  "mine.joint.mixte-drive": {"it": "Nodo mixte destro", "en": "Right mixte joint", "de": "Rechter Mixte-Knoten", "es": "Nudo mixte derecho", "fr": "Nœud mixte droit", "pt": "Nó mixte direito"},
+  "mine.joint.mixte-right": {"it": "Nodo mixte destro", "en": "Right mixte joint", "de": "Rechter Mixte-Knoten", "es": "Nudo mixte derecho", "fr": "Nœud mixte droit", "pt": "Nó mixte direito"},
+  "mine.joint.deck-back-left": {"it": "Angolo posteriore sinistro del pianale", "en": "Left rear deck corner", "de": "Linke hintere Deckecke", "es": "Esquina trasera izquierda de la plataforma", "fr": "Angle arrière gauche du plateau", "pt": "Canto traseiro esquerdo da plataforma"},
+  "mine.joint.deck-back-right": {"it": "Angolo posteriore destro del pianale", "en": "Right rear deck corner", "de": "Rechte hintere Deckecke", "es": "Esquina trasera derecha de la plataforma", "fr": "Angle arrière droit du plateau", "pt": "Canto traseiro direito da plataforma"},
+  "mine.joint.deck-nose-left": {"it": "Angolo anteriore sinistro del pianale", "en": "Left front deck corner", "de": "Linke vordere Deckecke", "es": "Esquina delantera izquierda de la plataforma", "fr": "Angle avant gauche du plateau", "pt": "Canto dianteiro esquerdo da plataforma"},
+  "mine.joint.deck-nose-right": {"it": "Angolo anteriore destro del pianale", "en": "Right front deck corner", "de": "Rechte vordere Deckecke", "es": "Esquina delantera derecha de la plataforma", "fr": "Angle avant droit du plateau", "pt": "Canto dianteiro direito da plataforma"},
+  "mine.joint.column-base": {"it": "Base della colonna sterzo", "en": "Steering column base", "de": "Fuß der Lenksäule", "es": "Base de la columna de dirección", "fr": "Pied de la colonne de direction", "pt": "Base da coluna de direção"},
+  "mine.joint.column-top": {"it": "Cima della colonna sterzo", "en": "Steering column top", "de": "Oberes Ende der Lenksäule", "es": "Extremo superior de la columna de dirección", "fr": "Haut de la colonne de direction", "pt": "Topo da coluna de direção"},
+  "mine.joint.beam-back": {"it": "Estremità posteriore della trave", "en": "Beam rear end", "de": "Hinteres Trägerende", "es": "Extremo trasero de la viga", "fr": "Extrémité arrière de la poutre", "pt": "Extremidade traseira da viga"},
+  "mine.joint.beam-nose": {"it": "Estremità anteriore della trave", "en": "Beam front end", "de": "Vorderes Trägerende", "es": "Extremo delantero de la viga", "fr": "Extrémité avant de la poutre", "pt": "Extremidade dianteira da viga"},
+  "mine.joint.steering-output": {"it": "Perno del braccio di sterzo", "en": "Steering arm pivot", "de": "Drehpunkt des Lenkhebels", "es": "Pivote del brazo de dirección", "fr": "Pivot du bras de direction", "pt": "Pivô do braço de direção"},
+  "mine.joint.fork-arm-mount": {"it": "Attacco del braccio forcella", "en": "Fork arm mount", "de": "Befestigung des Gabelhebels", "es": "Anclaje del brazo de la horquilla", "fr": "Fixation du bras de fourche", "pt": "Fixação do braço da forqueta"},
+  "mine.joint.fork-lever-pin": {"it": "Perno della leva forcella", "en": "Fork lever pin", "de": "Bolzen des Gabelhebels", "es": "Perno de la palanca de la horquilla", "fr": "Axe du levier de fourche", "pt": "Pino da alavanca da forqueta"},
+  "mine.joint.rod-bend": {"it": "Piega dell’asta di sterzo", "en": "Steering rod bend", "de": "Knick der Lenkstange", "es": "Codo de la barra de dirección", "fr": "Coude de la biellette de direction", "pt": "Curva da barra de direção"}
 }

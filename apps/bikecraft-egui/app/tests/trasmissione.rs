@@ -2130,7 +2130,14 @@ fn configurator_words_an_engine_refusal_marks_its_box_and_says_it_once() {
         assert_eq!(app(&mut h).doc().document, before, "{lang:?}: changed");
         let said = configurator(app(&mut h)).error.clone().unwrap();
         let label = lang.t("diagram.refusal.part.cadence_rpm");
-        let expected = lang.f("geometry.range.closed", &[("field", label), ("min", "0 rpm"), ("max", "300 rpm")]);
+        let unit = match lang {
+            Lang::It => "giri/min",
+            Lang::De => "U/min",
+            Lang::Fr => "tr/min",
+            _ => "rpm",
+        };
+        let (min, max) = (format!("0 {unit}"), format!("300 {unit}"));
+        let expected = lang.f("geometry.range.closed", &[("field", label), ("min", &min), ("max", &max)]);
         assert_eq!(said, expected, "{lang:?}");
         let alerts = h.query_all_by(|n| n.role() == Role::Alert && n.label().is_some_and(|l| l == said)).count();
         assert_eq!(alerts, 1, "{lang:?}: alerts");

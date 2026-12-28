@@ -245,7 +245,8 @@ pub fn paint(svg: &str, project: &Value) -> bikecraft_core::CoreResult<String> {
 }
 
 fn parse_hex(hue: &str) -> Option<[f64; 3]> {
-    let hex = hue.strip_prefix('#')?;
+    // Cut two bytes at a time below: only ASCII is a colour.
+    let hex = hue.strip_prefix('#').filter(|hex| hex.is_ascii())?;
     let digits: Vec<u8> = match hex.len() {
         3 | 4 => hex
             .chars()
@@ -315,6 +316,14 @@ mod tests {
         let extra = lightness("extra:1");
         assert!((0.34..0.64).contains(&extra));
         assert_ne!(lightness("extra:1"), lightness("extra:2"));
+    }
+
+    /// A project's colour is text a file may carry: anything else is no colour.
+    #[test]
+    fn a_colour_of_any_letters_is_no_colour() {
+        for hue in ["#€€", "#中中", "#ź1ź", "#é1234", "#👨", "#", ""] {
+            assert_eq!(parse_hex(hue), None, "{hue}");
+        }
     }
 
     #[test]

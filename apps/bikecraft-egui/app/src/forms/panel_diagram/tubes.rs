@@ -292,6 +292,13 @@ pub(in crate::forms) fn draft_state(app: &BikeCraftApp, id: &str, form: &Form, d
         .split_once('→')
         .map(|(a, b)| (a.trim().to_owned(), b.trim().to_owned()))
         .unwrap_or_else(|| (joint_label.clone(), String::new()));
+    // A gusset's full name is in the selector above: the drawing, too narrow
+    // for it beside the diameter, says what it is.
+    let coping_name = if joint.starts_with("gusset:") {
+        lang.t("miter.gusset.joint").split('{').next().unwrap_or_default().trim().to_owned()
+    } else {
+        coping_name
+    };
     let (src_role, tgt_role) = joint_roles(joint);
     let coping_od = format_od(lang, tube_od(scene, src_role));
     let head_on = draft_of(form, draft, "head_override") == "true";
@@ -459,10 +466,20 @@ pub(in crate::forms) fn svg(lang: Lang, spec: &Spec<'_>, slots: &[Slot<'_>]) -> 
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
+            // Names too long for the title's line are squeezed into it, not cut.
+            let title = if host.is_empty() { coping } else { host };
+            let lengths = [title.chars().count(), coping.chars().count()];
+            let total = lengths[0] + if spec.id.ends_with("-wrap") { 0 } else { lengths[1] };
+            let [host_fit, coping_fit] = lengths.map(|n| match total > 30 {
+                true => format!(r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#, 232 * n / total),
+                false => String::new(),
+            });
             fill(
                 &raw,
                 &[
-                    ("host_name", &esc(if host.is_empty() { coping } else { host })),
+                    ("host_fit", &host_fit),
+                    ("coping_fit", &coping_fit),
+                    ("host_name", &esc(title)),
                     ("coping_name", &esc(coping)),
                     ("host_od", &esc(host_od)),
                     ("coping_od", &esc(coping_od)),
@@ -630,6 +647,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         let mut rad_pts = Vec::new();
         let mut clr_pts = Vec::new();
         let mut len_pts = Vec::new();
+        let route = crate::forms::record_names::titled(lang, &app.doc().document, "cables.route.title", crate::forms::record_names::Of::Route, id);
         for p in poses {
             let Some(ang) = p["angle_deg"].as_f64() else { continue };
             if p["status"].as_str().unwrap_or("") != "feasible" {
@@ -652,7 +670,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if !rad_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_radius")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_radius")].concat(),
                 colour: base_col,
                 dashed: false,
                 points: rad_pts,
@@ -664,7 +682,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if !clr_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_clearance")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_clearance")].concat(),
                 colour: t.success,
                 dashed: true,
                 points: clr_pts,
@@ -672,7 +690,7 @@ pub(in crate::forms) fn show_steering_plot(app: &BikeCraftApp, ui: &mut Ui) {
         }
         if series.is_empty() && !len_pts.is_empty() {
             series.push(Series {
-                name: [id, " · ", text(lang, "cable_steering", "plot_length")].concat(),
+                name: [&route, " · ", text(lang, "cable_steering", "plot_length")].concat(),
                 colour: base_col,
                 dashed: false,
                 points: len_pts,
@@ -1129,14 +1147,19 @@ pub(in crate::forms) fn decorate(app: &BikeCraftApp, mode: &str, pending_base: O
         let dr = len_of(&cur["cables"]["routes"]).saturating_sub(len_of(&base["cables"]["routes"]));
         let db = len_of(&cur["accessories"]).saturating_sub(len_of(&base["accessories"]));
         let added = dg + dr + db;
+        use crate::forms::record_names::Of;
+        let named = |of: Of, id: &str| crate::forms::record_names::id_in_text(lang, cur, of, id);
         let note = if added > 1 {
             crate::i18n::fill(text(lang, "routing", "pending_multi"), &[("count", &added.to_string())])
         } else if dg == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", last_id(&cur["cables"]["guides"]))])
+            let guide = crate::forms::record_names::guide(lang, &app.tubes(), cur, last_id(&cur["cables"]["guides"]));
+            crate::i18n::fill(text(lang, "routing", "pending_guide"), &[("id", &guide)])
         } else if dr == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", last_id(&cur["cables"]["routes"]))])
+            let id = last_id(&cur["cables"]["routes"]);
+            let route = crate::forms::record_names::titled(lang, cur, "cables.route.title", Of::Route, id);
+            crate::i18n::fill(text(lang, "routing", "pending_route"), &[("id", &route)])
         } else if db == 1 {
-            crate::i18n::fill(text(lang, "routing", "pending_bottle"), &[("id", last_id(&cur["accessories"]))])
+            crate::i18n::fill(text(lang, "routing", "pending_bottle"), &[("id", &named(Of::Mount, last_id(&cur["accessories"])))])
         } else {
             crate::i18n::fill(text(lang, "routing", "pending_removed"), &[("id", "")])
         };
@@ -1182,7 +1205,7 @@ fn boss_view(app: &BikeCraftApp, f: &mut Form) {
         return;
     }
     let last: Value = sel.get("boss.config").and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_owned(), id.to_owned())).collect();
+    let ids: Vec<(String, String)> = mounts.iter().filter_map(|m| m["id"].as_str()).map(|id| (id.to_owned(), crate::forms::record_names::record(lang, &app.doc().document, crate::forms::record_names::Of::Mount, id))).collect();
     let mount = last["mount"].as_str().map(str::to_owned).filter(|m| ids.iter().any(|(k, _)| k == m)).unwrap_or_else(|| ids[0].0.clone());
     f.push(crate::forms::Field::new("b.mount", lang.t("bossAccess.mount"), crate::forms::Kind::Choice(ids), &mount));
     let num_field = |key: &str, label: &str, unit: crate::forms::Unit, v: f64| {
@@ -1254,7 +1277,7 @@ fn boss_view(app: &BikeCraftApp, f: &mut Form) {
         } else if let Some(t) = pair["tube_id"].as_str() {
             lang.t(&["attachment.tube.", t].concat()).to_owned()
         } else {
-            lang.f("bossAccess.bottle", &[("id", pair["bottle_id"].to_string().trim_matches('"'))])
+            lang.f("bossAccess.bottle", &[("id", &crate::forms::record_names::id_in_text(lang, &app.doc().document, crate::forms::record_names::Of::Mount, pair["bottle_id"].as_str().unwrap_or_default()))])
         }
     };
     let xyz = |v: &Value| {
@@ -1340,7 +1363,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
     for r in routes {
         let id = r["id"].as_str().unwrap_or("");
         let purpose = lang.t(&["cables.purpose.", r["purpose"].as_str().unwrap_or("other")].concat());
-        f.heading(&[purpose, " · ", id].concat());
+        f.heading(&[purpose, " · ", &crate::forms::record_names::titled(lang, &app.doc().document, "cables.route.title", crate::forms::record_names::Of::Route, id)].concat());
         let wps = r["waypoints"].as_array().map(Vec::as_slice).unwrap_or(&[]);
         let last_free = wps.iter().rposition(Value::is_array);
         for (i, p) in wps.iter().enumerate() {
@@ -1363,7 +1386,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
                 let channel = p["channel"].as_u64().unwrap_or(1).to_string();
                 f.info(
                     &["fixed:", id, ":", &index].concat(),
-                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", p["guide"].as_str().unwrap_or("")), ("channel", &channel)]),
+                    &lang.f("cableStudy.fixed", &[("index", &index), ("guide", &crate::forms::record_names::guide(lang, &app.tubes(), &app.doc().document, p["guide"].as_str().unwrap_or(""))),("channel", &channel)]),
                     String::new(),
                 );
             }
@@ -1403,7 +1426,7 @@ fn steering_view(app: &BikeCraftApp, f: &mut Form) {
             lang.f(
                 "cableStudy.summary",
                 &[
-                    ("id", id),
+                    ("id", &crate::forms::record_names::titled(lang, &app.doc().document, "cables.route.title", crate::forms::record_names::Of::Route, id)),
                     ("feasible", &route["feasible_pose_count"].as_u64().unwrap_or(0).to_string()),
                     ("failed", &route["failed_pose_count"].as_u64().unwrap_or(0).to_string()),
                 ],
@@ -1633,7 +1656,8 @@ pub(in crate::forms) fn routing_action(
             let out = app
                 .engine
                 .operation("assembly.cables", serde_json::json!({"document": app.doc().document, "changes": {"routes": values}}))
-                .map(Some);
+                .map(Some)
+                .map_err(|e| crate::forms::tubi::cable_error(app, &app.doc().document, &e));
             if out.is_ok() {
                 if let Some(p) = app.panel_mut() {
                     p.sel.insert("view".into(), "steering".into());
@@ -1666,7 +1690,7 @@ pub(in crate::forms) fn routing_action(
             };
             mount["id"] = Value::String(id.clone());
             list.push(mount);
-            let out = app.engine.operation("assembly.accessories", serde_json::json!({"document": doc, "mounts": list})).map(Some);
+            let out = app.engine.operation("assembly.accessories", serde_json::json!({"document": doc, "mounts": list})).map(Some).map_err(|e| crate::forms::tubi::cable_error(app, &app.doc().document, &e));
             if out.is_ok() {
                 if let Some(p) = app.panel_mut() {
                     p.sel.insert("view".into(), "boss".into());

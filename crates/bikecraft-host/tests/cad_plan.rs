@@ -645,17 +645,23 @@ fn drawing_sheet_lists_the_holes_to_drill() {
     let svg = sheet["svg"].as_str().unwrap();
     let table = &svg[svg.find("data-hole-table").expect("hole table")..];
     let table = &table[..table.find("</g>").unwrap()];
-    for text in [
-        "bottle_boss_1",
-        "bottle_boss_2",
-        "guide-bolt_boss_1",
+    // One column per hole, each under a name of its own.
+    for name in [
+        "bottle · Boccola 1",
+        "bottle · Boccola 2",
+        "guide-bolt · Boccola 1",
         "port",
         "vent",
         "drain",
+    ] {
+        assert_eq!(table.matches(&format!(">{name}<")).count(), 1, "{name}");
+    }
+    assert!(!table.contains("_boss_"), "{table}");
+    for text in [
         "Ø5",
         "M5",
         "10 × 5",
-        "30.0°",
+        "30,0°",
         "Da ALTO ·",
         "usa per la dima (°)",
     ] {

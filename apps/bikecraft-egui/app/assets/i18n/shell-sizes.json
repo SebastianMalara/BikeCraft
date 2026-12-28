@@ -67,7 +67,7 @@
     "it": "Piantone",
     "en": "Seat tube",
     "de": "Sitzrohr",
-    "es": "Tubo de sillín",
+    "es": "Tubo del sillín",
     "fr": "Tube de selle",
     "pt": "Tubo do selim"
   },
@@ -136,7 +136,7 @@
     "pt": "Só comparação. Não medir."
   },
   "run.head": {
-    "it": "Sterzo",
+    "it": "Tubo sterzo",
     "en": "Head tube",
     "de": "Steuerrohr",
     "es": "Dirección",
@@ -664,11 +664,11 @@
     "pt": "Verificar limites de altura."
   },
   "run.archive": {
-    "it": "Tabella, disegni, DXF, distinte, tagli, dime e schede officina. Controlla gli elementi esclusi in manifest.json.",
+    "it": "Tabella, disegni, DXF, distinte, tagli, dime e schede di taglio. Controlla gli elementi esclusi in manifest.json.",
     "en": "Table, drawings, DXF, bills of materials, cuts, templates and shop sheets. Check manifest.json for skipped files.",
-    "de": "Tabelle, Zeichnungen, DXF, Stücklisten, Zuschnitte, Schablonen und Werkstattblätter. Auslassungen siehe manifest.json.",
-    "es": "Tabla, planos, DXF, listas de materiales, cortes, plantillas y hojas de taller. Consulta las omisiones en manifest.json.",
-    "fr": "Tableau, plans, DXF, nomenclatures, débits, gabarits et fiches d’atelier. Vérifier les omissions dans manifest.json.",
+    "de": "Tabelle, Zeichnungen, DXF, Stücklisten, Zuschnitte, Schablonen und Werkstattzeichnungen. Auslassungen siehe manifest.json.",
+    "es": "Tabla, planos, DXF, listas de materiales, cortes, plantillas y planos de taller. Consulta las omisiones en manifest.json.",
+    "fr": "Tableau, plans, DXF, nomenclatures, débits, gabarits et fiches de coupe. Vérifier les omissions dans manifest.json.",
     "pt": "Tabela, desenhos, DXF, listas de materiais, cortes, moldes e folhas de oficina. Consulte as omissões em manifest.json."
   },
   "run.angleLimits": {
@@ -782,5 +782,19 @@
     "es": "Contacto del pie sin verificar",
     "fr": "Contact chaussure non vérifié",
     "pt": "Contato do pé não verificado"
-  }
+  },
+  "recorded.run.seat": {"it": "Piantone", "en": "Seat tube", "de": "Sitzrohr", "es": "Tubo de sillín", "fr": "Tube de selle", "pt": "Tubo do selim"},
+  "recorded.run.head": {"it": "Sterzo", "en": "Head tube", "de": "Steuerrohr", "es": "Dirección", "fr": "Douille", "pt": "Direção"},
+  "recorded.shop.memberLabels.chainstay_drive": {"it": "Fodero basso destro", "en": "Right chainstay", "de": "Kettenstrebe auf der Antriebsseite", "es": "Vaina del lado de transmisión", "fr": "Base côté transmission", "pt": "Escora inferior do lado da transmissão"},
+  "recorded.shop.memberLabels.seatstay_drive": {"it": "Fodero alto destro", "en": "Right seatstay", "de": "Sitzstrebe auf der Antriebsseite", "es": "Tirante del lado de transmisión", "fr": "Hauban côté transmission", "pt": "Escora superior do lado da transmissão"},
+  "recorded.shop.memberLabels.longtail-brace-drive": {"it": "Puntone destro coda", "en": "Right tail brace", "de": "Rechte Heckstrebe", "es": "Puntal derecho de cola", "fr": "Renfort droit arrière", "pt": "Escora direita da cauda"},
+  "recorded.shop.memberLabels.longtail-brace-left": {"it": "Puntone sinistro coda", "en": "Left tail brace", "de": "Linke Heckstrebe", "es": "Puntal izquierdo de cola", "fr": "Renfort gauche arrière", "pt": "Escora esquerda da cauda"},
+  "recorded.shop.memberLabels.longtail-cross-front": {"it": "Traverso anteriore coda", "en": "Front tail crossbar", "de": "Vorderer Heck-Querträger", "es": "Travesaño delantero de cola", "fr": "Traverse avant arrière", "pt": "Travessa dianteira da cauda"},
+  "recorded.shop.memberLabels.longtail-rail-drive": {"it": "Longherone destro coda", "en": "Right tail rail", "de": "Rechter Heck-Längsträger", "es": "Larguero derecho de cola", "fr": "Longeron droit arrière", "pt": "Longarina direita da cauda"},
+  "recorded.shop.memberLabels.longtail-rail-left": {"it": "Longherone sinistro coda", "en": "Left tail rail", "de": "Linker Heck-Längsträger", "es": "Larguero izquierdo de cola", "fr": "Longeron gauche arrière", "pt": "Longarina esquerda da cauda"},
+  "recorded.shop.jointLabels.chain_bridge_drive": {"it": "Ponticello basso → lato trasmissione", "en": "Chainstay bridge → drive side", "de": "Kettenstrebenbrücke → Antriebsseite", "es": "Puente de vainas → lado de transmisión", "fr": "Pontet de bases → côté transmission", "pt": "Ponte das escoras inferiores → lado da transmissão"},
+  "recorded.shop.jointLabels.seat_bridge_drive": {"it": "Ponticello alto → lato trasmissione", "en": "Seatstay bridge → drive side", "de": "Sitzstrebenbrücke → Antriebsseite", "es": "Puente de tirantes → lado de transmisión", "fr": "Pontet de haubans → côté transmission", "pt": "Ponte das escoras superiores → lado da transmissão"},
+  "recorded.shop.jointLabels.down_head": {"de": "Unterrohr → Steuerrohr", "en": "Down tube → head tube", "es": "Tubo diagonal → tubo de dirección", "fr": "Tube diagonal → douille de direction", "it": "Obliquo → sterzo", "pt": "Tubo diagonal → tubo da direção"},
+  "recorded.shop.jointLabels.top_head": {"de": "Oberrohr → Steuerrohr", "en": "Top tube → head tube", "es": "Tubo superior → tubo de dirección", "fr": "Tube supérieur → douille de direction", "it": "Orizzontale → sterzo", "pt": "Tubo superior → tubo da direção"},
+  "recorded.shop.memberLabels.head_tube": {"de": "Steuerrohr", "en": "Head tube", "es": "Tubo de dirección", "fr": "Douille de direction", "it": "Sterzo", "pt": "Tubo da direção"}
 }

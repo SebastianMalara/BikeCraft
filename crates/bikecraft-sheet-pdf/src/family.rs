@@ -14,6 +14,10 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 pub struct Member {
     pub id: i64,
     pub files: Result<Files, String>,
+    /// What `manifest.json` records as `reason` when `files` failed and that is
+    /// not the failure's own sentence, which then is its `message`.
+    #[serde(default)]
+    pub recorded: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -34,7 +38,14 @@ pub struct Files {
     pub cuts: String,
     pub labels: Vec<[String; 4]>,
     pub templates: Vec<String>,
+    /// The joints' names as the window shows them, in the same order.
+    #[serde(default)]
+    pub template_names: Vec<String>,
+    /// Why the cuts are withheld, as `manifest.json` records it.
     pub blocked: Vec<String>,
+    /// The same in the names the window shows.
+    #[serde(default)]
+    pub blocked_said: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -49,6 +60,10 @@ pub struct Package {
     pub plan_columns: Vec<String>,
     pub plan_title: String,
     pub kerf_label: String,
+    /// The words for [`super::reasons::say`], by key: the `message` beside each
+    /// `reason` of `manifest.json`.
+    #[serde(default)]
+    pub reasons: Value,
 }
 
 struct Index {
@@ -145,19 +160,22 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         lang,
         seam,
         paper,
-        table: summary,
+        table: mut summary,
         csv,
         plan_columns,
         plan_title,
         kerf_label,
+        reasons,
     } = package;
     let mut index = Index::new();
     let family = json!({"status":"review","revision":revision(&document)});
     index.add(&family, "family.csv", Ok(csv.into_bytes()))?;
-    index.add(&family, "family.pdf", table(&summary))?;
     let count = members.len();
     let mut total = 0;
-    for (i, Member { id, files }) in members.into_iter().enumerate() {
+    let mut omitted = Vec::new();
+    let tube_names: std::collections::BTreeMap<String, String> =
+        members.iter().filter_map(|m| m.files.as_ref().ok()).flat_map(|files| files.names.clone()).collect();
+    for (i, Member { id, files, recorded }) in members.into_iter().enumerate() {
         let doc = size_run::activate(&document, id).map_err(|e| e.message)?;
         let hash = revision(&size_run::single(&doc));
         let size = &size_run::active(&doc).unwrap()["label"];
@@ -165,7 +183,12 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         let files = match files {
             Ok(files) => files,
             Err(e) => {
-                identity["reason"] = json!(e);
+                if let Some(recorded) = recorded {
+                    identity["reason"] = json!(recorded);
+                    identity["message"] = json!(e);
+                } else {
+                    identity["reason"] = json!(e);
+                }
                 index.skipped.push(identity);
                 continue;
             }
@@ -224,6 +247,7 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         if !files.blocked.is_empty() {
             identity["withheld"] = json!(["cut-list", "drilling", "templates", "labels", "stock"]);
             identity["reason"] = json!(files.blocked.join(", "));
+            identity["message"] = json!(files.blocked_said.join(", "));
             index.skipped.push(identity);
             continue;
         }
@@ -270,11 +294,42 @@ pub fn encode(package: Package, res: &bikecraft_core::Resources) -> Result<Archi
         for (n, joint) in files.templates.iter().enumerate() {
             let path = name(&format!("{:02}-{}.pdf", n + 1, super::batch::slug(joint)));
             identity["joint"] = json!(joint);
-            index.add(
-                &identity,
-                &path,
-                size_run::template(&doc, &hash, joint, &lang, &paper, res),
-            )?;
+            let template = size_run::template(&doc, &hash, joint, &lang, &paper, res);
+            let said = template.as_ref().err().map(|e| e.message.clone());
+            // A caption refusal records its stable value, and says why beside it.
+            let subcode = template.as_ref().err().and_then(|e| e.subcode());
+            match subcode {
+                Some(rule) => {
+                    let mut entry = identity.clone();
+                    entry["file"] = json!(path);
+                    entry["reason"] = json!(rule);
+                    entry["message"] = json!(said);
+                    index.skipped.push(entry);
+                }
+                None => index.add(&identity, &path, template.map_err(|e| e.message))?,
+            }
+            if index.skipped.last().is_some_and(|e| e["file"] == path.as_str()) {
+                let named = files.template_names.get(n).unwrap_or(joint);
+                let why = said.filter(|_| subcode.is_some());
+                let size = size.as_str().unwrap_or_default();
+                omitted.push((size.to_owned(), named.clone(), why));
+            }
+        }
+    }
+    let word = |key: &str| reasons[key].as_str().map(str::to_owned);
+    // The summary names every template left out, so it is written last.
+    for (size, joint, why) in omitted {
+        let why = why.or_else(|| word("core.exportFailed")).unwrap_or_default();
+        summary.notes.push((false, format!("{size} · {joint} · {why}")));
+    }
+    index.add(&family, "family.pdf", table(&summary))?;
+    let member = |id: &str| tube_names.get(id).cloned().unwrap_or_else(|| id.into());
+    for entry in &mut index.skipped {
+        if entry["message"].is_null() {
+            let said = entry["reason"].as_str().and_then(|why| super::reasons::say(why, &word, &member));
+            if let Some(said) = said.or_else(|| word("core.exportFailed")) {
+                entry["message"] = said.into();
+            }
         }
     }
     let manifest =

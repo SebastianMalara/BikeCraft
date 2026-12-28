@@ -133,7 +133,7 @@
     "de": "Zwischen Steuerrohr und Tretlager ist ein deklarierter Pfad aus Zusatzrohren erforderlich.",
     "es": "Se necesita un recorrido declarado de tubos adicionales entre la dirección y el pedalier.",
     "fr": "Un parcours déclaré de tubes supplémentaires entre la douille de direction et le boîtier de pédalier est requis.",
-    "pt": "É necessário um percurso declarado de tubos adicionais entre o tubo de direção e o movimento central."
+    "pt": "É necessário um percurso declarado de tubos adicionais entre o tubo da direção e o movimento central."
   },
   "study.beamCreateFailed": {
     "it": "Impossibile creare lo studio trave da questo progetto. Verifica che non vi siano carro standard, manicotti, livree o appoggi non ammessi, oppure apri un file JSON.",
@@ -224,12 +224,12 @@
     "pt": "+Y · esquerda"
   },
   "study.beamSideDrive": {
-    "it": "−Y · trasmissione",
-    "en": "−Y · drive side",
-    "de": "−Y · Antriebsseite",
-    "es": "−Y · transmisión",
-    "fr": "−Y · transmission",
-    "pt": "−Y · transmissão"
+    "it": "−Y · destra",
+    "en": "−Y · right",
+    "de": "−Y · rechts",
+    "es": "−Y · derecha",
+    "fr": "−Y · droite",
+    "pt": "−Y · direita"
   },
   "study.beamAxleOd": {
     "it": "Asse posteriore · Ø",

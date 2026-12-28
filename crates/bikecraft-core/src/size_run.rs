@@ -813,17 +813,11 @@ pub fn template(
     lang: &str,
     paper: &str,
     res: &Resources,
-) -> Result<Vec<u8>, String> {
+) -> crate::CoreResult<Vec<u8>> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    let report=crate::dispatch("frame.miter",&json!({"document":document,"joint":joint,"template_format":"pdf","template_revision":member_revision,"template_language":lang,"paper":paper}),res)
-        .map_err(|e|e.message)?;
-    let content = report["template_export"]["content_base64"]
-        .as_str()
-        .ok_or_else(|| {
-            report["status"]
-                .as_str()
-                .unwrap_or("No template available")
-                .to_string()
-        })?;
-    STANDARD.decode(content).map_err(|e| e.to_string())
+    let report=crate::dispatch("frame.miter",&json!({"document":document,"joint":joint,"template_format":"pdf","template_revision":member_revision,"template_language":lang,"paper":paper}),res)?;
+    let content = report["template_export"]["content_base64"].as_str().ok_or_else(|| {
+        crate::CoreError::validation(report["status"].as_str().unwrap_or("No template available"))
+    })?;
+    STANDARD.decode(content).map_err(|e| crate::CoreError::validation(e.to_string()))
 }

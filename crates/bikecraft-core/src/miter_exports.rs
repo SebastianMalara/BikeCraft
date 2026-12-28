@@ -6,7 +6,7 @@ use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::{hole_wrap::WrapHole, CoreError, CoreResult};
+use crate::{hole_wrap::WrapHole, wrap_captions::{Sheet, Words}, CoreError, CoreResult};
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub(crate) enum Language {
@@ -51,13 +51,29 @@ impl Language {
             Self::Pt => pt,
         }
     }
+    /// The front and back of the frame plane, short.
+    pub(crate) fn plane_words(self) -> [&'static str; 2] {
+        [self.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"), self.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS")]
+    }
     fn number(self, value: f64, digits: usize) -> String {
-        let text = format!("{value:.digits$}");
+        let text = crate::hole_wrap::no_negative_zero(format!("{value:.digits$}"));
         if !matches!(self, Self::En) {
             text.replace('.', ",")
         } else {
             text
         }
+    }
+
+    /// The title of a tube the person added with their own id.
+    pub(crate) fn extra_tube(self) -> &'static str {
+        self.choose(
+            "Tubo aggiuntivo",
+            "Extra tube",
+            "Zusatzrohr",
+            "Tubo adicional",
+            "Tube supplémentaire",
+            "Tubo adicional",
+        )
     }
 
     pub(crate) fn label<'a>(self, joint: &str, original: &'a str) -> &'a str {
@@ -81,7 +97,7 @@ impl Language {
                 "Oberrohr → Steuerrohr",
                 "Tubo superior → tubo de dirección",
                 "Tube supérieur → douille de direction",
-                "Tubo superior → tubo de direção",
+                "Tubo superior → tubo da direção",
             ),
             "top_seat" => self.choose(
                 original,
@@ -97,7 +113,7 @@ impl Language {
                 "Unterrohr → Steuerrohr",
                 "Tubo diagonal → tubo de dirección",
                 "Tube diagonal → douille de direction",
-                "Tubo diagonal → tubo de direção",
+                "Tubo diagonal → tubo da direção",
             ),
             "seat_bb" => self.choose(
                 original,
@@ -191,9 +207,9 @@ impl Language {
                 original,
                 "Chainstay bridge → right stay",
                 "Kettenstrebenbrücke → rechte Strebe",
-                "Puente de vainas → vaina del lado de la transmisión",
-                "Pontet de bases → base côté transmission",
-                "Ponte inferior → escora do lado da transmissão",
+                "Puente de vainas → vaina derecha",
+                "Pontet de bases → base droite",
+                "Ponte inferior → escora direita",
             ),
             "chain_bridge_left" => self.choose(
                 original,
@@ -207,9 +223,9 @@ impl Language {
                 original,
                 "Seatstay bridge → right stay",
                 "Sitzstrebenbrücke → rechte Strebe",
-                "Puente de tirantes → tirante del lado de la transmisión",
-                "Pontet de haubans → hauban côté transmission",
-                "Ponte superior → escora do lado da transmissão",
+                "Puente de tirantes → tirante derecho",
+                "Pontet de haubans → hauban droit",
+                "Ponte superior → escora direita",
             ),
             "seat_bridge_left" => self.choose(
                 original,
@@ -225,10 +241,10 @@ impl Language {
 }
 
 type Point = [f64; 2];
-const OVERLAP: f64 = 15.;
-const MARGIN: f64 = 12.;
-const TOP: f64 = 80.;
-const FOOTER: f64 = 64.;
+use crate::wrap_captions::tile::{prints, FOOTER, LIST_LINES, LIST_STEP, MARGIN, OVERLAP, TOP};
+/// Letters on a line of the list of numbered holes above a printed outline,
+/// and the lines' pitch.
+const LIST_ROOM: usize = 90;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -513,7 +529,7 @@ impl<'a> Template<'a> {
         let paper = self
             .language
             .choose("Carta", "Paper", "Papier", "Papel", "Papier", "Papel");
-        format!("{paper} +0.00 mm")
+        format!("{paper} +{} mm", self.language.number(0., 2))
     }
 
     fn instructions(&self) -> [&'static str; 2] {
@@ -624,8 +640,8 @@ impl<'a> Template<'a> {
                 "Datum line at the tube end · holes with centre crosses · print at 100%",
                 "Bezugslinie am Rohrende · Bohrungen mit Mittelkreuz · bei 100 % drucken",
                 "Referencia en el extremo · agujeros con cruz central · imprimir al 100 %",
-                "Référence en bout de tube · trous avec croix de centre · imprimer à 100 %",
-                "Referência na ponta · furos com cruz central · imprimir a 100 %",
+                "Référence à l’extrémité du tube · trous avec croix de centre · imprimer à 100 %",
+                "Referência na extremidade · furos com cruz central · imprimir a 100 %",
             )
         } else {
             self.language.choose(
@@ -793,17 +809,14 @@ impl<'a> Template<'a> {
         let (mut sides, positive) = if side[1].abs() >= side[0].abs() {
             (
                 [
-                    l.choose("SX", "LEFT", "LINKS", "IZQ", "GAUCHE", "ESQ"),
-                    l.choose("DX", "RIGHT", "RECHTS", "DER", "DROITE", "DIR"),
+                    crate::hole_wrap::short_sides(l)[0],
+                    crate::hole_wrap::short_sides(l)[1],
                 ],
                 side[1],
             )
         } else {
             (
-                [
-                    l.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"),
-                    l.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS"),
-                ],
+                l.plane_words(),
                 side[0],
             )
         };
@@ -811,12 +824,14 @@ impl<'a> Template<'a> {
             sides.reverse();
         }
         self.sides = sides;
+        // The shape follows "Incontro", "Raccord" (masculine) or "Unión",
+        // "União" (feminine).
         let kind = match shape {
             "oval" => l.choose("ovale", "oval", "oval", "oval", "ovale", "oval"),
             "tapered" => l.choose(
-                "conico", "tapered", "konisch", "cónico", "conique", "cónico",
+                "conico", "tapered", "konisch", "cónica", "conique", "cónica",
             ),
-            _ => l.choose("tondo", "round", "rund", "redondo", "rond", "redondo"),
+            _ => l.choose("tondo", "round", "rund", "redonda", "rond", "redonda"),
         };
         if !self.drill {
             self.header = format!(
@@ -841,8 +856,8 @@ impl<'a> Template<'a> {
                     "Bend starts {} mm from this end",
                     "Biegung ab {} mm vom Ende",
                     "Curva a {} mm del extremo",
-                    "Courbe à {} mm de ce bout",
-                    "Curva a {} mm desta ponta",
+                    "Courbe à {} mm de cette extrémité",
+                    "Curva a {} mm desta extremidade",
                 )
                 .replace("{}", &l.number(at, 1));
             self.header += &format!(" · {text}");
@@ -862,13 +877,18 @@ impl<'a> Template<'a> {
             "Druck außen. OBEN auf einer Linie ausrichten, nicht am Laschenrand.",
             "Impresión fuera. Alinea ARRIBA en una sola línea, no en la pestaña.",
             "Face imprimée dehors. Aligner les traits HAUT sur un axe, pas le rabat.",
-            "Impressão fora. Alinhe TOPO numa só linha, não na aba.",
+            "Impressão fora. Alinhe as marcas CIMA numa só linha, não na aba.",
         )
+    }
+
+    /// The word on the datum line.
+    pub(crate) fn quarter_top(&self) -> &'static str {
+        self.language.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "CIMA")
     }
 
     fn quarters(&self) -> [&'static str; 5] {
         let l = self.language;
-        let top = l.choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO");
+        let top = self.quarter_top();
         [
             top,
             l.choose(
@@ -879,7 +899,7 @@ impl<'a> Template<'a> {
                 "GAUCHE",
                 "ESQUERDA",
             ),
-            l.choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
+            l.choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "BAIXO"),
             l.choose("DESTRA", "RIGHT", "RECHTS", "DERECHA", "DROITE", "DIREITA"),
             top,
         ]
@@ -893,6 +913,7 @@ impl<'a> Template<'a> {
         let mut label = |x, y, size, s: String| notes.labels.push((x, y, size, s));
         let end = crate::bench::order(&self.joint).1;
         let title = self.label.replace('→', "/");
+        let mut wall_y = 21.;
         let (tube, target) = title.split_once(" / ").unwrap_or((&title, ""));
         let side = if self.joint.contains("_left_") {
             l.choose("SINISTRO", "LEFT", "LINKS", "IZQ.", "GAUCHE", "ESQ.")
@@ -901,23 +922,13 @@ impl<'a> Template<'a> {
         } else {
             ""
         };
-        let drive = if self.joint.contains("_drive_") {
-            l.choose(
-                " (lato trasmissione)",
-                " (drive side)",
-                " (Antrieb)",
-                " (transmisión)",
-                " (transmission)",
-                " (transmissão)",
-            )
-        } else {
-            ""
-        };
-        label(12., 14., 14., format!("{}{drive}", tube.to_uppercase()));
+        label(12., 14., 14., tube.to_uppercase());
         if let Some(id) = self
             .joint
             .strip_prefix("extra:")
             .and_then(|s| s.split(':').next())
+            // Only a name the user typed: the app's own ids are named in the title.
+            .filter(|_| title.starts_with(&format!("{} / ", l.extra_tube())))
         {
             label(112., 14., 9., id.into());
         }
@@ -937,13 +948,20 @@ impl<'a> Template<'a> {
                 "Extrémité",
                 "Extremidade",
             );
-            label(12., 21., 11., format!("{word} {end} · {target}"));
+            let line = if target.is_empty() {
+                format!("{word} {end}")
+            } else {
+                format!("{word} {end} · {target}")
+            };
+            // A long line reaches the wall thickness beside it (x 112).
+            wall_y = if line.chars().count() > 46 { 25.5 } else { 21. };
+            label(12., 21., 11., line);
         }
         notes.print = l.choose(
             "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi.",
             "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting.",
             "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen.",
-            "Imprima al 100 % / Tamaño real. Desactive Ajustar a la página. Mida ambos ejes.",
+            "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes.",
             "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes.",
             "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."
         ).into();
@@ -953,7 +971,7 @@ impl<'a> Template<'a> {
         }
         if let Some(wall) = self.wall {
             let name = l.choose("Parete", "Wall", "Wand", "Pared", "Paroi", "Parede");
-            label(112., 21., 9., format!("{name} {} mm", l.number(wall, 2)));
+            label(112., wall_y, 9., format!("{name} {} mm", l.number(wall, 2)));
         }
         let [top, left, ..] = self.quarters();
         let quarter = if self.sides[0].is_empty() {
@@ -1010,7 +1028,7 @@ impl<'a> Template<'a> {
         };
         label(12., 30., 14., format!("{extent} {} mm", n(length)));
         label(
-            82.,
+            86.,
             30.,
             9.,
             format!("{od} + {paper} {} mm", l.number(crate::bench::PAPER_MM, 2)),
@@ -1041,7 +1059,7 @@ impl<'a> Template<'a> {
                     "OBEN = VORN · UNTEN = HINTEN",
                     "ARRIBA = DELANTERO · ABAJO = TRASERO",
                     "HAUT = AVANT · BAS = ARRIÈRE",
-                    "TOPO = FRENTE · FUNDO = TRÁS",
+                    "CIMA = FRENTE · BAIXO = TRÁS",
                 )
                 .into(),
             );
@@ -1057,7 +1075,7 @@ impl<'a> Template<'a> {
                     "Asymmetrischer Schnitt · an OBEN ausrichten.",
                     "Corte asimétrico · alinea en ARRIBA.",
                     "Coupe asymétrique · aligner sur HAUT.",
-                    "Corte assimétrico · alinhar no TOPO.",
+                    "Corte assimétrico · alinhar em CIMA.",
                 )
                 .into(),
             );
@@ -1118,12 +1136,10 @@ impl<'a> Template<'a> {
         }
         label(12., 70., 9., self.header.clone());
         if let Some(h) = self.braze() {
-            label(
-                12.,
-                49.,
-                9.,
-                format!("{} / {}", h.braze.as_deref().unwrap(), h.direction()),
-            );
+            let line = format!("{} / {}", h.braze.as_deref().unwrap(), h.direction(self.language));
+            // A long project name takes a smaller letter, so the line stays on the sheet.
+            let size = 9. * (90. / line.chars().count() as f64).min(1.);
+            label(12., 49., size, line);
             label(106., 55., 10., self.instructions()[0].into());
             label(171., 61., 9., "100 x 100 mm".into());
         }
@@ -1275,16 +1291,68 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
-    fn braze_caption(&self, hole: &WrapHole) -> String {
-        let caption = &hole.caption[1];
-        if matches!(self.language, Language::It) {
-            return caption.replacen("R ", "DX ", 1).replacen("L ", "SX ", 1);
+    /// The template's SVG. Captions that do not fit refuse a print or a file
+    /// (a format, or the geometry a pack prints). A request for numbers keeps
+    /// them and is told, as `template_unavailable`, why there is no template.
+    pub(crate) fn svg_unless_refused(&self, output: &Options) -> CoreResult<(Option<String>, Option<Value>)> {
+        match self.check_captions() {
+            Ok(()) => Ok((Some(self.svg()), None)),
+            Err(e) if output.format.is_none() && !output.geometry => {
+                let why = json!({"code": e.code, "subcode": e.subcode(), "message": e.message});
+                Ok((None, Some(why)))
+            }
+            Err(e) => Err(e),
         }
-        caption.clone()
     }
 
-    fn braze_anchor(hole: &WrapHole) -> Point {
-        [hole.center[0], hole.center[1] - hole.radius - 4.]
+    /// Refuses a wrap on which some hole can be given neither its words nor a
+    /// number, on screen as on paper.
+    fn check_captions(&self) -> CoreResult<()> {
+        if self.try_captions().is_some() && self.paper().try_captions().is_some() {
+            return Ok(());
+        }
+        let mut error = CoreError::validation(self.language.choose(
+            "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",
+            "There is no room on the tube even for a number by every hole. Space the holes apart or remove some.",
+            "Auf dem Rohr ist nicht einmal Platz für eine Nummer an jeder Bohrung. Bohrungen weiter auseinander setzen oder einige entfernen.",
+            "En el tubo no hay sitio ni para un número junto a cada taladro. Separar los taladros o quitar alguno.",
+            "Le tube n’a pas la place, même pour un numéro par perçage. Espacez les perçages ou retirez-en.",
+            "No tubo não há espaço nem para um número junto de cada furo. Afaste os furos ou retire alguns.",
+        ));
+        error.refusal = Some(Box::new(crate::Refusal { rule: "caption_room", ..Default::default() }));
+        Err(error)
+    }
+
+    /// The listed holes' lines, `i` for Unicode (0) or plain (1) letters.
+    fn listed(words: &Words<'_>, i: usize, room: usize) -> Vec<String> {
+        words.list.iter().flat_map(|line| within(&line[i], room)).collect()
+    }
+
+    /// Every hole's words, placed once for all the writers of this wrap.
+    fn captions(&self) -> Words<'_> {
+        self.try_captions().unwrap_or_default()
+    }
+
+    fn try_captions(&self) -> Option<Words<'_>> {
+        let mut lines = vec![self.outer.clone(), self.inner.clone(), self.mark.clone()];
+        lines.extend(self.hole_paths(false));
+        lines.extend(self.hole_paths(true));
+        let mut guides: Vec<[Point; 2]> = self.clock.to_vec();
+        if let Some(plane) = self.frame_plane {
+            guides.extend([plane.front, plane.back].map(|x| [[x, 0.], [x, self.depth]]));
+        }
+        if let Some(at) = self.bend {
+            guides.push([[0., at], [self.width, at]]);
+        }
+        // The socket's own words keep their place.
+        let taken = self.mark.first().map(|&[_, y]| {
+            let width = 0.65 * 3.2 * self.mark_caption().chars().count() as f64;
+            [2., y - 1. - 3.2, 2. + width, y]
+        });
+        let cutouts = self.holes.iter().filter(|h| h.braze.is_none()).flat_map(|h| h.outlines.clone()).collect();
+        let sheet = Sheet { width: self.width, depth: self.depth, lines, cutouts, guides, cut: &self.outer, closed: self.flat };
+        let braze = self.braze().is_some();
+        sheet.captions(&self.holes, |_| if braze { 4. } else { 3.2 }, taken.into_iter().collect())
     }
 
     fn paper_geometry(&self) -> Value {
@@ -1300,18 +1368,19 @@ impl<'a> Template<'a> {
             .chain(self.hole_paths(true))
             .map(|path| json!(path))
             .collect();
-        let hole_labels: Vec<Value> = self
-            .holes
-            .iter()
-            .map(|hole| {
-                if hole.braze.is_some() {
-                    let [x, y] = Self::braze_anchor(hole);
-                    return json!({"text":self.braze_caption(hole), "x":x, "y":y, "centered":true});
-                }
-                let [x, y] = hole.label(self.width);
-                json!({"text":hole.caption[1], "x":x, "y":y, "center":hole.center})
-            })
-            .collect();
+        let mut hole_labels = Vec::<Value>::new();
+        let words = self.captions();
+        let hole_list = Self::listed(&words, 1, LIST_ROOM);
+        for caption in words.captions {
+            for (i, text) in caption.lines[1].iter().enumerate() {
+                let y = caption.baseline(i);
+                hole_labels.push(if caption.hole.braze.is_some() {
+                    json!({"text":text, "x":caption.middle(), "y":y, "centered":true, "frame":caption.frame()})
+                } else {
+                    json!({"text":text, "x":caption.left(), "y":y, "center":caption.hole.center, "frame":caption.frame()})
+                });
+            }
+        }
         json!({
             "width": self.width, "hatching":self.hatching(), "tab":self.tab(),
             "sides":sides,"header":self.header,"bend":self.bend,"direction":self.direction(),
@@ -1323,7 +1392,10 @@ impl<'a> Template<'a> {
             "mark_caption": self.mark_caption(),
             "mark_at": self.mark.first().copied(),
             "hole_paths": hole_paths,
+            // Printed lines, several for a hole whose words are broken.
             "hole_labels": hole_labels,
+            // The words of the holes that carry only a number.
+            "hole_list": hole_list,
             "flat": self.flat,
             "notes":self.notes(), "drill":self.drill,
             "touches_edge": self.touches_edge,
@@ -1341,11 +1413,10 @@ impl<'a> Template<'a> {
         stock: &str,
         [width, height]: Point,
     ) -> Value {
-        let prefix: String = self
-            .member
-            .as_deref()
-            .unwrap_or_default()
+        // The mark is the project's name: spelt plain, and no longer than a file name may be.
+        let prefix: String = crate::hole_wrap::plain(self.member.as_deref().unwrap_or_default())
             .chars()
+            .take(120)
             .map(|c| {
                 if c.is_ascii_alphanumeric() || c == '-' {
                     c
@@ -1365,9 +1436,9 @@ impl<'a> Template<'a> {
             Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
                 let template = self.paper();
-                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5.);
+                let tiles = template.tiles(paper);
                 json!({
-                    "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
+                    "format":"pdf", "paper":paper.id(), "pages":tiles.pages(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
                     "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
                     "filename":name(format!("sgolatura-{joint}-{}.pdf",paper.id())),
@@ -1475,7 +1546,11 @@ impl<'a> Template<'a> {
             "Controlo de impressão · 100 mm",
         );
         let paper_width = (width + 32.).max(210.);
-        let paper_height = (depth + TOP + FOOTER + 6.).max(200.);
+        let words = self.captions();
+        let list = Self::listed(&words, 0, LIST_ROOM);
+        // The list opens the space it takes above the outline.
+        let head = LIST_STEP * list.len() as f64;
+        let paper_height = (depth + TOP + FOOTER + 6.).max(200.) + head;
         let mut svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26">"##
         );
@@ -1500,19 +1575,26 @@ impl<'a> Template<'a> {
             svg.push_str(r#""/>"#);
         }
 
+        for (i, line) in list.iter().enumerate() {
+            let y = TOP - 6. + LIST_STEP * i as f64;
+            let _ = write!(svg, r#"<text x="14" y="{y}">{}</text>"#, esc(line));
+        }
+        // Where the outline's paper starts, under the list.
+        let top = TOP + head;
+
         if !self.flat {
             for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && self.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };
                 for ([x, _], y) in [
-                    (line[0], TOP - 2. - step),
-                    (line[1], TOP + depth + 10. + step),
+                    (line[0], top - 2. - step),
+                    (line[1], top + depth + 10. + step),
                 ] {
                     // The vertical gauge is at x = 9 alongside the lower labels.
-                    let (x, anchor) = if y > TOP && x < 1. {
+                    let (x, anchor) = if y > top && x < 1. {
                         (12., "start")
                     } else {
                         (12. + x, "middle")
@@ -1527,7 +1609,7 @@ impl<'a> Template<'a> {
         let _ = write!(
             svg,
             r#"</g><g transform="translate(2 {})" fill="none" stroke-width="0.27">"#,
-            TOP - 30.
+            top - 30.
         );
         for ([[x, y], [u, v]], color) in self
             .hatching()
@@ -1571,6 +1653,7 @@ impl<'a> Template<'a> {
             );
         }
         if !self.holes.is_empty() {
+            let captions = words.captions;
             for is_braze in [false, true] {
                 if !self.holes.iter().any(|h| h.braze.is_some() == is_braze) {
                     continue;
@@ -1587,29 +1670,23 @@ impl<'a> Template<'a> {
                     }
                     svg.push_str(r#""/>"#);
                 }
-                for hole in self.holes.iter().filter(|h| h.braze.is_some() == is_braze) {
-                    let [x, y] = hole.center;
-                    if is_braze {
+                for caption in captions.iter().filter(|c| c.hole.braze.is_some() == is_braze) {
+                    let (x, style) = if is_braze {
+                        (caption.middle(), r#"text-anchor="middle" fill="black""#)
+                    } else {
+                        (caption.left(), r##"fill="#1d4f91""##)
+                    };
+                    for (i, line) in caption.lines[0].iter().enumerate() {
                         let _ = write!(
                             svg,
-                            r#"<text data-feature="{}" x="{}" y="{}" text-anchor="middle" fill="black" stroke="none" font-family="sans-serif" font-size="4">{}</text>"#,
-                            esc(&hole.id),
+                            r#"<text data-feature="{}" x="{:.6}" y="{:.6}" {style} stroke="none" font-family="sans-serif" font-size="{}">{}</text>"#,
+                            esc(&caption.hole.id),
                             10. + x,
-                            25. + y - hole.radius,
-                            esc(&hole.caption[0])
+                            30. + caption.baseline(i),
+                            caption.size,
+                            esc(line)
                         );
-                        continue;
                     }
-                    let [x, y] = hole.label(self.width);
-                    let _ = write!(
-                        svg,
-                        r##"<text data-feature="{}" x="{:.6}" y="{:.6}" fill="#1d4f91" stroke="none" font-family="sans-serif" font-size="{}">{}</text>"##,
-                        esc(&hole.id),
-                        10. + x,
-                        30. + y,
-                        3.2,
-                        esc(&hole.caption[0])
-                    );
                 }
                 svg.push_str("</g>");
             }
@@ -1658,7 +1735,7 @@ impl<'a> Template<'a> {
             }
             svg.push_str("</g>");
         }
-        let y = TOP + depth + 16.;
+        let y = top + depth + 16.;
         let print = &notes.print;
         let _ = write!(
             svg,
@@ -1696,7 +1773,7 @@ impl<'a> Template<'a> {
     }
 
     fn dxf(&self, joint: &str, stock: &str) -> String {
-        let stock: String = stock
+        let stock: String = crate::hole_wrap::plain(stock)
             .chars()
             .filter(|c| c.is_ascii_graphic())
             .take(40)
@@ -1712,7 +1789,7 @@ impl<'a> Template<'a> {
         };
         let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         if let Some(member) = &self.member {
-            let _ = writeln!(out, "999\n{member}");
+            let _ = writeln!(out, "999\n{}", crate::hole_wrap::plain(member));
         }
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         let socket = !self.mark.is_empty();
@@ -1751,43 +1828,64 @@ impl<'a> Template<'a> {
                 dxf_path(&mut out, layer, &path);
             }
         }
+        // The lines above the outline, from the lowest up: the braze notes,
+        // then the list of numbered holes.
+        let words = self.captions();
+        let mut header = Vec::new();
         if let Some(h) = self.braze() {
-            let [first, second] = h.sides();
+            let [first, second] = h.sides(self.language);
             let [warning, print] = self.instructions();
             let meta = format!(
-                "{} / {} / {:.3} mm / {}",
+                "{} / {} / {} mm / {}",
                 h.braze.as_deref().unwrap(),
-                h.direction(),
-                self.width,
+                h.direction(self.language),
+                self.language.number(self.width, 3),
                 self.compensation()
             );
-            let sides = format!("TOP / {first} / BOTTOM / {second} / TOP");
-            for (i, line) in [sides.as_str(), &meta, warning, print].iter().enumerate() {
-                let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\nBRAZE\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n4\n1\n{line}\n100\nAcDbText\n",10+i*6);
-            }
+            let [top, _, bottom, ..] = self.quarters();
+            let sides = format!("{top} / {first} / {bottom} / {second} / {top}");
+            // No line leaves the wrap: a CAD letter is about 0.65 of its height
+            // wide. The lines stack upwards, so a broken one goes last part first.
+            let room = ((self.width / (4. * 0.65)) as usize).max(1);
+            header.extend([sides.as_str(), &meta, warning, print].into_iter().flat_map(|line| {
+                // DXF text is plain letters, like the names on the sheet.
+                within(&crate::hole_wrap::plain(line), room).into_iter().rev()
+            }));
             let x = self.width + 10.;
             dxf_path(&mut out, "SCALE", &[[x, 0.], [x, 100.]]);
             for y in [0., 100.] {
                 dxf_path(&mut out, "SCALE", &[[x - 2., y], [x + 2., y]]);
             }
         }
-        for hole in &self.holes {
-            let [x, y] = hole.label(self.width);
-            let layer = if hole.braze.is_some() {
+        // The braze notes are the larger letters; a drill wrap's list takes the captions' size.
+        let (layer, size) = if braze { ("BRAZE", 4.) } else { ("HOLES", 2.5) };
+        let room = ((self.width / (size * 0.65)) as usize).max(1);
+        let listed = words.list.iter().rev().flat_map(|line| within(&crate::hole_wrap::plain(&line[1]), room).into_iter().rev());
+        header.extend(listed);
+        for (i, line) in header.iter().enumerate() {
+            let _ = write!(out,"0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n0\n20\n{}\n30\n0\n40\n{size}\n1\n{line}\n100\nAcDbText\n",10+i*6);
+        }
+        for caption in words.captions {
+            let layer = if caption.hole.braze.is_some() {
                 "BRAZE"
             } else {
                 "HOLES"
             };
             let size = if braze { 4. } else { 2.5 };
-            let text: String = hole.caption[1]
-                .chars()
-                .filter(|c| c.is_ascii_graphic() || *c == ' ')
-                .collect();
-            let _ = write!(
-                out,
-                "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
-                x, -y
-            );
+            for (i, text) in caption.lines[1].iter().enumerate() {
+                let text = crate::hole_wrap::plain(text);
+                // A braze mark's words are centred; DXF text starts on the left.
+                let x = if caption.hole.braze.is_some() {
+                    caption.middle() - 0.325 * size * text.len() as f64
+                } else {
+                    caption.left()
+                };
+                let _ = write!(
+                    out,
+                    "0\nTEXT\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbText\n10\n{x:.6}\n20\n{:.6}\n30\n0\n40\n{size}\n1\n{text}\n100\nAcDbText\n",
+                    -caption.baseline(i)
+                );
+            }
         }
         if let Some(at) = self.bend {
             dxf_path(&mut out, "CLOCK", &[[0., at], [self.width, at]]);
@@ -1796,7 +1894,9 @@ impl<'a> Template<'a> {
             dxf_path(&mut out, "CLOCK", line);
         }
         if let Some(plane) = self.frame_plane {
-            for (x, label) in [(plane.front, "FRONT"), (plane.back, "BACK")] {
+            let [front, back] = self.language.plane_words();
+            for (x, label) in [(plane.front, front), (plane.back, back)] {
+                let label = crate::hole_wrap::plain(label);
                 dxf_path(&mut out, "FRAME", &[[x, 0.], [x, self.depth]]);
                 let _ = write!(
                     out,
@@ -1816,7 +1916,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
-        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5.);
+        let tiles = self.tiles(paper);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
         let catalog = Ref::new(1);
@@ -1836,10 +1936,10 @@ impl<'a> Template<'a> {
         pdf.type1_font(bold)
             .base_font(Name(b"Helvetica-Bold"))
             .encoding_predefined(Name(b"WinAnsiEncoding"));
-        let page_refs = (0..tiles.count()).map(|i| Ref::new(6 + i as i32 * 2));
+        let page_refs = (0..tiles.pages()).map(|i| Ref::new(6 + i as i32 * 2));
         pdf.pages(tree)
             .kids(page_refs.clone())
-            .count(tiles.count() as i32);
+            .count(tiles.pages() as i32);
         let [width, height] = paper.size();
         for (index, page_ref) in page_refs.enumerate() {
             let stream_ref = Ref::new(7 + index as i32 * 2);
@@ -1852,10 +1952,44 @@ impl<'a> Template<'a> {
                 .pair(Name(b"F1"), font)
                 .pair(Name(b"F2"), bold);
             page.finish();
-            let content = self.pdf_page(&tiles, index, stock, section, ink);
+            let content = if index < tiles.count() {
+                self.pdf_page(&tiles, index, stock, section, ink)
+            } else {
+                self.list_page(&tiles, index - tiles.count(), ink)
+            };
             pdf.stream(stream_ref, &content);
         }
         pdf.finish()
+    }
+
+    /// The 1:1 tiles of this paper wrap, and the pages a long list takes after
+    /// them. Every page count and every page comes from here.
+    fn tiles(&self, paper: Paper) -> Tiles {
+        let lines = Self::listed(&self.captions(), 1, LIST_ROOM).len();
+        let head = if lines > LIST_LINES { 0. } else { LIST_STEP * lines as f64 };
+        let mut tiles = Tiles::new(paper, self.print_width(), self.depth + 5., head);
+        if lines > LIST_LINES {
+            tiles.listed = lines;
+        }
+        tiles
+    }
+
+    /// One page of a list too long to share a tile with the tube.
+    fn list_page(&self, tiles: &Tiles, page: usize, ink: Option<PrintInk>) -> pdf_writer::Buf {
+        let mut content = Content::new();
+        if let Some([[r, g, b], ..]) = ink {
+            content.set_fill_rgb(f32::from(r) / 255., f32::from(g) / 255., f32::from(b) / 255.);
+        }
+        let height = tiles.paper.size()[1];
+        self.pdf_text(&mut content, MARGIN, height - 20., 12., self.label);
+        for (i, line) in self.folio().iter().enumerate() {
+            self.pdf_text(&mut content, MARGIN, 20. - 4. * i as f64, 9., line);
+        }
+        let room = tiles.list_room();
+        for (i, line) in Self::listed(&self.captions(), 1, LIST_ROOM).iter().skip(page * room).take(room).enumerate() {
+            self.pdf_text(&mut content, MARGIN, height - 30. - LIST_STEP * i as f64, 9., line);
+        }
+        content.finish()
     }
 
     fn pdf_page(
@@ -1877,7 +2011,9 @@ impl<'a> Template<'a> {
         let row = index / tiles.columns;
         let [x0, y0] = tiles.origin(col, row);
         let [view_w, view_h] = tiles.viewport;
-        let top = height - TOP;
+        let words = self.captions();
+        let list = if tiles.listed > 0 { Vec::new() } else { Self::listed(&words, 1, LIST_ROOM) };
+        let top = height - TOP - LIST_STEP * list.len() as f64;
         let notes = self.notes();
         for (x, y, size, value) in &notes.labels {
             self.pdf_text(&mut content, *x, height - y, *size as f32, value);
@@ -1948,6 +2084,10 @@ impl<'a> Template<'a> {
                     self.language.number(y0, 1),
                 ),
             );
+        }
+
+        for (i, line) in list.iter().enumerate() {
+            self.pdf_text(&mut content, MARGIN, height - TOP + 6. - LIST_STEP * i as f64, 9., line);
         }
 
         let project = |[x, y]: Point| [MARGIN + x - x0, top - y + y0];
@@ -2033,38 +2173,36 @@ impl<'a> Template<'a> {
             }
         }
         content.restore_state();
-        for hole in &self.holes {
-            if hole.braze.is_some() {
-                let [x, y] = project(Self::braze_anchor(hole));
-                if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
-                    let caption = self.braze_caption(hole);
-                    let half = caption.len() as f64;
-                    let right = MARGIN + (self.width - x0).min(view_w);
-                    self.pdf_text(
-                        &mut content,
-                        (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
-                        y,
-                        11.,
-                        &caption,
-                    );
-                }
+        for caption in words.captions {
+            let braze = caption.hole.braze.is_some();
+            if !prints(caption.frame(), [x0, y0], tiles.viewport) {
                 continue;
             }
-            let [x, y] = project(hole.label(self.width));
-            if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
-                self.pdf_text(&mut content, x, y, 9., &hole.caption[1]);
+            for (i, line) in caption.lines[1].iter().enumerate() {
+                if braze {
+                    let [x, y] = project([caption.middle(), caption.baseline(i)]);
+                    {
+                        let half = line.len() as f64;
+                        // Where the layout checked it: no clamp moves it after.
+                        self.pdf_text(&mut content, x - half, y, 11., line);
+                    }
+                    continue;
+                }
+                let [x, y] = project([caption.left(), caption.baseline(i)]);
+                self.pdf_text(&mut content, x, y, 9., line);
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
             let at = project([x0, y])[1];
-            if at > top - view_h && at < top {
+            let width = 0.65 * 3.2 * self.mark_caption().chars().count() as f64;
+            if prints([2., y - 4.2, 2. + width, y], [0., y0], tiles.viewport) {
                 self.pdf_text(&mut content, MARGIN + 2., at + 1., 9., &self.mark_caption());
             }
         }
         if !self.flat {
             for (i, (line, word)) in self.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && self.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };
@@ -2140,7 +2278,7 @@ impl<'a> Template<'a> {
                     "Allinea le croci. Area utile sovrapposta: 15 mm.",
                     "Align crosses. Content overlap: 15 mm.",
                     "Passkreuze ausrichten. Druckbereich überlappt um 15 mm.",
-                    "Alinee las cruces. Solape del área útil: 15 mm.",
+                    "Alinea las cruces. Solape del área útil: 15 mm.",
                     "Alignez les croix. Zone utile superposée : 15 mm.",
                     "Alinhe as cruzes. Sobreposição da área útil: 15 mm.",
                 ),
@@ -2172,18 +2310,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-        let bytes = text
-            .chars()
-            .map(|character| match character {
-                '€' => 0x80,
-                'Œ' => 0x8c,
-                '’' => 0x92,
-                'œ' => 0x9c,
-                '–' => 0x96,
-                '—' => 0x97,
-                value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
-            })
-            .collect::<Vec<_>>();
+        let bytes = winansi(text);
         content
             .begin_text()
             .set_font(
@@ -2198,6 +2325,24 @@ impl<'a> Template<'a> {
             .show(Str(&bytes))
             .end_text();
     }
+}
+
+/// The bytes of a PDF's built-in face (WinAnsi): its own letters as they are,
+/// any other spelt in plain ones.
+fn winansi(text: &str) -> Vec<u8> {
+    // The letters WinAnsi places at 0x80–0x9F, "\u{1}" where it has none.
+    const HIGH: &str = "€\u{1}‚ƒ„…†‡ˆ‰Š‹Œ\u{1}Ž\u{1}\u{1}‘’“”•–—˜™š›œ\u{1}žŸ";
+    let mut bytes = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u8::try_from(c) {
+            Ok(byte) if !(0x80..0xa0).contains(&byte) => bytes.push(byte),
+            _ => match HIGH.chars().position(|high| high == c).filter(|_| c != '\u{1}') {
+                Some(at) => bytes.push(0x80 + at as u8),
+                None => bytes.extend(crate::hole_wrap::plain(&c.to_string()).bytes()),
+            },
+        }
+    }
+    bytes
 }
 
 /// Attach the current paper and palette to the preview's development.
@@ -2217,9 +2362,8 @@ pub fn prepared_template_file(
     )?
     .ok_or_else(|| CoreError::validation("Missing template format"))?;
     let pages = if let Export::Pdf(paper, _) = format {
-        let width = job[0]["width"].as_f64().unwrap_or_default();
-        let depth = job[0]["depth"].as_f64().unwrap_or_default();
-        Tiles::new(paper, width, depth + 5.).count()
+        let template = Template::deserialize(&job[0]).map_err(|e| CoreError::validation(e.to_string()))?;
+        template.paper().tiles(paper).pages()
     } else {
         1
     };
@@ -2234,12 +2378,33 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
         Deserialize::deserialize(job).map_err(|e| e.to_string())?;
     if let Export::Pdf(paper, _) = format {
         let printable = template.paper();
-        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5.);
+        let tiles = printable.tiles(paper);
         if tiles.columns.saturating_mul(tiles.rows) > 120 {
             return Err("Too many template pages".into());
         }
     }
     Ok(template.encode(format, joint, stock, section))
+}
+
+/// `text` in lines of at most `room` letters, broken between words; only a
+/// longer word is cut.
+pub(crate) fn within(text: &str, room: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in text.split_whitespace() {
+        let line = lines.last_mut().expect("never empty");
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > room {
+            lines.push(String::new());
+        } else if !line.is_empty() {
+            line.push(' ');
+        }
+        for letter in word.chars() {
+            if lines.last().expect("never empty").chars().count() == room {
+                lines.push(String::new());
+            }
+            lines.last_mut().expect("never empty").push(letter);
+        }
+    }
+    lines
 }
 
 fn dxf_path(out: &mut String, layer: &str, points: &[Point]) {
@@ -2273,16 +2438,20 @@ struct Tiles {
     viewport: Point,
     columns: usize,
     rows: usize,
+    /// The lines of a list that takes pages of its own, else none.
+    listed: usize,
 }
 
 impl Tiles {
-    fn new(paper: Paper, width: f64, height: f64) -> Self {
+    /// `head` is the height of the list of numbered holes under the page header.
+    fn new(paper: Paper, width: f64, height: f64, head: f64) -> Self {
         let [w, h] = paper.size();
-        let viewport = [w - 2. * MARGIN, h - TOP - FOOTER];
+        let viewport = [w - 2. * MARGIN, h - TOP - FOOTER - head];
         let count = |span: f64, space: f64| {
             (((span - space).max(0.) / (space - OVERLAP)).ceil() as usize).saturating_add(1)
         };
         Self {
+            listed: 0,
             paper,
             viewport,
             columns: count(width, viewport[0]),
@@ -2292,6 +2461,16 @@ impl Tiles {
 
     fn count(&self) -> usize {
         self.columns * self.rows
+    }
+
+    /// The list lines one page of its own takes.
+    fn list_room(&self) -> usize {
+        ((self.paper.size()[1] - 50.) / LIST_STEP) as usize
+    }
+
+    /// The tiles, then the list's own pages.
+    fn pages(&self) -> usize {
+        self.count() + self.listed.div_ceil(self.list_room())
     }
 
     fn origin(&self, column: usize, row: usize) -> Point {
@@ -2336,6 +2515,87 @@ impl Tiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_host_shape_agrees_with_the_word_for_the_joint() {
+        for (language, headers) in [
+            (
+                Language::It,
+                ["Incontro tondo", "Incontro ovale", "Incontro conico"],
+            ),
+            (Language::En, ["Host round", "Host oval", "Host tapered"]),
+            (
+                Language::De,
+                ["Anschluss rund", "Anschluss oval", "Anschluss konisch"],
+            ),
+            (
+                Language::Es,
+                ["Unión redonda", "Unión oval", "Unión cónica"],
+            ),
+            (
+                Language::Fr,
+                ["Raccord rond", "Raccord ovale", "Raccord conique"],
+            ),
+            (
+                Language::Pt,
+                ["União redonda", "União oval", "União cónica"],
+            ),
+        ] {
+            for (shape, header) in ["round", "oval", "tapered"].into_iter().zip(headers) {
+                let template = Template::new(
+                    "Top tube",
+                    false,
+                    [0., 15., 30., 45., 60.],
+                    [vec![[0., 0.], [60., 0.]], Vec::new()],
+                    None,
+                )
+                .localized(language, "top_head")
+                .with_guides([0., -1., 0.], shape, None, false);
+                assert_eq!(template.header, header);
+            }
+        }
+    }
+
+    #[test]
+    fn portuguese_joints_name_the_head_tube_as_the_app_does() {
+        for joint in ["top_head", "down_head"] {
+            let label = Language::Pt.label(joint, "");
+            assert!(label.ends_with("→ tubo da direção"), "{label}");
+        }
+    }
+
+    /// F-R15-03: the PDF keeps what its face has and spells out the rest, the
+    /// file name spells out every letter, and no name stops any writer.
+    #[test]
+    fn a_name_of_any_letters_is_written_without_question_marks() {
+        let name = "Łódź Ångström Ærø – ČŽŠ ß ñ \"½\" 中 𝔅 e\u{301} 👨\u{200d}👩";
+        let bytes = winansi(name);
+        assert!(!bytes.contains(&b'?'), "{bytes:?}");
+        // Š, Ž and the dash are the face's own; Ł and Č are spelled out.
+        for byte in [0x8a, 0x8e, 0x96, b'L', b'C', 0xf3, 0xc6] {
+            assert!(bytes.contains(&byte), "{byte:#x} {bytes:?}");
+        }
+        for long in [name.to_string(), name.repeat(8), "ź".repeat(300), "中".repeat(90)] {
+            let template = Template::drill("Drill", Language::It, 80., false).identified(
+                &Options {
+                    member: Some(long.clone()),
+                    project: format!("{long}\n2026-12-13"),
+                    ..Options::default()
+                },
+                "drill:bb_shell",
+                Default::default(),
+            );
+            template.svg();
+            template.pdf(Paper::A4, "", "", None);
+            assert!(!template.dxf("j", &long).contains('?'), "{long}");
+            let file = template.export(Export::Dxf, "j", "", [0., 0.]);
+            let file = file["filename"].as_str().unwrap();
+            assert!(file.is_ascii(), "{file}");
+            if long.starts_with('Ł') {
+                assert!(file.starts_with("Lodz_Angstrom_AEro"), "{file}");
+            }
+        }
+    }
 
     #[test]
     fn bench_symbols_use_winansi_in_both_languages() {
@@ -2435,7 +2695,7 @@ mod tests {
 
     #[test]
     fn tiles_cover_both_axes_and_share_registration_coordinates() {
-        let tiles = Tiles::new(Paper::A4, 500., 398.);
+        let tiles = Tiles::new(Paper::A4, 500., 398., 0.);
         assert_eq!([tiles.columns, tiles.rows], [3, 3]);
         assert_eq!(tiles.origin(1, 1), [171., 138.]);
         assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);
@@ -2443,5 +2703,29 @@ mod tests {
         let last = tiles.origin(2, 2);
         assert!(last[0] + tiles.viewport[0] >= 500.);
         assert!(last[1] + tiles.viewport[1] >= 398.);
+    }
+
+    /// Round 20, S9: a braze mark's number by the seam prints where the layout
+    /// checked it, not where a clamp would move it.
+    #[test]
+    fn a_braze_number_by_the_seam_prints_where_it_was_checked() {
+        let mark: WrapHole = serde_json::from_value(json!({"id":"m","number":7,"braze":"mark","drive_first":false,
+            "head_at_top":false,"center":[0.6, 100.],"outlines":[[[0.2, 100.], [0.6, 99.6], [1.0, 100.], [0.6, 100.4], [0.2, 100.]]],
+            "radius":0.4,"angle_deg":0.,"caption":["7","7"]}))
+        .unwrap();
+        let template = Template::drill("Drill", Language::En, 100., false).with_holes(vec![mark]).paper();
+        let geometry = template.geometry();
+        let label = geometry["hole_labels"].as_array().unwrap().iter().find(|l| l["text"] == "7").unwrap();
+        let x = label["x"].as_f64().unwrap();
+        assert!(x < 2., "the number is not by the seam: {x}");
+        let format = Export::parse(Some(&json!("pdf")), Some(&json!("a4")), None).unwrap().unwrap();
+        let export = template.export(format, "drill-test", "", [31.8; 2]);
+        use base64::Engine;
+        let file = base64::engine::general_purpose::STANDARD.decode(export["content_base64"].as_str().unwrap()).unwrap();
+        let file = String::from_utf8_lossy(&file);
+        let lines: Vec<&str> = file.lines().collect();
+        let at = lines.windows(2).find(|w| w[1] == "(7) Tj").map(|w| w[0].split(' ').next().unwrap().parse::<f32>().unwrap()).unwrap();
+        // A one-figure caption starts a millimetre left of its middle.
+        assert!((at - pt(MARGIN + x - 1.)).abs() < 0.05, "{at} {}", pt(MARGIN + x - 1.));
     }
 }

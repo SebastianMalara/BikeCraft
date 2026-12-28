@@ -1,6 +1,8 @@
 //! File encoders for drawings produced by the BikeCraft renderer.
 pub mod animation;
 mod bag_tiles;
+#[cfg(test)]
+mod header_tests;
 pub use bag_tiles::{bag_a4_grid, encode_bag_a4};
 pub mod batch;
 pub mod dxf;
@@ -11,6 +13,7 @@ pub mod miter_pack;
 pub mod table;
 
 pub mod raster;
+pub mod reasons;
 #[cfg(feature = "shop-sheets")]
 pub mod shop;
 pub mod workshop;

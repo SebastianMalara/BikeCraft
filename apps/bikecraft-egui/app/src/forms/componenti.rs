@@ -1342,7 +1342,7 @@ fn bottles(c: &Ctx) -> Form {
     options.extend(mounts(doc).into_iter().filter(|row| !row["trunnions"].is_object()).filter_map(|row| {
         let id = row["id"].as_str()?;
         let tube = row["tube"].as_str()?;
-        Some((id.into(), format!("{id} · {}", super::features::tube_label(c, tube))))
+        Some((id.into(), format!("{} · {}", super::record_names::record(c.lang, doc, super::record_names::Of::Mount, id), super::features::tube_label(c, tube))))
     }));
     let pick = selector(c, "mount", "componenti.mount", options, "");
     let subject = pick.value.clone();
@@ -1674,7 +1674,7 @@ fn clearance_table(c: &Ctx, form: &mut Form, report: &Value, targets: &str, stat
         .map(|(id, result)| {
             let label = match (c.lang.find(&format!("{targets}{id}")), id.strip_suffix("_bottle")) {
                 (Some(label), _) => label.into(),
-                (None, Some(mount)) => c.lang.f("cargo.target.bottle", &[("id", mount)]),
+                (None, Some(mount)) => c.lang.f("cargo.target.bottle", &[("id", &super::record_names::id_in_text(c.lang, &c.app.doc().document, super::record_names::Of::Mount, mount))]),
                 (None, None) => id.clone(),
             };
             let lower = result["lower_mm"].as_f64();
@@ -1928,7 +1928,13 @@ fn family(slot: &str) -> &str {
 
 fn slot_label(c: &Ctx, slot: &str) -> String {
     if let Some((_, id)) = slot.split_once(':') {
-        return id.into();
+        let document = &c.app.doc().document;
+        // A fitting is told apart from the others, by the tube it is on now.
+        let guides = document["cables"]["guides"].as_array();
+        if guides.is_some_and(|rows| rows.iter().any(|row| row["id"] == id)) {
+            return super::record_names::guide(c.lang, &c.app.tubes(), document, id);
+        }
+        return super::record_names::part(c.lang, document, id);
     }
     let library = format!("library.family.{slot}");
     let translated = c.t(&library);
@@ -2322,7 +2328,10 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
             cmd,
             label: selector
                 .filter(|(key, _)| *key == "mount")
-                .map_or_else(|| lang.t(label).into(), |(_, id)| format!("{} · {id}", lang.t(label))),
+                .map_or_else(
+                    || lang.t(label).into(),
+                    |(_, id)| format!("{} · {}", lang.t(label), super::record_names::record(lang, doc, super::record_names::Of::Mount, id)),
+                ),
             value: value.map_or_else(String::new, |v| format!("{} {}", units.format(v, lang), units.suffix())),
             sel: selector.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
             eye: None,

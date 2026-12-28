@@ -820,7 +820,10 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
         if response.clicked() {
             response.request_focus();
         }
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{letter} — {label}: {value}")));
+        response.widget_info(|| {
+            let info = if value.is_empty() { format!("{letter} — {label}") } else { format!("{letter} — {label}: {value}") };
+            egui::WidgetInfo::labeled(egui::Role::Button, true, info)
+        });
         if focused {
             ui.painter().rect_filled(row, CornerRadius::same(size::RADIUS_SM), t.accent_soft);
         } else if response.hovered() {
@@ -835,7 +838,10 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
         ui.painter().text(center, Align2::CENTER_CENTER, letter, theme::font_semibold(size::FONT_SMALL), ink);
         focus_ring(ui, &response, &t);
     } else {
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{label}: {value}")));
+        response.widget_info(|| {
+            let info = if value.is_empty() { label.to_owned() } else { format!("{label}: {value}") };
+            egui::WidgetInfo::labeled(egui::Role::Label, true, info)
+        });
     }
     let y = row.top() + if mark.is_some() { 4.0 } else { 3.0 };
     ui.painter().galley(pos2(row.left() + indent, y), lg, label_ink);

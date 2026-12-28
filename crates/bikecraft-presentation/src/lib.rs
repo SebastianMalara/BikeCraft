@@ -1447,12 +1447,15 @@ fn cable_projection(
     m: &mut String,
     cables: Option<&Value>,
     side: bool,
+    style: Style,
+    spec: &bikecraft_core::models::FrameSpec,
 ) -> CoreResult<Vec<(f64, f64)>> {
     let Some(cables) = cables else {
         return Ok(vec![]);
     };
     let mut extent = mechanical_projection(m, Some(cables), side, "cable-guide")?;
-    cable_drawing::lines(m, cables, side, &mut extent);
+    let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+    cable_drawing::lines(m, cables, side, style, &mut extent, &tubes);
     Ok(extent)
 }
 
@@ -2207,7 +2210,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
-            .chain(cable_projection(&mut m, cables, true)?)
+            .chain(cable_projection(&mut m, cables, true, style, spec)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], true)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2352,7 +2355,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
-            .chain(cable_projection(&mut m, cables, false)?)
+            .chain(cable_projection(&mut m, cables, false, style, spec)?)
             .chain(seat_slot_projection(&mut m, &g["seat_slot"], false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2365,6 +2368,11 @@ fn render(
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
             half = half.max(y.abs() + 25.);
+        }
+        // The BB label is centred on the shell: at 1:100 half of it is wider
+        // than the stays reach behind it.
+        if style.scale.is_some() {
+            x0 = x0.min(-font * 0.35 * (value.chars().count() + 3) as f64);
         }
         if let Some(drive) = drivetrain.filter(|_| style.interactive()) {
             let label_base = (spec.rear_old / 2. + 24.).max(spec.bb_width / 2. + 44.);
@@ -2413,7 +2421,8 @@ fn render(
     layer.finish(&m, bounds);
     let mut bounds = layer.extend_viewbox(bounds);
     if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
-        cable_drawing::schedule(&mut m, layout, style, &mut bounds);
+        let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+        cable_drawing::schedule(&mut m, layout, style, &tubes, &mut bounds);
     }
     if !style.overlay
         && view != "seat_plan"
@@ -2421,7 +2430,8 @@ fn render(
     {
         let resolved = serde_json::json!({"accessories": accessories, "cables": cables,
             "geometry": {"seat_slot": g["seat_slot"]}});
-        cable_drawing::hole_table(&mut m, &resolved, style, &mut bounds);
+        let tubes = bikecraft_core::FamilyTubes::of_spec(spec);
+        cable_drawing::hole_table(&mut m, &resolved, style, &tubes, &mut bounds);
     }
     m.push_str(&layer.svg);
     let labels = if side {
@@ -2435,7 +2445,7 @@ fn render(
         ]
     } else if view == "seat_plan" {
         [
-            "Piano foderi verticali",
+            "Piano foderi alti",
             "Seatstay plane",
             "Sitzstrebenebene",
             "Plano de los tirantes",
@@ -2444,7 +2454,7 @@ fn render(
         ]
     } else {
         [
-            "Piano foderi orizzontali",
+            "Piano foderi bassi",
             "Chainstay plane",
             "Kettenstrebenebene",
             "Plano de las vainas",
@@ -3076,7 +3086,7 @@ fn preview_inner(
         } else {
             Vec::new()
         };
-        return sheet::compose(&doc, &spec.name, view, settings, &joints, draw);
+        return sheet::compose(&doc, &spec, view, settings, &joints, draw);
     }
     let (Drawing { svg, .. }, drawing) = draw(style)?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -3406,11 +3416,11 @@ mod tests {
             texts.chunks(5).collect::<Vec<_>>(),
             [
                 ["Joints", "Method", "Gap", "r", "Socket"],
-                ["seat_bb", "TIG", "0.1", "2", "—"],
-                ["top_head", "Fillet brazing", "0", "8", "—"],
-                ["top_seat", "TIG", "0.1", "2", "—"],
-                ["down_head", "Lugged brazing", "0.05", "—", "22"],
-                ["down_bb_seat", "TIG", "0.1", "2", "—"],
+                ["Seat tube → bottom bracket", "TIG", "0.1", "2", "—"],
+                ["Top tube → head tube", "Fillet brazing", "0", "8", "—"],
+                ["Top tube → seat tube", "TIG", "0.1", "2", "—"],
+                ["Down tube → head tube", "Lugged brazing", "0.05", "—", "22"],
+                ["Down tube → bottom bracket and seat tube", "TIG", "0.1", "2", "—"],
             ]
         );
         // The other views keep the whole sheet for the drawing.
@@ -3795,7 +3805,7 @@ mod tests {
             .split_once("data-hole-table")
             .unwrap()
             .1;
-        for text in ["shift_right", "shift_left", "90.0°", "-90.0°"] {
+        for text in ["shift · Right", "shift · Left", "90.0°", "-90.0°"] {
             assert!(table.contains(text), "{text}");
         }
         assert_eq!(table.matches("Braze only").count(), 2);
@@ -3810,7 +3820,8 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, italian, english) in [
             ("side", "Profilo del telaio", "Frame side view"),
-            ("top", "Piano foderi orizzontali", "Chainstay plane"),
+            ("top", "Piano foderi bassi", "Chainstay plane"),
+            ("seat_plan", "Piano foderi alti", "Seatstay plane"),
             ("cockpit", "Cockpit in pianta", "Cockpit plan"),
         ] {
             let mut original = preview(&assembly, view, &resources).unwrap();
@@ -4290,7 +4301,7 @@ mod tests {
                 .unwrap();
             assert!(size / scale >= 2.5);
         }
-        assert!(holes.contains("bottle_boss_2"));
+        assert!(holes.contains("bottle · Boss 2"));
         assert_eq!(holes.matches(">Marker<").count(), 2);
         assert!(holes.contains(">CAD cut<"));
     }
@@ -4330,8 +4341,16 @@ mod tests {
                 .unwrap()
                 .split_once("data-hole-table")
                 .unwrap();
-            assert!(schedule.contains(">153.5<") && schedule.contains(">156.4<"));
-            assert_eq!(holes.matches(">65.0<").count(), 2);
+            let written = |number: &str| {
+                let number = if language == "en" {
+                    number.to_owned()
+                } else {
+                    number.replace('.', ",")
+                };
+                format!(">{number}<")
+            };
+            assert!(schedule.contains(&written("153.5")) && schedule.contains(&written("156.4")));
+            assert_eq!(holes.matches(&written("65.0")).count(), 2);
         }
     }
 }

@@ -915,7 +915,7 @@ pub fn result(app: &BikeCraftApp, config: &DriveConfig, ctx: &egui::Context) -> 
         }
         // A number outside its range gets the range, not «not a number».
         if let Some((lo, hi)) = input_range(key).filter(|_| trimmed.replace(',', ".").parse::<f64>().is_ok()) {
-            let unit = if key == CADENCE { "rpm" } else { "mm" };
+            let unit = if key == CADENCE { lang.t("driveConfig.cadenceUnit") } else { "mm" };
             let fmt = |v: f64| format!("{} {unit}", lang.number(v, 0));
             let (lo_str, hi_str) = (fmt(lo), fmt(hi));
             return Err(lang.f("driveConfig.rangeError", &[("field", label), ("min", &lo_str), ("max", &hi_str)]));
@@ -1142,6 +1142,12 @@ fn teeth_label(lang: Lang, count: &str) -> String {
     lang.f("drive.gearTeeth", &[("count", count)])
 }
 
+/// How a sprocket mounts, in words; a value the tables do not know stays as words.
+pub fn mount_label(lang: Lang, mount: &str) -> String {
+    let key = format!("driveParts.mount.{mount}");
+    if lang.has(&key) { lang.t(&key).to_owned() } else { mount.replace('_', " ") }
+}
+
 pub(super) fn key_data(lang: Lang, r: &Value) -> String {
     let d = &r["drivetrain"];
     let mut parts = Vec::new();
@@ -1215,7 +1221,7 @@ pub(super) fn key_data(lang: Lang, r: &Value) -> String {
         Some("belt_sprocket") => {
             // The teeth are in the name already.
             if let Some(mount) = r["interfaces"]["mount"].as_str() {
-                parts.push(mount.replace('_', " "));
+                parts.push(mount_label(lang, mount));
             }
         }
         _ => {}
@@ -1937,14 +1943,16 @@ fn gears(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         }
         let width = |label: String, size| ui.painter().layout_no_wrap(label, theme::font(size), t.text).size().x;
         let cadence_width = width(tr("driveConfig.cadence"), size::FONT_LABEL)
-            + width("rpm".into(), size::FONT_SMALL)
+            + width(tr("driveConfig.cadenceUnit"), size::FONT_SMALL)
             + 52.0
             + 2.0 * ui.spacing().item_spacing.x;
         ui.allocate_ui_with_layout(
             vec2(ui.available_width().max(cadence_width).min(ui.available_width().max(180.0)), size::CONTROL_HEIGHT),
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
-                ui.label(RichText::new("rpm").size(size::FONT_SMALL).color(t.text_dim));
+                // The row ends where the scroll bar floats: a unit as wide as "U/min" keeps clear of it.
+                ui.add_space(4.0);
+                ui.label(RichText::new(tr("driveConfig.cadenceUnit")).size(size::FONT_SMALL).color(t.text_dim));
                 if let Some(v) = number_field(ui, lang, &mut c.numbers[CADENCE], CADENCE, c.state.cadence, (0, 40.0), 20.0..=200.0) {
                     c.state.cadence = v;
                 }

@@ -29,6 +29,7 @@ pub(crate) mod diagram;
 #[cfg(not(target_family = "wasm"))]
 pub use diagram::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_joint};
 pub mod features;
+pub(crate) mod record_names;
 pub mod giunzioni;
 pub mod ispezione;
 mod panel_diagram;
@@ -306,9 +307,15 @@ pub fn unit_text(units: Units, unit: Unit) -> &'static str {
     }
 }
 
-/// A limit as a refusal writes it: a space before mm or in, none before ° or %.
-pub(crate) fn with_unit(units: Units, unit: Unit, number: String) -> String {
-    let space = if unit == Unit::Mm { " " } else { "" };
+/// A limit as a refusal writes it: a space before mm or in, none before °.
+/// Italian and English close up the percent sign, the other four do not.
+pub(crate) fn with_unit(lang: Lang, units: Units, unit: Unit, number: String) -> String {
+    let spaced = match unit {
+        Unit::Mm => true,
+        Unit::Pct | Unit::Percent => !matches!(lang, Lang::It | Lang::En),
+        _ => false,
+    };
+    let space = if spaced { " " } else { "" };
     format!("{number}{space}{}", unit_text(units, unit))
 }
 
@@ -322,7 +329,7 @@ pub(crate) fn limit_text(lang: Lang, units: Units, unit: Unit, v: f64, upper: bo
     } * 1e4;
     // The nudge forgives the conversion's own rounding, not a fifth decimal.
     let shown = if upper { (shown + 1e-6).floor() } else { (shown - 1e-6).ceil() } / 1e4;
-    with_unit(units, unit, lang.number(shown, 4))
+    with_unit(lang, units, unit, lang.number(shown, 4))
 }
 
 /// Parse typed text back to model units; `None` when it is not a finite number
@@ -709,7 +716,7 @@ pub(crate) fn not_whole(app: &BikeCraftApp, key: &str, name: &'static str, (min,
     let text = format!("{key} must be a whole number from {min} to {max}");
     let words = Some(Box::new([key.to_owned(), String::new()]));
     let refusal = bikecraft_core::Refusal { rule: "closed", names: [name, "", ""], nums: [Some(min), Some(max)], words, unit: "count", whole: true, sprocket: None };
-    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))), boxed: false });
+    app.engine.restore(crate::engine::Fail { text: text.clone(), core: Some(Some(Box::new(refusal))), ..Default::default() });
     Some(text)
 }
 
@@ -1043,6 +1050,16 @@ pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, S
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_percent_limit_is_spaced_as_each_language_writes_it() {
+        use super::{Lang, Unit, Units, limit_text};
+        for lang in Lang::ALL {
+            let said = limit_text(lang, Units::Millimetres, Unit::Percent, 50.0, true);
+            let expected = if matches!(lang, Lang::It | Lang::En) { "50%" } else { "50 %" };
+            assert_eq!(said, expected, "{}", lang.code());
+        }
+    }
+
     #[test]
     fn panels_call_the_core_through_engine_query() {
         // Ponytail audit #261: four forms kept their own copy of `Engine::query`,

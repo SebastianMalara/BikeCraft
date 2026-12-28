@@ -1,12 +1,12 @@
 {
  "diagram.miter_joint.svg": {
-  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"256\" viewBox=\"0 0 264 256\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<rect x=\"3\" y=\"3\" width=\"258\" height=\"114\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<rect x=\"3\" y=\"122\" width=\"258\" height=\"131\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<path d=\"M52 24v78M88 24v78M52 24h36M52 102h36\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M70 16v94\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M88 54L214 28M88 82L214 56\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M70 72L218 42\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"joint\" d=\"M88 54C81 62 81 74 88 82\"/>\n<path data-d=\"joint\" d=\"M88 58C84 64 84 72 88 78\" stroke-dasharray=\"3 2\"/>\n<path d=\"M92 52L208 28\" stroke=\"#963a00\" stroke-width=\"2\"/>\n<path data-d=\"joint\" d=\"M70 46A28 28 0 0 1 98 66\"/>\n<path data-optional=\"1\" data-d=\"head_upper\" d=\"M52 22V11m36 11V11M52 15h36m-36-3v6m36-6v6\"/>\n<path data-optional=\"1\" data-d=\"head_lower\" d=\"M52 104v10m36-10v10M52 110h36m-36-3v6m36-6v6\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"9\" y=\"19\" font-weight=\"bold\">{host_name}</text>\n<text x=\"255\" y=\"19\" text-anchor=\"end\" font-weight=\"bold\">{coping_name}</text>\n<text x=\"9\" y=\"111\" font-size=\"11.5\" fill=\"#516257\">{host_od}</text>\n<text x=\"255\" y=\"111\" text-anchor=\"end\" font-size=\"11.5\" fill=\"#516257\">{coping_od}</text>\n<text x=\"108\" y=\"93\" font-weight=\"bold\">{angle}</text>\n<text x=\"154\" y=\"34\" text-anchor=\"middle\" font-size=\"11.5\" fill=\"#963a00\" font-weight=\"bold\">{seam_0}</text>\n</g>\n<path d=\"M14 148V198M78 148V198M132 148V198M182 148V198M250 148V198\" stroke=\"#bccac1\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n<path d=\"M14 148V198\" stroke=\"{q0_col}\" stroke-width=\"1.8\"/>\n<path d=\"M250 148V198\" stroke=\"{q4_col}\" stroke-width=\"1.8\"/>\n<path d=\"M14 198H250\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path data-d=\"joint\" d=\"M14 166C44 166 56 186 78 186C98 186 106 156 132 156C158 156 164 186 182 186C206 186 220 166 250 166\"/>\n<path d=\"M14 172C44 172 56 191 78 191C98 191 106 162 132 162C158 162 164 191 182 191C206 191 220 172 250 172\" stroke=\"#657568\" stroke-dasharray=\"3 2\" stroke-width=\"1.2\"/>\n<path d=\"M8 156V186m-3-30h6m-6 30h6\" stroke=\"#516257\" stroke-width=\"1.2\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"132\" y=\"138\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"bold\">{wrap_label}</text>\n<text x=\"10\" y=\"212\" text-anchor=\"start\" fill=\"{q0_col}\" font-weight=\"{q0_wt}\">{q0}</text>\n<text x=\"78\" y=\"212\" text-anchor=\"middle\" fill=\"#516257\">{q1}</text>\n<text x=\"132\" y=\"212\" text-anchor=\"middle\" fill=\"#516257\">{q2}</text>\n<text x=\"180\" y=\"212\" text-anchor=\"middle\" fill=\"#516257\">{q3}</text>\n<text x=\"254\" y=\"212\" text-anchor=\"end\" fill=\"{q4_col}\" font-weight=\"{q4_wt}\">{q4}</text>\n<text x=\"132\" y=\"230\" text-anchor=\"middle\" fill=\"#24392d\">{depth_label}</text>\n<text x=\"132\" y=\"246\" text-anchor=\"middle\" fill=\"#516257\">{extra_label}</text>\n</g>\n</svg>"
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"256\" viewBox=\"0 0 264 256\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<rect x=\"3\" y=\"3\" width=\"258\" height=\"114\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<rect x=\"3\" y=\"122\" width=\"258\" height=\"131\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<path d=\"M52 24v78M88 24v78M52 24h36M52 102h36\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M70 16v94\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M88 54L214 28M88 82L214 56\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M70 72L218 42\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path data-d=\"joint\" d=\"M88 54C81 62 81 74 88 82\"/>\n<path data-d=\"joint\" d=\"M88 58C84 64 84 72 88 78\" stroke-dasharray=\"3 2\"/>\n<path d=\"M92 52L208 28\" stroke=\"#963a00\" stroke-width=\"2\"/>\n<path data-d=\"joint\" d=\"M70 46A28 28 0 0 1 98 66\"/>\n<path data-optional=\"1\" data-d=\"head_upper\" d=\"M52 22V11m36 11V11M52 15h36m-36-3v6m36-6v6\"/>\n<path data-optional=\"1\" data-d=\"head_lower\" d=\"M52 104v10m36-10v10M52 110h36m-36-3v6m36-6v6\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"9\" y=\"19\" font-weight=\"bold\"{host_fit}>{host_name}</text>\n<text x=\"255\" y=\"19\" text-anchor=\"end\" font-weight=\"bold\"{coping_fit}>{coping_name}</text>\n<text x=\"9\" y=\"111\" font-size=\"11.5\" fill=\"#516257\">{host_od}</text>\n<text x=\"255\" y=\"111\" text-anchor=\"end\" font-size=\"11.5\" fill=\"#516257\">{coping_od}</text>\n<text x=\"108\" y=\"93\" font-weight=\"bold\">{angle}</text>\n<text x=\"154\" y=\"34\" text-anchor=\"middle\" font-size=\"11.5\" fill=\"#963a00\" font-weight=\"bold\">{seam_0}</text>\n</g>\n<path d=\"M14 148V198M78 148V198M132 148V198M182 148V198M250 148V198\" stroke=\"#bccac1\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n<path d=\"M14 148V198\" stroke=\"{q0_col}\" stroke-width=\"1.8\"/>\n<path d=\"M250 148V198\" stroke=\"{q4_col}\" stroke-width=\"1.8\"/>\n<path d=\"M14 198H250\" stroke=\"#24392d\" stroke-width=\"1.5\"/>\n<path data-d=\"joint\" d=\"M14 166C44 166 56 186 78 186C98 186 106 156 132 156C158 156 164 186 182 186C206 186 220 166 250 166\"/>\n<path d=\"M14 172C44 172 56 191 78 191C98 191 106 162 132 162C158 162 164 191 182 191C206 191 220 172 250 172\" stroke=\"#657568\" stroke-dasharray=\"3 2\" stroke-width=\"1.2\"/>\n<path d=\"M8 156V186m-3-30h6m-6 30h6\" stroke=\"#516257\" stroke-width=\"1.2\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"132\" y=\"138\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"bold\">{wrap_label}</text>\n<text x=\"6\" y=\"212\" font-size=\"11\" text-anchor=\"start\" fill=\"{q0_col}\" font-weight=\"{q0_wt}\">{q0}</text>\n<text x=\"90\" y=\"212\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q1}</text>\n<text x=\"132\" y=\"212\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q2}</text>\n<text x=\"176\" y=\"212\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q3}</text>\n<text x=\"258\" y=\"212\" font-size=\"11\" text-anchor=\"end\" fill=\"{q4_col}\" font-weight=\"{q4_wt}\">{q4}</text>\n<text x=\"132\" y=\"230\" text-anchor=\"middle\" fill=\"#24392d\">{depth_label}</text>\n<text x=\"132\" y=\"246\" text-anchor=\"middle\" fill=\"#516257\">{extra_label}</text>\n</g>\n</svg>"
  },
  "diagram.miter_joint.marks": {
   "*": "joint 0.4300 0.2200;head_upper 0.2650 0.0600;head_lower 0.2650 0.4300"
  },
  "diagram.miter_joint-wrap.svg": {
-  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"232\" viewBox=\"0 0 264 232\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<rect x=\"3\" y=\"3\" width=\"258\" height=\"104\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<rect x=\"3\" y=\"112\" width=\"258\" height=\"117\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<path d=\"M22 44H242M22 80H242\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M18 62H246\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M28 44H236\" stroke=\"#963a00\" stroke-width=\"2\"/>\n<circle data-d=\"joint\" cx=\"100\" cy=\"62\" r=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\"/>\n<circle data-d=\"joint\" cx=\"164\" cy=\"62\" r=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"10\" y=\"20\" font-weight=\"bold\">{host_name}</text>\n<text x=\"254\" y=\"20\" text-anchor=\"end\" font-size=\"11.5\" fill=\"#516257\">{host_od}</text>\n<text x=\"132\" y=\"38\" text-anchor=\"middle\" font-size=\"11.5\" fill=\"#963a00\" font-weight=\"bold\">{seam_0}</text>\n</g>\n<path d=\"M14 138V184M78 138V184M132 138V184M182 138V184M250 138V184\" stroke=\"#bccac1\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n<path d=\"M14 138H250V184H14Z\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path d=\"M14 138V184\" stroke=\"{q0_col}\" stroke-width=\"1.8\"/>\n<path d=\"M250 138V184\" stroke=\"{q4_col}\" stroke-width=\"1.8\"/>\n<circle cx=\"100\" cy=\"161\" r=\"7\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<circle cx=\"164\" cy=\"161\" r=\"7\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"132\" y=\"129\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"bold\">{wrap_label}</text>\n<text x=\"10\" y=\"200\" text-anchor=\"start\" fill=\"{q0_col}\" font-weight=\"{q0_wt}\">{q0}</text>\n<text x=\"78\" y=\"200\" text-anchor=\"middle\" fill=\"#516257\">{q1}</text>\n<text x=\"132\" y=\"200\" text-anchor=\"middle\" fill=\"#516257\">{q2}</text>\n<text x=\"180\" y=\"200\" text-anchor=\"middle\" fill=\"#516257\">{q3}</text>\n<text x=\"254\" y=\"200\" text-anchor=\"end\" fill=\"{q4_col}\" font-weight=\"{q4_wt}\">{q4}</text>\n<text x=\"132\" y=\"219\" text-anchor=\"middle\" fill=\"#516257\">{extra_label}</text>\n</g>\n</svg>"
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"232\" viewBox=\"0 0 264 232\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<rect x=\"3\" y=\"3\" width=\"258\" height=\"104\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<rect x=\"3\" y=\"112\" width=\"258\" height=\"117\" rx=\"6\" fill=\"none\" stroke=\"#d4ddd6\" stroke-width=\"1\"/>\n<path d=\"M22 44H242M22 80H242\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M18 62H246\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M28 44H236\" stroke=\"#963a00\" stroke-width=\"2\"/>\n<circle data-d=\"joint\" cx=\"100\" cy=\"62\" r=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\"/>\n<circle data-d=\"joint\" cx=\"164\" cy=\"62\" r=\"8\" fill=\"#c6d9cd\" fill-opacity=\".45\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"10\" y=\"20\" font-weight=\"bold\"{host_fit}>{host_name}</text>\n<text x=\"254\" y=\"20\" text-anchor=\"end\" font-size=\"11.5\" fill=\"#516257\">{host_od}</text>\n<text x=\"132\" y=\"38\" text-anchor=\"middle\" font-size=\"11.5\" fill=\"#963a00\" font-weight=\"bold\">{seam_0}</text>\n</g>\n<path d=\"M14 138V184M78 138V184M132 138V184M182 138V184M250 138V184\" stroke=\"#bccac1\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n<path d=\"M14 138H250V184H14Z\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path d=\"M14 138V184\" stroke=\"{q0_col}\" stroke-width=\"1.8\"/>\n<path d=\"M250 138V184\" stroke=\"{q4_col}\" stroke-width=\"1.8\"/>\n<circle cx=\"100\" cy=\"161\" r=\"7\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<circle cx=\"164\" cy=\"161\" r=\"7\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"132\" y=\"129\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"bold\">{wrap_label}</text>\n<text x=\"6\" y=\"200\" font-size=\"11\" text-anchor=\"start\" fill=\"{q0_col}\" font-weight=\"{q0_wt}\">{q0}</text>\n<text x=\"90\" y=\"200\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q1}</text>\n<text x=\"132\" y=\"200\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q2}</text>\n<text x=\"176\" y=\"200\" font-size=\"11\" text-anchor=\"middle\" fill=\"#516257\">{q3}</text>\n<text x=\"258\" y=\"200\" font-size=\"11\" text-anchor=\"end\" fill=\"{q4_col}\" font-weight=\"{q4_wt}\">{q4}</text>\n<text x=\"132\" y=\"219\" text-anchor=\"middle\" fill=\"#516257\">{extra_label}</text>\n</g>\n</svg>"
  },
  "diagram.miter_joint-wrap.marks": {
   "*": "joint 0.5000 0.2650"
@@ -25,16 +25,16 @@
   "en": "Lower head-tube outside diameter (used for the study when the override checkbox is enabled).",
   "de": "Unterer Außendurchmesser des Steuerrohrs (gilt für die Studie bei aktivierter Überschreibung).",
   "es": "Diámetro exterior inferior del tubo de dirección (se usa al activar la anulación de estudio).",
-  "fr": "Diamètre extérieur inférieur du tube de direction (utilisé si la surcharge d’étude est activée).",
-  "pt": "Diâmetro exterior inferior do tubo de direção (usado no estudo quando a substituição está ativa)."
+  "fr": "Diamètre extérieur inférieur de la douille de direction (utilisé si la surcharge d’étude est activée).",
+  "pt": "Diâmetro exterior inferior do tubo da direção (usado no estudo quando a substituição está ativa)."
  },
  "diagram.miter_joint.head_upper": {
   "it": "Diametro esterno superiore del tubo sterzo (usato nello studio se l’opzione di sovrascrittura è attiva).",
   "en": "Upper head-tube outside diameter (used for the study when the override checkbox is enabled).",
   "de": "Oberer Außendurchmesser des Steuerrohrs (gilt für die Studie bei aktivierter Überschreibung).",
   "es": "Diámetro exterior superior del tubo de dirección (se usa al activar la anulación de estudio).",
-  "fr": "Diamètre extérieur supérieur du tube de direction (utilisé si la surcharge d’étude est activée).",
-  "pt": "Diâmetro exterior superior do tubo de direção (usado no estudo quando a substituição está ativa)."
+  "fr": "Diamètre extérieur supérieur de la douille de direction (utilisé si la surcharge d’étude est activée).",
+  "pt": "Diâmetro exterior superior do tubo da direção (usado no estudo quando a substituição está ativa)."
  },
  "diagram.miter_joint.head_inactive": {
   "it": "Attiva la sovrascrittura diametri sterzo per modificare questo valore.",
@@ -74,7 +74,7 @@
   "de": "UNTEN",
   "es": "ABAJO",
   "fr": "BAS",
-  "pt": "FUNDO"
+  "pt": "BAIXO"
  },
  "diagram.miter_joint.q_right": {
   "it": "DX",
@@ -90,7 +90,7 @@
   "de": "OBEN = VORN · UNTEN = HINTEN",
   "es": "ARRIBA = DELANTERO · ABAJO = TRASERO",
   "fr": "HAUT = AVANT · BAS = ARRIÈRE",
-  "pt": "TOPO = FRENTE · FUNDO = TRÁS"
+  "pt": "CIMA = FRENTE · BAIXO = TRÁS"
  },
  "diagram.miter_joint.wrap_idle": {
   "it": "Sviluppo 0° → 360°",
@@ -197,10 +197,10 @@
  "diagram.cable_overview.idle": {
   "it": "Aggiungi una guida sul tubo o un percorso tra punti (origine MC 0,0,0) per definire cavi, guaine e raggio minimo R.",
   "en": "Add a tube guide or a route between points (BB origin 0,0,0) to define cables, housings and minimum radius R.",
-  "de": "Füge eine Rohrführung oder eine Leitungsstrecke (Ursprung TL 0,0,0) hinzu, um Züge und Mindestradius R festzulegen.",
+  "de": "Füge eine Rohrführung oder einen Zugverlauf (Ursprung TL 0,0,0) hinzu, um Züge und Mindestradius R festzulegen.",
   "es": "Añade una guía en el tubo o una ruta entre puntos (origen pedalier 0,0,0) para definir cables y radio mínimo R.",
-  "fr": "Ajoutez un guide sur tube ou un trajet entre points (origine pédalier 0,0,0) pour définir gaines et rayon minimal R.",
-  "pt": "Adicione um guia no tubo ou um percurso entre pontos (origem MC 0,0,0) para definir cabos e raio mínimo R."
+  "fr": "Ajoutez un guide sur tube ou un parcours de câble entre points (origine pédalier 0,0,0) pour définir gaines et rayon minimal R.",
+  "pt": "Adicione uma guia no tubo ou um percurso entre pontos (origem MC 0,0,0) para definir cabos e raio mínimo R."
  },
  "diagram.boss_access.svg": {
   "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"176\" viewBox=\"0 0 264 176\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M10 144L134 90M18 164L142 110\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M8 155L144 96\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\"/>\n<rect x=\"50\" y=\"114\" width=\"11\" height=\"10\" rx=\"2\" transform=\"rotate(-23 55 119)\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<rect x=\"88\" y=\"97\" width=\"11\" height=\"10\" rx=\"2\" transform=\"rotate(-23 93 102)\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<path d=\"M164 28H246A14 14 0 0 1 260 42V104A14 14 0 0 1 246 118H164\" stroke=\"#a5b6a8\" stroke-dasharray=\"5 3\" stroke-width=\"1.6\"/>\n<path d=\"M94 97L176 62\" stroke=\"#24392d\" stroke-width=\"1.8\" stroke-dasharray=\"4 3\"/>\n<path d=\"M88 84L170 49A14 14 0 0 1 182 75L100 110A14 14 0 0 1 88 84Z\" fill=\"#c6d9cd\" fill-opacity=\".4\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<path data-d=\"b.tool_radius_mm\" d=\"M176 62L170 49m-3 3l7-3m-5 15l7-3\"/>\n<path data-d=\"b.approach_length_mm\" d=\"M86 73L168 38m-85 31l4 8m78-43l4 8\"/>\n<path data-d=\"boss_dir\" d=\"M94 97L142 76m-9-1l9 1-4 8\"/>\n<path d=\"M184 152H228m-5-3l5 3-5 3M184 152V122m-3 5l3-5 3 5M184 152L164 164m6-1l-6 1 2-5\" stroke=\"#516257\" stroke-width=\"1.4\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"11.5\" fill=\"#24392d\" stroke=\"none\">\n<text x=\"58\" y=\"139\" font-weight=\"bold\">1</text>\n<text x=\"96\" y=\"122\" font-weight=\"bold\">2</text>\n<text x=\"256\" y=\"19\" text-anchor=\"end\" font-size=\"11.5\" fill=\"#516257\">{obstruction}</text>\n<text x=\"232\" y=\"156\">+X</text>\n<text x=\"190\" y=\"126\">+Z</text>\n<text x=\"142\" y=\"170\">+Y</text>\n</g>\n</svg>"
@@ -209,12 +209,12 @@
   "*": "b.tool_radius_mm 0.7200 0.2500;b.approach_length_mm 0.4400 0.2000;boss_dir 0.5600 0.5500"
  },
  "diagram.boss_access.idle": {
-  "it": "Capsula utensile (raggio R, lunghezza approccio L) uscente dalla faccia del boss contro borracce, tubi e portapacchi.",
+  "it": "Capsula utensile (raggio R, lunghezza approccio L) uscente dalla faccia della boccola contro borracce, tubi e portapacchi.",
   "en": "Tool capsule (radius R, approach length L) extending outward from the boss face against bottles, frame tubes and rack.",
-  "de": "Werkzeugkapsel (Radius R, Zugangsweg L) ab Sockelfläche gegen Flaschen, Rahmenrohre und Gepäckträger.",
-  "es": "Cápsula de herramienta (radio R, longitud de acceso L) saliendo de la cara del boss frente a bidones, tubos y portabultos.",
-  "fr": "Capsule d’outil (rayon R, longueur d’approche L) sortant de la face du boss face aux bidons, tubes et porte-bagages.",
-  "pt": "Cápsula de ferramenta (raio R, comprimento de acesso L) saindo da face do boss face a bidons, tubos e porta-bagagens."
+  "de": "Werkzeugkapsel (Radius R, Zugangsweg L) ab Buchsenfläche gegen Flaschen, Rahmenrohre und Gepäckträger.",
+  "es": "Cápsula de herramienta (radio R, longitud de acceso L) saliendo de la cara del inserto roscado frente a bidones, tubos y portabultos.",
+  "fr": "Capsule d’outil (rayon R, longueur d’approche L) sortant de la face de l’insert fileté face aux bidons, tubes et porte-bagages.",
+  "pt": "Cápsula de ferramenta (raio R, comprimento de acesso L) saindo da face do insert roscado face a bidons, tubos e porta-bagagens."
  },
  "diagram.boss_access.obstruction": {
   "it": "Borraccia / telaio",
@@ -225,33 +225,33 @@
   "pt": "Bidon / quadro"
  },
  "diagram.boss_access.b.tool_radius_mm": {
-  "it": "Raggio R della capsula utensile (estremità emisferiche di raggio R, compresa la profondità verso la faccia del boss).",
+  "it": "Raggio R della capsula utensile (estremità emisferiche di raggio R, compresa la profondità verso la faccia della boccola).",
   "en": "Radius R of the tool capsule (hemispherical end caps of radius R, including inward depth at the boss face).",
-  "de": "Radius R der Werkzeugkapsel (halbkugelige Enden mit Radius R ab der Sockelfläche).",
-  "es": "Radio R de la cápsula de herramienta (extremos hemisféricos de radio R desde la cara del boss).",
-  "fr": "Rayon R de la capsule d’outil (extrémités hémisphériques de rayon R depuis la face du boss).",
-  "pt": "Raio R da cápsula da ferramenta (extremidades hemisféricas de raio R a partir da face do boss)."
+  "de": "Radius R der Werkzeugkapsel (halbkugelige Enden mit Radius R ab der Buchsenfläche).",
+  "es": "Radio R de la cápsula de herramienta (extremos hemisféricos de radio R desde la cara del inserto roscado).",
+  "fr": "Rayon R de la capsule d’outil (extrémités hémisphériques de rayon R depuis la face de l’insert fileté).",
+  "pt": "Raio R da cápsula da ferramenta (extremidades hemisféricas de raio R a partir da face do insert roscado)."
  },
  "diagram.boss_access.b.approach_length_mm": {
-  "it": "Lunghezza di approccio L dalla faccia del boss al centro della calotta esterna lungo l’asse dell’utensile.",
+  "it": "Lunghezza di approccio L dalla faccia della boccola al centro della calotta esterna lungo l’asse dell’utensile.",
   "en": "Approach length L from the boss face to the far hemisphere centre along the tool axis.",
-  "de": "Zugangslänge L von der Sockelfläche bis zum Zentrum der äußeren Halbkugel entlang der Werkzeugachse.",
-  "es": "Longitud de acceso L desde la cara del boss hasta el centro del extremo exterior a lo largo del eje.",
-  "fr": "Longueur d’approche L de la face du boss au centre de l’extrémité extérieure le long de l’axe de l’outil.",
-  "pt": "Comprimento de acesso L da face do boss ao centro da calota exterior ao longo do eixo da ferramenta."
+  "de": "Zugangslänge L von der Buchsenfläche bis zum Zentrum der äußeren Halbkugel entlang der Werkzeugachse.",
+  "es": "Longitud de acceso L desde la cara del inserto roscado hasta el centro del extremo exterior a lo largo del eje.",
+  "fr": "Longueur d’approche L de la face de l’insert fileté au centre de l’extrémité extérieure le long de l’axe de l’outil.",
+  "pt": "Comprimento de acesso L da face do insert roscado ao centro da calota exterior ao longo do eixo da ferramenta."
  },
  "diagram.boss_access.boss_dir": {
-  "it": "Direzione unitaria uscente (X avanti, Y a sinistra, Z in alto) dalla faccia del boss; attiva quando è spuntato il verso utensile dichiarato.",
+  "it": "Direzione unitaria uscente (X avanti, Y a sinistra, Z in alto) dalla faccia della boccola; attiva quando è spuntato il verso utensile dichiarato.",
   "en": "Outward unit direction (X forward, Y left, Z up) from the boss face; active when custom tool direction is enabled.",
-  "de": "Auswärts gerichteter Einheitsvektor (X vorn, Y links, Z oben) ab Sockelfläche; aktiv bei vorgegebener Werkzeugrichtung.",
-  "es": "Dirección unitaria saliente (X delante, Y izquierda, Z arriba) desde el boss; activa al marcar la dirección declarada.",
-  "fr": "Direction unitaire sortante (X avant, Y gauche, Z haut) depuis le boss ; active si l’orientation déclarée est cochée.",
-  "pt": "Direção unitária de saída (X frente, Y esquerda, Z cima) a partir do boss; ativa com direção declarada marcada."
+  "de": "Auswärts gerichteter Einheitsvektor (X vorn, Y links, Z oben) ab Buchsenfläche; aktiv bei vorgegebener Werkzeugrichtung.",
+  "es": "Dirección unitaria saliente (X delante, Y izquierda, Z arriba) desde el inserto roscado; activa al marcar la dirección declarada.",
+  "fr": "Direction unitaire sortante (X avant, Y gauche, Z haut) depuis l’insert fileté ; active si l’orientation déclarée est cochée.",
+  "pt": "Direção unitária de saída (X frente, Y esquerda, Z cima) a partir do insert roscado; ativa com direção declarada marcada."
  },
  "diagram.boss_access.add_bottle": {
   "it": "Aggiungi attacco borraccia",
   "en": "Add bottle mount",
-  "de": "Flaschenhalter-Sockel hinzufügen",
+  "de": "Gewindebuchsen für Flaschenhalter hinzufügen",
   "es": "Añadir soporte de bidón",
   "fr": "Ajouter un porte-bidon",
   "pt": "Adicionar suporte de bidon"
@@ -337,17 +337,17 @@
  "diagram.cable_steering.no_free_waypoints": {
   "it": "I percorsi presenti usano solo guide fisse: aggiungi un punto libero sul percorso o creane uno nuovo per studiare la sterzata.",
   "en": "Existing routes only use fixed guides: add a free point to a route or create a new route to study steering.",
-  "de": "Vorhandene Leitungen nutzen nur feste Führungen: füge einen freien Punkt hinzu oder lege eine neue Leitung an.",
+  "de": "Vorhandene Zugverläufe nutzen nur feste Führungen: füge einen freien Punkt hinzu oder lege einen neuen Zugverlauf an.",
   "es": "Las rutas actuales solo usan guías fijas: añade un punto libre o crea una ruta nueva para estudiar la dirección.",
-  "fr": "Les trajets existants n’utilisent que des guides fixes : ajoutez un point libre ou créez un trajet pour étudier la direction.",
+  "fr": "Les parcours de câble existants n’utilisent que des guides fixes : ajoutez un point libre ou créez un parcours de câble pour étudier la direction.",
   "pt": "Os percursos existentes só usam guias fixos: adicione um ponto livre ou crie um novo percurso para estudar a direção."
  },
  "diagram.cable_steering.go_to_route": {
   "it": "Vai al percorso",
   "en": "Go to route",
-  "de": "Zur Leitung",
+  "de": "Zum Zugverlauf",
   "es": "Ir a la ruta",
-  "fr": "Aller au trajet",
+  "fr": "Aller au parcours de câble",
   "pt": "Ir para o percurso"
  },
  "diagram.cable_steering.plot_title": {
@@ -423,12 +423,12 @@
   "pt": "Linhas"
  },
  "diagram.routing.tab_boss": {
-  "it": "Accesso ai boss",
+  "it": "Accesso alle boccole",
   "en": "Boss access",
-  "de": "Sockel",
-  "es": "Acceso boss",
-  "fr": "Accès boss",
-  "pt": "Acesso boss"
+  "de": "Gewindebuchsen",
+  "es": "Acceso insertos",
+  "fr": "Accès inserts",
+  "pt": "Acesso inserts"
  },
  "diagram.routing.tab_steering": {
   "it": "Sterzata",
@@ -439,20 +439,20 @@
   "pt": "Direção"
  },
  "diagram.routing.pending_guide": {
-  "it": "Guida {id} aggiunta: premi Applica per tenerla.",
-  "en": "Guide {id} added: press Apply to keep it.",
-  "de": "Führung {id} hinzugefügt: zum Behalten Anwenden drücken.",
-  "es": "Guía {id} añadida: pulsa Aplicar para conservarla.",
-  "fr": "Guide {id} ajouté : cliquez sur Appliquer pour le conserver.",
-  "pt": "Guia {id} adicionado: prima Aplicar para o manter."
+  "it": "{id}: premi Applica per confermare l’aggiunta.",
+  "en": "{id} added: press Apply to keep it.",
+  "de": "{id} hinzugefügt: zum Behalten Anwenden drücken.",
+  "es": "{id}: pulsa Aplicar para conservar lo añadido.",
+  "fr": "{id} : cliquez sur Appliquer pour conserver l’ajout.",
+  "pt": "{id}: prima Aplicar para manter a adição."
  },
  "diagram.routing.pending_route": {
-  "it": "Percorso {id} aggiunto: premi Applica per tenerlo.",
-  "en": "Route {id} added: press Apply to keep it.",
-  "de": "Leitung {id} hinzugefügt: zum Behalten Anwenden drücken.",
-  "es": "Ruta {id} añadida: pulsa Aplicar para conservarla.",
-  "fr": "Trajet {id} ajouté : cliquez sur Appliquer pour le conserver.",
-  "pt": "Percurso {id} adicionado: prima Aplicar para o manter."
+  "it": "{id} aggiunto: premi Applica per tenerlo.",
+  "en": "{id} added: press Apply to keep it.",
+  "de": "{id} hinzugefügt: zum Behalten Anwenden drücken.",
+  "es": "{id} añadido: pulsa Aplicar para conservarlo.",
+  "fr": "{id} ajouté : cliquez sur Appliquer pour le conserver.",
+  "pt": "{id} adicionado: prima Aplicar para o manter."
  },
  "diagram.routing.pending_bottle": {
   "it": "Attacco borraccia {id} aggiunto: premi Applica per tenerlo.",

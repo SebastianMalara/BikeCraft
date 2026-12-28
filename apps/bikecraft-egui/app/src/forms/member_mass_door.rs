@@ -3,7 +3,7 @@
 //! and shared WASM core dispatch never reach `lazy_member_mass::report` (§10 text 5).
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
-use bikecraft_core::joining::Cause;
+use bikecraft_core::{joining::Cause, FamilyTubes};
 use serde_json::Value;
 
 use super::{
@@ -154,8 +154,8 @@ pub(crate) fn hold(lang: Lang) -> Option<(Status, String)> {
 /// conflicts when `conflicts`. Empty until the module and its texts are here:
 /// never the core's sentence.
 #[inline(never)]
-pub(crate) fn joint_warnings(lang: Lang, joint: &Value, causes: Option<&JointCauses>, conflicts: bool) -> Vec<String> {
-    causes.and_then(|causes| gate(status(lang), || lazy_member_mass::joint_warnings(lang, joint, causes, conflicts))).unwrap_or_default()
+pub(crate) fn joint_warnings(lang: Lang, tubes: &FamilyTubes, joint: &Value, causes: Option<&JointCauses>, conflicts: bool) -> Vec<String> {
+    causes.and_then(|causes| gate(status(lang), || lazy_member_mass::joint_warnings(lang, tubes, joint, causes, conflicts))).unwrap_or_default()
 }
 
 /// What a chosen material puts in a procurement line.

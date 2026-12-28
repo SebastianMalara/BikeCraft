@@ -41,7 +41,8 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
     say(ui, &state.under, &mut state.said_at, &state.boxes[state.boxes.len() - 1..]);
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(l.t("run.sizeRun.catalogue"));
-        let current = state.sources.iter().find(|s| r["source"] == s.0).map_or("—", |s| s.1.as_str());
+        let name_of = |s: &(String, String)| crate::app::family_label(l, &s.0, &s.1);
+        let current = state.sources.iter().find(|s| r["source"] == s.0).map_or_else(|| "—".to_owned(), name_of);
         let combo = egui::ComboBox::from_id_salt("size-source").selected_text(current);
         widgets::drop_down(ui, combo, None, &mut |ui, _| {
             let none = ui.add(egui::Button::selectable(r["source"].is_null(), "—").min_size(vec2(24., 24.)));
@@ -49,8 +50,9 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
             if none.clicked() {
                 r["source"] = Value::Null;
             }
-            for (id, name) in &state.sources {
-                let row = ui.selectable_label(r["source"] == *id, name);
+            for source in &state.sources {
+                let id = &source.0;
+                let row = ui.selectable_label(r["source"] == *id, name_of(source));
                 widgets::list_row(&row, r["source"] == *id);
                 if row.clicked() {
                     r["source"] = json!(id);
@@ -441,6 +443,7 @@ pub(crate) fn guide(ui: &mut Ui, options: &usvg::Options<'_>, l: Lang, id: &str,
         frame: false,
         context: None,
         tube_ends: None,
+        tube_hosts: [""; 2],
         open: true,
         state: "",
     };
@@ -616,7 +619,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     }
                 }
             }
-            state.comparison(ui, lang, app.engine.svg_options());
+            state.comparison(ui, lang, &app.tubes(), app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
             sentence = state.said_at.or(caption);
             if let Some(caption) = sentence.filter(|_| fresh) {

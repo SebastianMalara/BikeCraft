@@ -5,8 +5,8 @@
 //!   including the command, tab and group labels of the command table (`cmd.*`, `tab.*`,
 //!   `group.*`), plus one `shell-<group>.json` per U3 package ([`SHELL_FILES`]), same shape,
 //!   so packages add keys without touching each other's files (a key lives in one file only);
-//! - `assets/i18n/studio.<lang>.json`: Studio's message tables (`messages*.js`), ported by
-//!   `tools/port-messages.mjs` with Studio's keys and `{placeholders}`.
+//! - `assets/i18n/studio.<lang>.json`: tables first ported from Studio (`messages*.js`), with
+//!   Studio's keys and `{placeholders}`, now edited by hand.
 //!
 //! The native app embeds every table in all six languages. The web build keeps the
 //! startup module small: it embeds only the Italian tables. `build.rs` writes one file per other language with its merged
@@ -134,6 +134,8 @@ shell_files!(
     "shell-diagram-color-sc2.json",
     "shell-diagram-sc2-home.json",
     "shell-diagram-stays-sc2.json",
+    // Why a file was withheld or a record refused, and the add-tube panel's own texts.
+    "shell-diagram-reasons.json",
     "shell-diagram-member-mass.json",
 );
 
@@ -237,6 +239,19 @@ fn tables(lang: Lang) -> Tables {
     (shell(lang), studio(lang))
 }
 
+/// Tests stand in for the web's cold start: until `deferred::TEXTS` is ready,
+/// the tables that arrive with the second module are not there.
+#[cfg(test)]
+fn held(key: &str) -> bool {
+    use crate::forms::componenti::deferred::{Status, TEXTS};
+    static LATE: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
+    let late = LATE.get_or_init(|| {
+        let late = SHELL.iter().filter(|(file, _)| *file == "shell-mine.json" || file.starts_with("shell-diagram"));
+        late.flat_map(|(_, text)| serde_json::from_str::<HashMap<String, serde_json::Value>>(text).unwrap().into_keys()).collect()
+    });
+    TEXTS.get() != Status::Ready && late.contains(key)
+}
+
 impl Lang {
     pub const ALL: [Lang; 6] = [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
 
@@ -259,6 +274,10 @@ impl Lang {
     }
 
     fn lookup_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables) -> Option<&'static str> {
+        #[cfg(test)]
+        if held(key) {
+            return None;
+        }
         let (shell, studio) = tables_of(self);
         let parts = PARTS_TABLES[self.index()].get();
         shell.and_then(|t| t.get(key)).or_else(|| parts.and_then(|t| t.get(key))).or_else(|| studio.and_then(|t| t.get(key))).copied()
@@ -272,6 +291,10 @@ impl Lang {
     /// [`Lang::find`].
     #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn t(self, key: &str) -> &'static str {
+        #[cfg(test)]
+        if held(key) {
+            return "?";
+        }
         #[cfg(not(target_family = "wasm"))]
         debug_assert!(self.complete_with(key, tables), "no interface text for \"{key}\" in {} or in Italian", self.code());
         self.t_with(key, tables)
@@ -398,6 +421,16 @@ pub fn parts_loaded(lang: Lang) -> bool {
     !cfg!(target_family = "wasm") || PARTS_TABLES[lang.index()].get().is_some()
 }
 
+/// The deferred texts of `lang` whose key starts with `prefix`, keyed by the rest.
+/// Empty on the web until [`install_parts`] has its file.
+pub fn deferred_texts(lang: Lang, prefix: &'static str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    #[cfg(target_family = "wasm")]
+    let table = PARTS_TABLES[lang.index()].get();
+    #[cfg(not(target_family = "wasm"))]
+    let table = shell(lang);
+    table.into_iter().flatten().filter_map(move |(key, text)| Some((key.strip_prefix(prefix)?, *text)))
+}
+
 /// Install My parts' table of a language (the text of `i18n/parts.<code>.json`).
 pub fn install_parts(lang: Lang, text: &str) -> Result<(), String> {
     let raw: HashMap<String, String> = serde_json::from_str(text).map_err(|e| e.to_string())?;
@@ -422,12 +455,17 @@ pub(crate) async fn fetch_text(url: &str) -> Result<String, String> {
     use wasm_bindgen::JsCast as _;
 
     let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
-    let response = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str(url)).await.map_err(|_| format!("{url}: network error"))?;
+    // A download that never answers is a failed one, so the retry can be offered.
+    let deadline = js_sys::Promise::new(&mut |_, reject| {
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&reject, 45_000);
+    });
+    let in_time = |promise: js_sys::Promise| wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&js_sys::Array::of2(&promise, &deadline)));
+    let response = in_time(window.fetch_with_str(url)).await.map_err(|_| format!("{url}: network error"))?;
     let response: web_sys::Response = response.dyn_into().map_err(|_| format!("{url}: not a response"))?;
     if !response.ok() {
         return Err(format!("{url}: HTTP {}", response.status()));
     }
-    let text = wasm_bindgen_futures::JsFuture::from(response.text().map_err(|_| format!("{url}: unreadable"))?)
+    let text = in_time(response.text().map_err(|_| format!("{url}: unreadable"))?)
         .await
         .map_err(|_| format!("{url}: unreadable"))?;
     text.as_string().ok_or_else(|| format!("{url}: not text"))
@@ -711,7 +749,8 @@ mod tests {
             serde_json::from_str::<HashMap<String, String>>(&text).unwrap()
         };
         let it = parts_file(Lang::It);
-        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun.", "plan.sc2."];
+        // The add-tube panel's own texts too: its door waits for this file.
+        let deferred_prefixes = ["mine.", "diagram.", "slide.", "parts.review.", "run.sizeRun.", "plan.sc2.", "extraTube."];
         assert!(
             it.len() > 100 && it.keys().all(|k| deferred_prefixes.iter().any(|prefix| k.starts_with(prefix))),
             "{} deferred shell keys",
@@ -806,8 +845,15 @@ mod tests {
                 "a list of keys, `has` where it is used",
             ),
             ("forms/componenti/deferred.rs", &["mine.route", "mine.slot", "mine.start", "mine.edit"], "selector names, not texts"),
+            (
+                "export_job.rs",
+                &["diagram.reason.{message}", "diagram.reason.overlap", "diagram.reason.attachmentEnd", "diagram.reason.glyph"],
+                "`has` above them",
+            ),
             ("forms/esporta.rs", &["diagram.mass.filler.line"], "desktop only, where every text is in the binary"),
             ("forms/officina.rs", &["run.{code}"], "a startup `run.` key"),
+            ("forms/telaio.rs", &["mine.joint.{id}"], "`has` inside the loop over the two keys"),
+            ("forms/tubi.rs", &["diagram.refusal.freeWaypoints", "diagram.refusal.mountTubeLength"], "`has` below the list"),
             ("forms/quote.rs", &["parts.{view}"], "a document path, not a text"),
             (
                 "forms/studi.rs",

@@ -1,5 +1,6 @@
 //! Mass and support edits, and read-only engineering reports.
 
+use super::record_names::Of;
 use serde_json::{json, Map, Value};
 
 use super::ciclista::{button, cached, choices, context, run_with_button, setting, store, table, unchanged};
@@ -54,10 +55,40 @@ fn text_input(ctx: &Ctx, key: &str, label: &str, value: &Value) -> Field {
 }
 
 fn mass_label(ctx: &Ctx, row: &Value) -> String {
+    mass_name(ctx.lang, &ctx.app.tubes(), &ctx.app.doc().document, row)
+}
+
+/// What a row of the mass report is called, on screen and in the BOM files.
+pub(crate) fn mass_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, row: &Value) -> String {
     let id = row["id"].as_str().unwrap_or("");
-    let label = localized(ctx, "mass.part.", id);
+    let label = lang.find(&format!("mass.part.{id}")).unwrap_or(id).to_string();
     if label == id {
-        row["label"].as_str().unwrap_or(id).to_string()
+        let label = row["label"].as_str().unwrap_or(id);
+        // The core puts cable inventory entries under `cable_<kind>:<id>`.
+        match id.split_once(':') {
+            Some((family, key)) if family.starts_with("cable_") => {
+                let name = if family == "cable_route" {
+                    super::record_names::titled(lang, document, "cables.route.title", Of::Route, key)
+                } else {
+                    super::record_names::guide(lang, tubes, document, key)
+                };
+                // Keep any preset/length/status suffix and localize route values.
+                let mut rest = label.strip_prefix(id).unwrap_or("").to_owned();
+                if family == "cable_route" {
+                    if let Some(v) = row["nominal_length_mm"].as_f64() {
+                        rest = rest.replace(&format!("{v:.1} mm"), &format!("{} mm", lang.number(v, 1)));
+                    }
+                    if let Some(status) = row["route_status"].as_str() {
+                        let key = format!("cableStudy.status.{status}");
+                        if lang.has(&key) {
+                            rest = rest.replace(status, lang.t(&key));
+                        }
+                    }
+                }
+                [name, rest].concat()
+            }
+            _ => label.to_string(),
+        }
     } else {
         label
     }
@@ -288,7 +319,8 @@ fn save_mass(d: &Draft) -> Outcome {
     if let Some(&(_, on, said, _)) = unused.iter().find(|(applies, _, _, keys)| *applies && keys.iter().any(typed)) {
         let lang = d.app.lang();
         // The sentences load with the panel's drawing; until then the general one.
-        return Err(d.field_error(on, lang.t(if lang.has(said) { said } else { "refusal.fallback" }).to_string()));
+        let text = if lang.has(said) { lang.t(said).to_string() } else { super::tubi::awaited(d.app, said) };
+        return Err(d.field_error(on, text));
     }
     // studio.js massRecordFromEditor. Omit unqualified calculated geometry.
     let mut record = json!({"basis":basis,"source":source,"quantity":quantity,
@@ -454,7 +486,7 @@ fn clearance_rows(ctx: &Ctx, results: &Value) -> Vec<Vec<String>> {
             let part = if let Some((moving, fixed)) = id.split_once(':') {
                 let part = localized(ctx, "steering.part.", moving);
                 if let Some(id) = fixed.strip_suffix("_bottle") {
-                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", id)])
+                    ctx.lang.f("steering.mountedPair", &[("part", &part), ("id", &super::record_names::id_in_text(ctx.lang, &ctx.app.doc().document, Of::Mount, id))])
                 } else {
                     let item = if fixed == "frame_bag" { ctx.t("cargo.bag.title") } else { localized(ctx, "steering.fixed.", fixed) };
                     format!("{part} · {item}")
@@ -547,7 +579,7 @@ fn steering(ctx: &Ctx) -> Form {
             clearances(ctx, &mut form, "pose_results", rows);
             clearances(ctx, &mut form, "sweep_results", steering_pairs(&result["sweep"]));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -607,7 +639,7 @@ fn lean(ctx: &Ctx) -> Form {
                 form.push(button(ctx, "open_drivetrain", "lean.drivetrain").hint(ctx.t("lean.missing")));
             }
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -664,7 +696,7 @@ fn fork(ctx: &Ctx) -> Form {
                 form.notes.push(ctx.lang.f("fork-travel.complete", &[("count", &samples.len().to_string())]));
             }
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -736,7 +768,7 @@ fn uci(ctx: &Ctx) -> Form {
             }
             form.notes.push(ctx.t("uci.intro"));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }
@@ -760,12 +792,12 @@ fn apply_check(d: &Draft) -> Outcome {
     run_with_button(d)
 }
 
-/// The core's refusal of hands and levers on a frame with no handlebar, in words.
+/// A part the study needs and the bike has not got, in words.
 fn prerequisite(ctx: &Ctx, error: String) -> String {
     if error.contains("requires a fitted cockpit") && ctx.lang.has("diagram.check_steering.need_cockpit") {
         ctx.t("diagram.check_steering.need_cockpit")
     } else {
-        error
+        worded(ctx.app, error)
     }
 }
 
@@ -798,15 +830,22 @@ fn check_request(
                         mounted[side]["hand_radius_mm"] = inputs[&format!("{side}:hand")].clone();
                     }
                     if inputs[&format!("{side}:lever")] == true {
-                        // The core only says that a capsule is missing a number: name the empty box.
-                        let empty = ["radius", "start0", "start1", "start2", "end0", "end1", "end2"]
-                            .map(|key| format!("{side}:{key}"))
-                            .into_iter()
-                            .find(|key| !inputs[key].is_number());
-                        if let Some(key) = empty {
-                            let label = form.field(&key).map_or(key.as_str(), |f| f.label.as_str());
-                            let message = ctx.lang.f("field_invalid", &[("field", label), ("text", "")]);
-                            return Err((Some(key), message));
+                        // Name the empty box, and mark it: the core would only say it read `null`.
+                        let needed = [
+                            ("radius", "steering.leverRadius"),
+                            ("start0", "steering.startX"),
+                            ("start1", "steering.startY"),
+                            ("start2", "steering.startZ"),
+                            ("end0", "steering.endX"),
+                            ("end1", "steering.endY"),
+                            ("end2", "steering.endZ"),
+                        ];
+                        for (field, label) in needed {
+                            let key = format!("{side}:{field}");
+                            if !inputs[&key].is_number() {
+                                let field = format!("{} · {}", ctx.t(&format!("steering.mounted.{side}")), ctx.t(label));
+                                return Err((Some(key), ctx.lang.f("refusal.empty", &[("field", &field)])));
+                            }
                         }
                         let triplet = |end: &str| (0..3).map(|i| inputs[&format!("{side}:{end}{i}")].clone()).collect::<Vec<_>>();
                         mounted[side]["lever"] = json!({"start_offset_mm":triplet("start"),"end_offset_mm":triplet("end"),
@@ -886,6 +925,18 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
     Ok(None)
 }
 
+/// The core's refusals a check can show, in the panel's language.
+fn worded(app: &BikeCraftApp, message: String) -> String {
+    if message == "Mount a telescopic fork before studying its travel" {
+        return app.lang().t("verifiche.needTelescopicFork").to_owned();
+    }
+    message
+}
+
+fn report_note(app: &BikeCraftApp, message: String) -> String {
+    super::localize_refusal(app, &app.engine.failure(worded(app, message))).1
+}
+
 fn retry_weights(_: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == "parts.retry" {
         super::member_mass_door::retry();
@@ -961,7 +1012,7 @@ fn member(ctx: &Ctx, id: &str) -> String {
         "rear_axle" => "annotation.datum.rear_axle",
         "rear_dropout_reference_left" => "shop.pointLabels.dropout_left_reference",
         "rear_dropout_reference_drive" => "shop.pointLabels.dropout_drive_reference",
-        _ => return id.strip_prefix("extra_tube_").unwrap_or(id).to_string(),
+        _ => return super::telaio::extra_tube_label(ctx.lang, &ctx.app.tubes(), id),
     };
     ctx.t(key)
 }
@@ -1030,6 +1081,7 @@ fn connections(ctx: &Ctx) -> Form {
                 .into_iter()
                 .flatten()
                 .filter_map(|row| row["id"].as_str())
+                .map(|id| super::modello::body_label(ctx.lang, &ctx.app.tubes(), &ctx.app.doc().document, &ctx.app.doc().drawing.scene, id))
                 .collect::<Vec<_>>()
                 .join(", ");
             if !proxies.is_empty() {
@@ -1037,7 +1089,7 @@ fn connections(ctx: &Ctx) -> Form {
             }
             form.notes.push(ctx.t("connectivity.scope"));
         }
-        Err(e) => form.notes.push(e),
+        Err(e) => form.notes.push(report_note(ctx.app, e)),
     }
     form
 }

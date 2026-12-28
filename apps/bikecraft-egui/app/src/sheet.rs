@@ -325,7 +325,22 @@ pub fn render_project(
 }
 
 pub(crate) fn render(engine: &Engine, payload: &Value, lang: Lang, label: String) -> Result<Page, String> {
-    let result = bikecraft_presentation::sheet::from_payload(payload, engine.resources()).map_err(|error| error.message)?;
+    render_recorded(engine, payload, lang, label, &mut None)
+}
+
+/// [`render`], giving the size archive what `manifest.json` records for a
+/// refusal when that is not the sentence the person reads.
+pub(crate) fn render_recorded(
+    engine: &Engine,
+    payload: &Value,
+    lang: Lang,
+    label: String,
+    recorded: &mut Option<String>,
+) -> Result<Page, String> {
+    let result = bikecraft_presentation::sheet::from_payload(payload, engine.resources()).map_err(|error| {
+        *recorded = error.refusal.filter(|r| r.rule == "sheet_does_not_fit").and_then(|r| r.words).map(|words| words[0].clone());
+        error.message
+    })?;
     let metadata = &result["sheet"];
     let missing = || lang.t("tavola.renderError").to_owned();
     let page_mm =
@@ -402,6 +417,12 @@ pub fn batch_pages(app: &BikeCraftApp) -> Result<Vec<Arc<Page>>, String> {
         });
     }
     Ok(pages)
+}
+
+/// A tab's sheet settings as a test wants them, the active size not asked.
+#[cfg(test)]
+pub(crate) fn keep_options(doc: &Doc, options: Options) {
+    *doc.sheet.options.borrow_mut() = Some(options);
 }
 
 /// Validate with Studio's renderer before publishing any change to the canvas.

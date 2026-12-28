@@ -10,16 +10,16 @@
   "en": "Reach: horizontal distance from the BB centre to the top centre of the head tube.",
   "de": "Reach: horizontaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
   "es": "Reach: distancia horizontal del centro del pedalier a la parte superior del tubo de dirección.",
-  "fr": "Reach : distance horizontale du centre du boîtier de pédalier au haut du tube de direction.",
-  "pt": "Reach: distância horizontal do centro do movimento pedaleiro ao topo do tubo de direção."
+  "fr": "Reach : distance horizontale du centre du boîtier de pédalier au haut de la douille de direction.",
+  "pt": "Reach: distância horizontal do centro do movimento pedaleiro ao topo do tubo da direção."
  },
  "diagram.import_frame.stack": {
   "it": "Stack: distanza verticale dal centro del movimento centrale alla sommità del tubo sterzo.",
   "en": "Stack: vertical distance from the BB centre to the top centre of the head tube.",
   "de": "Stack: vertikaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
   "es": "Stack: distancia vertical del centro del pedalier a la parte superior del tubo de dirección.",
-  "fr": "Stack : distance verticale du centre du boîtier de pédalier au haut du tube de direction.",
-  "pt": "Stack: distância vertical do centro do movimento pedaleiro ao topo do tubo de direção."
+  "fr": "Stack : distance verticale du centre du boîtier de pédalier au haut de la douille de direction.",
+  "pt": "Stack: distância vertical do centro do movimento pedaleiro ao topo do tubo da direção."
  },
  "diagram.import_frame.head_angle": {
   "it": "Angolo sterzo: asse dello sterzo rispetto all’orizzontale, misurato sul lato posteriore.",
@@ -35,18 +35,18 @@
   "de": "Steuerrohrlänge: Länge entlang der Lenkachse zwischen unterem und oberem Steuerrohrende.",
   "es": "Longitud del tubo de dirección: distancia a lo largo del eje entre los extremos inferior y superior.",
   "fr": "Longueur de douille de direction : distance le long de l’axe entre le bas et le haut de la douille.",
-  "pt": "Comprimento da caixa de direção: distância ao longo do eixo entre as faces inferior e superior."
+  "pt": "Comprimento do tubo da direção: distância ao longo do eixo entre as faces inferior e superior."
  },
  "diagram.import_frame.seat_angle": {
-  "it": "Angolo sella: dal centro del movimento alla sommità del tubo sella, rispetto all’orizzontale.",
+  "it": "Angolo sella: dal centro del movimento alla sommità del piantone, rispetto all’orizzontale.",
   "en": "Seat angle: from the BB centre to the seat tube top, against the horizontal.",
-  "de": "Sitzwinkel: von der Tretlagermitte zur Sattelrohr-Oberkante, gegen die Horizontale.",
+  "de": "Sitzwinkel: von der Tretlagermitte zur Sitzrohr-Oberkante, gegen die Horizontale.",
   "es": "Ángulo del tubo del sillín: del centro del pedalier al extremo superior del tubo, con la horizontal.",
   "fr": "Angle du tube de selle : du centre du boîtier au haut du tube de selle, par rapport à l’horizontale.",
   "pt": "Ângulo do tubo do selim: do centro do movimento ao topo do tubo, em relação à horizontal."
  },
  "diagram.import_frame.seat_length": {
-  "it": "Lunghezza piantone: distanza dal centro del movimento centrale alla sommità del tubo sella.",
+  "it": "Lunghezza piantone: distanza dal centro del movimento centrale alla sommità del piantone.",
   "en": "Seat tube length: distance from the BB centre to the top of the seat tube.",
   "de": "Sitzrohrlänge: Abstand von der Tretlagermitte bis zur Oberkante des Sitzrohrs.",
   "es": "Longitud del tubo del sillín: distancia del centro del pedalier al extremo superior del tubo.",
@@ -70,7 +70,7 @@
   "pt": "Desnível do movimento: distância vertical da linha do eixo traseiro ao centro do movimento."
  },
  "diagram.import_frame.seat_bend_height": {
-  "it": "Altezza piega piantone: quota dal movimento centrale al punto di piega del tubo sella.",
+  "it": "Altezza piega piantone: quota dal movimento centrale al punto di piega del piantone.",
   "en": "Seat-tube bend height: height from the BB centre to the seat-tube bend point.",
   "de": "Sitzrohr-Biegehöhe: Höhe von der Tretlagermitte bis zum Biegepunkt des Sitzrohrs.",
   "es": "Altura del doblez del tubo del sillín: altura desde el pedalier hasta el punto de doblez.",
@@ -78,7 +78,7 @@
   "pt": "Altura da dobra do tubo do selim: altura do movimento pedaleiro ao ponto de dobra."
  },
  "diagram.import_frame.seat_bend_offset": {
-  "it": "Scostamento piega piantone: spostamento orizzontale della piega del tubo sella rispetto all’asse.",
+  "it": "Scostamento piega piantone: spostamento orizzontale della piega del piantone rispetto all’asse.",
   "en": "Seat-tube bend offset: horizontal offset of the seat-tube bend from its nominal axis.",
   "de": "Sitzrohr-Biegeversatz: horizontaler Versatz der Sitzrohrbiegung zur Nennachse.",
   "es": "Desplazamiento del doblez: desfase horizontal del doblez del tubo del sillín.",
@@ -86,7 +86,7 @@
   "pt": "Desvio da dobra do tubo do selim: deslocamento horizontal da dobra em relação ao eixo."
  },
  "diagram.import_frame.seat_joint_inset": {
-  "it": "Arretramento nodo piantone: distanza dalla sommità del tubo sella al nodo del tubo orizzontale.",
+  "it": "Arretramento nodo piantone: distanza dalla sommità del piantone al nodo del tubo orizzontale.",
   "en": "Seat-tube joint inset: distance from the seat-tube top down to the top-tube junction.",
   "de": "Oberrohr-Absenkung am Sitzrohr: Abstand von der Sitzrohroberkante zum Oberrohrknoten.",
   "es": "Inserción en tubo del sillín: distancia desde el extremo superior del tubo hasta el nudo del superior.",

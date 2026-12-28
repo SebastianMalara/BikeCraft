@@ -13,7 +13,7 @@
     "de": "Steuerrohr, oben",
     "es": "Tubo de dirección, arriba",
     "fr": "Douille, haut",
-    "pt": "Caixa de direção, topo"
+    "pt": "Tubo da direção, topo"
   },
   "shop.allow.head_bottom": {
     "it": "Sterzo, estremo basso",
@@ -21,7 +21,7 @@
     "de": "Steuerrohr, unten",
     "es": "Tubo de dirección, abajo",
     "fr": "Douille, bas",
-    "pt": "Caixa de direção, base"
+    "pt": "Tubo da direção, base"
   },
   "shop.allow.bb_left": {
     "it": "Scatola, lato sinistro",
@@ -32,12 +32,12 @@
     "pt": "Caixa do pedaleiro, esquerda"
   },
   "shop.allow.bb_drive": {
-    "it": "Scatola, lato trasmissione",
-    "en": "BB shell, drive side",
-    "de": "Tretlagergehäuse, Antriebsseite",
-    "es": "Caja de pedalier, lado transmisión",
-    "fr": "Boîtier, côté transmission",
-    "pt": "Caixa do pedaleiro, lado transmissão"
+    "it": "Scatola, lato destro",
+    "en": "BB shell, right side",
+    "de": "Tretlagergehäuse, rechts",
+    "es": "Caja de pedalier, derecha",
+    "fr": "Boîtier, côté droit",
+    "pt": "Caixa do pedaleiro, direita"
   },
   "shop.allowHelp": {
     "it": "Materiale da asportare dopo la saldatura: si aggiunge al taglio; la lunghezza finita e il disegno non cambiano.",
@@ -229,7 +229,7 @@
     "de": "Ein Etikett pro geschnittenem Rohrende, im Maßstab 1:1, mit Rohr, Verbindung, Seite und Schnittlänge. Den Pfeil ▲ 0° auf die Linie OBEN der Gehrungsschablone (ihre Naht) ausrichten.",
     "es": "Una etiqueta por cada extremo cortado, a escala 1:1, con tubo, unión, lado y longitud de corte. Alinear la flecha ▲ 0° con la línea ARRIBA de la plantilla de inglete (su costura).",
     "fr": "Une étiquette par extrémité coupée, à l’échelle 1:1, avec tube, jonction, côté et longueur de coupe. Aligner la flèche ▲ 0° sur la ligne HAUT du gabarit d’onglet (sa couture).",
-    "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha TOPO do gabarito de corte (a sua costura)."
+    "pt": "Uma etiqueta por cada extremidade cortada, à escala 1:1, com tubo, junta, lado e comprimento de corte. Alinhar a seta ▲ 0° com a linha CIMA do molde de corte (a sua costura)."
   },
   "shop.labelSeam": {
     "it": "ALTO",
@@ -237,7 +237,15 @@
     "de": "OBEN",
     "es": "ARRIBA",
     "fr": "HAUT",
-    "pt": "TOPO"
+    "pt": "CIMA"
+  },
+  "file.tubeSheets": {
+    "it": "schede-taglio-tubi",
+    "en": "tube-shop-sheets",
+    "de": "rohr-werkstattzeichnungen",
+    "es": "planos-taller-tubos",
+    "fr": "fiches-coupe-tubes",
+    "pt": "folhas-oficina-tubos"
   },
   "file.tubeLabels": {
     "it": "etichette-tubi",

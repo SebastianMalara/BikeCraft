@@ -154,7 +154,7 @@ pub(crate) fn inspector(c: &Ctx, id: &str) -> Form {
             _ => format!("{} · {}", c.t("section.catalog"), bikecraft_core::parts::label(s)),
         },
     );
-    f.heading(&format!("{} · {source}", part_label(c.lang, id)));
+    f.heading(&format!("{} · {source}", part_label(c.lang, &c.app.tubes(), id)));
     let rows = length.filter(|v| *v > 0.).map(|l| samples(c, id, l)).unwrap_or_default();
     let pick = c.sel("station", "0");
     let selected = pick.parse::<usize>().ok().filter(|&i| i < rows.len()).unwrap_or_default();
@@ -611,7 +611,8 @@ pub(crate) fn placement_view(c: &Ctx, r: &Value, opposite: Option<&Value>) -> Op
             radius
         };
         let (u, v) = (130. + k * other_r * sn, 98. - k * other_r * cs);
-        write!(svg,r#"</g><text x="130" y="18">TOP · 0°</text><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M{x} {y}L130 98L{u} {v}"/><circle cx="{x}" cy="{y}" r="5" data-theme="marker" stroke="white"/><circle cx="{u}" cy="{v}" r="5" data-theme="marker" stroke="white"/><text x="31" y="102">{}</text><text x="229" y="102">{}</text><text x="130" y="188">BB → HT · {}</text></svg>"#,c.t("pair.left"),c.t("pair.drive"),c.mm(Some(station))).unwrap();
+        let [top, bb, head, ..] = bikecraft_core::short_terms(c.lang.index());
+        write!(svg,r#"</g><text x="130" y="18">{top} · 0°</text><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M{x} {y}L130 98L{u} {v}"/><circle cx="{x}" cy="{y}" r="5" data-theme="marker" stroke="white"/><circle cx="{u}" cy="{v}" r="5" data-theme="marker" stroke="white"/><text x="31" y="102">{}</text><text x="229" y="102">{}</text><text x="130" y="188">{bb} → {head} · {}</text></svg>"#,c.t("pair.left"),c.t("pair.right"),c.mm(Some(station))).unwrap();
         return Some(svg);
     }
     write!(svg,r#"</g><text x="130" y="20">0°</text><path d="M130 27 A71 71 0 0 1 201 98" fill="none" stroke="black"/><path d="M201 99l-5 -9h9z"/><path data-drawing-annotations="" stroke="black" stroke-width="2" d="M130 98L{x:.2} {y:.2}"/><circle cx="{x:.2}" cy="{y:.2}" r="5" data-theme="marker" stroke="white" fill="black"/><text x="130" y="191">{angle:.1}° · {}</text></svg>"#, c.mm(Some(station))).unwrap();

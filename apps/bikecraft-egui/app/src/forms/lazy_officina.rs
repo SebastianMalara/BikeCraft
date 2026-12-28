@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use bikecraft_core::FamilyTubes;
 use serde_json::{json, Value};
 
 use super::member_mass_door::{self, JointCauses};
@@ -17,9 +18,9 @@ use super::member_mass_door::{self, JointCauses};
 use super::officina::pack_export_now;
 use super::officina::{
     array, button, cached, check_cut, choices, clear_error, cut_diagnostic, decimal, dropout_offered, dropout_role, file_name,
-    fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_findings, joint_name, label_or, length, line, member_label, miter_error,
+    filler_name, fixture_rows, forget, head_diameter, is_bridge, is_rear, joint_findings, joint_name, label_or, length, line, member_label, miter_error,
     miter_joint, miter_joints, miter_preview_svg, miter_print_palette, miter_report, miter_request, miter_saved, miter_status_key, number,
-    pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
+    no_sheet_note, pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, Notes, DROPOUT_JOINTS, MAIN_JOINTS,
 };
 use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
@@ -54,7 +55,7 @@ fn export_member(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
     match cmd {
         "cut_list" | "tube_stock" if key == "inventory.export" => inventory::export(app).map(Some),
         "cut_list" | "tube_stock" if key == "pdf" => joint_pdf(app).map(Some),
-        "cut_list" | "tube_stock" if key == "tube_sheets" => Ok(Some(Export::encode("tube-shop-sheets.pdf", shop_sheets_job(app, None)))),
+        "cut_list" | "tube_stock" if key == "tube_sheets" => Ok(Some(Export::encode(file_name(app.lang(), "file.tubeSheets", &[], "pdf"), shop_sheets_job(app, None)))),
         "cut_list" | "tube_stock" => workshop_file(app, key),
         #[cfg(not(target_family = "wasm"))]
         "miter_templates" | "miters" | "export_miter_pack" if key == "pack" => pack_export_now(app).map(Some),
@@ -96,6 +97,7 @@ fn workshop_view(app: &BikeCraftApp) -> &str {
 /// diagnostics and withheld fillers are left out, and the sheet is not for export.
 pub(crate) fn joint_sheet(
     lang: Lang,
+    tubes: &FamilyTubes,
     report: &Value,
     causes: Option<&JointCauses>,
     revision: &str,
@@ -107,7 +109,7 @@ pub(crate) fn joint_sheet(
         .map(|j| {
             let p = &j["parameters"];
             let mut row = vec![
-                joint_name(lang, j["id"].as_str().unwrap_or_default()),
+                joint_name(lang, tubes, j["id"].as_str().unwrap_or_default()),
                 j["method"].as_str().map_or_else(|| t("joints.unset"), |m| t(&format!("joints.method.{m}"))),
             ];
             // Gap (or bondline), fillet radius, socket depth (or overlap).
@@ -117,7 +119,7 @@ pub(crate) fn joint_sheet(
             row.push(
                 p["filler_alloy"]["value"]
                     .as_str()
-                    .map(str::to_owned)
+                    .map(|key| filler_name(key).to_owned())
                     .or_else(|| {
                         let withheld = causes?.get(j["id"].as_str()?)?.withheld?;
                         member_mass_door::filler_reason(lang, withheld)
@@ -141,12 +143,15 @@ pub(crate) fn joint_sheet(
         let pair_length =
             |v: &Value| v.as_f64().filter(|n| n.is_finite()).map_or_else(|| "—".into(), |n| format!("{} mm", lang.number(n, 1)));
         let feature = m["id"].as_str().unwrap_or_default();
+        let mount = feature;
+        let feature = bikecraft_core::record_name(lang.index(), bikecraft_core::Named::Mount(mount));
         notes.push((true, format!("{} · {feature} · Rev {:.10}", t("features.preset.down-tube-shifters"), revision)));
         notes.push((true, t("pair.noDrill")));
+        let [.., left, right] = bikecraft_core::short_terms(lang.index());
         notes.push((
             true,
             format!(
-                "{} {} · {} · R {} / L {}",
+                "{} {} · {} · {right} {} / {left} {}",
                 t("features.station"),
                 pair_length(&m["station_mm"]),
                 t("pair.edge"),
@@ -177,9 +182,20 @@ pub(crate) fn joint_sheet(
             .iter()
             .filter(|r| r["entry_deg"].is_number())
             .filter_map(|r| r["fittings"][0].as_str())
+            .map(|id| {
+                // A saved stop, else the one this mount's side brings with it.
+                match id.strip_prefix(mount).filter(|rest| matches!(*rest, "_right_linked" | "_left_linked")) {
+                    Some(rest) => super::record_names::mount_part(lang, mount, rest).unwrap_or_else(|| id.to_owned()),
+                    // A pair's saved fitting is a stop on the down tube.
+                    None => bikecraft_core::record_name(
+                        lang.index(),
+                        bikecraft_core::Named::Guide { id, kind: "stop", fitting: "cable", tube: "down_tube" },
+                    ),
+                }
+            })
             .collect::<Vec<_>>()
             .join(" / ");
-        notes.push((false, format!("{} · {links} → BB", key(&hw["routing"]))));
+        notes.push((false, format!("{} · {links} → {}", key(&hw["routing"]), t("features.bbShort"))));
         if m["coaxial"] == false {
             notes.push((true, t("pair.axes")));
         }
@@ -210,14 +226,14 @@ pub(crate) fn joint_sheet(
         }
         notes.push((false, t("pair.sequence")));
     }
-    notes.extend(joint_findings(lang, report, causes));
+    notes.extend(joint_findings(lang, tubes, report, causes));
     (columns, rows, notes)
 }
 
 #[inline(never)]
-pub(crate) fn joint_table(lang: Lang, report: &Value, causes: &JointCauses, revision: &str) -> Table {
+pub(crate) fn joint_table(lang: Lang, tubes: &FamilyTubes, report: &Value, causes: &JointCauses, revision: &str) -> Table {
     let title = format!("{} · {}", report["project"].as_str().unwrap_or_default(), lang.t("joints.sheet"));
-    let (columns, rows, notes) = joint_sheet(lang, report, Some(causes), revision);
+    let (columns, rows, notes) = joint_sheet(lang, tubes, report, Some(causes), revision);
     Table { title, columns, widths: vec![40., 30., 28., 20., 30., 32.], rows, notes }
 }
 
@@ -280,7 +296,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
     }
     if view == "fixture" {
         form.push(line("fixture.title", ctx.t("shop.fixtureTitle"), ctx.t("shop.coordinates")));
-        let (columns, rows) = fixture_rows(lang, &report);
+        let (columns, rows) = fixture_rows(lang, &ctx.app.tubes(), &report);
         form.push(Field::new("fixture.points", ctx.t("shop.table"), Kind::Table { columns, rows }, ""));
         form.heading(&ctx.t("shop.angles"));
         for (i, s) in array(&report["fixture"]["settings"]).iter().enumerate() {
@@ -297,7 +313,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         inspection_view(ctx, &mut form, &report);
     } else if view == "joints" {
         let causes = member_mass_door::joint_causes(ctx.app, &ctx.app.doc().document);
-        let (columns, rows, notes) = joint_sheet(lang, &report, causes.as_ref(), ctx.app.doc().history.revision());
+        let (columns, rows, notes) = joint_sheet(lang, &ctx.app.tubes(), &report, causes.as_ref(), ctx.app.doc().history.revision());
         form.push(Field::new("joints.rows", ctx.t("joints.sheet"), Kind::Table { columns, rows }, ""));
         form.notes.extend(notes.into_iter().map(|(warn, text)| if warn { format!("⚠ {text}") } else { text }));
         // The PDF waits for the notes and fillers, with the reason beside it.
@@ -333,7 +349,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
             .iter()
             .map(|m| {
                 let id = m["id"].as_str().unwrap_or_default();
-                let mut row = vec![member_label(lang, id)];
+                let mut row = vec![member_label(lang, &ctx.app.tubes(), id)];
                 let lengths = &m["lengths"];
                 row.extend(
                     [
@@ -355,7 +371,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         );
         // #235: where a butted tube's thin middle reaches a joint, or sockets leave no tube.
         for d in array(&report["cutlist"]["diagnostics"]) {
-            form.notes.push(format!("⚠ {}", cut_diagnostic(lang, d)));
+            form.notes.push(format!("⚠ {}", cut_diagnostic(lang, &ctx.app.tubes(), d)));
         }
         // `render`: keep the inspected tube, else the down tube, else the first.
         let ids: Vec<&str> = members.iter().filter_map(|m| m["id"].as_str()).collect();
@@ -363,7 +379,7 @@ pub(crate) fn workshop(ctx: &Ctx) -> Form {
         let chosen = chosen.or_else(|| ids.iter().copied().find(|id| *id == "down_tube")).or_else(|| ids.first().copied());
         if let Some(id) = chosen {
             form.heading(&ctx.t("shop.detail"));
-            let options = ids.iter().map(|id| (id.to_string(), member_label(lang, id))).collect();
+            let options = ids.iter().map(|id| (id.to_string(), member_label(lang, &ctx.app.tubes(), id))).collect();
             form.push(selector("member", &ctx.t("shop.member"), options, id));
             let row = members.iter().find(|m| m["id"] == id).expect("chosen member");
             for (i, (label, value)) in member_summary(lang, row).into_iter().enumerate() {
@@ -399,7 +415,7 @@ fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
         .iter()
         .filter(|row| !array(&row["cuts"]).is_empty())
         .filter_map(|row| row["id"].as_str())
-        .map(|id| (id.to_owned(), member_label(ctx.lang, id)))
+        .map(|id| (id.to_owned(), member_label(ctx.lang, &ctx.app.tubes(), id)))
         .collect();
     let selected = ctx.sel("member", "top_tube");
     let Some((id, _)) = choices.iter().find(|(id, _)| id == &selected).or_else(|| choices.first()) else {
@@ -423,11 +439,11 @@ fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
 
 /// #240: one row per stock piece with its cuts and offcut (what the CSV and the
 /// printed plan list).
-pub(crate) fn plan_rows(lang: Lang, plan: &Value) -> Vec<Vec<String>> {
+pub(crate) fn plan_rows(lang: Lang, tubes: &bikecraft_core::FamilyTubes, plan: &Value) -> Vec<Vec<String>> {
     crate::sheet_pdf::workshop::plan_rows(
         plan,
         |v| number(lang, v),
-        |id| member_label(lang, id),
+        |id| member_label(lang, tubes, id),
         |source| lang.t(&format!("shop.source.{source}")).into(),
     )
 }
@@ -497,7 +513,7 @@ fn stock_view(ctx: &Ctx, form: &mut Form, report: &Value) {
             .hint(ctx.t("shop.inHandHelp")),
     );
     form.push(button(WINDOW_APPLY, ctx.t("shop.apply")));
-    let rows = plan_rows(lang, plan);
+    let rows = plan_rows(lang, &ctx.app.tubes(), plan);
     form.push(
         Field::new("stock.pieces", ctx.t("shop.plan"), Kind::Table { columns: plan_columns(lang), rows }, "").hint(ctx.t("shop.planHelp")),
     );
@@ -536,7 +552,10 @@ fn inspection_view(ctx: &Ctx, form: &mut Form, report: &Value) {
     let lang = ctx.lang;
     let mut rows = Vec::new();
     for record in array(&report["inspection"]["records"]) {
-        let name = format!("{} · {}", record["id"].as_str().unwrap_or_default(), record["measured_on"].as_str().unwrap_or("—"));
+        // The app numbers its records `m<n>`.
+        let id = record["id"].as_str().unwrap_or_default();
+        let shown = id.strip_prefix('m').filter(|n| n.parse::<u32>().is_ok()).unwrap_or(id);
+        let name = format!("{shown} · {}", record["measured_on"].as_str().unwrap_or("—"));
         for r in array(&record["readings"]) {
             let unit = if r["unit"] == "deg" { "°" } else { " mm" };
             let value = |key: &str| format!("{}{unit}", number(lang, &r[key]));
@@ -751,7 +770,7 @@ fn joint_pdf(app: &BikeCraftApp) -> Result<Export, String> {
     let report = cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(&sel)})).map_err(|e| workshop_error(lang, &e))?;
     let causes = member_mass_door::joint_causes(app, &app.doc().document)
         .ok_or_else(|| member_mass_door::hold(lang).map(|(_, line)| line).unwrap_or_default())?;
-    let table = joint_table(lang, &report, &causes, app.doc().history.revision());
+    let table = joint_table(lang, &app.tubes(), &report, &causes, app.doc().history.revision());
     Ok(Export::encode(file_name(lang, "file.jointSheet", &[], "pdf"), Job::Table { table }))
 }
 
@@ -765,7 +784,7 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
     if key == "labels" {
         let paper = sel.get("labels.paper").map_or("a4", String::as_str).into();
         let seam = format!("0° {}", lang.t("shop.labelSeam"));
-        let job = Job::Labels { paper, seam, labels: tube_labels(lang, &report["cutlist"]["members"]) };
+        let job = Job::Labels { paper, seam, labels: tube_labels(lang, &app.tubes(), &report["cutlist"]["members"]) };
         return Ok(Some(Export::encode(file_name(lang, "file.tubeLabels", &[], "pdf"), job)));
     }
     let shown = (sel.get("view").is_some_and(|v| v == "stock")).then(|| shown_plan(app, &sel, &report).1);
@@ -778,7 +797,7 @@ fn workshop_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, St
         let plan = &result["plan"];
         let title = format!("{} · {}", lang.t("shop.plan"), report["project"].as_str().unwrap_or_default());
         let kerf = format!("{}: {}", lang.t("shop.kerf"), length(lang, &plan["kerf_mm"]));
-        let job = Job::CutPlan { title, kerf, header: plan_columns(lang), rows: plan_rows(lang, plan) };
+        let job = Job::CutPlan { title, kerf, header: plan_columns(lang), rows: plan_rows(lang, &app.tubes(), plan) };
         return Ok(Some(Export::encode(file_name(lang, "file.stockPlan", &[], "pdf"), job)));
     }
     // `workshop.js`: the button exports the view on screen.
@@ -909,7 +928,10 @@ fn miter_body(ctx: &Ctx) -> Form {
     let result = match report {
         Ok(r) => r,
         Err(e) => {
-            form.push(compute.hint(miter_error(lang, &e)));
+            // A refusal looks like one: in the error's ink, not a hint's.
+            let mut compute = compute;
+            compute.error = Some(miter_error(lang, &e));
+            form.push(compute);
             return form;
         }
     };
@@ -929,7 +951,7 @@ fn miter_body(ctx: &Ctx) -> Form {
             [hole] => lang.f("miter.drill.single", &[("wrap", &wrap), ("hole", hole["caption"].as_str().unwrap_or_default())]),
             holes => lang.f("miter.drill.summary", &[("wrap", &wrap), ("holes", &holes.len().to_string())]),
         };
-        if let Some(reason) = skipped_holes(lang, &result) {
+        if let Some(reason) = skipped_holes(lang, &app.doc().document, &result) {
             form.notes.push(reason);
         }
         let title = if array(&result["placements"]).is_empty() { "miter.drill.title" } else { "pair.wrap" };
@@ -1021,7 +1043,11 @@ fn miter_body(ctx: &Ctx) -> Form {
         }
         form.push(line("cut", ctx.t("miter.cut.title"), parts.join(" · ")));
     }
-    let holes: Vec<&str> = array(&result["holes"]).iter().filter_map(|h| h["id"].as_str()).collect();
+    let holes: Vec<String> = array(&result["holes"])
+        .iter()
+        .filter_map(|h| h["id"].as_str())
+        .map(|id| super::record_names::part(ctx.lang, &ctx.app.doc().document, id))
+        .collect();
     if !holes.is_empty() {
         form.push(line("holes", ctx.t("miter.holes.title"), holes.join(", ")));
     }
@@ -1212,6 +1238,14 @@ fn miter_file(app: &mut BikeCraftApp, key: &str) -> Result<Option<Export>, Strin
 /// footer area: disabled with the progress while preparing, with Cancel beside it.
 fn push_pack(ctx: &Ctx, form: &mut Form) {
     let lang = ctx.lang;
+    if ctx.sel.get("head_override").map(String::as_str) != Some("true") {
+        // The note reads only the ids, which the joint selector already holds.
+        let joints = match form.fields.iter().find(|f| f.key == "joint").map(|f| &f.kind) {
+            Some(Kind::Choice(options)) => options.clone(),
+            _ => Vec::new(),
+        };
+        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None));
+    }
     if let Some((done, total)) = pack_progress(ctx.app) {
         let done = done.max(1);
         let label = lang.f("miter.pack.preparing", &[("done", &done.to_string()), ("total", &total.to_string())]);

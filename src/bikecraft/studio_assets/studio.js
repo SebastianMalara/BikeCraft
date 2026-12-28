@@ -1672,6 +1672,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
   try {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
+    if (result.template_unavailable) throw new Error(result.template_unavailable.message);
     const sector = result.target.flange_sector;
     const curvedBridge = result.source.path_kind === "arc" && result.status === "lateral_contact";
     if (!result.template_svg && !curvedBridge) {

@@ -391,6 +391,7 @@ pub(crate) fn show_form(
         frame: app.reference_frame,
         context: None,
         tube_ends: None,
+        tube_hosts: [""; 2],
         open,
         state: &state_text,
     };
@@ -973,6 +974,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                    tube_hosts: [""; 2],
                     open: true,
                     state,
                 };

@@ -262,14 +262,14 @@ fn sections(c: &Ctx) -> Form {
     f.heading(&c.t("tube.role.seat_tube"));
     f.push(c.geo("seat_od", Unit::Mm).letter('A'));
     f.push(c.geo("seat_wall", Unit::Mm).letter('B'));
-    f.heading(&crate::workspace::part_label(c.lang, "head_tube"));
+    f.heading(&crate::workspace::part_label(c.lang, &c.app.tubes(), "head_tube"));
     f.push(c.geo("head_od", Unit::Mm).letter('C'));
     f.push(c.geo("head_id", Unit::Mm).letter('D'));
     let upper = c.geometry()["head_upper_od"].is_number();
     if upper {
         f.push(c.geo("head_upper_od", Unit::Mm).letter('E'));
     }
-    f.heading(&crate::workspace::part_label(c.lang, "bb_shell"));
+    f.heading(&crate::workspace::part_label(c.lang, &c.app.tubes(), "bb_shell"));
     f.push(c.geo("bb_od", Unit::Mm).letter('F'));
     if c.geometry()["bb_bore"].is_number() {
         f.push(c.geo("bb_bore", Unit::Mm).letter('G'));
@@ -282,7 +282,7 @@ fn sections(c: &Ctx) -> Form {
         let wall = end_wall(d).map_or(String::new(), |w| format!(" × {}", c.units.format(w, c.lang)));
         f.info(
             member,
-            &crate::workspace::part_label(c.lang, member),
+            &crate::workspace::part_label(c.lang, &c.app.tubes(), member),
             format!("Ø{}{wall} {}", c.units.format(od, c.lang), c.units.suffix()),
         );
     }
@@ -432,7 +432,7 @@ fn stays(c: &Ctx, chain: bool) -> Form {
     f.dimension_view(if chain { "chainstay_section" } else { "seatstay_section" });
     let d = &c.scene()["tube_details"][member.as_str()];
     let length = c.app.doc().drawing.parts.iter().find(|p| p.id == member).and_then(|p| p.length);
-    f.info("length", &crate::workspace::part_label(c.lang, &member), c.mm(length));
+    f.info("length", &crate::workspace::part_label(c.lang, &c.app.tubes(), &member), c.mm(length));
     f.push(c.num("diameter_mm", "rear.field.stayDiameter", Unit::Mm, d["diameters"][0].as_f64()).letter('A'));
     f.push(c.num("wall_mm", "rear.field.stayWall", Unit::Mm, end_wall(d)).letter('B'));
     // A schematic yoke has no stays of its own to edit (the core refuses).
@@ -615,6 +615,8 @@ fn rear_triangle(c: &Ctx) -> Form {
         }
     }
     if profile {
+        // The file's captions come with the late texts: ask for them before the click.
+        crate::forms::componenti::deferred::status_for(c.lang);
         f.push(Field::new("export_dxf", c.t("rear.plate.dxf"), Kind::Button, ""));
         f.notes.push(c.t("rear.plate.generic"));
     }
@@ -908,7 +910,17 @@ fn rear_triangle_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         }
         "export_dxf" => {
             let dropouts = &d.drawing.scene["rear_triangle"]["dropouts"];
-            let text = bikecraft_core::dropout_plate::dxf(dropouts).map_err(|e| e.to_string())?;
+            let lang = app.lang();
+            if !crate::i18n::parts_loaded(lang) {
+                crate::forms::componenti::deferred::status_for(lang);
+                return Err(lang.t("diagram.loading").into());
+            }
+            let thickness = lang.number(dropouts["plate_thickness_mm"].as_f64().unwrap_or_default(), 1);
+            // One text of three lines: the two captions and the note.
+            let lines = lang.f("diagram.reason.dxf.plate", &[("t", &thickness)]);
+            let mut lines = lines.split('\n');
+            let words = std::array::from_fn(|_| lines.next().unwrap_or_default());
+            let text = bikecraft_core::dropout_plate::dxf(dropouts, words).map_err(|e| e.to_string())?;
             let name = crate::io::file_name_for(&app.doc_name()).replace(".json", "-dropout-plates.dxf");
             crate::io::export_file(&name, text.as_bytes())?;
             Ok(None)
@@ -1281,7 +1293,7 @@ fn tube_error(lang: crate::i18n::Lang, message: &str) -> String {
     match message {
         "Tube stock is too short for the curved cut" => lang.t("tube.stockError").into(),
         "Bend radius is too small for section envelope" => lang.t("tube.bendError").into(),
-        _ => message.to_string(),
+        _ => crate::export_job::reason(lang, message),
     }
 }
 
@@ -1691,12 +1703,13 @@ fn material(c: &Ctx) -> Form {
         let id = t["id"].as_str().unwrap_or("").to_string();
         let current = t["material"].as_str().unwrap_or("").to_string();
         let options = FITTED_MATERIALS.iter().map(|m| (m.to_string(), c.t(&format!("tube.authored.material.{m}")))).collect();
-        f.push(Field::new(format!("xmat.{i}"), id.clone(), Kind::Choice(options), current.clone()));
+        let name = super::telaio::extra_tube_label(c.lang, &c.app.tubes(), &id);
+        f.push(Field::new(format!("xmat.{i}"), name.clone(), Kind::Choice(options), current.clone()));
         let fab = solved.iter().find(|s| s["id"] == id.as_str()).map(|s| s["fabrication"].clone()).unwrap_or(Value::Null);
         let mass = fab["estimated_mass_g"].as_f64();
         total += mass.unwrap_or(0.0);
         let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
-        rows.push(vec![id, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
+        rows.push(vec![name, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
     rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
     f.push(Field::new(
@@ -1800,7 +1813,28 @@ fn opts(c: &Ctx, prefix: &str, ids: &[&str]) -> Vec<(String, String)> {
 }
 
 fn item_label(c: &Ctx, kind_key: &str, id: &str) -> String {
-    c.lang.f("cables.item", &[("kind", &c.t(kind_key)), ("id", id)])
+    item_name(c.lang, &c.app.tubes(), &c.app.doc().document, kind_key, id)
+}
+
+/// A guide or route as the picker lists it, and as a refusal names it.
+pub(crate) fn item_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, kind_key: &str, id: &str) -> String {
+    use super::record_names::Of;
+    let kind = lang.t(kind_key);
+    // A route has the name it has in the tree and on the sheets; its purpose stands beside it.
+    if kind_key.starts_with("cables.purpose.") {
+        return format!("{} · {kind}", super::record_names::titled(lang, document, "cables.route.title", Of::Route, id));
+    }
+    let named = super::record_names::record(lang, document, Of::Guide, id);
+    // A fitting the app knows has one name everywhere, told apart from the others.
+    if named != id {
+        super::record_names::guide(lang, tubes, document, id)
+    } else {
+        // A typed id is beside the word Features and the tree use: what the record is fitted with.
+        let guides = document["cables"]["guides"].as_array().into_iter().flatten();
+        let fitting = guides.filter(|g| g["id"] == id && g["kind"] == "port").find_map(|g| g["fitting"].as_str());
+        let kind = fitting.filter(|f| *f != "cable").map_or(kind, |f| lang.t(&format!("features.type.{f}")));
+        lang.f("cables.item", &[("kind", kind), ("id", &named)])
+    }
 }
 
 fn routing(c: &Ctx) -> Form {
@@ -1835,7 +1869,7 @@ fn lines_view(c: &Ctx, f: &mut Form) {
         let id = g["id"].as_str().unwrap_or("");
         let solved = report["guides"].as_array().into_iter().flatten().find(|r| r["id"] == id);
         let marker = if solved.is_some_and(|s| s["port_status"] == "marker_only") { c.t("cables.guide.marker") } else { String::new() };
-        let tube = c.t(&format!("cables.tube.{}", g["tube"].as_str().unwrap_or("")));
+        let tube = super::features::host_name(c.lang, &c.app.tubes(), g["tube"].as_str().unwrap_or(""));
         let station = solved.and_then(|s| s["placement"]["station_mm"].as_f64());
         let distance = c.lang.number(g["distance_mm"].as_f64().or(station).unwrap_or(0.0), 1);
         rows.push(vec![
@@ -1907,7 +1941,7 @@ fn guide_fields(c: &Ctx, f: &mut Form, g: &Value) {
     let mut tubes = opts(c, "cables.tube.", &guide_tubes(c));
     let tube = g["tube"].as_str().unwrap_or("down_tube");
     if !tubes.iter().any(|(k, _)| k == tube) {
-        tubes.push((tube.to_string(), c.t(&format!("cables.tube.{tube}"))));
+        tubes.push((tube.to_string(), super::features::host_name(c.lang, &c.app.tubes(), tube)));
     }
     f.push(c.choice("g.tube", "cables.guide.tube", tubes, tube).letter('T'));
     // A feature placement (#225) is edited in the Features panel; the legacy
@@ -1967,7 +2001,8 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     let ports: Vec<(String, String)> = std::iter::once((String::new(), "—".to_string()))
         .chain(guides.iter().filter(|g| g["kind"] == "port").map(|g| {
             let id = g["id"].as_str().unwrap_or("").to_string();
-            (id.clone(), id)
+            let name = item_label(c, "cables.kind.port", &id);
+            (id, name)
         }))
         .collect();
     let id = r["id"].as_str().unwrap_or("");
@@ -2054,8 +2089,42 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
     f.notes.push(c.t("cables.route.help"));
 }
 
+/// The general sentence for one whose words are on their way, keeping `message`
+/// with the failure so that it is said when they arrive.
+pub(super) fn awaited(app: &BikeCraftApp, message: &str) -> String {
+    let said = app.lang().t("refusal.fallback").to_owned();
+    let core = app.engine.failure(message.to_owned()).core;
+    app.engine.restore(crate::engine::Fail { text: said.clone(), core, raw: Some(message.to_owned()), ..Default::default() });
+    said
+}
+
 /// Studio's `cableError`: the core's cable messages in the user's words.
-fn cable_error(lang: crate::i18n::Lang, message: &str) -> String {
+pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -> String {
+    let lang = app.lang();
+    let route = |id: &str| super::record_names::titled(lang, document, "cables.route.title", super::record_names::Of::Route, id);
+    // What the panel's box holds now: a refused Apply named it, not the saved value.
+    let boxed = |key: &str| {
+        let p = app.panel()?;
+        p.draft.get(p.draft_keys.iter().position(|k| k == key)?).map(String::as_str)
+    };
+    let fitting = |id: &str| {
+        // The record Apply sent: the saved one with the kind in the box, and a
+        // saved fitting only if it is still a port.
+        let typed = boxed("g.kind").filter(|kind| !kind.is_empty() && boxed("item").and_then(|item| item.strip_prefix("g:")) == Some(id));
+        let mut rejected = document.clone();
+        let mut kind = typed.unwrap_or("guide").to_owned();
+        let guides = rejected["cables"]["guides"].as_array_mut().into_iter().flatten();
+        for g in guides.filter(|g| g["id"] == id) {
+            if let Some(typed) = typed {
+                g["kind"] = json!(typed);
+            }
+            kind = g["kind"].as_str().unwrap_or("guide").to_owned();
+            if let Some(record) = g.as_object_mut().filter(|_| kind != "port") {
+                record.remove("fitting");
+            }
+        }
+        item_name(lang, &app.tubes(), &rejected, &format!("cables.kind.{kind}"), id)
+    };
     let key = match message {
         "Cable guides require unique IDs and at most 32 entries." => Some("cables.error.guideLimit"),
         "Cable routes require unique IDs and at most 12 entries." => Some("cables.error.routeLimit"),
@@ -2073,15 +2142,40 @@ fn cable_error(lang: crate::i18n::Lang, message: &str) -> String {
     if let Some(k) = key {
         return lang.t(k).into();
     }
+    // A sentence another form left waiting, by its key; and the port's own.
+    let late = if message == "The port tool misses the tube wall." { "diagram.refusal.portWall" } else { message };
+    if late.starts_with("diagram.refusal.") {
+        return if lang.has(late) { lang.t(late).to_owned() } else { awaited(app, message) };
+    }
+    // "Joint seat_top is 120 mm from the down_tube centreline."
+    let joint = message.strip_prefix("Joint ").and_then(|r| r.strip_suffix(" centreline."));
+    if let Some((joint, (gap, tube))) = joint.and_then(|r| r.split_once(" is ")).and_then(|(j, r)| Some((j, r.split_once(" mm from the ")?))) {
+        let joint = super::features::joint_label(lang, joint);
+        let tube = super::features::host_name(lang, &app.tubes(), tube);
+        if !lang.has("diagram.refusal.jointGap") {
+            return awaited(app, message);
+        }
+        return lang.f("diagram.refusal.jointGap", &[("joint", &joint), ("gap", gap), ("tube", &tube)]);
+    }
     for (prefix, suffix, key) in [
-        ("Cable guide ", " exceeds the usable tube length.", "cables.error.guideTubeLength"),
+        ("Cable guide "," exceeds the usable tube length.", "cables.error.guideTubeLength"),
         ("Cable guide ", " requires a modeled rear triangle.", "cables.error.guideRear"),
         ("Cable route ", " references a missing guide or channel.", "cables.error.missingChannel"),
         ("Cable route ", " is wider than its guide channel.", "cables.error.channelWidth"),
         ("Cable route ", " has coincident consecutive waypoints.", "cables.error.coincidentPoints"),
+        ("Cable route ", " requires distinct one-based indices of free waypoints.", "diagram.refusal.freeWaypoints"),
+        ("Accessory ", " exceeds the usable tube length.", "diagram.refusal.mountTubeLength"),
     ] {
         if let Some(id) = message.strip_prefix(prefix).and_then(|r| r.strip_suffix(suffix)).filter(|id| !id.contains(' ')) {
-            return lang.f(key, &[("id", id)]);
+            let name = match prefix {
+                "Cable route " => route(id),
+                "Accessory " => super::record_names::record(lang, document, super::record_names::Of::Mount, id),
+                _ => fitting(id),
+            };
+            if !lang.has(key) {
+                return awaited(app, message);
+            }
+            return lang.f(key, &[("id", &name)]);
         }
     }
     message.to_string()
@@ -2093,7 +2187,7 @@ fn cables_edit(app: &BikeCraftApp, kind: &str, values: Vec<Value>) -> Outcome {
     app.engine
         .operation("assembly.cables", json!({"document": app.doc().document, "changes": changes}))
         .map(Some)
-        .map_err(|e| cable_error(app.lang(), &e))
+        .map_err(|e| cable_error(app, &app.doc().document, &e))
 }
 
 /// Studio's `nextId`: `guida-N` / `percorso-N`.
@@ -2119,7 +2213,8 @@ fn apply_routing(d: &Draft) -> Outcome {
             "id": id,
             "kind": kind,
             "tube": d.text("g.tube").unwrap_or_default(),
-            "length_mm": n("length_mm", (3.0, 60.0))?,
+            // The core's limit: only a vent or drain port may be shorter than 3 mm (#229).
+            "length_mm": n("length_mm", (if kind == "port" && matches!(old["fitting"].as_str(), Some("vent" | "drain")) { 2.0 } else { 3.0 }, 60.0))?,
             "width_mm": n("width_mm", (2.0, 15.0))?,
             "channels": n("channels", (1.0, 4.0))?.round() as u64,
             "stand_off_mm": n("stand_off_mm", (0.0, 20.0))?,

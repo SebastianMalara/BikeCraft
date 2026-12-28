@@ -237,9 +237,9 @@ fn a_refusal_goes_when_the_other_input_of_its_rule_changes() {
 }
 
 /// The words may come after the general sentence has been spoken, or after a
-/// failed download: the screen takes them up, and the attempt keeps its one alert.
+/// failed download: the screen takes them up, and the reader hears them, once.
 #[test]
-fn a_wording_later_than_the_alert_is_shown_and_not_spoken_again() {
+fn a_wording_later_than_the_alert_is_shown_and_spoken_once() {
     let general = Lang::It.t("refusal.fallback");
     for first in [Status::Loading, Status::Failed] {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[2]);
@@ -252,7 +252,7 @@ fn a_wording_later_than_the_alert_is_shown_and_not_spoken_again() {
         h.run_steps(8);
         let said = error(&mut h).unwrap();
         assert_ne!(said, general, "the screen has the rule's own sentence");
-        assert_eq!(alert(&h, &said), 0, "not a second alert");
+        assert_eq!(alert(&h, &said), 1, "heard, once");
         // Another Apply is another attempt, and is spoken.
         assert!(!app(&mut h).apply_panel());
         h.run_steps(8);
@@ -1098,7 +1098,7 @@ fn a_plain_range_names_its_box_and_limits() {
 /// A main dimension's refusal names the box that was changed.
 #[test]
 fn a_main_dimension_is_refused_by_its_box_s_name() {
-    for (key, name) in [("stack", "Stack"), ("reach", "Reach"), ("chainstay", "Foderi orizzontali")] {
+    for (key, name) in [("stack", "Stack"), ("reach", "Reach"), ("chainstay", "Foderi bassi")] {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
         app(&mut h).open_command("primary");
         h.run_steps(3);
@@ -3242,4 +3242,105 @@ fn a_workshop_setup_refusal_marks_its_box_after_the_origin_changes() {
     assert!(!app(&mut h).apply_panel());
     h.run_steps(5);
     assert_eq!(marked(&mut h).as_deref(), Some("lower"));
+}
+
+/// S4: a refusal of Features whose sentence has its own words keeps the core's
+/// sentence until they are here; while they do not come, the general one stays.
+#[test]
+fn a_features_refusal_is_kept_until_its_words_arrive() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("features");
+    app(&mut h).form_select("preset", "bottle-bosses-m5-64".into());
+    app(&mut h).form_action("add");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(4);
+    let found = app(&mut h).form().and_then(|form| form.fields.iter().position(|f| f.key == "offset_mm"));
+    TEXTS.set(Status::Loading);
+    app(&mut h).panel_mut().unwrap().draft[found.expect("the offset box")] = "1900".into();
+    h.run_steps(2);
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(4);
+    let general = Lang::It.t("refusal.fallback");
+    assert_eq!(error(&mut h).as_deref(), Some(general));
+    TEXTS.set(Status::Failed);
+    h.run_steps(8);
+    assert_eq!(error(&mut h).as_deref(), Some(general), "never arriving");
+    TEXTS.set(Status::Ready);
+    h.run_steps(8);
+    let said = error(&mut h).unwrap_or_default();
+    assert!(said != general && said.contains("Attacco 1"), "{said}");
+}
+
+/// The same for the two other sentences whose words come late: the joint gap
+/// and a route's free waypoints.
+#[test]
+fn a_late_cable_sentence_keeps_what_the_core_said() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    for message in [
+        "Joint seat_top is 120 mm from the down_tube centreline.",
+        "Cable route linea-1 requires distinct one-based indices of free waypoints.",
+        // A mount dragged past its tube, and the port's tool.
+        "Accessory attacco-1 exceeds the usable tube length.",
+        "The port tool misses the tube wall.",
+        "diagram.refusal.massValue",
+    ] {
+        TEXTS.set(Status::Loading);
+        let app = app(&mut h);
+        let said = crate::forms::tubi::cable_error(app, &app.doc().document, message);
+        assert_eq!(said, Lang::It.t("refusal.fallback"), "{message}");
+        assert_eq!(app.engine.failure(said).raw.as_deref(), Some(message));
+        TEXTS.set(Status::Ready);
+        let said = crate::forms::tubi::cable_error(app, &app.doc().document, message);
+        assert_ne!(said, Lang::It.t("refusal.fallback"), "{message}");
+    }
+}
+
+/// S4: the sentence names the record in the box, not the saved one.
+#[test]
+fn a_refused_guide_is_named_by_what_its_box_says() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    let app = app(&mut h);
+    app.open_command("features");
+    let panel = app.panel_mut().unwrap();
+    panel.draft_keys = vec!["item".into(), "g.kind".into()];
+    panel.draft = vec!["g:x".into(), "clip".into()];
+    let message = "Cable guide x exceeds the usable tube length.";
+    let said = crate::forms::tubi::cable_error(app, &app.doc().document, message);
+    assert!(said.contains(Lang::It.t("cables.kind.clip")), "{said}");
+}
+
+
+/// Round 20, S11: a refused fitting is named by the record Apply sent, kind and
+/// name both: a generated guide changed into a port is the port it would be, and
+/// a port changed into a guide no longer wears its saved fitting.
+#[test]
+fn a_refused_fitting_is_named_by_the_rejected_record() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    let app = app(&mut h);
+    let guide = |id: &str, kind: &str, fitting: Option<&str>| {
+        let mut g = serde_json::json!({"id":id,"kind":kind,"tube":"down_tube","length_mm":20,"width_mm":8,"channels":1,"stand_off_mm":0,
+            "reference":"start","distance_mm":100,"clock_deg":180});
+        if let Some(fitting) = fitting {
+            g["fitting"] = serde_json::json!(fitting);
+        }
+        g
+    };
+    let saved = |app: &BikeCraftApp, guides: Vec<serde_json::Value>| {
+        let mut document = app.doc().document.clone();
+        document["cables"] = serde_json::json!({"guides":guides,"routes":[]});
+        document
+    };
+    app.open_command("features");
+    for (id, before, after) in [("guida-1", ("guide", None), "port"), ("mio", ("port", Some("drain")), "guide")] {
+        let document = saved(app, vec![guide(id, before.0, before.1)]);
+        let wanted = saved(app, vec![guide(id, after, None)]);
+        let panel = app.panel_mut().unwrap();
+        panel.draft_keys = vec!["item".into(), "g.kind".into()];
+        panel.draft = vec![format!("g:{id}"), after.into()];
+        let kind = format!("cables.kind.{after}");
+        let name = crate::forms::tubi::item_name(Lang::It, &app.tubes(), &wanted, &kind, id);
+        let message = format!("Cable guide {id} exceeds the usable tube length.");
+        let said = crate::forms::tubi::cable_error(app, &document, &message);
+        assert_eq!(said, Lang::It.f("cables.error.guideTubeLength", &[("id", &name)]), "{id} {before:?} -> {after}");
+    }
 }

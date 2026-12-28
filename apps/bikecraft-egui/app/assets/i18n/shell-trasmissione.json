@@ -37,7 +37,7 @@
     "de": "Projekt geändert. Labor für das aktuelle Projekt erneut öffnen.",
     "es": "El proyecto cambió. Vuelve a abrir el laboratorio.",
     "fr": "Le projet a changé. Rouvrir le laboratoire.",
-    "pt": "O projeto mudou. Volta a abrir o laboratório."
+    "pt": "O projeto mudou. Volte a abrir o laboratório."
   },
   "drivetrainLab.currentGap": {
     "en": "Nominal reserve (mm)",
@@ -77,7 +77,7 @@
     "de": "Der gelöste Rollenanschlag ist 0°. Seilposition = Radius × Winkel im Bogenmaß. Standardradius ist der halbe Durchmesser.",
     "es": "Usa el tope con el cable liberado como 0°. Posición = radio × ángulo en radianes. El radio inicial es la mitad del diámetro.",
     "fr": "La butée en relâchement complet vaut 0°. Position = rayon × angle en radians. Le rayon par défaut vaut la moitié du diamètre.",
-    "pt": "Usa o batente com o cabo solto como 0°. Posição = raio × ângulo em radianos. O raio inicial é metade do diâmetro."
+    "pt": "Use o batente com o cabo solto como 0°. Posição = raio × ângulo em radianos. O raio inicial é metade do diâmetro."
   },
   "drivetrainLab.detent_beyond_stop": {
     "en": "A click is beyond the pulley stop",
@@ -165,7 +165,7 @@
     "de": "Eingaben prüfen und erneut versuchen.",
     "es": "Revisa los datos y vuelve a intentarlo.",
     "fr": "Vérifier les données et réessayer.",
-    "pt": "Verifica os dados e tenta novamente."
+    "pt": "Verifique os dados e tente novamente."
   },
   "drivetrainLab.fileError": {
     "en": "Choose a valid drivetrain lab study file.",
@@ -173,7 +173,7 @@
     "de": "Eine gültige Antriebslabor-Datei wählen.",
     "es": "Selecciona un archivo de estudio válido.",
     "fr": "Choisir un fichier d’étude valide.",
-    "pt": "Escolhe um ficheiro de estudo válido."
+    "pt": "Escolha um ficheiro de estudo válido."
   },
   "drivetrainLab.fixing_mm": {
     "en": "Cable fixing dimension (mm)",
@@ -389,7 +389,7 @@
     "de": "Kumulative Positionen in beiden Richtungen mit gleichem Bezug eingeben. Ein leeres Feld verwendet die Quelle oder bleibt unbekannt.",
     "es": "Usa posiciones acumuladas en los dos sentidos con la misma referencia. Un campo vacío restaura la fuente o queda desconocido.",
     "fr": "Saisir les positions cumulées dans les deux sens avec le même repère. Un champ vide reprend la source ou reste inconnu.",
-    "pt": "Indica posições cumulativas nos dois sentidos com a mesma referência. Um campo vazio repõe a fonte ou fica desconhecido."
+    "pt": "Indique posições cumulativas nos dois sentidos com a mesma referência. Um campo vazio repõe a fonte ou fica desconhecido."
   },
   "drivetrainLab.positionTable": {
     "en": "Cable travel and errors by gear",
@@ -549,7 +549,7 @@
     "de": "Eingabe korrigieren, um Ergebnisse zu aktualisieren.",
     "es": "Corrige el dato para actualizar los resultados.",
     "fr": "Corriger la donnée pour actualiser les résultats.",
-    "pt": "Corrige o dado para atualizar os resultados."
+    "pt": "Corrija o dado para atualizar os resultados."
   },
   "drivetrainLab.step": {
     "en": "Next step (mm)",
@@ -639,14 +639,6 @@
     "fr": "Glissez pour déplacer ou hors de la règle pour retirer. Flèches, ⇧ pour cinq dents, Suppr ou Entrée pour activer.",
     "pt": "Arraste para mover ou para fora da régua para remover. Use as setas, ⇧ para cinco dentes, Delete ou Enter para ativar."
   },
-  "p3.apply_preset": {
-    "en": "Apply preset",
-    "it": "Applica preset",
-    "de": "Vorgabe anwenden",
-    "es": "Aplicar ajuste predefinido",
-    "fr": "Appliquer le préréglage",
-    "pt": "Aplicar predefinição"
-  },
   "p3.center_distance": {
     "en": "Centre distance",
     "it": "Interasse",
@@ -670,14 +662,6 @@
     "es": "Comprobación",
     "fr": "Vérification",
     "pt": "Verificação"
-  },
-  "p3.component": {
-    "en": "Component",
-    "it": "Componente",
-    "de": "Komponente",
-    "es": "Componente",
-    "fr": "Composant",
-    "pt": "Componente"
   },
   "p3.export_csv": {
     "en": "Export CSV report",
@@ -759,22 +743,6 @@
     "fr": "Ligne de chaîne arrière moyenne",
     "pt": "Linha de corrente traseira média"
   },
-  "p3.reason": {
-    "en": "Reason",
-    "it": "Motivo",
-    "de": "Grund",
-    "es": "Motivo",
-    "fr": "Motif",
-    "pt": "Motivo"
-  },
-  "p3.required": {
-    "en": "Required",
-    "it": "Richiesto",
-    "de": "Erforderlich",
-    "es": "Requerido",
-    "fr": "Requis",
-    "pt": "Necessário"
-  },
   "p3.reset_lab": {
     "en": "Reset study inputs",
     "it": "Ripristina dati dello studio",
@@ -799,21 +767,13 @@
     "fr": "URL de la source",
     "pt": "URL da fonte"
   },
-  "p3.wizard_next": {
-    "en": "Use Next to review your setup.",
-    "it": "Usa Avanti per rivedere la configurazione.",
-    "de": "Mit Weiter die Konfiguration prüfen.",
-    "es": "Usa Siguiente para revisar la configuración.",
-    "fr": "Utilisez Suivant pour vérifier la configuration.",
-    "pt": "Use Seguinte para rever a configuração."
-  },
   "driveWizard.missingHelp": {
     "en": "This project has no drivetrain. Select {setup} to add one.",
     "it": "Il progetto è senza trasmissione. Seleziona «{setup}» per aggiungerla.",
     "de": "Dieses Projekt hat keinen Antrieb. Wähle „{setup}“, um einen hinzuzufügen.",
     "es": "Este proyecto no tiene transmisión. Selecciona «{setup}» para añadir una.",
-    "fr": "Ce projet est sans transmission. Sélectionne « {setup} » pour en ajouter une.",
-    "pt": "Este projeto está sem transmissão. Seleciona «{setup}» para adicionar uma."
+    "fr": "Ce projet est sans transmission. Sélectionnez « {setup} » pour en ajouter une.",
+    "pt": "Este projeto está sem transmissão. Selecione «{setup}» para adicionar uma."
   },
   "driveConfig.system": {
     "en": "System",
@@ -1481,7 +1441,7 @@
   },
   "driveConfig.speedAt": {
     "en": "Speed at {rpm} rpm",
-    "it": "Velocità a {rpm} rpm",
+    "it": "Velocità a {rpm} giri/min",
     "de": "Tempo bei {rpm} U/min",
     "es": "Velocidad a {rpm} rpm",
     "fr": "Vitesse à {rpm} tr/min",
@@ -1748,8 +1708,8 @@
     "it": "Il catalogo non dice quale corpetto serve a questa cassetta: verifica che vada sul mozzo",
     "de": "Der Katalog nennt nicht, welchen Freilaufkörper diese Kassette braucht: prüfe, ob sie auf die Nabe passt",
     "es": "El catálogo no indica qué núcleo necesita este cassette: comprueba que va en el buje",
-    "fr": "Le catalogue n'indique pas quel corps de roue libre il faut à cette cassette : vérifie qu'elle va sur le moyeu",
-    "pt": "O catálogo não indica que núcleo esta cassete precisa: verifica se serve no cubo"
+    "fr": "Le catalogue n'indique pas quel corps de roue libre il faut à cette cassette : vérifiez qu'elle va sur le moyeu",
+    "pt": "O catálogo não indica de que núcleo esta cassete precisa: verifique se serve no cubo"
   },
   "driveConfig.rule.freehubMismatch": {
     "en": "The cassette does not fit the {body} body; it needs {needs}",
@@ -2170,7 +2130,7 @@
   "driveConfig.loadFailed": {
     "en": "The drivetrain configurator could not be loaded. Check the connection and try again.",
     "it": "Impossibile caricare il configuratore trasmissione. Controlla la connessione e riprova.",
-    "de": "Der Antriebskonfigurator konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "de": "Der Antriebskonfigurator konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
     "es": "No se pudo cargar el configurador de transmisión. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger le configurateur de transmission. Vérifiez la connexion et réessayez.",
     "pt": "Não foi possível carregar o configurador de transmissão. Verifique a ligação e tente novamente."
@@ -2204,7 +2164,120 @@
     "en": "{field}: use a value between {min} and {max}.",
     "de": "{field}: Verwende einen Wert zwischen {min} und {max}.",
     "es": "{field}: usa un valor entre {min} y {max}.",
-    "fr": "{field} : utilise une valeur entre {min} et {max}.",
-    "pt": "{field}: usa um valor entre {min} e {max}."
-  }
+    "fr": "{field} : utilisez une valeur entre {min} et {max}.",
+    "pt": "{field}: use um valor entre {min} e {max}."
+  },
+  "driveParts.mount.4_bolt_104_bcd": {
+    "it": "4 bulloni, BCD 104",
+    "en": "4-bolt, 104 BCD",
+    "de": "4-Loch, LK 104",
+    "es": "4 tornillos, BCD 104",
+    "fr": "4 branches, BCD 104",
+    "pt": "4 parafusos, BCD 104"
+  },
+  "driveParts.mount.5_bolt_130_bcd": {
+    "it": "5 bulloni, BCD 130",
+    "en": "5-bolt, 130 BCD",
+    "de": "5-Loch, LK 130",
+    "es": "5 tornillos, BCD 130",
+    "fr": "5 branches, BCD 130",
+    "pt": "5 parafusos, BCD 130"
+  },
+  "driveParts.mount.9_spline": {
+    "it": "Millerighe 9 cave",
+    "en": "9-spline",
+    "de": "9-fach-Verzahnung",
+    "es": "Estriado 9",
+    "fr": "Cannelures 9",
+    "pt": "Estriado 9"
+  },
+  "driveParts.mount.9_spline_iso_6_bolt_hybrid": {
+    "it": "9 cave / ISO 6 fori",
+    "en": "9-spline / ISO 6-bolt",
+    "de": "9-fach / ISO 6-Loch",
+    "es": "Estriado 9 / ISO 6 tornillos",
+    "fr": "Cannelures 9 / ISO 6 trous",
+    "pt": "Estriado 9 / ISO 6 furos"
+  },
+  "driveParts.mount.english_thread_on_freewheel": {
+    "it": "Filetto inglese per ruota libera",
+    "en": "English freewheel thread",
+    "de": "BSA-Freilaufgewinde",
+    "es": "Rosca inglesa de piñón libre",
+    "fr": "Filetage anglais de roue libre",
+    "pt": "Rosca inglesa de roda livre"
+  },
+  "driveParts.mount.enviolo": {
+    "it": "enviolo",
+    "en": "enviolo",
+    "de": "enviolo",
+    "es": "enviolo",
+    "fr": "enviolo",
+    "pt": "enviolo"
+  },
+  "driveParts.mount.enviolo_my24": {
+    "it": "enviolo MY24",
+    "en": "enviolo MY24",
+    "de": "enviolo MY24",
+    "es": "enviolo MY24",
+    "fr": "enviolo MY24",
+    "pt": "enviolo MY24"
+  },
+  "driveParts.mount.gates_s550": {
+    "it": "Gates S550",
+    "en": "Gates S550",
+    "de": "Gates S550",
+    "es": "Gates S550",
+    "fr": "Gates S550",
+    "pt": "Gates S550"
+  },
+  "driveParts.mount.iso_threaded": {
+    "it": "Filetto ISO",
+    "en": "ISO threaded",
+    "de": "ISO-Gewinde",
+    "es": "Rosca ISO",
+    "fr": "Filetage ISO",
+    "pt": "Rosca ISO"
+  },
+  "driveParts.mount.jis_square_taper": {
+    "it": "Perno quadro JIS",
+    "en": "JIS square taper",
+    "de": "JIS-Vierkant",
+    "es": "Cuadradillo JIS",
+    "fr": "Carré JIS",
+    "pt": "Eixo quadrado JIS"
+  },
+  "driveParts.mount.pinion": {
+    "it": "Pinion",
+    "en": "Pinion",
+    "de": "Pinion",
+    "es": "Pinion",
+    "fr": "Pinion",
+    "pt": "Pinion"
+  },
+  "driveParts.mount.rohloff_splined": {
+    "it": "Millerighe Rohloff",
+    "en": "Rohloff splined",
+    "de": "Rohloff-Verzahnung",
+    "es": "Estriado Rohloff",
+    "fr": "Cannelures Rohloff",
+    "pt": "Estriado Rohloff"
+  },
+  "driveParts.mount.shimano_surefit_3_lobe": {
+    "it": "Shimano SureFit, 3 lobi",
+    "en": "Shimano SureFit 3-lobe",
+    "de": "Shimano SureFit, 3 Nocken",
+    "es": "Shimano SureFit, 3 lóbulos",
+    "fr": "Shimano SureFit 3 lobes",
+    "pt": "Shimano SureFit, 3 lóbulos"
+  },
+  "driveParts.mount.shimano_surefit_3_or_6_lobe": {
+    "it": "Shimano SureFit, 3 o 6 lobi",
+    "en": "Shimano SureFit 3 or 6-lobe",
+    "de": "Shimano SureFit, 3 oder 6 Nocken",
+    "es": "Shimano SureFit, 3 o 6 lóbulos",
+    "fr": "Shimano SureFit 3 ou 6 lobes",
+    "pt": "Shimano SureFit, 3 ou 6 lóbulos"
+  },
+  "driveConfig.cadenceUnit": {"it": "giri/min", "en": "rpm", "de": "U/min", "es": "rpm", "fr": "tr/min", "pt": "rpm"}
 }

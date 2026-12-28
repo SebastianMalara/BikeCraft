@@ -160,7 +160,7 @@ fn build(c: &Ctx) -> Form {
             .map(|j| {
                 (
                     j["id"].as_str().unwrap_or_default().to_string(),
-                    super::officina::joint_name(c.lang, j["id"].as_str().unwrap_or_default()),
+                    super::officina::joint_name(c.lang, &c.app.tubes(), j["id"].as_str().unwrap_or_default()),
                 )
             })
             .collect();
@@ -174,7 +174,7 @@ fn build(c: &Ctx) -> Form {
         {
             let (geometry, angle) = match super::officina::joint_angle(c.app, id) {
                 Ok(Some(angle)) => {
-                    (format!("{} · {}°", super::officina::joint_name(c.lang, id), c.lang.number(angle, 1)), angle.to_string())
+                    (format!("{} · {}°", super::officina::joint_name(c.lang, &c.app.tubes(), id), c.lang.number(angle, 1)), angle.to_string())
                 }
                 other => (format!("{} · {}", c.t("joints.missing"), other.err().unwrap_or_else(|| c.t("joints.noCut"))), String::new()),
             };
@@ -199,6 +199,8 @@ fn build(c: &Ctx) -> Form {
                     format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.lang, c.units, Unit::Plain, c.units.show(n)))
                 }
                 None if k == "socket_cut" => c.t(&format!("joints.socket_cut.{}", v["value"].as_str().unwrap_or_default())),
+                // A filler by its classification, as the picker lists it.
+                None if k == "filler_alloy" => super::officina::filler_name(v["value"].as_str().unwrap_or_default()).to_owned(),
                 None => v["value"].as_str().unwrap_or_default().replace('_', "-"),
             })
             .collect::<Vec<_>>()
@@ -208,7 +210,7 @@ fn build(c: &Ctx) -> Form {
         .iter()
         .map(|row| {
             vec![
-                super::officina::joint_name(c.lang, row["id"].as_str().unwrap_or_default()),
+                super::officina::joint_name(c.lang, &c.app.tubes(), row["id"].as_str().unwrap_or_default()),
                 // The method with where it comes from, so the table keeps three columns.
                 match row["source"].as_str() {
                     Some(from @ ("frame" | "joint")) => {
@@ -228,7 +230,7 @@ fn build(c: &Ctx) -> Form {
         match member_mass_door::joint_causes(c.app, &c.app.doc().document) {
             Some(causes) => {
                 for joint in r["joints"].as_array().into_iter().flatten() {
-                    let notes = member_mass_door::joint_warnings(c.lang, joint, Some(&causes), false);
+                    let notes = member_mass_door::joint_warnings(c.lang, &c.app.tubes(), joint, Some(&causes), false);
                     f.notes.extend(notes.into_iter().map(|note| format!("⚠ {note}")));
                 }
             }
@@ -242,7 +244,8 @@ fn build(c: &Ctx) -> Form {
     }
     let inactive: Vec<&str> = r["inactive_overrides"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if !inactive.is_empty() {
-        f.notes.push(c.lang.f("joints.inactive", &[("ids", &inactive.join(", "))]));
+        let names: Vec<String> = inactive.iter().map(|id| super::officina::joint_name(c.lang, &c.app.tubes(), id)).collect();
+        f.notes.push(c.lang.f("joints.inactive", &[("ids", &names.join(", "))]));
     }
     f.notes.push(c.t("joints.help"));
     f.notes.push(c.t("joints.cutHelp"));

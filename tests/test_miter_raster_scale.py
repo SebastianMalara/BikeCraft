@@ -127,7 +127,7 @@ def test_tiled_pdf_registration_on_physical_page_coordinates(tmp_path):
     ('it','Allinea le croci. Area utile sovrapposta: 15 mm.'),
     ('en','Align crosses. Content overlap: 15 mm.'),
     ('de','Passkreuze ausrichten. Druckbereich überlappt um 15 mm.'),
-    ('es','Alinee las cruces. Solape del área útil: 15 mm.'),
+    ('es','Alinea las cruces. Solape del área útil: 15 mm.'),
     ('fr','Alignez les croix. Zone utile superposée : 15 mm.'),
     ('pt','Alinhe as cruzes. Sobreposição da área útil: 15 mm.'),
 ])

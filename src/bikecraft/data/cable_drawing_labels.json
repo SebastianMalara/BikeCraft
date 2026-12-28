@@ -26,7 +26,7 @@
     "Tubo do selim"
   ],
   "head_tube": [
-    "Sterzo",
+    "Tubo sterzo",
     "Head tube",
     "Steuerrohr",
     "Tubo de dirección",
@@ -188,7 +188,7 @@
   "line": [
     "Linea",
     "Line",
-    "Leitung",
+    "Zugverlauf",
     "Línea",
     "Ligne",
     "Linha"
@@ -284,7 +284,7 @@
   "clip_legend": [
     "Linea con clip",
     "Clip-on line",
-    "Leitung mit Clips",
+    "Zugverlauf mit Clips",
     "Línea con clips",
     "Ligne à clips",
     "Linha com clipes"
@@ -356,10 +356,10 @@
   "angle": [
     "Da ALTO ·",
     "From TOP ·",
-    "Ab OBEN ·",
+    "Von OBEN ·",
     "Desde ARRIBA ·",
     "Depuis le HAUT ·",
-    "A partir do TOPO ·"
+    "A partir de CIMA ·"
   ],
   "use_for_wrap": [
     "usa per la dima (°)",

@@ -110,6 +110,8 @@ pub(crate) struct Spec<'a> {
     pub context: Option<&'a str>,
     /// Current host and fraction for the Add Tube sketch.
     pub tube_ends: Option<[(&'a str, f32); 2]>,
+    /// The hosts' names as the panel reads them, in the same order.
+    pub tube_hosts: [&'a str; 2],
     /// The strip is open: only asked when `room` is too small for the drawing next to the
     /// fields. The form keeps it (across a reload too) and takes [`Shown::toggled`].
     pub open: bool,

@@ -790,8 +790,8 @@ fn list(c: &Ctx, form: &mut Form, library: &Library, used: usize) {
         let current = if route == "mounted" { c.sel("mine.member", "top_tube") } else { c.sel("mine.copy", "") };
         if route == "mounted" {
             let members = vec![
-                ("top_tube".into(), crate::workspace::part_label(c.lang, "top_tube")),
-                ("down_tube".into(), crate::workspace::part_label(c.lang, "down_tube")),
+                ("top_tube".into(), crate::workspace::part_label(c.lang, &c.app.tubes(), "top_tube")),
+                ("down_tube".into(), crate::workspace::part_label(c.lang, &c.app.tubes(), "down_tube")),
             ];
             form.push(Field::new("mine.member", c.t("mine.member"), Kind::Choice(members), &current).behaviour(Behaviour::Selector));
         } else {
@@ -1222,7 +1222,7 @@ fn slot_label(lang: crate::i18n::Lang, slot: &str) -> String {
     if slot == "fork" {
         lang.t("mine.kind.fork").into()
     } else {
-        crate::workspace::part_label(lang, slot)
+        crate::workspace::part_label(lang, &Default::default(), slot)
     }
 }
 
@@ -1879,7 +1879,7 @@ fn preview(app: &mut BikeCraftApp) -> Result<(), String> {
                         .flatten()
                         .filter(|d| d["code"] == "butt_short" && d["member"] == slot.as_str());
                     for d in shorts {
-                        warnings.push(crate::forms::officina::cut_diagnostic(lang, d));
+                        warnings.push(crate::forms::officina::cut_diagnostic(lang, &app.tubes(), d));
                     }
                 }
                 let ends = parts::tube_ends(&part, g(after, "reverse") == true);

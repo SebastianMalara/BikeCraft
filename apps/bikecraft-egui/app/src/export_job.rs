@@ -50,20 +50,44 @@ impl Export {
     }
 }
 
-/// What the person can do about an encoder's reason code; `None` for any other
-/// failure, and until the sentences have arrived.
-fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
-    use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
-    // The browser may put words of its own before the code.
-    if error.ends_with(GIF_TOO_LARGE) {
-        let gif = "diagram.export.gifTooLarge";
-        return lang.has(gif).then(|| lang.t(gif).to_owned());
-    }
-    let image = "diagram.export.imageTooLarge";
-    (error.ends_with(IMAGE_TOO_LARGE) && lang.has(image)).then(|| lang.t(image).to_owned())
+/// The words of one key, for [`bikecraft_sheet_pdf::reasons::say`].
+pub(crate) fn words(lang: crate::i18n::Lang) -> impl Fn(&str) -> Option<String> {
+    move |key| lang.find(key).map(str::to_owned)
 }
 
-/// A failed export of the web worker. Its reason is a code until it is written: the
+/// `run.<member>` names a tube as the cut list does.
+fn said(lang: crate::i18n::Lang, message: &str) -> Option<String> {
+    let member = |id: &str| lang.find(&format!("shop.memberLabels.{id}")).map_or_else(|| id.to_owned(), str::to_owned);
+    bikecraft_sheet_pdf::reasons::say(message, &words(lang), &member)
+}
+
+/// `message` in the person's words; a sentence not listed stays as it is.
+pub(crate) fn reason(lang: crate::i18n::Lang, message: &str) -> String {
+    // The model's one sentence for every limit it has: never shown in English,
+    // and nothing here to say which limit.
+    if message == "Invalid frame specification" {
+        return lang.t("core.exportFailed").into();
+    }
+    // The writers' words come with the other late texts.
+    if !lang.has("diagram.reason.glyph") {
+        return lang.t("core.exportFailed").into();
+    }
+    said(lang, message).unwrap_or_else(|| message.to_owned())
+}
+
+/// Whether a failure is one whose words [`why`] gives.
+#[cfg(any(target_family = "wasm", test))]
+fn has_words(error: &str) -> bool {
+    bikecraft_sheet_pdf::reasons::say(error, &|_| Some(String::new()), &str::to_owned).is_some()
+}
+
+/// What the person can do about an encoder's reason; `None` for any other
+/// failure, and until the sentences have arrived.
+fn why(lang: crate::i18n::Lang, error: &str) -> Option<String> {
+    said(lang, error)
+}
+
+/// A failed export of the web worker. Its reason stays as it came until it is written: the
 /// sentences for it arrive late, and follow the window's language.
 #[cfg(any(target_family = "wasm", test))]
 struct Failure {
@@ -78,8 +102,7 @@ impl Failure {
     /// the words for a reason code are on their way, and once it is said in `lang`.
     fn word(&mut self, lang: crate::i18n::Lang) -> Option<(Option<String>, String)> {
         use crate::forms::componenti::deferred;
-        use bikecraft_sheet_pdf::job::{GIF_TOO_LARGE, IMAGE_TOO_LARGE};
-        let coded = self.error.ends_with(GIF_TOO_LARGE) || self.error.ends_with(IMAGE_TOO_LARGE);
+        let coded = has_words(&self.error);
         let said_in = self.said.as_ref().map(|(said_in, _)| *said_in);
         if said_in == Some(lang) || coded && deferred::status_for(lang) == deferred::Status::Loading {
             return None;
@@ -91,15 +114,25 @@ impl Failure {
     }
 }
 
+/// Whether a late reason has lost its attempt: its panel is closed, or has said
+/// something else before the reason could be given.
+#[cfg(any(target_family = "wasm", test))]
+fn superseded(asked: Option<u64>, open: Option<u64>, said_since: bool, given: bool) -> bool {
+    asked.is_some() && (asked != open || !given && said_since)
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
+    // Each save is a new attempt: what an earlier one had yet to say is dropped.
+    #[cfg(target_family = "wasm")]
+    web::new_attempt(app);
     #[cfg(target_family = "wasm")]
     if let Export::Encode { name, job } = export {
         return web::submit(app, name, job, then);
     }
     let file = export.name().to_owned();
-    let (name, bytes) = export.into_bytes().map_err(|e| why(app.lang(), &e).map_or(e, |why| format!("{file}: {why}")))?;
+    let (name, bytes) = export.into_bytes().map_err(|e| why(app.lang(), &e).map_or_else(|| reason(app.lang(), &e), |why| format!("{file}: {why}")))?;
     crate::io::export_file(&name, &bytes)?;
     app.announcements.status(&app.lang().f("export.worker.done", &[("file", &name)]));
     if let Some(then) = then {
@@ -329,6 +362,21 @@ export function fetch_fonts() {
         STATE.with_borrow(|s| s.finished_at)
     }
 
+    pub fn new_attempt(app: &mut BikeCraftApp) {
+        if busy() {
+            return;
+        }
+        STATE.with_borrow_mut(|s| {
+            s.error = None;
+            s.failure = None;
+        });
+        if let Some(p) = app.panel_mut() {
+            p.error = None;
+        }
+        // The same sentence about a new attempt is spoken again.
+        app.announcements.retry();
+    }
+
     pub fn submit(app: &mut BikeCraftApp, name: String, job: Job, then: Option<Then>) -> Result<(), String> {
         if busy() {
             return Ok(());
@@ -404,6 +452,11 @@ export function fetch_fonts() {
     /// is gone, and rewrites it there when the language changes.
     fn word_failure(app: &mut BikeCraftApp) {
         let Some((asked, mut failure)) = STATE.with_borrow_mut(|s| s.failure.take()) else { return };
+        let open = app.panel().map(|p| p.opened);
+        let said_since = app.panel().is_some_and(|p| p.error.is_some());
+        if super::superseded(asked, open, said_since, failure.said.is_some()) {
+            return;
+        }
         if let Some((old, text)) = failure.word(app.lang()) {
             let shown = STATE.with_borrow(|s| s.error.clone());
             let on_card = old.is_some() && shown == old;
@@ -515,6 +568,16 @@ mod tests {
 
     /// R19-02: a reason code is not lost while its words are on their way, and its
     /// sentence follows the language.
+    /// A worker's late reason belongs to its attempt.
+    #[test]
+    fn a_late_reason_overtaken_by_a_newer_attempt_is_dropped() {
+        assert!(!superseded(Some(1), Some(1), false, false), "still waiting for its words");
+        assert!(superseded(Some(1), Some(1), true, false), "a newer refusal is on the panel");
+        assert!(superseded(Some(1), Some(2), false, false) && superseded(Some(1), None, false, true), "the panel is closed");
+        assert!(!superseded(Some(1), Some(1), true, true), "its own sentence, in another language");
+        assert!(!superseded(None, None, false, false), "asked from no panel");
+    }
+
     #[test]
     fn a_coded_failure_waits_for_its_words() {
         use crate::forms::componenti::deferred::{Status, TEXTS};
@@ -537,6 +600,34 @@ mod tests {
             assert!(failure.word(Lang::En).is_some(), "{error}");
         }
         TEXTS.set(Status::Ready);
+    }
+
+    /// The worker's failure for a letter the PDF face lacks, and a writer's own
+    /// sentence, reach the person in their words, not the general one.
+    #[test]
+    fn a_writers_reason_reaches_a_failed_web_export_in_every_language() {
+        use crate::forms::componenti::deferred::{Status, TEXTS};
+        let glyph = "Pagina 1. Il font PDF non contiene il carattere U+4E2D. Modifica il testo o esporta la tavola SVG.";
+        for lang in Lang::ALL {
+            for error in [glyph, "Error: Le tavole superano il limite complessivo del PDF."] {
+                let mut failure = Failure { name: "a.pdf".into(), error: error.into(), said: None };
+                TEXTS.set(Status::Loading);
+                assert_eq!(failure.word(lang), None);
+                TEXTS.set(Status::Ready);
+                let said = failure.word(lang).unwrap().1;
+                let own = reason(lang, error.trim_start_matches("Error: "));
+                assert_eq!(said, format!("a.pdf: {own}"), "{}", lang.code());
+                assert!(!said.contains(lang.t("core.exportFailed")), "{said}");
+                assert_eq!(said.contains("U+4E2D"), error == glyph, "{said}");
+                // The page is said too.
+                assert_eq!(said.contains(" 1. "), error == glyph, "{said}");
+                // Words that never come leave the general sentence.
+                let mut failure = Failure { name: "a.pdf".into(), error: error.into(), said: None };
+                TEXTS.set(Status::Failed);
+                assert_eq!(failure.word(lang).unwrap().1, format!("a.pdf: {}", lang.t("core.exportFailed")));
+                TEXTS.set(Status::Ready);
+            }
+        }
     }
 
     /// R4-11: the size limits are named, in every language; anything else is not guessed.

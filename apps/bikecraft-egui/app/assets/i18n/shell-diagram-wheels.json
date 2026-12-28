@@ -35,7 +35,7 @@
   "de": "Schematisch. Buchstaben wählen.",
   "es": "Esquema orientativo. Elige una letra.",
   "fr": "Schéma indicatif. Sélectionnez une lettre.",
-  "pt": "Esquema indicativo. Escolhe uma letra."
+  "pt": "Esquema indicativo. Escolha uma letra."
  },
  "diagram.wheels.tyre_only": {
   "it": "Quote dello pneumatico nel telaio.",
@@ -163,7 +163,7 @@
   "de": "Eine Referenz für die gemessenen Reifenmaße angeben.",
   "es": "Indica una referencia para las medidas del neumático.",
   "fr": "Indiquez une référence pour les mesures du pneu.",
-  "pt": "Indica uma referência para as medidas do pneu."
+  "pt": "Indique uma referência para as medidas do pneu."
  },
  "diagram.wheels.longJohnStudy": {
   "it": "Per ruota anteriore e forcella usa {study}.",
@@ -171,6 +171,6 @@
   "de": "Für Vorderrad und Gabel {study} verwenden.",
   "es": "Para la rueda delantera y la horquilla, usa {study}.",
   "fr": "Pour la roue avant et la fourche, utilisez {study}.",
-  "pt": "Para a roda dianteira e a forqueta, usa {study}."
+  "pt": "Para a roda dianteira e a forqueta, use {study}."
  }
 }

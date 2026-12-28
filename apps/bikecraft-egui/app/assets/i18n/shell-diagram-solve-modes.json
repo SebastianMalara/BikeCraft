@@ -11,7 +11,7 @@
   "fr": "Vous réglez",
   "de": "Du stellst ein",
   "es": "Tú ajustas",
-  "pt": "Você define"
+  "pt": "Definido por si"
  },
  "diagram.solve_modes.calculated": {
   "it": "Calcolata",
@@ -176,10 +176,10 @@
  "diagram.solve_modes.gap_bb": {
   "it": "Luce fino alla scatola MC.",
   "en": "Gap to the BB shell.",
-  "fr": "Jeu jusqu’à la boîte de pédalier.",
+  "fr": "Jeu jusqu’au boîtier de pédalier.",
   "de": "Abstand zum Tretlagergehäuse.",
   "es": "Holgura hasta la caja de pedalier.",
-  "pt": "Folga até à caixa do movimento central."
+  "pt": "Folga até à caixa do movimento pedaleiro."
  },
  "diagram.solve_modes.bend": {
   "it": "Lo scarto orizzontale è l’offset della piega del piantone. Con sella in XY può variare anche il suo angolo.",

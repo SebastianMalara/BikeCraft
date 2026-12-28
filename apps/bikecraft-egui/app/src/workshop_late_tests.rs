@@ -430,11 +430,11 @@ fn every_refused_joining_edit_says_why() {
     let top = |setting: serde_json::Value| json!({"default": {"method": "tig"}, "joints": {"top_head": setting}});
     // What is done, the document before it, and the words the refusal must use.
     let cases: [(&str, &str, serde_json::Value, serde_json::Value, &[&str]); 7] = [
-        ("d.filler_alloy", "er4043", tig.clone(), json!({}), &["er4043 non va bene per", "Acciaio"]),
+        ("d.filler_alloy", "er4043", tig.clone(), json!({}), &["AWS A5.10 ER4043 non va bene per", "Acciaio"]),
         ("frame_method", "tig", json!({}), json!({"head_tube": "aluminium"}), &["metalli diversi", "Alluminio, Acciaio"]),
         ("frame_method", "tig", json!({}), json!({"head_tube": "carbon"}), &["TIG", "Carbonio"]),
         ("d.fillet_radius_mm", "99", tig.clone(), json!({}), &["Predefinito", "usa un valore tra 0 mm e 6 mm"]),
-        ("frame_method", "fillet_brazed", top(json!({"filler_alloy": "er70s_2"})), json!({}), &["er70s_2 non si usa con"]),
+        ("frame_method", "fillet_brazed", top(json!({"filler_alloy": "er70s_2"})), json!({}), &["AWS A5.18 ER70S-2 non si usa con"]),
         ("frame_method", "", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["Scegli prima un metodo"]),
         ("frame_method", "bonded", top(json!({"fillet_radius_mm": 4.0})), json!({}), &["non si usa con", "Congiunzioni incollate"]),
     ];
@@ -461,6 +461,16 @@ fn every_refused_joining_edit_says_why() {
             assert_eq!(p.draft[i], value, "the choice stays in the panel");
         }
     }
+}
+
+/// F-R19-02: the table of every joint names a filler by its classification.
+#[test]
+fn the_joints_table_names_the_filler_as_the_picker_does() {
+    let mut h = joints_with(serde_json::json!({"default": {"method": "tig", "filler_alloy": "er70s_2"}}), serde_json::json!({}));
+    let form = app(&mut h).form().unwrap();
+    let cells: Vec<&String> =
+        form.fields.iter().filter_map(|f| match &f.kind { crate::forms::Kind::Table { rows, .. } => Some(rows), _ => None }).flatten().flatten().collect();
+    assert!(cells.iter().any(|c| c.contains("AWS A5.18 ER70S-2")) && !cells.iter().any(|c| c.contains("er70s")), "{cells:?}");
 }
 
 /// A box or a list changed as a person does it: nothing is applied.
@@ -508,7 +518,7 @@ fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
         settle(&mut h);
         put_draft(&mut h, "d.filler_alloy", "er4043");
         let said = refused(&mut h).expect("er4043 accepted on steel");
-        assert!(said.contains("er4043") && said.contains(&label("diagram.mass.material.steel")), "{lang:?}: {said:?}");
+        assert!(said.contains("AWS A5.10 ER4043") && said.contains(&label("diagram.mass.material.steel")), "{lang:?}: {said:?}");
         put_draft(&mut h, "d.filler_alloy", "er70s_2");
         assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: put back");
 

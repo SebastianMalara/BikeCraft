@@ -414,7 +414,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         let stock_source = chosen.stock_source.unwrap_or_else(|| stock["source"].as_str().unwrap_or_default().to_owned());
         let line = TubeLine {
             members: vec![id.to_owned()],
-            label: crate::workspace::part_label(lang, id),
+            label: crate::workspace::part_label(lang, &super::telaio::tubes_of(document), id),
             material,
             stock_code,
             stock_source,
@@ -491,7 +491,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
         push_csv_row(&mut out, &row);
     }
     #[cfg(not(target_family = "wasm"))]
-    filler_lines(&mut out, workshop, lang);
+    filler_lines(&mut out, workshop, lang, &super::telaio::tubes_of(document));
     out
 }
 
@@ -501,7 +501,7 @@ pub fn tube_purchase_csv(workshop: &Value, details: &Value, document: &Value, al
 /// Joints with no automatic alloy get one more line: their names, no mass and why.
 /// Native builds only (Q170): the web report has no fillers.
 #[cfg(not(target_family = "wasm"))]
-fn filler_lines(out: &mut String, workshop: &Value, lang: Lang) {
+fn filler_lines(out: &mut String, workshop: &Value, lang: Lang, tubes: &bikecraft_core::FamilyTubes) {
     let mut alloys: Vec<(&str, &str, Vec<&str>, f64)> = Vec::new();
     for joint in array(&workshop["fillers"]["joints"]) {
         let filler = &joint["filler"];
@@ -533,7 +533,7 @@ fn filler_lines(out: &mut String, workshop: &Value, lang: Lang) {
     if !missing.is_empty() {
         let mut row = vec![Value::Null; TUBE_COLUMNS.len()];
         row[0] = json!(format!("filler:{}", missing.join("+")));
-        row[1] = json!(missing.iter().map(|id| super::officina::joint_name(lang, id)).collect::<Vec<_>>().join(" + "));
+        row[1] = json!(missing.iter().map(|id| super::officina::joint_name(lang, tubes, id)).collect::<Vec<_>>().join(" + "));
         row[2] = json!(missing.len());
         row[15] = json!(lang.t("diagram.mass.filler.line"));
         out.push_str(&row.iter().map(quote).collect::<Vec<_>>().join(","));
@@ -885,26 +885,8 @@ fn sheet_name(lang: Lang, view: sheet::View, extension: &str) -> String {
     format!("{}.{extension}", file_word(&lang.f("file.sheetName", &[("view", &label)])))
 }
 
-// Studio's fileWord for the six shipped filename translations.
-fn file_word(text: &str) -> String {
-    let mut word = String::new();
-    for c in text.to_lowercase().chars() {
-        match c {
-            'a'..='z' | '0'..='9' => word.push(c),
-            'à' | 'á' | 'â' | 'ã' | 'ä' => word.push('a'),
-            'è' | 'é' | 'ê' | 'ë' => word.push('e'),
-            'ì' | 'í' | 'î' | 'ï' => word.push('i'),
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => word.push('o'),
-            'ù' | 'ú' | 'û' | 'ü' => word.push('u'),
-            'ç' => word.push('c'),
-            'ñ' => word.push('n'),
-            'ß' => word.push_str("ss"),
-            _ if !word.is_empty() && !word.ends_with('-') => word.push('-'),
-            _ => {}
-        }
-    }
-    word.trim_end_matches('-').into()
-}
+// The same words as the workshop's files: plain letters from the drawings' table.
+use super::officina::file_word;
 
 fn image_file(app: &BikeCraftApp, scope: &str) -> Result<FileExport, String> {
     use sheet_pdf::raster::{Format, Size};
@@ -976,7 +958,8 @@ fn construction_file(app: &BikeCraftApp) -> Result<FileExport, String> {
     // construction-export.js sends the selected column ids in UI order.
     let payload = json!({"documents": [&app.doc().document], "fields": fields});
     let result = construction::from_payload(&payload, app.engine.resources()).map_err(|error| error.message)?;
-    Ok(FileExport::ready(result["filename"].as_str().unwrap_or_default(), result["csv"].as_str().unwrap_or_default()))
+    // The app's own download name; the core's stays for the CLI, MCP and older Studio.
+    Ok(FileExport::ready("construction-dimensions.csv", result["csv"].as_str().unwrap_or_default()))
 }
 
 /// The selected format's file: encoded here (native, tests) for parity checks.
@@ -1018,7 +1001,7 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             if array(&report["inventory"]).is_empty() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&report, &[])))
+            Ok(FileExport::ready("bikecraft-components.csv", mass_csv(&named_report(app, &report), &[])))
         }
         "download_tubes" => tube_file(app),
         "download_bom" => {
@@ -1027,7 +1010,7 @@ fn export_member(app: &BikeCraftApp, key: &str) -> Result<FileExport, String> {
             if report.is_null() {
                 return Err(lang.t("esporta.noBom").into());
             }
-            Ok(FileExport::ready("bikecraft-distinta.csv", mass_csv(report, &catalog_evidence(scene, lang))))
+            Ok(FileExport::ready("bikecraft-bom.csv", mass_csv(&named_report(app, report), &catalog_evidence(scene, lang))))
         }
         _ => Err(lang.t("core.exportFailed").into()),
     }
@@ -1161,6 +1144,22 @@ fn push_csv_header(out: &mut String, columns: &[&str]) {
         out.push('"');
     }
     out.push_str("\r\n");
+}
+
+/// The mass report as the app's BOM files list it: `label`, the column people
+/// read, holds each part's name on screen. Every other value is the report's.
+pub fn named_report(app: &BikeCraftApp, report: &Value) -> Value {
+    named_rows(app.lang(), &app.tubes(), &app.doc().document, report)
+}
+
+pub(crate) fn named_rows(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, report: &Value) -> Value {
+    let mut report = report.clone();
+    for key in ["inventory", "orphan_components"] {
+        for row in report[key].as_array_mut().into_iter().flatten() {
+            row["label"] = super::verifiche::mass_name(lang, tubes, document, row).into();
+        }
+    }
+    report
 }
 
 /// studio.js massCsv, including its optional cable and catalogue columns,

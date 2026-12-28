@@ -1268,6 +1268,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         frame: app.reference_frame,
         context: None,
         tube_ends: None,
+        tube_hosts: [""; 2],
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
         state: "",
     };
@@ -2118,6 +2119,14 @@ fn form_diagram(
         };
         [end("start", "start_fraction", "seat_tube", 0.48), end("end", "end_fraction", "down_tube", 0.72)]
     });
+    let tube_hosts = match tube_ends {
+        Some(ends) => ends.map(|(host, _)| crate::forms::telaio::host_label_for(app.lang(), &app.tubes(), host)),
+        None if id.starts_with("cable_guide") => {
+            let host = state_text.split_once(':').map_or("", |(tube, _)| tube);
+            [crate::forms::features::host_name(app.lang(), &app.tubes(), host), String::new()]
+        }
+        None => Default::default(),
+    };
     let spec = Spec {
         id,
         height,
@@ -2166,6 +2175,7 @@ fn form_diagram(
             None
         },
         tube_ends,
+        tube_hosts: [&tube_hosts[0], &tube_hosts[1]],
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
         state: &state_text,
     };

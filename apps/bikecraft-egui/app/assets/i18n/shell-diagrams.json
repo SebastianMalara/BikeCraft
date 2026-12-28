@@ -10,16 +10,16 @@
   "en": "Reach: horizontal distance from the BB centre to the top centre of the head tube.",
   "de": "Reach: horizontaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
   "es": "Reach: distancia horizontal del centro del pedalier a la parte superior del tubo de dirección.",
-  "fr": "Reach : distance horizontale du centre du boîtier de pédalier au haut du tube de direction.",
-  "pt": "Reach: distância horizontal do centro do movimento pedaleiro ao topo do tubo de direção."
+  "fr": "Reach : distance horizontale du centre du boîtier de pédalier au haut de la douille de direction.",
+  "pt": "Reach: distância horizontal do centro do movimento pedaleiro ao topo do tubo da direção."
  },
  "diagram.primary.stack": {
   "it": "Stack: distanza verticale dal centro del movimento centrale alla sommità del tubo sterzo.",
   "en": "Stack: vertical distance from the BB centre to the top centre of the head tube.",
   "de": "Stack: vertikaler Abstand von der Tretlagermitte zur Mitte der Steuerrohr-Oberkante.",
   "es": "Stack: distancia vertical del centro del pedalier a la parte superior del tubo de dirección.",
-  "fr": "Stack : distance verticale du centre du boîtier de pédalier au haut du tube de direction.",
-  "pt": "Stack: distância vertical do centro do movimento pedaleiro ao topo do tubo de direção."
+  "fr": "Stack : distance verticale du centre du boîtier de pédalier au haut de la douille de direction.",
+  "pt": "Stack: distância vertical do centro do movimento pedaleiro ao topo do tubo da direção."
  },
  "diagram.primary.head_angle": {
   "it": "Angolo sterzo: asse dello sterzo rispetto all’orizzontale, misurato sul lato posteriore.",
@@ -30,15 +30,15 @@
   "pt": "Ângulo de direção: eixo da direção em relação à horizontal, medido do lado de trás."
  },
  "diagram.primary.seat_angle": {
-  "it": "Angolo sella: dal centro del movimento alla sommità del tubo sella, rispetto all’orizzontale.",
+  "it": "Angolo sella: dal centro del movimento alla sommità del piantone, rispetto all’orizzontale.",
   "en": "Seat angle: from the BB centre to the seat tube top, against the horizontal.",
-  "de": "Sitzwinkel: von der Tretlagermitte zur Sattelrohr-Oberkante, gegen die Horizontale.",
+  "de": "Sitzwinkel: von der Tretlagermitte zur Sitzrohr-Oberkante, gegen die Horizontale.",
   "es": "Ángulo del tubo del sillín: del centro del pedalier al extremo superior del tubo, con la horizontal.",
   "fr": "Angle du tube de selle : du centre du pédalier au haut du tube de selle, par rapport à l’horizontale.",
   "pt": "Ângulo do tubo do selim: do centro do movimento ao topo do tubo, em relação à horizontal."
  },
  "diagram.primary.chainstay": {
-  "it": "Foderi orizzontali: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
+  "it": "Foderi bassi: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
   "en": "Chainstay: straight distance from the BB centre to the rear axle centre.",
   "de": "Kettenstreben: gerader Abstand von der Tretlagermitte zur Hinterachsmitte.",
   "es": "Vainas: distancia en línea recta del centro del pedalier al centro del eje trasero.",

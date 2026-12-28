@@ -236,7 +236,7 @@ fn progetto_miters_opens_the_same_window_with_study_head_diameters() {
     let request = json!({"document": document, "joint": "top_head", "template_language": "it", "print_date": bikecraft_egui::app::date(bikecraft_egui::app::unix_now()), "head_diameters_mm": [36.0, 44.0]});
     let result = studio(&a.engine, "frame.miter", request);
     let (name, bytes) = file(&mut a, "download");
-    assert_eq!(name, "sgolatura-orizzontale-sterzo.svg");
+    assert_eq!(name, "sgolatura-orizzontale-tubo-sterzo.svg");
     assert_eq!(bytes, bikecraft_egui::preview::paper_svg(&a, result["template_svg"].as_str().unwrap()).unwrap().as_bytes());
     let study = a.lang().f("miter.measure.studyHead", &[("diameters", "36 / 44")]);
     assert!(texts(&a).iter().any(|t| t.contains(&study)), "{:?}", texts(&a));
@@ -703,11 +703,15 @@ fn letter_pack_includes_drilling_and_flat_gussets_after_the_copes() {
     a.open_command("export_miter_pack");
     a.form_select("paper", "letter".into());
     let data = officina::pack_preview(&a).unwrap();
-    // The fallback also localises dynamic rows (drill, gusset), not just fixed joints.
+    // Dynamic rows (drill, gusset) follow the language too, not just fixed joints.
     a.settings.lang = Lang::De;
-    let fallback = officina::pack_preview(&a).unwrap();
-    assert_eq!(fallback["language"], "en");
-    assert_eq!(fallback["rows"], data["rows"]);
+    let german = officina::pack_preview(&a).unwrap();
+    assert_eq!(german["language"], "de");
+    let (rows, english) = (german["rows"].as_array().unwrap(), data["rows"].as_array().unwrap());
+    assert_eq!(rows.len(), english.len());
+    for (row, other) in rows.iter().zip(english) {
+        assert_ne!(row["joint"], other["joint"]);
+    }
     let templates = data["templates"].as_array().unwrap();
     let (earlier, gussets) = templates.split_at(templates.len() - 3);
     assert!(gussets.iter().all(|t| t["geometry"]["flat"] == true));
@@ -958,7 +962,9 @@ fn cut_plan_uses_stock_in_hand_and_exports_the_core_plan() {
     let stock = json!({"kerf_mm": 3.0, "pieces": [
         {"spec": "ZONA12750", "length_mm": 750.0, "quantity": 2, "location": "rack A"},
         {"spec": "ZONA12750", "length_mm": 760.0, "quantity": 1}]});
+    // The app's file is the plan's own: tube ids, the same in every language.
     let (_, csv) = bikecraft_stock::plan(project, members, &stock).unwrap();
+    assert!(csv.contains("down_tube "), "{csv}");
     let (name, bytes) = file(&mut a, "download");
     assert_eq!(name, "cut-plan.csv");
     assert_eq!(bytes, csv.as_bytes());
@@ -994,8 +1000,8 @@ fn drive_chainstay_drill_wrap_is_available_but_not_duplicated_in_the_pack() {
     let svg = preview_field(&a).unwrap();
     assert!(svg.contains(&label.to_uppercase()));
     assert!(texts(&a).iter().any(|t| t.contains("Paper wrap 60.3 mm") && t.contains("nominal 59.69 mm")));
-    assert!(svg.contains("rack_boss_1") && svg.contains("Ø5") && svg.contains("65.0°"));
-    assert!(texts(&a).iter().any(|t| t.contains("rack_boss_1") && t.contains("65.0°")));
+    assert!(svg.contains("rack · Boss 1") && svg.contains("Ø5") && svg.contains("65.0°"));
+    assert!(texts(&a).iter().any(|t| t.contains("rack · Boss 1") && t.contains("65.0°")));
     let pack = officina::pack_preview(&a).unwrap();
     let row = pack["rows"].as_array().unwrap().iter().find(|r| r["joint"] == label).unwrap();
     assert_eq!(row["status"], "On end wrap");
@@ -1019,9 +1025,9 @@ fn a_drill_wrap_lists_holes_that_need_a_different_perimeter() {
     let doc = bikecraft_core::assembly::set_accessories(&doc, &mounts, a.engine.resources()).unwrap();
     open(&mut a, doc);
     compute_miter(&mut a, "miter_templates", "drill:chain_drive");
-    assert!(texts(&a).iter().any(|t| t.contains("rear_boss_1") && t.contains("omitted")));
+    assert!(texts(&a).iter().any(|t| t.contains("rear · Boss 1") && t.contains("omitted")));
     let pack = officina::pack_preview(&a).unwrap();
-    assert!(pack["notes"].to_string().contains("rear_boss_1"));
+    assert!(pack["notes"].to_string().contains("rear · Boss 1"));
 }
 
 /// #230: a host with holes and no miter template (the BB shell here) has a
@@ -1045,7 +1051,7 @@ fn drill_wraps_sit_next_to_the_miter_templates() {
     let (name, bytes) = file(&mut a, "download");
     assert!(name.ends_with(".svg") && String::from_utf8(bytes).unwrap().contains("data-feature=\"drain\""), "{name}");
     compute_miter(&mut a, "miter_templates", "down_bb");
-    assert!(texts(&a).iter().any(|t| t == "bottle_boss_1, bottle_boss_2, port"), "{:?}", texts(&a));
+    assert!(texts(&a).iter().any(|t| t == "bottle · Boss 1, bottle · Boss 2, port"), "{:?}", texts(&a));
     assert_eq!(snapshot(&a), before);
 }
 
@@ -1090,9 +1096,9 @@ fn joint_sheet_lists_the_workshop_report_and_exports_a_pdf() {
     let rows = table(&a, "joints.rows");
     assert_eq!(rows.len(), joints.len());
     let row = |id: &str| &rows[joints.iter().position(|j| j["id"] == id).unwrap()];
-    assert_eq!(row("top_head")[1..], ["Fillet brazing", "0 mm", "8 mm", "—", "brass"]);
-    assert_eq!(row("down_head")[1..], ["Lugged brazing", "0.05 mm", "—", "20 mm", "silver_56"]);
-    assert_eq!(row("top_seat")[1..], ["TIG welding", "0 mm", "2 mm", "—", "er70s_2"]);
+    assert_eq!(row("top_head")[1..], ["Fillet brazing", "0 mm", "8 mm", "—", "AWS A5.27 RBCuZn-C"]);
+    assert_eq!(row("down_head")[1..], ["Lugged brazing", "0.05 mm", "—", "20 mm", "AWS A5.8 BAg-7"]);
+    assert_eq!(row("top_seat")[1..], ["TIG welding", "0 mm", "2 mm", "—", "AWS A5.18 ER70S-2"]);
     let notes = texts(&a);
     assert!(notes.iter().any(|t| t.contains("no value here is a structural assessment")), "{notes:?}");
     for jig in ["TIG welding: tack in the jig", "Fillet brazing: tack in the jig", "Lugged brazing: align and pin"] {
@@ -1401,9 +1407,11 @@ fn shifter_wrap_and_joint_sheet_share_the_warning_and_revision() {
         a.open_command("cut_list");
         a.form_select("view", "joints".into());
         let Some(Export::Encode { job: Job::Table { table }, .. }) = officina::export(&mut a, "pdf").unwrap() else { panic!("table job") };
-        for text in [warning, "Fixture-A", "shift_right_linked", "+15°", &revision] {
+        let stop = ["shift", lang.t("pair.right"), lang.t("features.type.stop")].join(" · ");
+        for text in [warning, "Fixture-A", &stop, "+15°", &revision] {
             assert!(table.notes.iter().any(|(_, note)| note.contains(text)), "{text}: {:?}", table.notes);
         }
+        assert!(!table.notes.iter().any(|(_, note)| note.contains("_linked")), "{:?}", table.notes);
         let pages = sheet_pdf::table::pages(&table).unwrap();
         assert!(sheet_pdf::encode(&pages).unwrap().starts_with(b"%PDF-"));
         compute_miter(&mut a, "miters", "down_head");
@@ -1521,8 +1529,8 @@ fn print_preview_and_curved_bridge_stock() {
 
 #[test]
 fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
-    for (family, id, first, second) in
-        [("tandem", "timing-boom", "BB shell", "Captain BB"), ("long_john", "output-arm", "Steering column", "Steering rod")]
+    for (family, tube, first, second) in
+        [("tandem", "Timing boom", "BB shell", "Captain BB"), ("long_john", "Steering arm", "Steering column", "Steering rod")]
     {
         let mut a = app(Lang::En);
         let project = studio(&a.engine, "project.special_frame.apply", json!({"family":family,"variant":"diamond"}));
@@ -1536,7 +1544,7 @@ fn tandem_and_cargo_extra_tiles_identify_the_mating_tube() {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .any(|t| t["tube"] == id && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
+                    .any(|t| t["tube"] == tube && t["geometry"]["notes"]["labels"].to_string().contains(&label)),
                 "{family} {label}"
             );
         }

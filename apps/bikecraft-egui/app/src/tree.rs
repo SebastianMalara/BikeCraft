@@ -227,9 +227,10 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     let selected = app.doc().selected.clone();
     let tubes: Vec<(String, Option<f64>)> =
         if open { app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect() } else { Vec::new() };
+    let names = app.tubes();
     for (id, length) in tubes {
         let value = length.map_or(String::new(), |l| format!("{} {}", units.format(l, lang), units.suffix()));
-        if tree_row(ui, t, None, &part_label(lang, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
+        if tree_row(ui, t, None, &part_label(lang, &names, &id), &value, selected.as_deref() == Some(id.as_str())).clicked() {
             // A second click on the row of a tube whose panel is open changes
             // nothing (panel and highlight stay); with no panel it deselects.
             if selected.as_deref() != Some(id.as_str()) {
@@ -295,6 +296,15 @@ fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (
     (r, resp)
 }
 
+/// A list of four or more numbers as its range and count; anything else as is.
+pub fn short_value(value: &str) -> String {
+    let numbers: Vec<&str> = value.split(" / ").collect();
+    if numbers.len() < 4 || numbers.iter().any(|n| n.parse::<f64>().is_err()) {
+        return value.to_owned();
+    }
+    format!("{}–{} ({})", numbers[0], numbers[numbers.len() - 1], numbers.len())
+}
+
 fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &str, selected: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{label} {value}")));
@@ -310,17 +320,22 @@ fn tree_row(ui: &mut Ui, t: &Tokens, letter: Option<&str>, label: &str, value: &
         ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, l, theme::font_semibold(size::FONT_SMALL), ink);
         x += w.max(8.0) + 6.0;
     }
-    let value_w = ui.painter().layout_no_wrap(value.to_owned(), theme::font_medium(size::FONT_BODY), t.text).size().x;
+    // A long value never runs over its label: a list shows its range, any other
+    // value is shortened; both show in full on hover.
+    let room = (r.width() - 90.0).max(0.0);
+    let drawn = widgets::elide(ui, &short_value(value), theme::font_medium(size::FONT_BODY), room);
+    let value_w = ui.painter().layout_no_wrap(drawn.clone(), theme::font_medium(size::FONT_BODY), t.text).size().x;
     let clip = Rect::from_min_max(pos2(x, r.top()), pos2(r.right() - value_w - 12.0, r.bottom()));
     // A label shortened to its room ends with "…" and shows in full on hover.
     let shown = widgets::elide(ui, label, theme::font(size::FONT_BODY), clip.width().max(0.0));
     ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, &shown, theme::font(size::FONT_BODY), t.text);
     let value_ink = if selected || resp.hovered() { t.text } else { t.text_dim };
-    ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, value, theme::font_medium(size::FONT_BODY), value_ink);
-    if shown != label {
-        return resp.on_hover_text(label);
+    ui.painter().text(pos2(r.right() - 6.0, r.center().y), Align2::RIGHT_CENTER, &drawn, theme::font_medium(size::FONT_BODY), value_ink);
+    match (shown != label, drawn != value) {
+        (false, false) => resp,
+        (true, false) => resp.on_hover_text(label),
+        (_, true) => resp.on_hover_text(format!("{label} {value}")),
     }
-    resp
 }
 
 /// The groups the panel modules add (Progetto's, or a U4 workspace's); clicking a

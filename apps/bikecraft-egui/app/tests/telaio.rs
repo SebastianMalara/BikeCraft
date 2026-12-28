@@ -379,7 +379,7 @@ fn each_special_frame_preset_applies_and_the_drawing_solves() {
                 let key = format!("shop.memberLabels.{part}");
                 for lang in bikecraft_egui::i18n::Lang::ALL {
                     assert!(lang.has(&key), "{id}/{variant}/{part}: missing {}", lang.code());
-                    assert_eq!(bikecraft_egui::workspace::part_label(lang, &format!("extra_tube_{part}")), lang.t(&key));
+                    assert_eq!(bikecraft_egui::workspace::part_label(lang, &a.tubes(), &format!("extra_tube_{part}")), lang.t(&key));
                 }
             }
             let r = bikecraft_core::execute(

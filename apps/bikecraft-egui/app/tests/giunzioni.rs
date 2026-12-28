@@ -87,7 +87,7 @@ fn frame_default_and_joint_override_edit_as_single_steps() {
     let rows = table(&a);
     let top = rows.iter().find(|r| r[0] == "Top tube → head tube").unwrap();
     assert_eq!(top[1], "Fillet brazing (joint override)");
-    assert!(top[2].contains("R 8") && top[2].contains("brass"), "{top:?}");
+    assert!(top[2].contains("R 8") && top[2].contains("AWS A5.27 RBCuZn-C"), "{top:?}");
     let down = rows.iter().find(|r| r[0] == "Down tube → head tube").unwrap();
     assert_eq!(down[1], "TIG welding (frame default)");
     assert!(down[2].contains("gap 0.15"), "{down:?}");
@@ -118,7 +118,9 @@ fn incompatible_pairs_are_refused_and_existing_ones_reported() {
     let mut a = open(road.clone());
     a.form_instant("frame_method", "lugged_brazed");
     assert_eq!(steps(&a), 1, "refused: only the load step");
-    assert_eq!(error(&a).as_deref(), Some("Lugged brazing: not suited to tubes of this material: Titanium."));
+    // Refused in the warning's own words, which name the joint.
+    let refusal = "Top tube → head tube: material does not suit the method (Titanium, Lugged brazing)";
+    assert_eq!(error(&a).as_deref(), Some(refusal));
     // An imported project that already has the pair opens and lists the diagnostic.
     road["geometry"]["joining"] = json!({"default": {"method": "lugged_brazed"}});
     let a = open(road);

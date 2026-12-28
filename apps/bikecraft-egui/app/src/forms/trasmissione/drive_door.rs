@@ -66,6 +66,16 @@ mod tests {
     use egui::accesskit::Role;
     use egui::{Event, Id, Modifiers, Pos2, Rect, Vec2};
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+    /// The configurator does not wait for the deferred texts, and only the web
+    /// build has any: a key of theirs would show as "?" there.
+    #[test]
+    fn the_configurator_reads_no_deferred_text() {
+        let source = include_str!("configurator.rs");
+        assert!(!source.contains("\"mine.") && !source.contains("\"parts.review."));
+        let table: serde_json::Value = serde_json::from_str(include_str!("../../../assets/i18n/shell-trasmissione.json")).unwrap();
+        assert!(table["driveConfig.cadenceUnit"]["de"].is_string());
+    }
     use serde_json::json;
 
     type State = Option<BikeCraftApp>;

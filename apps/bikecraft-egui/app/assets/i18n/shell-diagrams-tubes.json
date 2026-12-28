@@ -44,8 +44,8 @@
   "en": "Outside diameter at the bottom of the head tube.",
   "de": "Außendurchmesser am unteren Ende des Steuerrohrs.",
   "es": "Diámetro exterior en la base del tubo de dirección.",
-  "fr": "Diamètre extérieur à la base du tube de direction.",
-  "pt": "Diâmetro exterior na base do tubo de direção."
+  "fr": "Diamètre extérieur à la base de la douille de direction.",
+  "pt": "Diâmetro exterior na base do tubo da direção."
  },
  "diagram.tube_sections.head_id": {
   "it": "Diametro del foro da bordo interno a bordo interno, passando per il centro.",
@@ -60,8 +60,8 @@
   "en": "Outside diameter at the top of the head tube.",
   "de": "Außendurchmesser am oberen Ende des Steuerrohrs.",
   "es": "Diámetro exterior en el extremo superior del tubo de dirección.",
-  "fr": "Diamètre extérieur au sommet du tube de direction.",
-  "pt": "Diâmetro exterior no topo do tubo de direção."
+  "fr": "Diamètre extérieur au sommet de la douille de direction.",
+  "pt": "Diâmetro exterior no topo do tubo da direção."
  },
  "diagram.tube_sections.bb_od": {
   "it": "Diametro esterno da bordo a bordo, passando per il centro.",
@@ -112,7 +112,7 @@
   "pt": "Espessura da parede da superfície interior à exterior ao longo de um raio."
  },
  "diagram.seatstay_section.seat_stay_drop": {
-  "it": "Lungo l’asse del tubo sella, dall’attacco del tubo orizzontale a quello dei foderi verticali.",
+  "it": "Lungo l’asse del piantone, dall’attacco del tubo orizzontale a quello dei foderi verticali.",
   "en": "Along the seat-tube axis, from the top-tube junction to the seatstay junction.",
   "de": "Entlang der Sitzrohrachse vom Oberrohranschluss bis zum Sitzstrebenanschluss.",
   "es": "A lo largo del eje del tubo del sillín, desde la unión del tubo superior hasta la de los tirantes.",
@@ -168,7 +168,7 @@
   "pt": "Posição em percentagem na reta da fixação ao tubo do selim (0%) até à gancheira (100%)."
  },
  "diagram.cable_guide.svg": {
-  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"340\" height=\"274\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" stroke=\"white\" stroke-width=\"3.5\" paint-order=\"stroke\" fill=\"#24392d\">\n<text x=\"42\" y=\"23\" font-size=\"14\" font-weight=\"bold\">{tube}</text>\n<text x=\"8\" y=\"116\" font-size=\"12.5\">{start_end}</text>\n<text x=\"332\" y=\"116\" font-size=\"12.5\" text-anchor=\"end\">{end_end}</text>\n</g>\n<path data-d=\"g.tube\" d=\"M42 28H112\"/>\n<rect x=\"38\" y=\"66\" width=\"264\" height=\"24\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M28 78H312\" stroke=\"#a5b6a8\" stroke-dasharray=\"5 4\" stroke-width=\"1.4\"/>\n<path d=\"M64 99H276m-7-4l7 4-7 4\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<rect x=\"150\" y=\"56\" width=\"40\" height=\"10\" fill=\"#c6d9cd\" fill-opacity=\".35\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<rect x=\"140\" y=\"38\" width=\"60\" height=\"18\" rx=\"3\" fill=\"#c6d9cd\" fill-opacity=\".7\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M170 36v60\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\" stroke-width=\"1.3\"/>\n<path data-when=\"start\" data-d=\"g.reference\" d=\"M38 78v54\"/>\n<circle data-when=\"start\" data-d=\"g.reference\" cx=\"38\" cy=\"78\" r=\"6.5\" fill=\"#24392d\"/>\n<circle data-when=\"start\" cx=\"302\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"end\" data-d=\"g.reference\" d=\"M302 78v23\"/>\n<circle data-when=\"end\" cx=\"38\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<circle data-when=\"end\" data-d=\"g.reference\" cx=\"302\" cy=\"78\" r=\"6.5\" fill=\"#24392d\"/>\n<circle data-when=\"placed\" cx=\"38\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<circle data-when=\"placed\" cx=\"302\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"start\" data-d=\"g.distance_mm\" d=\"M38 124v14m132-40v40M38 132H170m-125-4l-7 4 7 4m118-8l7 4-7 4\"/>\n<path data-when=\"end\" data-d=\"g.distance_mm\" d=\"M170 98v40m132-14v14M170 132H302m-125-4l-7 4 7 4m118-8l7 4-7 4\"/>\n<path data-d=\"g.length_mm\" d=\"M140 36V22m60 14V22M140 26H200m-53-4l-7 4 7 4m46-8l7 4-7 4\"/>\n<path data-d=\"g.stand_off_mm\" d=\"M200 56h80m-80 10h80m-10-10v10m-5-10h10m-10 10h10\"/>\n<path d=\"M10 152H330\" stroke=\"#a5b6a8\" stroke-width=\"1.2\"/>\n<circle data-when=\"legacy\" cx=\"84\" cy=\"216\" r=\"24\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path data-when=\"legacy\" d=\"M52 216h32m0-34v68\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\" stroke-width=\"1.3\"/>\n<path data-when=\"legacy\" d=\"M84 216h52\" stroke=\"#963a00\" stroke-dasharray=\"4 3\" stroke-width=\"2\"/>\n<path data-when=\"legacy\" d=\"M84 216l38-38\" stroke=\"#24392d\" stroke-dasharray=\"4 3\" stroke-width=\"1.6\"/>\n<circle data-when=\"legacy\" cx=\"109\" cy=\"191\" r=\"6.5\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"legacy\" data-d=\"g.clock_deg\" d=\"M118 216a34 34 0 0 0-10-24l6 1.5m-6-1.5l1.5 6\"/>\n<g data-when=\"legacy\" font-family=\"DejaVu Sans\" font-size=\"12.5\" fill=\"#24392d\" stroke=\"white\" stroke-width=\"3.5\" paint-order=\"stroke\"><text x=\"84\" y=\"172\" text-anchor=\"middle\">+90° {up}</text><text x=\"140\" y=\"220\">0°</text><text x=\"140\" y=\"235\" font-size=\"11.5\">{drive}</text><text x=\"48\" y=\"220\" text-anchor=\"end\">±180°</text><text x=\"84\" y=\"261\" text-anchor=\"middle\">-90°</text><text x=\"122\" y=\"202\" font-size=\"11.5\">45° ({example_tag})</text></g>\n<g data-when=\"placed\" font-family=\"DejaVu Sans\" font-size=\"12.5\" fill=\"#24392d\" stroke=\"none\"><text x=\"92\" y=\"216\" text-anchor=\"middle\">{placed_note}</text></g>\n<path d=\"M184 160V266\" stroke=\"#a5b6a8\" stroke-width=\"1.2\"/>\n<path d=\"M198 236h112\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M222 198a15 15 0 1 0 16 0m-16 0v4a11 11 0 1 0 16 0v-4\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M270 198a15 15 0 1 0 16 0m-16 0v4a11 11 0 1 0 16 0v-4\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12.5\" font-weight=\"bold\" fill=\"#24392d\" stroke=\"white\" stroke-width=\"3\" paint-order=\"stroke\"><text x=\"230\" y=\"216\" text-anchor=\"middle\">1</text><text x=\"278\" y=\"216\" text-anchor=\"middle\">2</text><text x=\"294\" y=\"174\" font-size=\"11.5\" font-weight=\"normal\" text-anchor=\"end\">{clip_only}</text></g>\n<path data-d=\"g.opening_mm\" d=\"M222 198v-16m16 16v-16M208 186h44m-33-3l5 3-5 3m22-6l-5 3 5 3\"/>\n<path data-d=\"g.width_mm\" d=\"M219 214v35m22-35v35M219 245h22m-17-3l-5 3 5 3m12-6l5 3-5 3\"/>\n<path data-d=\"g.channels\" d=\"M215 256h78m-78-5v10m78-10v10\"/>\n</svg>"
+  "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"340\" height=\"274\" viewBox=\"0 0 340 274\" fill=\"none\" stroke=\"#516257\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g font-family=\"DejaVu Sans\" stroke=\"white\" stroke-width=\"3.5\" paint-order=\"stroke\" fill=\"#24392d\">\n<text x=\"42\" y=\"23\" font-size=\"14\" font-weight=\"bold\">{tube}</text>\n<text x=\"8\" y=\"116\" font-size=\"12.5\">{start_end}</text>\n<text x=\"332\" y=\"116\" font-size=\"12.5\" text-anchor=\"end\">{end_end}</text>\n</g>\n<path data-d=\"g.tube\" d=\"M42 28H112\"/>\n<rect x=\"38\" y=\"66\" width=\"264\" height=\"24\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M28 78H312\" stroke=\"#a5b6a8\" stroke-dasharray=\"5 4\" stroke-width=\"1.4\"/>\n<path d=\"M64 99H276m-7-4l7 4-7 4\" stroke=\"#24392d\" stroke-width=\"1.8\"/>\n<rect x=\"150\" y=\"56\" width=\"40\" height=\"10\" fill=\"#c6d9cd\" fill-opacity=\".35\" stroke=\"#24392d\" stroke-width=\"1.6\"/>\n<rect x=\"140\" y=\"38\" width=\"60\" height=\"18\" rx=\"3\" fill=\"#c6d9cd\" fill-opacity=\".7\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M170 36v60\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\" stroke-width=\"1.3\"/>\n<path data-when=\"start\" data-d=\"g.reference\" d=\"M38 78v54\"/>\n<circle data-when=\"start\" data-d=\"g.reference\" cx=\"38\" cy=\"78\" r=\"6.5\" fill=\"#24392d\"/>\n<circle data-when=\"start\" cx=\"302\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"end\" data-d=\"g.reference\" d=\"M302 78v23\"/>\n<circle data-when=\"end\" cx=\"38\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<circle data-when=\"end\" data-d=\"g.reference\" cx=\"302\" cy=\"78\" r=\"6.5\" fill=\"#24392d\"/>\n<circle data-when=\"placed\" cx=\"38\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<circle data-when=\"placed\" cx=\"302\" cy=\"78\" r=\"5\" fill=\"white\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"start\" data-d=\"g.distance_mm\" d=\"M38 124v14m132-40v40M38 132H170m-125-4l-7 4 7 4m118-8l7 4-7 4\"/>\n<path data-when=\"end\" data-d=\"g.distance_mm\" d=\"M170 98v40m132-14v14M170 132H302m-125-4l-7 4 7 4m118-8l7 4-7 4\"/>\n<path data-d=\"g.length_mm\" d=\"M140 36V22m60 14V22M140 26H200m-53-4l-7 4 7 4m46-8l7 4-7 4\"/>\n<path data-d=\"g.stand_off_mm\" d=\"M200 56h80m-80 10h80m-10-10v10m-5-10h10m-10 10h10\"/>\n<path d=\"M10 152H330\" stroke=\"#a5b6a8\" stroke-width=\"1.2\"/>\n<circle data-when=\"legacy\" cx=\"84\" cy=\"216\" r=\"24\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path data-when=\"legacy\" d=\"M52 216h32m0-34v68\" stroke=\"#a5b6a8\" stroke-dasharray=\"4 3\" stroke-width=\"1.3\"/>\n<path data-when=\"legacy\" d=\"M84 216h52\" stroke=\"#963a00\" stroke-dasharray=\"4 3\" stroke-width=\"2\"/>\n<path data-when=\"legacy\" d=\"M84 216l38-38\" stroke=\"#24392d\" stroke-dasharray=\"4 3\" stroke-width=\"1.6\"/>\n<circle data-when=\"legacy\" cx=\"109\" cy=\"191\" r=\"6.5\" fill=\"#c6d9cd\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path data-when=\"legacy\" data-d=\"g.clock_deg\" d=\"M118 216a34 34 0 0 0-10-24l6 1.5m-6-1.5l1.5 6\"/>\n<g data-when=\"legacy\" font-family=\"DejaVu Sans\" font-size=\"12.5\" fill=\"#24392d\" stroke=\"white\" stroke-width=\"3.5\" paint-order=\"stroke\"><text x=\"84\" y=\"172\" text-anchor=\"middle\">+90° {up}</text><text x=\"140\" y=\"220\">0°</text><text x=\"140\" y=\"235\" font-size=\"11.5\">{drive}</text><text x=\"48\" y=\"220\" text-anchor=\"end\">±180°</text><text x=\"84\" y=\"261\" text-anchor=\"middle\">-90°</text><text x=\"122\" y=\"202\" font-size=\"11.5\">45° ({example_tag})</text></g>\n<g data-when=\"placed\" font-family=\"DejaVu Sans\" font-size=\"12.5\" fill=\"#24392d\" stroke=\"none\"><text x=\"92\" y=\"208\" text-anchor=\"middle\">{placed_a}</text><text x=\"92\" y=\"226\" text-anchor=\"middle\">{placed_b}</text></g>\n<path d=\"M184 160V266\" stroke=\"#a5b6a8\" stroke-width=\"1.2\"/>\n<path d=\"M198 236h112\" stroke=\"#24392d\" stroke-width=\"2.2\"/>\n<path d=\"M222 198a15 15 0 1 0 16 0m-16 0v4a11 11 0 1 0 16 0v-4\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<path d=\"M270 198a15 15 0 1 0 16 0m-16 0v4a11 11 0 1 0 16 0v-4\" fill=\"#c6d9cd\" fill-opacity=\".45\" stroke=\"#24392d\" stroke-width=\"2\"/>\n<g font-family=\"DejaVu Sans\" font-size=\"12.5\" font-weight=\"bold\" fill=\"#24392d\" stroke=\"white\" stroke-width=\"3\" paint-order=\"stroke\"><text x=\"230\" y=\"216\" text-anchor=\"middle\">1</text><text x=\"278\" y=\"216\" text-anchor=\"middle\">2</text><text x=\"294\" y=\"174\" font-size=\"11.5\" font-weight=\"normal\" text-anchor=\"end\">{clip_only}</text></g>\n<path data-d=\"g.opening_mm\" d=\"M222 198v-16m16 16v-16M208 186h44m-33-3l5 3-5 3m22-6l-5 3 5 3\"/>\n<path data-d=\"g.width_mm\" d=\"M219 214v35m22-35v35M219 245h22m-17-3l-5 3 5 3m12-6l5 3-5 3\"/>\n<path data-d=\"g.channels\" d=\"M215 256h78m-78-5v10m78-10v10\"/>\n</svg>"
  },
  "diagram.cable_guide.marks": {
   "*": "g.tube 0.0647 0.0693;g.reference 0.0647 0.4745;g.distance_mm 0.3118 0.4745;g.clock_deg 0.4529 0.6569;g.length_mm 0.7588 0.0803;g.width_mm 0.9235 0.7700;g.opening_mm 0.9235 0.6250;g.channels 0.9235 0.9051;g.stand_off_mm 0.9235 0.2263"
@@ -182,7 +182,7 @@
   "de": "Schemazeichnung (2-Kanal-Clip bei 45°; eine neue Führung startet bei 0° mit 1 Kanal). Buchstaben oder Feld wählen.",
   "es": "Esquema ilustrativo (clip de 2 canales a 45°; una guía nueva parte de 0° con 1 canal). Selecciona una letra o un campo.",
   "fr": "Schéma illustratif (clip à 2 canaux à 45° ; un nouveau guide démarre à 0° avec 1 canal). Sélectionnez une lettre ou un champ.",
-  "pt": "Esquema ilustrativo (clipe de 2 canais a 45°; um novo guia começa em 0° com 1 canal). Selecione uma letra ou um campo."
+  "pt": "Esquema ilustrativo (clipe de 2 canais a 45°; uma nova guia começa em 0° com 1 canal). Selecione uma letra ou um campo."
  },
  "diagram.cable_guide.drive": {
   "it": "Trasm.",
@@ -241,7 +241,7 @@
   "pt": "MC"
  },
  "diagram.cable_guide.joint_head": {
-  "it": "Sterzo",
+  "it": "Tubo sterzo",
   "en": "Head tube",
   "de": "Steuerrohr",
   "es": "Dirección",
@@ -302,15 +302,15 @@
   "de": "Abgewickelte Länge entlang der Rohrachse ab {from} ({joint}) bis zur Mitte der Führung.",
   "es": "Longitud desarrollada a lo largo del eje del tubo desde {from} ({joint}) hasta el centro de la guía.",
   "fr": "Longueur développée le long de l’axe du tube depuis {from} ({joint}) jusqu’au centre du guide.",
-  "pt": "Comprimento desenvolvido ao longo do eixo do tubo a partir de {from} ({joint}) até ao centro do guia."
+  "pt": "Comprimento desenvolvido ao longo do eixo do tubo a partir de {from} ({joint}) até ao centro da guia."
  },
  "diagram.cable_guide.g.clock_deg": {
-  "it": "Angolo attorno al tubo: 0° lato trasmissione, +90° verso l’alto, ±180° lato opposto, -90° in basso (45° è un esempio; una nuova guida parte da 0°).",
-  "en": "Angle around the tube: 0° drive side, +90° up, ±180° opposite side, -90° bottom (45° is an example; a new guide starts at 0°).",
-  "de": "Winkel um das Rohr: 0° Antriebsseite, +90° oben, ±180° Gegenseite, -90° unten (45° ist ein Beispiel; neue Führungen starten bei 0°).",
-  "es": "Ángulo alrededor del tubo: 0° lado transmisión, +90° arriba, ±180° lado opuesto, -90° abajo (45° es un ejemplo; una guía nueva parte de 0°).",
-  "fr": "Angle autour du tube : 0° côté transmission, +90° haut, ±180° côté opposé, -90° bas (45° est un exemple ; un nouveau guide démarre à 0°).",
-  "pt": "Ângulo em torno do tubo: 0° lado transmissão, +90° cima, ±180° lado oposto, -90° baixo (45° é um exemplo; um novo guia começa em 0°)."
+  "it": "Angolo attorno al tubo: 0° lato destro, +90° verso l’alto, ±180° lato sinistro, -90° in basso (45° è un esempio; una nuova guida parte da 0°).",
+  "en": "Angle around the tube: 0° right side, +90° up, ±180° left side, -90° bottom (45° is an example; a new guide starts at 0°).",
+  "de": "Winkel um das Rohr: 0° rechts, +90° oben, ±180° links, -90° unten (45° ist ein Beispiel; neue Führungen starten bei 0°).",
+  "es": "Ángulo alrededor del tubo: 0° lado derecho, +90° arriba, ±180° lado izquierdo, -90° abajo (45° es un ejemplo; una guía nueva parte de 0°).",
+  "fr": "Angle autour du tube : 0° côté droit, +90° haut, ±180° côté gauche, -90° bas (45° est un exemple ; un nouveau guide démarre à 0°).",
+  "pt": "Ângulo em torno do tubo: 0° lado direito, +90° cima, ±180° lado esquerdo, -90° baixo (45° é um exemplo; uma nova guia começa em 0°)."
  },
  "diagram.cable_guide.g.length_mm": {
   "it": "Lunghezza assiale lungo il tubo della guida, del fermaguaina, della clip o dell’asola.",
@@ -318,7 +318,7 @@
   "de": "Axiale Länge entlang des Rohrs für Führung, Anschlag, Clip oder Öffnung.",
   "es": "Longitud axial a lo largo del tubo de la guía, tope, clip o entrada.",
   "fr": "Longueur axiale le long du tube du guide, de la butée, du clip ou de l’entrée.",
-  "pt": "Comprimento axial ao longo do tubo do guia, batente, clipe ou passagem."
+  "pt": "Comprimento axial ao longo do tubo da guia, do batente, do clipe ou da passagem."
  },
  "diagram.cable_guide.g.width_mm": {
   "it": "Larghezza interna o diametro utile di un canale (o larghezza dell’asola interna).",
@@ -342,7 +342,7 @@
   "de": "Anzahl nebeneinanderliegender Kanäle von 1 bis 4 (2 als Beispiel; neue Führungen starten mit 1; fest auf 1 bei Öffnung für interne Führung).",
   "es": "Número de canales paralelos de 1 a 4 (2 como ejemplo; una guía nueva parte de 1; fijo en 1 para Entrada interna).",
   "fr": "Nombre de canaux côte à côte de 1 à 4 (2 en exemple ; un nouveau guide démarre à 1 ; fixé à 1 pour Entrée interne).",
-  "pt": "Número de canais lado a lado de 1 a 4 (2 como exemplo; um novo guia começa com 1; fixo em 1 para Passagem interna)."
+  "pt": "Número de canais lado a lado de 1 a 4 (2 como exemplo; uma nova guia começa com 1; fixo em 1 para Passagem interna)."
  },
  "diagram.cable_guide.g.stand_off_mm": {
   "it": "Distanza radiale tra la superficie esterna del tubo e la sede del canale (fissa a 0 mm per Asola interna).",
@@ -363,7 +363,7 @@
   "en": "Illustrative schematic (example bend; a new route starts with two collinear points). Free-point origin: bottom bracket (0, 0, 0).",
   "de": "Schemazeichnung (Beispielbogen; neue Linien starten mit zwei kollinearen Punkten). Ursprung freier Punkte: Tretlager (0, 0, 0).",
   "es": "Esquema ilustrativo (curva de ejemplo; una ruta nueva parte con dos puntos alineados). Origen de puntos libres: pedalier (0, 0, 0).",
-  "fr": "Schéma illustratif (courbe d’exemple ; un nouveau trajet démarre avec deux points alignés). Origine des points libres : pédalier (0, 0, 0).",
+  "fr": "Schéma illustratif (courbe d’exemple ; un nouveau parcours de câble démarre avec deux points alignés). Origine des points libres : pédalier (0, 0, 0).",
   "pt": "Esquema ilustrativo (curva de exemplo; um novo percurso começa com dois pontos alinhados). Origem dos pontos livres: movimento central (0, 0, 0)."
  },
  "diagram.cable_route.bb": {
@@ -373,14 +373,6 @@
   "es": "Ped. (0,0,0)",
   "fr": "Péd. (0,0,0)",
   "pt": "MC (0,0,0)"
- },
- "diagram.cable_route.bb_short": {
-  "it": "MC",
-  "en": "BB",
-  "de": "TL",
-  "es": "Ped.",
-  "fr": "Péd.",
-  "pt": "MC"
  },
  "diagram.cable_route.left": {
   "it": "Sx",
@@ -403,7 +395,7 @@
   "en": "Minimum centreline radius R of the tangent arc cutting inside free corner P (example bend; a new route starts with two collinear points).",
   "de": "Minimaler Mittellinienradius R des Tangentenbogens innen am freien Scheitel P (Beispielbogen; neue Linien starten mit zwei kollinearen Punkten).",
   "es": "Radio mínimo R en el eje del arco tangente que recorta por dentro el vértice libre P (curva de ejemplo; una ruta nueva parte con dos puntos alineados).",
-  "fr": "Rayon minimal R sur l’axe de l’arc tangent qui passe à l’intérieur du sommet libre P (courbe d’exemple ; un nouveau trajet démarre avec deux points alignés).",
+  "fr": "Rayon minimal R sur l’axe de l’arc tangent qui passe à l’intérieur du sommet libre P (courbe d’exemple ; un nouveau parcours de câble démarre avec deux points alignés).",
   "pt": "Raio mínimo R no eixo do arco tangente que corta pelo interior do vértice livre P (curva de exemplo; um novo percurso começa com dois pontos alinhados)."
  },
  "diagram.cable_route.route_x": {
@@ -415,12 +407,12 @@
   "pt": "Coordenada X do ponto livre P a partir do movimento central (0, 0, 0): positiva para a frente, negativa para trás."
  },
  "diagram.cable_route.route_y": {
-  "it": "Coordinata Y del punto libero P dal piano medio del telaio al movimento centrale (0, 0, 0): positiva a sinistra, negativa sul lato trasmissione.",
-  "en": "Lateral coordinate Y of free point P from the frame centre plane at the bottom bracket (0, 0, 0): positive left, negative drive side.",
-  "de": "Seitliche Koordinate Y des freien Punkts P ab Rahmenmittelebene am Tretlager (0, 0, 0): positiv nach links, negativ Antriebsseite.",
-  "es": "Coordenada Y del punto libre P desde el plano medio del cuadro en el pedalier (0, 0, 0): positiva a la izquierda, negativa lado transmisión.",
-  "fr": "Coordonnée Y du point libre P depuis le plan médian du cadre au pédalier (0, 0, 0) : positive à gauche, négative côté transmission.",
-  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento central (0, 0, 0): positiva à esquerda, negativa lado transmissão."
+  "it": "Coordinata Y del punto libero P dal piano medio del telaio al movimento centrale (0, 0, 0): positiva a sinistra, negativa a destra.",
+  "en": "Lateral coordinate Y of free point P from the frame centre plane at the bottom bracket (0, 0, 0): positive left, negative right.",
+  "de": "Seitliche Koordinate Y des freien Punkts P ab Rahmenmittelebene am Tretlager (0, 0, 0): positiv nach links, negativ nach rechts.",
+  "es": "Coordenada Y del punto libre P desde el plano medio del cuadro en el pedalier (0, 0, 0): positiva a la izquierda, negativa a la derecha.",
+  "fr": "Coordonnée Y du point libre P depuis le plan médian du cadre au pédalier (0, 0, 0) : positive à gauche, négative à droite.",
+  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento central (0, 0, 0): positiva à esquerda, negativa à direita."
  },
  "diagram.cable_route.route_z": {
   "it": "Coordinata Z del punto libero P dal movimento centrale (0, 0, 0): positiva verso l’alto, negativa verso il basso.",
@@ -436,6 +428,6 @@
   "de": "Nummerierter Kanal der gewählten Führung von 1 bis 4 (Kanäle 1 und 2 als Beispiel); der Punkt folgt der Kanalmitte.",
   "es": "Canal numerado de la guía elegida de 1 a 4 (canales 1 y 2 como ejemplo); el punto sigue el centro de ese canal.",
   "fr": "Canal numéroté du guide choisi de 1 à 4 (canaux 1 et 2 en exemple) ; le point suit le centre de ce canal.",
-  "pt": "Canal numerado do guia escolhido de 1 a 4 (canais 1 e 2 como exemplo); o ponto segue o centro desse canal."
+  "pt": "Canal numerado da guia escolhida de 1 a 4 (canais 1 e 2 como exemplo); o ponto segue o centro desse canal."
  }
 }

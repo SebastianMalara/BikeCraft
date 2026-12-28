@@ -96,11 +96,11 @@
   "pt": "Do plano central à referência esquerda, Y positivo."
  },
  "diagram.slider_shell.drive_reference_y_mm": {
-  "it": "Dal piano mediano al lato trasmissione, Y negativa.",
-  "en": "Centre plane to the drive-side datum, negative Y.",
-  "de": "Von der Mittelebene zur Antriebsseite, Y negativ.",
-  "es": "Del plano central al lado de transmisión, Y negativa.",
-  "fr": "Du plan médian au repère côté transmission, Y négatif.",
-  "pt": "Do plano central ao lado da transmissão, Y negativo."
+  "it": "Dal piano mediano al riferimento destro, Y negativa.",
+  "en": "Centre plane to the right datum, negative Y.",
+  "de": "Von der Mittelebene zum rechten Bezug, Y negativ.",
+  "es": "Del plano central a la referencia derecha, Y negativa.",
+  "fr": "Du plan médian au repère droit, Y négatif.",
+  "pt": "Do plano central à referência direita, Y negativo."
  }
 }

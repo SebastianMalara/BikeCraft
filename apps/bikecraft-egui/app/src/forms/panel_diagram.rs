@@ -209,12 +209,16 @@ fn cable_guide_state<'a>(spec: &Spec<'a>) -> (&'a str, &'a str) {
     }
 }
 
-fn cable_tube_name(lang: Lang, tube: &str) -> String {
+/// The guide's host: a frame tube by its own word, an added one by the name the
+/// panel reads (`Spec::tube_hosts`).
+fn cable_tube_name(lang: Lang, spec: &Spec, tube: &str) -> String {
     let key = format!("cables.tube.{tube}");
     if lang.has(&key) {
         lang.t(&key).to_owned()
-    } else {
+    } else if spec.tube_hosts[0].is_empty() {
         tube.to_owned()
+    } else {
+        spec.tube_hosts[0].to_owned()
     }
 }
 
@@ -240,17 +244,22 @@ fn cable_guide_svg(lang: Lang, spec: &Spec) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // Two lines: centred under its half of the drawing, one line of a long language starts outside it.
+    let note = text(lang, "cable_guide", "placed_note");
+    let half = note.match_indices(' ').min_by_key(|(at, _)| at.abs_diff(note.len() / 2)).map_or(note.len(), |m| m.0);
+    let (placed_a, placed_b) = note.split_at(half);
     crate::i18n::fill(
         &filtered,
         &[
-            ("tube", &cable_tube_name(lang, tube)),
+            ("tube", &cable_tube_name(lang, spec, tube)),
             ("start_end", &start_end),
             ("end_end", &end_end),
             ("drive", text(lang, "cable_guide", "drive")),
             ("up", text(lang, "cable_guide", "up")),
             ("example_tag", text(lang, "cable_guide", "example")),
             ("clip_only", text(lang, "cable_guide", "clip_only")),
-            ("placed_note", text(lang, "cable_guide", "placed_note")),
+            ("placed_a", placed_a),
+            ("placed_b", placed_b.trim_start()),
         ],
     )
 }
@@ -260,7 +269,7 @@ fn cable_route_svg(lang: Lang) -> String {
         text(lang, "cable_route", "svg"),
         &[
             ("bb", text(lang, "cable_route", "bb")),
-            ("bb_short", text(lang, "cable_route", "bb_short")),
+            ("bb_short", lang.t("features.bbShort")),
             ("left", text(lang, "cable_route", "left")),
             ("drive", text(lang, "cable_guide", "drive")),
             ("channel_title", lang.t("cables.point.channel")),
@@ -538,7 +547,7 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
         let end_joint = if end_full.is_empty() { lang.t("section.end") } else { text(lang, "cable_guide", end_full) };
         return match slot.key {
             "g.tube" => Cow::Owned(
-                lang.f("diagram.cable_guide.g.tube", &[("tube", &cable_tube_name(lang, tube)), ("start", start_joint), ("end", end_joint)]),
+                lang.f("diagram.cable_guide.g.tube", &[("tube", &cable_tube_name(lang, spec, tube)), ("start", start_joint), ("end", end_joint)]),
             ),
             "g.reference" | "g.distance_mm" => {
                 let (from, joint) =
@@ -612,7 +621,7 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
     }
 
     if let Some(ends) = spec.tube_ends {
-        return add_tube::caption(lang, ends, slot);
+        return add_tube::caption(lang, ends, spec.tube_hosts, slot);
     }
     if spec.id.starts_with("seatpost-") {
         if let Some(slot) = slot {
@@ -1606,6 +1615,7 @@ fn show_import_review(
             frame: false,
             context,
             tube_ends: None,
+                tube_hosts: [""; 2],
             open: diagram_open,
             state,
         };
@@ -2005,6 +2015,7 @@ mod tests {
                 frame: false,
                 context: None,
                 tube_ends: None,
+                tube_hosts: [""; 2],
                 open: true,
                 state,
             }
@@ -2020,6 +2031,14 @@ mod tests {
                 let spec = make_spec(id, &state);
                 let svg = cable_guide_svg(l, &spec);
                 assert!(!svg.contains('{'), "{id} {tube}:{mode} in {} has unfilled placeholder", l.code());
+                // R14-01: a centred caption stays inside the drawing. A letter at 12.5 is under 6.4 wide.
+                for run in svg.split(r#"text-anchor="middle">"#).skip(1) {
+                    let words = run.split('<').next().unwrap_or_default();
+                    let at = svg.split(run).next().unwrap_or_default().rsplit(r#"<text x=""#).next().unwrap_or_default();
+                    let x: f32 = at.split('"').next().and_then(|x| x.parse().ok()).unwrap_or(170.0);
+                    let half = words.chars().count() as f32 * 6.4 / 2.0;
+                    assert!(x - half >= 0.0 && x + half <= 340.0, "{}: {words} is cut", l.code());
+                }
                 let guides = annotated(&svg);
                 if mode != "placed" {
                     let highlighted = lit_svg(&svg, "g.reference", 2.0);
@@ -2436,6 +2455,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state,
                 };
@@ -2562,6 +2582,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state: st,
                 };
@@ -2691,6 +2712,7 @@ mod tests {
                         frame: false,
                         context: None,
                         tube_ends: None,
+                tube_hosts: [""; 2],
                         open: true,
                         state,
                     };
@@ -2919,6 +2941,7 @@ mod tests {
                     frame: false,
                     context: None,
                     tube_ends: None,
+                tube_hosts: [""; 2],
                     open: true,
                     state,
                 };

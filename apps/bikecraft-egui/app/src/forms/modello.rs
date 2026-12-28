@@ -8,10 +8,11 @@
 //! with the coordinates, deltas and distance it writes. Everything here is view
 //! state in `Doc::model`: no panel changes the document or adds an undo step.
 
-use super::{no_action, Behaviour, Ctx, Draft, Eye, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use serde_json::Value;
+use super::{Behaviour, Ctx, Draft, Eye, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit, no_action};
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
-use crate::model3d::{self, distance, Model, Pick, State, VIEWS};
+use crate::model3d::{self, Model, Pick, State, VIEWS, distance};
 
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "orbit", frame_lock: false, build: build_view, apply: no_apply, instant: view_instant, action: view_action },
@@ -25,13 +26,15 @@ fn no_apply(_: &Draft) -> Outcome {
 
 /// A body's name in the interface: Studio's member label when it has one, else
 /// the plan's id in words.
-pub fn body_label(lang: Lang, id: &str) -> String {
+pub fn body_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, scene: &Value, id: &str) -> String {
     let base = id.split('#').next().unwrap_or(id);
     let label = match base {
         "rear_chain_drive" => lang.t("shop.memberLabels.chainstay_drive").to_owned(),
         "rear_chain_left" => lang.t("shop.memberLabels.chainstay_left").to_owned(),
         "rear_seat_drive" => lang.t("shop.memberLabels.seatstay_drive").to_owned(),
         "rear_seat_left" => lang.t("shop.memberLabels.seatstay_left").to_owned(),
+        "rear_chain_bridge" => lang.t("shop.memberLabels.chain_bridge").to_owned(),
+        "rear_seat_bridge" => lang.t("shop.memberLabels.seat_bridge").to_owned(),
         "rear_dropout_drive" => lang.t("rear.part.dropout_drive").to_owned(),
         "rear_dropout_left" => lang.t("rear.part.dropout_left").to_owned(),
         _ => {
@@ -46,10 +49,14 @@ pub fn body_label(lang: Lang, id: &str) -> String {
                 let name = lang.t(&key);
                 segment.map_or_else(|| name.to_owned(), |number| format!("{name} · {number}"))
             } else {
-                crate::workspace::part_label(lang, base)
+                generated_label(lang, tubes, document, scene, base).unwrap_or_else(|| crate::workspace::part_label(lang, tubes, base))
             }
         }
     };
+    // A tube the person named reads as typed.
+    if base.starts_with("extra_") && base.replace('_', "-").ends_with(label.as_str()) {
+        return label;
+    }
     let mut c = label.chars();
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
@@ -57,10 +64,34 @@ pub fn body_label(lang: Lang, id: &str) -> String {
     }
 }
 
+/// Bodies the core names by a pattern: fittings, joint beads and extra tubes.
+fn generated_label(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, scene: &Value, id: &str) -> Option<String> {
+    let fitting_name = |lang: Lang, id: &str| super::record_names::part(lang, document, id);
+    // A gusset's body is `feature_gusset_<id>`; its item says joint and tubes.
+    let gussets = scene["gussets"]["items"].as_array().into_iter().flatten();
+    if let Some(item) = gussets.into_iter().find(|g| g["body"] == id.strip_prefix("feature_").unwrap_or(id)) {
+        return Some(super::record_names::gusset(lang, tubes, item));
+    }
+    if let Some(fitting) = id.strip_prefix("envelope_") {
+        return Some(lang.f("m3d.body.envelope", &[("name", &fitting_name(lang, fitting))]));
+    }
+    if let Some(fitting) = id.strip_prefix("feature_") {
+        return Some(lang.f("m3d.body.feature", &[("name", &fitting_name(lang, fitting))]));
+    }
+    if let Some(joint) = id.strip_prefix("fillet_") {
+        let joint = super::officina::joint_name(lang, tubes, joint);
+        return Some(lang.f("m3d.body.fillet", &[("joint", &joint)]));
+    }
+    // `cad/studies.rs` writes an extra tube's id with "_" for "-".
+    let tube = id.strip_prefix("extra_")?;
+    let tube = tube.strip_prefix("tube_").unwrap_or(tube).replace('_', "-");
+    Some(crate::workspace::part_label(lang, tubes, &format!("extra_tube_{tube}")))
+}
+
 /// Studio's body options (`resetMeasurement`): unnamed bodies numbered,
 /// repeated names followed by their number.
-fn body_options(lang: Lang, m: &Model) -> Vec<(String, String)> {
-    let labels: Vec<String> = m.bodies.iter().map(|b| body_label(lang, &b.id)).collect();
+fn body_options(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, scene: &Value, m: &Model) -> Vec<(String, String)> {
+    let labels: Vec<String> = m.bodies.iter().map(|b| body_label(lang, tubes, document, scene, &b.id)).collect();
     labels
         .iter()
         .enumerate()
@@ -139,7 +170,7 @@ fn build_view(c: &Ctx) -> Form {
     views.extend(VIEWS.iter().map(|(id, ..)| (id.to_string(), c.t(&format!("m3d_view_{id}")))));
     form.push(c.choice("view", "m3d_view", views, st.standard_view().unwrap_or("")).behaviour(Behaviour::Instant));
     let mut bodies = vec![(String::new(), c.t("m3d_body_none"))];
-    bodies.extend(m.bodies.iter().zip(body_options(c.lang, &m)).map(|(b, (_, l))| (b.id.clone(), l)));
+    bodies.extend(m.bodies.iter().zip(body_options(c.lang, &c.app.tubes(), &c.app.doc().document, &c.app.doc().drawing.scene, &m)).map(|(b, (_, l))| (b.id.clone(), l)));
     let body = c.sel("body", "");
     form.push(c.choice("body", "m3d_body", bodies, &body).behaviour(Behaviour::Selector));
     if let Some(b) = m.bodies.iter().find(|b| b.id == body) {
@@ -156,17 +187,17 @@ fn build_view(c: &Ctx) -> Form {
     // What the preview leaves out comes first, where a short panel still shows it.
     form.notes.extend(omitted_note(c.lang, &m.omitted));
     form.notes.push(c.t("m3d_orbit_help"));
-    form.notes.extend(m.limitations.iter().map(|note| limitation(c.lang, note)));
+    form.notes.extend(m.limitations.iter().map(|note| limitation(c.lang, &c.app.tubes(), &c.app.doc().document, &c.app.doc().drawing.scene, note)));
     form
 }
 
-fn limitation(lang: Lang, note: &str) -> String {
+fn limitation(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value, scene: &Value, note: &str) -> String {
     if let Some((id, reason)) = note.split_once(": ") {
         if reason.starts_with("no complete miter template") {
             return lang.f("genera.copeIncomplete", &[("joint", lang.t(&format!("miter.joint.{id}")))]);
         }
         if reason.starts_with("ends not coped") {
-            return lang.f("genera.copeUnsupported", &[("tube", &body_label(lang, id))]);
+            return lang.f("genera.copeUnsupported", &[("tube", &body_label(lang, tubes, document, scene, id))]);
         }
     }
     note.to_owned()
@@ -266,7 +297,7 @@ fn build_measure(c: &Ctx) -> Form {
     let st = state(c);
     form.heading(&c.t("cadPreview.measure.title"));
     let mut bodies = vec![(String::new(), c.t("cadPreview.measure.whole"))];
-    bodies.extend(body_options(c.lang, &m));
+    bodies.extend(body_options(c.lang, &c.app.tubes(), &c.app.doc().document, &c.app.doc().drawing.scene, &m));
     let extremes = |picked: bool| {
         let mut v = vec![(String::new(), "—".to_string())];
         v.extend(
@@ -390,7 +421,12 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     });
     // Frame features the model only marks, with the reason (#231).
     let marked = m.markers.iter().map(|(id, reason)| TreeRow {
-        label: id.clone(),
+        label: if reason == "route" {
+            super::record_names::titled(lang, &app.doc().document, "cables.route.title", super::record_names::Of::Route, id)
+        } else {
+            let name = super::record_names::part(lang, &app.doc().document, id);
+            if name == *id { body_label(lang, &app.tubes(), &app.doc().document, &app.doc().drawing.scene, id) } else { name }
+        },
         value: lang.t(&format!("m3d_marker_{reason}")).to_string(),
         cmd: "orbit",
         sel: Vec::new(),
@@ -399,7 +435,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
     let rows = m
         .bodies
         .iter()
-        .zip(body_options(lang, m))
+        .zip(body_options(lang, &app.tubes(), &app.doc().document, &app.doc().drawing.scene, m))
         .map(|(b, (_, label))| TreeRow {
             label,
             value: if st.hidden.contains(&b.id) { lang.t("m3d_hidden").to_string() } else { String::new() },

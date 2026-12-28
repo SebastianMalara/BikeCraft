@@ -100,7 +100,7 @@ v1.6 changes inputs that U3 parity depends on:
 - Studio's message tables.
 
 Before the packages start, `origin/main` should be merged into this branch:
-1. Re-port the Studio messages with `tools/port-messages.mjs`.
+1. Add new Studio messages to `studio.<lang>.json` by hand (the port script is retired).
 2. Re-run the app tests, both clippy runs, the host round-trip and the web
    build.
 3. Record the new wasm size. The larger catalogue is the main risk to the

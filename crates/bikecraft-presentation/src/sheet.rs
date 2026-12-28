@@ -201,6 +201,10 @@ pub(crate) struct Style {
     pub builder_readings: super::builder_readings::Selection,
     units: Units,
     grid: bool,
+    /// The sheet's text face is the mono one.
+    pub mono: bool,
+    /// The compact printed layout: long table cells may take more lines.
+    pub wrap: bool,
 }
 
 impl Style {
@@ -380,9 +384,52 @@ pub(crate) fn revision_field(value: &Value, path: &str) -> CoreResult<String> {
         .ok_or_else(|| invalid(path, "Expected a revision id (64 lowercase hex digits)"))
 }
 
+/// The title block's heading and its letter: one line while the letter stays
+/// readable, else two, and only when those are not enough a cut that says "…".
+fn title_lines(title: &str, width: f64) -> (Vec<String>, f64) {
+    // A bold letter's width against its size, on the generous side.
+    let em = |c: char| match c {
+        'W' | 'M' | 'm' | 'w' | '@' | '…' => 1.12,
+        ' ' | 'i' | 'l' | 'j' | '.' | ',' | ':' | '\'' | '·' => 0.42,
+        c if c >= '\u{2e80}' => 1.05,
+        c if c.is_uppercase() => 0.86,
+        _ => 0.72,
+    };
+    let length = |text: &str| text.chars().map(em).sum::<f64>();
+    let one = 4.5_f64.min(width / length(title).max(1.));
+    if one >= 3.2 {
+        return (vec![title.to_owned()], one);
+    }
+    // The start of `text` that fits `room`, ended at a space where there is one.
+    let head = |text: &str, room: f64| {
+        let mut used = 0.;
+        let fits = text.char_indices().find(|(_, c)| {
+            used += em(*c);
+            used > room
+        });
+        let Some((end, over)) = fits else { return text.len() };
+        // The letter that does not fit is looked at too: it may be the space.
+        text[..end + over.len_utf8()].rfind(' ').filter(|at| *at > 0).unwrap_or(end)
+    };
+    let mut font = 3.5;
+    loop {
+        let room = width / font;
+        let (first, rest) = title.split_at(head(title, room));
+        let rest = rest.trim_start();
+        if length(rest) <= room {
+            return (vec![first.to_owned(), rest.to_owned()], font);
+        }
+        if font <= 2.5 {
+            let cut = rest[..head(rest, room - em('…'))].trim_end();
+            return (vec![first.to_owned(), format!("{cut}…")], font);
+        }
+        font -= 0.5;
+    }
+}
+
 pub(crate) fn compose(
     doc: &Value,
-    name: &str,
+    spec: &bikecraft_core::models::FrameSpec,
     view: &str,
     settings: &Settings,
     joints: &[Effective],
@@ -399,7 +446,7 @@ pub(crate) fn compose(
             "Vista lateral",
         ),
         "top" => language.choose(
-            "Piano foderi orizzontali",
+            "Piano foderi bassi",
             "Chainstay plane",
             "Kettenstrebenebene",
             "Plano de las vainas",
@@ -407,7 +454,7 @@ pub(crate) fn compose(
             "Plano das escoras inferiores",
         ),
         "seat_plan" => language.choose(
-            "Piano foderi verticali",
+            "Piano foderi alti",
             "Seatstay plane",
             "Sitzstrebenebene",
             "Plano de los tirantes",
@@ -432,6 +479,37 @@ pub(crate) fn compose(
     let bottom = height - MARGIN - FOOTER;
     let [available_w, available_h] = [width - 2. * MARGIN, bottom - MARGIN];
     let table_w = if joints.is_empty() { 0. } else { JOINT_TABLE };
+    // The joint table keeps its type size: a list too long for that asks for a
+    // larger sheet.
+    let table = joint_lines(spec, joints, Style {
+        language,
+        mono: matches!(settings.font, Font::Mono),
+        units: settings.units,
+        ..Style::default()
+    });
+    let pitch = 3_f64.min((available_h - 7.) / table.len().max(1) as f64);
+    // The paper a refusal speaks of: it may not be the one on screen yet.
+    let paper = match settings.paper {
+        Paper::A4 => "A4",
+        Paper::A3 => "A3",
+        Paper::Letter => "Letter",
+    };
+    let turned = match settings.orientation {
+        Orientation::Portrait => settings.feedback_language.choose("verticale", "portrait", "Hochformat", "vertical", "portrait", "vertical"),
+        Orientation::Landscape => settings.feedback_language.choose("orizzontale", "landscape", "Querformat", "horizontal", "paysage", "horizontal"),
+    };
+    let paper = format!("{paper} {turned}");
+    if pitch < JOINT_PITCH {
+        let message = match settings.feedback_language {
+            Language::It => format!("La tabella delle giunzioni non sta sul foglio {paper}. Scegli un foglio più grande."),
+            Language::En => format!("The joint table does not fit the {paper} sheet. Choose a larger sheet."),
+            Language::De => format!("Die Verbindungstabelle passt nicht auf das Blatt {paper}. Wähle ein größeres Blatt."),
+            Language::Es => format!("La tabla de uniones no cabe en la hoja {paper}. Elegir una hoja mayor."),
+            Language::Fr => format!("Le tableau des assemblages ne tient pas sur la feuille {paper}. Choisir une feuille plus grande."),
+            Language::Pt => format!("A tabela de uniões não cabe na folha {paper}. Escolha uma folha maior."),
+        };
+        return Err(CoreError::new("sheet_does_not_fit", "/payload/settings/paper", message));
+    }
     let fit_w = available_w - table_w;
     let scales = settings
         .scale
@@ -439,53 +517,78 @@ pub(crate) fn compose(
         .map_or(SCALES.as_slice(), std::slice::from_ref);
     let mut selected = None;
     let mut last_size = [0.; 2];
-    for &scale in scales {
-        let style = Style {
-            scale: Some(scale),
-            overlay: false,
-            selected_stay: None,
-            chainline: None,
-            language,
-            switchable_labels: false,
-            centerlines: settings.centerlines,
-            technical: true,
-            legacy_dxf_text: false,
-            builder_readings: settings.builder_readings,
-            units: settings.units,
-            grid: settings.grid,
-        };
-        let (mut drawing, mut annotations) = render(style)?;
-        if let Some(components) = &settings.components {
-            drawing.svg = components.drawing(&drawing.svg)?;
-            annotations = json!({"visible":[],"omitted":[]});
-        } else if settings.hide_components {
-            drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
+    // At each scale the plain layout first, then the one with wrapped table
+    // cells: rows stay on one line wherever there is room.
+    'fit: for &scale in scales {
+        for wrap in [false, true] {
+            let style = Style {
+                mono: matches!(settings.font, Font::Mono),
+                wrap,
+                scale: Some(scale),
+                overlay: false,
+                selected_stay: None,
+                chainline: None,
+                language,
+                switchable_labels: false,
+                centerlines: settings.centerlines,
+                technical: true,
+                legacy_dxf_text: false,
+                builder_readings: settings.builder_readings,
+                units: settings.units,
+                grid: settings.grid,
+            };
+            let (mut drawing, mut annotations) = render(style)?;
+            if let Some(components) = &settings.components {
+                drawing.svg = components.drawing(&drawing.svg)?;
+                annotations = json!({"visible":[],"omitted":[]});
+            } else if settings.hide_components {
+                drawing.svg = super::drawing_parts::without_components(&drawing.svg)?;
+            }
+            let [w, h] = drawing.size.map(|size| size / f64::from(scale));
+            if w <= fit_w && h <= available_h {
+                selected = Some((drawing, style, annotations, w, h));
+                break 'fit;
+            }
+            last_size = [w, h];
+            // Wrapping only narrows, never shortens, and without tables it
+            // changes nothing.
+            if h > available_h
+                || (!drawing.svg.contains("data-cable-schedule")
+                    && !drawing.svg.contains("data-hole-table"))
+            {
+                break;
+            }
         }
-        let [w, h] = drawing.size.map(|size| size / f64::from(scale));
-        if w <= fit_w && h <= available_h {
-            selected = Some((drawing, style, annotations, w, h));
-            break;
-        }
-        last_size = [w, h];
     }
     let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| {
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
         let available = format!("{fit_w:.1} × {available_h:.1} mm");
-        let (required, available) = if matches!(settings.feedback_language, Language::De | Language::Es | Language::Fr | Language::Pt) {
-            (required.replace('.', ","), available.replace('.', ","))
-        } else {
-            (required, available)
+        // `sheet` names the paper, with its space; `comma` picks the languages
+        // that write a decimal comma.
+        let say = |sheet: &str, comma: bool| {
+            let mark = |n: &String| if comma { n.replace('.', ",") } else { n.clone() };
+            let (required, available) = (mark(&required), mark(&available));
+            match settings.feedback_language {
+                Language::It => format!("Il disegno richiede {required}. Il foglio {sheet}offre {available}. Scegli un foglio più grande o riduci la scala."),
+                Language::En => format!("The drawing needs {required}. The {sheet}sheet offers {available}. Choose a larger sheet or reduce the scale."),
+                Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt {sheet}bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
+                Language::Es => format!("El dibujo necesita {required}. La hoja {sheet}ofrece {available}. Elegir una hoja mayor o reducir la escala."),
+                Language::Fr => format!("Le dessin nécessite {required}. La feuille {sheet}offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
+                Language::Pt => format!("O desenho necessita de {required}. A folha {sheet}disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
+            }
         };
-        let message = match settings.feedback_language {
-            Language::It => format!("Il disegno richiede {required}. Il foglio offre {available}. Scegli un foglio più grande o riduci la scala."),
-            Language::En => format!("The drawing needs {required}. The sheet offers {available}. Choose a larger sheet or reduce the scale."),
-            Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
-            Language::Es => format!("El dibujo necesita {required}. La hoja ofrece {available}. Elegir una hoja mayor o reducir la escala."),
-            Language::Fr => format!("Le dessin nécessite {required}. La feuille offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
-            Language::Pt => format!("O desenho necessita de {required}. A folha disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
-        };
-        CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
+        let message = say(&format!("{paper} "), !matches!(settings.feedback_language, Language::En));
+        // The size archive's `reason` keeps the sentence without the paper,
+        // Italian with a point, as it was first written: passed on as data.
+        let plain = say("", !matches!(settings.feedback_language, Language::En | Language::It));
+        let mut error = CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message);
+        error.refusal = Some(Box::new(bikecraft_core::Refusal {
+            rule: "sheet_does_not_fit",
+            words: Some(Box::new([plain, String::new()])),
+            ..Default::default()
+        }));
+        error
     })?;
     let scale = style.scale.expect("sheet scale");
     let member = bikecraft_core::size_run::active(doc);
@@ -497,7 +600,7 @@ pub(crate) fn compose(
         }
     });
     let title = if settings.title.trim().is_empty() {
-        name
+        &spec.name
     } else {
         settings.title.trim()
     };
@@ -505,7 +608,7 @@ pub(crate) fn compose(
         || title.to_owned(),
         |m| format!("{} · {title}", m["label"].as_str().unwrap_or_default()),
     );
-    let title: String = title.chars().filter(|c| !c.is_control()).take(72).collect();
+    let title: String = title.chars().filter(|c| !c.is_control()).collect();
     let orientation = match settings.orientation {
         Orientation::Portrait => "verticale",
         Orientation::Landscape => "orizzontale",
@@ -613,27 +716,48 @@ pub(crate) fn compose(
         super::esc(&metadata.to_string()),
         height - 2. * MARGIN,
     );
-    if !joints.is_empty() {
-        joint_table(
-            &mut svg,
-            joints,
-            width - MARGIN - table_w + 3.,
-            family,
-            style,
-        );
+    if !table.is_empty() {
+        let left = width - MARGIN - table_w + 3.;
+        write!(svg, r##"<g id="joint-table" font-family="{family}" font-size="1.8" fill="#1c302a">"##).unwrap();
+        for (i, (cells, weight)) in table.iter().enumerate() {
+            let y = MARGIN + 6. + pitch * i as f64;
+            for (dx, cell) in cells {
+                write!(svg, r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#, left + dx, super::esc(cell)).unwrap();
+            }
+        }
+        svg.push_str("</g>");
     }
-    let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
+    let (title_lines, title_font) = title_lines(&title, available_w - 8.);
     let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
-    write!(svg, r##"<g font-family="{family}" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
+    let heading: String = title_lines
+        .iter()
+        .zip(if title_lines.len() == 1 { [8., 8.] } else { [4.5, 8.5] })
+        .map(|(line, dy)| format!(r#"<text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text>"#, bottom + dy, super::esc(line)))
+        .collect();
+    write!(svg, r##"<g font-family="{family}" fill="#1c302a">{heading}<text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
     let r = width - MARGIN - 54.;
     let ry = bottom + 23.;
     write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">{ruler_label}</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
     Ok(json!({"svg":svg,"sheet":metadata}))
 }
 
+/// A line of the joint table: its cells with their offsets, and its weight.
+type JointLine = (Vec<(f64, String)>, &'static str);
+
+/// The closest the table's lines come.
+const JOINT_PITCH: f64 = 2.1;
+
 /// #236: each joint's effective method, gap, fillet radius and socket depth or
-/// overlap (drawing units, no unit suffix), as the joint sheet lists them.
-fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, style: Style) {
+/// overlap (drawing units, no unit suffix), as the joint sheet lists them. A
+/// joint's title is wider than a column: it has lines of its own.
+fn joint_lines(
+    spec: &bikecraft_core::models::FrameSpec,
+    joints: &[Effective],
+    style: Style,
+) -> Vec<JointLine> {
+    if joints.is_empty() {
+        return Vec::new();
+    }
     let language = style.language;
     let header = [
         language.choose(
@@ -663,13 +787,31 @@ fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, 
             "Encaixe",
         ),
     ];
-    write!(
-        svg,
-        r##"<g id="joint-table" font-family="{family}" font-size="1.8" fill="#1c302a">"##
-    )
-    .unwrap();
-    let columns = [0., 22., 52., 60., 67.];
-    let cells = |row: &Effective| {
+    let columns = [0., 22., 52., 60., 66.];
+    let titles: Vec<String> = joints
+        .iter()
+        .map(|j| bikecraft_core::joint_title(language as usize, spec, &j.id))
+        .collect();
+    let mut lines = vec![(
+        columns.into_iter().zip(header.map(str::to_owned)).collect(),
+        r#" font-weight="600""#,
+    )];
+    for (row, title) in joints.iter().zip(&titles) {
+        // Two added tubes may read the same: then each title shows its id.
+        let tube = row.id.strip_prefix("extra:").and_then(|id| id.rsplit_once(':'));
+        let title = bikecraft_core::unique(title.clone(), tube.map_or("", |t| t.0), &titles);
+        let fits = |text: &str| super::cable_drawing::width(text, style) * 1.8 <= JOINT_TABLE - 4.;
+        let mut text = String::new();
+        for c in title.chars() {
+            text.push(c);
+            if !fits(&text) {
+                // Break at the last space, else inside the word.
+                let at = text.rfind(' ').unwrap_or(text.len() - c.len_utf8());
+                let rest = text.split_off(at);
+                lines.push((vec![(0., std::mem::replace(&mut text, rest.trim_start().to_owned()))], ""));
+            }
+        }
+        lines.push((vec![(0., text)], ""));
         let value = |keys: &[&str]| {
             keys.iter()
                 .find_map(|k| row.number(k))
@@ -682,31 +824,15 @@ fn joint_table(svg: &mut String, joints: &[Effective], left: f64, family: &str, 
                         .to_owned()
                 })
         };
-        [
-            row.id.clone(),
+        let cells = [
             method_label(language, row.method).to_owned(),
             value(&["gap_mm", "adhesive_gap_mm"]),
             value(&["fillet_radius_mm"]),
             value(&["socket_depth_mm", "overlap_mm"]),
-        ]
-    };
-    for (i, row) in std::iter::once(header.map(str::to_owned))
-        .chain(joints.iter().map(cells))
-        .enumerate()
-    {
-        let y = MARGIN + 6. + 3. * i as f64;
-        let weight = if i == 0 { r#" font-weight="600""# } else { "" };
-        for (cell, dx) in row.iter().zip(columns) {
-            write!(
-                svg,
-                r#"<text x="{:.1}" y="{y:.1}"{weight}>{}</text>"#,
-                left + dx,
-                super::esc(cell)
-            )
-            .unwrap();
-        }
+        ];
+        lines.push((columns.into_iter().skip(1).zip(cells).collect(), ""));
     }
-    svg.push_str("</g>");
+    lines
 }
 
 fn method_label(language: Language, method: Option<Method>) -> &'static str {
@@ -758,6 +884,29 @@ fn method_label(language: Language, method: Option<Method>) -> &'static str {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    /// F-R15-01: the title is cut by letters, never inside one, whatever it is made of.
+    #[test]
+    fn no_title_and_no_width_stops_the_title_block() {
+        // One, two, three and four byte letters, a combining mark, emoji sequences.
+        let pieces = [
+            "a", "ź", "中", "𝔅", "e\u{301}", "👨\u{200d}👩\u{200d}👧", "🇮🇹", " ", "W", "½",
+        ];
+        for piece in pieces {
+            for other in pieces {
+                for count in [1, 2, 7, 23, 60, 150] {
+                    let title: String = (0..count)
+                        .map(|i| if i % 5 == 4 { other } else { piece })
+                        .collect();
+                    for width in 0..=280 {
+                        let (lines, font) = super::title_lines(&title, f64::from(width));
+                        assert!(!lines.is_empty() && lines.len() <= 2, "{title:?} {width}");
+                        assert!(font > 0.0, "{title:?} {width}: {font}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn sheet_revision_matches_the_archive_revision() {

@@ -5,7 +5,7 @@
     "de": "Auf Endschablone",
     "es": "En plantilla de extremo",
     "fr": "Sur le gabarit d’extrémité",
-    "pt": "No molde da ponta"
+    "pt": "No molde da extremidade"
   },
   "miter.paperWrap": {
     "it": "Sviluppo su carta {paper} mm · nominale {nominal} mm",
@@ -60,8 +60,8 @@
     "en": "Add a frame bag in Components › Bags and loads to export its template.",
     "de": "Füge unter Komponenten › Taschen und Ladung eine Rahmentasche hinzu, um ihre Schablone zu exportieren.",
     "es": "Añade una bolsa de cuadro en Componentes › Bolsas y cargas para exportar su plantilla.",
-    "fr": "Ajoute une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
-    "pt": "Adiciona uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
+    "fr": "Ajoutez une sacoche de cadre dans Composants › Sacoches et charges pour exporter son gabarit.",
+    "pt": "Adicione uma bolsa de quadro em Componentes › Bolsas e cargas para exportar o seu molde."
   },
   "officina.bagTiles": {
     "it": "{count} fogli A4 ({columns} × {rows})",
@@ -125,15 +125,15 @@
     "de": "OBEN 0° an der Markierung am Rohr ausrichten, Druck nach außen.",
     "es": "Alinea ARRIBA 0° con la marca del tubo, con la impresión hacia fuera.",
     "fr": "Aligner HAUT 0° sur le repère du tube, face imprimée vers l’extérieur.",
-    "pt": "Alinhe TOPO 0° com a marca no tubo, com a impressão para fora."
+    "pt": "Alinhe a linha CIMA 0° com a marca no tubo, com a impressão para fora."
   },
   "miter.drill.single": {
     "it": "{wrap} · {hole} · riferimento all’estremità del tubo",
     "en": "{wrap} · {hole} · datum at the tube end",
     "de": "{wrap} · {hole} · Bezug am Rohrende",
     "es": "{wrap} · {hole} · referencia en el extremo del tubo",
-    "fr": "{wrap} · {hole} · référence en bout de tube",
-    "pt": "{wrap} · {hole} · referência na ponta do tubo"
+    "fr": "{wrap} · {hole} · référence à l’extrémité du tube",
+    "pt": "{wrap} · {hole} · referência na extremidade do tubo"
   },
   "miter.drill.partial": {
     "it": "Parziale",
@@ -156,8 +156,8 @@
     "en": "{wrap} · {holes} holes · datum at the tube end",
     "de": "{wrap} · {holes} Bohrungen · Bezug am Rohrende",
     "es": "{wrap} · {holes} agujeros · referencia en el extremo del tubo",
-    "fr": "{wrap} · {holes} trous · référence en bout de tube",
-    "pt": "{wrap} · {holes} furos · referência na ponta do tubo"
+    "fr": "{wrap} · {holes} trous · référence à l’extrémité du tube",
+    "pt": "{wrap} · {holes} furos · referência na extremidade do tubo"
   },
   "miter.holes.title": {
     "it": "Fori sulla dima",
@@ -202,7 +202,7 @@
   "officina.loadFailed": {
     "it": "Impossibile caricare l'officina. Controlla la connessione e riprova.",
     "en": "The workshop could not be loaded. Check the connection and try again.",
-    "de": "Die Werkstatt konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "de": "Die Werkstatt konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
     "es": "No se pudo cargar el taller. Comprueba la conexión y vuelve a intentarlo.",
     "fr": "Impossible de charger l'atelier. Vérifiez la connexion et réessayez.",
     "pt": "Não foi possível carregar a oficina. Verifique a ligação e tente novamente."
@@ -214,5 +214,6 @@
     "es": "Carga antes un perfil de máquina o un ejemplo.",
     "fr": "Chargez d’abord un profil machine ou un exemple.",
     "pt": "Carregue primeiro um perfil de máquina ou um exemplo."
-  }
+  },
+  "officina.noShopSheet": {"it": "Questi tubi hanno la sagoma ma non la scheda di taglio: {tubes}.", "en": "These tubes have a template but no shop sheet: {tubes}.", "de": "Diese Rohre haben eine Schablone, aber keine Werkstattzeichnung: {tubes}.", "es": "Estos tubos tienen plantilla pero no plano de taller: {tubes}.", "fr": "Ces tubes ont un gabarit mais pas de fiche de coupe : {tubes}.", "pt": "Estes tubos têm molde, mas não têm folha de oficina: {tubes}."}
 }

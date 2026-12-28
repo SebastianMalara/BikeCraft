@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use crate::{geometry, Resources};
 use crate::{
     geometry::{add, cross, dot, norm, scale, sub, unit},
-    miter_exports::{Options, Template},
+    miter_exports::{Language, Options, Template},
     models::FrameSpec,
     CoreError, CoreResult,
 };
@@ -26,6 +26,66 @@ const STEPS: usize = 720;
 const EPS: f64 = 1e-8;
 
 // Wraps may use a sampled host instead of the CAD envelope.
+/// The Italian title of a standard joint; `miter_exports` has the other five.
+fn italian_title(joint: &str) -> Option<&'static str> {
+    Some(match joint {
+        "seat_bb" => "Piantone → movimento",
+        "top_head" => "Orizzontale → tubo sterzo",
+        "top_seat" => "Orizzontale → piantone",
+        "down_head" => "Obliquo → tubo sterzo",
+        "down_bb" => "Obliquo → movimento",
+        "down_bb_seat" => "Obliquo → movimento e piantone",
+        "seat_left_seat" => "Fodero alto sinistro → piantone",
+        "seat_drive_seat" => "Fodero alto destro → piantone",
+        "chain_left_bb" => "Fodero basso sinistro → movimento",
+        "chain_drive_bb" => "Fodero basso destro → movimento",
+        "seat_left_dropout" => "Fodero alto sinistro → forcellino",
+        "seat_drive_dropout" => "Fodero alto destro → forcellino",
+        "chain_left_dropout" => "Fodero basso sinistro → forcellino",
+        "chain_drive_dropout" => "Fodero basso destro → forcellino",
+        "seat_bridge_drive" => "Ponticello foderi alti → fodero destro",
+        "seat_bridge_left" => "Ponticello foderi alti → fodero sinistro",
+        "chain_bridge_drive" => "Ponticello foderi bassi → fodero destro",
+        "chain_bridge_left" => "Ponticello foderi bassi → fodero sinistro",
+        _ => return None,
+    })
+}
+
+/// "Added tube → host", for the tube `id` of the frame.
+fn extra_title(language: Language, spec: &FrameSpec, id: &str, host: &str) -> String {
+    let tubes = crate::FamilyTubes::of_spec(spec);
+    let name = crate::hole_wrap::host_name(language, &tubes, id);
+    // A tube the person named keeps its id apart; the title is the general one.
+    let name = if name == id {
+        language.extra_tube().into()
+    } else {
+        name
+    };
+    let host = if host == "seat_tube" && spec.tandem_variant.is_some() {
+        "stoker-seat"
+    } else {
+        host.strip_prefix("rear_").unwrap_or(host)
+    };
+    format!("{name} → {}", crate::hole_wrap::host_name(language, &tubes, host))
+}
+
+/// The title a joint's template prints, for lists that name it elsewhere.
+pub fn joint_title(language: usize, spec: &FrameSpec, joint: &str) -> String {
+    use Language::*;
+    let language = [It, En, De, Es, Fr, Pt][language];
+    let extra = joint.strip_prefix("extra:").and_then(|j| j.rsplit_once(':'));
+    let Some((id, end)) = extra else {
+        return language.label(joint, italian_title(joint).unwrap_or(joint)).to_owned();
+    };
+    let topology = spec.topology.as_ref();
+    let host = topology.and_then(|topology| {
+        let tube = topology.extra_tubes.iter().find(|tube| tube.id == id)?;
+        let attachment = if end == "start" { &tube.start } else { &tube.end };
+        Some(topology.mating_host(&tube.id, attachment))
+    });
+    extra_title(language, spec, id, host.unwrap_or_default())
+}
+
 struct Target {
     envelope: cutter::Target,
     surface: Option<(std::rc::Rc<[wrap::Plane]>, f64)>,
@@ -1057,31 +1117,23 @@ fn study_output(
         None
     };
     let extra_role;
-    let (role, label, rear) = match joint {
-        "seat_bb" => ("seat_tube", "Piantone → movimento", false),
-        "top_head" => ("top_tube", "Orizzontale → sterzo", false),
-        "top_seat" => ("top_tube", "Orizzontale → piantone", false),
-        "down_head" => ("down_tube", "Obliquo → sterzo", false),
-        "down_bb" => ("down_tube", "Obliquo → movimento", false),
-        "down_bb_seat" => ("down_tube", "Obliquo → movimento e piantone", false),
-        "seat_left_seat" => ("seat_left", "Fodero alto sinistro → piantone", true),
-        "seat_drive_seat" => ("seat_drive", "Fodero alto destro → piantone", true),
-        "chain_left_bb" => ("chain_left", "Fodero basso sinistro → movimento", true),
-        "chain_drive_bb" => ("chain_drive", "Fodero basso destro → movimento", true),
-        "seat_left_dropout" => ("seat_left", "Fodero alto sinistro → forcellino", true),
-        "seat_drive_dropout" => ("seat_drive", "Fodero alto destro → forcellino", true),
-        "chain_left_dropout" => ("chain_left", "Fodero basso sinistro → forcellino", true),
-        "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
-        "seat_bridge_drive" => ("seat_bridge", "Ponticello alto → fodero destro", true),
-        "seat_bridge_left" => ("seat_bridge", "Ponticello alto → fodero sinistro", true),
-        "chain_bridge_drive" => ("chain_bridge", "Ponticello basso → fodero destro", true),
-        "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),
+    let (role, rear) = match joint {
+        "seat_bb" => ("seat_tube", false),
+        "top_head" | "top_seat" => ("top_tube", false),
+        "down_head" | "down_bb" | "down_bb_seat" => ("down_tube", false),
+        "seat_left_seat" | "seat_left_dropout" => ("seat_left", true),
+        "seat_drive_seat" | "seat_drive_dropout" => ("seat_drive", true),
+        "chain_left_bb" | "chain_left_dropout" => ("chain_left", true),
+        "chain_drive_bb" | "chain_drive_dropout" => ("chain_drive", true),
+        "seat_bridge_drive" | "seat_bridge_left" => ("seat_bridge", true),
+        "chain_bridge_drive" | "chain_bridge_left" => ("chain_bridge", true),
         _ if extra.is_some() => {
             extra_role = format!("extra_tube_{}", extra.unwrap().0["id"].as_str().unwrap());
-            (extra_role.as_str(), joint, false)
+            (extra_role.as_str(), false)
         }
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
+    let label = italian_title(joint).unwrap_or(joint);
     let is_head = matches!(joint, "top_head" | "down_head");
     let dropout = joint.ends_with("_dropout");
     let bridge = extra.is_none() && role.ends_with("_bridge");
@@ -1460,29 +1512,7 @@ fn study_output(
             Some(topology.mating_host(&tube.id, attachment))
         });
         let host = t[format!("{end}_host")].as_str().or(anchor).unwrap_or("");
-        let id = t["id"].as_str().unwrap();
-        let name = crate::hole_wrap::host_name(language, id);
-        let name = if name == id {
-            language.choose(
-                "Tubo aggiuntivo",
-                "Extra tube",
-                "Zusatzrohr",
-                "Tubo adicional",
-                "Tube supplémentaire",
-                "Tubo adicional",
-            )
-        } else {
-            name
-        };
-        let host_id = if host == "seat_tube" && spec.tandem_variant.is_some() {
-            "stoker-seat"
-        } else {
-            host.strip_prefix("rear_").unwrap_or(host)
-        };
-        extra_label = format!(
-            "{name} → {}",
-            crate::hole_wrap::host_name(language, host_id)
-        );
+        extra_label = extra_title(language, spec, t["id"].as_str().unwrap(), host);
         label = &extra_label;
         host_surface(host, None)?
     } else if bridge {
@@ -1858,7 +1888,7 @@ fn study_output(
                 })
             })
             .collect();
-        crate::hole_wrap::place(&rows, &wrap, false, language)
+        crate::hole_wrap::place(drill_rows, &rows, &wrap, false, language)
     } else {
         Vec::new()
     };
@@ -1906,7 +1936,10 @@ fn study_output(
                 source.profile.first().map(|s| s[1]),
             )
     });
-    let svg = template.as_ref().map(Template::svg);
+    let (svg, unavailable) = match &template {
+        Some(template) => template.svg_unless_refused(&output)?,
+        None => (None, None),
+    };
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
     let basis = if head_diameters.is_some() {
@@ -2048,6 +2081,9 @@ fn study_output(
         });
         result["clock_wrap_mm"] = json!(clock);
     }
+    if let Some(why) = unavailable {
+        result["template_unavailable"] = why;
+    }
     if let [_, (start, end, diameters)] = envelopes.as_slice() {
         result["additional_target"] = json!({"start_mm":start,"end_mm":end,
             "outside_diameters_mm":diameters,"diameter_basis":"project"});
@@ -2134,6 +2170,33 @@ fn study_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bridge_templates_name_the_bridge_in_italian() {
+        let catalog =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let document = crate::documents::load_document(&document).unwrap();
+        let spec = crate::models::frame_spec(&document["geometry"]).unwrap();
+        for (joint, name) in [
+            (
+                "chain_bridge_drive",
+                "Ponticello foderi bassi → fodero destro",
+            ),
+            (
+                "seat_bridge_left",
+                "Ponticello foderi alti → fodero sinistro",
+            ),
+        ] {
+            let options = Default::default();
+            let report = study(&spec, &resources, joint, None, false, options).unwrap();
+            assert!(report.to_string().contains(name), "{joint}");
+        }
+    }
 
     #[test]
     fn coaxial_overlap_integrates_a_known_annular_volume() {

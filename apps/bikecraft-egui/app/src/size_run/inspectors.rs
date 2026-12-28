@@ -22,7 +22,7 @@ impl Link {
         if self.part.is_empty() || self.command == "assisted_fit" {
             return title.to_owned();
         }
-        format!("{title} · {}", crate::workspace::part_label(l, &self.part))
+        format!("{title} · {}", crate::workspace::part_label(l, &Default::default(), &self.part))
     }
     pub fn open(&self, app: &mut BikeCraftApp, ctx: &egui::Context, measurements: &Value) {
         app.run_command(self.command, ctx);
@@ -91,7 +91,7 @@ fn links(code: &str, w: &Value) -> Vec<Link> {
     commands.iter().map(|cmd| Link::new(cmd, "")).collect()
 }
 
-fn description(l: Lang, code: &str, w: &Value) -> String {
+fn description(l: Lang, tubes: &bikecraft_core::FamilyTubes, code: &str, w: &Value) -> String {
     let detail = &w["detail"];
     let key = format!("joints.note.{code}");
     if l.has(&key) {
@@ -99,12 +99,12 @@ fn description(l: Lang, code: &str, w: &Value) -> String {
         return l.f(&key, &[("joint", l.t(&format!("shop.jointLabels.{joint}"))), ("value", &mm(l, &detail["value"]))]);
     }
     match code {
-        "butt_short" | "sockets_overlap" => crate::forms::officina::cut_diagnostic(l, detail),
+        "butt_short" | "sockets_overlap" => crate::forms::officina::cut_diagnostic(l, tubes, detail),
         "angle_limit" => format!(
-            "{} · {} {:+.1}°",
+            "{} · {} {}°",
             l.t("run.angle_limit"),
             l.t(if detail["field"] == "head_angle" { "run.ha" } else { "run.sa" }),
-            detail["change_deg"].as_f64().unwrap_or_default()
+            l.signed_number(detail["change_deg"].as_f64().unwrap_or_default(), 1)
         ),
         "toe_unchecked" if detail["missing"] == "shoes" => l.t("run.addShoes").into(),
         "toe_unchecked" => l.t("run.shoes").into(),
@@ -125,11 +125,11 @@ fn description(l: Lang, code: &str, w: &Value) -> String {
     }
 }
 
-pub(super) fn diagnostics(ui: &mut Ui, l: Lang, row: &Value, link: &mut Option<Link>) {
+pub(super) fn diagnostics(ui: &mut Ui, l: Lang, tubes: &bikecraft_core::FamilyTubes, row: &Value, link: &mut Option<Link>) {
     for w in row["warnings"].as_array().into_iter().flatten().chain(row["review"].as_array().into_iter().flatten()) {
         let code = w["code"].as_str().or_else(|| w.as_str()).unwrap_or_default();
         ui.horizontal_wrapped(|ui| {
-            ui.label(description(l, code, w)).on_hover_text(w["path"].as_str().unwrap_or_default());
+            ui.label(description(l, tubes, code, w)).on_hover_text(w["path"].as_str().unwrap_or_default());
             for dest in links(code, w) {
                 if inspection_link(ui, dest.label(l)).clicked() {
                     *link = Some(dest);
@@ -300,6 +300,13 @@ mod tests {
         assert_eq!(app.doc().history.current(), start + 1);
         app.go_to(start);
         assert_eq!(app.doc().document, large);
+    }
+
+    #[test]
+    fn a_changed_angle_uses_the_decimal_mark() {
+        let warning = json!({"detail":{"field":"head_angle","change_deg":1.5}});
+        let text = description(Lang::De, &Default::default(), "angle_limit", &warning);
+        assert!(text.ends_with("+1,5°"), "{text}");
     }
 
     #[test]
