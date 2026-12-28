@@ -2532,3 +2532,42 @@ fn an_end_wrap_numbers_a_hole_from_the_whole_tube() {
         }
     }
 }
+
+/// Round 20, M9: a wrap refused only for its captions still answers with its
+/// numbers; a print or a file of it is refused. Two ports on one spot of a
+/// 20 mm brace, whose names are wider than its wrap.
+#[test]
+fn a_refused_template_keeps_the_numbers_of_the_cut() {
+    let r = resources();
+    let study: Value = serde_json::from_str(include_str!("../../../examples/custom-joint-frame-study.json")).unwrap();
+    let guides: Vec<Value> = ["a", "b"]
+        .iter()
+        .map(|c| json!({"id":c.repeat(32),"kind":"port","tube":"brace","length_mm":6,"width_mm":4,"channels":1,"stand_off_mm":0,
+            "placement":{"reference":"start","offset_mm":60,"around":"angle","angle_deg":90}}))
+        .collect();
+    let doc = assembly::set_cables(&study, &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    let ask = |joint: &str, extra: Value| {
+        let mut payload = json!({"document":doc,"joint":joint,"template_language":"en"});
+        for (key, value) in extra.as_object().into_iter().flatten() {
+            payload[key] = value.clone();
+        }
+        crate::execute(&json!({"contract_version":1,"operation":"frame.miter","payload":payload}), &r)
+    };
+    for joint in ["extra:brace:start", "drill:brace"] {
+        let answer = ask(joint, json!({}));
+        assert_eq!(answer["ok"], true, "{joint}: {}", answer["errors"]);
+        let result = &answer["result"];
+        assert!(result["template_svg"].is_null(), "{joint}");
+        assert_eq!(result["template_unavailable"]["subcode"], "caption_room", "{joint}");
+        assert!(result["template_unavailable"]["message"].as_str().unwrap().starts_with("There is no room"), "{joint}");
+        if joint == "drill:brace" {
+            assert_eq!(result["holes"].as_array().unwrap().len(), 2);
+        } else {
+            assert!(result["samples"].as_array().unwrap().len() > 100 && result["outer_depth_range_mm"].is_array(), "{result}");
+        }
+        for print in [json!({"template_format":"pdf"}), json!({"template_format":"dxf"}), json!({"include_template_geometry":true})] {
+            let refused = ask(joint, print.clone());
+            assert_eq!(refused["errors"][0]["subcode"], "caption_room", "{joint} {print}: {refused}");
+        }
+    }
+}

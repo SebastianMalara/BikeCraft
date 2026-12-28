@@ -1090,16 +1090,8 @@ fn template_sheet(
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
         if prints(label.frame, plan.origin, viewport) {
-            let (x, anchor) = if label.centered {
-                let half = text_width(&label.text, 3.2) / 2. + 2.;
-                let right = MARGIN + (geometry.width - plan.origin[0]).min(viewport[0]);
-                (
-                    x.min(right - half).max(MARGIN + half),
-                    r#" text-anchor="middle""#,
-                )
-            } else {
-                (x, "")
-            };
+            // Where the layout checked it: no clamp moves it after.
+            let anchor = if label.centered { r#" text-anchor="middle""# } else { "" };
             svg.push_str(&format!(
                 r#"<text x="{x:.3}" y="{y:.3}"{anchor} font-size="3.2" fill="{}">{}</text>"#,
                 ink.mark,
@@ -1488,6 +1480,18 @@ mod tests {
             templates,
             shop_sheets: None,
         }
+    }
+
+    /// Round 20, S9: a braze mark's number by the seam prints where the layout
+    /// checked it, not where a clamp would move it.
+    #[test]
+    fn a_caption_by_the_seam_prints_where_it_was_checked() {
+        let mut pack = pack("a4", vec![(100., 80.)]);
+        pack.templates[0].geometry.hole_labels =
+            vec![HoleLabel { center: None, centered: true, text: "7".into(), x: 1.8, y: 40., frame: [0.7, 37., 2.9, 41.] }];
+        let svg: String = pages(&pack).unwrap().iter().map(|page| page.svg.as_str()).collect();
+        let tag = svg.split("<text ").find(|t| t.contains(">7</text>")).expect("the number is drawn");
+        assert!(tag.starts_with(&format!(r#"x="{:.3}""#, MARGIN + 1.8)), "{tag}");
     }
 
     /// F-R16-01: the contents table's headers, as drawn, stand apart.

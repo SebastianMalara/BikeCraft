@@ -615,7 +615,7 @@ pub(crate) fn drill_study(
                 ..Default::default()
             },
         );
-    template.check_captions()?;
+    let (svg, unavailable) = template.svg_unless_refused(output)?;
     let diameter = length / std::f64::consts::PI;
     let mut result = json!({
         "joint": format!("drill:{host}"), "status": "drill_only",
@@ -623,9 +623,12 @@ pub(crate) fn drill_study(
             "seam_direction": seam, "quarter_turn_direction": wrap.side},
         "wrap_mm": length, "holes": report(&holes,false),
         "skipped_holes": skipped.iter().map(|r| json!({"id": r["id"], "reason": "wrap_length"})).collect::<Vec<_>>(),
-        "template_svg": template.svg(),
+        "template_svg": svg,
         "limitations": ["Hole centres and outlines are developed on the outer wall at the resolved positions; mark and check them on the actual tube."],
     });
+    if let Some(why) = unavailable {
+        result["template_unavailable"] = why;
+    }
     if output.geometry {
         result["template_geometry"] = template.geometry();
     }

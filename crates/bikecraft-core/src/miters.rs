@@ -1936,10 +1936,10 @@ fn study_output(
                 source.profile.first().map(|s| s[1]),
             )
     });
-    if let Some(template) = &template {
-        template.check_captions()?;
-    }
-    let svg = template.as_ref().map(Template::svg);
+    let (svg, unavailable) = match &template {
+        Some(template) => template.svg_unless_refused(&output)?,
+        None => (None, None),
+    };
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
     let basis = if head_diameters.is_some() {
@@ -2080,6 +2080,9 @@ fn study_output(
             "axis_u":source.section.axes[0], "axis_v":source.section.axes[1],
         });
         result["clock_wrap_mm"] = json!(clock);
+    }
+    if let Some(why) = unavailable {
+        result["template_unavailable"] = why;
     }
     if let [_, (start, end, diameters)] = envelopes.as_slice() {
         result["additional_target"] = json!({"start_mm":start,"end_mm":end,

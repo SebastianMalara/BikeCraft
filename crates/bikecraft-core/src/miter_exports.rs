@@ -1291,9 +1291,23 @@ impl<'a> Template<'a> {
     pub(crate) fn geometry(&self) -> Value {
         self.paper().paper_geometry()
     }
+    /// The template's SVG. Captions that do not fit refuse a print or a file
+    /// (a format, or the geometry a pack prints). A request for numbers keeps
+    /// them and is told, as `template_unavailable`, why there is no template.
+    pub(crate) fn svg_unless_refused(&self, output: &Options) -> CoreResult<(Option<String>, Option<Value>)> {
+        match self.check_captions() {
+            Ok(()) => Ok((Some(self.svg()), None)),
+            Err(e) if output.format.is_none() && !output.geometry => {
+                let why = json!({"code": e.code, "subcode": e.subcode(), "message": e.message});
+                Ok((None, Some(why)))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Refuses a wrap on which some hole can be given neither its words nor a
     /// number, on screen as on paper.
-    pub(crate) fn check_captions(&self) -> CoreResult<()> {
+    fn check_captions(&self) -> CoreResult<()> {
         if self.try_captions().is_some() && self.paper().try_captions().is_some() {
             return Ok(());
         }
@@ -2169,14 +2183,8 @@ impl<'a> Template<'a> {
                     let [x, y] = project([caption.middle(), caption.baseline(i)]);
                     {
                         let half = line.len() as f64;
-                        let right = MARGIN + (self.width - x0).min(view_w);
-                        self.pdf_text(
-                            &mut content,
-                            (x - half).min(right - 2. * half - 1.).max(MARGIN + 1.),
-                            y,
-                            11.,
-                            line,
-                        );
+                        // Where the layout checked it: no clamp moves it after.
+                        self.pdf_text(&mut content, x - half, y, 11., line);
                     }
                     continue;
                 }
@@ -2695,5 +2703,29 @@ mod tests {
         let last = tiles.origin(2, 2);
         assert!(last[0] + tiles.viewport[0] >= 500.);
         assert!(last[1] + tiles.viewport[1] >= 398.);
+    }
+
+    /// Round 20, S9: a braze mark's number by the seam prints where the layout
+    /// checked it, not where a clamp would move it.
+    #[test]
+    fn a_braze_number_by_the_seam_prints_where_it_was_checked() {
+        let mark: WrapHole = serde_json::from_value(json!({"id":"m","number":7,"braze":"mark","drive_first":false,
+            "head_at_top":false,"center":[0.6, 100.],"outlines":[[[0.2, 100.], [0.6, 99.6], [1.0, 100.], [0.6, 100.4], [0.2, 100.]]],
+            "radius":0.4,"angle_deg":0.,"caption":["7","7"]}))
+        .unwrap();
+        let template = Template::drill("Drill", Language::En, 100., false).with_holes(vec![mark]).paper();
+        let geometry = template.geometry();
+        let label = geometry["hole_labels"].as_array().unwrap().iter().find(|l| l["text"] == "7").unwrap();
+        let x = label["x"].as_f64().unwrap();
+        assert!(x < 2., "the number is not by the seam: {x}");
+        let format = Export::parse(Some(&json!("pdf")), Some(&json!("a4")), None).unwrap().unwrap();
+        let export = template.export(format, "drill-test", "", [31.8; 2]);
+        use base64::Engine;
+        let file = base64::engine::general_purpose::STANDARD.decode(export["content_base64"].as_str().unwrap()).unwrap();
+        let file = String::from_utf8_lossy(&file);
+        let lines: Vec<&str> = file.lines().collect();
+        let at = lines.windows(2).find(|w| w[1] == "(7) Tj").map(|w| w[0].split(' ').next().unwrap().parse::<f32>().unwrap()).unwrap();
+        // A one-figure caption starts a millimetre left of its middle.
+        assert!((at - pt(MARGIN + x - 1.)).abs() < 0.05, "{at} {}", pt(MARGIN + x - 1.));
     }
 }
