@@ -3528,6 +3528,25 @@ fn a_kept_support_is_not_called_unavailable_for_a_refused_one() {
     assert_eq!(error(&mut h).as_deref(), Some(Lang::It.t("special.power.rackError")));
 }
 
+/// Before the first Save there is no saved support to miss, with a down tube or without.
+#[test]
+fn a_motor_never_saved_is_not_told_its_support_is_unavailable() {
+    for omit_down_tube in [false, true] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        if omit_down_tube {
+            let mut document = app(&mut h).doc().document.clone();
+            let frame = if document["frame"].is_object() { &mut document["frame"] } else { &mut document };
+            frame["geometry"]["topology"] = serde_json::json!({"omit_down_tube": true});
+            app(&mut h).commit(document, "test", "");
+        }
+        assert!(crate::forms::studi::saved_power(&app(&mut h).doc().document).is_none());
+        app(&mut h).open_command("power_unit");
+        h.run_steps(8);
+        answer_a_refused_rack(&mut h);
+        assert_eq!(host_notes(&mut h), Vec::<String>::new(), "omit_down_tube {omit_down_tube}");
+    }
+}
+
 /// A kept support whose host has gone still says so, and stays in the list to repair.
 #[test]
 fn a_kept_support_without_its_host_still_says_so() {

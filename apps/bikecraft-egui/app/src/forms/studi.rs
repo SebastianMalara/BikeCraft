@@ -809,8 +809,13 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         sel.remove(POWER_PREVIEW);
         let ctx = Ctx { sel: &sel, ..*ctx };
         let inputs = study.inputs(&ctx);
-        let fail = preview_in(&KEPT, &ctx, study, &inputs).err().map(|e| ctx.app.engine.failure(e));
-        (inputs[CONFIG]["battery_mount"].as_str().unwrap_or_default().to_owned(), fail)
+        // A solved motor names its support, the solver's own before any Save; a refused one
+        // has only what was saved, which may be nothing.
+        let mount = |config: &Value| config["battery_mount"].as_str().unwrap_or_default().to_owned();
+        match preview_in(&KEPT, &ctx, study, &inputs) {
+            Ok(solved) => (mount(&solved.result[CONFIG]), None),
+            Err(e) => (mount(&inputs[CONFIG]), Some(ctx.app.engine.failure(e))),
+        }
     });
     let solved = preview(ctx, study, &inputs);
     let kept = kept.filter(|_| solved.is_err());
@@ -965,7 +970,8 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 None => (mount, solved.as_ref().err()),
             };
             let invalid_host = refused.is_some_and(|error| error.contains("rear rack") || error.contains("down tube"));
-            if (invalid_host || !offered(spoken)) && shown_error.is_none() {
+            // With no support named there is none saved to repair; the reason is said below.
+            if !spoken.is_empty() && (invalid_host || !offered(spoken)) && shown_error.is_none() {
                 let repair = if ctx.lang.has("diagram.pu.repairMount") { ctx.t("diagram.pu.repairMount") } else { fallback(spoken) };
                 form.notes.push(repair.to_owned());
             }
