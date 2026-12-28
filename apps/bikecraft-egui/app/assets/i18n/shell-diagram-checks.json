@@ -935,5 +935,13 @@
     "es": "Primero monta el manillar y la potencia en Componentes › Tren delantero.",
     "fr": "Montez d’abord le cintre et la potence dans Composants › Avant.",
     "pt": "Primeiro monte o guiador e o avanço em Componentes › Dianteira."
+  },
+  "diagram.check_steering.stray_lever": {
+    "it": "{field}: nessuna leva può avere questa misura. Correggila o cancellala.",
+    "en": "{field}: no lever can have this size. Correct it or clear it.",
+    "de": "{field}: Kein Hebel kann dieses Maß haben. Korrigiere oder lösche es.",
+    "es": "{field}: ninguna maneta puede tener esta medida. Corrígela o bórrala.",
+    "fr": "{field} : aucun levier ne peut avoir cette cote. Corrigez-la ou effacez-la.",
+    "pt": "{field}: nenhuma manete pode ter esta medida. Corrija-a ou apague-a."
   }
 }
