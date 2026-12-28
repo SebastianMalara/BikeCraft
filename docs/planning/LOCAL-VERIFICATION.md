@@ -4,17 +4,26 @@ Run the gate from a clean checkout of the candidate commit. Install the root
 Rust toolchain (1.93.0 with Clippy, rustfmt and the WebAssembly target) and the
 egui toolchain declared in `apps/bikecraft-egui/rust-toolchain.toml`. The
 [Online build instructions](../deploy/online.md) list the browser and WASM
-tools. Set `NODE_PATH` if Node resolves Playwright outside the checkout.
+tools. Put wasm-bindgen-cli 0.2.130 and Node.js 22.12 or later on PATH. Set
+`NODE_PATH` if Node resolves Playwright outside the checkout. Install
+`.[dev,step-ocp]` for Python 3.11 and 3.12, plus the SolidCraft CLI and
+headless FreeCAD runtime.
 
 ```sh
-BIKECRAFT_PYTHON=/path/to/python-with-pytest scripts/verify-local.sh
+BIKECRAFT_PY311=/path/to/python3.11 \
+BIKECRAFT_PY312=/path/to/python3.12 \
+  scripts/verify-local.sh
 ```
 
-The gate checks rustfmt, Clippy and tests for both Rust workspaces, including
-WASM Clippy for egui. It builds and serves the production Online bundle locally,
-checks the startup Brotli budget, runs the Chromium smoke and dry-runs Wrangler.
-Logs live under `build/local-verification/`. A `PASSED` marker identifies the
-verified commit after all checks finish on the same clean checkout.
+The gate checks tool versions before building. It checks rustfmt, Clippy and
+tests for both Rust workspaces, including WASM Clippy for egui, then builds
+and serves the production Online bundle locally. The Online stage checks
+the startup Brotli budget, runs the Chromium smoke and dry-runs Wrangler.
+The gate also runs both Python suites with the native STEP backend and
+FreeCAD, SolidCraft and OCP checks enabled. The three known STEP failures
+in #304 are recorded in the test reports. Logs and JUnit results live under
+`build/local-verification/`. The `PASSED` marker identifies the verified
+commit after all checks finish on the same clean checkout.
 
 ## Python and CAD integration
 
