@@ -1409,7 +1409,7 @@ all'avvio. L'utente inserisce il token, cerca e seleziona esplicitamente una
 copia; la chiave di decifratura è separata. Errori di token, rete o chiave
 conservano il progetto e permettono di correggere i campi. La conferma precede
 la sostituzione del documento. Il token non viene salvato e la chiave non viene
-inviata al servizio. [Contratto](project-archive.md#apertura-da-studio)
+inviata al servizio. [Contratto](project-archive.md)
 
 ### Consultazione dell'archivio pubblico
 
@@ -1418,7 +1418,7 @@ solo se l'operatore ha configurato un relay all'avvio. Ricerca e selezione sono
 esplicite; l'etichetta distingue i progetti pubblici non cifrati dalle copie
 private. Se un risultato non esiste più, l'errore resta visibile senza sostituire
 il documento. Con modifiche non salvate, l'apertura richiede conferma.
-[Contratto](project-archive.md#consultazione-pubblica-da-studio)
+[Contratto](project-archive.md)
 
 ### Gestione pubblica del proprietario
 
@@ -1427,7 +1427,7 @@ pubblicare il progetto corrente l'utente rivede l'intero JSON, conferma di
 averlo controllato e digita `PUBLIC`. Una modifica del progetto invalida la
 revisione; errori e campi restano visibili per la correzione. La rimozione si
 applica solo al risultato selezionato e richiede conferma. Il token proprietario
-non viene conservato e il campo si svuota alla chiusura. [Contratto](project-archive.md#gestione-pubblica-da-studio)
+non viene conservato e il campo si svuota alla chiusura. [Contratto](project-archive.md)
 
 ### Preset del solo pneumatico
 

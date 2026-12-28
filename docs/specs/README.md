@@ -11,12 +11,12 @@ Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
 | [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Core nativo, parità Python/Rust, confini e integrazioni successive. |
 | [Adapter nativi CLI, MCP e CAD](core-native-adapters.md) | Preparazione, verifica STEP e limiti del modello di studio. |
-| [Studio WASM e Worker](core-wasm-studio.md) | Compilazione locale, parità browser, misure e limiti di distribuzione. |
+| [Studio WASM e Worker (storico)](core-wasm-studio.md) | Lo Studio JavaScript ritirato, revisione `v1.6.1`. |
 | [Core Rust nativo](core-rust-native.md) | Operazioni implementate, compilazione WASM, comandi di verifica, misure e limiti del confine. |
 | [Trasmissione generica](drivetrain-assembly.md) | Corone/cassetta, pedivelle, rapporti, primitive e limiti verificati. |
 | [Scheda di qualifica CNC](cnc-qualification.md) | Prove esistenti sulla simulazione CNC, ambiente richiesto, limiti e checklist dei casi non provati; nessun output produttivo. |
 | [Norme per sterzo e toe clearance](standards-scope.md) | Edizioni, ambito per tipo di bicicletta, cosa manca e quale accesso serve; nessuna soglia né conformità. |
-| [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
+| [UX dello Studio JavaScript (storico)](studio-ux.md) | Registro dell'interfaccia ritirata, revisione `v1.6.1`. |
 | [Geometria cargo longtail](cargo-longtail.md) | Piano posteriore dichiarato, ruote miste 559/406, interasse e distanza ruota-piano; distingue la longtail dal long john e non aggiunge membri strutturali. |
 | [Accettazione delle topologie speciali](special-topology-connectivity.md) | Matrice per topologia con fixture, prove, canali, copertura costruttiva e gap; distingue grafo standalone da `nominal_graph` nativo e criteri #20 espliciti da idee future. |
 | [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
