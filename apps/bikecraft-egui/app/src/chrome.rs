@@ -733,6 +733,7 @@ pub(crate) fn show_dialog(
     name: &str,
     width: f32,
     actions: widgets::Actions,
+    reason: Option<&str>,
     body: &mut dyn FnMut(&mut Ui),
 ) -> (Option<usize>, Rect) {
     // The frame of the dialog and a margin around it.
@@ -744,13 +745,26 @@ pub(crate) fn show_dialog(
         ui.set_max_height(room.y);
         crate::settings::show_scroll_thumb(ui.style_mut());
         let (height, stacked) = widgets::actions_height(ui, width, actions);
+        let t = theme::tokens(ctx);
+        let reason_galley = reason.map(|text| ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), t.text_dim, width));
+        let sp = ui.spacing().item_spacing.y;
+        let reason_room = reason_galley.as_ref().map_or(0.0, |g| g.size().y + 6.0 + sp);
         let scroll = egui::ScrollArea::vertical()
-            .max_height(room.y - height - 12.0 - 2.0 * ui.spacing().item_spacing.y)
+            .max_height((room.y - height - reason_room - 12.0 - 2.0 * sp).max(0.0))
             .min_scrolled_height(0.0)
             .auto_shrink([false, true]);
         widgets::scroll_body(ui, scroll, body);
+        if let Some(galley) = reason_galley {
+            ui.add_space(6.0);
+            let (rect, resp) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
+            ui.painter().galley(rect.min, galley, t.text_dim);
+            if let Some(text) = reason {
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+                resp.on_hover_text(text);
+            }
+        }
         ui.add_space(12.0);
-        clicked = widgets::dialog_actions(ui, stacked, actions);
+        clicked = widgets::dialog_actions(ui, stacked, actions, reason);
     });
     (clicked, modal.response.rect)
 }
@@ -768,7 +782,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             (lang.t("panel.stay"), widgets::Kind::Quiet, true),
         ];
         let skip = usize::from(app.check_typed(app.form().as_ref()));
-        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions[skip..], &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions[skip..], None, &mut |ui| {
             modal_title(ui, lang.t("pending_title"));
             ui.add_space(6.0);
             ui.label(lang.t(if skip == 0 { "pending_body" } else { "p4.runInputs" }));
@@ -791,7 +805,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 (lang.t("dont_save"), widgets::Kind::Secondary, true),
                 (lang.t("cancel"), widgets::Kind::Quiet, true),
             ];
-            let (clicked, _) = show_dialog(&ctx, "close-doc", 400.0, &actions, &mut |ui| {
+            let (clicked, _) = show_dialog(&ctx, "close-doc", 400.0, &actions, None, &mut |ui| {
                 modal_title(ui, &lang.f("close_title", &[("name", &name)]));
                 ui.add_space(6.0);
                 ui.label(lang.t("close_body"));
@@ -813,7 +827,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 return;
             }
             let actions = [(lang.t("cancel"), widgets::Kind::Primary, true), (lang.t("quit_anyway"), widgets::Kind::Secondary, true)];
-            let (clicked, _) = show_dialog(&ctx, "quit", 400.0, &actions, &mut |ui| {
+            let (clicked, _) = show_dialog(&ctx, "quit", 400.0, &actions, None, &mut |ui| {
                 modal_title(ui, lang.t("quit_title"));
                 ui.add_space(6.0);
                 if dirty.len() == 1 {
@@ -836,7 +850,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     if let Some(mut link) = app.link_dialog.take() {
         let actions =
             [(lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()), (lang.t("cancel"), widgets::Kind::Quiet, true)];
-        let (clicked, _) = show_dialog(&ctx, "bgc-link", 440.0, &actions, &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "bgc-link", 440.0, &actions, None, &mut |ui| {
             modal_title(ui, lang.t("paste_link"));
             ui.add_space(8.0);
             ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"))
@@ -853,7 +867,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
     crate::forms::diagram::import_review(app, ui);
     if app.about_open {
-        let (clicked, _) = show_dialog(&ctx, "about", 420.0, &[(lang.t("ok"), widgets::Kind::Primary, true)], &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "about", 420.0, &[(lang.t("ok"), widgets::Kind::Primary, true)], None, &mut |ui| {
             let title = ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
             crate::a11y::heading(ui, &title, "BikeCraft");
             ui.label(env!("CARGO_PKG_VERSION"));

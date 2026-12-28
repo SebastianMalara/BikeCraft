@@ -121,7 +121,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     } else if let Some(w) = &app.archive {
         (w.error.as_ref(), Some(&w.status))
     } else if let Some(review) = &app.import_review {
-        (review.result.as_ref().err(), None)
+        (review.result.as_ref().err().or(review.solve_error.as_ref()), None)
     } else {
         (panel.and_then(|p| p.error.as_ref().or_else(|| p.drive.as_ref()?.error.as_ref())), panel.and_then(|p| p.sel.get("pack_status")))
     };

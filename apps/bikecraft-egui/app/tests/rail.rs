@@ -688,7 +688,8 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
         "archive" => app(&mut h).run(Action::Archive, &ctx),
         "link" => app(&mut h).link_dialog = Some("https://example.com".into()),
         "import review" => {
-            app(&mut h).import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file: "x".into(), result: Err("x".into()) })
+            app(&mut h).import_review =
+                Some(ImportReview { source: ImportSource::Bikegeocalc, file: "x".into(), result: Err("x".into()), solve_error: None })
         }
         // A BicycleCAD file under review asks for its starting preset.
         "starting project" => {

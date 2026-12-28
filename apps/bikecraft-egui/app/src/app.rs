@@ -196,6 +196,8 @@ pub struct ImportReview {
     /// File name or link.
     pub file: String,
     pub result: Result<Imported, String>,
+    /// Translated engine error when reading succeeded but solving failed.
+    pub solve_error: Option<String>,
 }
 
 impl ImportReview {
@@ -1232,7 +1234,7 @@ impl BikeCraftApp {
     }
 
     /// The engine refusing a whole project, outside any panel.
-    fn project_error(&self, fail: &Fail) -> String {
+    pub(crate) fn project_error(&self, fail: &Fail) -> String {
         let text = crate::forms::localize_refusal(self, fail).1;
         let lang = self.lang();
         // No form holds the values "these values" would mean.
@@ -3712,7 +3714,7 @@ impl BikeCraftApp {
         import_label(self.lang(), field)
     }
 
-    fn quantity(&self, value: &Value, unit: &str) -> String {
+    pub(crate) fn quantity(&self, value: &Value, unit: &str) -> String {
         let lang = self.lang();
         let units = self.settings.units;
         match (value.as_f64(), unit) {
@@ -3771,7 +3773,7 @@ impl BikeCraftApp {
         });
         // A file arriving is an attempt: the same refusal twice is said twice.
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result });
+        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result, solve_error: None });
     }
 
     fn worded_now(&self) -> Worded {
@@ -3816,7 +3818,8 @@ impl BikeCraftApp {
             let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
             Imported { document: r["document"].clone(), name, rows, row_keys, notes }
         });
-        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result });
+        self.announcements.retry();
+        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result, solve_error: None });
     }
 
     /// Read a CSV text with its preset and units and show the review: every row
@@ -3877,7 +3880,8 @@ impl BikeCraftApp {
             notes
         });
         let result = result.map(|notes| self.csv_imported(&csv, notes));
-        self.import_review = Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result });
+        self.announcements.retry();
+        self.import_review = Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result, solve_error: None });
     }
 
     /// The review's dimensions and title for the shown model of a CSV import.

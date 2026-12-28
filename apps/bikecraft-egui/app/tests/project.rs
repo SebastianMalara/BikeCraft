@@ -12,7 +12,7 @@ use bikecraft_egui::io::{Action, Msg, Purpose};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 type State = Option<BikeCraftApp>;
 
@@ -533,5 +533,280 @@ fn a_bcad_file_the_core_refuses_names_the_field_and_the_limit() {
         let said = a.import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap_or_else(|| panic!("{lang:?}: accepted"));
         assert_ne!(said, lang.t("refusal.project"), "{lang:?}");
         assert!(said.chars().any(|c| c.is_ascii_digit()), "{lang:?}: no limit: {said}");
+    }
+}
+
+fn harness_sized(size: Vec2, scale: f32, lang: Lang) -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(size).with_pixels_per_point(scale).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    h
+}
+
+fn dialog_labels(h: &Harness<'static, State>) -> Vec<String> {
+    h.query_all_by(|n| n.role() != egui::accesskit::Role::Alert)
+        .filter_map(|n| {
+            let a = n.accesskit_node();
+            a.label().or_else(|| a.value())
+        })
+        .collect()
+}
+
+fn alert_texts(h: &Harness<'static, State>) -> Vec<String> {
+    h.query_all_by(|n| n.role() == egui::accesskit::Role::Alert)
+        .filter_map(|n| n.accesskit_node().label())
+        .collect()
+}
+
+/// Tests 1-2 (+ extra item 1): two-row CSV shows `In the file`, tilt sentence, each row's
+/// own ground Reach (375.3 / 395.5) regardless of the open bike, and Chainstay stays single-value.
+#[test]
+fn import_review_csv_shows_in_file_and_ground_values_per_row() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    app(&mut h).open_sample();
+    settle(&mut h);
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l == "In the file"), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.63°")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Reach: 382 mm; Ground 375.3 mm")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Direct chainstay length: 420 mm") && !l.contains("Ground")), "{labels:?}");
+
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("Reach: 402 mm; Ground 395.5 mm")), "{labels:?}");
+    assert!(!labels.iter().any(|l| l.contains("382 mm")), "row 0 leaked into row 1: {labels:?}");
+}
+
+/// Test 5 (+ extra item 2): level BikeCAD has heading only; BikeCAD without fork tilts;
+/// effective-top-tube.bcad tilts by ~0.91° and shows the sentence and ground values.
+#[test]
+fn import_review_bcad_level_without_fork_and_effective_top_tube() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l == "In the file"), "{labels:?}");
+    assert!(!labels.iter().any(|l| l.contains("With both wheels on the ground")), "{labels:?}");
+    assert!(!labels.iter().any(|l| l.contains("; Ground ")), "{labels:?}");
+
+    // Without fork length, preset fork tilts the frame.
+    let raw = std::fs::read_to_string(repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")).unwrap();
+    let no_fork = raw.replace("<entry key=\"FORK0L\">380</entry>", "");
+    assert_ne!(no_fork, raw, "FORK0L must be removed");
+    let path = scratch("no-fork.bcad");
+    std::fs::write(&path, no_fork).unwrap();
+    open_file(&mut h, Purpose::Bcad, path);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground")), "expected tilt without fork: {labels:?}");
+
+    // effective-top-tube.bcad fixture opens pitched (0.11° on road, ~0.9° on gravel);
+    // verify the sentence and second values explain it without changing the conversion.
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/effective-top-tube.bcad"));
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.11°")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Effective top tube · FCD textfield: 553 mm; Ground 553.3 mm")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Top tube angle · Top tube angle textfield: 7.9°; Ground 8.01°")), "{labels:?}");
+}
+
+/// Test 6: BikeGeoCalc calculated rows sit below `Calculated by BikeCraft`;
+/// removing `headsetBottomStack` tilts and explains it.
+#[test]
+fn import_review_bikegeocalc_calculated_rows_and_headset_tilt() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    let raw = std::fs::read_to_string(repo().join("tests/fixtures/bikegeocalc/road.json")).unwrap();
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road.json".into(), &raw);
+    settle(&mut h);
+    let labels = dialog_labels(&h);
+    let calc_pos = labels.iter().position(|l| l == "Calculated by BikeCraft").expect("Calculated by BikeCraft heading");
+    assert!(labels[calc_pos..].len() >= 3, "expected calculated rows below heading: {:?}", &labels[calc_pos..]);
+    let in_file_pos = labels.iter().position(|l| l == "In the file").expect("In the file heading");
+    assert!(calc_pos > in_file_pos, "calculated section must sit below file rows");
+
+    let mut json: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    json.as_object_mut().unwrap().remove("headsetBottomStack");
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road-no-hs.json".into(), &json.to_string());
+    settle(&mut h);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground")), "missing headsetBottomStack should tilt: {labels:?}");
+    assert!(labels.iter().any(|l| l.contains("; Ground ")), "{labels:?}");
+}
+
+/// Tests 7, 8, 9 (+ extra item 3): disabled button reason line, accessible description,
+/// screen-reader announcement, CSV reading error vs `chooseRow`, and bad previewed row with good chosen row.
+#[test]
+fn import_review_reason_announcement_and_csv_chosen_rules() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    // Unreadable .bcad: button grey, reason visible, accessible description set, Role::Alert announced.
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/error-bad-xml.bcad"));
+    let expected = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
+    assert!(btn.accesskit_node().is_disabled());
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some(expected.as_str()));
+    assert!(dialog_labels(&h).iter().any(|l| l == &expected), "reason line visible while open");
+    assert!(alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}') == expected), "alert announced: {:?}", alert_texts(&h));
+
+    // Unreadable CSV: reason is reading error, never chooseRow.
+    let bad_csv = scratch("bad.csv");
+    std::fs::write(&bad_csv, "Reach,Stack\nnot_a_number,600\n").unwrap();
+    open_file(&mut h, Purpose::Csv, bad_csv);
+    let csv_err = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    assert!(!csv_err.contains("Choose at least one row"));
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
+    assert!(btn.accesskit_node().is_disabled());
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some(csv_err.as_str()));
+
+    // Consecutive identical BikeGeoCalc refusal still changes Role::Alert.
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "bad.json".into(), "{broken");
+    settle(&mut h);
+    let first = alert_texts(&h).first().cloned().unwrap_or_default();
+    assert!(!first.is_empty());
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "bad.json".into(), "{broken");
+    settle(&mut h);
+    let second = alert_texts(&h).first().cloned().unwrap_or_default();
+    assert_ne!(first, second, "consecutive refusal should re-announce");
+
+    // Multi-row CSV: none chosen -> disabled with chooseRow.
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        csv.chosen.clear();
+    }
+    settle(&mut h);
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
+    assert!(btn.accesskit_node().is_disabled());
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some("Choose at least one row."));
+
+    // Multi-row CSV: previewed row 0 unsolvable, chosen row 1 good -> button ENABLED.
+    if let Some(review) = app(&mut h).import_review.as_mut() {
+        if let Ok(imported) = review.result.as_mut() {
+            imported.document["geometry"]["reach"] = serde_json::json!(99999.0);
+        }
+        if let bikecraft_egui::app::ImportSource::Csv(csv) = &mut review.source {
+            csv.models[0].document["geometry"]["reach"] = serde_json::json!(99999.0);
+            csv.chosen.insert(0);
+            csv.chosen.insert(1);
+            csv.shown = 0;
+        }
+    }
+    settle(&mut h);
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 2 projects");
+    assert!(!btn.accesskit_node().is_disabled(), "good chosen row must keep button enabled");
+    assert!(!dialog_labels(&h).iter().any(|l| l.contains("; Ground ")), "bad previewed row shows no second values");
+
+    // Single unsolvable import: button grey, reason line visible, alert announced.
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
+    if let Some(Ok(imported)) = app(&mut h).import_review.as_mut().map(|r| &mut r.result) {
+        imported.document["geometry"]["reach"] = serde_json::json!(99999.0);
+    }
+    settle(&mut h);
+    let solve_err = app(&mut h).import_review.as_ref().unwrap().solve_error.clone().expect("solve_error recorded");
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
+    assert!(btn.accesskit_node().is_disabled());
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some(solve_err.as_str()));
+    assert!(alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}') == solve_err), "{:?}", alert_texts(&h));
+}
+
+/// Test 10: preset, unit, row and file changes each recompute.
+#[test]
+fn import_review_recomputes_on_preset_unit_row_and_file_change() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+    let row0 = dialog_labels(&h);
+    assert!(row0.iter().any(|l| l.contains("Ground 375.3 mm")), "{row0:?}");
+
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    let row1 = dialog_labels(&h);
+    assert!(row1.iter().any(|l| l.contains("Ground 395.5 mm")), "{row1:?}");
+
+    app(&mut h).settings.units = bikecraft_egui::settings::Units::Inches;
+    settle(&mut h);
+    let inches = dialog_labels(&h);
+    assert!(inches.iter().any(|l| l.contains("in") && l.contains("Ground")), "{inches:?}");
+
+    app(&mut h).settings.units = bikecraft_egui::settings::Units::Millimetres;
+    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/effective-top-tube.bcad"));
+    let road = dialog_labels(&h);
+    let r = app(&mut h).import_review.as_ref().unwrap();
+    let (file, text) = match &r.source {
+        bikecraft_egui::app::ImportSource::Bcad { text, .. } => (r.file.clone(), text.clone()),
+        _ => unreachable!(),
+    };
+    app(&mut h).review_bcad(file, text, "gravel".into());
+    settle(&mut h);
+    let gravel = dialog_labels(&h);
+    assert_ne!(
+        road.iter().find(|l| l.contains("With both wheels on the ground")),
+        gravel.iter().find(|l| l.contains("With both wheels on the ground")),
+        "preset change should recompute tilt"
+    );
+}
+
+/// Extra item 5: Escape on the dialog's drop-down keeps focus on that drop-down.
+#[test]
+fn import_review_escape_keeps_focus_on_dropdown() {
+    for (purpose, path) in [
+        (Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")),
+        (Purpose::Csv, repo().join("examples/geometry-table-multi.csv")),
+    ] {
+        let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+        open_file(&mut h, purpose, path);
+        fn dialog_combo<'a>(h: &'a Harness<'static, State>) -> egui_kittest::Node<'a> {
+            h.query_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.label().as_deref() != Some("Interface language"))
+                .next()
+                .expect("dialog combobox")
+        }
+        dialog_combo(&h).click();
+        settle(&mut h);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        assert!(app(&mut h).import_review.is_some(), "{purpose:?}: dialog must stay open");
+        assert!(dialog_combo(&h).is_focused(), "{purpose:?}: focus must stay on combobox");
+    }
+}
+
+/// Test 11: six languages x four sizes x 100/150% fit without overflow; buttons stay on screen at 563x260.
+#[test]
+fn import_review_fits_six_languages_four_sizes_and_scales() {
+    let fixture = repo().join("crates/bikecraft-host/tests/fixtures/bcad/effective-top-tube.bcad");
+    for lang in Lang::ALL {
+        for (w, hgt) in [(1440.0, 900.0), (844.0, 390.0), (390.0, 844.0), (320.0, 568.0)] {
+            for scale in [1.0, 1.5] {
+                let logical = Vec2::new(w / scale, hgt / scale);
+                let mut h = harness_sized(logical, scale, lang);
+                open_file(&mut h, Purpose::Bcad, fixture.clone());
+                let bounds = h.ctx.content_rect();
+                for btn in h.query_all_by(|n| n.role() == egui::accesskit::Role::Button) {
+                    let r = btn.rect();
+                    let lbl = btn.accesskit_node().label();
+                    if r.is_positive() && (lbl.as_deref() == Some(lang.t("cancel")) || lbl.as_deref() == Some(lang.t("import.apply"))) {
+                        assert!(
+                            bounds.expand(1.5).contains_rect(r),
+                            "{lang:?} {w}x{hgt} @{scale} button {lbl:?} ({r:?}) outside {bounds:?}"
+                        );
+                    }
+                }
+            }
+        }
+        // Multi-row CSV at 563x260 (844x390 @ 150%): both buttons stay on screen.
+        let mut h = harness_sized(Vec2::new(844.0 / 1.5, 390.0 / 1.5), 1.5, lang);
+        open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
+        let bounds = h.ctx.content_rect();
+        let open_many = lang.f("import.csvOpenMany", &[("count", "2")]);
+        for btn in h.query_all_by(|n| n.role() == egui::accesskit::Role::Button) {
+            let r = btn.rect();
+            let lbl = btn.accesskit_node().label();
+            if r.is_positive() && (lbl.as_deref() == Some(lang.t("cancel")) || lbl.as_deref() == Some(open_many.as_str())) {
+                assert!(
+                    bounds.expand(1.5).contains_rect(r),
+                    "{lang:?} CSV 563x260 button {lbl:?} ({r:?}) outside {bounds:?}"
+                );
+            }
+        }
     }
 }

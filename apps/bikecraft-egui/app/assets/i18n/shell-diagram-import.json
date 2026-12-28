@@ -116,5 +116,37 @@
   "es": "Inserción inferior en dirección: distancia desde la base al nudo del tubo diagonal.",
   "fr": "Retrait du nœud inférieur : distance du bas de la douille à la jonction du tube diagonal.",
   "pt": "Recuo da junta inferior: distância da base da direção à junção do tubo diagonal."
+ },
+ "diagram.import.inFile": {
+  "it": "Nel file",
+  "en": "In the file",
+  "de": "In der Datei",
+  "es": "En el archivo",
+  "fr": "Dans le fichier",
+  "pt": "No ficheiro"
+ },
+ "diagram.import.calculated": {
+  "it": "Calcolati da BikeCraft",
+  "en": "Calculated by BikeCraft",
+  "de": "Von BikeCraft berechnet",
+  "es": "Calculado por BikeCraft",
+  "fr": "Calculé par BikeCraft",
+  "pt": "Calculado pelo BikeCraft"
+ },
+ "diagram.import.chooseRow": {
+  "it": "Scegli almeno una riga.",
+  "en": "Choose at least one row.",
+  "de": "Wähle mindestens eine Zeile.",
+  "es": "Elige al menos una fila.",
+  "fr": "Choisissez au moins une ligne.",
+  "pt": "Escolha pelo menos uma linha."
+ },
+ "diagram.import.turned": {
+  "it": "Con le ruote a terra il telaio è inclinato di {degrees}° rispetto alle misure del file.",
+  "en": "With both wheels on the ground, the frame is tilted by {degrees}° from the file's measurements.",
+  "de": "Mit beiden Rädern am Boden ist der Rahmen gegenüber den Maßen der Datei um {degrees}° geneigt.",
+  "es": "Con las ruedas en el suelo, el cuadro está inclinado {degrees}° respecto a las medidas del archivo.",
+  "fr": "Roues au sol, le cadre est incliné de {degrees}° par rapport aux mesures du fichier.",
+  "pt": "Com as rodas no chão, o quadro está inclinado {degrees}° em relação às medidas do ficheiro."
  }
 }
