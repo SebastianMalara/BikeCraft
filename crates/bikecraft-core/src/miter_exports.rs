@@ -56,7 +56,7 @@ impl Language {
         [self.choose("ANT", "FRONT", "VORN", "DEL", "AVANT", "FRENTE"), self.choose("POST", "BACK", "HINTEN", "TRAS", "ARRIÈRE", "TRÁS")]
     }
     fn number(self, value: f64, digits: usize) -> String {
-        let text = format!("{value:.digits$}");
+        let text = crate::hole_wrap::no_negative_zero(format!("{value:.digits$}"));
         if !matches!(self, Self::En) {
             text.replace('.', ",")
         } else {
@@ -249,6 +249,9 @@ const FOOTER: f64 = 64.;
 /// and the lines' pitch.
 const LIST_ROOM: usize = 90;
 const LIST_STEP: f64 = 4.;
+/// The longest list that still leaves a tile of the smallest paper room for
+/// the tube under it.
+const LIST_LINES: usize = 20;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -1298,8 +1301,21 @@ impl<'a> Template<'a> {
     /// Refuses a wrap on which some hole can be given neither its words nor a
     /// number, on screen as on paper.
     pub(crate) fn check_captions(&self) -> CoreResult<()> {
-        if self.try_captions().is_some() && self.paper().try_captions().is_some() {
-            return Ok(());
+        let paper = self.paper();
+        if let (Some(screen), Some(printed)) = (self.try_captions(), paper.try_captions()) {
+            if [(&screen, 0), (&printed, 1)].iter().all(|(words, i)| Self::listed(words, *i, LIST_ROOM).len() <= LIST_LINES) {
+                return Ok(());
+            }
+            let mut error = CoreError::validation(self.language.choose(
+                "L’elenco dei fori numerati non entra nel foglio. Accorcia i nomi o togli qualche foro.",
+                "The list of numbered holes does not fit the sheet. Shorten the names or remove some holes.",
+                "Die Liste der nummerierten Bohrungen passt nicht auf das Blatt. Namen kürzen oder einige Bohrungen entfernen.",
+                "La lista de taladros numerados no cabe en la hoja. Acortar los nombres o quitar algún taladro.",
+                "La liste des perçages numérotés ne tient pas sur la feuille. Raccourcissez les noms ou retirez des perçages.",
+                "A lista de furos numerados não cabe na folha. Encurte os nomes ou retire alguns furos.",
+            ));
+            error.refusal = Some(Box::new(crate::Refusal { rule: "caption_list", ..Default::default() }));
+            return Err(error);
         }
         let mut error = CoreError::validation(self.language.choose(
             "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",

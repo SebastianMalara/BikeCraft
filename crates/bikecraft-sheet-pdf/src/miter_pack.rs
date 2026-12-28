@@ -1060,9 +1060,6 @@ fn template_sheet(
             "",
         );
     }
-    for (i, line) in geometry.hole_list.iter().enumerate() {
-        draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + 4. * i as f64, &ink.text);
-    }
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
         if (MARGIN..MARGIN + viewport[0]).contains(&x) && (top..top + viewport[1]).contains(&y) {
@@ -1108,6 +1105,10 @@ fn template_sheet(
         }
     }
     svg.push_str("</g>");
+    // Above the body, so outside its clip.
+    for (i, line) in geometry.hole_list.iter().enumerate() {
+        draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + 4. * i as f64, &ink.text);
+    }
     if let Some(notes) = &geometry.notes {
         if !geometry.flat {
             let bottom = map([0., geometry.depth + 5.])[1].min(top + viewport[1]);
@@ -1802,5 +1803,150 @@ mod tests {
         let bytes = encode(data).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         assert!(bytes.len() > 2_000);
+    }
+
+    /// The stays of a road frame with these ports on the left chainstay, as the
+    /// core answers for its wrap.
+    fn stay_wrap(ports: &[(String, f64, f64)], format: &str, paper: &str, language: &str) -> Result<serde_json::Value, serde_json::Value> {
+        use serde_json::{json, Value};
+        let catalog: Value = serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let road: Value = serde_json::from_str(include_str!("../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let call = |operation: &str, payload: Value| {
+            let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), &resources);
+            if response["ok"] == true {
+                Ok(response["result"].clone())
+            } else {
+                Err(response["errors"].clone())
+            }
+        };
+        let stays = call("project.rear_triangle", json!({"document":road})).unwrap();
+        let guides: Vec<Value> = ports
+            .iter()
+            .map(|(id, station, angle)| {
+                json!({"id":id,"kind":"port","tube":"chain_left","length_mm":6,"width_mm":4,"channels":1,"stand_off_mm":0,
+                    "placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+            })
+            .collect();
+        let fitted = call("assembly.cables", json!({"document":stays["document"],"changes":{"guides":guides,"routes":[]}})).unwrap();
+        let mut request = json!({"document":fitted["document"],"joint":"drill:chain_left","template_language":language,
+            "template_format":format,"include_template_geometry":true});
+        if format == "pdf" {
+            request["paper"] = paper.into();
+        }
+        call("frame.miter", request)
+    }
+
+    /// How much of the own ink of `wanted`, drawn alone, shows on the sheet, and
+    /// how many of its pixels fall on something else: (1.0, 0) is a text that is
+    /// on the page, cut by no clip and over nothing.
+    fn seen(svg: &str, wanted: &[&str]) -> (f64, usize) {
+        let xml = roxmltree::Document::parse(svg).unwrap();
+        let mut ranges = Vec::new();
+        for line in wanted {
+            let node = xml.descendants().find(|n| n.has_tag_name(("http://www.w3.org/2000/svg", "text")) && n.text() == Some(line));
+            ranges.push(node.unwrap_or_else(|| panic!("{line} is not on the sheet")).range());
+        }
+        ranges.sort_by_key(|r| r.start);
+        let mut without = svg.to_owned();
+        for range in ranges.iter().rev() {
+            without.replace_range(range.clone(), "");
+        }
+        let root = &svg[..svg.find('>').unwrap() + 1];
+        let texts: String = ranges.iter().map(|r| &svg[r.clone()]).collect();
+        let draw = |svg: &str| crate::raster::render(svg, crate::raster::Size::Width { width_px: 1240 }).unwrap().bytes;
+        let white = r#"<rect width="100%" height="100%" fill="white"/>"#;
+        let empty = draw(&format!("{root}{white}</svg>"));
+        let alone = draw(&format!(r#"{root}{white}<g font-family="DejaVu Sans" font-size="3.2">{texts}</g></svg>"#));
+        let (all, rest) = (draw(svg), draw(&without));
+        let pixels = |bytes: &[u8]| bytes.chunks(4).map(<[u8]>::to_vec).collect::<Vec<_>>();
+        let (empty, alone, all, rest) = (pixels(&empty), pixels(&alone), pixels(&all), pixels(&rest));
+        // Faint edge pixels are left out: their shade depends on the ink's colour.
+        let dark = |p: &[u8]| p[..3].iter().map(|&c| u32::from(c)).sum::<u32>() < 600;
+        let ink: Vec<usize> = (0..alone.len()).filter(|&i| alone[i] != empty[i] && dark(&alone[i])).collect();
+        assert!(!ink.is_empty(), "{wanted:?} draws nothing");
+        let shown = ink.iter().filter(|&&i| all[i] != rest[i]).count();
+        let over = ink.iter().filter(|&&i| dark(&rest[i])).count();
+        (shown as f64 / ink.len() as f64, over)
+    }
+
+    fn long_ports(count: usize) -> Vec<(String, f64, f64)> {
+        (0..count)
+            .map(|i| {
+                // The widest letters a long id can have, then ordinary ones.
+                let letter = if i == 0 { 'w' } else { (b'a' + (i % 26) as u8) as char };
+                let id = format!("{}{i:02}", letter.to_string().repeat(30));
+                (id, 40. + 30. * (i / 2) as f64, if i % 2 == 0 { 100. } else { -100. })
+            })
+            .collect()
+    }
+
+    /// F-R18-01: the list of numbered holes is seen on every sheet, not only
+    /// written in the file.
+    #[test]
+    fn the_list_of_numbered_holes_is_seen_on_every_sheet() {
+        let mut wrong = Vec::new();
+        for (count, paper, language) in [(2, "a4", "it"), (2, "letter", "de"), (8, "a4", "en"), (8, "letter", "fr")] {
+            let mut ports = long_ports(count);
+            ports.push(("far".into(), 320., 0.));
+            let wrap = stay_wrap(&ports, "pdf", paper, language).unwrap();
+            let geometry: Geometry = serde_json::from_value(wrap["template_geometry"].clone()).unwrap();
+            let list = geometry.hole_list.clone();
+            assert!(!list.is_empty());
+            let lines: Vec<&str> = list.iter().map(String::as_str).collect();
+            let numbers: Vec<String> = (1..=count).map(|n| n.to_string()).collect();
+            let mut pack = pack(paper, vec![(100., 100.)]);
+            pack.language = language.into();
+            pack.templates[0].geometry = geometry;
+            let sheets = pages(&pack).unwrap();
+            assert!(sheets.len() > 2, "the tube is split over sheets");
+            let mut shown = vec![false; count];
+            for (page, sheet) in sheets.iter().enumerate().skip(1) {
+                let (share, over) = seen(&sheet.svg, &lines);
+                if share < 0.98 || over > 0 {
+                    wrong.push(format!("pack {count} {paper} page {page}: list {share:.2} seen, {over} px over ink"));
+                }
+                for (i, number) in numbers.iter().enumerate() {
+                    if sheet.svg.contains(&format!(">{number}</text>")) {
+                        shown[i] |= seen(&sheet.svg, &[number]).0 >= 0.98;
+                    }
+                }
+                for bad in ["-0,0", "-0.0", "deg<", "deg "] {
+                    if sheet.svg.contains(bad) {
+                        wrong.push(format!("pack {count} {paper} page {page} prints {bad:?}"));
+                    }
+                }
+            }
+            if shown.contains(&false) {
+                wrong.push(format!("pack {count} {paper}: a number is seen on no sheet: {shown:?}"));
+            }
+            // The standalone sheet, as the app's SVG download.
+            let wrap = stay_wrap(&ports, "dxf", paper, language).unwrap();
+            let svg = wrap["template_svg"].as_str().unwrap();
+            let xml = roxmltree::Document::parse(svg).unwrap();
+            let listed: Vec<&str> = xml
+                .descendants()
+                .filter_map(|n| n.text().filter(|_| n.attribute("x") == Some("14")))
+                .filter(|t| t.contains("aaaa") || t.contains("wwww") || t.contains(" = ") || t.contains("bbbb"))
+                .collect();
+            assert!(!listed.is_empty(), "{svg}");
+            let (share, over) = seen(svg, &listed);
+            if share < 0.98 || over > 0 {
+                wrong.push(format!("svg {count} {paper}: list {share:.2} seen, {over} px over ink"));
+            }
+            if svg.contains("-0,0") || svg.contains("-0.0") {
+                wrong.push(format!("svg {count} {paper} prints a negative zero"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(30)]);
+    }
+
+    /// A list that would push the tube off the sheet is refused in words.
+    #[test]
+    fn a_list_too_long_for_a_sheet_is_refused() {
+        for format in ["pdf", "dxf"] {
+            let errors = stay_wrap(&long_ports(24), format, "a4", "it").unwrap_err();
+            assert!(errors.to_string().contains("non entra nel foglio"), "{errors}");
+        }
     }
 }

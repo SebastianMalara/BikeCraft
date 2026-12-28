@@ -71,6 +71,7 @@ mod miter_exports;
 mod wrap_captions;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
+pub use hole_wrap::no_negative_zero;
 pub use miters::joint_title;
 pub use miter_exports::prepared_template_file;
 mod miters;

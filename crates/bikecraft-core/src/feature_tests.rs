@@ -938,7 +938,19 @@ fn decoded(export: &Value) -> String {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(export["content_base64"].as_str().unwrap())
         .unwrap();
-    String::from_utf8_lossy(&bytes).into_owned()
+    // A PDF writes a string with a letter outside ASCII as hex, in WinAnsi:
+    // read it back as the printed letters.
+    String::from_utf8_lossy(&bytes)
+        .split('\n')
+        .map(|line| match line.strip_prefix('<').and_then(|l| l.strip_suffix("> Tj")) {
+            Some(hex) => {
+                let text: String = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap() as char).collect();
+                format!("({text}) Tj")
+            }
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The closed polylines on one DXF layer.
@@ -1127,13 +1139,8 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
     assert!(text.contains("Project tube"));
     assert!(text.contains("Turn off Fit to page"));
     assert!(!text.contains("DECLARED"));
-    // pdf-writer uses a hex string for WinAnsi text containing the middle dot.
-    let encoded = caption
-        .chars()
-        .map(|c| format!("{:02X}", c as u8))
-        .collect::<String>();
     assert!(
-        text.contains(&encoded),
+        text.contains(caption),
         "the PDF must identify the same frame plane"
     );
     assert!(text.contains("Print check: 100 mm"));
@@ -1311,7 +1318,7 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
             let expected = (-angle / 360.).rem_euclid(1.) * wrap;
             assert!((hole["wrap_mm"][0].as_f64().unwrap() - expected).abs() < 0.01);
             assert_eq!(hole["wrap_mm"][1], row["station_mm"]);
-            assert!(pdf.contains(&format!("{angle:.1}deg")));
+            assert!(pdf.contains(&format!("{}°", crate::no_negative_zero(format!("{angle:.1}")))));
             assert!(svg.contains(&format!("{angle:.1}°")));
         }
     }
@@ -1997,7 +2004,7 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             "{paper}"
         );
         assert!(
-            text.contains("RIGHT +15.0 deg") && text.contains("LEFT +15.0 deg"),
+            text.contains("RIGHT +15.0°") && text.contains("LEFT +15.0°"),
             "{paper}"
         );
     }
@@ -2021,7 +2028,7 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let text = decoded(&it["template_export"]);
     let geometry = &it["template_geometry"];
     for side in ["DX", "SX"] {
-        let caption = format!("{side} +15,0 deg");
+        let caption = format!("{side} +15,0°");
         assert!(text.contains(&caption));
         let label = geometry["hole_labels"]
             .as_array()
@@ -2396,7 +2403,8 @@ fn dxf_caption_faults(name: &str, dxf: &str, wrap: &Value) -> Vec<String> {
             // Below the datum; the header of a braze sheet is above it.
             let (x, y, size) = (number("10")[0], -number("20")[0], number("40")[0]);
             let text = pairs().find(|c| c[0] == "1").map(|c| c[1].to_owned()).unwrap_or_default();
-            if y > 0. {
+            // The list of numbered holes is above the datum.
+            if y > 0. || layer == "HOLES" {
                 texts.push(([x, y - 0.75 * size, x + text.len() as f64 * size * 0.6, y + 0.2 * size], text));
             }
         } else {
@@ -2477,6 +2485,11 @@ fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
                 let pages = wrap["template_export"]["pages"].as_u64().unwrap() as usize;
                 assert!(pages > 1, "{pages}");
                 assert_eq!(file.matches("(1 = ").count(), pages, "the list is on every sheet");
+                // Seen, not only written: before the sheet's clip opens.
+                for stream in file.split("endstream").filter(|s| s.contains("(1 = ")) {
+                    let clip = stream.find("\nW\n").expect("a clipped body");
+                    assert!(stream.rfind("(1 = ").unwrap() < clip && stream.rfind("(2 = ").unwrap() < clip, "{stream}");
+                }
             }
         }
     }

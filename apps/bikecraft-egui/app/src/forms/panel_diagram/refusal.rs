@@ -42,6 +42,7 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         }
         "disc_first" => lang.t("diagram.refusal.discFirst").to_owned(),
         "caption_room" => lang.t("diagram.refusal.captionRoom").to_owned(),
+        "caption_list" => lang.t("diagram.refusal.captionList").to_owned(),
         // The value comes from the fitted wheel: say where it is edited.
         "mounted" => {
             let place = format!("{} → {}", lang.t("tab.componenti"), lang.t("cmd.wheels"));

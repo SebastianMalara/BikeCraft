@@ -134,12 +134,21 @@ fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)
 }
 
-/// A printed number with the language's decimal mark.
+/// A printed number with the language's decimal mark, never a negative zero.
 fn decimal(text: String, language: Language) -> String {
+    let text = no_negative_zero(text);
     if matches!(language, Language::En) {
         text
     } else {
         text.replace('.', ",")
+    }
+}
+
+/// "-0.0" is what a tiny negative rounds to: it is written without its sign.
+pub fn no_negative_zero(text: String) -> String {
+    match text.strip_prefix('-') {
+        Some(rest) if rest.bytes().all(|b| matches!(b, b'0' | b'.')) => rest.to_owned(),
+        _ => text,
     }
 }
 
@@ -186,6 +195,12 @@ pub fn plain(text: &str) -> String {
     out
 }
 
+/// Plain letters for a printed sheet. The degree sign stays: the sheet's faces
+/// have it, and the DXF writer spells it "deg".
+fn printed(text: &str) -> String {
+    text.split('°').map(plain).collect::<Vec<_>>().join("°")
+}
+
 /// The size, thread and tool angle a hole's caption shows.
 fn caption(row: &Value, named: &str, ascii: bool, language: Language) -> String {
     if row["braze"].is_string() {
@@ -204,15 +219,12 @@ fn caption(row: &Value, named: &str, ascii: bool, language: Language) -> String 
                 format!("{:+.1}", number(&row["flat_deg"])),
                 language
             ),
-            if ascii { " deg" } else { "°" }
+            "°"
         );
     }
     let mut text = name(named, ascii);
-    let (diameter, by, angle, degree) = if ascii {
-        ("D", "x", " tool ", "deg")
-    } else {
-        ("Ø", "×", " ∠", "°")
-    };
+    let (diameter, by, angle) = if ascii { ("D", "x", " tool ") } else { ("Ø", "×", " ∠") };
+    let degree = "°";
     match row["diameter_mm"].as_f64() {
         Some(d) => text += &format!(" {diameter}{}", decimal(d.to_string(), language)),
         None => {
@@ -342,7 +354,7 @@ pub(crate) fn place(
             angle_deg: number(&row["angle_deg"]),
             outlines,
             radius,
-            caption: [caption(row, named, false, language), plain(&caption(row, named, true, language))],
+            caption: [caption(row, named, false, language), printed(&caption(row, named, true, language))],
         });
     }
     out
@@ -621,6 +633,9 @@ mod tests {
         assert_eq!(plain("å æ ø œ ł š č ž ë ï û"), "a ae o oe l s c z e i u");
         assert_eq!(plain("Å Æ Ø Œ Ł Š Č Ž Ë Ï Û"), "A AE O OE L S C Z E I U");
         assert_eq!(plain("a中b"), "a[U+4E2D]b");
+        for (given, written) in [("-0.0", "0.0"), ("-0", "0"), ("-0.1", "-0.1"), ("-10.0", "-10.0"), ("0.0", "0.0")] {
+            assert_eq!(no_negative_zero(given.into()), written);
+        }
     }
 
     /// F-R15-03: no letter of a project name turns into "?".

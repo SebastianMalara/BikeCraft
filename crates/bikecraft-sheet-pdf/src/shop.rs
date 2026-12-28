@@ -397,7 +397,7 @@ fn section_spec(
 }
 
 fn decimal(n: f64, lang: usize) -> String {
-    let v = format!("{n:.1}");
+    let v = bikecraft_core::no_negative_zero(format!("{n:.1}"));
     if lang == 1 {
         v
     } else {
