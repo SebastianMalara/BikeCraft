@@ -2,7 +2,7 @@
 
 Scope: the classification travels with the artefact (G-code header, file name,
 report scope) on the CLI and MCP channels, the generator refuses profile fields
-that could claim otherwise, and the Studio download labels say "simulation".
+that could claim otherwise, and the app's download labels say "simulation".
 This does not claim any controller, machine or standards verification.
 """
 import json
@@ -130,3 +130,12 @@ def test_drill_profiles_cannot_declare_a_productive_scope(claim):
                'end_joint': 'top_head', 'machine': {**machine, 'drill': {**machine['drill'], **claim}}}
     with pytest.raises(native_runtime.NativeCoreError):
         native_runtime.run('frame.miter_cnc', request)
+
+
+def test_app_download_labels_keep_saying_simulation():
+    """Both G-code download buttons must say 'simulation' in every shipped language."""
+    words = {'it': 'imulazione', 'en': 'imulation', 'de': 'imulation', 'es': 'simula', 'fr': 'simulation', 'pt': 'simula'}
+    for language, word in words.items():
+        labels = json.loads(Path(f'apps/bikecraft-egui/app/assets/i18n/studio.{language}.json').read_text())
+        for key in ('cnc.gcode', 'cnc.drillGcode'):
+            assert word in labels[key], (language, key, labels[key])
