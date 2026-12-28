@@ -1,0 +1,7 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "preset": "gravel",
+    "name": "Parity"
+  }
+}

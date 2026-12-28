@@ -1,0 +1,18 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/routed-cables-document.json"
+    },
+    "configuration": {
+      "moving_waypoints": {
+        "front": [
+          1
+        ]
+      },
+      "from_deg": -10,
+      "to_deg": 10,
+      "step_deg": 10
+    }
+  }
+}

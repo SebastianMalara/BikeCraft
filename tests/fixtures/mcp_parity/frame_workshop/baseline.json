@@ -1,0 +1,10 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "tilt_deg": 5,
+    "output": "fixture_csv"
+  }
+}

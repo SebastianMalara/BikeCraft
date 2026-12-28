@@ -1,0 +1,17 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "head_allowance_mm": [
+      1,
+      2.5
+    ],
+    "bb_allowance_mm": [
+      0.5,
+      1.5
+    ],
+    "output": "cutlist_csv"
+  }
+}

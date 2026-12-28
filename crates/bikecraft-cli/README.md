@@ -47,7 +47,7 @@ SVG, DXF, PDF and raster encoders.
 
 ## Phase 1 and Phase 3 dependencies
 
-The local Python FastMCP server lists 170 tools. This slice registers 83.
+The table records the original migration scope. See [the MCP tool list](../../docs/MCP.md) for the tools available in Rust.
 `project_connectivity` supports frame and assembly inputs with an explicit
 study kind, and saved general graphs. Its portable study-document variants
 need the Phase 1 study loaders.
@@ -55,14 +55,13 @@ need the Phase 1 study loaders.
 | Phase | Tools | Required work |
 | --- | --- | --- |
 | 1 | `project_archive_save`, `project_archive_list`, `project_archive_get` | Portable revision storage, listing and archive validation. |
-| 1 | `project_share_export`, `project_share_open`, `project_share_publish`, `project_share_fetch`, `project_share_revoke`, `project_share_index`, `project_share_unindex`, `project_share_search`, `project_share_grant`, `project_share_grants`, `project_share_revoke_grant`, `project_public_publish`, `project_public_list`, `project_public_open`, `project_public_unpublish` | Share packages, encryption and relay client, public archive, credential handling. Multi-user MCP also needs its authenticated archive bridge. |
 | 1 | `power_unit_document_create`, `power_unit_document_load`, `power_unit_document_solve`, `power_unit_document_apply_battery`, `power_unit_document_apply_housing`, `tandem_document_create`, `tandem_document_load`, `tandem_document_solve`, `beam_document_create`, `beam_document_load`, `beam_document_solve`, `bakfiets_document_create`, `bakfiets_document_load`, `bakfiets_document_solve` | Versioned portable study documents and validation before invoking the relevant solver. |
 | 1 | `project_wizard`, `frame_to_graph` | Wizard draft transitions, and frame-to-graph conversion with representability checks. |
 | 1 | `geometry_import_bcad`, `geometry_import_csv`, `geometry_import_preset`, `import_preset_save`, `import_preset_list` | Import parsers, mappings, provenance and preset persistence. |
 | 1 | `catalog_validate`, `catalog_source_verify`, `catalog_export_database` | Full candidate catalog validation, supplied-source digest checks and SQLite snapshot export. |
 | 1 | `brake_boss_spacing_check`, `brake_paul_racer_reach_check`, `brake_bolt_projection_check`, `brake_post_mount_thread_check`, `brake_rear_flat_mount_height`, `brake_rear_flat_mount_thickness`, `brake_rear_flat_mount_lateral`, `brake_front_flat_thru_slots`, `brake_front_flat_mount_bracket`, `brake_rear_flat_mount_report`, `brake_is_rear_mount_report`, `brake_is_fork_hole_check`, `brake_is_fork_thickness_check`, `brake_is_fork_axle_check`, `brake_post_mount_lateral_check`, `brake_zipp_rotor_seat_check` | The Python measurement models, source-specific evidence tables and report logic. |
 | 1 + 3 | `build_job_start`, `build_job_status`, `build_job_bodies`, `build_job_body_step`, `build_job_cancel`, `build_job_retry`, `project_task_change_stem`, `project_task_check_cage`, `project_task_import_yoke`, `project_task_mount_supplied_yoke`, `project_task_mount_supplied_accessory`, `project_task_mount_catalog_reference`, `project_task_get` | Persistent jobs and task revisions with verified CAD artifact storage and retrieval. |
-| 3 | `power_unit_build`, `tandem_build`, `tandem_document_build`, `beam_document_build`, `bakfiets_document_build`, `bakfiets_build`, `freecad_build`, `freecad_step`, `assembly_build`, `frame_plan`, `frame_build`, `document_build` | CAD body plans, isolated builds and STEP verification. Portable-study builds also use Phase 1 loaders. |
+| 3 | `power_unit_build`, `tandem_build`, `tandem_document_build`, `beam_document_build`, `bakfiets_document_build`, `bakfiets_build`, `project_cad_plan`, `project_cad_step`, `assembly_build`, `frame_build`, `document_build` | CAD body plans, isolated builds and STEP verification. Portable-study builds also use Phase 1 loaders. |
 | 3 | `component_asset_verify`, `tube_interior_check`, `tube_interior_check_stations` | STEP byte/unit checks and measurements from verified native and STEP geometry. |
 
 ## Golden tests

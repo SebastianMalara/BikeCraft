@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/bag-document.json"
+    },
+    "paper": "a4"
+  }
+}

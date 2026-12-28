@@ -1,0 +1,10 @@
+{
+  "arguments": {
+    "source_id": "fixture",
+    "content_base64": "Zml4dHVyZQ==",
+    "catalog": {
+      "$file": "tests/fixtures/mcp_parity/inputs/source-digest-catalog.json"
+    }
+  },
+  "mode": "exact"
+}

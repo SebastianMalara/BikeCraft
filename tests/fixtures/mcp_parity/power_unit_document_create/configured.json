@@ -1,0 +1,14 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/power-unit-study-document.json",
+      "$path": [
+        "document"
+      ]
+    },
+    "configuration": {
+      "$file": "examples/power-unit-study.json"
+    }
+  },
+  "mode": "exact"
+}

@@ -106,6 +106,18 @@ fn engine_executes_cad_mesh() {
 }
 
 #[test]
+fn cad_plan_refusal_points_at_its_document() {
+    let response = bikecraft_core::execute(
+        &json!({"contract_version":1, "operation":"project.cad_plan", "payload":{
+            "document":{"kind":"tandem"}
+        }}),
+        &resources(),
+    );
+    assert_eq!(response["ok"], false);
+    assert_eq!(response["errors"][0]["path"], "/payload/document");
+}
+
+#[test]
 fn engine_exposes_beam_operations() {
     let resources = resources();
     let capabilities = bikecraft_core::capabilities();
@@ -144,4 +156,39 @@ fn engine_exposes_beam_operations() {
         invalid["errors"][0]["message"],
         "Beam axle must span both dropout plates"
     );
+}
+
+#[test]
+fn loaded_studies_keep_their_declared_cad_interfaces() {
+    let resources = resources();
+    for (fixture, body_name) in [
+        (
+            include_str!("../../../examples/tandem-rear-bb-study.json"),
+            "tandem_stoker_bb_shell",
+        ),
+        (
+            include_str!("../../../examples/bakfiets-tie-interface-steered-study.json"),
+            "bakfiets_tie_eye_input",
+        ),
+        (
+            include_str!("../../../examples/power-unit-mount-interface-study.json"),
+            "power_unit_mount_plate",
+        ),
+    ] {
+        let study: Value = serde_json::from_str(fixture).unwrap();
+        let load = json!({
+            "contract_version":1, "operation":"study.document.load", "payload":{"study":study}
+        });
+        let loaded = execute_json(&load.to_string(), &resources);
+        assert_eq!(loaded["ok"], true, "{loaded}");
+        let plan = json!({
+            "contract_version":1, "operation":"project.cad_plan",
+            "payload":{"document":loaded["result"]},
+        });
+        let planned = execute_json(&plan.to_string(), &resources);
+        assert_eq!(planned["ok"], true, "{planned}");
+        let plan: bikecraft_core::cad::Plan =
+            serde_json::from_value(planned["result"].clone()).unwrap();
+        assert!(plan.bodies.iter().any(|body| body.name == body_name));
+    }
 }

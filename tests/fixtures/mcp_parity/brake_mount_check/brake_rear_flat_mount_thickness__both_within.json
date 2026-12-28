@@ -1,0 +1,164 @@
+{
+  "python_tool": "brake_rear_flat_mount_thickness",
+  "arguments": {
+    "nominal_thickness_mm": 10,
+    "datums": {
+      "forward_boss": {
+        "caliper_face": {
+          "point_mm": [
+            0,
+            0,
+            10.2
+          ],
+          "outward_normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        "washer_seat": {
+          "point_mm": [
+            0,
+            0,
+            0
+          ],
+          "outward_normal": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "uncertainty_mm": 0.1,
+        "evidence": "caliper and surface plate"
+      },
+      "rear_boss": {
+        "caliper_face": {
+          "point_mm": [
+            0,
+            0,
+            10.2
+          ],
+          "outward_normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        "washer_seat": {
+          "point_mm": [
+            0,
+            0,
+            0
+          ],
+          "outward_normal": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "uncertainty_mm": 0.1,
+        "evidence": "caliper and surface plate"
+      }
+    }
+  },
+  "expected": {
+    "check": "sram_rear_flat_mount_thickness",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 131,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "Flat Mount Thru Bolt Frame Specification",
+      "dimension": "Rear mount thickness, section Z–Z"
+    },
+    "nominal_thickness_mm": 10,
+    "published_range_mm": [
+      9.5,
+      10.5
+    ],
+    "datums": {
+      "forward_boss": {
+        "uncertainty_mm": 0.1,
+        "evidence": "caliper and surface plate",
+        "caliper_face": {
+          "point_mm": [
+            0.0,
+            0.0,
+            10.2
+          ],
+          "outward_normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "washer_seat": {
+          "point_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "outward_normal": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        }
+      },
+      "rear_boss": {
+        "uncertainty_mm": 0.1,
+        "evidence": "caliper and surface plate",
+        "caliper_face": {
+          "point_mm": [
+            0.0,
+            0.0,
+            10.2
+          ],
+          "outward_normal": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "washer_seat": {
+          "point_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "outward_normal": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        }
+      }
+    },
+    "bosses": {
+      "forward_boss": {
+        "opposed_for_projection": true,
+        "thickness_mm": 10.2,
+        "interval_mm": [
+          10.1,
+          10.3
+        ],
+        "status": "within"
+      },
+      "rear_boss": {
+        "opposed_for_projection": true,
+        "thickness_mm": 10.2,
+        "interval_mm": [
+          10.1,
+          10.3
+        ],
+        "status": "within"
+      }
+    },
+    "status": "within",
+    "scope": "Frame material between the caliper mating plane and the washer seating plane. Flatness, parallelism tolerances, washer support, slot geometry, bolt length, engagement, compatibility and installation safety are outside this check."
+  }
+}

@@ -11,6 +11,8 @@ mod beam;
 pub mod bench;
 mod bikegeocalc;
 mod boss_access;
+#[cfg(any(test, feature = "brake-evidence"))]
+pub mod brake_evidence;
 mod brakes;
 mod cables;
 pub mod cad;
@@ -33,6 +35,8 @@ mod fenders;
 pub mod fillet;
 mod fit;
 mod fork_travel;
+#[cfg(not(target_family = "wasm"))]
+mod frame_graph;
 mod frame_type;
 mod front_cargo;
 pub mod frontend;
@@ -110,6 +114,7 @@ pub mod special_frames;
 pub mod stay_deformation;
 pub mod stay_section;
 mod steering;
+mod study_document;
 pub use steering::first_toe_overlap;
 mod tandem;
 mod tandem_project;
@@ -457,6 +462,8 @@ pub const OPERATIONS: &[&str] = &[
     "frame.interfaces",
     "frame.connectivity",
     "frame.connectivity_geometry",
+    #[cfg(not(target_family = "wasm"))]
+    "frame.to_graph",
     "project.connectivity",
     "frame.miter",
     "frame.miter_cnc",
@@ -493,6 +500,14 @@ pub const OPERATIONS: &[&str] = &[
     "beam.document.create",
     "beam.document.load",
     "beam.compile",
+    #[cfg(not(target_family = "wasm"))]
+    "study.document.create",
+    #[cfg(not(target_family = "wasm"))]
+    "study.document.load",
+    #[cfg(not(target_family = "wasm"))]
+    "study.document.solve",
+    #[cfg(not(target_family = "wasm"))]
+    "study.document.apply_preset",
     "kinematics.solve",
     "kinematics.pose",
     "project.kinematics.apply",
@@ -546,12 +561,28 @@ fn ground_space(payload: &Value) -> CoreResult<bool> {
 
 /// The CAD operations' `cope_tube_ends` switch (#265), off when absent.
 fn cope_tube_ends(payload: &Value) -> CoreResult<bool> {
-    match payload.get("cope_tube_ends") {
+    switch(payload, "cope_tube_ends")
+}
+
+/// The CAD plan switches of `project.cad_plan` and `project.cad_step`, all off when
+/// absent: `omit_attached_sections` leaves out and lists the assembly sections the
+/// plan does not model instead of refusing the document; `python_build` names the
+/// build as Python's SolidCraft build does (body names, `warnings`, `miter_joints`).
+fn cad_options(payload: &Value, cope_tube_ends: bool) -> CoreResult<cad::Options> {
+    Ok(cad::Options {
+        cope_tube_ends,
+        omit_attached_sections: switch(payload, "omit_attached_sections")?,
+        python_build: switch(payload, "python_build")?,
+    })
+}
+
+fn switch(payload: &Value, key: &str) -> CoreResult<bool> {
+    match payload.get(key) {
         None => Ok(false),
         Some(value) => value.as_bool().ok_or_else(|| {
             CoreError::new(
                 "validation_error",
-                "/payload/cope_tube_ends",
+                format!("/payload/{key}"),
                 "Expected true or false",
             )
         }),
@@ -772,6 +803,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         | "frame.connectivity"
         | "frame.connectivity_geometry"
         | "project.frame_bag_template" => &["document"],
+        #[cfg(not(target_family = "wasm"))]
+        "frame.to_graph" => &["document"],
         "frame.solve" | "assembly.solve" | "frame.interfaces" => &["document", "space"],
         "project.connectivity" => &["kind", "document", "configuration", "handlebar_deg"],
         "document.compare" => &["before", "after"],
@@ -780,9 +813,23 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
         "project.joining" => &["document", "changes"],
-        "project.cad_plan" | "project.cad_mesh" => &["document", "space", "cope_tube_ends"],
+        "project.cad_mesh" => &["document", "space", "cope_tube_ends"],
+        "project.cad_plan" => &[
+            "document",
+            "space",
+            "cope_tube_ends",
+            "omit_attached_sections",
+            "python_build",
+        ],
         #[cfg(all(feature = "step", not(target_family = "wasm")))]
-        "project.cad_step" => &["document", "space", "body_name", "cope_tube_ends"],
+        "project.cad_step" => &[
+            "document",
+            "space",
+            "body_name",
+            "cope_tube_ends",
+            "omit_attached_sections",
+            "python_build",
+        ],
         "project.evidence" => &["document", "changes"],
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
@@ -816,6 +863,23 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "beam.document.create" => &["document", "rear_support"],
         "beam.document.load" | "beam.compile" => &["study"],
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.create" => &[
+            "kind",
+            "document",
+            "configuration",
+            "rear_bb",
+            "handlebar_deg",
+            "bucket_wall_mm",
+            "tie_rod_interfaces",
+            "battery_preset",
+            "housing_preset",
+            "mounting_support",
+        ],
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.load" | "study.document.solve" => &["kind", "study"],
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.apply_preset" => &["study", "slot", "preset"],
         "kinematics.solve" => &["study", "sample_count"],
         "kinematics.pose" => &["study", "fraction"],
         "project.kinematics.apply" => &["document", "study"],
@@ -893,6 +957,18 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "include_template_geometry",
             "print_date",
         ],
+        #[cfg(target_family = "wasm")]
+        "frame.to_graph"
+        | "study.document.create"
+        | "study.document.load"
+        | "study.document.solve"
+        | "study.document.apply_preset" => {
+            return Err(CoreError::new(
+                "host_operation",
+                "/operation",
+                "This operation is provided by the native MCP host.",
+            ));
+        }
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
             let format = if operation == "import.csv" {
@@ -978,10 +1054,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "project.special_frame.apply"
                 | "project.special_frame.resolve"
                 | "document.normalize"
+                | "frame.to_graph"
                 | "document.compare"
                 | "project.tandem"
                 | "project.bakfiets"
                 | "beam.document.create"
+                | "study.document.create"
                 | "project.evidence"
                 | "drivetrain.lab.analyze"
                 | "drivetrain.lab.export"
@@ -1011,6 +1089,20 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "beam.document.load" => beam::load(member(p, "study")?, resources),
         "beam.compile" => beam::compile(member(p, "study")?, resources),
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.create" => study_document::create(p, resources),
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.load" | "study.document.solve" => {
+            let (study, report) =
+                study_document::resolve(object_member(p, "study")?, p.get("kind"), resources)?;
+            Ok(if operation == "study.document.load" {
+                study
+            } else {
+                report
+            })
+        }
+        #[cfg(not(target_family = "wasm"))]
+        "study.document.apply_preset" => study_document::apply_preset(p, resources),
         "kinematics.solve" => kinematics::solve_request(p),
         "kinematics.pose" => kinematics::pose_request(p),
         "project.kinematics.apply" => Ok(json!({
@@ -1163,6 +1255,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             geometry::solve_connectivity(&spec, resources)?;
             connectivity::report(&spec)
         }
+        #[cfg(not(target_family = "wasm"))]
+        "frame.to_graph" => frame_graph::convert(object_member(p, "document")?, resources),
         "frame.connectivity_geometry" => {
             let document = object_member(p, "document")?;
             let geometry = if document.get("assembly_version").is_some() {
@@ -1200,7 +1294,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             if operation == "project.cad_mesh" {
                 serde_json::to_value(cad::preview_mesh_with(document, space, cope, resources)?)
             } else {
-                serde_json::to_value(cad::plan_with(document, space, cope, resources)?)
+                let options = cad_options(p, cope)?;
+                serde_json::to_value(cad::plan_options(document, space, options, resources)?)
             }
             .map_err(|e| CoreError::geometry(e.to_string()))
         }
@@ -1227,7 +1322,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 .transpose()?;
             let document = object_member(p, "document")?;
             let cope = cope_tube_ends(p)?;
-            let output = cad::export_step_with(document, space, body_name, cope, resources)?;
+            let options = cad_options(p, cope)?;
+            let output = cad::export_step_options(document, space, body_name, options, resources)?;
             serde_json::to_value(output).map_err(|e| CoreError::geometry(e.to_string()))
         }
         "frame.solve" | "frame.interfaces" => {

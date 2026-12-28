@@ -1,0 +1,9 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-m.json"
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

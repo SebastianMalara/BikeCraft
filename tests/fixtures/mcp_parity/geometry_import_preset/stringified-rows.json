@@ -1,0 +1,15 @@
+{
+  "arguments": {
+    "csv_text": {
+      "$text_file": "examples/geometry-table-multi.csv"
+    },
+    "preset_id": "4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+    "rows": {
+      "$json_string": [
+        1,
+        0
+      ]
+    }
+  },
+  "mode": "exact"
+}

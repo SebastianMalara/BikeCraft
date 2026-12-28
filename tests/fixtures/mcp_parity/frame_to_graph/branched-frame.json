@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/open-branched-frame-study.json"
+    }
+  },
+  "mode": "exact"
+}

@@ -1,0 +1,11 @@
+{
+  "python_tool": "document_build",
+  "rust_tool": "document_build",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-m.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/document_build.python.json"
+}

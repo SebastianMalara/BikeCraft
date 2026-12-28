@@ -1,0 +1,12 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/task-cage-assembly.json"
+    },
+    "parameters": {
+      "mount_id": "cage"
+    },
+    "context": {}
+  },
+  "mode": "exact"
+}

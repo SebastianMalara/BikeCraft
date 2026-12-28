@@ -94,13 +94,15 @@ def test_bcad_rejects_unsafe_or_invalid_xml(source):
         read_properties(source)
 
 
-def test_reference_contract_and_native_host_boundary():
+def test_reference_contract_matches_native_host_import():
     payload = {'bcad_text':bcad({'Head angle':72,'BB measure style':0,'BB textfield':75}), 'preset':'road'}
     request = {'contract_version':1,'operation':'import.bcad','payload':payload}
     response = reference_engine.execute(request)
     assert response['ok'], response
     assert response['result']['document'] == import_bcad(payload['bcad_text'],'road')['document']
-    assert native_runtime.execute(request)['errors'][0]['code'] == 'host_operation'
+    native = native_runtime.execute(request)
+    assert native['ok'], native
+    assert native['result'] == import_bcad(payload['bcad_text'], 'road')
 
 
 @pytest.mark.parametrize('fields', [{'Head angle':'NaN'}, {'Head angle':'1e309'}, {'Version':'15.0'}])

@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/bakfiets-bucket-study-document.json"
+    }
+  },
+  "mode": "exact"
+}

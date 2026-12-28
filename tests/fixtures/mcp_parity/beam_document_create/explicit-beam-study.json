@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/explicit-beam-study.json",
+      "$path": [
+        "reference_assembly"
+      ]
+    }
+  },
+  "mode": "exact"
+}

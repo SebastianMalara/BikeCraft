@@ -1,0 +1,18 @@
+{
+  "python_tool": "build_job_start",
+  "rust_tool": "build_job_start",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "examples/step-through-study.json"
+    },
+    "study": {
+      "kind": "bakfiets",
+      "configuration": {
+        "$file": "examples/bakfiets-long-john-study.json"
+      },
+      "handlebar_deg": 32
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/bakfiets_build.python.json"
+}

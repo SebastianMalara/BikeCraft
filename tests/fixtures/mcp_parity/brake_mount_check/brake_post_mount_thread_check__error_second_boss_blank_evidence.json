@@ -1,0 +1,18 @@
+{
+  "python_tool": "brake_post_mount_thread_check",
+  "arguments": {
+    "configuration": "sram_front_post_mount",
+    "boss_1": {
+      "depth_mm": 13.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    },
+    "boss_2": {
+      "depth_mm": 13.0,
+      "uncertainty_mm": 0.1,
+      "evidence": ""
+    }
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

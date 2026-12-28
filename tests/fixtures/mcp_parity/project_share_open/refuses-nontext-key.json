@@ -1,0 +1,10 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "file_base64": "QmlrZUNyYWZ0IHNoYXJlIHYxCgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "key": {
+      "discard": "test"
+    }
+  }
+}

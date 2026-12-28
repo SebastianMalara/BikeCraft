@@ -1,0 +1,17 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/bakfiets-bucket-study-document.json",
+      "$path": [
+        "document"
+      ]
+    },
+    "configuration": {
+      "$file": "examples/bakfiets-long-john-study.json"
+    },
+    "handlebar_deg": 0,
+    "bucket_wall_mm": 31
+  },
+  "mode": "exact",
+  "error": true
+}

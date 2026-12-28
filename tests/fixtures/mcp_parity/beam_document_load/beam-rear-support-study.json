@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/beam-rear-support-study.json"
+    }
+  },
+  "mode": "exact"
+}

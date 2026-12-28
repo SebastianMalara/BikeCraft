@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "measurements": {
+      "lower_headset_stack_mm": 12,
+      "upper_headset_stack_mm": 15,
+      "available_steerer_mm": 190
+    }
+  }
+}

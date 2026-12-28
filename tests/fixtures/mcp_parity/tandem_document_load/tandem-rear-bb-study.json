@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/tandem-rear-bb-study.json"
+    }
+  },
+  "mode": "exact"
+}

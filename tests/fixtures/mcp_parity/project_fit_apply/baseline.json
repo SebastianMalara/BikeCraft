@@ -1,0 +1,12 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "examples/gravel-seating.json"
+    },
+    "target": "saddle_height",
+    "measurements": {
+      "saddle_height": 720
+    }
+  }
+}

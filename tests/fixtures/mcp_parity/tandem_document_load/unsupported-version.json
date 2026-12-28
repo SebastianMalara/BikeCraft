@@ -1,0 +1,23 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 2,
+      "kind": "tandem",
+      "cad_profile": "nominal-planar-v1",
+      "document": {
+        "$file": "examples/tandem-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {
+        "$file": "examples/tandem-study-document.json",
+        "$path": [
+          "configuration"
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

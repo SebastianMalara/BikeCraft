@@ -1,0 +1,31 @@
+{
+  "library_version": 1,
+  "id": "generic-power-housing",
+  "revision": 1,
+  "name": "Involucro generico motore o cambio",
+  "family": "power_housing",
+  "generator_version": "power-unit-envelope-0.1.0",
+  "geometry_level": "envelope",
+  "parameters": {
+    "housing_length_mm": 245,
+    "housing_width_mm": 125,
+    "housing_height_mm": 142
+  },
+  "evidence": {
+    "/parameters/housing_length_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
+    },
+    "/parameters/housing_width_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
+    },
+    "/parameters/housing_height_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
+    }
+  }
+}

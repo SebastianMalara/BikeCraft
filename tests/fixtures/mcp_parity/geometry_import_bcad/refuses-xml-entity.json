@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "bcad_text": "<!DOCTYPE properties [<!ENTITY x \"70\">]><properties/>",
+    "preset": "gravel"
+  },
+  "mode": "exact",
+  "error": true
+}

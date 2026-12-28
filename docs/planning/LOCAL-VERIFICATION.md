@@ -41,3 +41,9 @@ The Python executable selected by `BIKECRAFT_PY312` must be 3.12. Full mode
 enables native, SolidCraft and FreeCAD integration and records skipped and
 failed tests in JUnit XML. The smoke mode runs representative SolidCraft,
 FreeCAD and OCP exports and checks they all ran and passed.
+
+Both modes first run the Rust CAD build tests (`crates/bikecraft-host/tests/cad_build.rs`,
+ignored ones included): each build tool's STEP is reopened by cadrum, SolidCraft
+(`solidcraft-cli eval`) and FreeCAD, and its bodies match the Python SolidCraft
+builds within 0.1 % (references in `crates/bikecraft-host/tests/fixtures/cad_build/`,
+written by `make_cad_build_fixtures.py` next to the test). A missing tool fails.

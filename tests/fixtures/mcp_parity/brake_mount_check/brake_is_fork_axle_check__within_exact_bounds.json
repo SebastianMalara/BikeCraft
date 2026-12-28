@@ -1,0 +1,135 @@
+{
+  "python_tool": "brake_is_fork_axle_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_hole": {
+        "point_mm": [
+          87.2,
+          4.0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "lower_hole": {
+        "point_mm": [
+          49.8,
+          4.0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_uncertainty_mm": 0.0,
+      "lower_uncertainty_mm": 0.0,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": {
+    "check": "sram_is_fork_axle_datum",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 129,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=129",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "International Standard Fork Mount"
+    },
+    "configuration": "sram_is_fork_mount",
+    "supported_configuration": "sram_is_fork_mount",
+    "applicable": true,
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "upper_hole": {
+        "point_mm": [
+          87.2,
+          4.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "lower_hole": {
+        "point_mm": [
+          49.8,
+          4.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "upper_uncertainty_mm": 0.0,
+      "lower_uncertainty_mm": 0.0,
+      "evidence": "caliper and surface plate"
+    },
+    "dimensions": {
+      "upper": {
+        "published_range_mm": [
+          87.2,
+          87.4
+        ],
+        "status": "within",
+        "parallel_for_projection": true,
+        "offset_mm": 87.2,
+        "interval_mm": [
+          87.2,
+          87.2
+        ]
+      },
+      "lower": {
+        "published_range_mm": [
+          49.6,
+          49.8
+        ],
+        "status": "within",
+        "parallel_for_projection": true,
+        "offset_mm": 49.8,
+        "interval_mm": [
+          49.8,
+          49.8
+        ]
+      }
+    },
+    "status": "within",
+    "scope": "Side-view distance from the wheel axis to each declared bore axis. Generic brake markers do not supply bore datums. Clocking around the wheel axis, face location, caliper and rotor clearance, fit and safety are outside this check."
+  }
+}

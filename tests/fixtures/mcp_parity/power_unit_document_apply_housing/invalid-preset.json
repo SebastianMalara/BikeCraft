@@ -1,0 +1,12 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/power-unit-study-document.json"
+    },
+    "preset": {
+      "family": "power_housing"
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

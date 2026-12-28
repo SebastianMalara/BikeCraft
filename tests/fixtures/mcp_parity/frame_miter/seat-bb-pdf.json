@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "joint": "seat_bb",
+    "output": "pdf",
+    "paper": "a4"
+  }
+}

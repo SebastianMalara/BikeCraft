@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "payload": {
+      "$file": "src/bikecraft/data/catalog.json"
+    }
+  },
+  "mode": "exact"
+}

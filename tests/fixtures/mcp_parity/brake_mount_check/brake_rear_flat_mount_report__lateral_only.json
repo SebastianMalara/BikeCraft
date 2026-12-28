@@ -1,0 +1,252 @@
+{
+  "python_tool": "brake_rear_flat_mount_report",
+  "arguments": {
+    "request": {
+      "rotor_diameter_mm": 160,
+      "hub_spacing_mm": 142,
+      "nominal_thickness_mm": 10,
+      "evidence": "caliper and surface plate",
+      "dropout_face": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "outward_normal": [
+          0,
+          1,
+          0
+        ]
+      },
+      "forward_slot": {
+        "point_mm": [
+          17,
+          7.05,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "rear_slot": {
+        "point_mm": [
+          -17,
+          7.1,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lateral_uncertainty_mm": 0.05
+    }
+  },
+  "expected": {
+    "check": "sram_rear_flat_mount_interface_report",
+    "input": {
+      "rotor_diameter_mm": 160,
+      "hub_spacing_mm": 142,
+      "nominal_thickness_mm": 10,
+      "evidence": "caliper and surface plate",
+      "axle": null,
+      "dropout_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "outward_normal": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "forward_face": null,
+      "rear_face": null,
+      "forward_slot": {
+        "point_mm": [
+          17.0,
+          7.05,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "rear_slot": {
+        "point_mm": [
+          -17.0,
+          7.1,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "forward_washer_seat": null,
+      "rear_washer_seat": null,
+      "height_uncertainty_mm": null,
+      "lateral_uncertainty_mm": 0.05,
+      "spacing_uncertainty_mm": null,
+      "forward_thickness_uncertainty_mm": null,
+      "rear_thickness_uncertainty_mm": null
+    },
+    "nominal_only": {
+      "height_a": {
+        "source": {
+          "manufacturer": "SRAM",
+          "title": "2024 MTB Components Frame Fit Specifications",
+          "document": "GEN.0000000007996",
+          "revision": "C",
+          "page": 131,
+          "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+          "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+          "year": 2026,
+          "figure": "Flat Mount Thru Bolt Frame Specification",
+          "dimension": "A"
+        },
+        "nominal_height_mm": 21,
+        "published_tolerance_mm": null,
+        "status": "unknown",
+        "missing_inputs": [
+          "axle",
+          "forward_face",
+          "rear_face",
+          "height_uncertainty_mm"
+        ]
+      },
+      "lateral_c": {
+        "check": "sram_rear_flat_mount_lateral",
+        "source": {
+          "manufacturer": "SRAM",
+          "title": "2024 MTB Components Frame Fit Specifications",
+          "document": "GEN.0000000007996",
+          "revision": "C",
+          "page": 131,
+          "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+          "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+          "year": 2026,
+          "figure": "Flat Mount Thru Bolt Frame Specification",
+          "dimension": "C"
+        },
+        "hub_spacing_mm": 142,
+        "nominal_offset_mm": 7.05,
+        "published_tolerance_mm": null,
+        "slots": {
+          "forward_slot": {
+            "parallel_for_projection": true,
+            "offset_mm": 7.05,
+            "deviation_mm": 0.0,
+            "interval_mm": [
+              7.0,
+              7.1
+            ]
+          },
+          "rear_slot": {
+            "parallel_for_projection": true,
+            "offset_mm": 7.1,
+            "deviation_mm": 0.05,
+            "interval_mm": [
+              7.05,
+              7.15
+            ]
+          }
+        },
+        "status": "measured",
+        "scope": "Dimension C only: signed distance from the brake-side dropout hub seating face to each slot centreline, positive toward the hub. The drawing supplies no explicit dimensional tolerance on C. The rotor seating plane depends on the hub specification. Slot form, GD&T, compatibility and installation safety are outside this check.",
+        "missing_inputs": []
+      },
+      "slot_spacing": {
+        "source": {
+          "manufacturer": "SRAM",
+          "title": "2024 MTB Components Frame Fit Specifications",
+          "document": "GEN.0000000007996",
+          "revision": "C",
+          "page": 131,
+          "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+          "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+          "year": 2026,
+          "figure": "Flat Mount Thru Bolt Frame Specification",
+          "dimension": "Slot spacing (boxed basic dimension)"
+        },
+        "nominal_spacing_mm": 34.0,
+        "published_tolerance_mm": null,
+        "spacing_mm": null,
+        "deviation_mm": null,
+        "interval_mm": null,
+        "status": "unknown",
+        "missing_inputs": [
+          "axle",
+          "forward_face",
+          "rear_face",
+          "spacing_uncertainty_mm"
+        ]
+      }
+    },
+    "toleranced": {
+      "boss_thickness": {
+        "check": "sram_rear_flat_mount_thickness",
+        "source": {
+          "manufacturer": "SRAM",
+          "title": "2024 MTB Components Frame Fit Specifications",
+          "document": "GEN.0000000007996",
+          "revision": "C",
+          "page": 131,
+          "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+          "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+          "year": 2026,
+          "figure": "Flat Mount Thru Bolt Frame Specification",
+          "dimension": "Rear mount thickness, section Z–Z"
+        },
+        "nominal_thickness_mm": 10,
+        "published_range_mm": [
+          9.5,
+          10.5
+        ],
+        "bosses": {
+          "forward_boss": {
+            "opposed_for_projection": null,
+            "thickness_mm": null,
+            "interval_mm": null,
+            "status": "unknown"
+          },
+          "rear_boss": {
+            "opposed_for_projection": null,
+            "thickness_mm": null,
+            "interval_mm": null,
+            "status": "unknown"
+          }
+        },
+        "status": "unknown",
+        "scope": "Frame material between the caliper mating plane and the washer seating plane. Flatness, parallelism tolerances, washer support, slot geometry, bolt length, engagement, compatibility and installation safety are outside this check.",
+        "missing_inputs": {
+          "forward_boss": [
+            "forward_face",
+            "forward_washer_seat",
+            "forward_thickness_uncertainty_mm"
+          ],
+          "rear_boss": [
+            "rear_face",
+            "rear_washer_seat",
+            "rear_thickness_uncertainty_mm"
+          ]
+        }
+      }
+    },
+    "not_evaluated": {
+      "rotor_plane": "Requires hub-specific rotor seat and installed rotor data.",
+      "slot_position_and_form": "Requires dimension B, the full slot and drawing GD&T datums.",
+      "washer_support": "Requires the washer and actual bearing surface geometry.",
+      "bolt_engagement": "Requires the installed hardware stack and usable thread data.",
+      "real_compatibility": "Requires identified rotor, caliper and hardware plus clearance and installation checks."
+    }
+  }
+}

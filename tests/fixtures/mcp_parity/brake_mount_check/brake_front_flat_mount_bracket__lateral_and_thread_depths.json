@@ -1,0 +1,301 @@
+{
+  "python_tool": "brake_front_flat_mount_bracket",
+  "arguments": {
+    "rotor_pair": "200/220",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0,
+          0,
+          11
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0,
+          0,
+          11.2
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          23.5,
+          -1.7,
+          5
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate",
+      "lateral": {
+        "dropout_face": {
+          "point_mm": [
+            0,
+            0,
+            0
+          ],
+          "outward_normal": [
+            0,
+            1,
+            0
+          ]
+        },
+        "upper_bore": {
+          "point_mm": [
+            30,
+            -1.7,
+            15
+          ],
+          "direction": [
+            0,
+            0,
+            1
+          ]
+        },
+        "uncertainty_mm": 0.05
+      },
+      "complete_thread_depth": {
+        "upper_bore": {
+          "depth_mm": 10.5,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate"
+        },
+        "lower_bore": {
+          "depth_mm": 9.0,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate"
+        }
+      }
+    }
+  },
+  "expected": {
+    "check": "sram_front_flat_mount_bracket",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 83,
+      "figure": "Flat Mount Fork with Front Bracket Specification",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "rotor_pair": "200/220",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          11.0
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          11.2
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          23.5,
+          -1.7,
+          5.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lateral": {
+        "dropout_face": {
+          "point_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "outward_normal": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        "upper_bore": {
+          "point_mm": [
+            30.0,
+            -1.7,
+            15.0
+          ],
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "uncertainty_mm": 0.05
+      },
+      "complete_thread_depth": {
+        "upper_bore": {
+          "depth_mm": 10.5,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate"
+        },
+        "lower_bore": {
+          "depth_mm": 9.0,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate"
+        }
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    },
+    "dimension_a": {
+      "upper_face": {
+        "nominal_mm": 28.1,
+        "published_tolerance_mm": null,
+        "measured_mm": 11.0,
+        "deviation_mm": -17.1,
+        "interval_mm": [
+          10.95,
+          11.05
+        ],
+        "reason": null
+      },
+      "lower_face": {
+        "nominal_mm": 28.1,
+        "published_tolerance_mm": null,
+        "measured_mm": 11.2,
+        "deviation_mm": -16.9,
+        "interval_mm": [
+          11.15,
+          11.25
+        ],
+        "reason": null
+      }
+    },
+    "dimension_b": {
+      "nominal_mm": 49,
+      "published_tolerance_mm": null,
+      "measured_mm": 23.5,
+      "deviation_mm": -25.5,
+      "interval_mm": [
+        23.45,
+        23.55
+      ],
+      "reason": null
+    },
+    "status": "measured",
+    "scope": "Front bracket fork only. A is signed toward the bracket. B is the magnitude projected along the mounting faces in side view, to the declared lower bore. A and B are nominal comparisons. GD&T, bore identity on physical parts, threads, rotor position, compatibility and installation safety are outside this check. The separate complete_thread_depth section compares declared depths only.",
+    "lateral": {
+      "bores": {
+        "lower_bore": {
+          "nominal_mm": 1.7,
+          "published_tolerance_mm": null,
+          "measured_mm": 1.7,
+          "deviation_mm": 0.0,
+          "interval_mm": [
+            1.65,
+            1.75
+          ],
+          "reason": null
+        },
+        "upper_bore": {
+          "nominal_mm": 1.7,
+          "published_tolerance_mm": null,
+          "measured_mm": 1.7,
+          "deviation_mm": 0.0,
+          "interval_mm": [
+            1.65,
+            1.75
+          ],
+          "reason": null
+        }
+      },
+      "status": "measured",
+      "scope": "Basic distance from brake-side hub seating plane D to each hole axis, positive away from the hub. The bore axes are compared independently. The drawing defers the rotor mounting face to the hub specification. The position GD&T is not a scalar offset tolerance."
+    },
+    "complete_thread_depth": {
+      "published_thread_designation": "M5×0.8–6H",
+      "published_minimum_mm": 10.0,
+      "bores": {
+        "upper_bore": {
+          "measurement": {
+            "depth_mm": 10.5,
+            "uncertainty_mm": 0.1,
+            "evidence": "caliper and surface plate",
+            "interval_mm": [
+              10.4,
+              10.6
+            ]
+          },
+          "status": "within"
+        },
+        "lower_bore": {
+          "measurement": {
+            "depth_mm": 9.0,
+            "uncertainty_mm": 0.1,
+            "evidence": "caliper and surface plate",
+            "interval_mm": [
+              8.9,
+              9.1
+            ]
+          },
+          "status": "outside"
+        }
+      },
+      "status": "outside",
+      "datum": "Axial span of continuous complete internal thread in each fork mounting bore, excluding chamfer and incomplete thread runout.",
+      "scope": "Comparison of declared depth intervals only. Drilled or smooth CAD bore depth, thread designation and quality, bolt engagement, torque, compatibility and installation safety are outside this measurement."
+    }
+  }
+}

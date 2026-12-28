@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "profile": "uci-road-mass-2026-10-19"
+  }
+}

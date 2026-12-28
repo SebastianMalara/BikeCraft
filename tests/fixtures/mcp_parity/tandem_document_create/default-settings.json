@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/tandem-reference-frame.json"
+    }
+  },
+  "mode": "exact"
+}

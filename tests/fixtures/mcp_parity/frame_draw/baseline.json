@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "spec": {
+      "chainstay_layout": "tubular"
+    },
+    "view": "top"
+  }
+}

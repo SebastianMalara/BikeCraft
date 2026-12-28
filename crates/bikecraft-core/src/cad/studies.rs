@@ -6,55 +6,11 @@ use super::{
 use crate::{
     geometry::{add, cross, dot, norm, scale, sub, unit},
     interfaces::vector,
+    study_document,
 };
 use bikecraft_cad::PlateHole;
 use serde_json::json;
 use std::collections::BTreeSet;
-
-fn study_config(document: &Value, report: &Value) -> CoreResult<()> {
-    let keys = |value: &Value| -> BTreeSet<String> {
-        value
-            .as_object()
-            .into_iter()
-            .flat_map(|obj| obj.keys().cloned())
-            .collect()
-    };
-    if keys(&document["configuration"]) != keys(&report["configuration"]) {
-        return Err(rejected(
-            "Saved CAD study must contain every resolved configuration field.",
-        ));
-    }
-    Ok(())
-}
-
-fn saved_study(document: &Value, fields: &[&str]) -> CoreResult<()> {
-    let common = [
-        "study_document_version",
-        "kind",
-        "document",
-        "configuration",
-    ];
-    if document["study_document_version"].as_u64() != Some(1)
-        || document
-            .as_object()
-            .into_iter()
-            .flatten()
-            .any(|(key, _)| !common.contains(&key.as_str()) && !fields.contains(&key.as_str()))
-        || !document["document"].is_object()
-        || !document["configuration"].is_object()
-    {
-        return Err(rejected("Invalid saved CAD study document."));
-    }
-    Ok(())
-}
-
-fn study_frame(document: &Value) -> CoreResult<Value> {
-    let source = &document["document"];
-    if source.get("assembly_version").is_some() || source["kind"] == "assembly" {
-        return Err(rejected("This CAD study requires a frame document."));
-    }
-    Ok(crate::special_frames::bare(source))
-}
 
 fn interface_axis(object: &Value, key: &str, default: Vector) -> CoreResult<Vector> {
     let axis = object.get(key).map(vector).transpose()?.unwrap_or(default);
@@ -202,6 +158,18 @@ pub(super) fn beam(document: &Value, resources: &Resources) -> CoreResult<Plan> 
             ));
         }
         bodies.extend(rear::plates(dropouts, true)?);
+        // The solver's simple axle: a solid cylinder along y between the plates.
+        let axle = &beam["rear_support"]["axle"];
+        let (r, l) = (
+            number(axle, "diameter_mm")? / 2.,
+            number(axle, "length_mm")?,
+        );
+        bodies.push(revolution(
+            "beam_rear_axle",
+            vector(&axle["start_mm"])?,
+            vector(&axle["end_mm"])?,
+            vec![[0., 0.], [0., r], [l, r], [l, 0.]],
+        ));
         "explicit-beam-graph-rear-v1"
     } else {
         "explicit-beam-graph-v1"
@@ -209,7 +177,6 @@ pub(super) fn beam(document: &Value, resources: &Resources) -> CoreResult<Plan> 
     let expected: BTreeSet<_> = array(beam, "modeled_bodies")?
         .iter()
         .filter_map(Value::as_str)
-        .filter(|name| *name != "beam_rear_axle")
         .collect();
     if expected != bodies.iter().map(|b| b.name.as_str()).collect() {
         return Err(CoreError::geometry(
@@ -296,48 +263,19 @@ pub(super) fn seatless(document: &Value, resources: &Resources) -> CoreResult<Pl
 }
 
 pub(super) fn bakfiets(document: &Value, resources: &Resources) -> CoreResult<Plan> {
-    saved_study(
-        document,
-        &[
-            "cad_profile",
-            "bucket_wall_mm",
-            "tie_rod_interfaces",
-            "handlebar_deg",
-        ],
-    )?;
+    let (study, report) = study_document::resolve(document, None, resources)?;
+    let document = &study;
     let profile = text(document, "cad_profile")?;
     let bucket = &document["bucket_wall_mm"];
     let eyes = &document["tie_rod_interfaces"];
-    if !matches!(
-        profile,
-        "nominal-long-john-v1" | "nominal-long-john-bucket-v1" | "nominal-long-john-tie-v1"
-    ) || (profile == "nominal-long-john-bucket-v1") == bucket.is_null()
-        || (profile == "nominal-long-john-tie-v1") == eyes.is_null()
-    {
-        return Err(rejected(
-            "Unsupported CAD long-john profile or mismatched options.",
-        ));
-    }
-    let frame = study_frame(document)?;
-    let report = dispatch(
-        "project.bakfiets",
-        &json!({
-            "document":frame, "configuration":document["configuration"],
-            "handlebar_deg":number(document,"handlebar_deg")?,
-        }),
-        resources,
-    )?;
-    study_config(document, &report)?;
-    if report["state"] != "solved" || report["pose"].is_null() {
-        return Err(rejected("Cargo steering pose is unreachable or singular."));
-    }
+    let frame = crate::special_frames::bare(&document["document"]);
     let graph = &report["frame_connectivity"];
     let anchors = &graph["anchors_mm"];
     let pose = &report["pose"];
     let neutral = &report["neutral"];
     let input_pin = vector(&report["input_pin_mm"])?;
     let output_pin = vector(&pose["fork_pin_mm"])?;
-    let mut plan = frame_plan(&frame, Space::Frame, false, resources)?;
+    let mut plan = frame_plan(&frame, Space::Frame, false, false, resources)?;
     for (role, diameter, wall) in [
         ("bakfiets_front_head", 44., 2.),
         ("bakfiets_upper_boom", 38., 1.2),
@@ -375,16 +313,9 @@ pub(super) fn bakfiets(document: &Value, resources: &Resources) -> CoreResult<Pl
             .push(study_tube(role, start, end, diameter, wall)?);
     }
     if !bucket.is_null() {
-        let wall_mm = bucket
-            .as_f64()
-            .filter(|w| (0.5..=30.).contains(w))
-            .ok_or_else(|| rejected("Cargo bucket wall must be between 0.5 and 30 mm."))?;
+        let wall_mm = number(document, "bucket_wall_mm")?;
         let min_mm = vector(&neutral["bucket_min_mm"])?;
         let max_mm = vector(&neutral["bucket_max_mm"])?;
-        let [length, width, height] = sub(max_mm, min_mm);
-        if wall_mm * 2. >= length.min(width) || wall_mm >= height {
-            return Err(rejected("Cargo bucket wall leaves no interior."));
-        }
         plan.bodies.push(Body::new(
             "bakfiets_bucket",
             Shape::OpenBucket {
@@ -457,33 +388,12 @@ fn study_tube(
 }
 
 pub(super) fn tandem(document: &Value, resources: &Resources) -> CoreResult<Plan> {
-    saved_study(document, &["cad_profile", "rear_bb"])?;
-    let profile = text(document, "cad_profile")?;
-    let rear = &document["rear_bb"];
+    let (study, report) = study_document::resolve(document, None, resources)?;
+    let rear = &study["rear_bb"];
     let explicit_bb = !rear.is_null();
-    if !matches!(
-        profile,
-        "nominal-planar-v1" | "nominal-planar-tandem-rear-bb-v1"
-    ) || (profile == "nominal-planar-tandem-rear-bb-v1") != explicit_bb
-    {
-        return Err(rejected(
-            "Unsupported CAD tandem profile or mismatched rear BB dimensions.",
-        ));
-    }
-    let frame = study_frame(document)?;
-    let report = dispatch(
-        "project.tandem",
-        &json!({
-            "document":frame, "configuration":document["configuration"],
-        }),
-        resources,
-    )?;
-    study_config(document, &report)?;
+    let frame = crate::special_frames::bare(&study["document"]);
     let graph = &report["frame_connectivity"];
-    if graph.is_null() {
-        return Err(rejected("Tandem CAD requires a spatially connected straight front without custom tubes, sleeves or rear triangle."));
-    }
-    let mut plan = frame_plan(&frame, Space::Frame, false, resources)?;
+    let mut plan = frame_plan(&frame, Space::Frame, false, false, resources)?;
     plan.bodies.retain(|b| {
         !matches!(
             b.name.as_str(),
@@ -612,60 +522,84 @@ pub(super) fn tandem(document: &Value, resources: &Resources) -> CoreResult<Plan
     Ok(plan)
 }
 
-pub(super) fn power_unit(document: &Value, resources: &Resources) -> CoreResult<Plan> {
-    saved_study(
-        document,
-        &["housing_preset", "battery_preset", "mounting_support"],
-    )?;
-    let support = &document["mounting_support"];
-    if support.is_null() {
-        return Err(rejected(
-            "Power-unit CAD requires explicit mounting_support parameters.",
-        ));
-    }
-    let length_mm = positive(support, "plate_length_mm")?;
-    let height_mm = positive(support, "plate_height_mm")?;
-    let thickness_mm = positive(support, "plate_thickness_mm")?;
-    let diameter = positive(support, "hole_diameter_mm")?;
-    if diameter >= length_mm.min(height_mm) {
-        return Err(rejected("Mounting hole diameter does not fit the plate."));
-    }
-    let axis = interface_axis(support, "hole_axis", [0., 1., 0.])?;
-    let report = dispatch(
-        "project.power_unit",
-        &json!({
-            "document":document["document"], "configuration":document["configuration"],
-        }),
-        resources,
-    )?;
-    study_config(document, &report)?;
-    let config = &report["configuration"];
-    for (key, family) in [
-        ("battery_preset", "battery"),
-        ("housing_preset", "power_housing"),
-    ] {
-        if !document[key].is_null() {
-            let preset = crate::component_library::validate(&document[key], false)?;
-            if preset["family"] != family
-                || (family == "battery" && config["battery_mount"] == "none")
-                || preset["parameters"]
-                    .as_object()
-                    .into_iter()
-                    .flatten()
-                    .any(|(key, value)| {
-                        config[key] != *value
-                            && match (config[key].as_f64(), value.as_f64()) {
-                                (Some(a), Some(b)) => a != b,
-                                _ => true,
-                            }
-                    })
-            {
-                return Err(rejected(
-                    "Power-unit configuration differs from the bound preset.",
-                ));
-            }
+/// Python's `power_unit_build`: the frame without its bottom-bracket shell and
+/// the motor/gearbox housing and battery as rectangular envelopes at their solved
+/// poses, in frame coordinates. A study with `mounting_support` is the mounting
+/// plate study instead.
+fn power_unit_on_frame(
+    study: &Value,
+    report: &Value,
+    python_build: bool,
+    resources: &Resources,
+) -> CoreResult<Plan> {
+    let document = &study["document"];
+    let frame = if document.get("assembly_version").is_some() {
+        let mut frame = crate::assembly::normalize(document)?["frame"].clone();
+        frame["geometry"] = report["effective_geometry"].clone();
+        frame
+    } else {
+        document.clone()
+    };
+    let mut plan = frame_plan(&frame, Space::Frame, false, python_build, resources)?;
+    plan.bodies
+        .retain(|body| !matches!(body.name.as_str(), "bb_shell" | "BB_shell_PROXY"));
+    plan.profile = "power-unit-frame-v1".into();
+    let members = &report["frame_connectivity"]["members"];
+    for primitive in array(report, "primitives")? {
+        let id = text(primitive, "id")?;
+        let name = text(members, id)?;
+        let [x, y, z] = ["x_axis", "y_axis", "z_axis"].map(|key| vector(&primitive[key]));
+        let (x, y, z) = (x?, y?, z?);
+        if norm(sub(cross(x, y), z)) > 1e-7 {
+            return Err(CoreError::geometry("Invalid mechanical box axes"));
         }
+        let [length, width, height]: [f64; 3] = read(&primitive["dimensions_mm"], "box dimensions")?;
+        let mut body = Body::new(
+            name,
+            Shape::Prism {
+                origin_mm: sub(vector(&primitive["center_mm"])?, scale(z, height / 2.)),
+                x_axis: x,
+                y_axis: y,
+                z_axis: z,
+                outline_mm: vec![
+                    [-length / 2., -width / 2.],
+                    [length / 2., -width / 2.],
+                    [length / 2., width / 2.],
+                    [-length / 2., width / 2.],
+                ],
+                height_mm: height,
+            },
+        );
+        body.color = Some(if id == "housing" { "#8e684c" } else { "#516976" }.into());
+        plan.bodies.push(body);
     }
+    let mut details = report.clone();
+    if let Some(fields) = details.as_object_mut() {
+        fields.remove("frame_geometry");
+        fields.remove("effective_geometry");
+    }
+    plan.study.insert("power_unit".into(), details);
+    plan.limitations.push(
+        "Drive and battery solids are declared rectangular envelopes. Mounting points are a study comparison without holes or a manufactured bracket.".into(),
+    );
+    Ok(plan)
+}
+
+pub(super) fn power_unit(
+    document: &Value,
+    python_build: bool,
+    resources: &Resources,
+) -> CoreResult<Plan> {
+    let (study, report) = study_document::resolve(document, None, resources)?;
+    let support = &study["mounting_support"];
+    if support.is_null() {
+        return power_unit_on_frame(&study, &report, python_build, resources);
+    }
+    let length_mm = number(support, "plate_length_mm")?;
+    let height_mm = number(support, "plate_height_mm")?;
+    let thickness_mm = number(support, "plate_thickness_mm")?;
+    let diameter = number(support, "hole_diameter_mm")?;
+    let axis = interface_axis(support, "hole_axis", [0., 1., 0.])?;
 
     let mounting = &report["mounting"];
     let pairs = array(mounting, "pairs")?;

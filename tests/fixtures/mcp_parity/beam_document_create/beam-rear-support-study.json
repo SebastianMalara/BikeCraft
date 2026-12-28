@@ -1,0 +1,17 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/beam-rear-support-study.json",
+      "$path": [
+        "reference_assembly"
+      ]
+    },
+    "rear_support": {
+      "$file": "examples/beam-rear-support-study.json",
+      "$path": [
+        "rear_support"
+      ]
+    }
+  },
+  "mode": "exact"
+}

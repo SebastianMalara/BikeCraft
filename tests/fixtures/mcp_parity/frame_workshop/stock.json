@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "stock": {
+      "kerf_mm": 1,
+      "pieces": []
+    },
+    "output": "stock_csv"
+  }
+}

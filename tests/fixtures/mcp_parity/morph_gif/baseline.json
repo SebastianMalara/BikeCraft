@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "start": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "end": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "frame_count": 2,
+    "width_px": 160
+  }
+}

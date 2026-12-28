@@ -1,0 +1,18 @@
+{
+  "arguments": {
+    "study": {
+      "kind": "power_unit",
+      "study_document_version": 1,
+      "configuration": {
+        "$file": "examples/power-unit-study-document.json",
+        "$path": [
+          "configuration"
+        ]
+      },
+      "document": {
+        "$file": "examples/albarda-custom-assembly.json"
+      }
+    }
+  },
+  "mode": "exact"
+}

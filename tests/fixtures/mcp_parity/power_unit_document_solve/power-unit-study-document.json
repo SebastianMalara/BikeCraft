@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/power-unit-study-document.json"
+    }
+  },
+  "mode": "exact"
+}

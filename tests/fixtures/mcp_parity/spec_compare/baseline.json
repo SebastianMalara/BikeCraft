@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "before": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "after": {
+      "$file": "tests/fixtures/core_contract/v1/gravel.json"
+    }
+  }
+}

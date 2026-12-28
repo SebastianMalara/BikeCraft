@@ -1,0 +1,12 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "current": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "reference": {
+      "$file": "tests/fixtures/core_contract/v1/gravel.json"
+    },
+    "anchor": "rear_axle"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "examples/tandem-reference-frame.json"
+    },
+    "configuration": {
+      "$file": "examples/tandem-two-station-study.json"
+    }
+  }
+}

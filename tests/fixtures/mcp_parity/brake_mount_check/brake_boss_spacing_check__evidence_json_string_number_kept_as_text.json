@@ -1,0 +1,37 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "spacing_mm": 80.0,
+    "uncertainty_mm": 0.5,
+    "evidence": "42"
+  },
+  "expected": {
+    "check": "sram_shorty_ultimate_boss_spacing",
+    "source": {
+      "manufacturer": "SRAM",
+      "product": "Shorty Ultimate",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 137,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b"
+    },
+    "applicability": "SRAM Shorty Ultimate brake; boss centre-to-centre spacing only.",
+    "published_range_mm": [
+      79.0,
+      82.0
+    ],
+    "measurement": {
+      "spacing_mm": 80.0,
+      "uncertainty_mm": 0.5,
+      "evidence": "42",
+      "interval_mm": [
+        79.5,
+        80.5
+      ]
+    },
+    "status": "within",
+    "scope": "Comparison of user-declared spacing interval only; not verification of the measurement, mounting, rim, pads, cable, mechanical function or product compatibility."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjtGSUxFX1NDSEVNQSgoJ0FQMjQyJykpO0VORFNFQztEQVRBOyMxPShMRU5HVEhfVU5JVCgpTkFNRURfVU5JVCgqKVNJX1VOSVQoLk1JTExJLiwuTUVUUkUuKSk7IzM9UFJPRFVDVCgnZmFrZScsJycsJycsKCkpOyMyPShHRU9NRVRSSUNfUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgzKUdMT0JBTF9VTklUX0FTU0lHTkVEX0NPTlRFWFQoKCMxLCMzKSlSRVBSRVNFTlRBVElPTl9DT05URVhUKCcnLCcnKSk7RU5EU0VDO0VORC1JU08tMTAzMDMtMjE7",
+    "metadata": {
+      "sha256": "f2edf321cd5afc1f0ba362f05a940e928d8ebe4ed0d3268bc2a79b5dbb9e00f1",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

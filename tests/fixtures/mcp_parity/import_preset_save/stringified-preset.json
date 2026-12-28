@@ -1,0 +1,10 @@
+{
+  "arguments": {
+    "preset": {
+      "$json_string": {
+        "$file": "examples/import-presets/geometry-table-v1.json"
+      }
+    }
+  },
+  "mode": "exact"
+}

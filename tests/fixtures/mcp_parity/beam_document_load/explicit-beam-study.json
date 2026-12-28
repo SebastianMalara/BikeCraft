@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/explicit-beam-study.json"
+    }
+  },
+  "mode": "exact"
+}

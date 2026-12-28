@@ -1,0 +1,8 @@
+{
+  "python_tool": "brake_paul_racer_reach_check",
+  "arguments": {
+    "reach_mm": "wide"
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

@@ -1,0 +1,26 @@
+{
+  "arguments": {
+    "source_id": "fixture",
+    "content_base64": "Zml4dHVyZQ==",
+    "catalog": {
+      "schema_version": 1,
+      "units": {
+        "length": "mm",
+        "angle": "deg",
+        "mass": "g"
+      },
+      "sources": [
+        {
+          "id": "fixture",
+          "title": "Fixture source",
+          "reviewed_on": "2026-01-01"
+        }
+      ],
+      "tubes": [],
+      "components": [],
+      "curation": {}
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

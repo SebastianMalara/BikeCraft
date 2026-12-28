@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "examples/longtail-559-406-frame.json"
+    },
+    "configuration": {
+      "$file": "examples/longtail-559-406-study.json"
+    }
+  }
+}

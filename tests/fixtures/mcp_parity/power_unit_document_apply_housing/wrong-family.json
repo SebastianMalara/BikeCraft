@@ -1,0 +1,12 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/power-unit-study-document.json"
+    },
+    "preset": {
+      "$file": "tests/fixtures/mcp_parity/inputs/study-battery-preset.json"
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

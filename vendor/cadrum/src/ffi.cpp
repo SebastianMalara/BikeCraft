@@ -59,6 +59,7 @@
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepClass3d_SolidClassifier.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepExtrema_ExtPF.hxx>
 #include <BRepLProp_SLProps.hxx>
 #include <BRepAdaptor_Surface.hxx>
@@ -674,6 +675,17 @@ double shape_volume(const TopoDS_Solid& shape) {
     return props.Mass();
 }
 
+// BikeCraft: the volume by adaptive Gauss-Kronrod integration, span by span on B-spline
+// faces, to relative error `eps` per face. The plain integral above uses a fixed Gauss
+// order and misses the volume of a loft through many sections by up to 20 %. Throws
+// when the integration fails.
+double shape_volume_by_spans(const TopoDS_Solid& shape, double eps) {
+    GProp_GProps props;
+    double error = BRepGProp::VolumePropertiesGK(shape, props, eps, false, true);
+    if (!(error >= 0.0)) throw std::runtime_error("volume integration failed");
+    return props.Mass();
+}
+
 void shape_center_of_mass(const TopoDS_Solid& shape,
     double& x, double& y, double& z)
 {
@@ -712,6 +724,28 @@ void shape_inertia_tensor(const TopoDS_Solid& shape,
 bool shape_contains_point(const TopoDS_Solid& shape, double x, double y, double z) {
     BRepClass3d_SolidClassifier classifier(shape, gp_Pnt(x, y, z), 1e-6);
     return classifier.State() == TopAbs_IN;
+}
+
+// BikeCraft: exact minimum distance between two solids (0 when they touch or
+// overlap). Throws when OCCT cannot compute it.
+double shape_distance(const TopoDS_Solid& a, const TopoDS_Solid& b) {
+    BRepExtrema_DistShapeShape extrema(a, b);
+    if (!extrema.IsDone()) {
+        throw std::runtime_error("BRepExtrema_DistShapeShape failed");
+    }
+    return extrema.Value();
+}
+
+// BikeCraft: whether `shape` is a valid solid whose shells are all closed (every
+// edge shared by two faces). The STEP reader's orphan-face recovery wraps even an
+// open sewn shell in a solid, so a solid count alone does not show closure.
+bool shape_is_closed_solid(const TopoDS_Solid& shape) {
+    bool any_shell = false;
+    for (TopExp_Explorer shells(shape, TopAbs_SHELL); shells.More(); shells.Next()) {
+        any_shell = true;
+        if (!BRep_Tool::IsClosed(shells.Current())) return false;
+    }
+    return any_shell && BRepCheck_Analyzer(shape).IsValid();
 }
 
 void shape_bounding_box(const TopoDS_Solid& shape,

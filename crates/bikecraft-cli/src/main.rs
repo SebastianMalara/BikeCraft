@@ -1,9 +1,17 @@
 mod adapters;
+mod cad_build;
+mod cad_jobs;
+mod cad_tasks;
 mod catalog;
 mod engine;
+mod import_presets;
+mod imports;
 mod mcp;
 mod parts;
+mod project_archive;
+mod project_share;
 mod registry;
+mod write_paths;
 
 use std::{
     fs::File,
@@ -34,10 +42,21 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Serve MCP over standard input and output.
-    Mcp,
+    Mcp {
+        /// Permit MCP file writes under this existing directory. Repeat for more directories.
+        #[arg(long, value_name = "DIR")]
+        allow_path: Vec<PathBuf>,
+    },
     /// Manage a local parts library and review drafts.
     #[command(subcommand)]
     Parts(parts::Command),
+    /// Run one attempt of a persistent CAD build job (started by the build_job tools).
+    #[command(hide = true)]
+    CadWorker {
+        job: PathBuf,
+        #[arg(long)]
+        attempt: u64,
+    },
     /// List the available MCP tools and input schemas.
     Tools,
     /// Run any listed tool. Read a JSON argument object from a file or stdin.
@@ -272,6 +291,9 @@ fn run(cli: Cli) -> Result<i32, String> {
                 }
             };
         }
+        Command::CadWorker { job, attempt } => {
+            return cad_jobs::worker(engine, &job, attempt).map(|()| 0);
+        }
         command => command,
     };
     let registry = Registry::load()?;
@@ -282,11 +304,14 @@ fn run(cli: Cli) -> Result<i32, String> {
             .map_err(str::to_owned)
     };
     let value = match command {
-        Command::Parts(_) => unreachable!("handled before registry initialization"),
-        Command::Mcp => {
+        Command::Parts(_) | Command::CadWorker { .. } => {
+            unreachable!("handled before registry initialization")
+        }
+        Command::Mcp { allow_path } => {
+            engine.write_paths = Some(write_paths::WritePaths::new(allow_path)?);
             return mcp::serve(&engine, &registry)
                 .map(|()| 0)
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string());
         }
         Command::Tools => registry.list(),
         Command::Call { tool, arguments } => call(&tool, read_json(&arguments)?)?,

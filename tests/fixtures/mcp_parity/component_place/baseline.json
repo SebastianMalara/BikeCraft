@@ -1,0 +1,39 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "request": {
+      "source": {
+        "name": "asset",
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "basis": "proxy"
+      },
+      "target": {
+        "name": "head_bottom",
+        "origin_mm": [
+          425.9320386611831,
+          0.0,
+          421.11733416517507
+        ],
+        "x_axis": [
+          0.9563047559630354,
+          -0.0,
+          0.29237170472273677
+        ],
+        "z_axis": [
+          -0.29237170472273677,
+          0.0,
+          0.9563047559630354
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "user-project"
+        ],
+        "note": ""
+      }
+    }
+  }
+}

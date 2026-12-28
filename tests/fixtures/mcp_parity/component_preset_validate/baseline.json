@@ -1,0 +1,8 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "preset": {
+      "$file": "tests/fixtures/mcp_parity/inputs/stem-preset.json"
+    }
+  }
+}

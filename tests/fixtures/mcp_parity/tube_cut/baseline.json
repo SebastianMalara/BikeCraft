@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "code": "SLFG11600",
+    "length": 100,
+    "trim_start": 20,
+    "reverse": true
+  }
+}

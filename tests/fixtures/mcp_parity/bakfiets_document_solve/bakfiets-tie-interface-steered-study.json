@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/bakfiets-tie-interface-steered-study.json"
+    }
+  },
+  "mode": "exact"
+}

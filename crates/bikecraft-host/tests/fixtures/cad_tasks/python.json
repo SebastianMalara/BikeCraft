@@ -1,0 +1,5595 @@
+{
+ "generated_with": {
+  "commit": "e43ed6946c8d65a391b7831179d9418a6d517afe",
+  "solidcraft": "solidcraft-cli 0.59.0",
+  "core_binary_sha256": "6fa6a9b3fa90de90b2ea0711fb7185d659d10c74d4371eaf0758e76d85fcbb42",
+  "python": "bikecraft project_tasks, reference_mount, tube_interior"
+ },
+ "cases": {
+  "import_yoke_passed": {
+   "inputs": {
+    "task": "import_yoke",
+    "document": "tests/fixtures/core_contract/v1/road.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10,
+        5,
+        2
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "context": {
+     "decisions": [],
+     "assumptions": [
+      "Machined study shape"
+     ],
+     "sources": [
+      "Original BikeCraft test yoke"
+     ]
+    }
+   },
+   "python": {
+    "evidence": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10.0,
+        5.0,
+        2.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    }
+   }
+  },
+  "import_yoke_failed": {
+   "inputs": {
+    "task": "import_yoke",
+    "document": "tests/fixtures/core_contract/v1/road.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10,
+        5,
+        2
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      60,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "context": {
+     "decisions": [],
+     "assumptions": [
+      "Machined study shape"
+     ],
+     "sources": [
+      "Original BikeCraft test yoke"
+     ]
+    }
+   },
+   "python": {
+    "evidence": {
+     "status": "failed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 10.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10.0,
+        5.0,
+        2.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    }
+   }
+  },
+  "yoke_road": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "document": "tests/fixtures/core_contract/v1/road.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10,
+        5,
+        2
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      -30,
+      -15,
+      25
+     ],
+     "x_axis": [
+      0,
+      1,
+      0
+     ],
+     "y_axis": [
+      -1,
+      0,
+      0
+     ],
+     "z_axis": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -1.0,
+     0.0,
+     -25.0,
+     1.0,
+     0.0,
+     0.0,
+     -25.0,
+     0.0,
+     0.0,
+     1.0,
+     23.0
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10.0,
+        5.0,
+        2.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 9,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true
+    },
+    "body_count": 10,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10400.0,
+     "bbox": [
+      [
+       -60.0,
+       -25.0,
+       19.0
+      ],
+      [
+       10.0,
+       15.0,
+       27.0
+      ]
+     ]
+    }
+   }
+  },
+  "yoke_assembly": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "document": "examples/albarda-custom-assembly.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10,
+        5,
+        2
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      -30,
+      -15,
+      25
+     ],
+     "x_axis": [
+      0,
+      1,
+      0
+     ],
+     "y_axis": [
+      -1,
+      0,
+      0
+     ],
+     "z_axis": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -1.0,
+     0.0,
+     -25.0,
+     1.0,
+     0.0,
+     0.0,
+     -25.0,
+     0.0,
+     0.0,
+     1.0,
+     23.0
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        10.0,
+        5.0,
+        2.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 15,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true
+    },
+    "body_count": 16,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10400.0,
+     "bbox": [
+      [
+       -60.0,
+       -25.0,
+       19.0
+      ],
+      [
+       10.0,
+       15.0,
+       27.0
+      ]
+     ]
+    }
+   }
+  },
+  "yoke_tire_separated": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "document": "examples/albarda-custom-assembly.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      -36.49090050667869,
+      0,
+      87.76959511356293
+     ],
+     "x_axis": [
+      0.9999797576633398,
+      0,
+      0.006362724539707845
+     ],
+     "y_axis": [
+      0.0,
+      1,
+      0.0
+     ],
+     "z_axis": [
+      -0.006362724539707845,
+      0,
+      0.9999797576633398
+     ]
+    },
+    "check_rear_tire": true
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.9999797576633398,
+     0.0,
+     -0.006362724539707845,
+     -36.49090050667869,
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.006362724539707845,
+     0.0,
+     0.9999797576633398,
+     87.76959511356293
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 15,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "rear_tire_clearance": {
+      "status": "separated",
+      "reference_body": "yoke",
+      "envelope_body": "wheel_rear_tire",
+      "scope": "Nominal supplied solid versus the mounted rear tire study solid in its saved pose. Tread, deformation, mud, tolerances and motion are unverified.",
+      "distance_mm": 13.999999999999943,
+      "tire": {
+       "id": "wheel.rear",
+       "center_mm": [
+        -417.3631906054915,
+        0.0,
+        85.34616059087901
+       ],
+       "axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "parameters": {
+        "tire_label": "29\u00d72.2 \u00b7 studio",
+        "tire_bsd_mm": 622.0,
+        "tire_height_mm": 55.88,
+        "tire_width_mm": 55.88,
+        "tire_basis": "assumed",
+        "measurement_reference": null,
+        "rim_bsd_mm": 622.0,
+        "rim_internal_width_mm": 25.0,
+        "rim_width_mm": 30.0,
+        "rim_depth_mm": 20.0,
+        "hub_old_mm": 142.0,
+        "hub_diameter_mm": 35.0,
+        "axle_diameter_mm": 12.0
+       },
+       "profile": [
+        [
+         -12.5,
+         311.0
+        ],
+        [
+         -27.94,
+         338.94
+        ],
+        [
+         -16.764,
+         366.88
+        ],
+        [
+         16.764,
+         366.88
+        ],
+        [
+         27.94,
+         338.94
+        ],
+        [
+         12.5,
+         311.0
+        ]
+       ]
+      }
+     }
+    },
+    "body_count": 16,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10399.999999999976,
+     "bbox": [
+      [
+       -36.51635140483752,
+       -35.0,
+       83.76967608290957
+      ],
+      [
+       3.5337406980137303,
+       35.0,
+       92.0240231258046
+      ]
+     ]
+    }
+   }
+  },
+  "yoke_tire_overlap": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "document": "examples/albarda-custom-assembly.json",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      -52.49057662929213,
+      0,
+      87.66779152092761
+     ],
+     "x_axis": [
+      0.9999797576633398,
+      0,
+      0.006362724539707845
+     ],
+     "y_axis": [
+      0.0,
+      1,
+      0.0
+     ],
+     "z_axis": [
+      -0.006362724539707845,
+      0,
+      0.9999797576633398
+     ]
+    },
+    "check_rear_tire": true
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.9999797576633398,
+     0.0,
+     -0.006362724539707845,
+     -52.49057662929213,
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.006362724539707845,
+     0.0,
+     0.9999797576633398,
+     87.66779152092761
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 15,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "rear_tire_clearance": {
+      "status": "envelope_overlap",
+      "reference_body": "yoke",
+      "envelope_body": "wheel_rear_tire",
+      "scope": "Nominal supplied solid versus the mounted rear tire study solid in its saved pose. Tread, deformation, mud, tolerances and motion are unverified.",
+      "overlap_volume_mm3": 547.2053942271907,
+      "tire": {
+       "id": "wheel.rear",
+       "center_mm": [
+        -417.3631906054915,
+        0.0,
+        85.34616059087901
+       ],
+       "axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "parameters": {
+        "tire_label": "29\u00d72.2 \u00b7 studio",
+        "tire_bsd_mm": 622.0,
+        "tire_height_mm": 55.88,
+        "tire_width_mm": 55.88,
+        "tire_basis": "assumed",
+        "measurement_reference": null,
+        "rim_bsd_mm": 622.0,
+        "rim_internal_width_mm": 25.0,
+        "rim_width_mm": 30.0,
+        "rim_depth_mm": 20.0,
+        "hub_old_mm": 142.0,
+        "hub_diameter_mm": 35.0,
+        "axle_diameter_mm": 12.0
+       },
+       "profile": [
+        [
+         -12.5,
+         311.0
+        ],
+        [
+         -27.94,
+         338.94
+        ],
+        [
+         -16.764,
+         366.88
+        ],
+        [
+         16.764,
+         366.88
+        ],
+        [
+         27.94,
+         338.94
+        ],
+        [
+         12.5,
+         311.0
+        ]
+       ]
+      }
+     }
+    },
+    "body_count": 16,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10399.999999999978,
+     "bbox": [
+      [
+       -52.51602752745096,
+       -35.0,
+       83.66787249027425
+      ],
+      [
+       -12.465935424599706,
+       35.0,
+       91.92221953316928
+      ]
+     ]
+    }
+   }
+  },
+  "yoke_drivetrain_overlap": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      29.99999999856259,
+      -47,
+      0.00029367416953680756
+     ],
+     "x_axis": [
+      0.9999999999520863,
+      0,
+      9.789138984560252e-06
+     ],
+     "y_axis": [
+      0.0,
+      1,
+      0.0
+     ],
+     "z_axis": [
+      -9.789138984560252e-06,
+      0,
+      0.9999999999520863
+     ]
+    },
+    "chainring_id": "chainring_0_outer",
+    "check_crank_arms": true,
+    "check_crank_sweep": true,
+    "check_chainstay_crank_sweep": true,
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Studio mixte con attacchi nominali ai foderi",
+       "reach": 382.0,
+       "stack": 575.0,
+       "head_angle": 71.0,
+       "head_length": 109.6,
+       "seat_angle": 74.0,
+       "seat_length": 500.0,
+       "chainstay": 420.0,
+       "bb_drop": 85.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 410.0,
+       "fork_offset": 53.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 55.88,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 48.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "rear_triangle": {
+        "dropouts": {
+         "mode": "fixed",
+         "left_reference_y_mm": 71.0,
+         "drive_reference_y_mm": -71.0,
+         "plate_length_mm": 45.0,
+         "plate_height_mm": 30.0,
+         "plate_thickness_mm": 8.0,
+         "axle_diameter_mm": 12.0,
+         "slider_min_mm": 0.0,
+         "slider_max_mm": 0.0,
+         "slider_position_mm": 0.0
+        },
+        "stays": {
+         "chain_left": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+           -15.0,
+           26.0,
+           0.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "chain_drive": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+           -15.0,
+           -26.0,
+           0.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "seat_left": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+           5.0,
+           14.3,
+           -20.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "seat_drive": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+           5.0,
+           -14.3,
+           -20.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         }
+        }
+       },
+       "topology": {
+        "omit_top_tube": true,
+        "extra_tubes": [
+         {
+          "id": "longherone-left",
+          "start": {
+           "tube": "head_tube",
+           "fraction": 0.45
+          },
+          "end": {
+           "tube": "rear_chain_left",
+           "fraction": 0.65
+          },
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+         },
+         {
+          "id": "longherone-drive",
+          "start": {
+           "tube": "head_tube",
+           "fraction": 0.45
+          },
+          "end": {
+           "tube": "rear_chain_drive",
+           "fraction": 0.65
+          },
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+         }
+        ]
+       },
+       "source_id": "bikecraft-study"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "reach": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "stack": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_angle": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_triangle": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "topology": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "source_id": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       }
+      },
+      "origin_format": "legacy_v0.1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 55.88,
+       "tire_width_mm": 35.0,
+       "tire_basis": "assumed",
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 19.0,
+       "rim_width_mm": 23.0,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 48.0,
+       "tire_width_mm": 35.0,
+       "tire_basis": "assumed",
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 19.0,
+       "rim_width_mm": 23.0,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": {
+      "steerer_diameter_mm": 28.6,
+      "stem_steerer_clamp_diameter_mm": 28.6,
+      "upper_headset_stack_mm": 10.0,
+      "spacer_stack_mm": 20.0,
+      "stem_clamp_height_mm": 40.0,
+      "stem_length_mm": 80.0,
+      "stem_angle_deg": 6.0,
+      "stem_bar_clamp_diameter_mm": 31.8,
+      "handlebar_clamp_diameter_mm": 31.8,
+      "handlebar_kind": "flat",
+      "drop_width_mm": 420.0,
+      "drop_reach_mm": 75.0,
+      "drop_depth_mm": 120.0,
+      "drop_flare_deg": 12.0,
+      "drop_tail_mm": 70.0,
+      "handlebar_width_mm": 720.0,
+      "handlebar_sweep_deg": 9.0,
+      "handlebar_rise_mm": 20.0,
+      "fork_blade_diameter_mm": 22.0,
+      "fork_hub_old_mm": 100.0
+     },
+     "drivetrain": {
+      "crank_length_mm": 170.0,
+      "q_factor_mm": 150.0,
+      "crank_arm_width_mm": 25.0,
+      "crank_arm_thickness_mm": 15.0,
+      "spindle_diameter_mm": 24.0,
+      "crank_phase_deg": 0.0,
+      "chain_pitch_mm": 12.7,
+      "chainrings": [
+       {
+        "teeth": 40,
+        "chainline_mm": 47.5,
+        "thickness_mm": 3.0,
+        "outer_diameter_mm": 180
+       },
+       {
+        "teeth": 24,
+        "chainline_mm": 42.5,
+        "thickness_mm": 3.0
+       }
+      ],
+      "cassette": [
+       {
+        "teeth": 11,
+        "chainline_mm": 58.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 13,
+        "chainline_mm": 54.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 15,
+        "chainline_mm": 50.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 17,
+        "chainline_mm": 46.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 19,
+        "chainline_mm": 42.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 21,
+        "chainline_mm": 38.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 24,
+        "chainline_mm": 34.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 28,
+        "chainline_mm": 30.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 32,
+        "chainline_mm": 26.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 36,
+        "chainline_mm": 22.0,
+        "thickness_mm": 2.0
+       }
+      ],
+      "selected_chainring": 0,
+      "selected_cog": 4,
+      "cadence_rpm": 90.0,
+      "pedal_length_mm": 90.0,
+      "pedal_width_mm": 90.0,
+      "pedal_thickness_mm": 18.0
+     }
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.9999999999520863,
+     0.0,
+     -9.789138984560252e-06,
+     29.99999999856259,
+     0.0,
+     0.9999999999999999,
+     0.0,
+     -47.0,
+     9.789138984560252e-06,
+     0.0,
+     0.9999999999520863,
+     0.00029367416953680756
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 47,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "crank_arm_clearance": {
+      "phase_deg": 0.0,
+      "sides": {
+       "left": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "drivetrain_crank_left",
+        "scope": "Nominal supplied solid versus one modeled crank arm at the saved phase. Arm shape, spindle, pedal, motion and tolerances are unverified.",
+        "distance_mm": 78.0,
+        "arm": {
+         "id": "crank_left",
+         "kind": "oriented_box",
+         "center_mm": [
+          -84.99999999592734,
+          67.5,
+          -0.0008320768136876215
+         ],
+         "x_axis": [
+          -0.9999999999520863,
+          0.0,
+          -9.789138984560252e-06
+         ],
+         "y_axis": [
+          0.0,
+          1.0,
+          0.0
+         ],
+         "z_axis": [
+          9.789138984560252e-06,
+          0.0,
+          -0.9999999999520863
+         ],
+         "dimensions_mm": [
+          170.0,
+          15.0,
+          25.0
+         ]
+        }
+       },
+       "right": {
+        "status": "envelope_overlap",
+        "reference_body": "yoke",
+        "envelope_body": "drivetrain_crank_right",
+        "scope": "Nominal supplied solid versus one modeled crank arm at the saved phase. Arm shape, spindle, pedal, motion and tolerances are unverified.",
+        "overlap_volume_mm3": 1920.0000000000002,
+        "arm": {
+         "id": "crank_right",
+         "kind": "oriented_box",
+         "center_mm": [
+          84.99999999592734,
+          -67.5,
+          0.0008320768136876215
+         ],
+         "x_axis": [
+          0.9999999999520863,
+          0.0,
+          9.789138984560252e-06
+         ],
+         "y_axis": [
+          0.0,
+          1.0,
+          0.0
+         ],
+         "z_axis": [
+          -9.789138984560252e-06,
+          0.0,
+          0.9999999999520863
+         ],
+         "dimensions_mm": [
+          170.0,
+          15.0,
+          25.0
+         ]
+        }
+       }
+      }
+     },
+     "chainring_envelope": {
+      "status": "envelope_overlap",
+      "reference_body": "yoke",
+      "envelope_body": "BikeCraft_envelope_1feeb27bd5584911b493b028b8b272f5",
+      "scope": "Nominal supplied solid versus declared full disc only. Envelope overlap is not proof of physical chainring interference; teeth, tolerances and motion are unverified.",
+      "overlap_volume_mm3": 240.00000000000023,
+      "envelope": {
+       "id": "chainring_0_outer",
+       "kind": "axial_cylinder",
+       "center_mm": [
+        0.0,
+        -47.5,
+        0.0
+       ],
+       "radius_mm": 90.0,
+       "thickness_mm": 3.0
+      }
+     },
+     "crank_sweep_clearance": {
+      "rotation_deg": 360,
+      "sides": {
+       "left": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "BikeCraft_envelope_0c48097fdca64211b72854449c5ff4fd",
+        "scope": "Nominal supplied solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+        "distance_mm": 72.0,
+        "envelope": {
+         "kind": "axial_cylinder",
+         "center_mm": [
+          0,
+          67.5,
+          0
+         ],
+         "thickness_mm": 15.0,
+         "radius_mm": 170.45893933730787
+        }
+       },
+       "right": {
+        "status": "envelope_overlap",
+        "reference_body": "yoke",
+        "envelope_body": "BikeCraft_envelope_c5f8326544ee4151953e4c6fcc50ee37",
+        "scope": "Nominal supplied solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+        "overlap_volume_mm3": 1920.0000000000007,
+        "envelope": {
+         "kind": "axial_cylinder",
+         "center_mm": [
+          0,
+          -67.5,
+          0
+         ],
+         "thickness_mm": 15.0,
+         "radius_mm": 170.45893933730787
+        }
+       }
+      }
+     },
+     "chainstay_crank_sweep_clearance": {
+      "rotation_deg": 360,
+      "sides": {
+       "left": {
+        "rear_chain_left": {
+         "status": "separated",
+         "reference_body": "rear_chain_left",
+         "envelope_body": "BikeCraft_envelope_43ea06f1aae748deb5ceda885f66fb8b",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 6.313055239188246,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        },
+        "rear_chain_drive": {
+         "status": "separated",
+         "reference_body": "rear_chain_drive",
+         "envelope_body": "BikeCraft_envelope_43ea06f1aae748deb5ceda885f66fb8b",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 76.56333972665878,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        }
+       },
+       "right": {
+        "rear_chain_left": {
+         "status": "separated",
+         "reference_body": "rear_chain_left",
+         "envelope_body": "BikeCraft_envelope_f95e98d8a4ba4eeebe76aac17b316904",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 76.5633397266588,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           -67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        },
+        "rear_chain_drive": {
+         "status": "separated",
+         "reference_body": "rear_chain_drive",
+         "envelope_body": "BikeCraft_envelope_f95e98d8a4ba4eeebe76aac17b316904",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 6.313055239188246,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           -67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        }
+       }
+      }
+     }
+    },
+    "body_count": 48,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10400.000000000002,
+     "bbox": [
+      [
+       29.99996084200665,
+       -82.0,
+       -3.9997063256388095
+      ],
+      [
+       70.00003915320198,
+       -11.999999999999993,
+       4.000685239537265
+      ]
+     ]
+    }
+   }
+  },
+  "yoke_drivetrain_separated": {
+   "inputs": {
+    "task": "mount_supplied_yoke",
+    "step": "yoke.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      70,
+      8
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      29.996084342968764,
+      0,
+      400.0002936550041
+     ],
+     "x_axis": [
+      0.9999999999520863,
+      0,
+      9.789138984560252e-06
+     ],
+     "y_axis": [
+      0.0,
+      1,
+      0.0
+     ],
+     "z_axis": [
+      -9.789138984560252e-06,
+      0,
+      0.9999999999520863
+     ]
+    },
+    "chainring_id": "chainring_0_outer",
+    "check_crank_arms": true,
+    "check_crank_sweep": true,
+    "check_chainstay_crank_sweep": true,
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Studio mixte con attacchi nominali ai foderi",
+       "reach": 382.0,
+       "stack": 575.0,
+       "head_angle": 71.0,
+       "head_length": 109.6,
+       "seat_angle": 74.0,
+       "seat_length": 500.0,
+       "chainstay": 420.0,
+       "bb_drop": 85.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 410.0,
+       "fork_offset": 53.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 55.88,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 48.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "rear_triangle": {
+        "dropouts": {
+         "mode": "fixed",
+         "left_reference_y_mm": 71.0,
+         "drive_reference_y_mm": -71.0,
+         "plate_length_mm": 45.0,
+         "plate_height_mm": 30.0,
+         "plate_thickness_mm": 8.0,
+         "axle_diameter_mm": 12.0,
+         "slider_min_mm": 0.0,
+         "slider_max_mm": 0.0,
+         "slider_position_mm": 0.0
+        },
+        "stays": {
+         "chain_left": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+           -15.0,
+           26.0,
+           0.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "chain_drive": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+           -15.0,
+           -26.0,
+           0.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "seat_left": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+           5.0,
+           14.3,
+           -20.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         },
+         "seat_drive": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+           5.0,
+           -14.3,
+           -20.0
+          ],
+          "end_offset_mm": [
+           18.0,
+           0.0,
+           0.0
+          ],
+          "bends": []
+         }
+        }
+       },
+       "topology": {
+        "omit_top_tube": true,
+        "extra_tubes": [
+         {
+          "id": "longherone-left",
+          "start": {
+           "tube": "head_tube",
+           "fraction": 0.45
+          },
+          "end": {
+           "tube": "rear_chain_left",
+           "fraction": 0.65
+          },
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+         },
+         {
+          "id": "longherone-drive",
+          "start": {
+           "tube": "head_tube",
+           "fraction": 0.45
+          },
+          "end": {
+           "tube": "rear_chain_drive",
+           "fraction": 0.65
+          },
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+         }
+        ]
+       },
+       "source_id": "bikecraft-study"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "reach": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "stack": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_angle": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "note": "Demonstration default; not a measured dimension."
+       },
+       "rear_triangle": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "topology": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       },
+       "source_id": {
+        "basis": "declared",
+        "note": "Provided value; not independently verified."
+       }
+      },
+      "origin_format": "legacy_v0.1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 55.88,
+       "tire_width_mm": 35.0,
+       "tire_basis": "assumed",
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 19.0,
+       "rim_width_mm": 23.0,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 48.0,
+       "tire_width_mm": 35.0,
+       "tire_basis": "assumed",
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 19.0,
+       "rim_width_mm": 23.0,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": {
+      "steerer_diameter_mm": 28.6,
+      "stem_steerer_clamp_diameter_mm": 28.6,
+      "upper_headset_stack_mm": 10.0,
+      "spacer_stack_mm": 20.0,
+      "stem_clamp_height_mm": 40.0,
+      "stem_length_mm": 80.0,
+      "stem_angle_deg": 6.0,
+      "stem_bar_clamp_diameter_mm": 31.8,
+      "handlebar_clamp_diameter_mm": 31.8,
+      "handlebar_kind": "flat",
+      "drop_width_mm": 420.0,
+      "drop_reach_mm": 75.0,
+      "drop_depth_mm": 120.0,
+      "drop_flare_deg": 12.0,
+      "drop_tail_mm": 70.0,
+      "handlebar_width_mm": 720.0,
+      "handlebar_sweep_deg": 9.0,
+      "handlebar_rise_mm": 20.0,
+      "fork_blade_diameter_mm": 22.0,
+      "fork_hub_old_mm": 100.0
+     },
+     "drivetrain": {
+      "crank_length_mm": 170.0,
+      "q_factor_mm": 150.0,
+      "crank_arm_width_mm": 25.0,
+      "crank_arm_thickness_mm": 15.0,
+      "spindle_diameter_mm": 24.0,
+      "crank_phase_deg": 0.0,
+      "chain_pitch_mm": 12.7,
+      "chainrings": [
+       {
+        "teeth": 40,
+        "chainline_mm": 47.5,
+        "thickness_mm": 3.0,
+        "outer_diameter_mm": 180
+       },
+       {
+        "teeth": 24,
+        "chainline_mm": 42.5,
+        "thickness_mm": 3.0
+       }
+      ],
+      "cassette": [
+       {
+        "teeth": 11,
+        "chainline_mm": 58.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 13,
+        "chainline_mm": 54.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 15,
+        "chainline_mm": 50.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 17,
+        "chainline_mm": 46.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 19,
+        "chainline_mm": 42.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 21,
+        "chainline_mm": 38.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 24,
+        "chainline_mm": 34.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 28,
+        "chainline_mm": 30.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 32,
+        "chainline_mm": 26.0,
+        "thickness_mm": 2.0
+       },
+       {
+        "teeth": 36,
+        "chainline_mm": 22.0,
+        "thickness_mm": 2.0
+       }
+      ],
+      "selected_chainring": 0,
+      "selected_cog": 4,
+      "cadence_rpm": 90.0,
+      "pedal_length_mm": 90.0,
+      "pedal_width_mm": 90.0,
+      "pedal_thickness_mm": 18.0
+     }
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.9999999999520863,
+     0.0,
+     -9.789138984560252e-06,
+     29.996084342968764,
+     0.0,
+     0.9999999999999999,
+     0.0,
+     0.0,
+     9.789138984560252e-06,
+     0.0,
+     0.9999999999520863,
+     400.0002936550041
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 10400.0,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       35.0,
+       4.0
+      ],
+      "min": [
+       0.0,
+       -35.0,
+       -4.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      70.0,
+      8.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "272a43aac3d2b2b3c6a4e0c82b967a8aa729b1781640d7fc3595acf5cf5e55ef",
+      "bytes": 17454,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 47,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "crank_arm_clearance": {
+      "phase_deg": 0.0,
+      "sides": {
+       "left": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "drivetrain_crank_left",
+        "scope": "Nominal supplied solid versus one modeled crank arm at the saved phase. Arm shape, spindle, pedal, motion and tolerances are unverified.",
+        "distance_mm": 385.4831384120452,
+        "arm": {
+         "id": "crank_left",
+         "kind": "oriented_box",
+         "center_mm": [
+          -84.99999999592734,
+          67.5,
+          -0.0008320768136876215
+         ],
+         "x_axis": [
+          -0.9999999999520863,
+          0.0,
+          -9.789138984560252e-06
+         ],
+         "y_axis": [
+          0.0,
+          1.0,
+          0.0
+         ],
+         "z_axis": [
+          9.789138984560252e-06,
+          0.0,
+          -0.9999999999520863
+         ],
+         "dimensions_mm": [
+          170.0,
+          15.0,
+          25.0
+         ]
+        }
+       },
+       "right": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "drivetrain_crank_right",
+        "scope": "Nominal supplied solid versus one modeled crank arm at the saved phase. Arm shape, spindle, pedal, motion and tolerances are unverified.",
+        "distance_mm": 384.3139992245924,
+        "arm": {
+         "id": "crank_right",
+         "kind": "oriented_box",
+         "center_mm": [
+          84.99999999592734,
+          -67.5,
+          0.0008320768136876215
+         ],
+         "x_axis": [
+          0.9999999999520863,
+          0.0,
+          9.789138984560252e-06
+         ],
+         "y_axis": [
+          0.0,
+          1.0,
+          0.0
+         ],
+         "z_axis": [
+          -9.789138984560252e-06,
+          0.0,
+          0.9999999999520863
+         ],
+         "dimensions_mm": [
+          170.0,
+          15.0,
+          25.0
+         ]
+        }
+       }
+      }
+     },
+     "chainring_envelope": {
+      "status": "separated",
+      "reference_body": "yoke",
+      "envelope_body": "BikeCraft_envelope_9b479ad52713426d8c04669f98cb11c2",
+      "scope": "Nominal supplied solid versus declared full disc only. Envelope overlap is not proof of physical chainring interference; teeth, tolerances and motion are unverified.",
+      "distance_mm": 307.3316566652857,
+      "envelope": {
+       "id": "chainring_0_outer",
+       "kind": "axial_cylinder",
+       "center_mm": [
+        0.0,
+        -47.5,
+        0.0
+       ],
+       "radius_mm": 90.0,
+       "thickness_mm": 3.0
+      }
+     },
+     "crank_sweep_clearance": {
+      "rotation_deg": 360,
+      "sides": {
+       "left": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "BikeCraft_envelope_0ee08096fca544a2bca6cde268e4e75a",
+        "scope": "Nominal supplied solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+        "distance_mm": 228.05025241657538,
+        "envelope": {
+         "kind": "axial_cylinder",
+         "center_mm": [
+          0,
+          67.5,
+          0
+         ],
+         "thickness_mm": 15.0,
+         "radius_mm": 170.45893933730787
+        }
+       },
+       "right": {
+        "status": "separated",
+        "reference_body": "yoke",
+        "envelope_body": "BikeCraft_envelope_f3d173e16d8040d482d1c4316facd380",
+        "scope": "Nominal supplied solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+        "distance_mm": 228.05025241657538,
+        "envelope": {
+         "kind": "axial_cylinder",
+         "center_mm": [
+          0,
+          -67.5,
+          0
+         ],
+         "thickness_mm": 15.0,
+         "radius_mm": 170.45893933730787
+        }
+       }
+      }
+     },
+     "chainstay_crank_sweep_clearance": {
+      "rotation_deg": 360,
+      "sides": {
+       "left": {
+        "rear_chain_left": {
+         "status": "separated",
+         "reference_body": "rear_chain_left",
+         "envelope_body": "BikeCraft_envelope_b20569337591438eaff794dc645adb48",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 6.313055239188246,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        },
+        "rear_chain_drive": {
+         "status": "separated",
+         "reference_body": "rear_chain_drive",
+         "envelope_body": "BikeCraft_envelope_b20569337591438eaff794dc645adb48",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 76.56333972665878,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        }
+       },
+       "right": {
+        "rear_chain_left": {
+         "status": "separated",
+         "reference_body": "rear_chain_left",
+         "envelope_body": "BikeCraft_envelope_d76ee3b4105844f29a9db9add0d72f2e",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 76.5633397266588,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           -67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        },
+        "rear_chain_drive": {
+         "status": "separated",
+         "reference_body": "rear_chain_drive",
+         "envelope_body": "BikeCraft_envelope_d76ee3b4105844f29a9db9add0d72f2e",
+         "scope": "Nominal explicit chainstay solid versus the exact full revolution of a modeled rectangular crank arm. Commercial arm shape, spindle, pedal, flex and tolerances are unverified.",
+         "distance_mm": 6.313055239188246,
+         "envelope": {
+          "kind": "axial_cylinder",
+          "center_mm": [
+           0,
+           -67.5,
+           0
+          ],
+          "thickness_mm": 15.0,
+          "radius_mm": 170.45893933730787
+         }
+        }
+       }
+      }
+     }
+    },
+    "body_count": 48,
+    "reference": {
+     "name": "yoke",
+     "volume_mm3": 10400.00000000002,
+     "bbox": [
+      [
+       29.996045186412825,
+       -35.00000000000001,
+       396.0002936551958
+      ],
+      [
+       69.99612349760815,
+       35.00000000000001,
+       404.00068522037185
+      ]
+     ]
+    }
+   }
+  },
+  "cage_corridor_overlap": {
+   "inputs": {
+    "task": "mount_supplied_accessory",
+    "kind": "cage",
+    "step": "cage.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      30,
+      4
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      64.64269917335353,
+      -1.999999999999999,
+      137.37292835046986
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "y_axis": [
+      -0.674836145592512,
+      0.0,
+      -0.7379675986124606
+     ],
+     "z_axis": [
+      -0.7379675986124606,
+      0.0,
+      0.674836145592512
+     ]
+    },
+    "corridor_check": {
+     "mount_id": "water",
+     "boss_index": 1,
+     "tool_radius_mm": 2.0,
+     "approach_length_mm": 40.0
+    },
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Strada",
+       "reach": 385.0,
+       "stack": 555.0,
+       "head_angle": 73.0,
+       "head_length": 140.0,
+       "seat_angle": 73.5,
+       "seat_length": 500.0,
+       "chainstay": 410.0,
+       "bb_drop": 70.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "bb_bore": null,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "seat_joint_inset": 40.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 370.0,
+       "fork_offset": 45.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 28.0,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 28.0,
+       "rear_tire_width": 28.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "source_id": "user-project"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+       },
+       "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+       },
+       "seat_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Demonstration default; not a measured dimension."
+       }
+      },
+      "origin_format": "native_v1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": null,
+     "seating": null,
+     "drivetrain": null,
+     "mass_properties": null,
+     "accessories": [
+      {
+       "id": "water",
+       "tube": "down_tube",
+       "reference": "start",
+       "distance_mm": 130.0,
+       "clock_deg": 90.0,
+       "count": 2,
+       "spacing_mm": 64.0,
+       "boss_diameter_mm": 10.0,
+       "boss_height_mm": 6.0,
+       "equipment": "bosses",
+       "bottle_diameter_mm": 74.0,
+       "bottle_height_mm": 190.0,
+       "bottle_offset_mm": -20.0
+      }
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -0.674836145592512,
+     -0.7379675986124606,
+     64.64269917335353,
+     1.0,
+     0.0,
+     0.0,
+     -1.999999999999999,
+     0.0,
+     -0.7379675986124606,
+     0.674836145592512,
+     137.37292835046986
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 1471.9999999999998,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       30.0,
+       2.0
+      ],
+      "min": [
+       0.0,
+       0.0,
+       -2.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      30.0,
+      4.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "bytes": 17118,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 17,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "boss_cylinder_clearance": {
+      "status": "envelope_overlap",
+      "reference_body": "cage",
+      "envelope_body": "BikeCraft_tool_cylinder_2f001eb4a51349f8a79d9d6bdafb13a6",
+      "scope": "Supplied STEP solid versus the declared finite cylindrical approach only; capsule end caps, other obstacles, real tool shape and physical access are not checked.",
+      "overlap_volume_mm3": 50.26548245743649,
+      "mount_id": "water",
+      "boss_index": 1,
+      "insertion_direction": [
+       0.7379675986124606,
+       -0.0,
+       -0.674836145592512
+      ],
+      "cylinder": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "axis": [
+        -0.7379675986124606,
+        0.0,
+        0.674836145592512
+       ],
+       "length_mm": 40.0,
+       "radius_mm": 2.0
+      }
+     }
+    },
+    "body_count": 18,
+    "reference": {
+     "name": "cage",
+     "volume_mm3": 1472.0000000000102,
+     "bbox": [
+      [
+       42.92167960835325,
+       -1.999999999999999,
+       113.88422810091102
+      ],
+      [
+       66.11863437057846,
+       38.0,
+       138.72260064165488
+      ]
+     ]
+    }
+   }
+  },
+  "cage_corridor_separated": {
+   "inputs": {
+    "task": "mount_supplied_accessory",
+    "kind": "cage",
+    "step": "cage.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      30,
+      4
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      64.64269917335353,
+      -20.0,
+      137.37292835046986
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "y_axis": [
+      -0.674836145592512,
+      0.0,
+      -0.7379675986124606
+     ],
+     "z_axis": [
+      -0.7379675986124606,
+      0.0,
+      0.674836145592512
+     ]
+    },
+    "corridor_check": {
+     "mount_id": "water",
+     "boss_index": 1,
+     "tool_radius_mm": 2.0,
+     "approach_length_mm": 40.0
+    },
+    "fastener_check": {
+     "mount_id": "water",
+     "boss_index": 1,
+     "seated_head_offset_mm": 2.0,
+     "head_diameter_mm": 4.0,
+     "head_height_mm": 4.0,
+     "shank_diameter_mm": 2.0,
+     "shank_length_mm": 10.0,
+     "insertion_travel_mm": 20.0
+    },
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Strada",
+       "reach": 385.0,
+       "stack": 555.0,
+       "head_angle": 73.0,
+       "head_length": 140.0,
+       "seat_angle": 73.5,
+       "seat_length": 500.0,
+       "chainstay": 410.0,
+       "bb_drop": 70.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "bb_bore": null,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "seat_joint_inset": 40.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 370.0,
+       "fork_offset": 45.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 28.0,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 28.0,
+       "rear_tire_width": 28.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "source_id": "user-project"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+       },
+       "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+       },
+       "seat_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Demonstration default; not a measured dimension."
+       }
+      },
+      "origin_format": "native_v1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": null,
+     "seating": null,
+     "drivetrain": null,
+     "mass_properties": null,
+     "accessories": [
+      {
+       "id": "water",
+       "tube": "down_tube",
+       "reference": "start",
+       "distance_mm": 130.0,
+       "clock_deg": 90.0,
+       "count": 2,
+       "spacing_mm": 64.0,
+       "boss_diameter_mm": 10.0,
+       "boss_height_mm": 6.0,
+       "equipment": "bosses",
+       "bottle_diameter_mm": 74.0,
+       "bottle_height_mm": 190.0,
+       "bottle_offset_mm": -20.0
+      }
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -0.674836145592512,
+     -0.7379675986124606,
+     64.64269917335353,
+     1.0,
+     0.0,
+     0.0,
+     -20.0,
+     0.0,
+     -0.7379675986124606,
+     0.674836145592512,
+     137.37292835046986
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 1471.9999999999998,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       30.0,
+       2.0
+      ],
+      "min": [
+       0.0,
+       0.0,
+       -2.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      30.0,
+      4.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "bytes": 17118,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 17,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "boss_fastener_clearance": {
+      "mount_id": "water",
+      "boss_index": 1,
+      "boss_face_mm": [
+       69.27950896171507,
+       1.1634144591899855e-15,
+       112.8066914594327
+      ],
+      "insertion_direction": [
+       0.7379675986124606,
+       -0.0,
+       -0.674836145592512
+      ],
+      "dimensions": {
+       "seated_head_offset_mm": 2.0,
+       "head_diameter_mm": 4.0,
+       "head_height_mm": 4.0,
+       "shank_diameter_mm": 2.0,
+       "shank_length_mm": 10.0,
+       "insertion_travel_mm": 20.0
+      },
+      "seated_cylinders": {
+       "head": {
+        "start_mm": [
+         67.80357376449014,
+         1.1634144591899855e-15,
+         114.15636375061773
+        ],
+        "axis": [
+         -0.7379675986124606,
+         0.0,
+         0.674836145592512
+        ],
+        "length_mm": 4.0,
+        "radius_mm": 2.0
+       },
+       "shank": {
+        "start_mm": [
+         75.18324975061475,
+         1.1634144591899855e-15,
+         107.40800229469261
+        ],
+        "axis": [
+         -0.7379675986124606,
+         0.0,
+         0.674836145592512
+        ],
+        "length_mm": 10.0,
+        "radius_mm": 1.0
+       }
+      },
+      "scope": "Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight axial insertion. No checks of threads, the host, other obstacles or the tool.",
+      "seated": {
+       "status": "separated",
+       "parts": {
+        "head": {
+         "status": "separated",
+         "reference_body": "cage",
+         "envelope_body": "BikeCraft_fastener_49e15377e967412cb68d3dd48767fc93",
+         "scope": "Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight axial insertion. No checks of threads, the host, other obstacles or the tool.",
+         "distance_mm": 15.00000000000001,
+         "envelope": {
+          "start_mm": [
+           67.80357376449014,
+           1.1634144591899855e-15,
+           114.15636375061773
+          ],
+          "axis": [
+           -0.7379675986124606,
+           0.0,
+           0.674836145592512
+          ],
+          "length_mm": 4.0,
+          "radius_mm": 2.0
+         }
+        },
+        "shank": {
+         "status": "separated",
+         "reference_body": "cage",
+         "envelope_body": "BikeCraft_fastener_4af36e57f20b40a39d09f852a04d3117",
+         "scope": "Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight axial insertion. No checks of threads, the host, other obstacles or the tool.",
+         "distance_mm": 18.86796226411321,
+         "envelope": {
+          "start_mm": [
+           75.18324975061475,
+           1.1634144591899855e-15,
+           107.40800229469261
+          ],
+          "axis": [
+           -0.7379675986124606,
+           0.0,
+           0.674836145592512
+          ],
+          "length_mm": 10.0,
+          "radius_mm": 1.0
+         }
+        }
+       },
+       "distance_mm": 15.00000000000001
+      },
+      "insertion_sweep": {
+       "status": "separated",
+       "parts": {
+        "head": {
+         "status": "separated",
+         "reference_body": "cage",
+         "envelope_body": "BikeCraft_fastener_f273dc7ab5ff453caecb407664c5ae80",
+         "scope": "Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight axial insertion. No checks of threads, the host, other obstacles or the tool.",
+         "distance_mm": 8.999999999999998,
+         "envelope": {
+          "start_mm": [
+           67.80357376449014,
+           1.1634144591899855e-15,
+           114.15636375061773
+          ],
+          "axis": [
+           -0.7379675986124606,
+           0.0,
+           0.674836145592512
+          ],
+          "length_mm": 24.0,
+          "radius_mm": 2.0
+         }
+        },
+        "shank": {
+         "status": "separated",
+         "reference_body": "cage",
+         "envelope_body": "BikeCraft_fastener_9f3cb98050204eb989f96362b562dd9e",
+         "scope": "Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight axial insertion. No checks of threads, the host, other obstacles or the tool.",
+         "distance_mm": 9.999999999999984,
+         "envelope": {
+          "start_mm": [
+           75.18324975061475,
+           1.1634144591899855e-15,
+           107.40800229469261
+          ],
+          "axis": [
+           -0.7379675986124606,
+           0.0,
+           0.674836145592512
+          ],
+          "length_mm": 30.0,
+          "radius_mm": 1.0
+         }
+        }
+       },
+       "distance_mm": 8.999999999999998
+      }
+     },
+     "boss_cylinder_clearance": {
+      "status": "separated",
+      "reference_body": "cage",
+      "envelope_body": "BikeCraft_tool_cylinder_abeaa949d3c746ac8b704abcf3ee196d",
+      "scope": "Supplied STEP solid versus the declared finite cylindrical approach only; capsule end caps, other obstacles, real tool shape and physical access are not checked.",
+      "distance_mm": 9.000000000000009,
+      "mount_id": "water",
+      "boss_index": 1,
+      "insertion_direction": [
+       0.7379675986124606,
+       -0.0,
+       -0.674836145592512
+      ],
+      "cylinder": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "axis": [
+        -0.7379675986124606,
+        0.0,
+        0.674836145592512
+       ],
+       "length_mm": 40.0,
+       "radius_mm": 2.0
+      }
+     }
+    },
+    "body_count": 18,
+    "reference": {
+     "name": "cage",
+     "volume_mm3": 1472.0000000000102,
+     "bbox": [
+      [
+       42.92167960835325,
+       -20.0,
+       113.88422810091102
+      ],
+      [
+       66.11863437057846,
+       20.0,
+       138.72260064165488
+      ]
+     ]
+    }
+   }
+  },
+  "cage_capsule_cap": {
+   "inputs": {
+    "task": "mount_supplied_accessory",
+    "kind": "cage",
+    "step": "cage.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      30,
+      4
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      48.03842820457317,
+      -1.999999999999999,
+      152.55674162630137
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "y_axis": [
+      -0.674836145592512,
+      0.0,
+      -0.7379675986124606
+     ],
+     "z_axis": [
+      -0.7379675986124606,
+      0.0,
+      0.674836145592512
+     ]
+    },
+    "capsule_check": {
+     "mount_id": "water",
+     "boss_index": 1,
+     "tool_radius_mm": 2.0,
+     "approach_length_mm": 40.0
+    },
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Strada",
+       "reach": 385.0,
+       "stack": 555.0,
+       "head_angle": 73.0,
+       "head_length": 140.0,
+       "seat_angle": 73.5,
+       "seat_length": 500.0,
+       "chainstay": 410.0,
+       "bb_drop": 70.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "bb_bore": null,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "seat_joint_inset": 40.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 370.0,
+       "fork_offset": 45.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 28.0,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 28.0,
+       "rear_tire_width": 28.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "source_id": "user-project"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+       },
+       "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+       },
+       "seat_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Demonstration default; not a measured dimension."
+       }
+      },
+      "origin_format": "native_v1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": null,
+     "seating": null,
+     "drivetrain": null,
+     "mass_properties": null,
+     "accessories": [
+      {
+       "id": "water",
+       "tube": "down_tube",
+       "reference": "start",
+       "distance_mm": 130.0,
+       "clock_deg": 90.0,
+       "count": 2,
+       "spacing_mm": 64.0,
+       "boss_diameter_mm": 10.0,
+       "boss_height_mm": 6.0,
+       "equipment": "bosses",
+       "bottle_diameter_mm": 74.0,
+       "bottle_height_mm": 190.0,
+       "bottle_offset_mm": -20.0
+      }
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -0.674836145592512,
+     -0.7379675986124606,
+     48.03842820457317,
+     1.0,
+     0.0,
+     0.0,
+     -1.999999999999999,
+     0.0,
+     -0.7379675986124606,
+     0.674836145592512,
+     152.55674162630137
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 1471.9999999999998,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       30.0,
+       2.0
+      ],
+      "min": [
+       0.0,
+       0.0,
+       -2.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      30.0,
+      4.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "bytes": 17118,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 17,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "boss_capsule_clearance": {
+      "status": "envelope_overlap",
+      "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+      "parts": {
+       "cylinder": {
+        "status": "separated",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_4bcb96a4f3194cd8ab2f4ad145c33d9a",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "distance_mm": 0.49999999999996747
+       },
+       "start_sphere": {
+        "status": "separated",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_7c5925b84e8e495abe4e9be8e6ea357b",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "distance_mm": 38.5
+       },
+       "end_sphere": {
+        "status": "envelope_overlap",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_6b1d346745e24732ad838c13541aaddf",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "overlap_volume_mm3": 10.60287520586553
+       }
+      },
+      "mount_id": "water",
+      "boss_index": 1,
+      "insertion_direction": [
+       0.7379675986124606,
+       -0.0,
+       -0.674836145592512
+      ],
+      "cylinder": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "axis": [
+        -0.7379675986124606,
+        0.0,
+        0.674836145592512
+       ],
+       "length_mm": 40.0,
+       "radius_mm": 2.0
+      },
+      "capsule": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "end_mm": [
+        39.76080501721664,
+        1.1634144591899855e-15,
+        139.80013728313318
+       ],
+       "radius_mm": 2.0,
+       "end_caps": "hemispherical"
+      }
+     }
+    },
+    "body_count": 18,
+    "reference": {
+     "name": "cage",
+     "volume_mm3": 1471.9999999999973,
+     "bbox": [
+      [
+       26.31740863957289,
+       -1.999999999999999,
+       129.06804137674254
+      ],
+      [
+       49.51436340179809,
+       38.0,
+       153.9064139174864
+      ]
+     ]
+    }
+   }
+  },
+  "cage_capsule_separated": {
+   "inputs": {
+    "task": "mount_supplied_accessory",
+    "kind": "cage",
+    "step": "cage.step",
+    "parameters": {
+     "metadata": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0,
+        0,
+        0
+       ],
+       "x_axis": [
+        1,
+        0,
+        0
+       ],
+       "y_axis": [
+        0,
+        1,
+        0
+       ],
+       "z_axis": [
+        0,
+        0,
+        1
+       ]
+      }
+     },
+     "expected_size_mm": [
+      40,
+      30,
+      4
+     ],
+     "size_tolerance_mm": 0.01
+    },
+    "target": {
+     "origin_mm": [
+      64.64269917335353,
+      -20.0,
+      137.37292835046986
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "y_axis": [
+      -0.674836145592512,
+      0.0,
+      -0.7379675986124606
+     ],
+     "z_axis": [
+      -0.7379675986124606,
+      0.0,
+      0.674836145592512
+     ]
+    },
+    "capsule_check": {
+     "mount_id": "water",
+     "boss_index": 1,
+     "tool_radius_mm": 2.0,
+     "approach_length_mm": 40.0
+    },
+    "document_json": {
+     "assembly_version": 1,
+     "frame": {
+      "schema_version": 1,
+      "units": {
+       "length": "mm",
+       "angle": "deg"
+      },
+      "conventions": {
+       "coordinates": "bb_origin_x_forward_y_left_z_up",
+       "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+       "name": "Strada",
+       "reach": 385.0,
+       "stack": 555.0,
+       "head_angle": 73.0,
+       "head_length": 140.0,
+       "seat_angle": 73.5,
+       "seat_length": 500.0,
+       "chainstay": 410.0,
+       "bb_drop": 70.0,
+       "rear_old": 142.0,
+       "bb_width": 68.0,
+       "bb_od": 40.0,
+       "bb_bore": null,
+       "chainstay_layout": "tubular",
+       "head_od": 52.0,
+       "head_id": 44.0,
+       "seat_od": 28.6,
+       "seat_wall": 0.8,
+       "seat_bend_height": 130.0,
+       "seat_bend_offset": 0.0,
+       "seat_joint_inset": 40.0,
+       "top_joint_inset": 25.0,
+       "down_joint_inset": 35.0,
+       "fork_length": 370.0,
+       "fork_offset": 45.0,
+       "lower_headset_stack": 12.0,
+       "front_bsd": 622.0,
+       "front_tire_height": 28.0,
+       "rear_bsd": 622.0,
+       "rear_tire_height": 28.0,
+       "rear_tire_width": 28.0,
+       "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+       },
+       "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+       },
+       "source_id": "user-project"
+      },
+      "constraints": {
+       "mode": "reach_stack",
+       "locked_fields": [],
+       "frame_locked": false,
+       "rear_mode": "chainstay",
+       "bb_mode": "bb_drop"
+      },
+      "evidence": {
+       "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+       },
+       "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+       },
+       "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+       },
+       "seat_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Demonstration default; not a measured dimension."
+       }
+      },
+      "origin_format": "native_v1"
+     },
+     "wheels": {
+      "front": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 100.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      },
+      "rear": {
+       "tire_label": "Generic assumed tire",
+       "tire_bsd_mm": 622.0,
+       "tire_height_mm": 28.0,
+       "tire_width_mm": 28.0,
+       "tire_basis": "assumed",
+       "measurement_reference": null,
+       "rim_bsd_mm": 622.0,
+       "rim_internal_width_mm": 16.8,
+       "rim_width_mm": 20.8,
+       "rim_depth_mm": 10.0,
+       "hub_old_mm": 142.0,
+       "hub_diameter_mm": 25.0,
+       "axle_diameter_mm": 10.0
+      }
+     },
+     "front_end": null,
+     "seating": null,
+     "drivetrain": null,
+     "mass_properties": null,
+     "accessories": [
+      {
+       "id": "water",
+       "tube": "down_tube",
+       "reference": "start",
+       "distance_mm": 130.0,
+       "clock_deg": 90.0,
+       "count": 2,
+       "spacing_mm": 64.0,
+       "boss_diameter_mm": 10.0,
+       "boss_height_mm": 6.0,
+       "equipment": "bosses",
+       "bottle_diameter_mm": 74.0,
+       "bottle_height_mm": 190.0,
+       "bottle_offset_mm": -20.0
+      }
+     ]
+    }
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     0.0,
+     -0.674836145592512,
+     -0.7379675986124606,
+     64.64269917335353,
+     1.0,
+     0.0,
+     0.0,
+     -20.0,
+     0.0,
+     -0.7379675986124606,
+     0.674836145592512,
+     137.37292835046986
+    ],
+    "measurement": {
+     "status": "passed",
+     "closed_body_count": 1,
+     "volume_mm3": 1471.9999999999998,
+     "bbox_mm": {
+      "max": [
+       40.0,
+       30.0,
+       2.0
+      ],
+      "min": [
+       0.0,
+       0.0,
+       -2.0
+      ]
+     },
+     "size_mm": [
+      40.0,
+      30.0,
+      4.0
+     ],
+     "max_size_error_mm": 0.0,
+     "asset_verification": {
+      "sha256": "dfd372d46647be798b2f4e584d5a53c18c08a1dcd0bdd2ae2c08e613243710c6",
+      "bytes": 17118,
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "bikecraft-test",
+      "attribution": "BikeCraft test",
+      "datum": {
+       "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "geometry_verified": false,
+      "rights_verified": false,
+      "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+     },
+     "cad_backend": {
+      "version": "solidcraft-cli 0.59.0",
+      "sha256": "4a7118ead810b4be1337f003b16c93d633ffceea6cd4d662e12300895525de28"
+     },
+     "scope": "STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check."
+    },
+    "evidence": {
+     "original_bodies": 17,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true,
+     "boss_capsule_clearance": {
+      "status": "separated",
+      "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+      "parts": {
+       "cylinder": {
+        "status": "separated",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_4223179102bc4792b2cd208b51309150",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "distance_mm": 9.000000000000009
+       },
+       "start_sphere": {
+        "status": "separated",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_30f738f2f92442b38b18eb7ec3426873",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "distance_mm": 19.095023109728995
+       },
+       "end_sphere": {
+        "status": "separated",
+        "reference_body": "cage",
+        "envelope_body": "BikeCraft_tool_capsule_4b0865b957124cb181a0c54a50ff73e4",
+        "scope": "Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); other obstacles, real tool shape and physical access are not checked. Per-part overlaps are not additive because the solids overlap.",
+        "distance_mm": 19.095023109728977
+       }
+      },
+      "mount_id": "water",
+      "boss_index": 1,
+      "insertion_direction": [
+       0.7379675986124606,
+       -0.0,
+       -0.674836145592512
+      ],
+      "cylinder": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "axis": [
+        -0.7379675986124606,
+        0.0,
+        0.674836145592512
+       ],
+       "length_mm": 40.0,
+       "radius_mm": 2.0
+      },
+      "capsule": {
+       "start_mm": [
+        69.27950896171507,
+        1.1634144591899855e-15,
+        112.8066914594327
+       ],
+       "end_mm": [
+        39.76080501721664,
+        1.1634144591899855e-15,
+        139.80013728313318
+       ],
+       "radius_mm": 2.0,
+       "end_caps": "hemispherical"
+      },
+      "distance_mm": 9.000000000000009
+     }
+    },
+    "body_count": 18,
+    "reference": {
+     "name": "cage",
+     "volume_mm3": 1472.0000000000102,
+     "bbox": [
+      [
+       42.92167960835325,
+       -20.0,
+       113.88422810091102
+      ],
+      [
+       66.11863437057846,
+       20.0,
+       138.72260064165488
+      ]
+     ]
+    }
+   }
+  },
+  "catalog_reference": {
+   "inputs": {
+    "task": "mount_catalog_reference",
+    "document": "tests/fixtures/core_contract/v1/road.json",
+    "component_id": "openframe-dl0009-v02"
+   },
+   "python": {
+    "matrix_row_major_3x4": [
+     -1.0,
+     0.0,
+     0.0,
+     93.63362511325266,
+     0.0,
+     0.0,
+     1.0,
+     15.5,
+     0.0,
+     1.0,
+     0.0,
+     70.65374183889556
+    ],
+    "target_point_mm": [
+     -403.86637488674734,
+     71.0,
+     70.65374183889556
+    ],
+    "evidence": {
+     "original_bodies": 9,
+     "reference_bodies": 1,
+     "native_reopened": true,
+     "step_reopened": true
+    },
+    "body_count": 10,
+    "reference": {
+     "name": "Open CASCADE STEP translator 7.8 1",
+     "volume_mm3": 82522.8113269537,
+     "bbox": [
+      [
+       -425.44274649049186,
+       70.999999997625,
+       44.0783511985595
+      ],
+      [
+       -332.804886645386,
+       106.77993268691182,
+       133.07934573912152
+      ]
+     ]
+    }
+   }
+  },
+  "tube_interior": {
+   "inputs": {
+    "task": "tube_interior",
+    "spec": {
+     "name": "Albarda 3 M - reference",
+     "reach": 382.0,
+     "stack": 600.0,
+     "head_angle": 69.5,
+     "head_length": 155.0,
+     "seat_angle": 74.0,
+     "seat_length": 500.0,
+     "chainstay": 420.0,
+     "bb_drop": 85.0,
+     "rear_old": 142.0,
+     "bb_width": 68.0,
+     "bb_od": 40.0,
+     "bb_bore": null,
+     "chainstay_layout": "legacy_yoke",
+     "head_od": 52.0,
+     "head_id": 44.0,
+     "seat_od": 28.6,
+     "seat_wall": 0.8,
+     "seat_bend_height": 130.0,
+     "seat_bend_offset": 18.0,
+     "seat_joint_inset": 40.0,
+     "top_joint_inset": 25.0,
+     "down_joint_inset": 35.0,
+     "fork_length": 410.0,
+     "fork_offset": 53.0,
+     "lower_headset_stack": 12.0,
+     "front_bsd": 622.0,
+     "front_tire_height": 55.88,
+     "rear_bsd": 622.0,
+     "rear_tire_height": 48.0,
+     "rear_tire_width": null,
+     "top_tube": {
+      "code": "ZONL12670",
+      "trim_start": 15.0,
+      "reverse": false
+     },
+     "down_tube": {
+      "code": "ZONA12750",
+      "trim_start": 10.0,
+      "reverse": false
+     },
+     "tube_overrides": {
+      "top_tube": {
+       "stock_length_mm": 900.0,
+       "trim_start_mm": 20.0,
+       "reverse": false,
+       "roll_deg": 0.0,
+       "source": "independent study",
+       "stations": [
+        {
+         "s_mm": 0.0,
+         "kind": "round",
+         "width_mm": 32.0,
+         "height_mm": 32.0,
+         "wall_mm": 1.2,
+         "corner_radius_mm": 0.0
+        },
+        {
+         "s_mm": 300.0,
+         "kind": "round",
+         "width_mm": 40.0,
+         "height_mm": 40.0,
+         "wall_mm": 0.8,
+         "corner_radius_mm": 0.0
+        },
+        {
+         "s_mm": 900.0,
+         "kind": "round",
+         "width_mm": 56.0,
+         "height_mm": 56.0,
+         "wall_mm": 1.4,
+         "corner_radius_mm": 0.0
+        }
+       ],
+       "bends": []
+      }
+     },
+     "source_id": "nordest-albarda3"
+    },
+    "role": "top_tube",
+    "fractions": [
+     0.25,
+     0.5,
+     0.75
+    ]
+   },
+   "python": {
+    "witnesses": [
+     {
+      "body": "top_tube",
+      "fraction": 0.25,
+      "station_mm": 133.21176501113675,
+      "center_mm": [
+       -1.339418437688181,
+       0.0,
+       476.21353440411747
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -1.339418437688181,
+         0.0,
+         476.21353440411747
+        ],
+        "inner_radius_mm": 17.047105886830003,
+        "outer_radius_mm": 18.042823533481823,
+        "wall_mm": 0.9957176466518192,
+        "analytic_section_area_mm2": 109.76618528083449,
+        "measured_face_area_mm2": 109.76618528084919,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -1.339418437688181,
+         0.0,
+         476.21353440411747
+        ],
+        "inner_radius_mm": 17.047105886830003,
+        "outer_radius_mm": 18.042823533481823,
+        "wall_mm": 0.9957176466518192,
+        "analytic_section_area_mm2": 109.76618528083449,
+        "measured_face_area_mm2": 109.76618528083816,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -1.339418437688181,
+         0.0,
+         476.21353440411747
+        ],
+        "inner_radius_mm": 17.047105886830003,
+        "outer_radius_mm": 18.042823533481823,
+        "wall_mm": 0.9957176466518192,
+        "analytic_section_area_mm2": 109.76618528083449,
+        "measured_face_area_mm2": 109.76618528084703,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -1.339418437688181,
+         0.0,
+         476.21353440411747
+        ],
+        "inner_radius_mm": 17.047105886830003,
+        "outer_radius_mm": 18.042823533481823,
+        "wall_mm": 0.9957176466518192,
+        "analytic_section_area_mm2": 109.76618528083449,
+        "measured_face_area_mm2": 109.76618528085362,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "048b805232521e3969fc727d14889f0da39f6aca16b57c7447b219dc3f502d0d",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     },
+     {
+      "body": "top_tube",
+      "fraction": 0.5,
+      "station_mm": 266.4235300222735,
+      "center_mm": [
+       127.22295226511375,
+       0.0,
+       511.1003682624322
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         127.22295226511375,
+         0.0,
+         511.1003682624322
+        ],
+        "inner_radius_mm": 19.000878440326677,
+        "outer_radius_mm": 19.81898040029698,
+        "wall_mm": 0.8181019599703028,
+        "analytic_section_area_mm2": 99.77259262675676,
+        "measured_face_area_mm2": 99.77259262675716,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         127.22295226511375,
+         0.0,
+         511.1003682624322
+        ],
+        "inner_radius_mm": 19.000878440326677,
+        "outer_radius_mm": 19.81898040029698,
+        "wall_mm": 0.8181019599703028,
+        "analytic_section_area_mm2": 99.77259262675676,
+        "measured_face_area_mm2": 99.77259262674897,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         127.22295226511375,
+         0.0,
+         511.1003682624322
+        ],
+        "inner_radius_mm": 19.000878440326677,
+        "outer_radius_mm": 19.81898040029698,
+        "wall_mm": 0.8181019599703028,
+        "analytic_section_area_mm2": 99.77259262675676,
+        "measured_face_area_mm2": 99.77259262675011,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         127.22295226511375,
+         0.0,
+         511.1003682624322
+        ],
+        "inner_radius_mm": 19.000878440326677,
+        "outer_radius_mm": 19.81898040029698,
+        "wall_mm": 0.8181019599703028,
+        "analytic_section_area_mm2": 99.77259262675676,
+        "measured_face_area_mm2": 99.77259262672396,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "048b805232521e3969fc727d14889f0da39f6aca16b57c7447b219dc3f502d0d",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     },
+     {
+      "body": "top_tube",
+      "fraction": 0.75,
+      "station_mm": 399.6352950334102,
+      "center_mm": [
+       255.78532296791565,
+       0.0,
+       545.9872021207468
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         255.78532296791565,
+         0.0,
+         545.9872021207468
+        ],
+        "inner_radius_mm": 20.675501972078727,
+        "outer_radius_mm": 21.595137267112136,
+        "wall_mm": 0.9196352950334088,
+        "analytic_section_area_mm2": 122.12492754792622,
+        "measured_face_area_mm2": 122.12492754791674,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         255.78532296791565,
+         0.0,
+         545.9872021207468
+        ],
+        "inner_radius_mm": 20.675501972078727,
+        "outer_radius_mm": 21.595137267112136,
+        "wall_mm": 0.9196352950334088,
+        "analytic_section_area_mm2": 122.12492754792622,
+        "measured_face_area_mm2": 122.12492754790765,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         255.78532296791565,
+         0.0,
+         545.9872021207468
+        ],
+        "inner_radius_mm": 20.675501972078727,
+        "outer_radius_mm": 21.595137267112136,
+        "wall_mm": 0.9196352950334088,
+        "analytic_section_area_mm2": 122.12492754792622,
+        "measured_face_area_mm2": 122.12492754792311,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         255.78532296791565,
+         0.0,
+         545.9872021207468
+        ],
+        "inner_radius_mm": 20.675501972078727,
+        "outer_radius_mm": 21.595137267112136,
+        "wall_mm": 0.9196352950334088,
+        "analytic_section_area_mm2": 122.12492754792622,
+        "measured_face_area_mm2": 122.12492754790924,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "048b805232521e3969fc727d14889f0da39f6aca16b57c7447b219dc3f502d0d",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     }
+    ],
+    "stations": [
+     "verified",
+     "verified",
+     "verified"
+    ]
+   }
+  },
+  "tube_interior_seat": {
+   "inputs": {
+    "task": "tube_interior",
+    "spec": {
+     "name": "Albarda 3 M - reference",
+     "reach": 382.0,
+     "stack": 600.0,
+     "head_angle": 69.5,
+     "head_length": 155.0,
+     "seat_angle": 74.0,
+     "seat_length": 500.0,
+     "chainstay": 420.0,
+     "bb_drop": 85.0,
+     "rear_old": 142.0,
+     "bb_width": 68.0,
+     "bb_od": 40.0,
+     "bb_bore": null,
+     "chainstay_layout": "legacy_yoke",
+     "head_od": 52.0,
+     "head_id": 44.0,
+     "seat_od": 28.6,
+     "seat_wall": 0.8,
+     "seat_bend_height": 30.0,
+     "seat_bend_offset": 0.0,
+     "seat_joint_inset": 40.0,
+     "top_joint_inset": 25.0,
+     "down_joint_inset": 35.0,
+     "fork_length": 410.0,
+     "fork_offset": 53.0,
+     "lower_headset_stack": 12.0,
+     "front_bsd": 622.0,
+     "front_tire_height": 55.88,
+     "rear_bsd": 622.0,
+     "rear_tire_height": 48.0,
+     "rear_tire_width": null,
+     "top_tube": {
+      "code": "ZONL12670",
+      "trim_start": 15.0,
+      "reverse": false
+     },
+     "down_tube": {
+      "code": "ZONA12750",
+      "trim_start": 10.0,
+      "reverse": false
+     },
+     "tube_overrides": {
+      "seat_tube": {
+       "stock_length_mm": 600.0,
+       "trim_start_mm": 20.0,
+       "reverse": false,
+       "roll_deg": 0.0,
+       "source": "independent study",
+       "stations": [
+        {
+         "s_mm": 0.0,
+         "kind": "round",
+         "width_mm": 32.0,
+         "height_mm": 32.0,
+         "wall_mm": 1.2,
+         "corner_radius_mm": 0.0
+        },
+        {
+         "s_mm": 200.0,
+         "kind": "round",
+         "width_mm": 40.0,
+         "height_mm": 40.0,
+         "wall_mm": 0.8,
+         "corner_radius_mm": 0.0
+        },
+        {
+         "s_mm": 600.0,
+         "kind": "round",
+         "width_mm": 56.0,
+         "height_mm": 56.0,
+         "wall_mm": 1.4,
+         "corner_radius_mm": 0.0
+        }
+       ],
+       "bends": []
+      }
+     },
+     "source_id": "nordest-albarda3"
+    },
+    "role": "seat_tube",
+    "fractions": [
+     0.25,
+     0.5,
+     0.75
+    ]
+   },
+   "python": {
+    "witnesses": [
+     {
+      "body": "seat_tube_CUSTOM",
+      "fraction": 0.25,
+      "station_mm": 125.0,
+      "center_mm": [
+       -35.78286326225116,
+       0.0,
+       119.76888868464565
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -35.78286326225116,
+         0.0,
+         119.76888868464565
+        ],
+        "inner_radius_mm": 17.99,
+        "outer_radius_mm": 18.9,
+        "wall_mm": 0.9100000000000001,
+        "analytic_section_area_mm2": 105.46295122174388,
+        "measured_face_area_mm2": 105.46295122173899,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -35.78286326225116,
+         0.0,
+         119.76888868464565
+        ],
+        "inner_radius_mm": 17.99,
+        "outer_radius_mm": 18.9,
+        "wall_mm": 0.9100000000000001,
+        "analytic_section_area_mm2": 105.46295122174388,
+        "measured_face_area_mm2": 105.4629512217366,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -35.78286326225116,
+         0.0,
+         119.76888868464565
+        ],
+        "inner_radius_mm": 17.99,
+        "outer_radius_mm": 18.9,
+        "wall_mm": 0.9100000000000001,
+        "analytic_section_area_mm2": 105.46295122174388,
+        "measured_face_area_mm2": 105.46295122174752,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -35.78286326225116,
+         0.0,
+         119.76888868464565
+        ],
+        "inner_radius_mm": 17.99,
+        "outer_radius_mm": 18.9,
+        "wall_mm": 0.9100000000000001,
+        "analytic_section_area_mm2": 105.46295122174388,
+        "measured_face_area_mm2": 105.46295122174479,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "307e067cd0f2464f534935f582a2d157db41b42b609ba1273999416c8b84e1fd",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     },
+     {
+      "body": "seat_tube_CUSTOM",
+      "fraction": 0.5,
+      "station_mm": 250.0,
+      "center_mm": [
+       -71.56572652450232,
+       0.0,
+       239.5377773692913
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -71.56572652450232,
+         0.0,
+         239.5377773692913
+        ],
+        "inner_radius_mm": 20.494999999999997,
+        "outer_radius_mm": 21.4,
+        "wall_mm": 0.9050000000000011,
+        "analytic_section_area_mm2": 119.11340692104075,
+        "measured_face_area_mm2": 119.11340692106705,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -71.56572652450232,
+         0.0,
+         239.5377773692913
+        ],
+        "inner_radius_mm": 20.494999999999997,
+        "outer_radius_mm": 21.4,
+        "wall_mm": 0.9050000000000011,
+        "analytic_section_area_mm2": 119.11340692104075,
+        "measured_face_area_mm2": 119.11340692101999,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -71.56572652450232,
+         0.0,
+         239.5377773692913
+        ],
+        "inner_radius_mm": 20.494999999999997,
+        "outer_radius_mm": 21.4,
+        "wall_mm": 0.9050000000000011,
+        "analytic_section_area_mm2": 119.11340692104075,
+        "measured_face_area_mm2": 119.11340692106705,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -71.56572652450232,
+         0.0,
+         239.5377773692913
+        ],
+        "inner_radius_mm": 20.494999999999997,
+        "outer_radius_mm": 21.4,
+        "wall_mm": 0.9050000000000011,
+        "analytic_section_area_mm2": 119.11340692104075,
+        "measured_face_area_mm2": 119.11340692102044,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "307e067cd0f2464f534935f582a2d157db41b42b609ba1273999416c8b84e1fd",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     },
+     {
+      "body": "seat_tube_CUSTOM",
+      "fraction": 0.75,
+      "station_mm": 375.0,
+      "center_mm": [
+       -107.3485897867535,
+       0.0,
+       359.30666605393696
+      ],
+      "native": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -107.3485897867535,
+         0.0,
+         359.30666605393696
+        ],
+        "inner_radius_mm": 22.807499999999997,
+        "outer_radius_mm": 23.9,
+        "wall_mm": 1.0925000000000011,
+        "analytic_section_area_mm2": 160.30901321279345,
+        "measured_face_area_mm2": 160.30901321278589,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -107.3485897867535,
+         0.0,
+         359.30666605393696
+        ],
+        "inner_radius_mm": 22.807499999999997,
+        "outer_radius_mm": 23.9,
+        "wall_mm": 1.0925000000000011,
+        "analytic_section_area_mm2": 160.30901321279345,
+        "measured_face_area_mm2": 160.30901321281408,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "step": {
+       "left": {
+        "end": 1,
+        "center_mm": [
+         -107.3485897867535,
+         0.0,
+         359.30666605393696
+        ],
+        "inner_radius_mm": 22.807499999999997,
+        "outer_radius_mm": 23.9,
+        "wall_mm": 1.0925000000000011,
+        "analytic_section_area_mm2": 160.30901321279345,
+        "measured_face_area_mm2": 160.30901321280317,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "right": {
+        "end": 0,
+        "center_mm": [
+         -107.3485897867535,
+         0.0,
+         359.30666605393696
+        ],
+        "inner_radius_mm": 22.807499999999997,
+        "outer_radius_mm": 23.9,
+        "wall_mm": 1.0925000000000011,
+        "analytic_section_area_mm2": 160.30901321279345,
+        "measured_face_area_mm2": 160.30901321281408,
+        "tolerance_mm": 0.001,
+        "passed": true
+       },
+       "passed": true
+      },
+      "source_manifest_sha256": "307e067cd0f2464f534935f582a2d157db41b42b609ba1273999416c8b84e1fd",
+      "radial_wall_tolerance_mm": 0.002,
+      "scope": "Single split section only; not a minimum-wall proof over the tube or a structural qualification."
+     }
+    ],
+    "stations": [
+     "verified",
+     "verified",
+     "verified"
+    ]
+   }
+  }
+ }
+}

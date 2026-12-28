@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "paper": "a3",
+    "scale": 10,
+    "language": "en"
+  }
+}

@@ -573,6 +573,11 @@ fn columns_of(preset: &Value) -> &Map<String, Value> {
 /// The preset's identity: SHA-256 of the canonical JSON the Python host writes
 /// (bindings without a category drop it; a table drops the vertical keys).
 pub fn preset_id(preset: &Value) -> String {
+    sha256_hex(preset_json(preset).as_bytes())
+}
+
+/// Canonical on-disk encoding of a validated import preset.
+pub fn preset_json(preset: &Value) -> String {
     let mut data = preset.clone();
     for binding in data["columns"]
         .as_object_mut()
@@ -588,7 +593,7 @@ pub fn preset_id(preset: &Value) -> String {
             data.as_object_mut().unwrap().remove(key);
         }
     }
-    sha256_hex(crate::json::canonical(&data).as_bytes())
+    crate::json::canonical(&data)
 }
 
 /// The same preset with every length binding in `length` and every angle binding
@@ -646,6 +651,149 @@ fn document(
     Ok(
         json!({"row": row, "document": normalized["document"], "assumed_fields": normalized["assumed_fields"]}),
     )
+}
+
+pub const MAPPED_ROW_MISSING: &str = "Selected CSV row does not exist";
+const MAPPED_NUMBER: &str =
+    "A mapped CSV column must contain a bare number in mm/degrees with a decimal point";
+
+/// Import one row of the original explicit mm/degree CSV format.
+pub fn import_mapped_row(
+    text: &str,
+    columns: &Map<String, Value>,
+    row: i64,
+    delimiter: &str,
+    resources: &Resources,
+) -> Result<Value, HostError> {
+    let bad_input = |message: &str| HostError::new("import.csv_input", message);
+    if text.chars().count() > MAX_BYTES {
+        return Err(bad_input("CSV exceeds 1 MB limit"));
+    }
+    let delimiter = match delimiter {
+        "," => ',',
+        ";" => ';',
+        "\t" => '\t',
+        _ => return Err(bad_input("Use comma, semicolon or tab delimiter")),
+    };
+    let row = usize::try_from(row).map_err(|_| bad_input("row must be nonnegative"))?;
+    let mut reader = Records::new(text, delimiter);
+    let headers = reader.next().transpose().map_err(fail)?.unwrap_or_default();
+    if headers.iter().collect::<BTreeSet<_>>().len() != headers.len() {
+        return Err(bad_input("Duplicate CSV column names"));
+    }
+    let targets: BTreeSet<_> = columns.values().filter_map(Value::as_str).collect();
+    if !columns.keys().all(|column| headers.contains(column)) {
+        return Err(bad_input("Mapped columns absent from CSV"));
+    }
+    if targets.len() != columns.len() {
+        return Err(bad_input("Two columns map to the same field"));
+    }
+    let fields = bikecraft_core::documents::FIELDS;
+    if targets.iter().any(|field| {
+        !fields.contains(field)
+            || matches!(
+                *field,
+                "name"
+                    | "source_id"
+                    | "top_tube"
+                    | "down_tube"
+                    | "seat_sleeve"
+                    | "seat_sleeve_lower"
+                    | "seat_slot"
+                    | "gussets"
+            )
+    }) {
+        return Err(bad_input("Map only numeric FrameSpec fields"));
+    }
+    let missing: BTreeSet<_> = REQUIRED
+        .into_iter()
+        .filter(|field| !targets.contains(field))
+        .collect();
+    if !missing.is_empty() {
+        return Err(bad_input(&format!(
+            "Missing core geometry mappings: {}",
+            list_repr(&missing.into_iter().collect::<Vec<_>>())
+        )));
+    }
+    let mut selected = None;
+    for (index, record) in reader
+        .filter(|record| !matches!(record, Ok(cells) if cells.is_empty()))
+        .enumerate()
+    {
+        let cells = record.map_err(|error| {
+            if error == "unexpected end of data" {
+                bad_input(MAPPED_NUMBER)
+            } else {
+                fail(error)
+            }
+        })?;
+        if index == row {
+            selected = Some(cells);
+            break;
+        }
+    }
+    let selected = selected.ok_or_else(|| bad_input(MAPPED_ROW_MISSING))?;
+    if selected.len() > headers.len() {
+        return Err(bad_input("CSV row has more cells than headers"));
+    }
+    let digest = sha256_hex(text.as_bytes());
+    let mut values = Map::new();
+    let mut proof = Map::new();
+    for (column, field) in columns {
+        let field = field.as_str().expect("checked target");
+        let index = headers
+            .iter()
+            .position(|name| name == column)
+            .expect("checked header");
+        let cell = selected
+            .get(index)
+            .map(|value| strip(value))
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| bad_input("A mapped CSV column is missing a numeric value"))?;
+        // Python accepts underscores between digits in a bare number.
+        let bytes = cell.as_bytes();
+        if bytes.iter().enumerate().any(|(i, byte)| {
+            *byte == b'_'
+                && (i == 0
+                    || !bytes[i - 1].is_ascii_digit()
+                    || !bytes.get(i + 1).is_some_and(u8::is_ascii_digit))
+        }) {
+            return Err(bad_input(MAPPED_NUMBER));
+        }
+        let number = cell
+            .replace('_', "")
+            .parse::<f64>()
+            .map_err(|_| bad_input(MAPPED_NUMBER))?;
+        if !number.is_finite() {
+            return Err(fail("Mapped CSV numbers must be finite"));
+        }
+        values.insert(field.to_owned(), json!(number));
+        proof.insert(
+            field.to_owned(),
+            evidence(
+                format!("csv-sha256:{digest};row={row};column={column}"),
+                "CSV row is zero-based after the header; numeric values require mm/degrees.",
+            ),
+        );
+    }
+    values.insert("name".into(), json!("Imported CSV geometry"));
+    values.insert("source_id".into(), json!("user-csv"));
+    let imported = document(row, values, proof, resources)?;
+    let spec = &imported["document"]["geometry"];
+    let defaulted_fields: BTreeSet<_> = fields
+        .iter()
+        .copied()
+        .filter(|field| !targets.contains(field) && !matches!(*field, "name" | "source_id"))
+        .collect();
+    Ok(json!({
+        "document": imported["document"],
+        "spec": spec,
+        "imported_fields": targets,
+        "defaulted_fields": defaulted_fields,
+        "ignored_columns": sorted(headers.into_iter().filter(|name| !columns.contains_key(name))),
+        "units": "mm / degrees, explicitly required; no conversion",
+        "warning": "Defaults for tubing, bend and interfaces are demonstration choices. Review before building. This imports tabular geometry only, not a complete .bcad file. seat_angle must be the BB-to-seat-top chord, not the upper tangent.",
+    }))
 }
 
 fn note(raw: &str, unit: &str, field: &str) -> String {

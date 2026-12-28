@@ -1,0 +1,11 @@
+{
+  "python_tool": "brake_zipp_rotor_seat_check",
+  "arguments": {
+    "configuration": "zipp_rear_iso_6_bolt",
+    "hub_standard": "12x135_thru_axle",
+    "uncertainty_mm": 0.1,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm requires offset_mm"
+}

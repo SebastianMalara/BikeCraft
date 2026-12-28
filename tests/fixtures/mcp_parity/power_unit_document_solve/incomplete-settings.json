@@ -1,0 +1,17 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 1,
+      "kind": "power_unit",
+      "document": {
+        "$file": "examples/power-unit-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {}
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

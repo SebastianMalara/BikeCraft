@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    },
+    "configuration": {
+      "$file": "examples/power-unit-study.json"
+    }
+  },
+  "mode": "exact"
+}

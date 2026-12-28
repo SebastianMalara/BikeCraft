@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "changes": {
+      "front": {}
+    }
+  }
+}

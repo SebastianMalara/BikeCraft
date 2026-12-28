@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "bcad_text": "<properties><entry key=\"Head angle\">bogus</entry></properties>",
+    "preset": "gravel"
+  },
+  "mode": "exact",
+  "error": true
+}

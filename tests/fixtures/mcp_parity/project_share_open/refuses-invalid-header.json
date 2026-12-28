@@ -1,0 +1,8 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "file_base64": "QQ==",
+    "key": "short"
+  }
+}

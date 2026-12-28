@@ -1,0 +1,20 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/task-stem-assembly.json"
+    },
+    "parameters": {
+      "length_mm": 110,
+      "angle_deg": -12
+    },
+    "context": {
+      "decisions": [
+        "  Requested stem  "
+      ],
+      "sources": [
+        "Opaque citation"
+      ]
+    }
+  },
+  "mode": "exact"
+}

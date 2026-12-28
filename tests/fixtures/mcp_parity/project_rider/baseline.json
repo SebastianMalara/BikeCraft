@@ -1,0 +1,10 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/equipped-rider-document.json"
+    },
+    "phase_deg": 15,
+    "include_frames": true
+  }
+}

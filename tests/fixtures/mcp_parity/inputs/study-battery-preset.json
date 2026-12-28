@@ -1,0 +1,31 @@
+{
+  "library_version": 1,
+  "id": "generic-battery",
+  "revision": 1,
+  "name": "Batteria generica",
+  "family": "battery",
+  "generator_version": "power-unit-envelope-0.1.0",
+  "geometry_level": "envelope",
+  "parameters": {
+    "battery_length_mm": 288,
+    "battery_width_mm": 82,
+    "battery_height_mm": 94
+  },
+  "evidence": {
+    "/parameters/battery_length_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+    },
+    "/parameters/battery_width_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+    },
+    "/parameters/battery_height_mm": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+    }
+  }
+}

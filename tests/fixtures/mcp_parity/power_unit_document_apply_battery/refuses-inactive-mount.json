@@ -1,0 +1,65 @@
+{
+  "arguments": {
+    "study": {
+      "kind": "power_unit",
+      "study_document_version": 1,
+      "document": {
+        "$file": "examples/power-unit-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {
+        "kind": "motor_gearbox",
+        "housing_length_mm": 225.0,
+        "housing_width_mm": 118.0,
+        "housing_height_mm": 136.0,
+        "housing_center_x_mm": 18.0,
+        "housing_center_z_mm": -24.0,
+        "rotation_deg": 0.0,
+        "output_x_mm": -38.0,
+        "output_z_mm": 8.0,
+        "output_chainline_mm": 52.0,
+        "battery_mount": "none",
+        "battery_length_mm": 310.0,
+        "battery_width_mm": 72.0,
+        "battery_height_mm": 78.0,
+        "battery_station_pct": 55.0,
+        "battery_gap_mm": 8.0,
+        "mount_tolerance_mm": 0.5,
+        "mount_pairs": [
+          {
+            "unit_mm": [
+              50.0,
+              38.0,
+              12.0
+            ],
+            "frame_mm": [
+              50.0,
+              38.0,
+              12.0
+            ]
+          },
+          {
+            "unit_mm": [
+              -42.0,
+              38.0,
+              8.0
+            ],
+            "frame_mm": [
+              -42.0,
+              38.0,
+              8.0
+            ]
+          }
+        ],
+        "source": "Dima sintetica BikeCraft per esercitare il confronto dei punti"
+      }
+    },
+    "preset": {
+      "$file": "tests/fixtures/mcp_parity/inputs/study-battery-preset.json"
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

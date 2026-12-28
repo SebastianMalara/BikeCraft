@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "mode": "reach_stack",
+    "values": {
+      "reach": 400,
+      "stack": 585
+    }
+  }
+}

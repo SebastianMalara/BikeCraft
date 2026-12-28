@@ -1,0 +1,20 @@
+{
+  "python_tool": "tube_interior_check",
+  "rust_tool": "tube_interior_check",
+  "mode": "tolerance",
+  "arguments": {
+    "role": "top_tube",
+    "fraction": 0.25
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+  "case": "tube_interior",
+  "bundle_spec": {
+    "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+    "$path": [
+      "cases",
+      "tube_interior",
+      "inputs",
+      "spec"
+    ]
+  }
+}

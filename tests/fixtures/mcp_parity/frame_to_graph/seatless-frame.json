@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/straight-seatless-frame.json"
+    }
+  },
+  "mode": "exact"
+}

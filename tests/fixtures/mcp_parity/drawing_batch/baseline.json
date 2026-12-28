@@ -1,0 +1,16 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "pages": [
+      {
+        "document": {
+          "$file": "tests/fixtures/core_contract/v1/road.json"
+        },
+        "view": "top",
+        "settings": {
+          "language": "en"
+        }
+      }
+    ]
+  }
+}

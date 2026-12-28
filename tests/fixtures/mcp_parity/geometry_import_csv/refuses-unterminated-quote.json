@@ -1,0 +1,18 @@
+{
+  "arguments": {
+    "csv_text": "Reach,Stack,HA,HT,SA,ST,CS,Drop\n\"382,600,69.5,155,74,500,420,85",
+    "column_map": {
+      "Reach": "reach",
+      "Stack": "stack",
+      "HA": "head_angle",
+      "HT": "head_length",
+      "SA": "seat_angle",
+      "ST": "seat_length",
+      "CS": "chainstay",
+      "Drop": "bb_drop"
+    },
+    "row": 0
+  },
+  "mode": "exact",
+  "error": true
+}

@@ -1,0 +1,10 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "joint": "top_head",
+    "output": "profile"
+  }
+}

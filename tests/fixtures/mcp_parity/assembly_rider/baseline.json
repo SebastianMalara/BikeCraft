@@ -1,0 +1,19 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "configuration": {
+      "avatar_basis": "example",
+      "body_measurements": {
+        "protocol": "bikecraft-body-v2",
+        "provenance": "assisted",
+        "inseam_mm": 840,
+        "thigh_mm": 460,
+        "shank_mm": 402,
+        "shoulder_width_mm": 390
+      }
+    }
+  }
+}

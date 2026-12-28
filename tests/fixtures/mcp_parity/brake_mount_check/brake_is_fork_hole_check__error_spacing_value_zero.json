@@ -1,0 +1,13 @@
+{
+  "python_tool": "brake_is_fork_hole_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "spacing": {
+      "value_mm": 0.0,
+      "uncertainty_mm": 0.0,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "value_mm must be positive"
+}

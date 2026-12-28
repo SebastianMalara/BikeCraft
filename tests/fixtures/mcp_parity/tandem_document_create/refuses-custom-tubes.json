@@ -1,0 +1,9 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/advanced-tubing.json"
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

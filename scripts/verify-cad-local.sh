@@ -79,16 +79,77 @@ then
   exit 2
 fi
 
-packages=(-p bikecraft-core-cli)
-if [[ "$mode" == full ]]; then
-  packages+=(-p bikecraft-cli)
-fi
-if ! cargo build --release --locked "${packages[@]}" --features bikecraft-core-cli/step > "$logs/rust.log" 2>&1; then
+packages=(-p bikecraft-core-cli -p bikecraft-cli)
+if ! cargo build --release --locked "${packages[@]}" --features bikecraft-core-cli/step,bikecraft-cli/step > "$logs/rust.log" 2>&1; then
   tail -50 "$logs/rust.log" >&2
   echo "Exact native build failed. See $logs." >&2
   exit 1
 fi
 check_checkout
+
+# The shared Rust CAD build (#363): every STEP reopened by cadrum, SolidCraft and
+# FreeCAD and compared with the Python SolidCraft builds. Its ignored witness must run.
+cad_build_witness=gate::solidcraft_freecad_and_python_agree_with_every_build
+if ! cargo test --release --locked -p bikecraft-host --features step --test cad_build -- --include-ignored --show-output \
+    > "$logs/rust-cad-build.log" 2>&1 || ! grep -q "^test $cad_build_witness \.\.\. ok$" "$logs/rust-cad-build.log"; then
+  tail -50 "$logs/rust-cad-build.log" >&2
+  echo "Rust CAD build verification failed. See $logs." >&2
+  exit 1
+fi
+grep -E "^test result|max volume delta" "$logs/rust-cad-build.log"
+check_checkout
+
+# Persistent CAD jobs (#364): start, idempotent restart, cancel, retry, a killed
+# worker, the artifact hash check, the timeout, two servers on one root and a
+# stalled publication, through MCP and detached workers.
+cad_jobs_ok=1
+cargo test --release --locked -p bikecraft-cli --features bikecraft-core-cli/step,bikecraft-cli/worker-hold \
+  --test cad_jobs > "$logs/rust-cad-jobs.log" 2>&1 || cad_jobs_ok=0
+for witness in job_lifecycle_through_mcp_and_detached_workers a_running_build_stops_at_its_timeout \
+  two_servers_share_one_output_root publication_keeps_the_deadline_and_never_blocks_cancel; do
+  grep -q "^test $witness \.\.\. ok$" "$logs/rust-cad-jobs.log" || cad_jobs_ok=0
+done
+if [ "$cad_jobs_ok" -ne 1 ]; then
+  tail -50 "$logs/rust-cad-jobs.log" >&2
+  echo "Rust CAD job verification failed. See $logs." >&2
+  exit 1
+fi
+grep -E "^test result" "$logs/rust-cad-jobs.log"
+# Rebuild the release binary without the test barrier for the packaged tests.
+cargo build --release --locked -p bikecraft-cli --features bikecraft-core-cli/step,bikecraft-cli/step \
+  >> "$logs/rust.log" 2>&1
+check_checkout
+
+# The step-only unit tests: atomic publish, the Windows rename name bound and
+# the all-or-none miter selection.
+if ! cargo test --release --locked -p bikecraft-host -p bikecraft-cli \
+    --features bikecraft-core-cli/step,bikecraft-host/step,bikecraft-cli/step --lib --bins \
+    > "$logs/rust-step-units.log" 2>&1; then
+  tail -50 "$logs/rust-step-units.log" >&2
+  echo "Rust STEP unit tests failed. See $logs." >&2
+  exit 1
+fi
+for witness in incomplete_builds_and_existing_destinations_are_preserved \
+    windows_rename_name_reserves_a_utf16_terminator miter_selection_is_all_or_none; do
+  grep -q "^test .*::$witness \.\.\. ok$" "$logs/rust-step-units.log" || {
+    echo "Rust STEP unit witness $witness did not pass. See $logs." >&2
+    exit 1
+  }
+done
+grep -E "^test result" "$logs/rust-step-units.log"
+check_checkout
+# The STEP tasks on cadrum (#365): every study STEP reopened by SolidCraft and FreeCAD,
+# every result compared with Python's SolidCraft scripts. Its ignored witness must run.
+cad_tasks_witness=gate::solidcraft_freecad_and_python_agree_with_every_task
+if ! cargo test --release --locked -p bikecraft-host --features step --test cad_tasks -- --include-ignored --show-output \
+    > "$logs/rust-cad-tasks.log" 2>&1 || ! grep -q "^test $cad_tasks_witness \.\.\. ok$" "$logs/rust-cad-tasks.log"; then
+  tail -50 "$logs/rust-cad-tasks.log" >&2
+  echo "Rust CAD task verification failed. See $logs." >&2
+  exit 1
+fi
+grep -E "^test result|reference volume delta|sections match|measurement matches" "$logs/rust-cad-tasks.log"
+check_checkout
+export BIKECRAFT_CAD_CLI="$CARGO_TARGET_DIR/release/bikecraft"
 native_hash=$(hash_file "$BIKECRAFT_CORE_BINARY")
 if [[ "$mode" == full ]]; then
   cli="$CARGO_TARGET_DIR/release/bikecraft"
@@ -103,6 +164,10 @@ smoke=(
   tests/test_freecad_runtime.py::test_installed_headless_runtime_exports_step_and_returns_json
   tests/test_step_ocp.py::test_step_export_drills_both_stays_at_port_centres
   tests/test_cables.py::test_five_nominal_housings_are_reopened_in_solidcraft_and_step
+  tests/test_rust_mcp.py::test_packaged_cad_tools_match_python_solidcraft_fixtures
+  tests/test_rust_mcp.py::test_packaged_build_tools_match_python_responses_and_errors
+  tests/test_rust_mcp.py::test_packaged_cad_jobs_match_python_solidcraft_fixtures
+  tests/test_rust_mcp.py::test_packaged_cad_tasks_match_python_solidcraft_fixtures
 )
 selection=( "${smoke[@]}" )
 if [[ "$mode" == full ]]; then

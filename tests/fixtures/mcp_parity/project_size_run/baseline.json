@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "action": "preview",
+    "rules": {
+      "base": "L",
+      "source": "endurance_road"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "arguments": {
+    "revision": "../outside"
+  },
+  "mode": "exact",
+  "error": true
+}

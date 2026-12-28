@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/power-unit-mount-interface-study.json"
+    }
+  },
+  "mode": "exact"
+}

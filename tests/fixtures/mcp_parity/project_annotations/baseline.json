@@ -1,0 +1,26 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "annotations": [
+      {
+        "id": "reach",
+        "kind": "horizontal",
+        "label": "Reach",
+        "offset_mm": 55,
+        "anchors": [
+          {
+            "kind": "datum",
+            "datum": "bb"
+          },
+          {
+            "kind": "datum",
+            "datum": "head_top"
+          }
+        ]
+      }
+    ]
+  }
+}

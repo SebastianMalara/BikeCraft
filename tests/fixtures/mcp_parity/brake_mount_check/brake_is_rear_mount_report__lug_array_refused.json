@@ -1,0 +1,18 @@
+{
+  "python_tool": "brake_is_rear_mount_report",
+  "arguments": {
+    "request": {
+      "mount": "seat_stay",
+      "hub": "135_qr",
+      "lug_m": [
+        {
+          "value_mm": 6.2,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        }
+      ]
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

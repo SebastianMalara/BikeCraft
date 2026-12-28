@@ -1,0 +1,19 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 1,
+      "kind": "bakfiets",
+      "cad_profile": "nominal-long-john-v1",
+      "document": {
+        "$file": "examples/bakfiets-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {},
+      "handlebar_deg": 32.0
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

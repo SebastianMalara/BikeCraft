@@ -11,10 +11,18 @@ publish.workspace = true
 name = "bikecraft"
 path = "src/main.rs"
 
+[features]
+# Native STEP builds (cadrum/OCCT) for the CAD build tools, as in the app.
+step = ["bikecraft-host/step", "bikecraft-core/step"]
+step-source = ["step", "bikecraft-host/step-source"]
+# Test barrier for the CAD job integration tests only; never in a release build.
+worker-hold = ["step", "bikecraft-host/worker-hold"]
+
 [dependencies]
-bikecraft-core = { path = "../bikecraft-core" }
+bikecraft-core = { path = "../bikecraft-core", features = ["brake-evidence"] }
 bikecraft-core-cli = { path = "../bikecraft-core-cli" }
 bikecraft-host = { path = "../bikecraft-host" }
+cap-std = "4.0.3"
 tempfile = "3"
 serde.workspace = true
 serde_json.workspace = true

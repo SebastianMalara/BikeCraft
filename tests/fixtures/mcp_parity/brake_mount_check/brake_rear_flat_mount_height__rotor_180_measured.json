@@ -1,0 +1,127 @@
+{
+  "python_tool": "brake_rear_flat_mount_height",
+  "arguments": {
+    "rotor_diameter_mm": 180,
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "forward_face": {
+        "point_mm": [
+          12,
+          0,
+          18.0
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "rear_face": {
+        "point_mm": [
+          -22,
+          0,
+          16.2
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": {
+    "check": "sram_rear_flat_mount_height",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 131,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "Flat Mount Thru Bolt Frame Specification",
+      "dimension": "A"
+    },
+    "rotor_diameter_mm": 180,
+    "nominal_height_mm": 26,
+    "published_tolerance_mm": null,
+    "datums": {
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate",
+      "axle": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "forward_face": {
+        "point_mm": [
+          12.0,
+          0.0,
+          18.0
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "rear_face": {
+        "point_mm": [
+          -22.0,
+          0.0,
+          16.2
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    "common_face_orientation": true,
+    "faces": {
+      "forward_face": {
+        "parallel_for_projection": true,
+        "height_mm": 18.0,
+        "deviation_mm": -8.0,
+        "interval_mm": [
+          17.95,
+          18.05
+        ]
+      },
+      "rear_face": {
+        "parallel_for_projection": true,
+        "height_mm": 16.2,
+        "deviation_mm": -9.8,
+        "interval_mm": [
+          16.15,
+          16.25
+        ]
+      }
+    },
+    "status": "measured",
+    "scope": "Dimension A only: signed distance from the rear axle to each caliper mating face, positive toward the caliper. The drawing supplies no explicit tolerance for A. This report does not evaluate slot position, face profile tolerance, bolt engagement, rotor clearance, compatibility or installation safety."
+  }
+}

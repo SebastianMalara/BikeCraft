@@ -63,3 +63,10 @@ build_native() {
   CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
     cargo build --locked -p bikecraft-egui --bin bikecraft --release --features step-source --target "$target"
 }
+
+build_cli() {
+  # Use a separate target dir since the app and CLI both build a bikecraft binary.
+  CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
+    cargo build --manifest-path "$repo/Cargo.toml" --locked --release \
+      -p bikecraft-cli --features step-source --target "$1" --target-dir "$CARGO_TARGET_DIR/cli"
+}

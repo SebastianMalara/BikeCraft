@@ -68,6 +68,11 @@ fn stored(store: &Shared) -> Value {
 }
 
 #[test]
+fn archive_times_show_utc_on_native_studio() {
+    assert_eq!(archive::shown_time("2026-12-09T08:05:03.120Z"), "2026-12-09 08:05 UTC");
+}
+
+#[test]
 fn a_revision_archived_before_a_reload_reopens_after_it() {
     let store = Shared::default();
     let mut h = session(&store);

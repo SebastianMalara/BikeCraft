@@ -1,0 +1,31 @@
+{
+  "python_tool": "brake_paul_racer_reach_check",
+  "arguments": {
+    "reach_mm": 64.5,
+    "colour": "red"
+  },
+  "expected": {
+    "check": "paul_racer_center_mount_reach",
+    "source": {
+      "manufacturer": "Paul Component Engineering",
+      "product": "Racer Center Mount",
+      "title": "Racer product specification",
+      "revision": null,
+      "accessed": "2026-11-09",
+      "url": "https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/"
+    },
+    "datum": "Diagonal from the centre of the mounting bolt to the top edge of the pad.",
+    "published_range_mm": [
+      57.0,
+      72.0
+    ],
+    "measurement": {
+      "reach_mm": 64.5,
+      "uncertainty_mm": null,
+      "evidence": null,
+      "interval_mm": null
+    },
+    "status": "unknown",
+    "scope": "The current Racer Center Mount product page only. The older instruction drawing gives a different reach range. This checks neither that drawing nor Braze-On, Racer Medium, radial reach, clearance, fit or safe installation."
+  }
+}

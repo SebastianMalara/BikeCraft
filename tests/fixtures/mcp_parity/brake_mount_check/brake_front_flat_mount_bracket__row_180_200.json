@@ -1,0 +1,162 @@
+{
+  "python_tool": "brake_front_flat_mount_bracket",
+  "arguments": {
+    "rotor_pair": "180/200",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0,
+          0,
+          22.4
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0,
+          0,
+          22.549999999999997
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          40.5,
+          0,
+          3
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": {
+    "check": "sram_front_flat_mount_bracket",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 83,
+      "figure": "Flat Mount Fork with Front Bracket Specification",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "rotor_pair": "180/200",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          22.4
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          22.549999999999997
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          40.5,
+          0.0,
+          3.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    },
+    "dimension_a": {
+      "upper_face": {
+        "nominal_mm": 22.4,
+        "published_tolerance_mm": null,
+        "measured_mm": 22.4,
+        "deviation_mm": 0.0,
+        "interval_mm": [
+          22.35,
+          22.45
+        ],
+        "reason": null
+      },
+      "lower_face": {
+        "nominal_mm": 22.4,
+        "published_tolerance_mm": null,
+        "measured_mm": 22.55,
+        "deviation_mm": 0.15,
+        "interval_mm": [
+          22.5,
+          22.6
+        ],
+        "reason": null
+      }
+    },
+    "dimension_b": {
+      "nominal_mm": 40.5,
+      "published_tolerance_mm": null,
+      "measured_mm": 40.5,
+      "deviation_mm": 0.0,
+      "interval_mm": [
+        40.45,
+        40.55
+      ],
+      "reason": null
+    },
+    "status": "measured",
+    "scope": "Front bracket fork only. A is signed toward the bracket. B is the magnitude projected along the mounting faces in side view, to the declared lower bore. A and B are nominal comparisons. GD&T, bore identity on physical parts, threads, rotor position, compatibility and installation safety are outside this check."
+  }
+}

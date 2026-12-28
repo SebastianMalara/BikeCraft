@@ -1,0 +1,11 @@
+{
+  "python_tool": "assembly_build",
+  "rust_tool": "assembly_build",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/assembly-sections/pump.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/assembly_build_pump.python.json"
+}

@@ -1,0 +1,7 @@
+{
+  "python_tool": "build_job_retry",
+  "rust_tool": "build_job_retry",
+  "mode": "contract",
+  "job": "build_job_start",
+  "arguments": {}
+}

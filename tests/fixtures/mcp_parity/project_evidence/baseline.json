@@ -1,0 +1,14 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "changes": {
+      "reach": {
+        "basis": "measured",
+        "reference": "Parity fixture"
+      }
+    }
+  }
+}

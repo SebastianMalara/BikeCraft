@@ -10,7 +10,11 @@
 mod features;
 #[cfg(not(target_family = "wasm"))]
 mod fillets;
+#[cfg(not(target_family = "wasm"))]
+mod python_build;
 pub(crate) mod rear;
+#[cfg(not(target_family = "wasm"))]
+mod sections;
 mod studies;
 
 use crate::{
@@ -35,8 +39,9 @@ pub const ATTACHED_ERROR: &str = "CAD planning supports frame, wheel, front-end 
 const FRAME_SCOPE: &str =
     "CAD planning requires tubular chainstays without sleeves. Custom profiles require distinct stations and a separated planar sweep; sections the exact sweeps cannot describe are lofted through their resolved planes.";
 
-/// Assembly sections CAD planning does not model. [plan] refuses a document
-/// that populates one; [preview_mesh] leaves them out and names them.
+/// Assembly sections that have attached geometry in an assembly document. The plan
+/// builds those in [MODELLED_SECTIONS]; [plan] refuses a document that populates
+/// any other, and [preview_scope] and [plan_partial] leave it out and name it.
 /// Accessory mounts and cable fittings are frame features (#231): the plan
 /// models them and lists what it can only mark.
 pub const ATTACHED_SECTIONS: [&str; 7] = [
@@ -48,6 +53,52 @@ pub const ATTACHED_SECTIONS: [&str; 7] = [
     "rack",
     "cargo",
 ];
+
+/// The [ATTACHED_SECTIONS] whose bodies the plan builds (see `sections.rs`).
+/// One lane per family adds its name here and its bodies there. The web build
+/// keeps its startup module small and models none: its preview leaves them out.
+#[cfg(not(target_family = "wasm"))]
+pub const MODELLED_SECTIONS: &[&str] = &["seating", "drivetrain", "brakes", "fenders", "pump", "rack", "cargo"];
+#[cfg(target_family = "wasm")]
+pub const MODELLED_SECTIONS: &[&str] = &[];
+
+#[cfg(not(target_family = "wasm"))]
+thread_local! {
+    static MODELLED_FOR_TESTS: std::cell::Cell<Option<&'static [&'static str]>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Run `f` as if the plan modelled only `sections` on this thread. Every native
+/// build models all of [ATTACHED_SECTIONS], so this is the only way to exercise what
+/// the web build does with the sections it leaves out.
+#[doc(hidden)]
+#[cfg(not(target_family = "wasm"))]
+pub fn with_modelled_sections<R>(sections: &'static [&'static str], f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<&'static [&'static str]>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            MODELLED_FOR_TESTS.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(MODELLED_FOR_TESTS.with(|cell| cell.replace(Some(sections))));
+    f()
+}
+
+/// The sections the plan builds on this thread.
+fn modelled() -> &'static [&'static str] {
+    #[cfg(not(target_family = "wasm"))]
+    if let Some(sections) = MODELLED_FOR_TESTS.with(|cell| cell.get()) {
+        return sections;
+    }
+    MODELLED_SECTIONS
+}
+
+/// The attached sections the plan does not model.
+fn unmodelled() -> impl Iterator<Item = &'static str> {
+    ATTACHED_SECTIONS
+        .into_iter()
+        .filter(|section| !modelled().contains(section))
+}
 
 /// Placement of a regular frame or assembly. Saved study profiles use their
 /// solver's nominal frame coordinates.
@@ -142,6 +193,72 @@ pub fn plan_with(
     cope_tube_ends: bool,
     resources: &Resources,
 ) -> CoreResult<Plan> {
+    let options = Options {
+        cope_tube_ends,
+        ..Options::default()
+    };
+    plan_options(document, space, options, resources)
+}
+
+/// What a plan or a STEP export does beyond the document's own bodies.
+#[derive(Clone, Copy, Default)]
+pub struct Options {
+    /// Cut the top and down tube ends at their joints (#265).
+    pub cope_tube_ends: bool,
+    /// Leave out the attached sections the plan does not model and name them in
+    /// [Plan::omitted] (#353 U7), instead of refusing the document.
+    pub omit_attached_sections: bool,
+    /// Describe a frame, assembly or power-unit plan as Python's SolidCraft build
+    /// does: its body names (`Head_tube_PROXY`, `wheel_front_tire`) and the study
+    /// keys `warnings` and `miter_joints`. The plan's own JSON is unchanged without it.
+    pub python_build: bool,
+}
+
+/// [plan_with] for an assembly whose populated [ATTACHED_SECTIONS] the plan does not
+/// model: they are left out and named in [Plan::omitted] with a limitation, so the
+/// frame, wheels and front end are built and nothing is dropped silently (#353 U7).
+pub fn plan_partial(
+    document: &Value,
+    space: Space,
+    cope_tube_ends: bool,
+    resources: &Resources,
+) -> CoreResult<Plan> {
+    let options = Options {
+        cope_tube_ends,
+        omit_attached_sections: true,
+        ..Options::default()
+    };
+    plan_options(document, space, options, resources)
+}
+
+/// The plan of `document` under `options`.
+pub fn plan_options(
+    document: &Value,
+    space: Space,
+    options: Options,
+    resources: &Resources,
+) -> CoreResult<Plan> {
+    if !options.omit_attached_sections {
+        return plan_scoped(document, space, options, resources);
+    }
+    let (scoped, omitted) = preview_scope(document)?;
+    let mut plan = plan_scoped(scoped.as_ref().unwrap_or(document), space, options, resources)?;
+    if !omitted.is_empty() {
+        plan.limitations.push(format!(
+            "Attached sections the CAD plan does not model are left out: {}.",
+            omitted.join(", ")
+        ));
+        plan.omitted.extend(omitted);
+    }
+    Ok(plan)
+}
+
+fn plan_scoped(
+    document: &Value,
+    space: Space,
+    options: Options,
+    resources: &Resources,
+) -> CoreResult<Plan> {
     if !document.is_object() {
         return Err(rejected("Expected a project document"));
     }
@@ -155,12 +272,24 @@ pub fn plan_with(
         Some("bakfiets") => studies::bakfiets(document, resources),
         Some("beam") => studies::beam(document, resources),
         Some("graph") => studies::graph(document, resources),
-        Some("power_unit") => studies::power_unit(document, resources),
+        Some("power_unit") => studies::power_unit(document, options.python_build, resources),
         _ if document["geometry"]["topology"]["omit_seat_tube"] == true => {
             studies::seatless(document, resources)
         }
-        _ => frame_plan(document, space, cope_tube_ends, resources),
-    }?;
+        _ => frame_plan(
+            document,
+            space,
+            options.cope_tube_ends,
+            options.python_build,
+            resources,
+        ),
+    }
+    .map_err(|mut error| {
+        if error.path == "/payload/study" {
+            error.path = "/payload/document".into();
+        }
+        error
+    })?;
     let look = document
         .get("appearance")
         .or_else(|| document.pointer("/frame/appearance"))
@@ -175,8 +304,9 @@ pub fn plan_with(
 
 /// Resolve a saved project directly to the typed, upload-ready preview mesh.
 ///
-/// An assembly's attached geometry the plan does not model ([ATTACHED_SECTIONS],
-/// such as a frame bag or a rack) is left out of the preview and named in
+/// An assembly's attached geometry the plan does not model ([ATTACHED_SECTIONS]
+/// less [MODELLED_SECTIONS]: none on native builds, every
+/// section on the web) is left out of the preview and named in
 /// [PreviewMesh::omitted], so the frame, wheels and front end stay visible.
 /// [plan] and the native exports keep refusing such a document.
 pub fn preview_mesh(
@@ -217,10 +347,9 @@ fn preview_scope(document: &Value) -> CoreResult<(Option<Value>, Vec<String>)> {
         return Ok((None, Vec::new()));
     }
     let normalized = crate::assembly::normalize(document)?;
-    let omitted: Vec<String> = ATTACHED_SECTIONS
-        .iter()
-        .filter(|key| present(&normalized[**key]))
-        .map(|key| key.to_string())
+    let omitted: Vec<String> = unmodelled()
+        .filter(|key| present(&normalized[*key]))
+        .map(str::to_owned)
         .collect();
     if omitted.is_empty() {
         return Ok((None, omitted));
@@ -254,7 +383,44 @@ pub fn export_step_with(
     cope_tube_ends: bool,
     resources: &Resources,
 ) -> CoreResult<StepExport> {
-    let plan = plan_with(document, space, cope_tube_ends, resources)?;
+    let options = Options {
+        cope_tube_ends,
+        ..Options::default()
+    };
+    export_step_options(document, space, body_name, options, resources)
+}
+
+/// [export_step_with] of [plan_partial].
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub fn export_step_partial(
+    document: &Value,
+    space: Space,
+    body_name: Option<&str>,
+    cope_tube_ends: bool,
+    resources: &Resources,
+) -> CoreResult<StepExport> {
+    let options = Options {
+        cope_tube_ends,
+        omit_attached_sections: true,
+        ..Options::default()
+    };
+    export_step_options(document, space, body_name, options, resources)
+}
+
+/// The STEP export of [plan_options]; `body_name` is a name of that plan.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub fn export_step_options(
+    document: &Value,
+    space: Space,
+    body_name: Option<&str>,
+    options: Options,
+    resources: &Resources,
+) -> CoreResult<StepExport> {
+    export_plan(plan_options(document, space, options, resources)?, body_name)
+}
+
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+fn export_plan(plan: Plan, body_name: Option<&str>) -> CoreResult<StepExport> {
     if let Some(name) = body_name {
         if !plan.bodies.iter().any(|body| body.name == name) {
             return Err(CoreError::new(
@@ -276,21 +442,25 @@ fn apply_paint(bodies: &mut [Body], look: &appearance::Appearance) {
         let role = match body.name.as_str() {
             "top_tube" => "top_tube",
             "down_tube" => "down_tube",
-            "seat_tube" => "seat_tube",
+            "seat_tube" | "seat_tube_CUSTOM" | "Bent_seat_tube_PROXY" => "seat_tube",
             "head_tube" | "Head_tube_PROXY" => "head_tube",
             "bb_shell" | "BB_shell_PROXY" => "bb_shell",
-            "seatstay_left" | "seatstay_drive" | "rear_seat_left" | "rear_seat_drive" => {
-                "seat_stays"
-            }
-            "chainstay_left" | "chainstay_drive" | "rear_chain_left" | "rear_chain_drive" => {
-                "chain_stays"
-            }
+            "seatstay_left" | "seatstay_drive" | "rear_seat_left" | "rear_seat_drive"
+            | "Left_seatstay_PROXY" | "Drive_seatstay_PROXY" => "seat_stays",
+            "chainstay_left" | "chainstay_drive" | "rear_chain_left" | "rear_chain_drive"
+            | "Left_chainstay_PROXY" | "Drive_chainstay_PROXY" => "chain_stays",
             name if name.starts_with("front_end_")
                 || name.starts_with("front_wheel_")
                 || name.starts_with("rear_wheel_")
+                || name.starts_with("wheel_front_")
+                || name.starts_with("wheel_rear_")
                 || name.starts_with("bakfiets_")
                 || name.starts_with("tandem_")
-                || name == "power_unit_mount_plate" =>
+                || name.starts_with("power_unit_")
+                || ATTACHED_SECTIONS.iter().any(|section| {
+                    name.strip_prefix(section)
+                        .is_some_and(|rest| rest.starts_with('_'))
+                }) =>
             {
                 continue
             }
@@ -327,6 +497,41 @@ fn straight(name: &str, start: Vector, end: Vector, diameter: f64, wall: f64) ->
         end,
         round_profile(length, diameter, &[[0., wall], [length, wall]]),
     )
+}
+
+/// A seat sleeve: the revolution of its bore profile thickened by its wall, as
+/// Python's `compile_frame` builds it. The profile's volume must agree with the
+/// sleeve's resolved volume within 0.1 %, Python's `validate_seat_sleeve` limit.
+#[cfg(not(target_family = "wasm"))]
+fn seat_sleeve(name: &str, sleeve: &Value) -> CoreResult<Body> {
+    let bore: Vec<[f64; 2]> = read(&sleeve["bore_profile_mm"], "sleeve bore profile")?;
+    let wall = number(sleeve, "wall_mm")?;
+    let mut profile: Vec<[f64; 2]> = bore.iter().map(|&[s, r]| [s, r + wall]).collect();
+    profile.extend(bore.iter().rev());
+    let volume = std::f64::consts::PI / 3.
+        * (0..profile.len())
+            .map(|i| {
+                let ([s0, r0], [s1, r1]) = (profile[i], profile[(i + 1) % profile.len()]);
+                (s0 * r1 - s1 * r0) * (r0 + r1)
+            })
+            .sum::<f64>()
+            .abs();
+    let declared = number(sleeve, "volume_mm3")?;
+    let agrees = (volume - declared).abs() <= 1e-3 * declared;
+    if !agrees {
+        return Err(CoreError::geometry(format!(
+            "The {name} profile volume differs from its resolved volume."
+        )));
+    }
+    Ok(Body::new(
+        name,
+        Shape::Revolution {
+            start: vector(&sleeve["start_mm"])?,
+            end: None,
+            axis: Some(vector(&sleeve["axis"])?),
+            profile,
+        },
+    ))
 }
 
 fn constant_tube(name: &str, path: &Value, diameter: f64, wall: f64) -> CoreResult<Body> {
@@ -531,6 +736,7 @@ fn custom_tube(name: &str, tube: &Value, stock: &Value) -> CoreResult<Body> {
 
 /// Use the same joint method and finite cutters as the 1:1 wraps. The frame
 /// has already been solved in the requested space, including ground pitch.
+/// Returns which of the two `joints` were cut.
 fn fitted_ends(
     body: &mut Body,
     spec: &crate::models::FrameSpec,
@@ -538,7 +744,7 @@ fn fitted_ends(
     tube: &Value,
     joints: [&str; 2],
     limitations: &mut Vec<String>,
-) -> CoreResult<()> {
+) -> CoreResult<[bool; 2]> {
     let Shape::Revolution {
         start,
         end: Some(end),
@@ -550,12 +756,13 @@ fn fitted_ends(
             "{}: ends not coped (wall holes or a custom section).",
             body.name
         ));
-        return Ok(());
+        return Ok([false; 2]);
     };
     let mut cuts = Vec::new();
+    let mut done = [false; 2];
     let mut volume_mm3 = number(tube, "volume_mm3")?;
     let mut bounds = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
-    for joint in joints {
+    for (index, joint) in joints.into_iter().enumerate() {
         let study = crate::miters::study_resolved(
             spec,
             resolved,
@@ -571,7 +778,7 @@ fn fitted_ends(
                     "{}: ends not coped ({}).",
                     body.name, error.message
                 ));
-                return Ok(());
+                return Ok([false; 2]);
             }
             result => result?,
         };
@@ -601,6 +808,7 @@ fn fitted_ends(
             cuts.push(read(cutter, "end cut")?);
         }
         volume_mm3 -= removed;
+        done[index] = true;
     }
     if !cuts.is_empty() {
         body.shape = Shape::FittedTube {
@@ -612,13 +820,14 @@ fn fitted_ends(
             bbox_mm: bounds,
         };
     }
-    Ok(())
+    Ok(done)
 }
 
 /// Reasons for a CAD refusal that the editor can explain and link to a setting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScopeCause {
     RearTriangle,
+    /// Only the web preview refuses a drilled bridge now.
     DrilledBridge,
     TubeProfile,
 }
@@ -629,15 +838,18 @@ pub fn scope_cause(message: &str) -> Option<ScopeCause> {
     match message {
         FRAME_SCOPE => Some(ScopeCause::TubeProfile),
         rear::PLATE_SCOPE => Some(ScopeCause::RearTriangle),
+        #[cfg(target_family = "wasm")]
         rear::BRIDGE_SCOPE => Some(ScopeCause::DrilledBridge),
         _ => None,
     }
 }
 
+#[cfg_attr(target_family = "wasm", allow(unused_variables))]
 fn frame_plan(
     document: &Value,
     space: Space,
     cope: bool,
+    python_build: bool,
     resources: &Resources,
 ) -> CoreResult<Plan> {
     let assembly = document.get("assembly_version").is_some();
@@ -656,11 +868,7 @@ fn frame_plan(
             "Front cargo CAD requires modeled steering linkage pivots",
         ));
     }
-    if assembly
-        && ATTACHED_SECTIONS
-            .iter()
-            .any(|key| present(&normalized[key]))
-    {
+    if assembly && unmodelled().any(|key| present(&normalized[key])) {
         return Err(rejected(ATTACHED_ERROR));
     }
     let geometry = if assembly {
@@ -708,6 +916,13 @@ fn frame_plan(
         bodies.push(custom_tube(name, tube, &geometry["tube_overrides"][name])?);
     }
     let mut limitations = Vec::new();
+    // The joints actually cut, for Python's `miter_joints`: the tube-end selection,
+    // then the fitted extra tubes' ends. Python refuses a selection it cannot cut
+    // completely; a joint left plain here is not listed.
+    #[cfg(not(target_family = "wasm"))]
+    let mut selected: Vec<String> = Vec::new();
+    #[cfg(not(target_family = "wasm"))]
+    let mut fitted: Vec<String> = Vec::new();
     for tube in resolved["extra_tubes"].as_array().into_iter().flatten() {
         let name = format!("extra_{}", text(tube, "id")?);
         let mut body = extra_tube(&name, tube)?;
@@ -715,7 +930,7 @@ fn frame_plan(
             let id = text(tube, "id")?;
             let joints = ["start", "end"].map(|end| format!("extra:{id}:{end}"));
             let spec = crate::models::frame_spec(&geometry)?;
-            fitted_ends(
+            let _cut = fitted_ends(
                 &mut body,
                 &spec,
                 resolved,
@@ -723,6 +938,8 @@ fn frame_plan(
                 joints.each_ref().map(String::as_str),
                 &mut limitations,
             )?;
+            #[cfg(not(target_family = "wasm"))]
+            fitted.extend(joints.into_iter().zip(_cut).filter(|(_, cut)| *cut).map(|(joint, _)| joint));
         }
         bodies.push(body);
     }
@@ -738,6 +955,12 @@ fn frame_plan(
         &geometry,
         number(proxies, "bb_default_wall")?,
     )?);
+    #[cfg(not(target_family = "wasm"))]
+    for key in ["seat_sleeve", "seat_sleeve_lower"] {
+        if present(&resolved[key]) {
+            bodies.push(seat_sleeve(key, &resolved[key])?);
+        }
+    }
     if custom.get("seat_tube").is_none() {
         bodies.push(constant_tube(
             "seat_tube",
@@ -810,7 +1033,7 @@ fn frame_plan(
             ("down_tube", ["down_bb_seat", "down_head"]),
         ] {
             if let Some(body) = bodies.iter_mut().find(|b| b.name == name) {
-                fitted_ends(
+                let _cut = fitted_ends(
                     body,
                     &spec,
                     resolved,
@@ -818,9 +1041,19 @@ fn frame_plan(
                     joints,
                     &mut limitations,
                 )?;
+                #[cfg(not(target_family = "wasm"))]
+                selected.extend(joints.into_iter().zip(_cut).filter(|(_, cut)| *cut).map(|(joint, _)| joint.to_owned()));
             }
         }
+        // Python lists the selection in its own joint order.
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let order = ["top_seat", "top_head", "down_head", "down_bb_seat"];
+            selected.sort_by_key(|joint| order.iter().position(|name| name == joint));
+        }
     }
+    #[cfg(not(target_family = "wasm"))]
+    let miter_joints: Vec<String> = selected.into_iter().chain(fitted).collect();
     // #234: fillet bodies in native builds (Q170: not in the web preview).
     #[cfg(not(target_family = "wasm"))]
     let fillets = fillets::add(&mut bodies, &geometry, resolved, resources)?;
@@ -831,8 +1064,15 @@ fn frame_plan(
         profile = "frame_and_wheels";
         for (side, wheel) in solved["wheels"].as_object().into_iter().flatten() {
             for (role, profile) in wheel["profiles"].as_object().into_iter().flatten() {
+                let name = format!("{side}_wheel_{role}");
+                #[cfg(not(target_family = "wasm"))]
+                let name = if python_build {
+                    format!("wheel_{side}_{role}")
+                } else {
+                    name
+                };
                 bodies.push(Body::new(
-                    format!("{side}_wheel_{role}"),
+                    name,
                     Shape::Revolution {
                         start: vector(&wheel["center_mm"])?,
                         end: None,
@@ -861,14 +1101,35 @@ fn frame_plan(
                 ));
             }
         }
+        #[cfg(not(target_family = "wasm"))]
+        sections::add(&mut bodies, &solved, &mut limitations)?;
+    }
+    // Python's report belongs to the MCP build tools, not the web build.
+    #[cfg(not(target_family = "wasm"))]
+    if python_build {
+        python_build::body_names(&mut bodies, present(&custom["seat_tube"]));
     }
     let mut plan = new_plan(&geometry["name"], profile, &interfaces["datums"], bodies)?;
+    #[cfg(not(target_family = "wasm"))]
+    if python_build {
+        plan.study.insert("warnings".into(), resolved["warnings"].clone());
+        if !miter_joints.is_empty() {
+            plan.study.insert("miter_joints".into(), json!(miter_joints));
+        }
+    }
+    // The web preview does not draw sleeves; it names them.
+    #[cfg(target_family = "wasm")]
     for key in ["seat_sleeve", "seat_sleeve_lower"] {
         if present(&geometry[key]) {
             omitted.push(key.into());
         }
     }
     plan.omitted = omitted;
+    #[cfg(not(target_family = "wasm"))]
+    if python_build {
+        plan.limitations =
+            python_build::limitations(&geometry, resolved, assembly, present(&solved["front_end"]));
+    }
     plan.limitations.extend(limitations);
     if let Some(features) = features {
         plan.study.insert("features".into(), features);
@@ -876,7 +1137,7 @@ fn frame_plan(
     if let Some(fillets) = fillets {
         plan.study.insert("joint_fillets".into(), fillets);
     }
-    if legacy_yoke {
+    if legacy_yoke && !python_build {
         plan.limitations.push(
             "Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted."
                 .into(),
@@ -889,9 +1150,64 @@ fn frame_plan(
 mod tests {
     use super::*;
 
+    /// The volume of a revolved `[s, r]` polygon (Pappus), as `seat_sleeve` checks it.
+    #[cfg(not(target_family = "wasm"))]
+    fn revolved_volume(profile: &[[f64; 2]]) -> f64 {
+        std::f64::consts::PI / 3.
+            * (0..profile.len())
+                .map(|i| {
+                    let ([s0, r0], [s1, r1]) = (profile[i], profile[(i + 1) % profile.len()]);
+                    (s0 * r1 - s1 * r0) * (r0 + r1)
+                })
+                .sum::<f64>()
+                .abs()
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn a_seat_sleeve_is_its_bore_thickened_by_its_wall_and_must_match_its_volume() {
+        let mut sleeve = json!({
+            "start_mm": [0., 0., 0.], "axis": [0., 0., 1.], "wall_mm": 1.,
+            "bore_profile_mm": [[0., 15.], [60., 15.]],
+            "volume_mm3": std::f64::consts::PI * (16. * 16. - 15. * 15.) * 60.,
+        });
+        let body = seat_sleeve("seat_sleeve", &sleeve).unwrap();
+        let Shape::Revolution { profile, end: None, .. } = &body.shape else {
+            panic!("a sleeve is a revolution")
+        };
+        assert_eq!(profile, &[[0., 16.], [60., 16.], [60., 15.], [0., 15.]]);
+        assert!((revolved_volume(profile) - sleeve["volume_mm3"].as_f64().unwrap()).abs() < 1e-6);
+        // Python's limit: the profile's volume within 0.1 % of the resolved volume.
+        sleeve["volume_mm3"] = json!(sleeve["volume_mm3"].as_f64().unwrap() * 1.002);
+        assert!(seat_sleeve("seat_sleeve", &sleeve).is_err());
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn a_stepped_bore_is_its_steps_with_the_bore_cut_back_to_the_origin() {
+        let primitive = json!({
+            "id": "bore", "kind": "stepped_bore", "origin_mm": [1., 2., 3.], "axis": [0., 1., 0.],
+            "steps_mm": [[10., 5.], [20., 4.]], "bore_length_mm": 25., "bore_radius_mm": 3.,
+        });
+        let Shape::Revolution { start, end: None, axis, profile } =
+            features::primitive(&primitive).unwrap()
+        else {
+            panic!("a stepped bore is a revolution")
+        };
+        assert_eq!((start, axis), ([1., 2., 3.], Some([0., 1., 0.])));
+        assert_eq!(
+            profile,
+            [[0., 5.], [10., 5.], [10., 4.], [30., 4.], [30., 0.], [25., 0.], [25., 3.], [0., 3.]]
+        );
+        // Python's expected volume: pi (sum of length r^2 - bore length r_bore^2).
+        let expected = std::f64::consts::PI * (10. * 25. + 20. * 16. - 25. * 9.);
+        assert!((revolved_volume(&profile) - expected).abs() < 1e-6);
+    }
+
     #[test]
     fn only_a_failed_operation_gets_a_refusal_link() {
         assert_eq!(scope_cause(FRAME_SCOPE), Some(ScopeCause::TubeProfile));
+        #[cfg(target_family = "wasm")]
         assert_eq!(
             scope_cause(rear::BRIDGE_SCOPE),
             Some(ScopeCause::DrilledBridge)

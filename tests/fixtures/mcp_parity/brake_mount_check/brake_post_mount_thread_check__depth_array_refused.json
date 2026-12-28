@@ -1,0 +1,18 @@
+{
+  "python_tool": "brake_post_mount_thread_check",
+  "arguments": {
+    "configuration": "sram_rear_post_mount",
+    "boss_1": [
+      13.0,
+      0.1,
+      "caliper and surface plate"
+    ],
+    "boss_2": {
+      "depth_mm": 13.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

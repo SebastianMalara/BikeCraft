@@ -1,0 +1,9 @@
+{
+  "arguments": {
+    "bcad_text": {
+      "$text_file": "tests/fixtures/core_contract/v1/bcad_geometry.bcad"
+    },
+    "preset": "gravel"
+  },
+  "mode": "exact"
+}

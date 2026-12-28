@@ -1,0 +1,15 @@
+{
+  "python_tool": "brake_bolt_projection_check",
+  "arguments": {
+    "configuration": "sram_rear_flat_mount_fd0",
+    "bolt_1": "[6, 0, \"caliper\"]",
+    "bolt_2": {
+      "projection_mm": 6.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry.",
+  "fastmcp_decodes": true
+}

@@ -6,6 +6,10 @@ fn fail<T>(message: &str) -> CoreResult<T> {
     Err(CoreError::geometry(message))
 }
 
+fn catalog_input(path: &'static str, message: &'static str) -> CoreError {
+    CoreError::new("validation_error", path, message)
+}
+
 pub(crate) fn is_snapshot(value: &Value) -> bool {
     value["catalog_version"] == 1
 }
@@ -197,10 +201,15 @@ fn apply_derailleur(
     reference: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    let id = reference["id"]
-        .as_str()
-        .ok_or_else(|| CoreError::validation("Catalog derailleur requires an ID"))?;
-    resources.drivetrain_component(id, slot)?;
+    let id = reference["id"].as_str().ok_or_else(|| {
+        catalog_input("/payload/snapshot/id", "Catalog derailleur requires an ID")
+    })?;
+    resources.drivetrain_component(id, slot).map_err(|_| {
+        catalog_input(
+            "/payload/snapshot/id",
+            "Unknown catalog derailleur for this slot",
+        )
+    })?;
     let doc = assembly::add_drivetrain(document, &json!({}), resources)?;
     let mut bindings = doc["drivetrain"]["catalog"]
         .as_object()
@@ -294,7 +303,12 @@ pub(crate) fn apply(
     let measures = snapshot["parameters"]
         .as_object()
         .filter(|values| !values.is_empty())
-        .ok_or_else(|| CoreError::geometry("Catalog component has no published preset fields"))?;
+        .ok_or_else(|| {
+            catalog_input(
+                "/payload/snapshot/parameters",
+                "Catalog component has no published preset fields",
+            )
+        })?;
     if !is_snapshot(snapshot)
         || ["id", "brand", "model", "variant"].iter().any(|key| {
             snapshot[key]
@@ -302,7 +316,10 @@ pub(crate) fn apply(
                 .is_none_or(|value| value.trim().is_empty())
         })
     {
-        return fail("Invalid catalog component identity");
+        return Err(catalog_input(
+            "/payload/snapshot/id",
+            "Invalid catalog component identity",
+        ));
     }
     let mut doc = assembly::promote_document(document)?;
     if slot == "rear_dropout" {
@@ -383,10 +400,18 @@ pub(crate) fn apply(
             params = &["mount_family"];
             "brake_changes"
         }
-        _ => return fail("Unknown catalog component slot"),
+        _ => {
+            return Err(catalog_input(
+                "/payload/slot",
+                "Unknown catalog component slot",
+            ))
+        }
     };
     if measures.keys().any(|key| !params.contains(&key.as_str())) {
-        return fail("Invalid catalog component parameters");
+        return Err(catalog_input(
+            "/payload/snapshot/parameters",
+            "Invalid catalog component parameters",
+        ));
     }
     if group == "front_end_changes" && doc["front_end"].is_null() {
         doc = assembly::add_front_end(&doc, &json!({}), resources)?;
@@ -582,7 +607,9 @@ pub(crate) fn apply(
                 let rows = gear_rows
                     .as_array()
                     .filter(|rows| !rows.is_empty())
-                    .ok_or_else(|| CoreError::geometry("Invalid catalog gear rows"))?;
+                    .ok_or_else(|| {
+                        catalog_input("/payload/gear_rows", "Invalid catalog gear rows")
+                    })?;
                 let teeth = Value::Array(rows.iter().map(|row| row["teeth"].clone()).collect());
                 if measures
                     .get(teeth_key)

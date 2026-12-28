@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/fork-travel-document.json"
+    },
+    "max_step_mm": 20
+  }
+}

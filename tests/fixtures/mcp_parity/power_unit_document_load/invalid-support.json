@@ -1,0 +1,28 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 1,
+      "kind": "power_unit",
+      "document": {
+        "$file": "examples/power-unit-mount-interface-study.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {
+        "$file": "examples/power-unit-mount-interface-study.json",
+        "$path": [
+          "configuration"
+        ]
+      },
+      "mounting_support": {
+        "plate_length_mm": 110,
+        "plate_height_mm": 60,
+        "plate_thickness_mm": 6,
+        "hole_diameter_mm": 75
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true
+}

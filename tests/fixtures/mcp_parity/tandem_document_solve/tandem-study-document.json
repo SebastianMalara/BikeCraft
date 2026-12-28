@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/tandem-study-document.json"
+    }
+  },
+  "mode": "exact"
+}

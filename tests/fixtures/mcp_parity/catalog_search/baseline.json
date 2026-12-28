@@ -1,0 +1,14 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "kind": "tube",
+    "dimensions": [
+      {
+        "name": "od",
+        "unit": "mm",
+        "minimum": 35,
+        "maximum": 36
+      }
+    ]
+  }
+}

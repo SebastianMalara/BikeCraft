@@ -1,0 +1,9 @@
+{
+  "python_tool": "brake_paul_racer_reach_check",
+  "arguments": {
+    "uncertainty_mm": 0.1,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm requires reach_mm"
+}

@@ -1,0 +1,12 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "examples/step-through-study.json"
+    },
+    "handlebar_deg": 32,
+    "configuration": {
+      "$file": "examples/bakfiets-long-john-study.json"
+    }
+  }
+}

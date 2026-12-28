@@ -1,0 +1,13 @@
+{
+  "python_tool": "brake_is_fork_thickness_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "upper_lug": {
+      "value_mm": 0.1,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "uncertainty interval must remain positive"
+}

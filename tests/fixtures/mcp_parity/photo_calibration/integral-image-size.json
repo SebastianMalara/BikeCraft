@@ -1,0 +1,29 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "image_size_px": [
+      1000.0,
+      500.0
+    ],
+    "source_points_px": [
+      [
+        0,
+        0
+      ],
+      [
+        500,
+        0
+      ]
+    ],
+    "target_points_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        1000,
+        0
+      ]
+    ]
+  }
+}

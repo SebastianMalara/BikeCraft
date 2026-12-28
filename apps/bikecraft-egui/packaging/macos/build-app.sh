@@ -55,22 +55,31 @@ mkdir -p "$app/Contents/MacOS" "$resources"
 if [ "${1:-}" = "--universal" ]; then
   rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null
   build_native aarch64-apple-darwin
+  build_cli aarch64-apple-darwin
   stage_occt_source "$resources/OCCT"
   build_native x86_64-apple-darwin
+  build_cli x86_64-apple-darwin
   stage_occt_source "$resources/OCCT"
   bin="$staging/bikecraft-universal"
   lipo -create -output "$bin" \
     "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/bikecraft" "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/bikecraft"
+  cli="$staging/bikecraft-cli-universal"
+  lipo -create -output "$cli" \
+    "$CARGO_TARGET_DIR/cli/aarch64-apple-darwin/release/bikecraft" "$CARGO_TARGET_DIR/cli/x86_64-apple-darwin/release/bikecraft"
 else
   build_native "$host"
+  build_cli "$host"
   stage_occt_source "$resources/OCCT"
   bin="$CARGO_TARGET_DIR/$host/release/bikecraft"
+  cli="$CARGO_TARGET_DIR/cli/$host/release/bikecraft"
 fi
 check_source_snapshot
 stage_application_source "$resources/OCCT" "$revision"
 stage_notices "$resources"
 cp "$bin" "$app/Contents/MacOS/BikeCraft"
+cp "$cli" "$app/Contents/MacOS/bikecraft-cli"
 strip -x "$app/Contents/MacOS/BikeCraft" 2>/dev/null || true
+strip -x "$app/Contents/MacOS/bikecraft-cli" 2>/dev/null || true
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
@@ -82,8 +91,9 @@ package_bundle() {
   if codesign -d "$app/Contents/MacOS/BikeCraft" 2>/dev/null; then
     codesign --remove-signature "$app/Contents/MacOS/BikeCraft"
   fi
+  codesign --force --sign - "$app/Contents/MacOS/bikecraft-cli"
   codesign --sign - "$app"
-  codesign --verify --strict "$app"
+  codesign --verify --deep --strict "$app"
   if [ -n "$dmg_name" ]; then
     ln -s /Applications "$payload/Applications"
     hdiutil create -fs HFS+ -format UDZO -volname BikeCraft \

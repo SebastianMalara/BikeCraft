@@ -1,0 +1,7 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "query": "SHIMANO",
+    "geometry_quality": "dimensioned"
+  }
+}

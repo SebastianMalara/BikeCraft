@@ -1,0 +1,13 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "library": {
+      "library_version": 1,
+      "presets": [
+        {
+          "$file": "tests/fixtures/mcp_parity/inputs/stem-preset.json"
+        }
+      ]
+    }
+  }
+}

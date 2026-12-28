@@ -1,0 +1,15 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "request": {
+      "contract_version": 1,
+      "request_id": "mcp-parity",
+      "operation": "frame.solve",
+      "payload": {
+        "document": {
+          "$file": "tests/fixtures/core_contract/v1/road.json"
+        }
+      }
+    }
+  }
+}

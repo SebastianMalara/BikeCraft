@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "study": {
+      "$file": "tests/fixtures/mcp_parity/inputs/drivetrain-lab-study.json"
+    },
+    "format": "csv"
+  }
+}

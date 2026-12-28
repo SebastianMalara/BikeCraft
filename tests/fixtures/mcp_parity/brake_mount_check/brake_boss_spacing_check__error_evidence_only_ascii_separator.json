@@ -1,0 +1,10 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "spacing_mm": 80.0,
+    "uncertainty_mm": 0.5,
+    "evidence": "\u001c"
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

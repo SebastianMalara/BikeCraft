@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/gravel.json"
+    },
+    "template": {
+      "$file": "tests/fixtures/mcp_parity/inputs/geometry-template.json"
+    }
+  }
+}

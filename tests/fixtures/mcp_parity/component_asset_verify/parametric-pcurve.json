@@ -1,0 +1,35 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjtGSUxFX1NDSEVNQSgoJ0FQMjQyJykpO0VORFNFQztEQVRBOyMxPShMRU5HVEhfVU5JVCgpTkFNRURfVU5JVCgqKVNJX1VOSVQoLk1JTExJLiwuTUVUUkUuKSk7IzI9KEdFT01FVFJJQ19SRVBSRVNFTlRBVElPTl9DT05URVhUKDMpR0xPQkFMX1VOSVRfQVNTSUdORURfQ09OVEVYVCgoIzEpKVJFUFJFU0VOVEFUSU9OX0NPTlRFWFQoJycsJycpKTsjMz0oR0VPTUVUUklDX1JFUFJFU0VOVEFUSU9OX0NPTlRFWFQoMilQQVJBTUVUUklDX1JFUFJFU0VOVEFUSU9OX0NPTlRFWFQoKVJFUFJFU0VOVEFUSU9OX0NPTlRFWFQoJzJEIFNQQUNFJywnJykpOyM0PURFRklOSVRJT05BTF9SRVBSRVNFTlRBVElPTignJywoIzUpLCMzKTsjNT1DQVJURVNJQU5fUE9JTlQoJycsKDAuLDAuKSk7RU5EU0VDO0VORC1JU08tMTAzMDMtMjE7",
+    "metadata": {
+      "sha256": "79156a6c95d3f66bd64632e41fbdf59533dc35e6ada13ed3ce47f3a6cbeb3a5e",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact"
+}

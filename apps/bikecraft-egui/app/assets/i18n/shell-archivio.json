@@ -79,6 +79,14 @@
     "fr": "Le stockage du navigateur est plein ou indisponible. Exportez vos projets en JSON, puis effacez les données du site.",
     "pt": "O armazenamento do navegador está cheio ou indisponível. Exporte os projetos como JSON e depois limpe os dados do site."
   },
+  "archive_err_busy": {
+    "it": "L’archivio è occupato. Riprova.",
+    "en": "The archive is busy. Try again.",
+    "de": "Das Archiv ist gerade in Benutzung. Versuchen Sie es erneut.",
+    "es": "El archivo está ocupado. Vuelve a intentarlo.",
+    "fr": "Les archives sont occupées. Réessayez.",
+    "pt": "O arquivo está ocupado. Tente novamente."
+  },
   "archive_err_size": {
     "it": "Il progetto supera il limite di 512 kB dell'archivio.",
     "en": "The project exceeds the archive limit of 512 kB.",

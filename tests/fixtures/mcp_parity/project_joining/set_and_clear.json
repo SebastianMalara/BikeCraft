@@ -1,0 +1,18 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    },
+    "changes": {
+      "default": {
+        "method": "tig",
+        "gap_mm": 0.1
+      },
+      "joints": {
+        "top_head": {"method": "fillet_brazed", "fillet_radius_mm": 8},
+        "down_head": null
+      }
+    }
+  },
+  "mode": "exact"
+}

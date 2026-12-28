@@ -1,0 +1,12 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "joint": "top_head",
+    "machine": {
+      "$file": "apps/bikecraft-egui/app/assets/cnc/miter-cnc-example.json"
+    }
+  }
+}
