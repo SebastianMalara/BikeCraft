@@ -101,7 +101,7 @@ def main():
         print(f'Installation failed: {exc}', file=sys.stderr)
         return 1
     executable = shlex.quote(str(args.destination.absolute() / 'bin/bikecraft'))
-    print(f'Installed and verified. Start: {executable} studio')
+    print(f'Installed and verified. Available commands: {executable} --help')
     return 0
 
 

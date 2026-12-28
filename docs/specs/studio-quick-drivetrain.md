@@ -9,7 +9,7 @@ Le dimensioni degli elementi attivi includono spessore, diametro e teste dei bul
 Esc chiude la scheda e riporta il focus alla barra.
 
 [Contratto delle griglie](drivetrain-assembly.md#griglie-di-corone-e-pignoni) ·
-[Smoke tastiera, tocco e salvataggio](../../scripts/studio_drivetrain_grid_smoke.cjs)
+[Smoke tastiera, tocco e salvataggio](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_drivetrain_grid_smoke.cjs)
 
 
 ### Catalog compatibility in the setup wizard

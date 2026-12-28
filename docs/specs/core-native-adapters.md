@@ -1,5 +1,7 @@
 # CORE-04 — adapter nativi CLI, MCP e CAD
 
+Le procedure che avviano `bikecraft studio` descrivono lo Studio JavaScript storico. Per CLI e MCP attuali, vedi la [guida di sviluppo](../../README-BIKECRAFT.md). Per compilare la versione Online, usa le [istruzioni di distribuzione](../deploy/online.md).
+
 L'incremento [#37](https://github.com/SebastianMalara/BikeCraft/issues/37) è implementato e si trova nella [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43), in revisione; il Worker di CORE-03 è integrato con [#42](https://github.com/SebastianMalara/BikeCraft/pull/42). CLI, MCP e server Studio usano il core Rust nativo per i calcoli di dominio e le anteprime lato host. Dopo il bootstrap, le modifiche interattive nello Studio usano il medesimo core compilato in WASM nel Worker. CSV, catalogo e I/O restano responsabilità degli host Python; SolidCraft resta un processo CAD separato. Il riferimento Python rimane disponibile per confronti e test.
 
 ## Avvio dal sorgente e compatibilità

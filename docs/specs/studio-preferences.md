@@ -39,4 +39,4 @@ sono usati canali condivisi o archivi per trasferire il progetto: resta solo
 una copia temporanea del disegno visualizzato. La chiusura o navigazione della
 finestra separata interrompe gli aggiornamenti; chiudere Studio chiude la sua
 vista. La posizione sul monitor è gestita dal sistema e non viene salvata.
-[Prova di isolamento e sincronizzazione](../../scripts/studio_detached_drawing_smoke.cjs)
+[Prova di isolamento e sincronizzazione](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_detached_drawing_smoke.cjs)

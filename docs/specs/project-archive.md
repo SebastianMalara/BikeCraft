@@ -8,7 +8,7 @@ In Studio apri **Progetto → Archivio progetti** e scegli **Archivia revisione 
 
 Before **Archive current revision**, an optional **Revision note** (up to 120 characters, no line breaks or control characters) can be typed; Enter in the field archives. Each row shows the note, the kind, the time, the first twelve digits of the fingerprint and a summary of the frame dimensions changed since the previous revision with the same name and kind, for example "Since 0b75c30a2f2c: Reach 385 → 392 mm". The first revision of a name says so. The summary lists up to twelve numeric top-level geometry fields (angles in degrees, other fields in millimetres), counts the rest, and adds "other settings" when anything else differs apart from the evidence records of an edit. Two revisions archived within the same minute under the same name are therefore distinguishable before **Open**. **Compare** on an archived revision opens with **Dimension differences** expanded.
 
-Note and summary are metadata stored beside the document: they do not enter the fingerprint, and saving an already archived revision returns the stored entry unchanged (Studio says that the stored note does not change). Entries returned by Studio, CLI and MCP carry `note` (string or null) and `changes` (`{"against": revision, "fields": [{"field", "before", "after"}], "count", "other"}` or null). `bikecraft archive save bici.json --note "Reach 397"` and `project_archive_save(document, note)` take the note. Archives created by earlier releases gain the two columns on first use; their existing rows have neither. BikeCraft Online keeps the same metadata in the browser archive and computes the same summary. In multi-user Self-hosted mode the summary compares with the previous same-name revision of the same project when saving onto it, and otherwise with the caller's own projects; Studio and the personal-token MCP bridge take the same note. [Tests](../../tests/test_project_archive.py) · [Smoke](../../scripts/studio_archive_revisions_smoke.cjs)
+Note and summary are metadata stored beside the document: they do not enter the fingerprint, and saving an already archived revision returns the stored entry unchanged (Studio says that the stored note does not change). Entries returned by Studio, CLI and MCP carry `note` (string or null) and `changes` (`{"against": revision, "fields": [{"field", "before", "after"}], "count", "other"}` or null). `bikecraft archive save bici.json --note "Reach 397"` and `project_archive_save(document, note)` take the note. Archives created by earlier releases gain the two columns on first use; their existing rows have neither. BikeCraft Online keeps the same metadata in the browser archive and computes the same summary. In multi-user Self-hosted mode the summary compares with the previous same-name revision of the same project when saving onto it, and otherwise with the caller's own projects; Studio and the personal-token MCP bridge take the same note. [Tests](../../tests/test_project_archive.py) · [Smoke](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_archive_revisions_smoke.cjs)
 
 ## Condividere una revisione archiviata
 
@@ -20,7 +20,7 @@ cronologia annulla/ripeti non vengono sostituiti.
 
 La copia può essere consegnata offline oppure pubblicata esplicitamente con il
 relay facoltativo descritto sotto. Studio non invia la copia a un servizio.
-[Prova Studio e interoperabilità CLI](../../scripts/studio_archive_share_smoke.cjs)
+[Prova Studio e interoperabilità CLI](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_archive_share_smoke.cjs)
 
 ## CLI e MCP
 
@@ -132,9 +132,9 @@ facoltativo. Studio può cercare e aprire copie dal relay scelto all’avvio.
 Restano gli account individuali e i ruoli di pubblicazione per più
 proprietari.
 
-### Apertura da Studio
+### Apertura nello Studio storico
 
-L'operatore può abilitare l'accesso all'archivio scegliendo il relay
+Questa procedura riguarda l’edizione Self-hosted prima del ritiro. L'operatore può abilitare l'accesso all'archivio scegliendo il relay
 all'avvio dello Studio, senza modificare la policy di rete del browser:
 
 ```sh

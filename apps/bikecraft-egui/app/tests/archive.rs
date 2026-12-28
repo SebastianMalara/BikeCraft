@@ -1,9 +1,8 @@
 //! #199: the persistent project revision archive (Studio's Project archive) on the
 //! real app frame, headless. A revision archived in one session is listed and
 //! reopens in the next one, and the record keeps the previous Online Studio's
-//! format: its own archive (`tests/fixtures/online-archive-v1.json`, written by
-//! `the original Online archive adapter`'s archive code) opens here, and saving onto it keeps
-//! its rows as they were.
+//! format. The fixture at `tests/fixtures/online-archive-v1.json` opens here,
+//! and saving to that archive preserves the existing rows.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};

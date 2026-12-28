@@ -2,7 +2,7 @@
 //!
 //! Studio saves a project with `JSON.stringify(document, null, 2) + "\n"` and the
 //! Online archive names a revision by the SHA-256 of `canonicalJson(document)`
-//! (`the original Online archive adapter`: keys sorted, no spaces). Both go through JavaScript
+//! (keys sorted, no spaces). Both go through JavaScript
 //! numbers, so `70.0` is written `70`, `1e-7` stays `1e-7` and `1e21` becomes
 //! `1e+21`; object keys that look like array indices come first, in numeric order,
 //! as `JSON.parse` stores them. Writing the same text here keeps files saved by the

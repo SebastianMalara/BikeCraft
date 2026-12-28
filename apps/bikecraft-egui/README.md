@@ -367,8 +367,7 @@ exports the BOM of the picked parts, Bill of materials the whole bike's mass BOM
 and the tube purchasing list; 3D › Reports offers the whole-bike BOM again as
 `BOM.csv` next to the mass report.
 
-**Export worker** (U5, `docs/u5-export-worker.md`). Online and packaged
-Self-hosted Studio load the PDF, PNG/JPG/BMP, sheet DXF, zip and GIF encoders
+**Export worker** (U5, `docs/u5-export-worker.md`). Online loads the PDF, PNG/JPG/BMP, sheet DXF, zip and GIF encoders
 in `export-worker.js` with the `export/` module and DejaVu faces. This includes
 single wrap PDFs and DXFs, all-templates PDFs, tube shop sheets and bag PDFs.
 The worker starts on demand and shows a progress card with Cancel. SVG, CSV,

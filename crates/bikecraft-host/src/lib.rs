@@ -1,7 +1,6 @@
 //! BikeCraft host logic with no server, no HTTP and no file-system assumptions
 //! (Rust plan, Phase 1). Callers hand in bytes and get bytes and documents back;
-//! the egui app (native and WebAssembly) uses it today, and the Online adapters
-//! can call the same functions through `bikecraft-wasm` later.
+//! the egui app uses it on native platforms and in WebAssembly.
 //!
 //! What is here (the pieces the egui app's U2 phase needs):
 //!
@@ -12,9 +11,9 @@
 //! - [`history`]: undo and redo over every edit, each step named by its revision.
 //! - [`changes`]: the "changed dimensions" summary between two revisions.
 //! - [`bcad`]: BikeCAD `.bcad` import (port of `bikecraft.bcad` and
-//!   `the original Online import adapter`).
+//!   the previous Online Studio).
 //! - [`csv_import`]: CSV geometry import with a mapping preset and explicit units
-//!   (port of `bikecraft.presets` and `the original Online import adapter`).
+//!   (port of `bikecraft.presets` and the previous Online Studio).
 //! - [`bikegeocalc`]: geometry-calculator import (file or share link) around the
 //!   core's `import.bikegeocalc`.
 

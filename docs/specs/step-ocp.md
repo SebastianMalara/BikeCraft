@@ -62,7 +62,7 @@ Quando l'adattatore rifiuta un documento, il messaggio indica il campo da
 cambiare quando è determinabile, senza nominare FreeCAD: per esempio un
 progetto senza carro esplicito con `chainstay_layout: "legacy_yoke"` (default del modello storico
 `FrameSpec()`, usato per esempio da `examples/albarda-m.json`; il nuovo
-progetto di `bikecraft studio` è invece `tubular` ed è esportabile) riceve
+progetto creato nello Studio egui è `tubular` ed è esportabile) riceve
 "set geometry.chainstay_layout to "tubular""; un profilo personalizzato non
 esportabile nomina `geometry.tube_overrides.<tubo>`.
 

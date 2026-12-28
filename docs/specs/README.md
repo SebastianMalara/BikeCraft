@@ -24,7 +24,7 @@ Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle
 
 ## Base da cui partire
 
-BikeCraft sa già risolvere la geometria del telaio, rappresentare la gomma in 2D, ritagliare i tubi dal catalogo e compilare il telaio in una sessione SolidCraft isolata. `component_place` restituisce la trasformazione tra due datum; l’applicazione della trasformazione ai componenti di un assieme è il collegamento da costruire. Il catalogo attuale distingue dati pubblicati e disponibilità di geometria. [Studio](../../src/bikecraft/studio.py) · [Build](../../src/bikecraft/solidcraft.py) · [Datum](../INTERFACES.md) · [Catalogo](../CATALOGO.md)
+BikeCraft sa già risolvere la geometria del telaio, rappresentare la gomma in 2D, ritagliare i tubi dal catalogo e compilare il telaio in una sessione SolidCraft isolata. `component_place` restituisce la trasformazione tra due datum; l’applicazione della trasformazione ai componenti di un assieme è il collegamento da costruire. Il catalogo attuale distingue dati pubblicati e disponibilità di geometria. [egui Studio](../../apps/bikecraft-egui/README.md) · [Build](../../src/bikecraft/solidcraft.py) · [Datum](../INTERFACES.md) · [Catalogo](../CATALOGO.md)
 
 Alternative driving dimensions, reusable components and auxiliary views support repeatable design and inspection workflows.
 

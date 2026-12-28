@@ -8,7 +8,9 @@ La modifica per [#36](https://github.com/SebastianMalara/BikeCraft/issues/36) è
 
 Dopo il bootstrap dal server locale, Studio invia modifiche e richieste di anteprima a un Worker nel browser. Il Worker verifica impronta delle risorse e versioni, invoca il binding WebAssembly del core Rust e l'adapter di presentazione SVG, e restituisce il risultato associato alla revisione. Le risposte superate vengono scartate; un errore di avvio o un Worker non disponibile produce uno stato recuperabile. Non esiste un secondo solver JavaScript. Il server Python continua a fornire bootstrap, importazione CSV e generazione CAD tramite SolidCraft; CLI e MCP usano il core nativo tramite gli [adapter CORE-04](core-native-adapters.md). Il disegno e il modello usano lo stesso core Rust nel Worker.
 
-## Compilazione locale
+## Compilazione nello Studio storico
+
+I comandi seguenti si eseguono nel [checkout storico](https://github.com/SebastianMalara/BikeCraft/tree/06291d9b1b360a26029d28c8083b7f934b150130). Per lo Studio attuale, vedi le [istruzioni di verifica locale](../planning/LOCAL-VERIFICATION.md).
 
 Occorrono Rust 1.93, il target `wasm32-unknown-unknown`, Python e la CLI `wasm-bindgen` **0.2.106**, versione identica a quella fissata nei binding. Dalla radice del repository:
 
