@@ -747,15 +747,15 @@ fn import_review_bikegeocalc_calculated_rows_and_headset_tilt() {
         assert!(!labels[in_file_pos..calc_pos].iter().any(|l| l.contains(derived)), "{derived} must not sit under In the file: {:?}", &labels[in_file_pos..calc_pos]);
         assert!(labels[calc_pos..].iter().any(|l| l.contains(derived)), "{derived} should sit under Calculated by BikeCraft: {:?}", &labels[calc_pos..]);
     }
-    // N1: signed angles live under In the file with the file's own sign and BikeCraft's opposite sign on line 2.
+    // N1 + F4: signed angles live under In the file with the file's own sign and BikeCraft's opposite sign on line 2.
     assert!(
-        labels[in_file_pos..calc_pos].iter().any(|l| l == "Angle · stemAngle: -7°; BikeCraft 7°"),
-        "N1: stemAngle must sit under In the file with BikeCraft 7°: {:?}",
+        labels[in_file_pos..calc_pos].iter().any(|l| l == "Angle · stemAngle: -7°; BikeCraft 7° (opposite sign)"),
+        "N1: stemAngle must sit under In the file with BikeCraft 7° (opposite sign): {:?}",
         &labels[in_file_pos..calc_pos]
     );
     assert!(
-        labels[in_file_pos..calc_pos].iter().any(|l| l == "Tilt · saddleAngle: -2°; BikeCraft 2°"),
-        "N1: saddleAngle must sit under In the file with BikeCraft 2°: {:?}",
+        labels[in_file_pos..calc_pos].iter().any(|l| l == "Tilt · saddleAngle: -2°; BikeCraft 2° (opposite sign)"),
+        "N1: saddleAngle must sit under In the file with BikeCraft 2° (opposite sign): {:?}",
         &labels[in_file_pos..calc_pos]
     );
 
@@ -1303,4 +1303,154 @@ fn import_review_fits_six_languages_four_sizes_and_scales() {
             );
         }
     }
+}
+
+/// Round 4b (F1 + F4): every visible refusal is announced once (preview and other-row button
+/// independently), and signed BikeGeoCalc rows add `(opposite sign)` only when exact opposite
+/// and non-zero.
+#[test]
+fn import_review_round_4b_alerts_and_opposite_sign() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    // F1: 4-row CSV: row 0 bad (ST=500), row 1 good, row 2 bad (ST=500, same sentence), row 3 bad (ST=460).
+    let raw_preset = serde_json::json!({
+        "schema_version": 1,
+        "name": "alerts4",
+        "delimiter": ",",
+        "decimal_mark": ".",
+        "seat_angle_reference": "bb_to_seat_top_chord",
+        "columns": {
+            "Reach": {"field": "reach", "unit": "mm"},
+            "Stack": {"field": "stack", "unit": "mm"},
+            "HA": {"field": "head_angle", "unit": "deg"},
+            "HT": {"field": "head_length", "unit": "mm"},
+            "SA": {"field": "seat_angle", "unit": "deg"},
+            "ST": {"field": "seat_length", "unit": "mm"},
+            "CS": {"field": "chainstay", "unit": "mm"},
+            "Drop": {"field": "bb_drop", "unit": "mm"},
+            "Inset": {"field": "seat_joint_inset", "unit": "mm"},
+            "SSDrop": {"field": "seat_stay_drop", "unit": "mm"}
+        }
+    });
+    let valid_preset = bikecraft_host::csv_import::validate_preset(&raw_preset).unwrap();
+    let csv_text = "Reach,Stack,HA,HT,SA,ST,CS,Drop,Inset,SSDrop\n\
+382,600,69.5,155,74,500,420,85,40,600\n\
+402,600,69.5,155,74,500,420,85,40,0\n\
+385,600,69.5,155,74,500,420,85,40,600\n\
+388,600,69.5,155,74,460,420,85,40,600\n";
+    app(&mut h).review_csv(
+        "alerts4.csv".into(),
+        bikecraft_egui::app::CsvImport {
+            text: csv_text.into(),
+            preset: bikecraft_egui::app::CsvPreset::File("alerts4.json".into(), valid_preset),
+            length: None,
+            angle: None,
+            models: Vec::new(),
+            chosen: Default::default(),
+            shown: 0,
+        },
+    );
+    settle(&mut h);
+    let err_for = |h: &mut Harness<'static, State>, idx: usize| {
+        let doc = match &app(h).import_review.as_ref().unwrap().source {
+            bikecraft_egui::app::ImportSource::Csv(c) => c.models[idx].document.clone(),
+            _ => unreachable!(),
+        };
+        let e = app(h).engine.normalize(&doc).unwrap_err();
+        format!("Row {idx}: {}", app(h).host_error(&e))
+    };
+    let e0 = err_for(&mut h, 0);
+    let e2 = err_for(&mut h, 2);
+    let e3 = err_for(&mut h, 3);
+    let bare = |s: &str| s.trim_end_matches('\u{200b}').to_owned();
+
+    // 1. Preview refused row 0, good row 1 ticked -> alert Row 0.
+    assert_eq!(alert_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec![e0.clone()]);
+
+    // 2. Untick all -> status chooseRow, alert stays Row 0 (no repeat).
+    let a_before = alert_texts(&h);
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen.clear();
+    }
+    settle(&mut h);
+    assert_eq!(status_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec!["Choose at least one row."]);
+    assert_eq!(alert_texts(&h), a_before, "unticking all must not repeat preview alert");
+
+    // 3. Red-first core case: preview refused row 0, tick OTHER refused row 3 -> MUST announce Row 3.
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen.insert(3);
+    }
+    settle(&mut h);
+    let a_row3 = alert_texts(&h);
+    assert_eq!(a_row3.iter().map(|s| bare(s)).collect::<Vec<_>>(), vec![e3.clone()], "F1: ticking other refused row 3 must announce {e3:?}");
+    assert!(status_texts(&h).iter().all(|s| bare(s).is_empty()), "chooseRow status cleared");
+
+    // 4. Settled frame -> unchanged.
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), a_row3, "settled frame must not re-announce");
+
+    // 5. Switch preview to good row 1 while row 3 stays ticked -> alert stays Row 3 (not cleared).
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), a_row3, "good preview with refused chosen row 3 keeps Row 3 alert without repeating");
+
+    // 6. Switch preview back to refused row 0 while row 3 stays ticked -> announces Row 0.
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec![e0.clone()]);
+
+    // 7. Tick same row 0 as preview, untick row 3 -> no repeat of Row 0.
+    let a_row0 = alert_texts(&h);
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen.clear();
+        c.chosen.insert(0);
+    }
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), a_row0, "same row as preview must stay one alert with no repeat");
+
+    // 8. Switch tick to good row 1 (preview still refused row 0) -> alert stays Row 0 without repeat.
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen.clear();
+        c.chosen.insert(1);
+    }
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), a_row0, "switching tick to good row must not repeat preview alert");
+
+    // 9. Switch preview to good row 1 -> alert clears.
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert!(alert_texts(&h).iter().all(|s| bare(s).is_empty()), "all-good state clears alert: {:?}", alert_texts(&h));
+
+    // 10. Untick all while preview is good row 1 -> chooseRow status, empty alert.
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen.clear();
+    }
+    settle(&mut h);
+    assert_eq!(status_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec!["Choose at least one row."]);
+    assert!(alert_texts(&h).iter().all(|s| bare(s).is_empty()));
+
+    // 11. None ticked, good -> bad row 0 -> bad row 2 (same bare sentence) -> distinct row alerts.
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec![e0.clone()]);
+    app(&mut h).show_csv_model(2);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>(), vec![e2.clone()]);
+
+    // F4: BikeGeoCalc signed angles show "(opposite sign)" only for exact opposite non-zero numbers.
+    let bgc_raw = std::fs::read_to_string(repo().join("tests/fixtures/bikegeocalc/road.json")).unwrap();
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road.json".into(), &bgc_raw);
+    settle(&mut h);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l == "Angle · stemAngle: -7°; BikeCraft 7° (opposite sign)"), "F4 stemAngle: {labels:?}");
+    assert!(labels.iter().any(|l| l == "Tilt · saddleAngle: -2°; BikeCraft 2° (opposite sign)"), "F4 saddleAngle: {labels:?}");
+
+    let mut pos: serde_json::Value = serde_json::from_str(&bgc_raw).unwrap();
+    pos["stemAngle"] = serde_json::json!(7);
+    pos["saddleAngle"] = serde_json::json!(0);
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road-pos.json".into(), &pos.to_string());
+    settle(&mut h);
+    let pos_labels = dialog_labels(&h);
+    assert!(pos_labels.iter().any(|l| l == "Angle · stemAngle: 7°; BikeCraft -7° (opposite sign)"), "F4 +7: {pos_labels:?}");
+    assert!(pos_labels.iter().any(|l| l == "Tilt · saddleAngle: 0°"), "F4 zero must omit note: {pos_labels:?}");
+    assert!(!pos_labels.iter().any(|l| l.contains("saddleAngle") && l.contains("opposite sign")), "F4 zero must not say opposite sign");
 }

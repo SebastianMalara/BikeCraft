@@ -693,6 +693,7 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
                 file: "x".into(),
                 result: Err("x".into()),
                 solve_error: None,
+                button_error: None,
                 reason_status: None,
                 ref_cache: Default::default(),
             })

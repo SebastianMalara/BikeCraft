@@ -271,6 +271,8 @@ pub struct ImportReview {
     pub result: Result<Imported, String>,
     /// Translated engine error when reading succeeded but solving failed.
     pub solve_error: Option<String>,
+    /// Disabled button's refusal when it names a different row than the previewed row.
+    pub button_error: Option<String>,
     /// Non-error disabled reason announced politely (e.g. `Choose at least one row.`).
     pub reason_status: Option<String>,
     /// Borrowed per-review reference-solve cache; dropped when the review closes.
@@ -3873,6 +3875,7 @@ impl BikeCraftApp {
             file,
             result,
             solve_error: None,
+            button_error: None,
             reason_status: None,
             ref_cache: ImportRefCache::default(),
         });
@@ -3966,6 +3969,7 @@ impl BikeCraftApp {
             file,
             result,
             solve_error: None,
+            button_error: None,
             reason_status: None,
             ref_cache: ImportRefCache::default(),
         });
@@ -4041,6 +4045,7 @@ impl BikeCraftApp {
             file,
             result,
             solve_error: None,
+            button_error: None,
             reason_status: None,
             ref_cache: ImportRefCache::default(),
         });

@@ -762,7 +762,8 @@ pub(crate) fn show_dialog_hint(
         let reason_color = if is_err { t.error } else { t.text_dim };
         let sp = ui.spacing().item_spacing.y;
         let small_font = theme::font(size::FONT_SMALL);
-        let body_font = theme::font(size::FONT_BODY);
+        // F2: match main's `RichText::new(e).color(t.error)` font (`TextStyle::Body`, FONT_LABEL).
+        let body_font = egui::TextStyle::Body.resolve(ui.style());
         let small_line_h = ui.fonts_mut(|f| f.row_height(&small_font));
         let hint_galley = hint.map(|text| ui.painter().layout(text.to_owned(), small_font.clone(), t.text_dim, width));
         let hint_room = hint_galley.as_ref().map_or(0.0, |g| g.size().y + 4.0 + sp);
@@ -803,7 +804,10 @@ pub(crate) fn show_dialog_hint(
             ui.painter().galley(rect.min, galley, reason_color);
             if let Some((text, _)) = reason {
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-                resp.on_hover_text(text);
+                // F3: omit hover tooltip on shortened long refusals so it never covers buttons.
+                if reason_overflow.is_none() {
+                    resp.on_hover_text(text);
+                }
             }
         }
         if let Some(galley) = hint_galley {

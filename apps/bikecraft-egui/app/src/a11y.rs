@@ -45,6 +45,7 @@ pub(crate) struct Announcements {
     status: String,
     alert: String,
     previous_error: String,
+    previous_button_error: String,
     previous_status: String,
     /// The refusal last put in the alert region, so that answering it empties it.
     refusal: String,
@@ -142,16 +143,34 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
         live.held = None;
     }
     let status = status.map_or("", String::as_str);
-    if error != live.previous_error {
+    let btn_error = app.import_review.as_ref().and_then(|r| r.button_error.as_deref()).unwrap_or("");
+    let err_changed = error != live.previous_error;
+    let btn_changed = btn_error != live.previous_button_error;
+    if err_changed {
         error.clone_into(&mut live.previous_error);
-        if !error.is_empty() {
+    }
+    if btn_changed {
+        btn_error.clone_into(&mut live.previous_button_error);
+    }
+    match (err_changed && !error.is_empty(), btn_changed && !btn_error.is_empty()) {
+        (true, false) => {
             live.alert(error);
             error.clone_into(&mut live.refusal);
         }
+        (false, true) => {
+            live.alert(btn_error);
+            btn_error.clone_into(&mut live.refusal);
+        }
+        (true, true) => {
+            let both = format!("{error} — {btn_error}");
+            live.alert(&both);
+            live.refusal = both;
+        }
+        (false, false) => {}
     }
     // Do not leave an answered refusal for a screen reader to find, however it
     // was answered: a new attempt forgets what was said before clearing it.
-    if error.is_empty() && !live.refusal.is_empty() {
+    if error.is_empty() && btn_error.is_empty() && !live.refusal.is_empty() {
         if live.alert.trim_end_matches('\u{200b}') == live.refusal {
             live.alert.clear();
         }

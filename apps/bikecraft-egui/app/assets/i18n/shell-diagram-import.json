@@ -156,5 +156,13 @@
   "es": "Con las ruedas en el suelo, la parte delantera del cuadro queda {degrees}° más baja que en el archivo.",
   "fr": "Roues au sol, l’avant du cadre est {degrees}° plus bas que dans le fichier.",
   "pt": "Com as rodas no chão, a frente do quadro fica {degrees}° mais baixa do que no ficheiro."
+ },
+ "diagram.import.oppositeSign": {
+  "it": "BikeCraft {value} (segno opposto)",
+  "en": "BikeCraft {value} (opposite sign)",
+  "de": "BikeCraft {value} (umgekehrtes Vorzeichen)",
+  "es": "BikeCraft {value} (signo opuesto)",
+  "fr": "BikeCraft {value} (signe opposé)",
+  "pt": "BikeCraft {value} (sinal oposto)"
  }
 }

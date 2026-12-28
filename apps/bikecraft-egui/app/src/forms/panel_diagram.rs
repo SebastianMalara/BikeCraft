@@ -1442,7 +1442,16 @@ fn source_row_converted_text(app: &crate::app::BikeCraftApp, row: &SourceRow) ->
         if val_text == source_row_value_text(app, row) {
             return None;
         }
-        return Some((format!("BikeCraft {val_text}"), val_text));
+        // F4: note opposite sign convention only for signed angle rows with exact opposite non-zero values.
+        let opposite = matches!(field, "stem_angle_deg" | "saddle_tilt_deg")
+            && val != 0.0
+            && row.value.as_f64().is_some_and(|raw| raw != 0.0 && (raw + val).abs() <= 1e-9);
+        let line = if opposite {
+            app.lang().f("diagram.import.oppositeSign", &[("value", &val_text)])
+        } else {
+            format!("BikeCraft {val_text}")
+        };
+        return Some((line, val_text));
     }
     let text = format!("{} {val_text}", crate::app::import_label(app.lang(), field));
     Some((text, val_text))
@@ -1557,20 +1566,13 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         })
     };
 
-    let (enabled, reason, solve_error, reason_is_error, reason_status, reason_matches_preview): (
-        bool,
-        Option<String>,
-        Option<String>,
-        bool,
-        Option<String>,
-        bool,
-    ) = if let Some(csv) = csv {
+    let (enabled, reason, solve_error, button_error, reason_is_error, reason_status, reason_matches_preview) = if let Some(csv) = csv {
         if let Err(e) = &review.result {
-            (false, Some(e.clone()), None, true, None, false)
+            (false, Some(e.clone()), None, None, true, None, false)
         } else if csv.chosen.is_empty() {
             let msg = lang.t("diagram.import.chooseRow").to_owned();
             let preview_err = preview_err_for(&cache, Some(csv));
-            (false, Some(msg.clone()), preview_err, false, Some(msg), false)
+            (false, Some(msg.clone()), preview_err, None, false, Some(msg), false)
         } else {
             let mut first_err: Option<usize> = None;
             let mut any_ok = false;
@@ -1594,7 +1596,7 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
             }
             if any_ok {
                 let preview_err = preview_err_for(&cache, Some(csv));
-                (true, None, preview_err, false, None, false)
+                (true, None, preview_err, None, false, None, false)
             } else {
                 let first_named = first_err.and_then(|idx| {
                     let doc = if idx == csv.shown {
@@ -1609,8 +1611,9 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 let matches_preview = first_named.as_ref().is_some_and(|(idx, _)| *idx == csv.shown);
                 let reason = first_named.map(|(_, text)| text);
                 let has_err = reason.is_some();
-                let alert = preview_err_for(&cache, Some(csv)).or_else(|| reason.clone());
-                (false, reason, alert, has_err, None, matches_preview)
+                let preview_err = preview_err_for(&cache, Some(csv));
+                let button_err = (!matches_preview).then(|| reason.clone()).flatten();
+                (false, reason, preview_err, button_err, has_err, None, matches_preview)
             }
         }
     } else {
@@ -1619,9 +1622,9 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
             _ => None,
         };
         match (&review.result, preview_ref) {
-            (Err(e), _) => (false, Some(e.clone()), None, true, None, false),
-            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), true, None, true),
-            (Ok(_), _) => (true, None, None, false, None, false),
+            (Err(e), _) => (false, Some(e.clone()), None, None, true, None, false),
+            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), None, true, None, true),
+            (Ok(_), _) => (true, None, None, None, false, None, false),
         }
     };
     let preview_ref: Option<&Result<ReferenceSolve, String>> = match (&review.result, preview_key) {
@@ -1749,6 +1752,7 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     });
     if let Some(r) = app.import_review.as_mut() {
         r.solve_error = solve_error;
+        r.button_error = button_error;
         r.reason_status = reason_status;
         r.ref_cache = cache;
     }
@@ -3487,6 +3491,7 @@ mod tests {
             "diagram.import.chooseRow",
             "diagram.import.turnedUp",
             "diagram.import.turnedDown",
+            "diagram.import.oppositeSign",
         ] {
             assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
         }
