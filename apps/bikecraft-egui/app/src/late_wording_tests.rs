@@ -2365,6 +2365,8 @@ fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
 fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
     let (mut wrong, mut rows) = (Vec::new(), 0);
     let mut seen = std::collections::BTreeSet::new();
+    // The panels a row was run on: the windows that act by their own button must be among them.
+    let mut covered = std::collections::BTreeSet::new();
     // A mounted study saved with a hand and a lever, which no sample project has.
     let mut lever = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
     app(&mut lever).open_command("steering");
@@ -2490,20 +2492,41 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
                             if app(&mut h).form().is_none_or(|f| f.field(&switch).is_none()) {
                                 continue;
                             }
+                            let kept = |h: &mut Harness<'static, State>| (crate::forms::studi::kept(), crate::forms::officina::kept(), app(h).engine.kept());
                             if list {
                                 app(&mut h).choose_form_selector(&switch, to.clone());
-                                h.run_steps(3);
                             } else {
-                                put(&mut h, &switch, &to);
+                                let at = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == switch).unwrap();
+                                let mut draft = app(&mut h).panel().unwrap().draft.clone();
+                                draft[at] = to.clone();
+                                let before = kept(&mut h);
+                                app(&mut h).typed(draft);
+                                assert_eq!(kept(&mut h), before, "{row}: the check changed something");
                             }
+                            h.run_steps(3);
+                            // A list that keeps unapplied typing does not move: that is no row.
+                            let landed = if list {
+                                app(&mut h).form().and_then(|f| f.field(&switch).map(|f| f.value == to)).unwrap_or(true)
+                            } else {
+                                holds(&mut h, &switch).is_none_or(|value| value == to)
+                            };
+                            if !landed {
+                                continue;
+                            }
+                            covered.insert(cmd);
                             let stays = error(&mut h);
                             let accepted = press(&mut h);
                             let next = error(&mut h);
                             rows += 1;
                             let line = format!("{row} | \"{said}\" | {} | next {}", if stays.is_some() { "stays" } else { "goes" }, if accepted { "accepts".to_owned() } else { format!("refuses {next:?}") });
                             println!("ROW {line}");
-                            // Another refusal in its place is the next press's to say.
-                            if accepted == stays.is_some() && (accepted || next.as_deref() == Some(said.as_str())) {
+                            // Kept, it is word for word what the next press says; gone, the next
+                            // press accepts or says something else.
+                            let right = match &stays {
+                                Some(kept) => !accepted && next.as_ref() == Some(kept),
+                                None => accepted || next.as_deref() != Some(said.as_str()),
+                            };
+                            if !right {
                                 wrong.push(line);
                             }
                         }
@@ -2513,6 +2536,9 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
         }
     }
     assert!(rows > 100, "{rows} rows");
+    for cmd in ["longtail", "power_unit", "cut_list", "tube_stock"] {
+        assert!(covered.contains(cmd), "no row for {cmd}: {covered:?}");
+    }
     assert!(wrong.is_empty(), "{} of {rows}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -2908,6 +2934,31 @@ fn the_check_after_a_list_change_changes_nothing() {
             assert_eq!(error(&mut h), Some(said), "{at}: the next press says the same");
         }
     }
+}
+
+/// When the next press would say something else, the sentence on screen goes.
+#[test]
+fn a_refusal_that_would_now_read_differently_goes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    put(&mut h, "housing_length_mm", "5000");
+    put(&mut h, "housing_width_mm", "5000");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("the first is refused");
+    let other = other_choice(&mut h, "kind");
+    let panel = app(&mut h).panel().unwrap();
+    let place = |k: &str| panel.draft_keys.iter().position(|name| name == k).unwrap();
+    let mut draft = panel.draft.clone();
+    draft[place("kind")] = other;
+    draft[place("housing_length_mm")] = "200".into();
+    app(&mut h).typed(draft);
+    assert_eq!(error(&mut h), None);
+    h.run_steps(3);
+    assert!(!app(&mut h).apply_panel());
+    let next = error(&mut h).expect("the second is refused");
+    assert_ne!(next, said);
 }
 
 /// A list that only picks what the window shows rebuilds it: the refusal goes, and
