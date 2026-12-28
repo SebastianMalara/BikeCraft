@@ -775,14 +775,26 @@ impl DriveConfig {
         if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
     }
 
+    /// The name on a teeth box, for the box and for a sentence about it.
+    fn teeth_label(&self, rings: bool) -> &'static str {
+        let plan = &self.state.plan;
+        match () {
+            _ if rings && plan.front == Front::Rings => "driveConfig.ringTeeth",
+            _ if rings => "driveConfig.frontTeeth",
+            _ if plan.cogs.len() > 1 => "driveConfig.cogTeeth",
+            _ => "driveConfig.cog",
+        }
+    }
+
     /// Why a typed list is not taken: repeated teeth, too few or too many sprockets,
     /// or a text that is not a list of whole teeth counts in the core's range.
     pub(super) fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
         let rings = key == RINGS_INPUT;
+        let name = lang.t(self.teeth_label(rings));
         let (min, max) = self.teeth_room(rings);
         if let Some(list) = parse_teeth(text) {
             if has_duplicate_teeth(&list) {
-                return lang.f("driveConfig.mix.duplicateTeeth", &[("field", lang.t(INPUT_LABELS[key]))]);
+                return lang.f("driveConfig.mix.duplicateTeeth", &[("field", name)]);
             }
             if !(min..=max).contains(&list.len()) {
                 let count = match (rings, self.state.plan.line) {
@@ -795,7 +807,7 @@ impl DriveConfig {
                 return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
             }
         }
-        let range = lang.f("geometry.range.closed", &[("field", lang.t(INPUT_LABELS[key])), ("min", "8"), ("max", "100")]);
+        let range = lang.f("geometry.range.closed", &[("field", name), ("min", "8"), ("max", "100")]);
         format!("{range} {}", lang.t("diagram.refusal.whole"))
     }
 
@@ -1646,7 +1658,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
                 }
             });
         }
-        let label = if plan.front == Front::Rings { "driveConfig.ringTeeth" } else { "driveConfig.frontTeeth" };
+        let label = c.teeth_label(true);
         let fixed = !c.state.crankset.is_empty()
             || plan.front == Front::TwoSpeed && record(&c.state.front_product)["drivetrain"]["fit"]["chainring_teeth"].is_number();
         let mut text = c.ring_text.clone();
@@ -1704,7 +1716,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         });
     }
     if plan.line == Line::Chain {
-        let label = if plan.cogs.len() > 1 { "driveConfig.cogTeeth" } else { "driveConfig.cog" };
+        let label = c.teeth_label(false);
         let mut text = c.cog_text.clone();
         let fixed = !c.state.cassette.is_empty();
         let mut typed = None;

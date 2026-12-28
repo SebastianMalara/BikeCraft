@@ -7,6 +7,22 @@
     "fr": "{field} : utilisez une valeur comprise entre {min} et {max} ms, par pas de {step} ms.",
     "pt": "{field}: use um valor entre {min} e {max} ms, em passos de {step} ms."
   },
+  "diagram.refusal.part.left:lever_length": {
+    "it": "leva sinistra, lunghezza tra inizio e fine",
+    "en": "left lever, length from start to end",
+    "de": "linker Hebel, Länge von Anfang bis Ende",
+    "es": "maneta izquierda, longitud de inicio a fin",
+    "fr": "levier gauche, longueur du début à la fin",
+    "pt": "manete esquerdo, comprimento do início ao fim"
+  },
+  "diagram.refusal.part.right:lever_length": {
+    "it": "leva destra, lunghezza tra inizio e fine",
+    "en": "right lever, length from start to end",
+    "de": "rechter Hebel, Länge von Anfang bis Ende",
+    "es": "maneta derecha, longitud de inicio a fin",
+    "fr": "levier droit, longueur du début à la fin",
+    "pt": "manete direito, comprimento do início ao fim"
+  },
   "diagram.export.gifTooLarge": {
     "it": "L’animazione è troppo grande: riduci la larghezza o i fotogrammi.",
     "en": "The animation is too large: reduce the width or the frames.",

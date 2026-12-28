@@ -644,6 +644,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         });
         if state.unseen == seen {
             state.unseen = !seen;
+            // The other place is drawn before anything is shown: a frame has one copy,
+            // never two or none. The box being held may have used the second pass.
+            body.ctx().options_mut(|o| o.max_passes = o.max_passes.max(3.try_into().expect("not zero")));
+            body.ctx().request_discard("the reason moves");
             body.ctx().request_repaint();
         }
     } else if state.refused.is_none() {

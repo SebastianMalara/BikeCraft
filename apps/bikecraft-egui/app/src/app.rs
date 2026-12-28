@@ -275,7 +275,9 @@ impl ParamPanel {
             return self.error_field.is_some_and(changed) || self.cmd == "mass" && self.draft_keys.iter().enumerate().any(left_out);
         }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
-        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
+        // A lever's length is the distance between its two ends: it has no box of its own.
+        let length = |r: &bikecraft_core::Refusal| r.words.as_ref().is_some_and(|w| w[0].ends_with(":lever_length"));
+        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube") || length(r)) {
             return true;
         }
         let Some(refusal) = data else {
@@ -988,11 +990,13 @@ impl BikeCraftApp {
             return None;
         }
         let answer = if form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
-            match p.cmd {
-                "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel)?,
-                "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel)?,
+            let check = match p.cmd {
+                "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel),
+                "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel),
                 _ => return None,
-            }
+            };
+            // No answer without new work: the refusal goes, and the next press says it again.
+            check.unwrap_or(Ok(()))
         } else {
             crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel).map(|_| ()).map_err(|(_, again)| again)
         };
@@ -2350,7 +2354,8 @@ impl BikeCraftApp {
         let lang = self.lang();
         // The shoe sentence loads with the drawings: look before asking for it.
         let shoes = lang.has("diagram.shoes.err_bounds") && said == lang.t("diagram.shoes.err_bounds");
-        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs")
+        // Steering names every box it refuses; what names none is about a group or the frame.
+        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs") || self.panel().is_some_and(|p| p.cmd == "steering")
     }
 
     /// The box to mark when neither the rule nor the form names one.

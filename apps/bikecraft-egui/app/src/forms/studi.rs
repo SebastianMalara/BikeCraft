@@ -713,15 +713,10 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     let solved = preview(ctx, study, &inputs);
     let shown_error = ctx.app.panel().and_then(|p| p.error.as_ref());
     let mut initial_study_error = None;
-    if let Err(error) = &solved {
-        if study == Study::Power {
-            if shown_error.is_none() {
-                form.notes.push(engine_error(ctx, error));
-            }
-        } else {
-            initial_study_error = Some(form.fields.len());
-            form.info("study.error", "", String::new());
-        }
+    // The motor says its own at the end, when the boxes it names are built.
+    if solved.is_err() && study != Study::Power {
+        initial_study_error = Some(form.fields.len());
+        form.info("study.error", "", String::new());
     }
     // The motor's readings are not shown beside an error: they would be the last good ones.
     let stale = study == Study::Power && shown_error.is_some();
@@ -872,6 +867,10 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         form.fields[row].label = super::diagram::study_error(ctx.lang, &form, error);
     }
     form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
+    if let (Study::Power, Err(error), None) = (study, &solved, shown_error) {
+        let note = engine_error(ctx, &form, error);
+        form.notes.insert(0, note);
+    }
     form
 }
 
@@ -880,14 +879,15 @@ fn has_down_tube(doc: &Value) -> bool {
     engine::geometry(doc)["topology"]["omit_down_tube"] != true
 }
 
-/// The engine words the study window shows; the rest pass through unchanged.
-fn engine_error(ctx: &Ctx, error: &str) -> String {
+/// The engine's refusal as the motor window words it. A box is named from `form`, the
+/// one being built or pressed: building another here would build this window inside itself.
+fn engine_error(ctx: &Ctx, form: &Form, error: &str) -> String {
     if error.contains("down tube is absent") {
         ctx.t("power.noDownTube")
     } else if error.contains("requires a configured rear rack") {
         ctx.t("special.power.rackError")
     } else {
-        super::localize_refusal(ctx.app, &ctx.app.engine.failure(error.to_owned())).1
+        super::localize_refusal_in(ctx.app, &ctx.app.engine.failure(error.to_owned()), Some(form)).1
     }
 }
 
@@ -936,7 +936,7 @@ fn results(ctx: &Ctx, form: &mut Form, study: Study, result: &Value) {
     result_table(ctx, form, "study.results", &["study.metric", "study.value"], rows);
 }
 
-fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result<Value, String> {
+fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Value {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
         // A stored study that fails keeps its configuration, so an edit can repair it.
@@ -975,19 +975,63 @@ fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result
             }
         }
     }
-    Ok(inputs)
+    // Not read without a battery: the project keeps its last good sizes, or the core's defaults.
+    if study == Study::Power && inputs[CONFIG]["battery_mount"] == "none" {
+        let saved = &study.stored(ctx.app)[CONFIG];
+        if let Some(config) = inputs[CONFIG].as_object_mut() {
+            for &(key, _) in POWER_BATTERY {
+                match saved.get(key) {
+                    Some(value) => config.insert(key.to_owned(), value.clone()),
+                    None => config.remove(key),
+                };
+            }
+        }
+    }
+    inputs
 }
 
 fn validate(draft: &Draft) -> Outcome {
     let Some(study) = Study::from_command(draft.cmd) else { return Ok(None) };
     let ctx = Ctx { lang: draft.app.lang(), units: draft.app.settings.units, app: draft.app, sel: draft.sel };
-    let inputs = edited_inputs(&ctx, study, draft.edits.clone())?;
-    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
+    let inputs = edited_inputs(&ctx, study, draft.edits.clone());
+    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, draft.form, &error))?;
     Ok(None)
 }
 
-/// Side-effect-free counterpart of [`action`] for [`WINDOW_APPLY`], used by
-/// `BikeCraftApp::still_refused` after a checkbox or list changes.
+/// Apply's request, judged as far as no solve is needed: what to solve and the box a
+/// refusal of it belongs to, or `None` when nothing would be written.
+fn request(ctx: &Ctx, study: Study, form: &Form, draft: &[String], key: &str) -> Result<Option<(Option<usize>, Value)>, super::FormError> {
+    let edits = super::changed_with_focus(ctx.app, form, draft)?;
+    let source_changed =
+        ctx.sel.get(SOURCE).is_some_and(|source| source != study.default_source(ctx.app)) || ctx.sel.contains_key(POWER_PREVIEW);
+    if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
+        return Ok(None);
+    }
+    let required = edits.iter().find(|(field, value)| {
+        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
+    });
+    let box_of = |edit: &(&Field, Value)| form.fields.iter().position(|row| row.key == edit.0.key);
+    if let Some(edit) = required {
+        return Err((box_of(edit), ctx.lang.f("field_invalid", &[("field", &edit.0.label), ("text", "")])));
+    }
+    let field = edits.first().and_then(box_of);
+    Ok(Some((field, edited_inputs(ctx, study, edits))))
+}
+
+/// The sentence of a solve Apply refused. A rule with its data is worded where the
+/// panel shows it: keep the core's text.
+fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
+    if matches!(ctx.app.engine.failure(error.clone()).core, Some(Some(_))) {
+        error
+    } else if study == Study::Power {
+        engine_error(ctx, form, &error)
+    } else {
+        super::diagram::study_error(ctx.lang, form, &error)
+    }
+}
+
+/// What [`action`]'s Apply would refuse, for `BikeCraftApp::still_refused` after a list
+/// changes. It solves outside the kept report and leaves no failure behind.
 pub(crate) fn check_apply(
     app: &BikeCraftApp,
     cmd: &'static str,
@@ -997,31 +1041,12 @@ pub(crate) fn check_apply(
 ) -> Option<Result<(), String>> {
     let study = Study::from_command(cmd).filter(|s| matches!(s, Study::Longtail | Study::Power))?;
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
-    let edits = match super::changed_with_focus(app, form, draft) {
-        Ok(edits) => edits,
-        Err((_, error)) => return Some(Err(error)),
-    };
-    let source_changed = sel.get(SOURCE).is_some_and(|source| source != study.default_source(app)) || sel.contains_key(POWER_PREVIEW);
-    if study != Study::Power && edits.is_empty() && !source_changed {
-        return Some(Ok(()));
-    }
-    if let Some((field, _)) = edits.iter().find(|(field, value)| {
-        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
-    }) {
-        return Some(Err(ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")])));
-    }
-    let inputs = match edited_inputs(&ctx, study, edits) {
-        Ok(inputs) => inputs,
-        Err(error) => return Some(Err(error)),
-    };
-    Some(preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| {
-        if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
-            error
-        } else if study == Study::Power {
-            engine_error(&ctx, &error)
-        } else {
-            super::diagram::study_error(ctx.lang, form, &error)
+    Some(app.engine.aside(|| match request(&ctx, study, form, draft, WINDOW_APPLY) {
+        Ok(None) => Ok(()),
+        Ok(Some((_, inputs))) => {
+            solve(&ctx, study, &inputs, &study.source(&ctx)).map(drop).map_err(|error| refusal(&ctx, study, form, error))
         }
+        Err((_, error)) => Err(error),
     }))
 }
 
@@ -1036,39 +1061,18 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
-    let edits = match super::changed_with_focus(app, &form, &panel.draft) {
-        Ok(edits) => edits,
+    let (field, mut inputs) = match request(&ctx, study, &form, &panel.draft, key) {
+        Ok(Some(request)) => request,
+        Ok(None) => {
+            app.reset_draft();
+            return Ok(None);
+        }
         Err((field, error)) => {
             return Err(app.focus_panel_error(field, error));
         }
     };
-    let source_changed = selection_pending(app, panel);
-    if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
-        app.reset_draft();
-        return Ok(None);
-    }
-    let required = edits.iter().find(|(field, value)| {
-        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
-    });
-    let invalid = required.map(|(field, _)| ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")]));
-    let field = required.or_else(|| edits.first()).and_then(|(f, _)| form.fields.iter().position(|row| row.key == f.key));
-    let solved = if let Some(error) = invalid {
-        Err(error)
-    } else {
-        let inputs = edited_inputs(&ctx, study, edits)?;
-        preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
-            // A rule with its data is worded where the panel shows it: keep the core's text.
-            if matches!(app.engine.failure(error.clone()).core, Some(Some(_))) {
-                error
-            } else if study == Study::Power {
-                engine_error(&ctx, &error)
-            } else {
-                super::diagram::study_error(ctx.lang, &form, &error)
-            }
-        })
-    };
-    let (solved, mut inputs) = match solved {
-        Ok(value) => value,
+    let solved = match preview(&ctx, study, &inputs).map_err(|error| refusal(&ctx, study, &form, error)) {
+        Ok(solved) => solved,
         Err(error) => {
             return Err(app.focus_panel_error(field, error));
         }
@@ -1135,12 +1139,18 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     }
     let study = Study::Power;
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
-    let form = build(&ctx, study);
+    let mut form = build(&ctx, study);
+    // Without a battery its boxes are not read, whatever is typed in them.
+    if key == "battery_mount" && value == "none" {
+        for field in form.fields.iter_mut().filter(|f| POWER_BATTERY.iter().any(|(key, _)| *key == f.key)) {
+            field.enabled = false;
+        }
+    }
     let Some(field) = form.field(key) else { return Ok(None) };
     let mut edits = super::changed(app, &form, &panel.draft)?;
     edits.push((field, json!(value)));
-    let inputs = edited_inputs(&ctx, study, edits)?;
-    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &error));
+    let inputs = edited_inputs(&ctx, study, edits);
+    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &form, &error));
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
     }

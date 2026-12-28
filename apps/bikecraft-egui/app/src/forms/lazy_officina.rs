@@ -657,22 +657,33 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
 /// The setup typed in the window over the last one applied, range-checked as
 /// Studio's inputs (tilt ±45°, extensions ±100 mm; #245 allowances 0–50 mm). A
 /// view shows only some of these fields; the others keep their applied values.
-fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
-    let lang = app.lang();
-    let units = app.settings.units;
-    let invalid = || lang.t("shop.invalidFixture").to_string();
-    let mut setup = setup_of(&app.panel().map(|p| p.sel.clone()).unwrap_or_default());
-    for (key, field, unit, [min, max]) in SETUP_FIELDS {
-        if let Some(text) = typed(app, key) {
-            let v =
-                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.invalid_panel_field(key, invalid()))?;
-            setup[*field] = json!(v);
+/// An `Err` names the box that is out of range.
+fn setup_from(
+    app: &BikeCraftApp,
+    form: &Form,
+    draft: &[String],
+    sel: &BTreeMap<String, String>,
+) -> Result<Value, (&'static str, String)> {
+    let typed = |key: &str| form.fields.iter().zip(draft).find(|(f, _)| f.key == key).map(|(_, text)| text.trim());
+    let mut setup = setup_of(sel);
+    for &(key, field, unit, [min, max]) in SETUP_FIELDS {
+        if let Some(text) = typed(key) {
+            let v = parse(app.settings.units, unit, text)
+                .filter(|v| (min..=max).contains(v))
+                .ok_or_else(|| (key, app.lang().t("shop.invalidFixture").to_string()))?;
+            setup[field] = json!(v);
         }
     }
-    if let Some(origin) = typed(app, "origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)) {
+    if let Some(origin) = typed("origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)) {
         setup["origin"] = json!(origin);
     }
     Ok(setup)
+}
+
+fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
+    let form = app.form().unwrap_or_default();
+    let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
+    setup_from(app, &form, &draft, &sel).map_err(|(key, message)| app.invalid_panel_field(key, message))
 }
 
 /// (field key, setup key, unit, range) of the typed setup.
@@ -686,72 +697,25 @@ const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
     ("bb_drive", "bb_drive_allowance_mm", Unit::Mm, [0.0, 50.0]),
 ];
 
-/// Side-effect-free counterpart of [`workshop_action`] for [`WINDOW_APPLY`],
-/// used by `BikeCraftApp::still_refused` after a checkbox or list changes.
+/// What [`workshop_action`]'s Apply would refuse, for `BikeCraftApp::still_refused`
+/// after a list changes. Only the fixture view has a list that is typed with its boxes
+/// (the origin): every other view is `None`, and its refusal goes until the next press.
+/// It solves outside the kept reports and leaves no failure behind.
 pub(crate) fn check_apply(
     app: &BikeCraftApp,
     form: &Form,
     draft: &[String],
     sel: &BTreeMap<String, String>,
 ) -> Option<Result<(), String>> {
-    let view = workshop_view(app);
-    if view == "inventory" {
-        return Some(inventory::check_apply(app, form, draft, sel));
+    if workshop_view(app) != "fixture" {
+        return None;
     }
-    let lang = app.lang();
-    if view == "stock" {
-        let invalid = || lang.t("shop.invalidStock").to_string();
-        let unit_mm = app.settings.units.parse(1.0);
-        let mut total = 0;
-        let mut hand = Vec::new();
-        for (field, text) in form.fields.iter().zip(draft).filter(|(field, _)| field.key.starts_with("hand.")) {
-            let text = text.trim();
-            let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
-                return Some(Err(format!("{}\n{}", field.label, invalid())));
-            };
-            total += qty;
-            hand.push([field.label.clone(), text.to_owned()]);
-        }
-        let Some(kerf) = form
-            .fields
-            .iter()
-            .zip(draft)
-            .find(|(f, _)| f.key == "kerf")
-            .and_then(|(_, t)| parse(app.settings.units, Unit::Mm, t))
-            .filter(|value| (0.0..=10.0).contains(value))
-        else {
-            return Some(Err(invalid()));
-        };
-        let report = match cached(app, "workshop", "frame.workshop", &json!({"setup": setup_of(sel)})) {
-            Ok(report) => report,
-            Err(error) => return Some(Err(workshop_error(lang, &error))),
-        };
-        let stock = json!({"kerf_mm": kerf, "hand": hand});
-        if matches!(stock_plan(app, &report, &stock), Some(Err(_))) {
-            return Some(Err(invalid()));
-        }
-        return Some(Ok(()));
-    }
-    let invalid = || lang.t("shop.invalidFixture").to_string();
-    let mut setup = setup_of(sel);
-    for (key, field, unit, [min, max]) in SETUP_FIELDS {
-        if let Some((_, text)) = form.fields.iter().zip(draft).find(|(f, _)| f.key == *key) {
-            let Some(v) = parse(app.settings.units, *unit, text).filter(|v| (*min..=*max).contains(v)) else {
-                return Some(Err(invalid()));
-            };
-            setup[*field] = json!(v);
-        }
-    }
-    if let Some((_, origin)) = form
-        .fields
-        .iter()
-        .zip(draft)
-        .find(|(f, _)| f.key == "origin")
-        .filter(|(_, o)| ORIGINS.iter().any(|(v, _)| *v == o.as_str()))
-    {
-        setup["origin"] = json!(origin);
-    }
-    Some(cached(app, "workshop", "frame.workshop", &json!({"setup": setup})).map(|_| ()).map_err(|e| workshop_error(lang, &e)))
+    Some(setup_from(app, form, draft, sel).map_err(|(_, message)| message).and_then(|setup| {
+        app.engine.aside(|| {
+            let payload = json!({"setup": setup, "document": app.doc().document});
+            app.engine.query("frame.workshop", payload).map(drop).map_err(|error| workshop_error(app.lang(), &error))
+        })
+    }))
 }
 
 #[inline(never)]

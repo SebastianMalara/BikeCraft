@@ -106,7 +106,6 @@ pub(crate) fn validate_saved(value: &Value) -> CoreResult<()> {
 
 impl Configuration {
     fn validate(&self) -> CoreResult<()> {
-        let battery = !matches!(self.battery_mount, BatteryMount::None);
         for (key, value, lo, hi) in [
             ("housing_length_mm", self.housing_length_mm, 60., 500.),
             ("housing_width_mm", self.housing_width_mm, 40., 250.),
@@ -117,32 +116,20 @@ impl Configuration {
             ("output_x_mm", self.output_x_mm, -180., 180.),
             ("output_z_mm", self.output_z_mm, -180., 180.),
             ("output_chainline_mm", self.output_chainline_mm, 15., 120.),
+            ("battery_station_pct", self.battery_station_pct, 0., 100.),
+            ("battery_gap_mm", self.battery_gap_mm, 0., 120.),
             ("mount_tolerance_mm", self.mount_tolerance_mm, 0.05, 5.),
         ]
         .into_iter()
         .chain(
-            battery
-                .then_some([
-                    ("battery_station_pct", self.battery_station_pct, 0., 100.),
-                    ("battery_gap_mm", self.battery_gap_mm, 0., 120.),
+            BATTERY_DIMENSIONS
+                .into_iter()
+                .zip([
+                    self.battery_length_mm,
+                    self.battery_width_mm,
+                    self.battery_height_mm,
                 ])
-                .into_iter()
-                .flatten(),
-        )
-        .chain(
-            battery
-                .then(|| {
-                    BATTERY_DIMENSIONS
-                        .into_iter()
-                        .zip([
-                            self.battery_length_mm,
-                            self.battery_width_mm,
-                            self.battery_height_mm,
-                        ])
-                        .map(|((key, lo, hi), value)| (key, value, lo, hi))
-                })
-                .into_iter()
-                .flatten(),
+                .map(|((key, lo, hi), value)| (key, value, lo, hi)),
         ) {
             if !(lo..=hi).contains(&value) {
                 let unit = match key {
@@ -418,19 +405,15 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
 mod tests {
     use super::*;
 
+    /// One rule for every reader of a project (Python, CLI, MCP, older versions): a
+    /// writer with no battery keeps the last good sizes, it does not store bad ones.
     #[test]
-    fn no_battery_ignores_disabled_battery_dimensions() {
-        let mut config = Configuration {
+    fn battery_sizes_keep_their_range_without_a_battery() {
+        let config = Configuration {
             battery_mount: BatteryMount::None,
             battery_length_mm: 5000.,
-            battery_width_mm: 5000.,
-            battery_height_mm: 5000.,
-            battery_station_pct: 500.,
-            battery_gap_mm: 500.,
             ..Configuration::default()
         };
-        assert!(config.validate().is_ok());
-        config.battery_mount = BatteryMount::DowntubeInner;
         assert!(config.validate().is_err());
     }
 }

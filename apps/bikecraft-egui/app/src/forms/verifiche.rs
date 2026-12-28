@@ -2,7 +2,7 @@
 
 use serde_json::{json, Map, Value};
 
-use super::ciclista::{button, cached, choices, context, draft_values, run_with_button, setting, store, table, unchanged};
+use super::ciclista::{button, cached, choices, context, run_with_button, setting, store, table, unchanged};
 use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, Unit};
 use crate::app::BikeCraftApp;
 
@@ -739,10 +739,17 @@ fn uci(ctx: &Ctx) -> Form {
 /// Apply here only sends to the button, but a value the core refuses is said first.
 fn apply_check(d: &Draft) -> Outcome {
     let ctx = context(d.app);
-    let inputs = draft_values(d.app, d.form)?;
+    let said = |key: Option<String>, message: String| match key {
+        Some(key) => d.field_error(&key, message),
+        None => message,
+    };
+    let inputs = super::ciclista::draft_values_with_focus(d.app, d.form)
+        .map_err(|(field, message)| said(field.and_then(|i| d.form.fields.get(i)).map(|f| f.key.clone()), message))?;
     // The sweep reads the step too.
     let action = if d.touched("step_deg") { "sweep" } else { "" };
-    if let Some((_, slot, op, args)) = check_request(&ctx, d.cmd, action, inputs)? {
+    if let Some((_, slot, op, args)) =
+        check_request(&ctx, d.form, d.cmd, action, inputs).map_err(|(key, message)| said(key, message))?
+    {
         cached(&ctx, slot, op, args)?;
     }
     run_with_button(d)
@@ -751,7 +758,14 @@ fn apply_check(d: &Draft) -> Outcome {
 /// What the panel's button asks the core: state key, cache slot, operation and arguments.
 type Request = (String, &'static str, &'static str, Value);
 
-fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Value>) -> Result<Option<Request>, String> {
+/// An `Err` names the box that is wrong, or none when the sentence is about no one box.
+fn check_request(
+    ctx: &Ctx,
+    form: &Form,
+    cmd: &str,
+    action: &str,
+    mut inputs: Map<String, Value>,
+) -> Result<Option<Request>, (Option<String>, String)> {
     Ok(Some(match cmd {
         "steering" => {
             let mode = ctx.sel("analysis", "toe");
@@ -759,7 +773,7 @@ fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Val
             // steering.js run/prepare, sweep options and mounted models.
             if action == "sweep" {
                 if !inputs["step_deg"].is_number() {
-                    return Err(ctx.t("steering.stepError"));
+                    return Err((Some("step_deg".into()), ctx.t("steering.stepError")));
                 }
                 args["step_deg"] = inputs["step_deg"].clone();
             }
@@ -770,13 +784,23 @@ fn check_request(ctx: &Ctx, cmd: &str, action: &str, mut inputs: Map<String, Val
                         mounted[side]["hand_radius_mm"] = inputs[&format!("{side}:hand")].clone();
                     }
                     if inputs[&format!("{side}:lever")] == true {
+                        // The core only says that a capsule is missing a number: name the empty box.
+                        let empty = ["radius", "start0", "start1", "start2", "end0", "end1", "end2"]
+                            .map(|key| format!("{side}:{key}"))
+                            .into_iter()
+                            .find(|key| !inputs[key].is_number());
+                        if let Some(key) = empty {
+                            let label = form.field(&key).map_or(key.as_str(), |f| f.label.as_str());
+                            let message = ctx.lang.f("field_invalid", &[("field", label), ("text", "")]);
+                            return Err((Some(key), message));
+                        }
                         let triplet = |end: &str| (0..3).map(|i| inputs[&format!("{side}:{end}{i}")].clone()).collect::<Vec<_>>();
                         mounted[side]["lever"] = json!({"start_offset_mm":triplet("start"),"end_offset_mm":triplet("end"),
                             "radius_mm":inputs[&format!("{side}:radius")]});
                     }
                 }
                 if mounted["left"].is_null() && mounted["right"].is_null() {
-                    return Err(ctx.t("steering.mountedNeedShapes"));
+                    return Err((None, ctx.t("steering.mountedNeedShapes")));
                 }
                 args["mounted_clearance"] = mounted;
             }
@@ -818,7 +842,14 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
         }
     };
     let ctx = context(app);
-    let Some((state_key, slot, op, args)) = check_request(&ctx, cmd, action, inputs)? else { return Ok(None) };
+    let request = check_request(&ctx, &form, cmd, action, inputs);
+    let Some((state_key, slot, op, args)) = request.map_err(|(key, message)| match key {
+        Some(key) => app.mark_panel_field(&key, message),
+        None => message,
+    })?
+    else {
+        return Ok(None);
+    };
     cached(&ctx, slot, op, args.clone())?;
     store(app, &state_key, &args);
     Ok(None)

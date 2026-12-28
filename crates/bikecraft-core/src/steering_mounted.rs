@@ -104,7 +104,8 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
                 }
             }
             if !(1. ..=250.).contains(&distance(lever.start_offset_mm, lever.end_offset_mm)) {
-                return refused("lever_length".into(), 1., 250.);
+                // No box of its own: the side says which lever's two ends to look at.
+                return refused(format!("{side}:lever_length"), 1., 250.);
             }
             shapes.push(Capsule {
                 id: format!("lever_{side}"),
