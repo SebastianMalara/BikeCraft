@@ -81,6 +81,21 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 
 
 
+def test_privacy_inventory_covers_retained_storage_keys():
+    app = ROOT / "apps/bikecraft-egui/app/src"
+    keys = {
+        "bikecraft:component-library:v1": app / "forms/componenti.rs",
+        "bikecraft:parts:v1": app / "forms/componenti/my_parts.rs",
+        "bikecraft-static-demo-archive-v1": app / "archive.rs",
+    }
+    privacy = SOURCE_CONFIG.with_name("privacy.js").read_text(encoding="utf-8")
+    inventory = SOURCE_CONFIG.with_name("privacy.html").read_text(encoding="utf-8")
+    for key, owner in keys.items():
+        assert f'"{key}"' in owner.read_text(encoding="utf-8")
+        assert f'"{key}"' in privacy
+        assert f'data-storage-row data-key="{key}"' in inventory
+
+
 def test_privacy_translations_cover_all_page_keys():
     privacy = (ROOT / "deploy/online/assets" / "privacy.js").read_text(encoding="utf-8")
     html = (ROOT / "deploy/online/assets" / "privacy.html").read_text(encoding="utf-8")

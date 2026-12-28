@@ -7,7 +7,6 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Create a frame you can edit on the drawing in a few steps.">
   <title>User guide · BikeCraft Studio</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="guide.css">
   <script src="guide.js" defer></script>
 </head>
@@ -229,11 +228,7 @@
         <p>Download a scale drawing or a 3D model, depending on your edition.</p>
         <ol>
           <li>Choose the view you want to print. Open <strong data-ui="drawing.sheet">Scaled drawing sheet</strong> in the view bar, set the paper and scale, then press <strong data-ui="sheet.prepare">Prepare sheet</strong>. Check the preview and use <strong data-ui="sheet.downloadPdf">Download PDF</strong> for printing or <strong data-ui="sheet.downloadSvg">Download sheet SVG</strong> for an editable vector file. To preserve the scale, print at 100% and measure a known dimension on paper.</li>
-          <li><span class="edition">Self-hosted only</span> Open <strong data-ui="build.generate">Generate 3D</strong> in the project bar and choose <strong data-ui="build.dialog.stepAction">Create STEP</strong> if the optional 3D STEP module is enabled on your installation (see the editions section). When <strong data-ui="freecad.downloadStep">Download STEP</strong> appears, download the file. The generation dialog lists the supported shapes.</li>
-          <li>
-            <span class="edition">Self-hosted only</span> If SolidCraft (an external 3D CAD editor) is configured, choose <strong data-ui="build.dialog.solidcraftAction">Generate with SolidCraft</strong> and wait for it to finish. In <strong data-ui="build.results">3D results</strong>, use <strong data-ui="build.native">SolidCraft file</strong> to download the editable native file or <strong data-ui="build.solidcraftWeb.open">Open in SolidCraft web</strong> to download it and open SolidCraft’s web editor in a new tab. BikeCraft never uploads your file automatically: in SolidCraft’s menu choose File → Open from computer and select the file you downloaded. To rotate the 3D preview inside Studio, open <strong data-ui="cadPreview.open">Explore 3D model</strong> and drag it.
-            <figure><img src="guide-figures/results.webp" width="931" height="704" loading="lazy" decoding="async" alt="CAD preview of the frame generated in the Self-hosted edition, opened from 3D results."></figure>
-          </li>
+          <li><span class="edition">Desktop</span> Open the project in the native app and use STEP export in the 3D view.</li>
         </ol>
       </section>
 
@@ -242,7 +237,7 @@
         <p>Use the same geometry in Studio with the features you need.</p>
         <ol>
           <li><span class="edition">Online only</span> Runs directly in a browser with no installation for 2D design, dimension checks and scale drawings. Uses WebAssembly, a browser technology that runs calculations on your device without sending your project to a server.</li>
-          <li><span class="edition">Self-hosted only</span> Runs on your own computer or workshop server from the packaged archive or with Docker (a tool that runs pre-packaged server software in an isolated container). Adds 3D CAD and STEP export via OCP (the optional 3D geometry module) or SolidCraft/FreeCAD, terminal commands (CLI) and MCP (a protocol for connecting automated assistants and external tools).</li>
+          <li><span class="edition">Desktop</span> Studio runs as a native app on macOS, Linux and Windows, with built-in STEP export.</li>
           <li>To move between editions at any time, download the project with <strong data-ui="project.save">Save JSON</strong> and open it with <strong data-ui="project.open">Open JSON</strong> in the other edition.</li>
         </ol>
       </section>
@@ -252,7 +247,7 @@
         <p>Choose where your data stays and what to share with others.</p>
         <ol>
           <li><span class="edition">Online only</span> Projects and archived revisions remain in this browser’s site data: save a JSON copy before clearing browser data. See <a href="privacy.html?lang=en">Online privacy notice</a> to check what is kept and how to erase it.</li>
-          <li><span class="edition">Self-hosted only</span> Revisions and 3D results are stored on the server hosting Studio: use an installation whose operator you know and ask how files are retained or deleted. The guide and figures remain readable without Internet access while that server is reachable. In multi-user mode, see Self-hosted privacy and data on the Account page. Named shares include measurements saved in project revisions.</li>
+          <li><span class="edition">Desktop</span> Revisions and settings are stored on your device. Export a JSON copy to move the project.</li>
           <li>Before handing over a JSON file, check whether it includes rider measurements and share only the data needed.</li>
         </ol>
       </section>

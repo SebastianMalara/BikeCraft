@@ -7,7 +7,6 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Erstelle in wenigen Schritten einen Rahmen, den du in der Zeichnung bearbeiten kannst.">
   <title>Benutzeranleitung · BikeCraft Studio</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="guide.css">
   <script src="guide.js" defer></script>
 </head>
@@ -229,11 +228,7 @@
         <p>Lade eine maßstäbliche Zeichnung oder je nach Edition ein 3D-Modell herunter.</p>
         <ol>
           <li>Wähle die Ansicht zum Drucken. Öffne <strong data-ui="drawing.sheet">Maßstabsblatt</strong> in der Ansichtsleiste, stelle Papier und Maßstab ein und drücke <strong data-ui="sheet.prepare">Blatt vorbereiten</strong>. Prüfe die Vorschau und wähle <strong data-ui="sheet.downloadPdf">PDF herunterladen</strong> zum Drucken oder <strong data-ui="sheet.downloadSvg">Blatt-SVG herunterladen</strong> als bearbeitbare Vektordatei. Drucke bei 100 % und miss ein bekanntes Maß auf dem Papier.</li>
-          <li><span class="edition">Nur Self-hosted</span> Öffne <strong data-ui="build.generate">3D erzeugen</strong> in der Projektleiste und wähle <strong data-ui="build.dialog.stepAction">STEP erstellen</strong>, wenn das optionale 3D-STEP-Modul deiner Installation aktiv ist (siehe Abschnitt zu den Editionen). Wenn <strong data-ui="freecad.downloadStep">STEP herunterladen</strong> erscheint, lade die Datei herunter. Der Dialog nennt die unterstützten Formen.</li>
-          <li>
-            <span class="edition">Nur Self-hosted</span> Ist SolidCraft (ein externer 3D-CAD-Editor) eingerichtet, wähle <strong data-ui="build.dialog.solidcraftAction">Mit SolidCraft erzeugen</strong> und warte auf das Ergebnis. Unter <strong data-ui="build.results">3D-Ergebnisse</strong> lädt <strong data-ui="build.native">SolidCraft-Datei</strong> die bearbeitbare native Datei herunter; <strong data-ui="build.solidcraftWeb.open">In SolidCraft web öffnen</strong> lädt sie herunter und öffnet den Webeditor von SolidCraft in einem neuen Tab. BikeCraft sendet die Datei nicht automatisch: wähle im englischen Menü von SolidCraft File → Open from computer („Vom Computer öffnen“) und die heruntergeladene Datei. Zum Drehen der 3D-Vorschau in Studio öffne <strong data-ui="cadPreview.open">3D-Modell erkunden</strong> und ziehe das Modell.
-            <figure><img src="guide-figures/results.webp" width="931" height="704" loading="lazy" decoding="async" alt="CAD-Vorschau des Rahmens aus der Self-hosted-Edition, geöffnet über die 3D-Ergebnisse."></figure>
-          </li>
+          <li><span class="edition">Desktop</span> Öffne das Projekt in der nativen App und nutze den STEP-Export in der 3D-Ansicht.</li>
         </ol>
       </section>
 
@@ -242,7 +237,7 @@
         <p>Nutze dieselbe Rahmengeometrie mit den Funktionen, die du brauchst.</p>
         <ol>
           <li><span class="edition">Nur Online</span> Läuft direkt im Browser ohne Installation für 2D-Entwurf, Maße und maßstäbliche Zeichnungen. Nutzt WebAssembly, eine Browser-Technik, die Berechnungen auf deinem Gerät ausführt, ohne das Projekt an einen Server zu senden.</li>
-          <li><span class="edition">Nur Self-hosted</span> Läuft auf dem eigenen Rechner oder Werkstattserver aus dem fertigen Archiv oder mit Docker (einem Werkzeug für vorgefertigte Server-Container). Ergänzt 3D-CAD und STEP über OCP (das optionale 3D-Geometriemodul) oder SolidCraft/FreeCAD, Terminalbefehle (CLI) sowie MCP (ein Protokoll zum Verbinden automatisierter Assistenten und externer Werkzeuge).</li>
+          <li><span class="edition">Desktop</span> Studio läuft als native App auf macOS, Linux und Windows mit integriertem STEP-Export.</li>
           <li>Wechsle jederzeit zwischen den Editionen, indem du das Projekt mit <strong data-ui="project.save">JSON speichern</strong> herunterlädst und in der anderen Edition mit <strong data-ui="project.open">JSON öffnen</strong> öffnest.</li>
         </ol>
       </section>
@@ -252,7 +247,7 @@
         <p>Entscheide, wo deine Daten bleiben und was du weitergibst.</p>
         <ol>
           <li><span class="edition">Nur Online</span> Projekte und archivierte Stände bleiben in den Website-Daten dieses Browsers: speichere vor dem Löschen der Browserdaten eine JSON-Kopie. Unter <a href="privacy.html?lang=de">Datenschutzhinweise für Online</a> siehst du, was gespeichert wird und wie du es löschst.</li>
-          <li><span class="edition">Nur Self-hosted</span> Stände und 3D-Ergebnisse liegen auf dem Studio-Server: nutze eine Installation mit bekanntem Betreiber und frage nach Aufbewahrung und Löschung. Anleitung und Bilder bleiben ohne Internet lesbar, solange der Server erreichbar ist. Im Mehrbenutzermodus findest du Datenschutz und Daten im Eigenbetrieb auf der Kontoseite. Freigaben umfassen auch die in Projektversionen gespeicherten Maße.</li>
+          <li><span class="edition">Desktop</span> Stände und Einstellungen bleiben auf deinem Gerät. Exportiere eine JSON-Kopie, um das Projekt zu übertragen.</li>
           <li>Prüfe eine JSON-Datei vor der Weitergabe auf Körpermaße und teile nur die benötigten Daten.</li>
         </ol>
       </section>

@@ -1,5 +1,9 @@
 # Portare un telaio BikeCraft in SolidCraft web
 
+This specification records the retired JavaScript Studio. For current
+Studio behavior, see the [egui app guide](../../apps/bikecraft-egui/README.md)
+and [Online release instructions](../deploy/online.md).
+
 Verifica del 24 novembre 2026. La fattibilità Online è stata valutata su BikeCraft `release/1.0` a `8d9d6bd`; la successiva [verifica STEP della Self-hosted](#compatibilità-step-della-self-hosted) include `c3993bf4` e la correzione dei foderi.
 
 **Esito.** SolidCraft web può aprire dal computer un progetto nativo o uno STEP. Nella Self-hosted questi file sono già artefatti della build CAD. Nell’edizione Online i file esportabili in comune con SolidCraft sono disegni 2D. Il documento BikeCraft, il risultato del calcolo WASM e lo script di comandi SolidCraft hanno tre strutture diverse. Nessuna delle tre è documentata come progetto 3D importabile dal menu File dell'app pubblica. [Guida all'importazione](https://docs.solidcraft.io/guide/files.html) · [Perimetro Online](../deploy/online.md)

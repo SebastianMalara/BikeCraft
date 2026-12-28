@@ -1,9 +1,8 @@
 # BikeCraft egui app (U2 Progetto core, U3 tabs)
 
-The new BikeCraft interface in egui, one UI for the native app and Online
-(WebAssembly), in the visual style of SolidCraft. Plan:
+BikeCraft uses egui for the native app and Online (WebAssembly). Plan:
 `docs/planning/ui-solidcraft-style.md` (decisions Q83–Q92, panel rules §3.7);
-technical base: `docs/planning/full-rust-native.md` and `prototypes/egui`.
+technical base: `docs/planning/full-rust-native.md`.
 
 U0 was the skeleton (shell, panel rules, one real view); U1 adds document tabs,
 the command table, six languages, canvas navigation, the packaged macOS app and
@@ -269,8 +268,7 @@ Shared pieces added while merging (package 0 follow-ups):
   (`beam.document.load`) or creates one from the project (`beam.document.create`),
   lists the modeled bodies, the rear-axle datum and the plate connections, saves
   the document, and compiles the SolidCraft plan (`beam.compile`) to a file. The
-  project and its history never change. Studio's self-hosted page builds the CAD
-  through a local SolidCraft service; here the plan is opened in SolidCraft.
+  saved project and its history are independent of the exported plan.
 - **Drivetrain lab files**: Open uses the panel file hook on every platform (the
   browser's file chooser replaces P3's pasted JSON), exports go through
   `io::export_file`, and the results show Studio's cable-position chart (target,

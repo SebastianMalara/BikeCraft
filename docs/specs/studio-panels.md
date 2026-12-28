@@ -1,5 +1,9 @@
 # Schede componenti di Studio
 
+This specification records the retired JavaScript Studio. For current
+Studio behavior, see the [egui app guide](../../apps/bikecraft-egui/README.md)
+and [Online release instructions](../deploy/online.md).
+
 La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. Dimensioni primarie illustra le quote del telaio. Manubrio adatta lo schema al tipo di piega. Forcella, Serie sterzo, Attacco, Sella, Reggisella, Ruote, Freni e Pedivelle e trasmissione hanno ciascuna un ingresso, uno schema e un editor propri. A telaio nudo le quote disponibili della forcella e delle ruote restano modificabili dalle rispettive schede.
 
 Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. Topologia e telai speciali mostra reach e stack oppure l’interasse di un telaio speciale. Tubi e costruzione collega sezioni e stazioni del grezzo al profilo corrente. Foderi verticali e Foderi orizzontali aprono il lato e il ponticello scelti nello stesso editor transazionale del carro.
@@ -16,9 +20,9 @@ the keyboard and scrolls with its palette on narrow screens.
 
 ## Come aggiungere una scheda
 
-1. Creare un modulo in `the retired Studio panel directory`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`). Telaio · Avantreno
+1. Creare un modulo in `panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`).
 2. Definire in `layout` i gruppi di righe canoniche da spostare. Ogni gruppo accetta `mount` (di default il corpo della scheda) e `rows: {primary: [...], advanced: [...]}`. I selettori individuano l’intera riga con etichetta, input e blocco. Il renderer sposta i nodi già collegati al modello e costruisce il dettaglio Avanzate. Per un selettore di sottocomponenti conservare il contenitore che abilita e nasconde i campi.
-3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. Renderer
+3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo.
 4. Importare il modulo nel registro e inserirlo in ordine nel gruppo di appartenenza di `panelGroups`. Il registro ricava da questi gruppi sia i launcher sia le definizioni da montare. Conservare l’ID della scheda quando si modificano titolo o icona, così le posizioni salvate restano valide. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
 5. Verificare gli ingressi da barra, compiti, disegno ed errore. Provare misura → campo con Invio e campo → misura con focus e puntatore. Verificare varianti, gruppi chiusi, lingua, cambio vista, quote bloccate, annulla e salvataggio/riapertura. Il runner mirato è `node scripts/studio_ux_smoke.cjs --component-panels-only`. Per lo zoom effettivo usare `--component-panels-zoom`.
 
@@ -1435,7 +1439,7 @@ Il pulsante **Vai a un’attività** e gli editor di tavola, confronto, preferen
 
 ## Responsabilità dei moduli integrati
 
-Tutti i moduli elencati hanno come radice `the retired Studio panel directory`. Ogni famiglia dispone dei propri moduli, di uno smoke e di un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
+Tutti i moduli elencati hanno come radice `panels/`. Ogni famiglia dispone dei propri moduli, di uno smoke e di un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
 
 | Thread | Schede e moduli esclusivi | Frammento e smoke esclusivi |
 |---|---|---|

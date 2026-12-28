@@ -1,5 +1,9 @@
 # UX di BikeCraft Studio
 
+This specification records the retired JavaScript Studio. For current
+Studio behavior, see the [egui app guide](../../apps/bikecraft-egui/README.md)
+and [Online release instructions](../deploy/online.md).
+
 Specifica di lavoro, aggiornata il 10 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
 
 ## Punto di partenza

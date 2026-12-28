@@ -16,9 +16,9 @@ SECTIONS = dict(zip(
     ("wizard", "interfaccia", "geometria", "disegno", "viste", "foderi-ribassati", "ruote-a-terra",
      "telai-speciali", "profilo-avatar", "cavi", "json-archivio", "elaborati", "edizioni",
      "privacy", "problemi", "glossario"),
-    (4, 4, 3, 8, 3, 3, 3, 3, 4, 3, 4, 3, 3, 3, 4, 12),
+    (4, 4, 3, 8, 3, 3, 3, 3, 4, 3, 4, 2, 3, 3, 4, 12),
 ))
-FIGURES = [f"guide-figures/{name}.webp" for name in ("workspace", "dimensions", "tube", "node", "bend", "results")]
+FIGURES = [f"guide-figures/{name}.webp" for name in ("workspace", "dimensions", "tube", "node", "bend")]
 
 
 class Page(HTMLParser):
@@ -68,7 +68,7 @@ def read(directory, name):
 
 
 def check_pages(directory):
-    pages = {name: Page(read(directory, name)) for name in (*PAGES, "privacy.html", "index.html")}
+    pages = {name: Page(read(directory, name)) for name in (*PAGES, "privacy.html")}
     for language, name in zip(LANGUAGES, PAGES):
         page = pages[name]
         assert page.get("html") == [{"lang": "pt-PT" if language == "pt" else language}]
@@ -90,12 +90,14 @@ def check_pages(directory):
                 path = urlsplit(urljoin(f"/{name}", attributes[attribute]))
                 assert not path.scheme and not path.netloc, (name, tag, path)
                 target = path.path.lstrip("/") or "index.html"
+                if directory == SOURCE and target == "index.html" and not path.fragment:
+                    # Production supplies the application entry after the web build.
+                    continue
                 assert (directory / target).is_file(), (name, target)
                 if path.fragment:
                     assert unquote(path.fragment) in pages[target].ids(), (name, attributes[attribute])
-        assert len(page.labels) > 60
+        assert len(page.labels) > 50
         assert Counter(key for key, _ in page.labels) == Counter(key for key, _ in pages[PAGES[0]].labels)
-
 
 
 def test_guide_structure_links_and_shared_figures():
@@ -105,7 +107,6 @@ def test_guide_structure_links_and_shared_figures():
     script = read(SOURCE, "guide.js")
     for api in ("localStorage", "sessionStorage", "document.cookie", "fetch(", "XMLHttpRequest"):
         assert api not in script
-
 
 
 

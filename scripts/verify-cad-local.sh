@@ -39,7 +39,8 @@ export BIKECRAFT_SOLIDCRAFT_CLI="$solidcraft"
 export BIKECRAFT_OUTPUT_DIR="$logs/output"
 export BIKECRAFT_PRESET_DIR="$logs/output/presets"
 export TMPDIR="$logs/tmp"
-export BIKECRAFT_INTEGRATION=1 BIKECRAFT_RUST_INTEGRATION=1 BIKECRAFT_FREECAD_INTEGRATION=1
+export BIKECRAFT_INTEGRATION=1 BIKECRAFT_RUST_INTEGRATION=1
+export BIKECRAFT_SOLIDCRAFT_INTEGRATION=1 BIKECRAFT_FREECAD_INTEGRATION=1
 export CARGO_TARGET_DIR="$logs/cargo"
 export BIKECRAFT_CORE_BINARY="$CARGO_TARGET_DIR/release/bikecraft-core-cli"
 unset BIKECRAFT_BUILD_TIMEOUT_SECONDS BIKECRAFT_TEST_WHEEL PYTEST_ADDOPTS PYTEST_PLUGINS
@@ -82,7 +83,7 @@ packages=(-p bikecraft-core-cli)
 if [[ "$mode" == full ]]; then
   packages+=(-p bikecraft-cli)
 fi
-if ! cargo build --release --locked "${packages[@]}" > "$logs/rust.log" 2>&1; then
+if ! cargo build --release --locked "${packages[@]}" --features bikecraft-core-cli/step > "$logs/rust.log" 2>&1; then
   tail -50 "$logs/rust.log" >&2
   echo "Exact native build failed. See $logs." >&2
   exit 1

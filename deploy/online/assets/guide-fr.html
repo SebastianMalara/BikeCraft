@@ -7,7 +7,6 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Créez en quelques étapes un cadre à modifier sur le dessin.">
   <title>Guide utilisateur · BikeCraft Studio</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="guide.css">
   <script src="guide.js" defer></script>
 </head>
@@ -229,11 +228,7 @@
         <p>Téléchargez un plan à l’échelle ou un modèle 3D selon votre édition.</p>
         <ol>
           <li>Choisissez la vue à imprimer. Ouvrez <strong data-ui="drawing.sheet">Plan à l’échelle</strong> dans la barre de vues, réglez le papier et l’échelle, puis cliquez sur <strong data-ui="sheet.prepare">Préparer le plan</strong>. Vérifiez l’aperçu et choisissez <strong data-ui="sheet.downloadPdf">Télécharger le PDF</strong> pour imprimer ou <strong data-ui="sheet.downloadSvg">Télécharger le plan en SVG</strong> pour un fichier vectoriel modifiable. Imprimez à 100 % et mesurez une cote connue sur le papier.</li>
-          <li><span class="edition">Self-hosted uniquement</span> Ouvrez <strong data-ui="build.generate">Générer la 3D</strong> dans la barre du projet et choisissez <strong data-ui="build.dialog.stepAction">Créer STEP</strong> si le module 3D optionnel est activé sur votre installation (voir la section sur les éditions). Quand <strong data-ui="freecad.downloadStep">Télécharger le STEP</strong> apparaît, téléchargez le fichier. La fenêtre de génération indique les formes prises en charge.</li>
-          <li>
-            <span class="edition">Self-hosted uniquement</span> Si SolidCraft (un éditeur CAO 3D externe) est configuré, choisissez <strong data-ui="build.dialog.solidcraftAction">Générer avec SolidCraft</strong> et attendez la fin de la génération. Dans <strong data-ui="build.results">Résultats 3D</strong>, utilisez <strong data-ui="build.native">Fichier SolidCraft</strong> pour télécharger le fichier natif modifiable ou <strong data-ui="build.solidcraftWeb.open">Ouvrir dans SolidCraft web</strong> pour le télécharger et ouvrir l’éditeur web SolidCraft dans un nouvel onglet. BikeCraft n’envoie jamais le fichier automatiquement : dans le menu anglais de SolidCraft, choisissez File → Open from computer (« Ouvrir depuis l’ordinateur ») et sélectionnez le fichier téléchargé. Pour faire pivoter l’aperçu 3D dans Studio, ouvrez <strong data-ui="cadPreview.open">Explorer le modèle 3D</strong> et faites-le glisser.
-            <figure><img src="guide-figures/results.webp" width="931" height="704" loading="lazy" decoding="async" alt="Aperçu CAO du cadre généré dans Self-hosted, ouvert depuis les résultats 3D."></figure>
-          </li>
+          <li><span class="edition">Application de bureau</span> Ouvrez le projet dans l’application native et utilisez l’export STEP dans la vue 3D.</li>
         </ol>
       </section>
 
@@ -242,7 +237,7 @@
         <p>Utilisez la même géométrie dans Studio avec les fonctions dont vous avez besoin.</p>
         <ol>
           <li><span class="edition">Online uniquement</span> Fonctionne dans le navigateur sans installation pour dessiner en 2D, examiner les cotes et préparer les plans à l’échelle. Utilise WebAssembly, une technologie du navigateur qui exécute les calculs sur votre appareil sans envoyer le projet à un serveur.</li>
-          <li><span class="edition">Self-hosted uniquement</span> S’installe sur votre ordinateur ou serveur d’atelier depuis l’archive prête à l’emploi ou avec Docker (un outil qui exécute le programme dans un conteneur préconfiguré). Ajoute la CAO 3D et le STEP via OCP (le module optionnel de géométrie 3D) ou SolidCraft/FreeCAD, les commandes en terminal (CLI) et MCP (un protocole reliant des assistants et outils externes).</li>
+          <li><span class="edition">Application de bureau</span> Studio est disponible en application native sur macOS, Linux et Windows, avec export STEP intégré.</li>
           <li>Pour passer d’une édition à l’autre à tout moment, téléchargez le projet avec <strong data-ui="project.save">Enregistrer en JSON</strong> et ouvrez-le avec <strong data-ui="project.open">Ouvrir un JSON</strong> dans l’autre édition.</li>
         </ol>
       </section>
@@ -252,7 +247,7 @@
         <p>Choisissez où restent vos données et ce que vous partagez avec d’autres.</p>
         <ol>
           <li><span class="edition">Online uniquement</span> Les projets et révisions archivées restent dans les données de site de ce navigateur : gardez une copie JSON avant d’effacer les données du navigateur. Consultez <a href="privacy.html?lang=fr">Notice de confidentialité d’Online</a> pour voir ce qui est conservé et comment l’effacer.</li>
-          <li><span class="edition">Self-hosted uniquement</span> Les révisions et résultats 3D sont stockés sur le serveur hébergeant Studio : utilisez une installation dont vous connaissez le responsable et demandez comment sont conservés ou supprimés les fichiers. Le guide et les figures restent lisibles sans Internet tant que ce serveur est accessible. En mode multiutilisateur, consultez la notice de confidentialité sur la page Compte. Le partage nominatif inclut les mensurations enregistrées dans les révisions.</li>
+          <li><span class="edition">Application de bureau</span> Les révisions et les réglages sont conservés sur votre appareil. Exportez une copie JSON pour transférer le projet.</li>
           <li>Avant de remettre un fichier JSON, vérifiez s’il contient les mensurations du cycliste et partagez les seules données utiles.</li>
         </ol>
       </section>

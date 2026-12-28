@@ -9,13 +9,26 @@ from urllib.parse import urlsplit
 from .diagnostics import PublicInputError
 
 from .multiuser import _digest_secret
-from .selfhost import validate_network
+
+
+def _archive_origin(origin):
+    try:
+        url = urlsplit(origin)
+        _ = url.port  # Reject malformed ports before opening the connection.
+    except ValueError:
+        raise ValueError('Public origin must be http(s)://host[:port], without a path.') from None
+    if (url.scheme not in ('http', 'https') or not url.hostname or url.username
+            or url.password or url.path or url.query or url.fragment
+            or any(c.isspace() for c in origin)):
+        raise ValueError('Public origin must be http(s)://host[:port], without a path.')
+    if url.scheme == 'http' and url.hostname != '127.0.0.1':
+        raise ValueError('The archive origin must use HTTPS or IPv4 loopback HTTP.')
+    return url
 
 
 class ArchiveBridge:
     def __init__(self, origin, token_file):
-        validate_network('127.0.0.1', origin)
-        self.origin = urlsplit(origin)
+        self.origin = _archive_origin(origin)
         self._token_file = Path(token_file)
         self._read_token()
 

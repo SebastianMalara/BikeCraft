@@ -7,7 +7,6 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="In pochi passaggi ottieni un telaio da modificare nel disegno.">
   <title>Guida utente · BikeCraft Studio</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="guide.css">
   <script src="guide.js" defer></script>
 </head>
@@ -228,11 +227,7 @@
         <p>Scarica una tavola in scala oppure un modello 3D, secondo l’edizione.</p>
         <ol>
           <li>Scegli la vista che vuoi stampare. Apri <strong data-ui="drawing.sheet">Tavola in scala</strong> nella barra delle viste, imposta foglio e scala, poi premi <strong data-ui="sheet.prepare">Prepara tavola</strong>. Controlla l’anteprima e usa <strong data-ui="sheet.downloadPdf">Scarica PDF</strong> per stampare oppure <strong data-ui="sheet.downloadSvg">Scarica tavola SVG</strong> per un file vettoriale modificabile. Per mantenere la scala, stampa al 100% e misura una quota nota su carta.</li>
-          <li><span class="edition">Solo Self-hosted</span> Apri <strong data-ui="build.generate">Genera 3D</strong> nella barra del progetto e scegli <strong data-ui="build.dialog.stepAction">Crea STEP</strong> se il modulo 3D opzionale è attivo sulla tua installazione (vedi la sezione sulle edizioni). Quando compare <strong data-ui="freecad.downloadStep">Scarica STEP</strong>, scarica il file. Le forme supportate sono indicate nella finestra di generazione.</li>
-          <li>
-            <span class="edition">Solo Self-hosted</span> Se hai configurato SolidCraft (un editor CAD 3D esterno), scegli <strong data-ui="build.dialog.solidcraftAction">Genera con SolidCraft</strong> e attendi il completamento. In <strong data-ui="build.results">Risultati 3D</strong>, usa <strong data-ui="build.native">File SolidCraft</strong> per scaricare il file nativo modificabile oppure <strong data-ui="build.solidcraftWeb.open">Apri in SolidCraft web</strong> per scaricarlo e aprire l’editor web di SolidCraft in una nuova scheda. BikeCraft non invia il file in automatico: nel menu in inglese di SolidCraft scegli File → Open from computer («Apri dal computer») e indica il file appena scaricato. Per ruotare l’anteprima 3D dentro Studio, apri <strong data-ui="cadPreview.open">Esplora il modello 3D</strong> e trascinalo.
-            <figure><img src="guide-figures/results.webp" width="931" height="704" loading="lazy" decoding="async" alt="Anteprima CAD del telaio generato nella Self-hosted, aperta dai Risultati 3D."></figure>
-          </li>
+          <li><span class="edition">Desktop</span> Apri il progetto nell’app nativa e seleziona l’esportazione STEP nella vista 3D.</li>
         </ol>
       </section>
 
@@ -241,7 +236,7 @@
         <p>Usa la stessa geometria in Studio, con le funzioni che ti servono.</p>
         <ol>
           <li><span class="edition">Solo Online</span> Funziona subito nel browser, senza installazione, per progettare in 2D, controllare le quote e preparare tavole in scala. Usa WebAssembly, una tecnologia del browser che fa i calcoli sul tuo dispositivo senza inviare il progetto a un server.</li>
-          <li><span class="edition">Solo Self-hosted</span> Si installa sul tuo computer o sul server d’officina dall’archivio pronto o con Docker (uno strumento che avvia il programma in un contenitore già configurato). Aggiunge l’esportazione 3D e STEP tramite OCP (il modulo opzionale di geometria 3D) o SolidCraft/FreeCAD, i comandi da terminale (CLI) e MCP (un protocollo per collegare assistenti e strumenti esterni).</li>
+          <li><span class="edition">Desktop</span> Studio gira come app nativa su macOS, Linux e Windows, con esportazione STEP integrata.</li>
           <li>Per passare da un’edizione all’altra in qualsiasi momento, scarica il progetto con <strong data-ui="project.save">Salva JSON</strong> e riaprilo con <strong data-ui="project.open">Apri JSON</strong> nella destinazione.</li>
         </ol>
       </section>
@@ -251,7 +246,7 @@
         <p>Scegli dove restano i dati e che cosa condividere con altri.</p>
         <ol>
           <li><span class="edition">Solo Online</span> Progetti e revisioni dell’archivio restano nei dati del sito di questo browser: salva una copia JSON prima di svuotare i dati del browser. Consulta <a href="privacy.html?lang=it">Informativa privacy di Online</a> per verificare cosa viene conservato e come cancellarlo.</li>
-          <li><span class="edition">Solo Self-hosted</span> Revisioni e risultati 3D sono gestiti dal server che ospita Studio: usa un’installazione di cui conosci il gestore e chiedi come conserva o elimina i file. Guida e figure funzionano anche senza Internet finché quel server è raggiungibile. In modalità multiutente consulta Privacy e dati Self-hosted nella pagina Account. Le condivisioni nominative includono le misure salvate nelle revisioni.</li>
+          <li><span class="edition">Desktop</span> Revisioni e impostazioni vengono conservate sul dispositivo. Esporta una copia JSON per trasferire il progetto.</li>
           <li>Prima di consegnare un file JSON a terzi, controlla se include misure del ciclista e condividi solo i dati necessari.</li>
         </ol>
       </section>
