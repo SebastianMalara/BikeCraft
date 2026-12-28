@@ -419,6 +419,10 @@ fn texts() -> Vec<(String, String, String, String)> {
         }
         let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         for (key, value) in table.as_object().unwrap() {
+            // `recorded.` keeps main's words for the files a program reads.
+            if key.starts_with("recorded.") {
+                continue;
+            }
             if let Some(lang) = file.strip_prefix("studio.") {
                 if let Some(text) = value.as_str() {
                     out.push((file.clone(), key.clone(), lang.trim_end_matches(".json").into(), text.into()));

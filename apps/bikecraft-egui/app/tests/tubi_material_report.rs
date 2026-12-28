@@ -594,7 +594,8 @@ fn chosen_alloys_give_exact_grams() {
     }
 }
 
-/// TIG asked for on a carbon tube: the refusal gives the reason in Italian.
+/// TIG asked for on a carbon tube: the refusal gives the reason in Italian, in
+/// the warning's words.
 #[test]
 fn a_refused_joining_edit_names_the_method_and_material() {
     let mut doc = bridge_doc();
@@ -603,5 +604,5 @@ fn a_refused_joining_edit_names_the_method_and_material() {
     a.open_command("joints");
     a.form_instant("frame_method", "tig");
     let said = a.panel().and_then(|p| p.error.clone()).unwrap_or_default();
-    assert_eq!(said, "Saldatura TIG: non adatto a tubi di questo materiale: Carbonio (composito generico).");
+    assert_eq!(said, "Orizzontale → tubo sterzo: materiale non adatto al metodo scelto (Carbonio, Saldatura TIG)");
 }
