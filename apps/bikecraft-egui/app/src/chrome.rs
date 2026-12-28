@@ -733,6 +733,19 @@ pub(crate) fn show_dialog(
     name: &str,
     width: f32,
     actions: widgets::Actions,
+    reason: Option<(&str, bool)>,
+    body: &mut dyn FnMut(&mut Ui),
+) -> (Option<usize>, Rect) {
+    show_dialog_hint(ctx, name, width, actions, reason, None, body)
+}
+
+pub(crate) fn show_dialog_hint(
+    ctx: &egui::Context,
+    name: &str,
+    width: f32,
+    actions: widgets::Actions,
+    reason: Option<(&str, bool)>,
+    hint: Option<&str>,
     body: &mut dyn FnMut(&mut Ui),
 ) -> (Option<usize>, Rect) {
     // The frame of the dialog and a margin around it.
@@ -744,13 +757,65 @@ pub(crate) fn show_dialog(
         ui.set_max_height(room.y);
         crate::settings::show_scroll_thumb(ui.style_mut());
         let (height, stacked) = widgets::actions_height(ui, width, actions);
+        let t = theme::tokens(ctx);
+        let is_err = reason.is_some_and(|(_, is_err)| is_err);
+        let reason_color = if is_err { t.error } else { t.text_dim };
+        let sp = ui.spacing().item_spacing.y;
+        let small_font = theme::font(size::FONT_SMALL);
+        // F2: match main's `RichText::new(e).color(t.error)` font (`TextStyle::Body`, FONT_LABEL).
+        let body_font = egui::TextStyle::Body.resolve(ui.style());
+        let small_line_h = ui.fonts_mut(|f| f.row_height(&small_font));
+        let hint_galley = hint.map(|text| ui.painter().layout(text.to_owned(), small_font.clone(), t.text_dim, width));
+        let hint_room = hint_galley.as_ref().map_or(0.0, |g| g.size().y + 4.0 + sp);
+        let max_reason_h = (small_line_h * 4.0).min((room.y - height - hint_room - 64.0).max(0.0));
+        let (reason_galley, reason_overflow) = match reason {
+            Some((text, _)) => {
+                // S3: short refusals use body size like main; compact small size stays for
+                // non-error hints ("Choose at least one row.") and truncated long refusals.
+                let primary_font = if is_err { body_font } else { small_font.clone() };
+                let full = ui.painter().layout(text.to_owned(), primary_font, reason_color, width);
+                if full.size().y <= max_reason_h {
+                    (Some(full), None)
+                } else {
+                    let mut job = egui::text::LayoutJob::simple(text.to_owned(), small_font, reason_color, width);
+                    job.wrap.max_rows = (max_reason_h / small_line_h.max(1.0)).floor().max(1.0) as usize;
+                    job.wrap.overflow_character = Some('…');
+                    let short = ui.fonts_mut(|f| f.layout_job(job));
+                    (Some(short), Some(text))
+                }
+            }
+            None => (None, None),
+        };
+        let reason_room = reason_galley.as_ref().map_or(0.0, |g| g.size().y + 6.0 + sp);
         let scroll = egui::ScrollArea::vertical()
-            .max_height(room.y - height - 12.0 - 2.0 * ui.spacing().item_spacing.y)
+            .max_height((room.y - height - reason_room - hint_room - 12.0 - 2.0 * sp).max(0.0))
             .min_scrolled_height(0.0)
             .auto_shrink([false, true]);
-        widgets::scroll_body(ui, scroll, body);
+        widgets::scroll_body(ui, scroll, &mut |ui| {
+            body(ui);
+            if let Some(full_text) = reason_overflow {
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(egui::RichText::new(full_text).size(size::FONT_SMALL).color(reason_color)).wrap());
+            }
+        });
+        if let Some(galley) = reason_galley {
+            ui.add_space(6.0);
+            let (rect, resp) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
+            ui.painter().galley(rect.min, galley, reason_color);
+            if let Some((text, _)) = reason {
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+            }
+        }
+        if let Some(galley) = hint_galley {
+            ui.add_space(4.0);
+            let (rect, resp) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
+            ui.painter().galley(rect.min, galley, t.text_dim);
+            if let Some(text) = hint {
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+            }
+        }
         ui.add_space(12.0);
-        clicked = widgets::dialog_actions(ui, stacked, actions);
+        clicked = widgets::dialog_actions(ui, stacked, actions, reason.map(|(text, _)| text));
     });
     (clicked, modal.response.rect)
 }
@@ -768,7 +833,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
             (lang.t("panel.stay"), widgets::Kind::Quiet, true),
         ];
         let skip = usize::from(app.check_typed(app.form().as_ref()));
-        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions[skip..], &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "pending", 360.0, &actions[skip..], None, &mut |ui| {
             modal_title(ui, lang.t("pending_title"));
             ui.add_space(6.0);
             ui.label(lang.t(if skip == 0 { "pending_body" } else { "p4.runInputs" }));
@@ -791,7 +856,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 (lang.t("dont_save"), widgets::Kind::Secondary, true),
                 (lang.t("cancel"), widgets::Kind::Quiet, true),
             ];
-            let (clicked, _) = show_dialog(&ctx, "close-doc", 400.0, &actions, &mut |ui| {
+            let (clicked, _) = show_dialog(&ctx, "close-doc", 400.0, &actions, None, &mut |ui| {
                 modal_title(ui, &lang.f("close_title", &[("name", &name)]));
                 ui.add_space(6.0);
                 ui.label(lang.t("close_body"));
@@ -813,7 +878,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
                 return;
             }
             let actions = [(lang.t("cancel"), widgets::Kind::Primary, true), (lang.t("quit_anyway"), widgets::Kind::Secondary, true)];
-            let (clicked, _) = show_dialog(&ctx, "quit", 400.0, &actions, &mut |ui| {
+            let (clicked, _) = show_dialog(&ctx, "quit", 400.0, &actions, None, &mut |ui| {
                 modal_title(ui, lang.t("quit_title"));
                 ui.add_space(6.0);
                 if dirty.len() == 1 {
@@ -836,7 +901,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     if let Some(mut link) = app.link_dialog.take() {
         let actions =
             [(lang.t("import_action"), widgets::Kind::Primary, !link.trim().is_empty()), (lang.t("cancel"), widgets::Kind::Quiet, true)];
-        let (clicked, _) = show_dialog(&ctx, "bgc-link", 440.0, &actions, &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "bgc-link", 440.0, &actions, None, &mut |ui| {
             modal_title(ui, lang.t("paste_link"));
             ui.add_space(8.0);
             ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY).hint_text("https://…"))
@@ -853,7 +918,7 @@ pub fn dialogs(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
     crate::forms::diagram::import_review(app, ui);
     if app.about_open {
-        let (clicked, _) = show_dialog(&ctx, "about", 420.0, &[(lang.t("ok"), widgets::Kind::Primary, true)], &mut |ui| {
+        let (clicked, _) = show_dialog(&ctx, "about", 420.0, &[(lang.t("ok"), widgets::Kind::Primary, true)], None, &mut |ui| {
             let title = ui.label(RichText::new("BikeCraft").font(theme::font_semibold(size::FONT_PAGE_HEADING)));
             crate::a11y::heading(ui, &title, "BikeCraft");
             ui.label(env!("CARGO_PKG_VERSION"));

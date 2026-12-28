@@ -629,6 +629,7 @@ fn evidence(reference: String, note: &str) -> Value {
 fn document(
     row: usize,
     values: Map<String, Value>,
+    source_values: Map<String, Value>,
     evidence: Map<String, Value>,
     resources: &Resources,
 ) -> Result<Value, HostError> {
@@ -644,7 +645,7 @@ fn document(
     )
     .map_err(|e| fail(format!("Row {row}: invalid frame geometry: {}", e.message)))?;
     Ok(
-        json!({"row": row, "document": normalized["document"], "assumed_fields": normalized["assumed_fields"]}),
+        json!({"row": row, "document": normalized["document"], "source_values": source_values, "assumed_fields": normalized["assumed_fields"]}),
     )
 }
 
@@ -793,6 +794,7 @@ fn tabular(
     for row in rows.map_or(order, <[usize]>::to_vec) {
         let record = &selected[&row];
         let mut values = Map::new();
+        let mut source_values = Map::new();
         let mut proof = Map::new();
         for (column, binding) in columns {
             let (field, unit) = (
@@ -801,7 +803,9 @@ fn tabular(
             );
             let number = parse_number(&record[column], mark)
                 .map_err(|e| fail(format!("Row {row}, column {column}: {e}")))?;
-            values.insert(field.into(), json!(number * factor(unit)));
+            let normalized_value = json!(number * factor(unit));
+            values.insert(field.into(), normalized_value.clone());
+            source_values.insert(field.into(), normalized_value);
             proof.insert(
                 field.into(),
                 evidence(
@@ -830,7 +834,7 @@ fn tabular(
                 ),
             );
         }
-        results.push(document(row, values, proof, resources)?);
+        results.push(document(row, values, source_values, proof, resources)?);
     }
     Ok(json!({
         "preset_id": identifier, "csv_sha256": digest, "results": results,
@@ -948,6 +952,7 @@ fn vertical(
     let digest = sha256_hex(csv_text.as_bytes());
     let identifier = preset_id(preset);
     let mut values = Map::new();
+    let mut source_values = Map::new();
     let mut proof = Map::new();
     for (label, binding) in columns {
         let (_, raw, _, source_rows) = found.iter().find(|f| &f.0 == label).unwrap();
@@ -957,7 +962,9 @@ fn vertical(
         );
         let number = parse_number(raw, mark)
             .map_err(|e| fail(format!("Row {}, label {label}: {e}", source_rows[0])))?;
-        values.insert(field.into(), json!(number * factor(unit)));
+        let normalized_value = json!(number * factor(unit));
+        values.insert(field.into(), normalized_value.clone());
+        source_values.insert(field.into(), normalized_value);
         let list: Vec<String> = source_rows.iter().map(usize::to_string).collect();
         proof.insert(
             field.into(),
@@ -972,7 +979,7 @@ fn vertical(
     }
     values.insert("source_id".into(), json!("user-csv"));
     values.insert("name".into(), json!("Imported CSV geometry — row 0"));
-    let result = document(0, values, proof, resources)?;
+    let result = document(0, values, source_values, proof, resources)?;
     let duplicates = sorted(found.iter().filter(|f| f.3.len() > 1).map(|f| f.0.clone()));
     let mut warnings = Vec::new();
     if !duplicates.is_empty() {

@@ -655,7 +655,7 @@ pub(crate) fn import_review(app: &mut BikeCraftApp, ui: &mut Ui) {
     }
     let ctx = ui.ctx().clone();
     let actions = [(lang.t("cancel"), widgets::Kind::Quiet, true)];
-    let (clicked, rect) = crate::chrome::show_dialog(&ctx, "import-review", 480.0, &actions, &mut |ui| {
+    let (clicked, rect) = crate::chrome::show_dialog(&ctx, "import-review", 480.0, &actions, None, &mut |ui| {
         crate::chrome::modal_title(ui, lang.t("import").trim_end_matches('…'));
         ui.add_space(6.0);
         waiting(ui, lang, status, true);

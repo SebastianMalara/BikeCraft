@@ -334,7 +334,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &Ui) {
         let mut footer = ui.new_child(
             egui::UiBuilder::new().max_rect(foot.shrink2(vec2(14.0, 10.0))).layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        match widgets::dialog_actions(&mut footer, stacked, &actions) {
+        match widgets::dialog_actions(&mut footer, stacked, &actions, None) {
             Some(0) => outcome = Outcome::Create,
             Some(_) => outcome = Outcome::Cancel,
             None => {}

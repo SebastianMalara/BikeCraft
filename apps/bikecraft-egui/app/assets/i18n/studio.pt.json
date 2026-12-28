@@ -1688,7 +1688,7 @@
   "import.warning.rear": "O modo do triângulo traseiro do ficheiro não é convertido. É usado o comprimento predefinido.",
   "import.warning.seat": "O ângulo do tubo do selim refere-se à corda do movimento pedaleiro ao topo do tubo.",
   "import.warning.sag": "Forqueta de suspensão: comprimento do ficheiro, sem descontar o sag.",
-  "import.warning.stack": "Não é possível calcular o stack a partir deste ficheiro: é usado o da predefinição, verifica-o.",
+  "import.warning.stack": "Não é possível calcular o stack a partir deste ficheiro: é usado o da predefinição, verifique-o.",
   "import.warning.seatAngle": "É mantido o ângulo predefinido do tubo do selim. O ficheiro pode referir-se ao espigão em vez da corda do tubo.",
   "import.warning.seatLength": "A cota do tubo do selim no ficheiro não é medida do centro ao topo. É usado o comprimento predefinido.",
   "import.warning.table": "A importação lê as cotas de uma tabela CSV.",
