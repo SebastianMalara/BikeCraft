@@ -747,6 +747,32 @@ fn import_review_bikegeocalc_calculated_rows_and_headset_tilt() {
         assert!(!labels[in_file_pos..calc_pos].iter().any(|l| l.contains(derived)), "{derived} must not sit under In the file: {:?}", &labels[in_file_pos..calc_pos]);
         assert!(labels[calc_pos..].iter().any(|l| l.contains(derived)), "{derived} should sit under Calculated by BikeCraft: {:?}", &labels[calc_pos..]);
     }
+    // N1: signed angles live under In the file with the file's own sign and BikeCraft's opposite sign on line 2.
+    assert!(
+        labels[in_file_pos..calc_pos].iter().any(|l| l == "Angle · stemAngle: -7°; BikeCraft 7°"),
+        "N1: stemAngle must sit under In the file with BikeCraft 7°: {:?}",
+        &labels[in_file_pos..calc_pos]
+    );
+    assert!(
+        labels[in_file_pos..calc_pos].iter().any(|l| l == "Tilt · saddleAngle: -2°; BikeCraft 2°"),
+        "N1: saddleAngle must sit under In the file with BikeCraft 2°: {:?}",
+        &labels[in_file_pos..calc_pos]
+    );
+
+    // N1 + S2: altered reach (390 vs coordinate-derived 382), prefixed with space + BOM (as core accepts).
+    let mut conflict: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    conflict["reach"] = serde_json::json!(390);
+    let bom_spaced = format!(" \u{feff}{conflict}");
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road-conflict.json".into(), &bom_spaced);
+    settle(&mut h);
+    let cl = dialog_labels(&h);
+    let c_in_file = cl.iter().position(|l| l == "In the file").expect("In the file heading");
+    let c_calc = cl.iter().position(|l| l == "Calculated by BikeCraft").expect("Calculated by BikeCraft heading");
+    assert!(
+        cl[c_in_file..c_calc].iter().any(|l| l == "C — Reach · reach: 390 mm; BikeCraft 382 mm"),
+        "N1+S2: space+BOM altered Reach must show BikeCraft 382 mm under In the file: {:?}",
+        &cl[c_in_file..c_calc]
+    );
 
     let mut json: serde_json::Value = serde_json::from_str(&raw).unwrap();
     json.as_object_mut().unwrap().remove("headsetBottomStack");
@@ -837,12 +863,30 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
         status_texts(&h)
     );
 
-    // M2 + S4: tabular & vertical CSV with explicit zero seat_stay_drop=0 and mixed bad row (inset=40, drop=600).
-    let mixed_preset = serde_json::json!({
-        "layout": "tabular",
-        "delimiter": ",",
-        "decimal": ".",
-        "columns": {
+    // S4: validated preset helper matching the picker's validate_preset contract.
+    let make_preset = |name: &str, columns: serde_json::Value, vertical: bool| {
+        let mut raw = serde_json::json!({
+            "schema_version": 1,
+            "name": name,
+            "delimiter": ",",
+            "decimal_mark": ".",
+            "seat_angle_reference": "bb_to_seat_top_chord",
+            "columns": columns,
+        });
+        if vertical {
+            raw["layout"] = serde_json::json!("vertical");
+            raw["label_column"] = serde_json::json!("label");
+            raw["value_column"] = serde_json::json!("value");
+            raw["unit_column"] = serde_json::json!("unit");
+        }
+        let valid = bikecraft_host::csv_import::validate_preset(&raw).expect("valid preset");
+        bikecraft_egui::app::CsvPreset::File(format!("{name}.json"), valid)
+    };
+
+    // M2 + N2 + S4: 3-row tabular CSV (rows 0 and 1 bad with same sentence, row 2 good with explicit zero SSDrop).
+    let mixed_preset = make_preset(
+        "mixed",
+        serde_json::json!({
             "Reach": {"field": "reach", "unit": "mm"},
             "Stack": {"field": "stack", "unit": "mm"},
             "HA": {"field": "head_angle", "unit": "deg"},
@@ -853,14 +897,18 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
             "Drop": {"field": "bb_drop", "unit": "mm"},
             "Inset": {"field": "seat_joint_inset", "unit": "mm"},
             "SSDrop": {"field": "seat_stay_drop", "unit": "mm"}
-        }
-    });
-    let mixed_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,Inset,SSDrop\n382,600,69.5,155,74,500,420,85,40,600\n402,600,69.5,155,74,500,420,85,40,0\n";
+        }),
+        false,
+    );
+    let mixed_csv = "Reach,Stack,HA,HT,SA,ST,CS,Drop,Inset,SSDrop\n\
+382,600,69.5,155,74,500,420,85,40,600\n\
+382,600,69.5,155,74,500,420,85,40,600\n\
+402,600,69.5,155,74,500,420,85,40,0\n";
     app(&mut h).review_csv(
         "mixed.csv".into(),
         bikecraft_egui::app::CsvImport {
             text: mixed_csv.into(),
-            preset: bikecraft_egui::app::CsvPreset::File("mixed.json".into(), mixed_preset),
+            preset: mixed_preset,
             length: None,
             angle: None,
             models: Vec::new(),
@@ -869,7 +917,6 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
         },
     );
     settle(&mut h);
-    // Preview bad row 0 while row 1 (explicit zero SSDrop) is also chosen: button enabled, exact refusal in body.
     let bad_err = {
         let r = app(&mut h).import_review.as_ref().unwrap();
         let doc0 = match &r.source {
@@ -879,22 +926,52 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
         let err = app(&mut h).engine.normalize(&doc0).unwrap_err();
         app(&mut h).host_error(&err)
     };
-    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 2 projects");
-    assert!(!btn.accesskit_node().is_disabled(), "good chosen row 1 keeps Import enabled");
+    let row0_err = format!("Row 0: {bad_err}");
+    let row1_err = format!("Row 1: {bad_err}");
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 3 projects");
+    assert!(!btn.accesskit_node().is_disabled(), "good chosen row 2 keeps Import enabled");
     assert!(dialog_labels(&h).iter().any(|l| l.contains(&bad_err)), "bad row refusal must show in body: {bad_err:?} in {:?}", dialog_labels(&h));
-    // F4: previewing a bad row while a good row is ticked announces its reason once.
+    // N2: previewing bad row 0 announces with row identity.
     assert!(
-        alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}').contains(&bad_err)),
-        "F4: preview refusal must be announced: {:?}",
+        alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}') == row0_err),
+        "N2: bad row 0 preview must announce {row0_err:?}, got {:?}",
         alert_texts(&h)
     );
-    // Switch preview to row 1: explicit zero seat_stay_drop must show 0 mm, never "—".
+    // N2: bad row 0 -> bad row 1 (same bare error) announces Row 1 once; settled frame announces nothing.
     app(&mut h).show_csv_model(1);
     settle(&mut h);
-    let r1_labels = dialog_labels(&h);
-    assert!(!r1_labels.iter().any(|l| l.contains("Seatstay drop") && l.contains(": —")), "explicit 0 seat_stay_drop must not show dash: {r1_labels:?}");
-    assert!(r1_labels.iter().any(|l| l.contains("Seatstay drop: 0 mm")), "explicit 0 seat_stay_drop must show 0 mm: {r1_labels:?}");
-    // Good preview (row 1), ONLY bad row 0 ticked -> button disabled and reason names Row 0 (F5).
+    let alert_row1 = alert_texts(&h);
+    assert!(
+        alert_row1.iter().any(|a| a.trim_end_matches('\u{200b}') == row1_err),
+        "N2: bad -> bad with same sentence must announce {row1_err:?}, got {alert_row1:?}"
+    );
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), alert_row1, "N2: settled frame must not re-announce");
+    // N2: none ticked, good row 2 -> bad row 0 announces Row 0 alongside chooseRow status.
+    if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        csv.chosen.clear();
+    }
+    app(&mut h).show_csv_model(2);
+    settle(&mut h);
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert!(
+        status_texts(&h).iter().any(|s| s.trim_end_matches('\u{200b}') == "Choose at least one row."),
+        "N2: chooseRow status expected with no row ticked: {:?}",
+        status_texts(&h)
+    );
+    assert!(
+        alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}') == row0_err),
+        "N2: bad preview with no row ticked must announce {row0_err:?}, got {:?}",
+        alert_texts(&h)
+    );
+    // Switch preview to good row 2: explicit zero seat_stay_drop must show 0 mm, never "—".
+    app(&mut h).show_csv_model(2);
+    settle(&mut h);
+    let r2_labels = dialog_labels(&h);
+    assert!(!r2_labels.iter().any(|l| l.contains("Seatstay drop") && l.contains(": —")), "explicit 0 seat_stay_drop must not show dash: {r2_labels:?}");
+    assert!(r2_labels.iter().any(|l| l.contains("Seatstay drop: 0 mm")), "explicit 0 seat_stay_drop must show 0 mm: {r2_labels:?}");
+    // Good preview (row 2), ONLY bad row 0 ticked -> button disabled and reason names Row 0 (F5).
     if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
         csv.chosen.clear();
         csv.chosen.insert(0);
@@ -902,32 +979,41 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     settle(&mut h);
     let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
     assert!(btn.accesskit_node().is_disabled(), "only bad row selected must disable Import");
-    assert!(
-        btn.accesskit_node().description().as_deref().is_some_and(|d| d.starts_with("Row 0: ") && d.contains(&bad_err)),
-        "F5: reason must name Row 0: {:?}",
-        btn.accesskit_node().description()
-    );
-    // Tick both rows, press real Import button -> row 1 opens with ground reading, toast reports failed row 0.
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some(row0_err.as_str()), "F5: reason must name Row 0");
+    // Preview bad row 0 while ONLY row 0 is ticked -> one alert, shown once above buttons.
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    let shown_count = dialog_labels(&h).iter().filter(|l| l.as_str() == row0_err).count();
+    assert_eq!(shown_count, 1, "N2: same-row refusal must appear once above buttons, got {shown_count}");
+    let matching_alerts = alert_texts(&h).into_iter().filter(|a| a.trim_end_matches('\u{200b}') == row0_err).count();
+    assert_eq!(matching_alerts, 1, "N2: same-row refusal must produce one alert");
+    assert!(!dialog_labels(&h).iter().any(|l| l.contains("; Ground ")), "bad previewed row shows no second values");
+    // Tick row 0 and row 2, press real Import button -> exact opened tab count, ground reading, exact toast.
+    let docs_before = app(&mut h).docs.len();
     if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        csv.chosen.clear();
         csv.chosen.insert(0);
-        csv.chosen.insert(1);
+        csv.chosen.insert(2);
     }
     settle(&mut h);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 2 projects").click();
     settle(&mut h);
     assert!(app(&mut h).import_review.is_none(), "Import closes dialog");
-    assert!(app(&mut h).toasts.iter().any(|t| t.kind == bikecraft_egui::app::ToastKind::Error), "failed row toast expected: {:?}", app(&mut h).toasts.iter().map(|t| &t.text).collect::<Vec<_>>());
-    assert!(app(&mut h).doc().drawing.name.contains("row 1") || dialog_labels(&h).iter().any(|l| l.contains("395.5 mm")), "good row 1 should be open");
+    assert_eq!(app(&mut h).docs.len(), docs_before + 1, "S4: only valid row 2 must open");
+    let opened_doc = app(&mut h).doc().document.clone();
+    let opened_drawing = app(&mut h).engine.side(&opened_doc, "en").expect("opened row 2 draws");
+    let opened_reach = bikecraft_egui::engine::Engine::field_value(&opened_drawing, "reach", false).expect("opened reach");
+    assert!((opened_reach - 395.5).abs() < 0.1, "S4: opened ground reach expected 395.5, got {opened_reach}");
+    assert!(
+        app(&mut h).toasts.iter().any(|t| t.kind == bikecraft_egui::app::ToastKind::Error && t.text == bad_err),
+        "S4: exact failed-row toast {bad_err:?} expected in {:?}",
+        app(&mut h).toasts.iter().map(|t| (&t.kind, &t.text)).collect::<Vec<_>>()
+    );
 
-    // M2 vertical CSV explicit zero seat_stay_drop.
-    let v_preset = serde_json::json!({
-        "layout": "vertical",
-        "delimiter": ",",
-        "decimal": ".",
-        "label_column": "label",
-        "value_column": "value",
-        "unit_column": "unit",
-        "columns": {
+    // M2 vertical CSV explicit zero seat_stay_drop (validated preset).
+    let v_preset = make_preset(
+        "vertical",
+        serde_json::json!({
             "Reach": {"field": "reach", "unit": "mm"},
             "Stack": {"field": "stack", "unit": "mm"},
             "HA": {"field": "head_angle", "unit": "deg"},
@@ -937,14 +1023,15 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
             "CS": {"field": "chainstay", "unit": "mm"},
             "Drop": {"field": "bb_drop", "unit": "mm"},
             "SSDrop": {"field": "seat_stay_drop", "unit": "mm"}
-        }
-    });
+        }),
+        true,
+    );
     let v_csv = "label,value,unit\nReach,382,mm\nStack,600,mm\nHA,69.5,°\nHT,155,mm\nSA,74,°\nST,500,mm\nCS,420,mm\nDrop,85,mm\nSSDrop,0,mm\n";
     app(&mut h).review_csv(
         "vertical.csv".into(),
         bikecraft_egui::app::CsvImport {
             text: v_csv.into(),
-            preset: bikecraft_egui::app::CsvPreset::File("v.json".into(), v_preset),
+            preset: v_preset,
             length: None,
             angle: None,
             models: Vec::new(),
@@ -956,14 +1043,23 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     let v_labels = dialog_labels(&h);
     assert!(v_labels.iter().any(|l| l.contains("Seatstay drop: 0 mm")), "vertical explicit 0 must show 0 mm: {v_labels:?}");
 
-    // M3: very long refusal (8 x ~500-char absent column names) on 390x844 phone keeps buttons on screen.
+    // S3: short CSV refusal sits above the unit hint on 390x844 phone.
     let mut hp = harness_sized(Vec2::new(390.0, 844.0), 1.0, Lang::En);
+    let bad_csv_s3 = scratch("bad-s3.csv");
+    std::fs::write(&bad_csv_s3, "Reach,Stack\nnot_a_number,600\n").unwrap();
+    open_file(&mut hp, Purpose::Csv, bad_csv_s3);
+    let s3_err = app(&mut hp).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
+    let s3_labels = dialog_labels(&hp);
+    let s3_err_idx = s3_labels.iter().position(|l| l == &s3_err).expect("S3 short error label");
+    let s3_hint_idx = s3_labels.iter().position(|l| l.contains("inches or cm")).expect("S3 unit hint");
+    assert!(s3_err_idx < s3_hint_idx, "S3: short refusal must stand above unit hint: err={s3_err_idx} hint={s3_hint_idx}");
+
+    // M3 + S4: very long refusal (8 x ~500-char absent column names) on 390x844 phone keeps buttons on screen,
+    // shows BOTH shortened ellipsis summary above buttons AND full text inside scrolling body.
     let long_name = |i: usize| format!("col{i} {}", "very long column name ".repeat(22));
-    let long_preset = serde_json::json!({
-        "layout": "tabular",
-        "delimiter": ",",
-        "decimal": ".",
-        "columns": {
+    let long_preset = make_preset(
+        "long",
+        serde_json::json!({
             long_name(0): {"field": "reach", "unit": "mm"},
             long_name(1): {"field": "stack", "unit": "mm"},
             long_name(2): {"field": "head_angle", "unit": "deg"},
@@ -972,13 +1068,14 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
             long_name(5): {"field": "seat_length", "unit": "mm"},
             long_name(6): {"field": "chainstay", "unit": "mm"},
             long_name(7): {"field": "bb_drop", "unit": "mm"}
-        }
-    });
+        }),
+        false,
+    );
     app(&mut hp).review_csv(
         "long-err.csv".into(),
         bikecraft_egui::app::CsvImport {
             text: std::fs::read_to_string(repo().join("examples/geometry-table-multi.csv")).unwrap(),
-            preset: bikecraft_egui::app::CsvPreset::File("long.json".into(), long_preset),
+            preset: long_preset,
             length: None,
             angle: None,
             models: Vec::new(),
@@ -990,6 +1087,28 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     let p_bounds = hp.ctx.content_rect();
     let full_err = app(&mut hp).import_review.as_ref().unwrap().result.as_ref().err().cloned().unwrap();
     assert!(full_err.len() > 3000, "expected huge error, got len={}", full_err.len());
+    let btn_top = hp.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project").rect().top();
+    let long_nodes: Vec<(egui::accesskit::Role, f32, f32, usize)> = hp
+        .query_all_by(|n| {
+            n.role() != egui::accesskit::Role::Alert
+                && n.role() != egui::accesskit::Role::Button
+                && n.label().or_else(|| n.value()).is_some_and(|l| l.len() > 200)
+        })
+        .map(|n| {
+            let a = n.accesskit_node();
+            (a.role(), n.rect().top(), n.rect().height(), a.label().or_else(|| a.value()).unwrap().len())
+        })
+        .collect();
+    assert!(
+        long_nodes.iter().any(|&(_, top, hgt, len)| len == full_err.len() && hgt < 120.0 && top < btn_top),
+        "S4: capped summary label must sit above buttons (btn_top={btn_top}, full_len={}): {long_nodes:?}",
+        full_err.len()
+    );
+    assert!(
+        long_nodes.iter().any(|&(_, _, hgt, len)| len == full_err.len() && hgt > 120.0),
+        "S4: full refusal text must be present in scrolling body (full_len={}): {long_nodes:?}",
+        full_err.len()
+    );
     for label in ["Use imported project", "Cancel"] {
         let b = hp.get_by_role_and_label(egui::accesskit::Role::Button, label);
         assert!(p_bounds.expand(1.5).contains_rect(b.rect()), "button {label} ({:?}) pushed off phone {p_bounds:?}", b.rect());
@@ -1000,17 +1119,15 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     }
     assert!(alert_texts(&hp).iter().any(|a| a.trim_end_matches('\u{200b}') == full_err), "full error must still be announced");
 
-    // S1: 40 ticked failing rows cache all failures in ImportReview::ref_cache;
-    // a settled frame performs 0 additional solves and copies nothing.
+    // S1: 40 ticked failing rows cache all failures in ImportReview::ref_cache (validated preset);
+    // a settled frame performs 0 additional solves.
     let mut rows_40 = String::from("Reach,Stack,HA,HT,SA,ST,CS,Drop,Inset,SSDrop\n");
     for i in 0..40 {
         rows_40.push_str(&format!("{},600,69.5,155,74,500,420,85,40,600\n", 370 + i));
     }
-    let fail40_preset = serde_json::json!({
-        "layout": "tabular",
-        "delimiter": ",",
-        "decimal": ".",
-        "columns": {
+    let fail40_preset = make_preset(
+        "fail40",
+        serde_json::json!({
             "Reach": {"field": "reach", "unit": "mm"},
             "Stack": {"field": "stack", "unit": "mm"},
             "HA": {"field": "head_angle", "unit": "deg"},
@@ -1021,13 +1138,14 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
             "Drop": {"field": "bb_drop", "unit": "mm"},
             "Inset": {"field": "seat_joint_inset", "unit": "mm"},
             "SSDrop": {"field": "seat_stay_drop", "unit": "mm"}
-        }
-    });
+        }),
+        false,
+    );
     app(&mut h).review_csv(
         "fail40.csv".into(),
         bikecraft_egui::app::CsvImport {
             text: rows_40,
-            preset: bikecraft_egui::app::CsvPreset::File("fail40.json".into(), fail40_preset),
+            preset: fail40_preset,
             length: None,
             angle: None,
             models: Vec::new(),
@@ -1063,51 +1181,13 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     assert!(in_file_idx < note_idx && note_idx < reach_idx, "F3: cm note must sit right under In the file: in_file={in_file_idx} note={note_idx} reach={reach_idx}");
     assert!(!cm_labels[reach_idx..].iter().any(|l| l.contains("lengths cm")), "cm unit note must not repeat at bottom: {:?}", &cm_labels[reach_idx..]);
 
-    // Reopen multi-row CSV for remaining assertions in this test.
-    open_file(&mut h, Purpose::Csv, repo().join("examples/geometry-table-multi.csv"));
-
-    // Multi-row CSV: previewed row 0 unsolvable, chosen row 1 good -> button ENABLED.
-    if let Some(review) = app(&mut h).import_review.as_mut() {
-        if let Ok(imported) = review.result.as_mut() {
-            imported.document["geometry"]["reach"] = serde_json::json!(99999.0);
-        }
-        if let bikecraft_egui::app::ImportSource::Csv(csv) = &mut review.source {
-            csv.models[0].document["geometry"]["reach"] = serde_json::json!(99999.0);
-            csv.chosen.insert(0);
-            csv.chosen.insert(1);
-            csv.shown = 0;
-        }
-    }
+    // Single unsolvable .bcad file: button grey, reason line visible, alert announced.
+    let unsolvable_bcad = scratch("unsolvable.bcad");
+    let raw_bcad = std::fs::read_to_string(repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad")).unwrap();
+    std::fs::write(&unsolvable_bcad, raw_bcad.replace("<entry key=\"FCD textfield\">380</entry>", "<entry key=\"FCD textfield\">99999</entry>")).unwrap();
+    open_file(&mut h, Purpose::Bcad, unsolvable_bcad);
     settle(&mut h);
-    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 2 projects");
-    assert!(!btn.accesskit_node().is_disabled(), "good chosen row must keep button enabled");
-    let body_labels = dialog_labels(&h);
-    assert!(body_labels.iter().any(|l| l.contains("99999") || l.to_lowercase().contains("reach")), "bad previewed row error stays in body: {body_labels:?}");
-
-    // Multi-row CSV: previewed row AND all chosen rows fail -> shown once above buttons, alert once.
-    if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
-        csv.chosen.clear();
-        csv.chosen.insert(0);
-        csv.shown = 0;
-    }
-    settle(&mut h);
-    let csv_solve_err = app(&mut h).import_review.as_ref().unwrap().solve_error.clone().expect("solve_error set when all chosen rows fail");
-    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
-    assert!(btn.accesskit_node().is_disabled());
-    assert_eq!(btn.accesskit_node().description().as_deref(), Some(csv_solve_err.as_str()));
-    let shown_count = dialog_labels(&h).iter().filter(|l| l.as_str() == csv_solve_err).count();
-    assert_eq!(shown_count, 1, "all-chosen-fail error must appear once above buttons, got {shown_count}: {:?}", dialog_labels(&h));
-    let matching_alerts = alert_texts(&h).into_iter().filter(|a| a.trim_end_matches('\u{200b}') == csv_solve_err).count();
-    assert_eq!(matching_alerts, 1, "all-chosen-fail alert announced once: {:?}", alert_texts(&h));
-    assert!(!dialog_labels(&h).iter().any(|l| l.contains("; Ground ")), "bad previewed row shows no second values");
-
-    // Single unsolvable import: button grey, reason line visible, alert announced.
-    open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/level-fork.bcad"));
-    if let Some(Ok(imported)) = app(&mut h).import_review.as_mut().map(|r| &mut r.result) {
-        imported.document["geometry"]["reach"] = serde_json::json!(99999.0);
-    }
-    settle(&mut h);
-    let solve_err = app(&mut h).import_review.as_ref().unwrap().solve_error.clone().expect("solve_error recorded");
+    let solve_err = app(&mut h).import_review.as_ref().unwrap().result.as_ref().err().cloned().expect("unsolvable bcad refused");
     let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
     assert!(btn.accesskit_node().is_disabled());
     assert_eq!(btn.accesskit_node().description().as_deref(), Some(solve_err.as_str()));

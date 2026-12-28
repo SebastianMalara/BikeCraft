@@ -1401,19 +1401,55 @@ fn solve_reference(app: &crate::app::BikeCraftApp, doc: &serde_json::Value) -> R
     Ok(ReferenceSolve { tilt, ground })
 }
 
-fn reference_key(app: &crate::app::BikeCraftApp, review: &crate::app::ImportReview, row: Option<usize>) -> RefKey {
-    let (preset, csv_length, csv_angle) = match &review.source {
-        crate::app::ImportSource::Bcad { preset, .. } => (preset.clone(), None, None),
-        crate::app::ImportSource::Csv(csv) => {
-            let preset = match &csv.preset {
-                crate::app::CsvPreset::Builtin(id) => format!("builtin:{id}"),
-                crate::app::CsvPreset::File(name, json) => format!("file:{name}:{json}"),
-            };
-            (preset, csv.length.clone(), csv.angle.clone())
+fn quantity(app: &crate::app::BikeCraftApp, value: &serde_json::Value, unit: &str) -> String {
+    let lang = app.lang();
+    let units = app.settings.units;
+    match (value.as_f64(), unit) {
+        (Some(v), "deg") => format!("{}°", lang.number(v, 2)),
+        (Some(v), "mm") => format!("{} {}", units.format(v, lang), units.suffix()),
+        (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
+        (None, _) => value.as_str().unwrap_or("—").to_string(),
+    }
+}
+
+fn source_row_label(app: &crate::app::BikeCraftApp, row: &SourceRow) -> String {
+    let lang = app.lang();
+    let name = row.field.as_deref().map_or_else(String::new, |f| crate::app::import_label(lang, f));
+    match row.source_key.as_deref() {
+        Some(key) if !key.is_empty() => lang.f("import.pair", &[("label", &name), ("value", key)]),
+        _ => name,
+    }
+}
+
+fn source_row_value_text(app: &crate::app::BikeCraftApp, row: &SourceRow) -> String {
+    if let (Some(field), Some(v)) = (row.field.as_deref(), row.value.as_f64()) {
+        if field == "seat_angle" {
+            return format!("{}°", app.value_text(field, v));
         }
-        crate::app::ImportSource::Bikegeocalc => (String::new(), None, None),
+    }
+    quantity(app, &row.value, &row.unit)
+}
+
+/// Returns `(display_line, formatted_value)` for a converted/BikeCraft row.
+fn source_row_converted_text(app: &crate::app::BikeCraftApp, row: &SourceRow) -> Option<(String, String)> {
+    let (field, val, unit) = row.converted?;
+    let val_text = if field == "seat_angle" {
+        format!("{}°", app.value_text(field, val))
+    } else {
+        quantity(app, &serde_json::json!(val), unit)
     };
-    RefKey { row, preset, csv_length, csv_angle, units: app.settings.units, lang: app.lang() }
+    if row.field.as_deref() == Some(field) {
+        if val_text == source_row_value_text(app, row) {
+            return None;
+        }
+        return Some((format!("BikeCraft {val_text}"), val_text));
+    }
+    let text = format!("{} {val_text}", crate::app::import_label(app.lang(), field));
+    Some((text, val_text))
+}
+
+fn reference_key(app: &crate::app::BikeCraftApp, row: Option<usize>) -> RefKey {
+    RefKey { row, units: app.settings.units, lang: app.lang() }
 }
 
 fn ensure_cached<'a>(
@@ -1425,7 +1461,7 @@ fn ensure_cached<'a>(
     if cache.get(&key, doc).is_none() {
         cache.solves += 1;
         let solved = solve_reference(app, doc);
-        cache.insert(key.clone(), doc.clone(), solved);
+        cache.insert(key, doc.clone(), solved);
     }
     cache.get(&key, doc).expect("just inserted")
 }
@@ -1434,9 +1470,7 @@ fn row_ground_value(
     app: &crate::app::BikeCraftApp,
     ref_solve: &ReferenceSolve,
     key: Option<&str>,
-    canon_val: Option<f64>,
-    file_value: &str,
-    has_conversion: bool,
+    compare_text: &str,
 ) -> Option<String> {
     if ref_solve.tilt.abs() < TILT_EPS_DEG {
         return None;
@@ -1448,12 +1482,7 @@ fn row_ground_value(
     let &(_, gval) = ref_solve.ground.iter().find(|&&(k, _)| k == key)?;
     let suffix = if key.ends_with("_angle") { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
     let ground_fmt = format!("{}{suffix}", app.value_text(key, gval));
-    if has_conversion {
-        // Canonical comparison: never suppress Ground just because raw file text matches Ground.
-        canon_val.filter(|c| (gval - c).abs() > 1e-4).map(|_| ground_fmt)
-    } else {
-        (ground_fmt != file_value).then_some(ground_fmt)
-    }
+    (ground_fmt != compare_text).then_some(ground_fmt)
 }
 
 fn row_below_text(
@@ -1463,14 +1492,12 @@ fn row_below_text(
     file_value: &str,
 ) -> Option<String> {
     let lang = app.lang();
-    let converted = app.source_row_converted_text(row);
-    let canon_val = converted.as_ref().map(|&(_, _, v)| v).or_else(|| row.value.as_f64());
-    let ground = ref_solve.and_then(|rs| {
-        row_ground_value(app, rs, row.canonical_field(), canon_val, file_value, converted.is_some())
-    });
+    let converted = source_row_converted_text(app, row);
+    let compare_text = converted.as_ref().map_or(file_value, |(_, val_text)| val_text.as_str());
+    let ground = ref_solve.and_then(|rs| row_ground_value(app, rs, row.canonical_field(), compare_text));
     match (converted, ground) {
-        (Some((conv_text, _, _)), Some(g)) => Some(format!("{conv_text} · {} {g}", lang.t("geometry.reference.ground"))),
-        (Some((conv_text, _, _)), None) => Some(conv_text),
+        (Some((conv_text, _)), Some(g)) => Some(format!("{conv_text} · {} {g}", lang.t("geometry.reference.ground"))),
+        (Some((conv_text, _)), None) => Some(conv_text),
         (None, Some(g)) => Some(format!("{} {g}", lang.t("geometry.reference.ground"))),
         (None, None) => None,
     }
@@ -1508,82 +1535,97 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     let queued_error = app.toasts.iter().rev().find(|t| t.kind == crate::app::ToastKind::Error).map(|t| t.text.clone());
     let diagram_open = app.settings.flags.get("import_diagram_open").copied().unwrap_or(screen.width() >= crate::chrome::PHONE_BAR);
 
-    let preview_key = review.result.as_ref().ok().map(|_| reference_key(app, review, csv.map(|c| c.shown)));
-    if let (Ok(imported), Some(key)) = (&review.result, &preview_key) {
-        let _ = ensure_cached(&mut cache, app, key.clone(), &imported.document);
+    let preview_key = review.result.as_ref().ok().map(|_| reference_key(app, csv.map(|c| c.shown)));
+    if let (Ok(imported), Some(key)) = (&review.result, preview_key) {
+        let _ = ensure_cached(&mut cache, app, key, &imported.document);
     }
 
-    let (enabled, reason, solve_error, reason_is_error, reason_status): (bool, Option<String>, Option<String>, bool, Option<String>) =
-        if let Some(csv) = csv {
-            if let Err(e) = &review.result {
-                (false, Some(e.clone()), None, true, None)
-            } else if csv.chosen.is_empty() {
-                let msg = lang.t("diagram.import.chooseRow").to_owned();
-                (false, Some(msg.clone()), None, false, Some(msg))
-            } else {
-                let mut chosen: Vec<usize> = csv.chosen.iter().copied().collect();
-                chosen.sort_unstable();
-                let mut first_err: Option<(usize, String)> = None;
-                let mut any_ok = false;
-                for idx in chosen {
-                    let outcome: Option<Result<(), String>> = if idx == csv.shown {
-                        match (&review.result, &preview_key) {
-                            (Ok(imported), Some(key)) => cache.get(key, &imported.document).map(|r| r.as_ref().map(|_| ()).map_err(Clone::clone)),
-                            _ => None,
-                        }
-                    } else if let Some(model) = csv.models.get(idx) {
-                        let key = reference_key(app, review, Some(idx));
-                        Some(ensure_cached(&mut cache, app, key, &model.document).as_ref().map(|_| ()).map_err(Clone::clone))
-                    } else {
-                        continue;
-                    };
-                    match outcome {
-                        Some(Ok(())) => {
-                            any_ok = true;
-                            break;
-                        }
-                        Some(Err(e)) if first_err.is_none() => {
-                            first_err = Some((idx, e));
-                        }
-                        Some(Err(_)) | None => {}
-                    }
-                }
-                if any_ok {
-                    // F4: announce preview refusal even while a good chosen row keeps Import enabled.
-                    let preview_err = match (&review.result, &preview_key) {
-                        (Ok(imported), Some(key)) => match cache.get(key, &imported.document) {
-                            Some(Err(e)) => Some(e.clone()),
-                            _ => None,
-                        },
-                        _ => None,
-                    };
-                    (true, None, preview_err, false, None)
-                } else {
-                    let reason = first_err.map(|(idx, e)| {
-                        if idx != csv.shown {
-                            if let Some(model) = csv.models.get(idx) {
-                                return format!("{}: {e}", model.label(lang));
-                            }
-                        }
-                        e
-                    });
-                    let has_err = reason.is_some();
-                    (false, reason.clone(), reason, has_err, None)
-                }
+    let named_csv_err = |csv: &crate::app::CsvImport, idx: usize, err: &str| {
+        if csv.models.len() > 1 {
+            if let Some(model) = csv.models.get(idx) {
+                return format!("{}: {err}", model.label(lang));
             }
+        }
+        err.to_owned()
+    };
+    let preview_err_for = |cache: &crate::app::ImportRefCache, csv: Option<&crate::app::CsvImport>| -> Option<String> {
+        let (Ok(imported), Some(key)) = (&review.result, preview_key) else { return None };
+        let Err(e) = cache.get(&key, &imported.document)? else { return None };
+        Some(match csv {
+            Some(c) => named_csv_err(c, c.shown, e),
+            None => e.clone(),
+        })
+    };
+
+    let (enabled, reason, solve_error, reason_is_error, reason_status, reason_matches_preview): (
+        bool,
+        Option<String>,
+        Option<String>,
+        bool,
+        Option<String>,
+        bool,
+    ) = if let Some(csv) = csv {
+        if let Err(e) = &review.result {
+            (false, Some(e.clone()), None, true, None, false)
+        } else if csv.chosen.is_empty() {
+            let msg = lang.t("diagram.import.chooseRow").to_owned();
+            let preview_err = preview_err_for(&cache, Some(csv));
+            (false, Some(msg.clone()), preview_err, false, Some(msg), false)
         } else {
-            let preview_ref = match (&review.result, &preview_key) {
-                (Ok(imported), Some(key)) => cache.get(key, &imported.document),
-                _ => None,
-            };
-            match (&review.result, preview_ref) {
-                (Err(e), _) => (false, Some(e.clone()), None, true, None),
-                (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), true, None),
-                (Ok(_), _) => (true, None, None, false, None),
+            let mut first_err: Option<usize> = None;
+            let mut any_ok = false;
+            for &idx in &csv.chosen {
+                let is_ok = if idx == csv.shown {
+                    match (&review.result, preview_key) {
+                        (Ok(imported), Some(key)) => cache.get(&key, &imported.document).is_some_and(Result::is_ok),
+                        _ => false,
+                    }
+                } else if let Some(model) = csv.models.get(idx) {
+                    let key = reference_key(app, Some(idx));
+                    ensure_cached(&mut cache, app, key, &model.document).is_ok()
+                } else {
+                    continue;
+                };
+                if is_ok {
+                    any_ok = true;
+                    break;
+                }
+                first_err.get_or_insert(idx);
             }
+            if any_ok {
+                let preview_err = preview_err_for(&cache, Some(csv));
+                (true, None, preview_err, false, None, false)
+            } else {
+                let first_named = first_err.and_then(|idx| {
+                    let doc = if idx == csv.shown {
+                        review.result.as_ref().ok().map(|i| &i.document)
+                    } else {
+                        csv.models.get(idx).map(|m| &m.document)
+                    }?;
+                    let key = reference_key(app, Some(idx));
+                    let Err(e) = cache.get(&key, doc)? else { return None };
+                    Some((idx, named_csv_err(csv, idx, e)))
+                });
+                let matches_preview = first_named.as_ref().is_some_and(|(idx, _)| *idx == csv.shown);
+                let reason = first_named.map(|(_, text)| text);
+                let has_err = reason.is_some();
+                let alert = preview_err_for(&cache, Some(csv)).or_else(|| reason.clone());
+                (false, reason, alert, has_err, None, matches_preview)
+            }
+        }
+    } else {
+        let preview_ref = match (&review.result, preview_key) {
+            (Ok(imported), Some(key)) => cache.get(&key, &imported.document),
+            _ => None,
         };
-    let preview_ref: Option<&Result<ReferenceSolve, String>> = match (&review.result, &preview_key) {
-        (Ok(imported), Some(key)) => cache.get(key, &imported.document),
+        match (&review.result, preview_ref) {
+            (Err(e), _) => (false, Some(e.clone()), None, true, None, false),
+            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), true, None, true),
+            (Ok(_), _) => (true, None, None, false, None, false),
+        }
+    };
+    let preview_ref: Option<&Result<ReferenceSolve, String>> = match (&review.result, preview_key) {
+        (Ok(imported), Some(key)) => cache.get(&key, &imported.document),
         _ => None,
     };
 
@@ -1611,7 +1653,8 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         (lang.t("cancel"), bikecraft_ui_kit::widgets::Kind::Quiet, true),
     ];
     let reason_arg = reason.as_deref().map(|text| (text, reason_is_error));
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "import-review", preferred_w, &actions, reason_arg, &mut |ui| {
+    let footer_hint = (review.result.is_err() && csv.is_some()).then(|| lang.t("import.csvUnitHint"));
+    let (clicked, place) = crate::chrome::show_dialog_hint(&ctx, "import-review", preferred_w, &actions, reason_arg, footer_hint, &mut |ui| {
         let modal_w = ui.available_width();
         crate::chrome::modal_title(ui, title.trim_end_matches('…'));
         ui.add(egui::Label::new(egui::RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim)).wrap());
@@ -1663,11 +1706,6 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 if reason.as_deref() != Some(e.as_str()) {
                     ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
                 }
-                if csv.is_some() {
-                    ui.add(
-                        egui::Label::new(egui::RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim)).wrap(),
-                    );
-                }
             }
             Ok(imported) => {
                 if let Some(csv) = csv.filter(|c| c.models.len() > 1) {
@@ -1680,7 +1718,7 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 ui.add_space(4.0);
                 match preview_ref {
                     Some(Err(err)) => {
-                        if reason.as_deref() != Some(err.as_str()) {
+                        if !reason_matches_preview {
                             ui.add(egui::Label::new(egui::RichText::new(err).color(t.error)).wrap());
                         }
                     }
@@ -1811,8 +1849,8 @@ fn show_import_review(
     let row_id = |idx: usize| Id::NULL.with(("import-review-row", idx));
     let draw_row = |ui: &mut Ui, idx: usize, view_rows: &[(usize, char, &'static str)], requested_row: Option<usize>| {
         let row = &imported.rows[idx];
-        let label = app.source_row_label(row);
-        let value = app.source_row_value_text(row);
+        let label = source_row_label(app, row);
+        let value = source_row_value_text(app, row);
         let key = row.canonical_field();
         let below = row_below_text(app, ref_solve, row, &value);
         let fid = row_id(idx);
@@ -1904,7 +1942,7 @@ fn show_import_review(
             }
         }
     }
-    let slot_names: Vec<String> = view_rows.iter().map(|&(idx, _, _)| app.source_row_label(&imported.rows[idx])).collect();
+    let slot_names: Vec<String> = view_rows.iter().map(|&(idx, _, _)| source_row_label(app, &imported.rows[idx])).collect();
     let slots: Vec<Slot> = view_rows
         .iter()
         .enumerate()
@@ -3397,8 +3435,8 @@ mod tests {
         assert_eq!(row_below_text(&app, Some(&above), &cs_row, "420 mm"), None);
         // Seat angle uses the same 1-decimal rule as the Project list (app.value_text).
         assert_eq!(row_below_text(&app, Some(&above), &sa_row, "74°").as_deref(), Some("Ground 73.4°"));
-        // M1 + MINOR 1: converted row names its BikeCraft quantity, and Ground is NOT suppressed
-        // when raw text matches Ground (raw 595 mm, converted 590.6 mm, ground 595 mm).
+        // M1 + MINOR: converted row names its BikeCraft quantity, and Ground is compared
+        // as formatted on screen (590.6 vs 595 keeps Ground; 590.60 vs 590.61 omits Ground).
         let fc_row = mk("front_center_straight", 595.0, "mm", Some(("front_center", 590.6, "mm")));
         assert_eq!(row_below_text(&app, Some(&above), &fc_row, "595 mm").as_deref(), Some("Horizontal front-centre 590.6 mm"));
         let fc_tilted = ReferenceSolve { tilt: -0.2, ground: vec![("front_center", 595.0)] };
@@ -3406,6 +3444,14 @@ mod tests {
             row_below_text(&app, Some(&fc_tilted), &fc_row, "595 mm").as_deref(),
             Some("Horizontal front-centre 590.6 mm · Ground 595 mm")
         );
+        let fc_same_disp = ReferenceSolve { tilt: -0.2, ground: vec![("front_center", 590.61)] };
+        assert_eq!(
+            row_below_text(&app, Some(&fc_same_disp), &fc_row, "595 mm").as_deref(),
+            Some("Horizontal front-centre 590.6 mm")
+        );
+        // N1: same-field BikeGeoCalc row prefixes the second line with "BikeCraft".
+        let bgc_reach = mk("reach", 390.0, "mm", Some(("reach", 382.0, "mm")));
+        assert_eq!(row_below_text(&app, Some(&below), &bgc_reach, "390 mm").as_deref(), Some("BikeCraft 382 mm"));
         app.settings.lang = Lang::It;
         assert_eq!(row_below_text(&app, Some(&above), &reach_row, "382 mm").as_deref(), Some("Suolo 382,4 mm"));
     }

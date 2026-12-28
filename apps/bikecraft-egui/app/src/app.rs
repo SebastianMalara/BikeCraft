@@ -55,23 +55,23 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
-/// Static field key for BikeGeoCalc JSON rows whose coordinate-derived value may differ from the file.
-fn static_field_name(field: &str) -> Option<&'static str> {
-    match field {
-        "reach" => Some("reach"),
-        "stack" => Some("stack"),
-        "head_angle" => Some("head_angle"),
-        "head_length" => Some("head_length"),
-        "seat_angle" => Some("seat_angle"),
-        "seat_length" => Some("seat_length"),
-        "chainstay" => Some("chainstay"),
-        "bb_drop" => Some("bb_drop"),
-        "wheel_radius" => Some("wheel_radius"),
-        "stem_length_mm" => Some("stem_length_mm"),
-        "spacer_stack_mm" => Some("spacer_stack_mm"),
-        _ => None,
-    }
-}
+/// `(bikecraft_field, json_key, sign)` for BikeGeoCalc JSON files where the file holds a direct number.
+/// `sign` is `-1.0` where BikeCraft stores the opposite sign convention (`stemAngle`, `saddleAngle`).
+const BIKEGEOCALC_JSON_FIELDS: &[(&str, &str, f64)] = &[
+    ("reach", "reach", 1.0),
+    ("stack", "stack", 1.0),
+    ("head_angle", "headTubeAngle", 1.0),
+    ("head_length", "headTubeLength", 1.0),
+    ("seat_angle", "seatTubeAngle", 1.0),
+    ("seat_length", "seatTubeCenterToTop", 1.0),
+    ("chainstay", "chainStayLength", 1.0),
+    ("bb_drop", "bottomBracketDrop", 1.0),
+    ("wheel_radius", "wheelRadius", 1.0),
+    ("stem_length_mm", "stemLength", 1.0),
+    ("spacer_stack_mm", "headsetSpacersStack", 1.0),
+    ("stem_angle_deg", "stemAngle", -1.0),
+    ("saddle_tilt_deg", "saddleAngle", -1.0),
+];
 
 /// "Opened: name", with the space French puts before a colon.
 pub fn opened_notice(lang: Lang, name: &str) -> String {
@@ -136,12 +136,11 @@ pub struct ReferenceSolve {
 }
 
 /// Cache key inside one open review's [`ImportRefCache`].
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// Preset and file-unit changes always construct a new `ImportReview`, so row index,
+/// display units and language uniquely identify a solve within the review.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RefKey {
     pub row: Option<usize>,
-    pub preset: String,
-    pub csv_length: Option<String>,
-    pub csv_angle: Option<String>,
     pub units: crate::settings::Units,
     pub lang: Lang,
 }
@@ -3787,56 +3786,6 @@ impl BikeCraftApp {
         if has("road") { "road".into() } else { self.starters.first().map_or_else(|| "blank".into(), |s| s.0.clone()) }
     }
 
-    /// A field's label as Studio's import review names it.
-    fn import_field(&self, field: &str) -> String {
-        import_label(self.lang(), field)
-    }
-
-    fn quantity(&self, value: &Value, unit: &str) -> String {
-        let lang = self.lang();
-        let units = self.settings.units;
-        match (value.as_f64(), unit) {
-            (Some(v), "deg") => format!("{}°", lang.number(v, 2)),
-            (Some(v), "mm") => format!("{} {}", units.format(v, lang), units.suffix()),
-            (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
-            (None, _) => value.as_str().unwrap_or("—").to_string(),
-        }
-    }
-
-    pub(crate) fn source_row_label(&self, row: &SourceRow) -> String {
-        let lang = self.lang();
-        let name = row.field.as_deref().map_or_else(String::new, |f| self.import_field(f));
-        match row.source_key.as_deref() {
-            Some(key) if !key.is_empty() => lang.f("import.pair", &[("label", &name), ("value", key)]),
-            _ => name,
-        }
-    }
-
-    pub(crate) fn source_row_value_text(&self, row: &SourceRow) -> String {
-        if let (Some(field), Some(v)) = (row.field.as_deref(), row.value.as_f64()) {
-            if field == "seat_angle" {
-                return format!("{}°", self.value_text(field, v));
-            }
-        }
-        self.quantity(&row.value, &row.unit)
-    }
-
-    pub(crate) fn source_row_converted_text(&self, row: &SourceRow) -> Option<(String, &'static str, f64)> {
-        let (field, val, unit) = row.converted?;
-        let val_text = if field == "seat_angle" {
-            format!("{}°", self.value_text(field, val))
-        } else {
-            self.quantity(&serde_json::json!(val), unit)
-        };
-        // For BikeGeoCalc direct JSON rows (`row.field == Some(field)`), omit the second line
-        // when the coordinate-derived BikeCraft number formats identically to the file's number.
-        if row.field.as_deref() == Some(field) && val_text == self.source_row_value_text(row) {
-            return None;
-        }
-        let text = format!("{} {val_text}", self.import_field(field));
-        Some((text, field, val))
-    }
-
     /// Import a `.bcad` text over `preset` and show the review.
     pub fn review_bcad(&mut self, file: String, text: String, preset: String) {
         let lang = self.lang();
@@ -3955,45 +3904,40 @@ impl BikeCraftApp {
 
     /// Import a geometry-calculator file or link and show the review.
     pub fn review_bikegeocalc(&mut self, source: bikegeocalc::Source, file: String, text: &str) {
-        let raw_json: Option<serde_json::Map<String, Value>> = (source == bikegeocalc::Source::File)
-            .then(|| serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).ok().and_then(|v| v.as_object().cloned()))
-            .flatten();
-        let file_key = |field: &str| match field {
-            "reach" => Some("reach"),
-            "stack" => Some("stack"),
-            "head_angle" => Some("headTubeAngle"),
-            "head_length" => Some("headTubeLength"),
-            "seat_angle" => Some("seatTubeAngle"),
-            "seat_length" => Some("seatTubeCenterToTop"),
-            "chainstay" => Some("chainStayLength"),
-            "bb_drop" => Some("bottomBracketDrop"),
-            "wheel_radius" => Some("wheelRadius"),
-            "stem_length_mm" => Some("stemLength"),
-            "spacer_stack_mm" => Some("headsetSpacersStack"),
-            _ => None,
-        };
         let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
+            // S2: parse the raw JSON only after the importer succeeds, matching core trim + BOM order.
+            let raw_json: Option<serde_json::Map<String, Value>> = (source == bikegeocalc::Source::File)
+                .then(|| {
+                    serde_json::from_str::<Value>(text.trim().trim_start_matches('\u{feff}'))
+                        .ok()
+                        .and_then(|v| v.as_object().cloned())
+                })
+                .flatten();
             let mut rows = Vec::new();
             for (is_calc, k) in [(false, "read"), (true, "derived")] {
                 for m in r[k].as_array().cloned().unwrap_or_default() {
                     let field = m["field"].as_str().unwrap_or("");
                     let unit = m["unit"].as_str().unwrap_or("");
                     let direct = if is_calc {
-                        file_key(field)
-                            .and_then(|jk| raw_json.as_ref()?.get(jk).and_then(Value::as_f64).filter(|v| v.is_finite()).map(|v| (jk, v)))
+                        BIKEGEOCALC_JSON_FIELDS.iter().find(|&&(f, _, _)| f == field).and_then(|&(f, jk, sign)| {
+                            raw_json
+                                .as_ref()?
+                                .get(jk)
+                                .and_then(Value::as_f64)
+                                .filter(|v| v.is_finite())
+                                .map(|v| (f, jk, sign, v))
+                        })
                     } else {
                         None
                     };
-                    if let Some((jk, raw_val)) = direct {
-                        let converted = m["value"].as_f64().and_then(|derived_val| {
-                            static_field_name(field).map(|f| (f, derived_val, if unit == "deg" { "deg" } else { "mm" }))
-                        });
+                    if let Some((f, jk, sign, raw_val)) = direct {
+                        let derived_val = m["value"].as_f64().unwrap_or(raw_val * sign);
                         rows.push(SourceRow {
-                            field: Some(field.to_owned()),
+                            field: Some(f.to_owned()),
                             source_key: Some(jk.to_owned()),
                             value: serde_json::json!(raw_val),
                             unit: unit.to_owned(),
-                            converted,
+                            converted: Some((f, derived_val, if unit == "deg" { "deg" } else { "mm" })),
                             calculated: false,
                         });
                     } else {
@@ -4044,7 +3988,6 @@ impl BikeCraftApp {
                 .flatten()
                 .map(|r| {
                     let row = r["row"].as_u64().unwrap_or(0) as usize;
-                    let geometry = &r["document"]["geometry"];
                     let source_values = &r["source_values"];
                     CsvModel {
                         row,
@@ -4055,11 +3998,7 @@ impl BikeCraftApp {
                             .map(|f| SourceRow {
                                 field: Some(f.clone()),
                                 source_key: None,
-                                value: source_values
-                                    .get(f.as_str())
-                                    .filter(|v| !v.is_null())
-                                    .unwrap_or(&geometry[f.as_str()])
-                                    .clone(),
+                                value: source_values.get(f.as_str()).cloned().unwrap_or(Value::Null),
                                 unit: if angle(f) { "deg" } else { "mm" }.to_owned(),
                                 converted: None,
                                 calculated: false,
