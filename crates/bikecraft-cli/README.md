@@ -1,6 +1,6 @@
 # BikeCraft Rust CLI and MCP
 
-Build the first Phase 2 slice and try the commands below.
+Build the Rust CLI and try the commands below.
 
 ```sh
 cargo build --release --locked -p bikecraft-cli
@@ -17,6 +17,8 @@ runs any listed tool with identical argument and result JSON. It reads from
 stdin when the filename is omitted or is `-`. Named CLI commands follow their
 Python command's input and output conventions. `core-run REQUEST.json` prints
 the versioned envelope and exits with status 2 when the core rejects the request.
+The deprecated Rust alias `bikecraft` keeps stderr reserved for JSON diagnostics
+on `rider --save-configuration` and `rider --remove`.
 
 The binary embeds the repository catalog and uses Rust in-process for geometry,
 solve, presentation, and geometry-calculator file and link import. Use
@@ -30,8 +32,9 @@ operate on that same catalog.
 A synchronous JSON-RPC adapter implements the MCP stdio lifecycle, ping, tool
 discovery and tool calls. The transport is a line-oriented wrapper around the
 existing synchronous native engine and requires no MCP SDK or async runtime.
-Each input frame is bounded to 4 MiB; an oversized line is drained and rejected
-with a JSON-RPC `-32600` error without closing the session.
+The normal input frame limit is 4 MiB. Source and component-asset verification
+can also carry Base64 for up to 16 MiB of supplied bytes. The server drains and
+rejects an oversized line with a JSON-RPC `-32600` error and keeps the session open.
 Protocol output stays on stdout. Tool errors use MCP error results, with the
 same text content representation as FastMCP. The transport targets MCP
 2025-11-25 and negotiates earlier versions with the same tool methods.

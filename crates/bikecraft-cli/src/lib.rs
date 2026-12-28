@@ -430,19 +430,30 @@ fn run(cli: Cli) -> Result<i32, String> {
 }
 
 pub fn run_cli() {
-    if std::env::args_os()
+    let cli = Cli::try_parse();
+    // Rider edits reserve stderr for a single JSON diagnostics document.
+    let rider_edit = cli.as_ref().is_ok_and(|cli| {
+        matches!(
+            cli.command,
+            Command::Rider {
+                save_configuration: true,
+                ..
+            } | Command::Rider { remove: true, .. }
+        )
+    });
+    let legacy_alias = std::env::args_os()
         .next()
         .as_deref()
         .and_then(|path| Path::new(path).file_name())
-        .is_some_and(|name| name == "bikecraft" || name.eq_ignore_ascii_case("bikecraft.exe"))
-    {
+        .is_some_and(|name| name == "bikecraft" || name.eq_ignore_ascii_case("bikecraft.exe"));
+    if legacy_alias && !rider_edit {
         let _ = writeln!(
             io::stderr().lock(),
             "The Rust CLI alias `bikecraft` is deprecated. Use `bikecraft-cli`.",
         );
     }
 
-    match run(Cli::parse()) {
+    match run(cli.unwrap_or_else(|error| error.exit())) {
         Ok(0) => {}
         Ok(status) => std::process::exit(status),
         Err(error) => {
