@@ -1034,7 +1034,6 @@ impl BikeCraftApp {
     }
 
     /// [`Self::typed_on`] as the screen does it, with the form drawn before the edit.
-    #[cfg(test)]
     pub fn typed(&mut self, draft: Vec<String>) {
         let shown = self.form();
         self.typed_on(shown.as_ref(), draft);
