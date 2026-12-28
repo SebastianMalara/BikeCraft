@@ -1093,7 +1093,7 @@ mod tests {
             station[key] = json!(value);
             station
         };
-        for preset in ["gravel", "road", "city"] {
+        for preset in ["gravel", "road", "minivelo_451"] {
             let base = crate::projects::new(preset, None, &resources).unwrap();
             let change = |document: &Value, changes: Value| {
                 command("project.geometry", json!({"document":document,"changes":changes}), &resources)

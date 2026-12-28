@@ -2744,7 +2744,6 @@ fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
 #[test]
 fn a_partly_visible_size_run_reason_shows_once() {
     use egui::{Rect, Shape, epaint::ClippedShape, vec2};
-    use egui_kittest::kittest::Queryable as _;
     let lang = Lang::It;
     let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
     let said = closed(lang, &field, "450 mm", "1100 mm");
