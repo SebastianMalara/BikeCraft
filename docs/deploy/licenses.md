@@ -13,7 +13,7 @@ La colonna licenza vale per **ogni** voce della riga. MIT (inclusa MIT-0), BSD, 
 
 ## Wheel Python
 
-Risoluzione CPython per macOS arm64 e Linux arm64/x86_64, vincolata in `the archived distribution lock file`. Il manifest di rilascio elenca i nomi effettivi dei wheel per ciascun archivio. I testi e gli SBOM presenti nelle directory `*.dist-info` viaggiano nei wheel originali. Hatchling, pytest, toolchain Rust e Playwright sono strumenti del builder.
+L’inventario seguente documenta la risoluzione CPython degli archivi storici per macOS arm64 e Linux arm64/x86_64. I manifest di quelle release elencano i wheel inclusi in ciascun archivio. I testi di licenza e gli SBOM accompagnavano i wheel originali.
 
 | Licenza nei METADATA | Distribuzioni e versioni |
 | --- | --- |
@@ -48,7 +48,7 @@ Risoluzione CPython per macOS arm64 e Linux arm64/x86_64, vincolata in `the arch
 
 ## OCP e librerie native effettivamente distribuite
 
-Perimetro misurato sui tre archivi e sulle due immagini del archived 0.1.0 gate. I SHA-256 dei tre wheel OCP coincidono con gli allegati della [release CadQuery v8.0.1.1.0](https://github.com/CadQuery/ocp-build-system/releases/tag/v8.0.1.1.0). Il file selfhost-runtime-inputs.json si trova nei sorgenti del repository e nel tar dei sorgenti di terzi. Il gate confronta i digest dei wheel di terzi, il pacchetto sorgente e la versione di ogni pacchetto Debian, la versione e il digest del sorgente CPython con the verified historical inventory. Una differenza richiede un nuovo inventario prima di distribuire la combinazione.
+Il gate storico della versione 0.1.0 misurò tre archivi e due immagini. I SHA-256 dei tre wheel OCP coincidono con gli allegati della [release CadQuery v8.0.1.1.0](https://github.com/CadQuery/ocp-build-system/releases/tag/v8.0.1.1.0). L’inventario storico, conservato nel kit dei sorgenti di quella distribuzione, registrava gli hash dei wheel e dei sorgenti, le versioni dei pacchetti Debian e la versione e l’hash di CPython.
 
 | Componente comune | Versione, sorgente esatto e condizioni |
 | --- | --- |
@@ -112,7 +112,7 @@ Per libtiff la stringa della libreria identifica 4.0.9. Il workflow estrae il ta
 
 ### Consegna dei sorgenti e sostituzione delle librerie
 
-**Con ogni distribuzione binaria**, il comando di rilascio genera `bikecraft-corresponding-sources-<commit>.tar`. Il tar include i sorgenti identificati dal registro, ricette e patch dei fornitori, i descrittori Debian e i file originali/delta richiamati. I file compressi mantengono i propri nomi sotto directory per componente. Il registro TSV interno consente il controllo con `tail -n +2 third-party-sources.tsv | awk -F '\t' '{print $1 "  " $2}' | sha256sum -c -` dopo l’estrazione. Il distributore privato deve consegnare il tar insieme ai binari; per GHCR indicare la release GitHub del medesimo commit e rendere i sorgenti disponibili insieme agli archivi e prima di distribuire le immagini. Conservare lo specchio accessibile per i destinatari. Per il codice coperto da FIPL osservare anche §§3.2 e 3.6, inclusi i termini temporali per le modifiche rese disponibili elettronicamente. Un link che indica solo il progetto a monte non sostituisce la consegna di questi sorgenti.
+Le distribuzioni binarie Self-hosted includevano `bikecraft-corresponding-sources-<commit>.tar`, con i sorgenti, le ricette e le patch dei fornitori. Il registro TSV incluso in quel tar riporta i digest dei materiali consegnati. Per i binari storici, il kit corrispondente si trova presso il distributore o nella release GitHub del commit indicato dal manifest. Il registro `third-party-sources.tsv` documenta la provenienza degli input.
 
 Gli avvisi nell’archivio, nel wheel e in `/usr/share/doc/bikecraft/` dell’immagine includono LGPL-2.1, eccezione OCCT, FIPL, avvisi dei componenti e licenze dei pacchetti base. BikeCraft consente la modifica per uso proprio e il reverse engineering per il debugging di tali modifiche. Per l’uso delle librerie LGPL si usa il meccanismo di libreria condivisa della §6(b) e si consegnano i sorgenti delle librerie distribuite (§4). Il destinatario può installare una propria build compatibile per ABI, conservando il nome caricato; i suoi diritti sul codice coperto rimangono quelli della licenza originale. [LGPL-2.1, §§4 e 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html)
 
