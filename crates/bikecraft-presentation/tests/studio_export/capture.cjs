@@ -4,12 +4,15 @@
 // element's size and matrix, label text widths and text boxes), for
 // `tests/export_variant.rs`.
 //
-// Usage (Playwright in NODE_PATH, a built static bundle):
-//   node capture.cjs <bundle-dir> [out-dir]
+// Usage (Playwright in NODE_PATH, a static bundle of the retired web Studio, the
+// last one being release v1.6.1):
+//   node capture.cjs <bundle-dir | served-url> [out-dir]
 //
-// The bundle is served with scripts/static_host.mjs on a free port. Every case
-// opens a fresh page at 1650 × 962 CSS px, loads one example, applies one
-// settings set and saves the SVG the export dialog downloads.
+// A bundle is served with its own serve-static.mjs on a free port; a URL is used
+// as it is. The example documents are read from this checkout: record its
+// revision with the fixtures. Every case opens a fresh page at 1650 × 962 CSS px,
+// loads one example, applies one settings set and saves the SVG the export
+// dialog downloads.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -19,7 +22,8 @@ const {createHash} = require("node:crypto");
 const {chromium} = require("playwright");
 
 const root = path.resolve(__dirname, "../../../..");
-const bundle = path.resolve(process.argv[2] ?? path.join(root, "build/c4-static"));
+const source = process.argv[2];
+assert.ok(source, "give the old bundle's folder or the URL that serves it");
 const out = path.resolve(process.argv[3] ?? path.join(__dirname, "fixtures"));
 const examples = {
   gravel: "tests/fixtures/core_contract/v1/gravel.json",
@@ -55,8 +59,10 @@ function freePort() {
 }
 
 async function serve() {
+  if (/^https?:\/\//.test(source)) return {url:new URL("./", source).href};
+  const bundle = path.resolve(source);
   const port = await freePort();
-  const child = spawn(process.execPath, [path.join(root, "scripts/static_host.mjs"), "--root", bundle, "--port", String(port)],
+  const child = spawn(process.execPath, [path.join(bundle, "serve-static.mjs"), "--root", bundle, "--port", String(port)],
     {stdio:["ignore", "pipe", "inherit"]});
   await new Promise((resolve, reject) => {
     child.stdout.on("data", data => { if (String(data).includes(String(port))) resolve(); });
@@ -256,7 +262,7 @@ async function capture(browser, url, example, name, setup) {
     }
   } finally {
     await browser.close();
-    child.kill();
+    child?.kill();
   }
 })().catch(error => {
   console.error(error);
