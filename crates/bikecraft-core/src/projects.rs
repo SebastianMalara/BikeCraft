@@ -707,10 +707,12 @@ pub(crate) fn apply_geometry_with_components(
             crate::longtail_project::resize(&mut d["geometry"])?;
         }
     }
-    if changes.is_some_and(|c| {
-        (c.get("seat_joint_inset").is_some() || c.get("seat_length").is_some())
-            && c.get("topology").is_none()
-    }) {
+    // The collar station follows only a number that moved: a size run sends the
+    // lengths it keeps, too.
+    let moved = ["seat_joint_inset", "seat_length"]
+        .iter()
+        .any(|key| d["geometry"][key].as_f64() != original[key].as_f64());
+    if moved && changes.is_some_and(|c| c.get("topology").is_none()) {
         geometry::follow_cargo_clamp(&mut d["geometry"], Some(&original));
     }
     if changes

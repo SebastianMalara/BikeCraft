@@ -287,6 +287,7 @@ impl ParamPanel {
             let last = key.rsplit(['.', ':']).next().unwrap_or(key);
             // `joint_inset` stands for the two insets behind a head tube's limit.
             refusal.names.iter().any(|n| last == *n || key == *n || *n == "joint_inset" && last.ends_with(n))
+                || refusal.rule == "deck_tyre" && TYRE_GAP.contains(&last)
         };
         self.error_field.is_some_and(changed) || self.draft_keys.iter().enumerate().any(|(i, key)| changed(i) && names(key))
     }
@@ -296,6 +297,9 @@ impl ParamPanel {
         self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
     }
 }
+
+/// What else the deck-to-tyre gap reads, besides the two inputs its rule names.
+const TYRE_GAP: [&str; 5] = ["deck_thickness_mm", "deck_front_from_axle_mm", "deck_length_mm", "rear_bsd", "rear_tire_height"];
 
 /// The command of the drivetrain configurator window.
 pub const DRIVE_CONFIG: &str = crate::forms::trasmissione::configurator::CMD;
@@ -534,6 +538,9 @@ pub struct Doc {
     /// Per study saved in this session, the frame's own numbers at that moment:
     /// while they stay the same its panel shows the saved ones (`forms/studi.rs`).
     pub(crate) study_numbers: serde_json::Map<String, Value>,
+    /// Why the last Apply left a saved study that cannot be calculated: the failure
+    /// itself, worded each time its line is shown.
+    pub(crate) study_kept: Option<Box<crate::engine::Fail>>,
 }
 
 impl Doc {
@@ -1143,6 +1150,7 @@ impl BikeCraftApp {
             sheet: Default::default(),
             model: Default::default(),
             study_numbers: Default::default(),
+            study_kept: None,
         };
         self.cancel_drag();
         let pending = self.doc_panel_pending(self.active);

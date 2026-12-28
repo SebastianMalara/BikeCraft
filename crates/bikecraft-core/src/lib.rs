@@ -2485,6 +2485,39 @@ mod member_materials_tests {
     }
 
     #[test]
+    fn a_resent_seat_tube_length_leaves_a_hand_made_end_where_it_is() {
+        let res = resources();
+        let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();
+        let brace = json!({"id": "bench-brace", "diameter_mm": 19.0, "wall_mm": 1.0,
+            "start": {"tube": "down_tube", "fraction": 0.72},
+            "end": {"tube": "seat_tube", "fraction": 0.99}});
+        doc["geometry"]["topology"]["extra_tubes"]
+            .as_array_mut()
+            .unwrap()
+            .push(brace);
+        let doc = call("document.normalize", json!({"document": doc}), &res)["document"].clone();
+        let length = doc["geometry"]["seat_length"].as_f64().unwrap();
+        let inset = doc["geometry"]["seat_joint_inset"].as_f64().unwrap();
+        let end = |changes: Value| {
+            let next = call(
+                "project.geometry",
+                json!({"document": doc, "changes": changes}),
+                &res,
+            )["document"]
+                .clone();
+            let list = next["geometry"]["topology"]["extra_tubes"]
+                .as_array()
+                .unwrap();
+            list.last().unwrap()["end"]["fraction"].as_f64().unwrap()
+        };
+        // A size run sends the length it keeps, with the numbers it changes.
+        assert_eq!(end(json!({"seat_length": length, "reach": 482.0})), 0.99);
+        assert_eq!(end(json!({"seat_joint_inset": inset})), 0.99);
+        let shorter = length - 30.0;
+        assert_eq!(end(json!({"seat_length": shorter})), 1.0 - inset / shorter);
+    }
+
+    #[test]
     fn longtail_apply_refuses_a_kept_member_the_new_deck_leaves_no_length() {
         let res = resources();
         let mut doc = call("project.longtail.apply", json!({}), &res)["document"].clone();

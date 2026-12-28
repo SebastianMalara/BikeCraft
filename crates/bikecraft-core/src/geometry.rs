@@ -331,19 +331,26 @@ fn step_through_joints(
 }
 
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
-    solve_with_seat_policy(spec, resources, false)
+    solve_with_seat_policy(spec, resources, false, true)
+}
+
+/// The frame under a Long-tail deck study: the study brings its own deck and
+/// reports its own gap, so the frame's deck is not judged.
+pub(crate) fn solve_for_deck_study(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
+    solve_with_seat_policy(spec, resources, false, false)
 }
 
 /// The connectivity report may inspect a frame whose seat tube is a datum
 /// only. Every ordinary geometry channel must use `solve` and reject it.
 pub fn solve_connectivity(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
-    solve_with_seat_policy(spec, resources, true)
+    solve_with_seat_policy(spec, resources, true, true)
 }
 
 fn solve_with_seat_policy(
     spec: &FrameSpec,
     resources: &Resources,
     allow_seatless: bool,
+    judge_deck: bool,
 ) -> CoreResult<Value> {
     spec.validate()?;
     if !allow_seatless
@@ -772,7 +779,9 @@ fn solve_with_seat_policy(
     if !spec.gussets.is_empty() {
         result["gussets"] = crate::gusset::resolve(&spec.gussets, &result, spec)?;
     }
-    crate::longtail::validate_project_clearance(spec, &result)?;
+    if judge_deck {
+        crate::longtail::validate_project_clearance(spec, &result)?;
+    }
     result["ground_points"] = Value::Object(
         result["points"]
             .as_object()

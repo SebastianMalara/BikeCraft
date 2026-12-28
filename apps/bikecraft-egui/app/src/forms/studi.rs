@@ -14,6 +14,7 @@ const PROJECT: &str = "project";
 const CONFIG: &str = "configuration";
 const POWER_PREVIEW: &str = "study.preview.project";
 const SAVED: &str = "diagram.studies.saved";
+const KEPT_BROKEN: &str = "diagram.studies.keptBroken";
 const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
 const GEOMETRY: &str = "geometry";
 /// The line that says frame and study differ, and its button.
@@ -621,28 +622,14 @@ fn solve(ctx: &Ctx, study: Study, inputs: &Value, source: &str, active: &Value) 
                 }
             }
         }
-        let document = if edited.as_object().is_some_and(|m| !m.is_empty()) {
-            // The candidate takes what project.longtail.apply takes: no tyre width.
-            let change = |changes: &Value| app.engine.operation("project.geometry", json!({"document": frame, "changes": changes}));
-            change(&edited).or_else(|error| {
-                // What the refusal's rule said, for the panel: the retry would replace it.
-                let fail = app.engine.failure(error.clone());
-                // A study is not the frame: its tyre may touch a deck, which the results say and only
-                // the frame's apply refuses. So try with the deck raised above every tyre; the study
-                // reads its own deck from the payload.
-                let mut deck = engine::geometry(frame)["longtail"].clone();
-                let Some(raised) = deck.as_object_mut() else { return Err(error) };
-                raised.insert("deck_top_from_axle_mm".to_owned(), json!(700));
-                raised.insert("min_tire_clearance_mm".to_owned(), json!(0));
-                edited["longtail"] = deck;
-                change(&edited).map_err(|_| {
-                    app.engine.restore(fail);
-                    error
-                })
-            })?
-        } else {
-            frame.clone()
-        };
+        // The study's copy takes the numbers as they are: no frame edit, which would
+        // move the frame's deck members and judge them against the study's tyre.
+        let mut document = frame.clone();
+        if let Some(typed) = edited.as_object() {
+            for (key, value) in typed {
+                document["geometry"][key] = value.clone();
+            }
+        }
         geometry = longtail_geometry(engine::geometry(&document));
         payload["document"] = document;
     } else {
@@ -813,13 +800,18 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     // The numbers in the fields are not readings: a refusal leaves them as they were.
     let config = solved.as_ref().map_or(&inputs[CONFIG], |p| &p.result[CONFIG]);
     let line_row = form.fields.len();
+    // A kept study's reason is worded once the fields it names are all there.
+    let mut kept_line = false;
     // "Updated" answers an Apply made in this panel, not a study found already saved.
     // The row stays with no text: the draft is kept by row, and the mark comes after its reset.
     if study != Study::Power && study.saved(ctx.app, &study.source(ctx)).is_object() {
         // The mark also holds which message that Apply gave; the line says the same.
         let answer = ctx.app.doc().study_numbers.get(APPLIED).filter(|mark| mark[0] == applied_mark(ctx.app));
-        let status = match answer.and_then(|mark| Some((mark[1].as_str()?, mark[2].as_str()))) {
-            Some((key, why)) if shown_error.is_none() => outcome(ctx.lang, key, why),
+        let status = match answer.and_then(|mark| mark[1].as_str()) {
+            Some(key) if shown_error.is_none() => {
+                kept_line = key == KEPT_BROKEN;
+                outcome(ctx.lang, key, None)
+            }
             _ => String::new(),
         };
         form.info("study.saved", &status, String::new());
@@ -979,7 +971,26 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         form.fields[line_row + 1] = line;
     }
     form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
+    if let Some(why) = kept_line.then(|| ctx.app.doc().study_kept.as_deref()).flatten().and_then(|fail| kept_why(ctx.app, &form, fail)) {
+        form.fields[line_row].label = outcome(ctx.lang, KEPT_BROKEN, Some(&why));
+    }
     form
+}
+
+thread_local! {
+    static WORDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Why a kept study cannot be calculated, from the failure's data: in the words and
+/// language of the moment. Wording a range asks for the panel's form, which asks for
+/// this again: that inner ask gets nothing.
+fn kept_why(app: &BikeCraftApp, form: &Form, fail: &crate::engine::Fail) -> Option<String> {
+    if WORDING.replace(true) {
+        return None;
+    }
+    let why = limit(app, fail).unwrap_or_else(|| super::diagram::study_error(app.lang(), form, &fail.text));
+    WORDING.set(false);
+    Some(why)
 }
 
 /// A step that changed the frame's numbers forgets what Apply left; Undo and Redo do not come here.
@@ -1067,13 +1078,12 @@ fn outcome(lang: crate::i18n::Lang, key: &str, why: Option<&str>) -> String {
 }
 
 /// The limit a refused study fails, in words, where the engine or the panel knows it.
-fn limit(app: &BikeCraftApp, error: &str) -> Option<String> {
-    if error.contains("behind the rear axle") {
+fn limit(app: &BikeCraftApp, fail: &crate::engine::Fail) -> Option<String> {
+    if fail.text.contains("behind the rear axle") {
         return Some(app.lang().t("longtail.error.deckBehind").to_owned());
     }
-    let fail = app.engine.failure(error.to_owned());
     fail.core.as_ref()?.as_ref()?;
-    Some(super::localize_refusal(app, &fail).1)
+    Some(super::localize_refusal(app, fail).1)
 }
 
 fn study_refusal(app: &BikeCraftApp, form: &Form, error: &str) -> String {
@@ -1082,7 +1092,7 @@ fn study_refusal(app: &BikeCraftApp, form: &Form, error: &str) -> String {
         return error.to_owned();
     }
     let shown = super::diagram::study_error(app.lang(), form, error);
-    match limit(app, error) {
+    match limit(app, &app.engine.failure(error.to_owned())) {
         Some(limit) => format!("{shown} {limit}"),
         None => shown,
     }
@@ -1179,11 +1189,12 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == NUMBERS {
         // Fill the other side's numbers in as if they had been typed.
         let typed = super::diagram::study_other_numbers(&ctx, study, &form.fields);
-        if let Some(panel) = app.panel_mut() {
-            for (row, text) in typed {
-                panel.draft[row] = text;
-            }
+        // As typed: the edit can answer a refusal.
+        let mut draft = panel.draft.clone();
+        for (row, text) in typed {
+            draft[row] = text;
         }
+        app.typed(draft);
         return Ok(None);
     }
     let edits = match super::changed_with_focus(app, &form, &panel.draft) {
@@ -1244,9 +1255,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
                 // The frame still takes what is shown; the study stays as it was.
                 Err(_) if applying_geometry => {
                     inputs = stored.clone();
-                    broken = solve(&ctx, study, &inputs, &source, &next)
-                        .err()
-                        .map(|error| limit(app, &error).unwrap_or_else(|| super::diagram::study_error(ctx.lang, &form, &error)));
+                    broken = solve(&ctx, study, &inputs, &source, &next).err().map(|error| Box::new(app.engine.failure(error)));
                 }
                 Err(error) => refused = Some(error),
             }
@@ -1269,9 +1278,10 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             (true, ..) => SAVED,
             (false, false, _) => "diagram.studies.unchanged",
             (false, true, None) => "diagram.studies.kept",
-            (false, true, Some(_)) => "diagram.studies.keptBroken",
+            (false, true, Some(_)) => KEPT_BROKEN,
         };
-        let why = broken.filter(|_| said == "diagram.studies.keptBroken");
+        let kept = broken.filter(|_| said == KEPT_BROKEN);
+        let why = kept.as_deref().and_then(|fail| kept_why(app, &form, fail));
         let frame = if next.get("assembly_version").is_some() { &mut next["frame"] } else { &mut next };
         frame["studies"] = studies;
         if let Some(panel) = app.panel_mut() {
@@ -1286,7 +1296,8 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
             app.doc_mut().study_numbers.insert(study.key().to_owned(), memory);
         }
         app.commit_step(next, cmd, "");
-        let mark = json!([applied_mark(app), said, why]);
+        let mark = json!([applied_mark(app), said]);
+        app.doc_mut().study_kept = kept;
         app.doc_mut().study_numbers.insert(APPLIED.to_owned(), mark);
         if applying_geometry && study.family().is_some() {
             app.close_panel();
@@ -1396,9 +1407,11 @@ fn apply_project(app: &BikeCraftApp, study: Study, solved: &Preview) -> Result<V
 
 #[cfg(test)]
 mod tests {
-    use super::{APPLY_PROJECT, WINDOW_APPLY};
+    use super::{APPLY_PROJECT, NUMBERS, WINDOW_APPLY};
     use crate::app::BikeCraftApp;
-    use crate::settings::Settings;
+    use crate::forms::componenti::deferred::{Status, MODULE};
+    use crate::i18n::Lang;
+    use crate::settings::{Settings, Units};
 
     fn example(name: &str) -> serde_json::Value {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../examples/{name}.json"));
@@ -1459,5 +1472,142 @@ mod tests {
                 assert!(current(&a), "{study} {field}");
             }
         }
+    }
+
+    /// The wizard's Long-tail applied with a deck and a geometry patch.
+    fn longtail_applied(a: &mut BikeCraftApp, configuration: serde_json::Value, geometry: serde_json::Value) -> serde_json::Value {
+        let payload = serde_json::json!({"document": example("longtail-wizard-project"), "configuration": configuration, "geometry": geometry});
+        a.engine.operation("project.longtail.apply", payload).unwrap()
+    }
+
+    #[test]
+    fn the_tyre_clearance_asked_for_is_enough_when_typed_back() {
+        for (units, unit, minimum) in [(Units::Inches, 25.4, 10.0), (Units::Millimetres, 1.0, 10.0), (Units::Millimetres, 1.0, 10.04)] {
+            let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { units, ..Settings::default() }, false);
+            // Level: both wheels 406 with 50 tyres, so the gap is the deck top less 278 mm.
+            let document = longtail_applied(
+                &mut a,
+                serde_json::json!({"deck_top_from_axle_mm": 310, "deck_thickness_mm": 25, "min_tire_clearance_mm": minimum}),
+                serde_json::json!({"front_bsd": 406, "front_tire_height": 50, "rear_tire_height": 50}),
+            );
+            assert!(a.load(document, None, "opened", true));
+            a.open_command("longtail");
+            typed(&mut a, "deck_top_from_axle_mm", &(280.0 / unit).to_string());
+            a.form_action(APPLY_PROJECT);
+            let error = a.panel().unwrap().error.clone().expect("the tyre touches");
+            let printed: f64 = error
+                .split_whitespace()
+                .filter_map(|word| word.replace(',', ".").parse().ok())
+                .next_back()
+                .unwrap_or_else(|| panic!("no number: {error}"));
+            typed(&mut a, "deck_top_from_axle_mm", &((278.0 + printed * unit) / unit).to_string());
+            a.form_action(APPLY_PROJECT);
+            assert!(a.panel().is_none_or(|p| p.error.is_none()), "{units:?} {minimum}: {printed} was asked for: {error}");
+        }
+    }
+
+    #[test]
+    fn a_saved_study_still_calculates_after_its_numbers_go_to_the_frame() {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let mut document = longtail_applied(
+            &mut a,
+            serde_json::json!({"deck_top_from_axle_mm": 310, "deck_thickness_mm": 25, "min_tire_clearance_mm": 10}),
+            serde_json::json!({"rear_tire_height": 50}),
+        );
+        // A hand-made strut to a point the deck's front corner would reach if raised to 700.
+        let topology = &mut document["geometry"]["topology"];
+        topology["joints"].as_array_mut().unwrap().push(serde_json::json!(
+            {"id": "mine-top", "reference": "rear_axle", "position_mm": [515.0, 75.0, 687.5]}));
+        topology["extra_tubes"].as_array_mut().unwrap().push(serde_json::json!(
+            {"id": "mine", "start": {"tube": "joint:longtail-front-left", "fraction": 0.0},
+             "end": {"tube": "joint:mine-top", "fraction": 0.0}, "diameter_mm": 16.0, "wall_mm": 1.0}));
+        let mut configuration = document["geometry"]["longtail"].clone();
+        configuration["deck_top_from_axle_mm"] = serde_json::json!(292.0);
+        let study = serde_json::json!({"configuration": configuration, "geometry": {"rear_tire_height": 60.0}});
+        document["studies"]["longtail"] = serde_json::json!({"source": "project", "project": study});
+        assert!(a.load(document, None, "opened", true));
+        a.open_command("longtail");
+        assert!(current(&a), "it calculates before");
+        typed(&mut a, "deck_top_from_axle_mm", "292");
+        a.form_action(APPLY_PROJECT);
+        assert!(a.panel().is_none_or(|p| p.error.is_none()), "{:?}", a.panel().map(|p| &p.error));
+        a.close_panel();
+        a.open_command("longtail");
+        a.form_action(NUMBERS);
+        a.form_action(WINDOW_APPLY);
+        let error = a.panel().and_then(|p| p.error.clone());
+        assert!(error.is_none(), "the saved study calculates after: {error:?}");
+    }
+
+    /// Level wheels and a 25 mm deck applied at 310: 280 leaves the tyre 2 mm.
+    fn level_longtail(a: &mut BikeCraftApp) -> serde_json::Value {
+        longtail_applied(
+            a,
+            serde_json::json!({"deck_top_from_axle_mm": 310, "deck_thickness_mm": 25, "min_tire_clearance_mm": 10}),
+            serde_json::json!({"front_bsd": 406, "front_tire_height": 50, "rear_tire_height": 50}),
+        )
+    }
+
+    fn refused(a: &BikeCraftApp) -> bool {
+        a.panel().unwrap().error.is_some()
+    }
+
+    #[test]
+    fn an_edit_that_can_answer_the_tyre_takes_its_refusal_away() {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let document = level_longtail(&mut a);
+        for (field, value) in [("deck_thickness_mm", "15"), ("rear_tire_height", "30"), ("rear_bsd", "451"), ("min_tire_clearance_mm", "0")] {
+            assert!(a.load(document.clone(), None, "opened", true));
+            a.close_panel();
+            a.open_command("longtail");
+            typed(&mut a, "deck_top_from_axle_mm", "280");
+            a.form_action(APPLY_PROJECT);
+            assert!(refused(&a), "{field}");
+            typed(&mut a, "deck_width_mm", "155");
+            assert!(refused(&a), "the width answers nothing about the tyre");
+            typed(&mut a, field, value);
+            assert!(!refused(&a), "{field}");
+            assert!(current(&a), "{field}");
+        }
+    }
+
+    #[test]
+    fn the_study_s_numbers_button_takes_the_tyre_refusal_away() {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let mut document = level_longtail(&mut a);
+        let mut configuration = document["geometry"]["longtail"].clone();
+        configuration["deck_top_from_axle_mm"] = serde_json::json!(330.0);
+        document["studies"]["longtail"] = serde_json::json!({"source": "project", "project": {"configuration": configuration}});
+        assert!(a.load(document, None, "opened", true));
+        a.open_command("longtail");
+        typed(&mut a, "rear_tire_height", "75");
+        a.form_action(APPLY_PROJECT);
+        assert!(refused(&a), "a 75 tyre touches the frame's 310 deck");
+        a.form_action(NUMBERS);
+        assert!(!refused(&a), "the study's 330 deck was filled in");
+        assert!(current(&a));
+    }
+
+    #[test]
+    fn the_reason_kept_with_a_study_is_worded_when_it_is_shown() {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+        let mut document = level_longtail(&mut a);
+        let mut configuration = document["geometry"]["longtail"].clone();
+        configuration["deck_thickness_mm"] = serde_json::json!(101.0);
+        document["studies"]["longtail"] = serde_json::json!({"source": "project", "project": {"configuration": configuration}});
+        assert!(a.load(document, None, "opened", true));
+        a.open_command("longtail");
+        let line = |a: &BikeCraftApp| a.form().unwrap().field("study.saved").unwrap().label.clone();
+        MODULE.set(Status::Loading);
+        typed(&mut a, "deck_width_mm", "171");
+        a.form_action(APPLY_PROJECT);
+        let kept = a.lang().t("diagram.studies.keptBroken");
+        assert!(line(&a).starts_with(kept) && !line(&a).contains("100"), "{}", line(&a));
+        MODULE.set(Status::Ready);
+        assert!(line(&a).starts_with(kept) && line(&a).contains("100"), "the range arrives: {}", line(&a));
+        let italian = line(&a);
+        a.settings.lang = Lang::En;
+        assert_ne!(line(&a), italian);
+        assert!(line(&a).starts_with(a.lang().t("diagram.studies.keptBroken")) && line(&a).contains("100"), "{}", line(&a));
     }
 }

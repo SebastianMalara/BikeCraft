@@ -1061,4 +1061,22 @@ mod tests {
         assert_eq!(super::parse(super::Units::Inches, super::Unit::Mm, "15,75"), Some(15.75 * 25.4));
         assert_eq!(super::parse(super::Units::Millimetres, super::Unit::Mm, "inf"), None);
     }
+
+    /// Every refusal limit is printed by `limit_text`: typed back, the number is
+    /// never past the limit it stands for, in either unit and on either side.
+    #[test]
+    fn a_printed_limit_typed_back_is_on_the_allowed_side() {
+        use super::{Unit, Units, limit_text, parse};
+        for units in [Units::Millimetres, Units::Inches] {
+            for limit in [0.0, 5.0, 10.0, 10.04, 25.0, 150.0, 700.0, 999.99999] {
+                for upper in [false, true] {
+                    let said = limit_text(crate::i18n::Lang::It, units, Unit::Mm, limit, upper);
+                    let number = said.split_whitespace().next().unwrap();
+                    let typed = parse(units, Unit::Mm, number).unwrap();
+                    let past = if upper { typed - limit } else { limit - typed };
+                    assert!(past <= 1e-9, "{units:?} {limit} upper={upper}: {said} is {typed} mm");
+                }
+            }
+        }
+    }
 }

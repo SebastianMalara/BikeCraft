@@ -52,7 +52,7 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         // Too many positions to compute: no one value is wrong, the step is what helps.
         "grid" => lang.t("diagram.refusal.grid").to_owned(),
         // A Long-tail deck its tyre touches: the sentence says what gap is asked.
-        "deck_tyre" => lang.f("diagram.refusal.deckTyre", &[("clearance", &measure(a))]),
+        "deck_tyre" => lang.f("diagram.refusal.deckTyre", &[("clearance", &limit(a, false))]),
         // A material named for a tube the frame has not got: no form field holds it.
         "no_tube" => {
             let key = [format!("shop.memberLabels.{first}"), format!("diagram.refusal.part.{first}")].into_iter().find(|k| lang.has(k))?;

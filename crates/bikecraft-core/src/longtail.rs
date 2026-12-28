@@ -247,8 +247,26 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     })?;
     configuration.validate()?;
 
-    let frame = geometry::solve(&spec, resources)?;
+    // A study brings its own deck and reports its own gap: the frame's deck is
+    // judged when the frame changes, so it must not stop the calculation.
+    let frame = geometry::solve_for_deck_study(&spec, resources)?;
     resolved(&spec, &configuration, &frame)
+}
+
+/// The one refusal of a deck its tyre touches, with the gap asked for.
+pub(crate) fn deck_tyre_refusal(path: &str, minimum: Option<f64>) -> CoreError {
+    CoreError::new(
+        "validation_error",
+        path,
+        "Longtail deck does not provide the requested rear tyre clearance",
+    )
+    .refused(
+        "deck_tyre",
+        "deck_top_from_axle_mm",
+        "min_tire_clearance_mm",
+        minimum,
+        None,
+    )
 }
 
 // Reuse the study's analytic tyre/deck solver on the already resolved frame.
@@ -262,17 +280,9 @@ pub(crate) fn validate_project_clearance(
     };
     let study = resolved(spec, configuration, frame)?;
     if matches!(study["checks"]["state"].as_str(), Some("overlap" | "tight")) {
-        return Err(CoreError::new(
-            "validation_error",
+        return Err(deck_tyre_refusal(
             "/payload/document/geometry/longtail",
-            "Longtail deck does not provide the requested rear tyre clearance",
-        )
-        .refused(
-            "deck_tyre",
-            "deck_top_from_axle_mm",
-            "min_tire_clearance_mm",
             Some(configuration.min_tire_clearance_mm),
-            None,
         ));
     }
     Ok(())
