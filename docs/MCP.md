@@ -268,10 +268,6 @@ Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono doc
 
 I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e recupero dopo il riavvio, con i limiti di timeout e piattaforma dichiarati. CLI, Studio e MCP condividono lo stesso gestore.
 
-## Multi-user Self-hosted
-
-In a multi-user installation (`--multi-user`, #126) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and `.bcad` imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import geometry** runs in the browser and then saves to the account archive.
-
 ## Libreria e provenienza
 
 `component_library`, `component_preset_validate`, `component_library_validate`, `component_preset_extract`, `component_preset_apply` e `component_presets_inspect` elencano e riusano preset generici. L’applicazione restituisce documento proposto, differenze e avvisi senza sovrascrivere file; il progetto conserva la revisione applicata. `component_asset_verify` riceve bytes STEP base64 limitati, mai un percorso host arbitrario: controlla hash, unità supportate e datum dichiarato, senza certificare geometria, fedeltà vendor o diritti. `catalog_manifest` e `catalog_source_verify` espongono impronte e confronto con bytes forniti, senza verificare URL online. [Contratto e limiti](specs/component-library.md).

@@ -74,7 +74,7 @@ Follows Phases **R** and **7** of [docs/planning/full-rust-native.md](full-rust-
 
 - **Goal:** Remove the Python runtime package (`src/bikecraft/`, 119 `.py` files) and Python test suite (`tests/`, 246 `.py` files) once every retained consumer lives in Rust.
 - **Scope:**
-  - Audit the remaining ~86 Python FastMCP/CLI tools not yet in `crates/bikecraft-cli` (84 of 170 tools are already ported; see [crates/bikecraft-cli/README.md](../../crates/bikecraft-cli/README.md)): drop server-only multi-user/relay tools that have no server edition, and port every retained local tool (archive, study documents, `.bcad`/CSV imports, catalog validation, brake evidence, and CAD/STEP builds) into `bikecraft-host`, `bikecraft-cad`, and `bikecraft-cli`.
+  - Audit the remaining ~86 Python FastMCP/CLI tools not yet in `crates/bikecraft-cli` (84 of 170 tools are already ported; see [crates/bikecraft-cli/README.md](../../crates/bikecraft-cli/README.md)): decide which remaining relay tools to retire, and port every retained local tool (archive, study documents, `.bcad`/CSV imports, catalog validation, brake evidence, and CAD/STEP builds) into `bikecraft-host`, `bikecraft-cad`, and `bikecraft-cli`.
   - Keep optional FreeCAD `.FCStd` generation running inside FreeCAD's own interpreter using a standalone plan JSON + worker script, with zero BikeCraft Python runtime (`full-rust-native.md` §5.1).
   - Freeze the 47 Python reference-oracle test suites into versioned JSON golden fixtures checked directly by Rust tests.
   - Remove `src/bikecraft/`, `pyproject.toml`, `requirements-dev.lock`, `hatch_build.py`, and `tests/*.py`.
