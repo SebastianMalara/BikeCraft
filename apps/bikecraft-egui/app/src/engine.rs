@@ -206,6 +206,9 @@ pub struct Fail {
     pub core: Option<Option<Box<bikecraft_core::Refusal>>>,
     /// The form refused one box it names: an edit elsewhere cannot answer it.
     pub boxed: bool,
+    /// The core's sentence while its words are on their way: `text` is then a
+    /// general one, written again when they arrive.
+    pub raw: Option<String>,
 }
 
 pub struct Engine {
@@ -228,6 +231,8 @@ pub(crate) struct Starter {
 
 impl Engine {
     pub fn new() -> Result<Self, String> {
+        #[cfg(target_family = "wasm")]
+        bikecraft_core::name_families_with(crate::forms::telaio::family_tube_name);
         #[cfg(not(target_family = "wasm"))]
         let text = CATALOG;
         // The text is parsed once and dropped: the engine keeps what it needs.
@@ -525,7 +530,7 @@ impl Engine {
 
     fn remember(&self, text: String, refusal: Option<Box<bikecraft_core::Refusal>>) {
         if let Ok(mut last) = self.last.lock() {
-            *last = Some(Fail { text, core: Some(refusal), boxed: false });
+            *last = Some(Fail { text, core: Some(refusal), ..Fail::default() });
         }
     }
 

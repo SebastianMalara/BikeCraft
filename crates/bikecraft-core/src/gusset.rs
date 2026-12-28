@@ -251,8 +251,18 @@ pub(crate) fn flat_study(
     let outline: Vec<[f64; 2]> = serde_json::from_value(item["flat_mm"].clone())
         .map_err(|_| CoreError::geometry("Gusset: invalid flat pattern"))?;
     let language = output.language;
+    // The tubes it was resolved against, whatever its id; an id the person
+    // wrote (the app's is the joint's key) follows.
+    let tube = |key: &str| {
+        let host = item[key].as_str().unwrap_or_default();
+        crate::hole_wrap::host_name(language, &Default::default(), host)
+    };
+    let mut named = format!("{}–{}", tube("member"), tube("host"));
+    if item["joint"] != id {
+        named = format!("{named} · {id}");
+    }
     let label = format!(
-        "{} · {id}",
+        "{} · {named}",
         language.choose(
             "Fazzoletto",
             "Gusset",

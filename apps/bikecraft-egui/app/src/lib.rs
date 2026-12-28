@@ -130,6 +130,12 @@ fn first_frame_mark() {
 #[cfg(test)]
 mod late_wording_tests;
 #[cfg(test)]
+mod names_cold_tests;
+#[cfg(test)]
+mod names_review_tests;
+#[cfg(test)]
+mod names_wording_tests;
+#[cfg(test)]
 mod weights_late_tests;
 #[cfg(test)]
 mod workshop_late_tests;

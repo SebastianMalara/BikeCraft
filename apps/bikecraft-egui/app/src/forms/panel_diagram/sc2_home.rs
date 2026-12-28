@@ -61,6 +61,7 @@ pub(crate) fn show_form(
         frame: false,
         context: None,
         tube_ends: None,
+        tube_hosts: [""; 2],
         open,
         state: "",
     };

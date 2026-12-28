@@ -1014,6 +1014,8 @@ def _main():
             payload['template_format'] = output
             if args.paper is not None:
                 payload['paper'] = args.paper
+        elif output == 'svg':
+            payload['include_template_geometry'] = True
         result=native_runtime.run('frame.miter',payload)
         if output:
             if result['template_svg'] is None:

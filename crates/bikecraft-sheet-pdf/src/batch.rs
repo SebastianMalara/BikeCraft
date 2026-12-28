@@ -33,7 +33,7 @@ pub struct Archive {
 }
 
 pub(crate) fn slug(label: &str) -> String {
-    let clean: String = label
+    let clean: String = bikecraft_core::plain(label)
         .chars()
         .take(48)
         .map(|c| {
@@ -110,4 +110,16 @@ pub fn encode(entries: Vec<Entry>, format: Format) -> Result<Archive, String> {
         bytes: zip.finish().map_err(zip_error)?.into_inner(),
         manifest,
     })
+}
+
+#[cfg(test)]
+mod slug_tests {
+    /// F-R15-03: a file name spells out the letters it cannot keep.
+    #[test]
+    fn a_file_name_keeps_every_letter() {
+        assert_eq!(super::slug("Łódź Ångström Ærø ½"), "lodz-angstrom-aero-1-2");
+        for name in ["ź".repeat(300), "中".repeat(90), "👨\u{200d}👩".into(), String::new()] {
+            assert!(!super::slug(&name).is_empty(), "{name}");
+        }
+    }
 }

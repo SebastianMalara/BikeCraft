@@ -99,8 +99,8 @@ impl Announcements {
         self.previous_error.clear();
     }
 
-    /// A refusal's sentence changed within one attempt. If it was already
-    /// spoken, the new one is not: one attempt, one alert.
+    /// A sentence already spoken was written again, in another language: it is
+    /// the same refusal and is not spoken twice.
     pub fn reworded(&mut self, old: &str, new: &str) {
         if self.previous_error == old {
             new.clone_into(&mut self.previous_error);

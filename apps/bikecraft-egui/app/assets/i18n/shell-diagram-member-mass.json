@@ -8,12 +8,12 @@
     "pt": "Material desconhecido: densidade indisponível"
   },
   "diagram.mass.reason.invalid_head_tube_dimensions": {
-    "it": "Quote del tubo di sterzo non valide",
+    "it": "Quote del tubo sterzo non valide",
     "en": "Invalid head tube dimensions",
     "de": "Ungültige Steuerrohrmaße",
     "es": "Medidas del tubo de dirección no válidas",
     "fr": "Cotes de la douille de direction non valides",
-    "pt": "Medidas do tubo de direção inválidas"
+    "pt": "Medidas do tubo da direção inválidas"
   },
   "diagram.mass.reason.loft_volume_absent": {
     "it": "Volume del profilo non disponibile",
@@ -196,7 +196,7 @@
     "en": "{joint}: TIG cannot join {materials} together",
     "de": "{joint}: Mit WIG kannst du {materials} nicht miteinander verschweißen",
     "es": "{joint}: con TIG no puedes soldar juntos {materials}",
-    "fr": "{joint} : au TIG, tu ne peux pas souder ensemble {materials}",
+    "fr": "{joint} : au TIG, vous ne pouvez pas souder ensemble {materials}",
     "pt": "{joint}: em TIG não dá para soldar juntos {materials}"
   },
   "diagram.mass.diag.filler_mismatch": {

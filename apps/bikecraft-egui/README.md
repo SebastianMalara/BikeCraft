@@ -38,7 +38,7 @@ Suspension kinematics (windows). Disegno and 3D register their output panels in
 | `kit/` (`bikecraft-ui-kit`) | Tokens (light and dark, accent presets), IBM Plex Sans, icons (Lucide, ISC), the two-level ribbon with SolidCraft's overflow rule, the floating-panel rules (`panels.rs`), widgets, bottom bar, start page parts |
 | `app/` (`bikecraft-egui`, binary `bikecraft`) | Start page, Progetto · Disegno · 3D, parameter panel, side drawing, history, Settings, native dialogs (`rfd`) and macOS menus (`muda`) |
 | `app/src/commands.rs` | The command table: every command once (id, label key, icon, environment, tab, group, shortcut, enabled state); ribbon, search, menus, shortcuts and Settings › Shortcuts read it |
-| `app/assets/i18n/` | `shell.json` (the app's own keys, six languages), one `shell-<group>.json` per U3 package (merged at load; a key lives in one file only) and `studio.<lang>.json` (Studio's message tables, ported by `tools/port-messages.mjs`; only the messages the app uses) |
+| `app/assets/i18n/` | `shell.json` (the app's own keys, six languages), one `shell-<group>.json` per U3 package (merged at load; a key lives in one file only) and `studio.<lang>.json` (first ported from Studio's message tables, now edited by hand; only the messages the app uses) |
 | `app/src/forms/` | The panel model and registry (`mod.rs`: fields, `Panel` rows, `Draft`, tree hooks) and one module per ribbon tab (`telaio.rs`, `tubi.rs`, `componenti.rs`, …): each command's fields built from the solved project, and how a panel's values become one engine edit |
 | `app/src/form_ui.rs`, `tree.rs`, `bottom.rs`, `workspace.rs` | Drawing a form panel; the project tree; the bottom bar; the Progetto layout, drawing and views |
 | `app/src/sheet.rs`, `model3d.rs` | The Disegno sheet and the 3D view (U4) |
@@ -355,7 +355,7 @@ executable links OCCT locally.
 | Disegno › Export › PDF | single, multi-page or zip | PDF or zip | yes, worker | yes, worker | yes |
 | Disegno › Export › Construction table | Download CSV | the picked construction fields | yes | yes | yes |
 | Disegno › Export › Components only | Download SVG; Download component BOM (CSV) | the picked parts' drawing; `bikecraft-components.csv` | yes | yes | yes |
-| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-distinta.csv` | yes | yes | yes |
+| Disegno › Export › Bill of materials | Mass bill of materials: Download CSV | `bikecraft-bom.csv` | yes | yes | yes |
 | Disegno › Export › Bill of materials | Tube purchasing: Download tube list (CSV) | `bikecraft-tubes.csv` (#208: one line per tube to buy with diameter, wall and butting, material, developed length plus the end allowance, catalogue stock and what is still missing) | yes | yes | yes |
 | 3D › Export › Preview mesh | Download preview mesh (OBJ) | `bikecraft-preview-<revision>.obj`, one object per body, mm | yes | yes | yes |
 | 3D › Export › Individual bodies | Download body mesh (OBJ); Download body STEP | `<body>.obj`; `<body>.step` | OBJ only | OBJ only | OBJ and STEP |

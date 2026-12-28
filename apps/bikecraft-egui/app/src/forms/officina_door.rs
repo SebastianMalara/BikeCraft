@@ -7,6 +7,7 @@
 //! startup download never calls into the deferred module before it is loaded.
 
 use super::member_mass_door::JointCauses;
+use bikecraft_core::FamilyTubes;
 use super::{
     componenti::deferred::{self, Status},
     lazy_officina, no_instant, Ctx, Form, Outcome, Panel,
@@ -79,8 +80,8 @@ action!(bag_action);
 /// The joint sheet as a PDF table, for the size family's archive. `None` until
 /// the module is here.
 #[inline(never)]
-pub(crate) fn joint_table(lang: Lang, report: &Value, causes: &JointCauses, revision: &str) -> Option<Table> {
-    gate(deferred::module_status(), || lazy_officina::joint_table(lang, report, causes, revision))
+pub(crate) fn joint_table(lang: Lang, tubes: &FamilyTubes, report: &Value, causes: &JointCauses, revision: &str) -> Option<Table> {
+    gate(deferred::module_status(), || lazy_officina::joint_table(lang, tubes, report, causes, revision))
 }
 
 #[inline(never)]

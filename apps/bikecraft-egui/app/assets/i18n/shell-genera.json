@@ -26,7 +26,7 @@
   "genera.idle": {
     "it": "Nessuna generazione 3D. Genera il modello per esportare i file STEP e il rapporto di verifica.",
     "en": "No 3D build yet. Generate the model to export the STEP files and the verification report.",
-    "de": "Noch kein 3D-Modell. Erzeugen Sie das Modell, um die STEP-Dateien und den Prüfbericht zu exportieren.",
+    "de": "Noch kein 3D-Modell. Erzeuge das Modell, um die STEP-Dateien und den Prüfbericht zu exportieren.",
     "es": "Aún no hay modelo 3D. Genera el modelo para exportar los archivos STEP y el informe de verificación.",
     "fr": "Aucun modèle 3D pour l’instant. Générez le modèle pour exporter les fichiers STEP et le rapport de vérification.",
     "pt": "Ainda não há modelo 3D. Gere o modelo para exportar os ficheiros STEP e o relatório de verificação."
@@ -218,7 +218,7 @@
   "genera.massEstimated": {
     "it": "Il progetto non ha dati di massa: i rapporti usano le stime predefinite. Aggiungi i dati di massa in Progetto per affinarli.",
     "en": "The project has no mass data: the reports use the default estimates. Add mass data in Progetto to refine them.",
-    "de": "Das Projekt hat keine Massendaten: Die Berichte verwenden die Standardschätzungen. Ergänzen Sie Massendaten in Progetto, um sie zu verfeinern.",
+    "de": "Das Projekt hat keine Massendaten: Die Berichte verwenden die Standardschätzungen. Ergänze Massendaten in Progetto, um sie zu verfeinern.",
     "es": "El proyecto no tiene datos de masa: los informes usan las estimaciones predeterminadas. Añade datos de masa en Progetto para afinarlos.",
     "fr": "Le projet n’a pas de données de masse : les rapports utilisent les estimations par défaut. Ajoutez des données de masse dans Progetto pour les affiner.",
     "pt": "O projeto não tem dados de massa: os relatórios usam as estimativas predefinidas. Adicione dados de massa em Progetto para os afinar."

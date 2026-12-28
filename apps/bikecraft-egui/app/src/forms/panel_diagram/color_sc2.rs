@@ -210,21 +210,21 @@ pub(in crate::forms) fn show(
             changed |= (slider.changed() && interacted) || (armed && keyboard);
 
             let text_id = Id::NULL.with(("color-sc2-number", opened, key, channel));
-            let mut buffer = ui.data(|d| d.get_temp::<String>(text_id)).unwrap_or_else(|| format!("{:.1}", values[channel]));
+            let mut buffer = ui.data(|d| d.get_temp::<String>(text_id)).unwrap_or_else(|| lang.number(values[channel].into(), 1));
             if (slider.changed() && interacted) || (armed && keyboard) {
                 values[channel] = (values[channel] * 10.0).round() / 10.0;
-                buffer = format!("{:.1}", values[channel]);
+                buffer = lang.number(values[channel].into(), 1);
             }
             let name = format!("{label} · {} · {part}", lang.t(&data.numeric));
             let text = ui.add(egui::TextEdit::singleline(&mut buffer).id(text_id).desired_width(52.0)).accessible_name(name);
             if armed && text.changed() {
-                if let Ok(value) = buffer.trim().parse::<f32>() {
+                if let Ok(value) = buffer.trim().replace(',', ".").parse::<f32>() {
                     values[channel] = ((value * 10.0).round() / 10.0).clamp(*min, *max);
                     changed = true;
                 }
             }
             if text.lost_focus() {
-                buffer = format!("{:.1}", values[channel]);
+                buffer = lang.number(values[channel].into(), 1);
             }
             ui.data_mut(|d| d.insert_temp(text_id, buffer));
         });

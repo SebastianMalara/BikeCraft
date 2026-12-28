@@ -90,7 +90,7 @@
   "joints.fillet_radius_mm": {
     "it": "Raggio del cordone",
     "en": "Fillet radius",
-    "de": "Kehlnahtradius",
+    "de": "Nahtradius",
     "es": "Radio del filete",
     "fr": "Rayon du congé",
     "pt": "Raio do filete"
@@ -526,5 +526,9 @@
     "es": "Radio del cordón TIG",
     "fr": "Rayon du cordon TIG",
     "pt": "Raio do cordão TIG"
-  }
+  },
+  "joints.material.steel": {"it": "acciaio", "en": "steel", "de": "Stahl", "es": "acero", "fr": "acier", "pt": "aço"},
+  "joints.material.aluminium": {"it": "alluminio", "en": "aluminium", "de": "Aluminium", "es": "aluminio", "fr": "aluminium", "pt": "alumínio"},
+  "joints.material.titanium": {"it": "titanio", "en": "titanium", "de": "Titan", "es": "titanio", "fr": "titane", "pt": "titânio"},
+  "joints.material.carbon": {"it": "carbonio", "en": "carbon", "de": "Carbon", "es": "carbono", "fr": "carbone", "pt": "carbono"}
 }

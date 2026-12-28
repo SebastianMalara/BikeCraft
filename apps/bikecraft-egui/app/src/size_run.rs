@@ -360,7 +360,7 @@ impl Editor {
             .collect()
     }
 
-    fn comparison(&mut self, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
+    fn comparison(&mut self, ui: &mut Ui, l: Lang, tubes: &bikecraft_core::FamilyTubes, options: &usvg::Options<'_>) {
         use egui::{Key, Modifiers};
         let rows = &self.listed();
         if rows.is_empty() {
@@ -387,7 +387,9 @@ impl Editor {
         overlay(ui, l, rows, focus, self.ground, self.all);
         let wide = ui.available_width() > 595.;
         let room_column = ui.available_width() >= 420.;
-        let column_limit = if room_column { f32::INFINITY } else { (ui.available_width() - 24.) / 3. };
+        // Narrow: what the 30 pt tick column and the three gaps leave, in thirds, so the
+        // row is no wider than the panel and does not widen what stands under it.
+        let column_limit = if room_column { f32::INFINITY } else { (ui.available_width() - 30. - 3. * 9.) / 3. };
         egui::Grid::new("sizes").max_col_width(column_limit).spacing(vec2(9., 3.)).show(ui, |ui| {
             ui.label("mm");
             ui.strong(l.t("run.size"));
@@ -712,7 +714,7 @@ impl Editor {
                 crate::forms::diagram::size_run_guide(ui, options, l, "size_run_rider", &fields);
                 let at = format!("rows/{}/fit/", self.inspect);
                 inspectors::fit(ui, l, options, row, cell, &mut self.destination, (&at, &mut self.boxes, &self.under, &mut self.said_at));
-                inspectors::diagnostics(ui, l, row, &mut self.destination);
+                inspectors::diagnostics(ui, l, tubes, row, &mut self.destination);
             });
         });
     }
@@ -820,5 +822,49 @@ impl Editor {
         self.key.clear();
         app.doc_mut().paused_run = Some(Box::new(std::mem::take(self)));
         Some(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::kittest::NodeT;
+    use egui_kittest::Harness;
+
+    /// F-R15-07: with the longest size names the table is no wider than its panel,
+    /// so neither a status nor a link under it is cut at the right.
+    #[test]
+    fn the_table_of_sizes_is_no_wider_than_its_panel() {
+        for lang in Lang::ALL {
+            // Tall, so the whole table is on screen.
+            let mut h = Harness::builder().with_size(vec2(1700., 3000.)).with_max_steps(12).build_ui_state(
+                move |ui, app: &mut Option<BikeCraftApp>| {
+                    let settings = crate::settings::Settings { lang, ..Default::default() };
+                    app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings, false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            let app = h.state_mut().as_mut().unwrap();
+            app.new_from_starter("metal_endurance_road_m");
+            app.open_command("size_run");
+            h.run_steps(4);
+            let editor = h.state_mut().as_mut().unwrap().panel_mut().unwrap().sizes.as_mut().unwrap();
+            editor.rules["smaller"] = json!(12);
+            editor.rules["larger"] = json!(12);
+            h.run_steps(8);
+            let app = h.state().as_ref().unwrap();
+            let place = app.probe.window.or(app.probe.layout.and_then(|l| l.params)).expect("the size window");
+            let cells: Vec<_> = h
+                .root()
+                .children_recursive()
+                .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Button && place.contains(n.rect().left_center()))
+                .map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()))
+                .collect();
+            assert!(cells.iter().any(|c| c.0.starts_with("XXXXXXXXXX")), "{lang:?}: {cells:?}");
+            for (label, rect) in cells {
+                assert!(rect.right() <= place.right() - 6., "{lang:?} “{label}” at {rect:?} in {place:?}");
+            }
+        }
     }
 }

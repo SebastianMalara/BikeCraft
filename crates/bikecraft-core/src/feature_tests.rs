@@ -938,7 +938,19 @@ fn decoded(export: &Value) -> String {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(export["content_base64"].as_str().unwrap())
         .unwrap();
-    String::from_utf8_lossy(&bytes).into_owned()
+    // A PDF writes a string with a letter outside ASCII as hex, in WinAnsi:
+    // read it back as the printed letters.
+    String::from_utf8_lossy(&bytes)
+        .split('\n')
+        .map(|line| match line.strip_prefix('<').and_then(|l| l.strip_suffix("> Tj")) {
+            Some(hex) => {
+                let text: String = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap() as char).collect();
+                format!("({text}) Tj")
+            }
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The closed polylines on one DXF layer.
@@ -1127,13 +1139,8 @@ fn the_seat_tube_bb_wrap_marks_the_frame_plane() {
     assert!(text.contains("Project tube"));
     assert!(text.contains("Turn off Fit to page"));
     assert!(!text.contains("DECLARED"));
-    // pdf-writer uses a hex string for WinAnsi text containing the middle dot.
-    let encoded = caption
-        .chars()
-        .map(|c| format!("{:02X}", c as u8))
-        .collect::<String>();
     assert!(
-        text.contains(&encoded),
+        text.contains(caption),
         "the PDF must identify the same frame plane"
     );
     assert!(text.contains("Print check: 100 mm"));
@@ -1234,7 +1241,7 @@ fn hole_templates_keep_the_pdf_calibration_and_tiling() {
     assert_eq!(holes["overlap_mm"], 15.);
     let text = decoded(&holes);
     assert!(text.contains("Print check: 100 mm"));
-    assert!(text.contains("bottle_boss_1 D"), "caption");
+    assert!(text.contains("bottle - Boss 1 D"), "caption");
     assert_eq!(
         text.matches("Print check: 100 mm").count() as u64,
         holes["pages"].as_u64().unwrap()
@@ -1294,7 +1301,8 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
         assert_eq!(holes.len(), count);
         if host == "chain_drive" {
             let label = &study["template_geometry"]["hole_labels"][0];
-            assert!(label["x"].as_f64().unwrap() > study["wrap_mm"].as_f64().unwrap());
+            // On a small stay too the words stay on the wrap.
+            assert!(label["x"].as_f64().unwrap() < study["wrap_mm"].as_f64().unwrap());
         }
         let pdf = decoded(&study["template_export"]);
         for hole in holes {
@@ -1310,7 +1318,7 @@ fn stay_and_extra_drill_wraps_follow_the_hole_table() {
             let expected = (-angle / 360.).rem_euclid(1.) * wrap;
             assert!((hole["wrap_mm"][0].as_f64().unwrap() - expected).abs() < 0.01);
             assert_eq!(hole["wrap_mm"][1], row["station_mm"]);
-            assert!(pdf.contains(&format!("{angle:.1}deg")));
+            assert!(pdf.contains(&format!("{}°", crate::no_negative_zero(format!("{angle:.1}")))));
             assert!(svg.contains(&format!("{angle:.1}°")));
         }
     }
@@ -1529,7 +1537,11 @@ fn seat_slot_is_drilled_from_the_top_end_and_warns_at_the_joint() {
             "{hole}"
         );
     }
-    assert!(decoded(&wrap["template_export"]).contains("seat_slot 30x2"));
+    // Its words may take two lines.
+    let written = decoded(&wrap["template_export"]);
+    let words: Vec<&str> = written.split("\nAcDbEntity\n").filter(|e| e.starts_with("8\nHOLES\n") && e.contains("AcDbText"))
+        .filter_map(|e| e.lines().skip_while(|l| *l != "1").nth(1)).collect();
+    assert!(words.join(" ").contains("Seat slot 30x2"), "{words:?}");
     let clearance = solved["geometry"]["seat_clamp"]["clearance_mm"]
         .as_f64()
         .unwrap();
@@ -1637,7 +1649,7 @@ fn gussets_sit_in_the_joint_corner_and_export_flat_at_full_size() {
     assert!(wrap["template_svg"]
         .as_str()
         .unwrap()
-        .contains("Gusset · bb"));
+        .contains("Gusset · Down tube–Seat tube · bb"));
     for bad in [
         json!([{"id":"a","joint":"seat_stay","length_mm":60,"height_mm":40,"thickness_mm":1}]),
         json!([{"id":"a","joint":"top_head","length_mm":60,"height_mm":40,"thickness_mm":1},
@@ -1672,6 +1684,36 @@ fn shifters() -> Value {
     json!({"id":"pair","equipment":"bosses","thread":"M5",
       "placement":{"reference":"joint","joint":"down_head_joint","offset_mm":-120,"angle_deg":90},
       "trunnions":{}})
+}
+
+/// A drill wrap says which way it reads with the words of its language, never
+/// the English codes.
+#[test]
+fn a_drill_wrap_says_which_way_it_reads_in_its_language() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for (language, way) in [
+        ("it", "Sterzo > MC"),
+        ("en", "HT > BB"),
+        ("de", "Steuerrohr > TL"),
+        ("es", "Dirección > Ped."),
+        ("fr", "Douille > Péd."),
+        ("pt", "Direção > MC"),
+    ] {
+        let extra = json!({"template_language":language,"template_revision":"decaf12345","template_format":"dxf"});
+        let wrap = miter(&doc, "drill:down_tube", extra, &r);
+        let text = decoded(&wrap["template_export"]);
+        let reversed: Vec<&str> = way.split(" > ").collect();
+        let reversed = format!("{} > {}", reversed[1], reversed[0]);
+        // DXF text is in plain letters.
+        let (way, reversed) = (crate::hole_wrap::plain(way), crate::hole_wrap::plain(&reversed));
+        let header = braze_header(&text);
+        assert!(header.contains(&way) || header.contains(&reversed), "{language}: {header}");
+        assert_eq!(header.contains("HT > BB") || header.contains("BB > HT"), language == "en", "{language}");
+        if language == "de" {
+            assert!(header.contains("OBEN / ") && !text.contains("DRIVE") && !text.contains("LEFT"), "{text}");
+        }
+    }
 }
 
 #[test]
@@ -1783,6 +1825,139 @@ fn trunnion_saddles_follow_both_tube_faces_and_leave_separate_ports_alone() {
     assert_eq!(rows[0]["id"], "port");
 }
 
+fn braze_dxf(doc: &Value, language: &str, r: &Resources) -> String {
+    let extra = json!({"template_language":language,"template_revision":"decaf12345","template_format":"dxf"});
+    decoded(&miter(doc, "down_head", extra, r)["template_export"])
+}
+
+/// The lines above the wrap read from the top, as one text: a narrow wrap
+/// breaks them.
+fn braze_header(dxf: &str) -> String {
+    let lines: Vec<&str> = dxf.lines().collect();
+    let mut texts: Vec<(f64, &str)> = lines
+        .split(|line| *line == "AcDbEntity")
+        .filter(|e| e.get(1) == Some(&"BRAZE") && e.contains(&"AcDbText"))
+        .filter_map(|e| {
+            let value = |code: &str| e.chunks_exact(2).find(|p| p[0] == code).map(|p| p[1]);
+            (value("10") == Some("0")).then(|| (value("20").unwrap().parse().unwrap(), value("1").unwrap()))
+        })
+        .collect();
+    texts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    texts.into_iter().map(|t| t.1).collect::<Vec<_>>().join(" ")
+}
+
+/// The sheet carries both sides, so its header names the mount and no side.
+#[test]
+fn a_braze_sheet_header_names_the_mount() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let header = braze_header(&dxf);
+        assert!(header.contains("decaf12345 / pair / "), "{language}: {header}");
+    }
+}
+
+/// DXF text is in plain letters, side and direction words like the names.
+#[test]
+fn braze_dxf_text_has_no_accents() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let accented: Vec<&str> = dxf.lines().filter(|line| !line.is_ascii()).collect();
+        assert!(accented.is_empty(), "{language}: {accented:?}");
+    }
+}
+
+/// R13-04: a project name keeps every letter, without its accent.
+#[test]
+fn braze_dxf_keeps_the_letters_of_the_project_name() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    doc["frame"]["geometry"]["name"] = json!("Contrôle Łódź Ærø");
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        assert!(braze_header(&dxf).contains("Controle Lodz AEro / Rev"), "{language}");
+    }
+}
+
+/// F-R16-02: the lines above a braze wrap stay within its width, whatever the
+/// project's name, and keep every letter of it.
+#[test]
+fn a_braze_dxf_s_lines_stay_within_the_wrap() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    let long = "Long distance road frame for Anna ".repeat(4);
+    for name in ["Albarda", "Łódź ½ ß Æ ø Š 中", &long[..60], long[..120].trim_end()] {
+        doc["frame"]["geometry"]["name"] = json!(name);
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            let dxf = braze_dxf(&doc, language, &r);
+            let lines: Vec<&str> = dxf.lines().collect();
+            let mut texts = Vec::new();
+            let (mut width, mut top) = (0f64, f64::MIN);
+            for entity in lines.split(|line| *line == "AcDbEntity") {
+                // Group code and value pairs; the layer's code stands first.
+                let layer = entity.get(1).copied().unwrap_or_default();
+                let pairs: Vec<_> = entity.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+                let numbers = |code: &str| pairs.iter().filter(|p| p.0 == code).filter_map(|p| p.1.parse::<f64>().ok()).collect::<Vec<_>>();
+                if layer == "OUTER" {
+                    width = numbers("10").into_iter().fold(width, f64::max);
+                    top = numbers("20").into_iter().fold(top, f64::max);
+                } else if entity.contains(&"AcDbText") && layer == "BRAZE" {
+                    let text = entity[entity.iter().position(|l| *l == "1").unwrap() + 1];
+                    // The lines of the header start at the left edge.
+                    if numbers("10").first() == Some(&0.) {
+                        texts.push((numbers("20")[0], numbers("40")[0], text));
+                    }
+                }
+            }
+            assert!(width > 0. && texts.len() >= 4, "{language}: {width} {texts:?}");
+            for (y, size, text) in &texts {
+                // A CAD font's letter is about 0.62 of its height wide.
+                let room = text.chars().count() as f64 * size * 0.65;
+                assert!(room <= width, "{language} {name}: {text:?} needs {room:.0} of {width:.0} mm");
+                assert!(*y > top, "{language}: {text:?} at {y} is over the wrap, up to {top}");
+            }
+            texts.sort_by(|a, b| b.0.total_cmp(&a.0));
+            assert!(texts.windows(2).all(|p| p[0].0 - p[1].0 >= p[0].1 * 1.2), "{language}: {texts:?}");
+            // Read from the top, the pieces say what the one line said.
+            let said = texts.iter().map(|t| t.2).collect::<Vec<_>>().join(" ");
+            let flat = |text: &str| text.split_whitespace().collect::<String>();
+            let kept = crate::hole_wrap::plain(name);
+            assert!(flat(&said).contains(&flat(&kept)), "{language}: {kept:?} in {said:?}");
+        }
+    }
+}
+
+/// R14-05: the whole project name stays on a braze sheet.
+#[test]
+fn a_braze_sheet_keeps_the_whole_project_name() {
+    let r = resources();
+    let mut doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    doc["frame"]["geometry"]["name"] = json!("Łódź Ångström Ærø - ČŽŠ long distance road frame");
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let header = braze_header(&dxf);
+        assert!(header.contains("Lodz Angstrom AEro - CZS long distance road frame / Rev"), "{language}: {header}");
+    }
+}
+
+/// R13-05: the numbers printed on a braze sheet take the language's mark.
+#[test]
+fn braze_sheet_numbers_take_the_languages_decimal_mark() {
+    let r = resources();
+    let doc = assembly::set_accessories(&road(&r), &[shifters()], &r).unwrap();
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        let dxf = braze_dxf(&doc, language, &r);
+        let header = braze_header(&dxf);
+        let mark = if language == "en" { '.' } else { ',' };
+        assert!(header.contains(&format!("+0{mark}00 mm")), "{language}: {header}");
+        let width = header.split(" mm / ").next().unwrap().rsplit(' ').next().unwrap();
+        assert!(width.contains(mark), "{language}: {header}");
+    }
+}
+
 #[test]
 fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let r = resources();
@@ -1829,9 +2004,20 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             "{paper}"
         );
         assert!(
-            text.contains("R +15.0 deg") && text.contains("L +15.0 deg"),
+            text.contains("RIGHT +15.0°") && text.contains("LEFT +15.0°"),
             "{paper}"
         );
+    }
+    for (language, sides) in [
+        ("de", ["RECHTS", "LINKS"]),
+        ("es", ["DER", "IZQ"]),
+        ("fr", ["DROITE", "GAUCHE"]),
+        ("pt", ["DIR", "ESQ"]),
+    ] {
+        let dxf = braze_dxf(&doc, language, &r);
+        for side in sides {
+            assert!(dxf.contains(&format!("{side} +15,0 deg")), "{language} {side}");
+        }
     }
     let it = miter(
         &doc,
@@ -1842,7 +2028,7 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
     let text = decoded(&it["template_export"]);
     let geometry = &it["template_geometry"];
     for side in ["DX", "SX"] {
-        let caption = format!("{side} +15.0 deg");
+        let caption = format!("{side} +15,0°");
         assert!(text.contains(&caption));
         let label = geometry["hole_labels"]
             .as_array()
@@ -1852,7 +2038,9 @@ fn trunnion_templates_are_registered_placements_not_drill_operations() {
             .unwrap();
         let x = label["x"].as_f64().unwrap();
         assert!(x > 12. && x < geometry["width"].as_f64().unwrap() - 12.);
-        assert!(label["y"].as_f64().unwrap() < 115.);
+        // Over or under its own mark, not towards the other one.
+        let mark = if label["x"].as_f64().unwrap() < geometry["width"].as_f64().unwrap() / 2. { 30. } else { 90. };
+        assert!((label["x"].as_f64().unwrap() - mark).abs() < 6. && (label["y"].as_f64().unwrap() - 120.).abs() < 16., "{label}");
         assert_eq!(label["centered"], true);
         assert!(label.get("center").is_none());
     }
@@ -2023,6 +2211,363 @@ fn loose_extra_wraps_name_both_hosts() {
     for (end, label) in [("start", "End 1 · Seat tube"), ("end", "End 2 · Head tube")] {
         let study = miter(&doc, &format!("extra:brace:{end}"), json!({}), &r);
         let svg = study["template_svg"].as_str().unwrap();
-        assert!(svg.contains("BRACE") && svg.contains(label), "{label}");
+        // "brace" is the person's own id: the general title, the id beside it.
+        assert!(svg.contains("EXTRA TUBE") && svg.contains(">brace<") && svg.contains(label), "{label}");
+    }
+}
+
+/// Wraps that carry holes: the braze-only one, and drilled and coped tubes of a
+/// frame with many mounts and ports, some side by side and some at the cut.
+fn holed_wraps(r: &Resources, language: &str, format: &str) -> Vec<(String, Value)> {
+    let extra = || json!({"template_language":language,"template_revision":"decaf12345",
+        "template_format":format,"include_template_geometry":true});
+    let braze = assembly::set_accessories(&road(r), &[shifters()], r).unwrap();
+    let mount = |id: &str, tube: &str, station: f64, angle: f64| {
+        json!({"id":id,"tube":tube,"equipment":"bosses","thread":"M5","count":1,
+        "placement":{"reference":"start","offset_mm":station,"angle_deg":angle}})
+    };
+    let doc = assembly::set_accessories(
+        &road_with_stays(r),
+        &[
+            mount("rack", "chain_drive", 80., 90.),
+            mount("near", "seat_left", 60., 65.),
+            mount("far", "seat_left", 360., 65.),
+            mount("low", "down_tube", 20., 0.),
+            mount("a", "down_tube", 250., 90.),
+            mount("b", "down_tube", 262., 90.),
+            mount("c", "down_tube", 250., -90.),
+            mount("edge", "seat_tube", 120., -1.),
+        ],
+        r,
+    )
+    .unwrap();
+    let port = |tube: &str, width: u32| {
+        json!({"id":format!("wire-{}", tube.replace('_', "-")),"kind":"port","tube":tube,"length_mm":width,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"placement":{"reference":"start","offset_mm":55,"around":"angle","angle_deg":100}})
+    };
+    let doc = assembly::set_cables(&doc, &json!({"guides":[port("chain_left",4),port("chain_drive",9),port("top_tube",6)],"routes":[]}), r).unwrap();
+    let mut out = vec![("down_head".to_owned(), miter(&braze, "down_head", extra(), r))];
+    let holes = workshop(&doc, r)["drilling"]["holes"].clone();
+    let mut hosts: Vec<&str> = holes.as_array().unwrap().iter().map(|h| h["host"].as_str().unwrap()).collect();
+    hosts.sort_unstable();
+    hosts.dedup();
+    for host in hosts {
+        let joint = format!("drill:{host}");
+        out.push((joint.clone(), miter(&doc, &joint, extra(), r)));
+    }
+    for joint in ["down_head", "down_bb", "top_head", "seat_bb", "chain_left_bb", "seat_left_seat"] {
+        out.push((joint.to_owned(), miter(&doc, joint, extra(), r)));
+    }
+    // A joint this frame has no template for has nothing to caption.
+    out.retain(|(_, wrap)| wrap["template_export"].is_object());
+    assert!(out.len() > 6, "{:?}", out.iter().map(|w| &w.0).collect::<Vec<_>>());
+    out
+}
+
+/// F-R16 captions: putting the words elsewhere moves no line or hole.
+#[test]
+fn hole_captions_move_no_geometry() {
+    use sha2::{Digest, Sha256};
+    let r = resources();
+    let rounded = |text: &str| {
+        text.split_inclusive(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+            .map(|piece| {
+                let split = piece.len() - usize::from(!piece.ends_with(|c: char| c.is_ascii_digit() || c == '.'));
+                let (number, rest) = piece.split_at(split);
+                match number.parse::<f64>() {
+                    Ok(v) if number.contains('.') => format!("{v:.3}{rest}"),
+                    _ => piece.to_owned(),
+                }
+            })
+            .collect::<String>()
+    };
+    let mut all = Sha256::new();
+    for (joint, wrap) in holed_wraps(&r, "it", "dxf") {
+        let dxf = decoded(&wrap["template_export"]);
+        for entity in dxf.split("\nAcDbEntity\n").filter(|e| !e.contains("AcDbText")) {
+            all.update(rounded(entity.trim_end_matches("\n0\nLWPOLYLINE\n100").trim_end_matches("\n0\nTEXT\n100")));
+        }
+        let geometry = &wrap["template_geometry"];
+        for key in ["width", "depth", "outer", "inner", "mark", "clock", "hole_paths", "bend", "frame_plane"] {
+            all.update(rounded(&geometry[key].to_string()));
+        }
+        all.update(joint);
+    }
+    let digest: String = all.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(digest, "771a0e6a69facba69c3bc4b500c822172b8efa05c61e7543148245e12a107e2a");
+}
+
+/// Every hole caption stays on the tube, inside the wrap, and off the cut
+/// line, the holes, their centre marks and the other captions.
+#[test]
+fn hole_captions_stay_inside_the_wrap_and_off_every_line() {
+    let r = resources();
+    let points = |v: &Value| -> Vec<[f64; 2]> {
+        v.as_array().into_iter().flatten().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect()
+    };
+    let mut wrong = Vec::new();
+    for language in ["it", "en", "de", "es", "fr", "pt"] {
+        for (joint, wrap) in holed_wraps(&r, language, "dxf") {
+            // The rendered sheet names every hole once, in the holes' order.
+            let svg = wrap["template_svg"].as_str().unwrap();
+            let mut named: Vec<&str> = svg.split("<text data-feature=\"").skip(1).filter_map(|t| t.split('"').next()).collect();
+            named.dedup();
+            // A joint of the frame without the shifters has nothing to name.
+            let labelled = !wrap["template_geometry"]["hole_labels"].as_array().unwrap().is_empty();
+            assert_eq!(!named.is_empty(), labelled, "{language} {joint}");
+            // The braze wrap reports no drilled holes: its two marks are the shifter pair.
+            if joint == "down_head" && labelled {
+                assert_eq!(named, ["pair_right", "pair_left"], "{language}");
+            }
+            if let Some(holes) = wrap["holes"].as_array().filter(|holes| !holes.is_empty()) {
+                let mut ids: Vec<&str> = holes.iter().filter_map(|h| h["id"].as_str()).collect();
+                ids.dedup();
+                assert_eq!(named, ids, "{language} {joint}");
+                let mut centres: Vec<&Value> = wrap["template_geometry"]["hole_labels"].as_array().unwrap().iter().map(|l| &l["center"]).collect();
+                centres.dedup();
+                if centres.iter().all(|c| !c.is_null()) {
+                    assert_eq!(centres.len(), holes.len(), "{language} {joint}: one group of lines per hole");
+                }
+            }
+            let g = &wrap["template_geometry"];
+            let (width, depth) = (g["width"].as_f64().unwrap(), g["depth"].as_f64().unwrap());
+            let outer = points(&g["outer"]);
+            let mut lines = vec![outer.clone(), points(&g["inner"]), points(&g["mark"])];
+            lines.extend(g["hole_paths"].as_array().unwrap().iter().map(points));
+            let mut boxes: Vec<([f64; 4], String)> = Vec::new();
+            let labels = g["hole_labels"].as_array().unwrap();
+            for label in labels {
+                let text = label["text"].as_str().unwrap();
+                let braze = label["centered"] == true;
+                let size = if braze { 4. } else { 3.2 };
+                let w = text.chars().count() as f64 * size * 0.6;
+                let x = label["x"].as_f64().unwrap() - if braze { w / 2. } else { 0. };
+                let y = label["y"].as_f64().unwrap();
+                let b = [x, y - 0.75 * size, x + w, y + 0.2 * size];
+                let name = format!("{language} {joint} {text:?} {b:?} of {width:.0}x{depth:.0}");
+                if b[0] < 0. || b[2] > width || b[1] < 0. || b[3] > depth {
+                    wrong.push(format!("outside: {name}"));
+                }
+                // The cut at the caption's middle is above it.
+                let middle = (b[0] + b[2]) / 2.;
+                let cut = outer
+                    .windows(2)
+                    .filter(|s| (s[0][0] - middle) * (s[1][0] - middle) <= 0. && s[0][0] != s[1][0])
+                    .map(|s| s[0][1] + (s[1][1] - s[0][1]) * (middle - s[0][0]) / (s[1][0] - s[0][0]))
+                    .fold(f64::NEG_INFINITY, f64::max);
+                if (b[1] + b[3]) / 2. < cut {
+                    wrong.push(format!("past the cut: {name}"));
+                }
+                for line in &lines {
+                    // Sampled along each stroke, every tenth of a millimetre.
+                    let hit = line.windows(2).any(|s| {
+                        let steps = ((s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]) * 10.).ceil().max(1.) as usize;
+                        (0..=steps).any(|i| {
+                            let t = i as f64 / steps as f64;
+                            let p = [0, 1].map(|a| s[0][a] + t * (s[1][a] - s[0][a]));
+                            p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]
+                        })
+                    });
+                    if hit {
+                        wrong.push(format!("on a line: {name}"));
+                        break;
+                    }
+                }
+                for (o, other) in &boxes {
+                    if b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] {
+                        wrong.push(format!("on {other}: {name}"));
+                    }
+                }
+                boxes.push((b, format!("{text:?}")));
+            }
+            // The DXF keeps the nominal wrap, so its words are placed and checked apart.
+            wrong.extend(dxf_caption_faults(&format!("{language} {joint} DXF"), &decoded(&wrap["template_export"]), &wrap));
+        }
+    }
+    assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(30)]);
+}
+
+/// The captions of a DXF wrap that leave it or meet a line or each other.
+fn dxf_caption_faults(name: &str, dxf: &str, wrap: &Value) -> Vec<String> {
+    let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
+    let mut texts = Vec::new();
+    for entity in dxf.split("\nAcDbEntity\n").skip(1) {
+        let rows: Vec<&str> = entity.lines().collect();
+        let layer = rows[1];
+        let pairs = || rows.chunks(2).filter(|c| c.len() == 2);
+        let number = |code: &str| pairs().filter(|c| c[0] == code).filter_map(|c| c[1].parse::<f64>().ok()).collect::<Vec<_>>();
+        if !["OUTER", "INNER", "SOCKET", "HOLES", "BRAZE"].contains(&layer) {
+            continue;
+        }
+        if rows.contains(&"AcDbText") {
+            // Below the datum; the header of a braze sheet is above it.
+            let (x, y, size) = (number("10")[0], -number("20")[0], number("40")[0]);
+            let text = pairs().find(|c| c[0] == "1").map(|c| c[1].to_owned()).unwrap_or_default();
+            // The list of numbered holes is above the datum.
+            if y > 0. || layer == "HOLES" {
+                texts.push(([x, y - 0.75 * size, x + text.len() as f64 * size * 0.6, y + 0.2 * size], text));
+            }
+        } else {
+            lines.push(number("10").into_iter().zip(number("20")).map(|(x, y)| [x, -y]).collect());
+        }
+    }
+    let width = wrap["wrap_mm"].as_f64().or_else(|| wrap["template_geometry"]["width"].as_f64()).unwrap() + 0.5;
+    let mut wrong = Vec::new();
+    for (i, (b, text)) in texts.iter().enumerate() {
+        let at = format!("{name} {text:?} {b:?} of {width:.0}");
+        if b[0] < 0. || b[2] > width {
+            wrong.push(format!("outside: {at}"));
+        }
+        let hit = lines.iter().any(|line| line.windows(2).any(|s| {
+            let steps = ((s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]) * 10.).ceil().max(1.) as usize;
+            (0..=steps).any(|i| {
+                let p = [0, 1].map(|a| s[0][a] + i as f64 / steps as f64 * (s[1][a] - s[0][a]));
+                p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]
+            })
+        }));
+        if hit {
+            wrong.push(format!("on a line: {at}"));
+        }
+        for (o, other) in &texts[..i] {
+            if b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] {
+                wrong.push(format!("on {other:?}: {at}"));
+            }
+        }
+    }
+    wrong
+}
+
+/// M7: long port ids on a 57 mm stay, two at one station, on a wrap several
+/// sheets long: a number by each hole that has no room, its words in the list,
+/// and nothing off the wrap, over a line or over other words.
+#[test]
+fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
+    let r = resources();
+    let port = |id: &str, station: f64, angle: f64| {
+        json!({"id":id,"kind":"port","tube":"chain_left","length_mm":6,"width_mm":4,"channels":1,
+        "stand_off_mm":0,"placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+    };
+    // Two long names at one station, and a short one far along the stay.
+    let guides =
+        [port("abcdefghijklmnopqrstuvwxyzabcdef", 55., 100.), port("zyxwvutsrqponmlkjihgfedcbazyxwvu", 55., -100.), port("far", 320., 100.)];
+    let doc = assembly::set_cables(&road_with_stays(&r), &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    for language in ["it", "de"] {
+        for format in ["dxf", "pdf"] {
+            let extra = json!({"template_language":language,"template_format":format,"include_template_geometry":true});
+            let wrap = miter(&doc, "drill:chain_left", extra, &r);
+            let holes = wrap["holes"].as_array().unwrap().len();
+            let geometry = &wrap["template_geometry"];
+            let labels = geometry["hole_labels"].as_array().unwrap();
+            let listed: Vec<&str> = geometry["hole_list"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+            // One group of printed lines per hole, in the holes' order.
+            let mut centres: Vec<&Value> = labels.iter().map(|l| &l["center"]).collect();
+            centres.dedup();
+            assert_eq!(centres.len(), holes, "{labels:?}");
+            let numbers: Vec<&str> = labels.iter().filter_map(|l| l["text"].as_str()).filter(|t| t.parse::<u32>().is_ok()).collect();
+            // The numbers are the holes' places on the tube, not the order they are drawn in.
+            assert_eq!(numbers, ["2", "1"], "{labels:?}");
+            let joined = listed.concat();
+            for (number, id) in [("2 = a", "abcdefghijklmnopqrstuvwxyzabcdef"), ("1 = z", "zyxwvutsrqponmlkjihgfedcbazyxwvu")] {
+                assert!(joined.contains(number) && joined.contains(id), "{listed:?}");
+            }
+            let file = decoded(&wrap["template_export"]);
+            if format == "dxf" {
+                assert_eq!(dxf_caption_faults(language, &file, &wrap), Vec::<String>::new());
+                assert!(file.contains("\n1 = ") && file.contains("\n2 = "), "the list is above the outline");
+                let svg = wrap["template_svg"].as_str().unwrap();
+                assert!(svg.contains(">1 = ") && svg.contains(">1</text>") && svg.contains(">2</text>"), "{svg}");
+                // The list moves the outline, its angle words and the arrow below it together.
+                let head = 4. * listed.len() as f64;
+                let depth = geometry["depth"].as_f64().unwrap();
+                for moved in [format!("translate(2 {})", 50. + head), format!(r#"y="{}" text-anchor"#, 78. + head), format!("M14 {}v8", 96. + head + depth)] {
+                    assert!(svg.contains(&moved), "{moved}: {svg}");
+                }
+            } else {
+                let pages = wrap["template_export"]["pages"].as_u64().unwrap() as usize;
+                assert!(pages > 1, "{pages}");
+                assert_eq!(file.matches("(1 = ").count(), pages, "the list is on every sheet");
+                // Seen, not only written: before the sheet's clip opens.
+                for stream in file.split("endstream").filter(|s| s.contains("(1 = ")) {
+                    let clip = stream.find("\nW\n").expect("a clipped body");
+                    assert!(stream.rfind("(1 = ").unwrap() < clip && stream.rfind("(2 = ").unwrap() < clip, "{stream}");
+                }
+            }
+        }
+    }
+}
+
+/// Round 19, M2: an end wrap prints the hole's number on its tube, not its
+/// number among the holes of that end. The down tube holds two bottle bosses,
+/// nine ports near its start and nine near its end, so the far end's ports are
+/// holes 12 to 20.
+#[test]
+fn an_end_wrap_numbers_a_hole_from_the_whole_tube() {
+    let r = resources();
+    let guides: Vec<Value> = ["start", "end"]
+        .iter()
+        .flat_map(|from| (0..9).map(move |i| json!({
+            "id":format!("{from}{i}").repeat(8)[..32].to_string(),"kind":"port","tube":"down_tube","length_mm":12,"width_mm":6,
+            "channels":1,"stand_off_mm":0,"placement":{"reference":from,"offset_mm":70,"around":"angle","angle_deg":-90. + 27. * f64::from(i)}})))
+        .collect();
+    let doc = assembly::set_cables(&feature_frame(), &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    for format in ["dxf", "pdf"] {
+        let extra = json!({"template_format":format,"include_template_geometry":true});
+        let wrap = miter(&doc, "down_head", extra, &r);
+        let listed: Vec<&str> = wrap["template_geometry"]["hole_list"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let numbered: Vec<(u32, u32)> = listed
+            .iter()
+            .filter_map(|line| {
+                let (number, words) = line.split_once(" = end")?;
+                Some((number.parse().ok()?, words[..1].parse().ok()?))
+            })
+            .collect();
+        assert!(!numbered.is_empty(), "{listed:?}");
+        let file = decoded(&wrap["template_export"]);
+        let svg = wrap["template_svg"].as_str().unwrap();
+        for (number, port) in numbered {
+            assert_eq!(number, 12 + port, "{listed:?}");
+            assert!(svg.contains(&format!(">{number}</text>")) && svg.contains(&format!(">{number} = end{port}")), "{number}");
+            let printed = if format == "dxf" { format!("\n{number} = end{port}") } else { format!("({number} = end{port}") };
+            assert!(file.contains(&printed), "{format} {number}");
+        }
+    }
+}
+
+/// Round 20, M9: a wrap refused only for its captions still answers with its
+/// numbers; a print or a file of it is refused. Two ports on one spot of a
+/// 20 mm brace, whose names are wider than its wrap.
+#[test]
+fn a_refused_template_keeps_the_numbers_of_the_cut() {
+    let r = resources();
+    let study: Value = serde_json::from_str(include_str!("../../../examples/custom-joint-frame-study.json")).unwrap();
+    let guides: Vec<Value> = ["a", "b"]
+        .iter()
+        .map(|c| json!({"id":c.repeat(32),"kind":"port","tube":"brace","length_mm":6,"width_mm":4,"channels":1,"stand_off_mm":0,
+            "placement":{"reference":"start","offset_mm":60,"around":"angle","angle_deg":90}}))
+        .collect();
+    let doc = assembly::set_cables(&study, &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    let ask = |joint: &str, extra: Value| {
+        let mut payload = json!({"document":doc,"joint":joint,"template_language":"en"});
+        for (key, value) in extra.as_object().into_iter().flatten() {
+            payload[key] = value.clone();
+        }
+        crate::execute(&json!({"contract_version":1,"operation":"frame.miter","payload":payload}), &r)
+    };
+    for joint in ["extra:brace:start", "drill:brace"] {
+        let answer = ask(joint, json!({}));
+        assert_eq!(answer["ok"], true, "{joint}: {}", answer["errors"]);
+        let result = &answer["result"];
+        assert!(result["template_svg"].is_null(), "{joint}");
+        assert_eq!(result["template_unavailable"]["subcode"], "caption_room", "{joint}");
+        assert!(result["template_unavailable"]["message"].as_str().unwrap().starts_with("There is no room"), "{joint}");
+        if joint == "drill:brace" {
+            assert_eq!(result["holes"].as_array().unwrap().len(), 2);
+        } else {
+            assert!(result["samples"].as_array().unwrap().len() > 100 && result["outer_depth_range_mm"].is_array(), "{result}");
+        }
+        for print in [json!({"template_format":"pdf"}), json!({"template_format":"dxf"}), json!({"include_template_geometry":true})] {
+            let refused = ask(joint, print.clone());
+            assert_eq!(refused["errors"][0]["subcode"], "caption_room", "{joint} {print}: {refused}");
+        }
     }
 }

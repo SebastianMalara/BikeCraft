@@ -278,6 +278,7 @@ mod tests {
                         frame: false,
                         context: None,
                         tube_ends: None,
+                        tube_hosts: [""; 2],
                         open: false,
                         state: "0:-10:10:425:1020:qr:65",
                     };

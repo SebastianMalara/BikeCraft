@@ -248,7 +248,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
     let mut app = app();
     let before = bytes(&app);
     for (cmd, field, invalid, error) in [
-        ("colours", "base", "#f60", "Invalid color, part or number of decals"),
+        ("colours", "base", "#f60", "appearance.badColour"),
         ("decals", "decal-1:station_pct", "101", "Invalid decal identifier, tube, placement or color"),
         ("decals", "decal-1:text", "", ""),
     ] {
@@ -266,7 +266,7 @@ fn appearance_core_errors_stay_in_the_panel_and_leave_the_document_alone() {
         let error = match field {
             "decal-1:station_pct" => &station,
             "decal-1:text" => app.lang().t("refusal.decalText"),
-            _ => error,
+            _ => app.lang().t(error),
         };
         assert_eq!(app.panel().unwrap().error.as_deref(), Some(error));
         assert_eq!(bytes(&app), before);
@@ -539,7 +539,8 @@ fn mass_report_and_bom_use_assembly_mass_properties_and_p4_writer() {
         let bom = genera::encode(&app, genera::DOWNLOAD_BOM).unwrap();
         assert_eq!(bom.name, "BOM.csv");
         let evidence = report["catalog_evidence"].as_array().cloned().unwrap_or_default();
-        assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::mass_csv(&expected, &evidence).into_bytes());
+        let named = bikecraft_egui::forms::esporta::named_report(&app, &expected);
+        assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::mass_csv(&named, &evidence).into_bytes());
         if name == "gravel-mass" {
             // With mass data, the BOM is byte for byte P4's Studio massCsv export.
             assert_eq!(bom.bytes, bikecraft_egui::forms::esporta::encode(&app, "download_bom").unwrap().bytes);

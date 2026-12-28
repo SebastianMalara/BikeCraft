@@ -1690,11 +1690,15 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
         payload['head_diameters_mm'] = list(head_diameters_mm)
     if output in ('pdf', 'dxf'):
         payload['template_format'] = output
+    elif output == 'svg':
+        # A drawing to print: refused, not left empty, when its captions do not fit.
+        payload['include_template_geometry'] = True
     if paper is not None:
         if output != 'pdf':
             raise PublicInputError('Paper size applies only to PDF templates.')
         payload['paper'] = paper
     result = native_runtime.run('frame.miter', payload)
+    result.pop('template_geometry', None)
     result['template_available'] = result['template_svg'] is not None
     if output != 'profile':
         result.pop('samples')

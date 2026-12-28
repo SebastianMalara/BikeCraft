@@ -1141,31 +1141,24 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
     const EVERY: &[Lang] = &[Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
     type Case = (f32, f32, bool, bool, usize, &'static [Lang]);
     const LEFT_OUT: &[Case] = &[
-        // 104 wide beside the list: narrower than "Nichtantriebsseite" at 11.
-        (320.0, 1.0, true, false, LEFT, &[Lang::De]),
         // 192 by 222: the two clearances and the side names fill it.
-        (320.0, 1.25, false, false, TITLE, &[Lang::De, Lang::En, Lang::Es, Lang::It]),
+        (320.0, 1.25, false, false, TITLE, &[Lang::De, Lang::En, Lang::It, Lang::Pt]),
         // 149 by 147: the values' short line and the side names fill it.
         (320.0, 1.5, false, false, TITLE, EVERY),
-        // 312 by 183 above the open card: the German clearances take it.
-        (390.0, 1.25, false, true, TITLE, &[Lang::De]),
-        // 96 wide beside the list: narrower than "Nichtantriebsseite".
-        (390.0, 1.25, true, false, LEFT, &[Lang::De]),
         // 260 by 71 above the open card: room for the values and little else.
         (390.0, 1.5, false, true, TITLE, EVERY),
-        (390.0, 1.5, false, true, LEFT, &[Lang::De, Lang::Es, Lang::Fr, Lang::It, Lang::Pt]),
-        // 44 wide beside the list: only English fits anything, and not these.
-        (390.0, 1.5, true, false, TITLE, &[Lang::En]),
+        (390.0, 1.5, false, true, LEFT, &[Lang::Es, Lang::It, Lang::Pt]),
+        // 44 wide beside the list: only short words fit.
+        (390.0, 1.5, true, false, TITLE, &[Lang::En, Lang::Fr]),
         (390.0, 1.5, true, false, DRIVE, &[Lang::En]),
+        (390.0, 1.5, true, false, LEFT, &[Lang::Fr]),
         // 470 by 40 under the ribbon: two rows, both for the clearances.
         (667.0, 1.25, false, false, TITLE, EVERY),
         // 229 by 159 beside the list: the clearances take it.
-        (667.0, 1.5, true, false, TITLE, &[Lang::De, Lang::Es, Lang::It, Lang::Pt]),
-        (667.0, 1.5, true, false, LEFT, &[Lang::De]),
-        (667.0, 1.5, true, false, DRIVE, &[Lang::De, Lang::Fr]),
+        (667.0, 1.5, true, false, TITLE, &[Lang::De, Lang::Es, Lang::Fr, Lang::It, Lang::Pt]),
         // 499 by 28 under the ribbon: one row, for the values.
         (844.0, 1.5, false, false, TITLE, EVERY),
-        (844.0, 1.5, false, false, LEFT, &[Lang::De, Lang::Fr, Lang::It]),
+        (844.0, 1.5, false, false, LEFT, &[Lang::Es, Lang::It, Lang::Pt]),
     ];
     let doc: serde_json::Value =
         serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).expect("fixture");

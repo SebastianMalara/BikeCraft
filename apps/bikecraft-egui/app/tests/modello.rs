@@ -388,7 +388,7 @@ fn frame_features_are_bodies_and_marked_items_are_listed() {
         assert!(m.bodies.iter().any(|b| b.id == id), "{id}");
     }
     let rows = body_rows(a);
-    assert_eq!(rows.last().unwrap(), &("rear-brake".to_string(), "housing not modelled".to_string()));
+    assert_eq!(rows.last().unwrap(), &("Cable route · rear-brake".to_string(), "housing not modelled".to_string()));
     // Two bosses and the shell bolt as circles, three ports as openings.
     assert_eq!(bikecraft_egui::forms::features::outlines(a).len(), 6);
 }
@@ -764,7 +764,7 @@ fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
     g["seat_sleeve"] = serde_json::json!({"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
     open_document(&mut h, document);
     assert_eq!(model(app(&mut h)).omitted, ["sliding_dropouts", "seat_sleeve"]);
-    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e lato trasmissione), Manicotto superiore.";
+    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e destra), Manicotto superiore.";
     h.get_by_label(note);
     for cmd in ["rear_triangle", "sleeves"] {
         let panel = bikecraft_egui::commands::find(cmd).unwrap().label(Lang::It);
@@ -809,10 +809,10 @@ fn mounted_preview_body_labels_use_each_language() {
         for id in ids {
             let key = format!("m3d.body.{id}");
             assert!(lang.has(&key), "{lang:?}: {id}");
-            assert_eq!(body_label(lang, id), lang.t(&key));
-            assert_eq!(body_label(lang, &format!("{id}#2")), lang.t(&key));
+            assert_eq!(body_label(lang, &Default::default(), &Default::default(), &Default::default(), id), lang.t(&key));
+            assert_eq!(body_label(lang, &Default::default(), &Default::default(), &Default::default(), &format!("{id}#2")), lang.t(&key));
             if id.contains("_handlebar_") {
-                assert_eq!(body_label(lang, &format!("{id}_03")), format!("{} · 03", lang.t(&key)));
+                assert_eq!(body_label(lang, &Default::default(), &Default::default(), &Default::default(), &format!("{id}_03")), format!("{} · 03", lang.t(&key)));
             }
         }
     }

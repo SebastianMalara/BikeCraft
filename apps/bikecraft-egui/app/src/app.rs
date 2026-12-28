@@ -55,6 +55,31 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// "Opened: name", with the space French puts before a colon.
+pub fn opened_notice(lang: Lang, name: &str) -> String {
+    let space = if lang == Lang::Fr { " " } else { "" };
+    format!("{}{space}: {name}", lang.t("opened"))
+}
+
+/// A field's label as Studio's import review names it.
+pub fn import_label(lang: Lang, field: &str) -> String {
+    // The panels' own words for the seat, cockpit and library fields.
+    let prefixes = ["geometry.field.", "import.field.", "bikegeocalc.", "seat.", "front.", "library.field."];
+    for prefix in prefixes {
+        let key = format!("{prefix}{field}");
+        if lang.has(&key) {
+            return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
+        }
+    }
+    field.to_string()
+}
+
+/// A metal frame family's name without a size; the library's own when it has none.
+pub fn family_label(lang: Lang, family: &str, library: &str) -> String {
+    let key = format!("metalStarter.{family}");
+    if lang.has(&key) { lang.f(&key, &[("size", "")]).trim().to_owned() } else { library.to_owned() }
+}
+
 /// What a sentence depends on: language, units, and whether its wording is here.
 type Worded = (Lang, crate::settings::Units, bool);
 
@@ -294,7 +319,7 @@ impl ParamPanel {
 
     /// The refusal has rule data: the general sentence shown for it is not the last word.
     pub(crate) fn wording_due(&self) -> bool {
-        self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))))
+        self.failed.as_ref().is_some_and(|f| matches!(f.core, Some(Some(_))) || f.raw.is_some())
     }
 }
 
@@ -946,7 +971,9 @@ impl BikeCraftApp {
     fn word_late(&mut self) {
         use crate::forms::componenti::deferred;
         let Some(p) = self.panel() else { return };
-        let Some(said) = p.error.clone().filter(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) else { return };
+        if !p.error.as_deref().is_some_and(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) {
+            return;
+        }
         let Some(fail) = p.failed.clone().filter(|_| p.wording_due()) else { return };
         // Once the panel has moved the keyboard, where it stands is where it was left.
         let now = self.ctx.memory(|m| m.focused());
@@ -957,7 +984,10 @@ impl BikeCraftApp {
             }
             return;
         }
-        let (named, text) = self.worded(Some(&fail));
+        let (named, text) = match &fail.raw {
+            Some(raw) => (None, Some(crate::forms::tubi::cable_error(self, &self.doc().document, raw))),
+            None => self.worded(Some(&fail)),
+        };
         let field = named.or_else(|| self.panel().and_then(|p| p.error_field));
         self.reveal(field);
         // The keyboard moves to the box only if nothing else took it since the press.
@@ -968,8 +998,8 @@ impl BikeCraftApp {
             p.error_field = field;
             p.error.clone_from(&text);
         }
-        // The same attempt: the box and its description change, nothing is said again.
-        self.announcements.reworded(&said, text.as_deref().unwrap_or_default());
+        // The specific reason is new to whoever heard the general one: it is
+        // announced, once.
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.
@@ -1182,6 +1212,11 @@ impl BikeCraftApp {
     /// there is one, else the host's own text.
     pub fn host_error(&self, e: &HostError) -> String {
         let lang = self.lang();
+        // A file with a field the app does not know: the parser's sentence is
+        // English, so only the field's name is kept.
+        if let Some(field) = e.message.split_once("unknown field `").and_then(|(_, rest)| rest.split('`').next()) {
+            return lang.f("project.invalid", &[("detail", field)]);
+        }
         match e.key.as_str() {
             "import.error.number" => {
                 let key = e.message.split('«').nth(1).and_then(|r| r.split('»').next()).unwrap_or("");
@@ -1190,7 +1225,7 @@ impl BikeCraftApp {
             k if lang.has(k) => lang.f(k, &[("detail", &e.message)]),
             k if k.starts_with("import.") => lang.f("import.unknownError", &[("detail", &e.message)]),
             "validation_error" | "geometry_error" => {
-                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), boxed: false })
+                self.project_error(&Fail { text: e.message.clone(), core: Some(e.refusal.clone()), ..Fail::default() })
             }
             _ => e.message.clone(),
         }
@@ -2548,7 +2583,7 @@ impl BikeCraftApp {
                 p.focus = Some(index);
                 p.error_field = Some(index);
                 p.error.clone_from(&field.error);
-                p.failed = field.error.clone().map(|text| Box::new(Fail { text, core: None, boxed: true }));
+                p.failed = field.error.clone().map(|text| Box::new(Fail { text, boxed: true, ..Fail::default() }));
             }
             return false;
         }
@@ -3553,7 +3588,7 @@ impl BikeCraftApp {
         self.load(document, path.clone(), "opened", true);
         if self.docs.len() > before {
             let shown = path.as_ref().map_or_else(|| label.clone(), |p| p.display().to_string());
-            self.toast(format!("{}: {shown}", lang.t("opened")), false);
+            self.toast(opened_notice(lang, &shown), false);
             if let Some(p) = &path {
                 let name = self.doc_name();
                 self.settings.add_recent(&name, &p.display().to_string(), unix_now());
@@ -3674,13 +3709,7 @@ impl BikeCraftApp {
 
     /// A field's label as Studio's import review names it.
     fn import_field(&self, field: &str) -> String {
-        let lang = self.lang();
-        for key in [format!("geometry.field.{field}"), format!("import.field.{field}"), format!("bikegeocalc.{field}")] {
-            if lang.has(&key) {
-                return lang.t(&key).replace(" (mm)", "").replace(" (°)", "");
-            }
-        }
-        field.to_string()
+        import_label(self.lang(), field)
     }
 
     fn quantity(&self, value: &Value, unit: &str) -> String {

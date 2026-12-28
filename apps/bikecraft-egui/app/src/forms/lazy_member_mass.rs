@@ -1,14 +1,14 @@
 //! On-demand canonical eight-member mass report, split out of the WASM startup
 //! module into `parts/bikecraft_parts_bg.<hash>.wasm`.
 //! Reach it only through [`super::member_mass_door`].
-use bikecraft_core::{joining::Cause, member_mass};
+use bikecraft_core::{joining::Cause, member_mass, FamilyTubes};
 use std::collections::BTreeMap;
 
 use serde_json::Value;
 
 use crate::app::BikeCraftApp;
 use crate::forms::member_mass_door::Chosen;
-use crate::forms::officina::{array, member_label};
+use crate::forms::officina::{array, filler_name, joint_name, member_label};
 use crate::forms::{Ctx, Form};
 use crate::i18n::{Lang, estimate_g};
 
@@ -18,10 +18,10 @@ fn material_label(lang: Lang, id: &str) -> String {
 }
 
 /// A joint participant: a member, or the dropout a stay ends in.
-fn participant_label(lang: Lang, id: &str) -> String {
+fn participant_label(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     match id {
         "dropout_left" | "dropout_drive" => lang.t(&format!("diagram.mass.member.{id}")).to_owned(),
-        _ => crate::forms::officina::member_label(lang, id),
+        _ => member_label(lang, tubes, id),
     }
 }
 
@@ -129,8 +129,8 @@ pub(super) fn fill_inspector_mass(c: &Ctx, role: &str, rep: &Value, estimate: &m
 /// Word one joining diagnostic for the joint sheet and its PDF, keeping the
 /// core's `code` and `message` untouched for contract parity. `subject` is
 /// what the core says the diagnostic is about ([`Cause::subjects`]).
-fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> String {
-    let jname = crate::forms::officina::joint_name(lang, joint["id"].as_str().unwrap_or_default());
+fn joint_diagnostic(lang: Lang, tubes: &FamilyTubes, joint: &Value, diag: &Value, subject: &str) -> String {
+    let jname = joint_name(lang, tubes, joint["id"].as_str().unwrap_or_default());
     match diag["code"].as_str() {
         Some("incompatible_material") => {
             let method_id = joint["method"].as_str().unwrap_or_default();
@@ -152,14 +152,14 @@ fn joint_diagnostic(lang: Lang, joint: &Value, diag: &Value, subject: &str) -> S
             lang.f("diagram.mass.diag.dissimilar_metals", &[("joint", &jname), ("materials", &metals.join(", "))])
         }
         Some("filler_mismatch") => {
-            let filler = joint["parameters"]["filler_alloy"]["value"].as_str().unwrap_or("—");
+            let filler = joint["parameters"]["filler_alloy"]["value"].as_str().map_or("—", filler_name);
             lang.f(
                 "diagram.mass.diag.filler_mismatch",
                 &[("joint", &jname), ("filler", filler), ("material", &material_label(lang, subject))],
             )
         }
         Some("unknown_material") => {
-            lang.f("diagram.mass.diag.unknown_material", &[("joint", &jname), ("member", &participant_label(lang, subject))])
+            lang.f("diagram.mass.diag.unknown_material", &[("joint", &jname), ("member", &participant_label(lang, tubes, subject))])
         }
         _ => format!("{jname}: {}", lang.t("joints.materialWarnings")),
     }
@@ -173,27 +173,27 @@ pub(super) fn filler_reason(lang: Lang, withheld: &str) -> String {
 
 /// Each diagnostic of `joint` as a line, then its stock conflicts when asked.
 #[inline(never)]
-pub(super) fn joint_warnings(lang: Lang, joint: &Value, causes: &BTreeMap<String, Cause>, conflicts: bool) -> Vec<String> {
+pub(super) fn joint_warnings(lang: Lang, tubes: &FamilyTubes, joint: &Value, causes: &BTreeMap<String, Cause>, conflicts: bool) -> Vec<String> {
     let id = joint["id"].as_str().unwrap_or_default();
     let mut out = Vec::new();
     for (i, d) in array(&joint["diagnostics"]).iter().enumerate() {
         // Every diagnostic gets a line: without its cause, the general one.
         out.push(match causes.get(id).and_then(|c| c.subjects.get(i)) {
-            Some(subject) => joint_diagnostic(lang, joint, d, subject),
-            None => general(lang, id),
+            Some(subject) => joint_diagnostic(lang, tubes, joint, d, subject),
+            None => general(lang, tubes, id),
         });
     }
     for conflict in array(&joint["material_conflicts"]).iter().filter(|_| conflicts) {
         if let Some(note) = conflict_summary(lang, conflict) {
-            let member = member_label(lang, conflict["member"].as_str().unwrap_or_default());
+            let member = member_label(lang, tubes, conflict["member"].as_str().unwrap_or_default());
             out.push(format!("{member}: {note}"));
         }
     }
     out
 }
 
-fn general(lang: Lang, joint: &str) -> String {
-    format!("{}: {}", crate::forms::officina::joint_name(lang, joint), lang.t("joints.materialWarnings"))
+fn general(lang: Lang, tubes: &FamilyTubes, joint: &str) -> String {
+    format!("{}: {}", joint_name(lang, tubes, joint), lang.t("joints.materialWarnings"))
 }
 
 /// The alloy, stock and conflict a chosen material puts in a procurement line.
@@ -224,7 +224,7 @@ mod tests {
         ]});
         let cause = Cause { subjects: vec![String::new()], withheld: None };
         let causes = BTreeMap::from([("top_head".to_owned(), cause)]);
-        let line = general(Lang::It, "top_head");
-        assert_eq!(joint_warnings(Lang::It, &joint, &causes, true), [line.clone(), line]);
+        let line = general(Lang::It, &Default::default(), "top_head");
+        assert_eq!(joint_warnings(Lang::It, &Default::default(), &joint, &causes, true), [line.clone(), line]);
     }
 }

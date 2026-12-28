@@ -410,6 +410,11 @@ impl Command {
     /// ribbon button's maximum width; tooltips and search keep [`Self::label`].
     pub fn ribbon_label(&self, lang: Lang) -> &'static str {
         let full = self.label(lang);
+        // A command whose name says what it does keeps a short caption.
+        let short = format!("cmdShort.{}", self.id);
+        if lang.has(&short) {
+            return lang.t(&short);
+        }
         let key = match self.id {
             "export_miter_pack" => "diagram.exp.miter",
             "export_csv" => "diagram.exp.csv",
@@ -483,6 +488,16 @@ fn rank(label: &str, q: &str) -> Option<u8> {
     }
 }
 
+/// Whether `q` is a renamed command's old name: every word of it starts a word of
+/// the name or of the old words kept for search, at least one of the old ones.
+fn was(label: &str, old: &str, q: &str) -> bool {
+    let words = |s: &str| fold(s).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let (label, old) = (words(label), words(old));
+    let starts = |of: &[String], w: &String| of.iter().any(|x| x.starts_with(w.as_str()));
+    let q = words(q);
+    q.iter().any(|w| starts(&old, w)) && q.iter().all(|w| starts(&old, w) || starts(&label, w))
+}
+
 /// Command search (S): commands, ribbon tabs and Settings pages whose label (in the
 /// active language or in English) or id matches `query`, best first, at most `limit`.
 pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
@@ -499,7 +514,10 @@ pub(crate) fn search_for(query: &str, lang: Lang, limit: usize, online: bool, we
     };
     let mut hits: Vec<(u8, usize, Hit)> = Vec::new();
     for (i, c) in COMMANDS.iter().enumerate().filter(|(_, c)| c.shown_for(online, web)) {
-        if let Some(r) = best(c.label, c.id) {
+        // A renamed command's old words count one step lower than its name.
+        let old = format!("cmdOld.{}", c.id);
+        let renamed = [(lang, 1), (Lang::En, 4)].into_iter().find_map(|(l, r)| (l.has(&old) && was(l.t(c.label), l.t(&old), &q)).then_some(r));
+        if let Some(r) = best(c.label, c.id).into_iter().chain(renamed).min() {
             hits.push((r, i, Hit::Command(c)));
         }
     }
@@ -592,6 +610,16 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert!(ids("sterzo", Lang::It).contains(&"steering".to_string()));
+        // The plane commands carry the tree's names, and their old words still find them.
+        for (command, view, old) in
+            [("view_chainstay", crate::sheet::View::Chainstay, "orizzontali"), ("view_seatstay", crate::sheet::View::Seatstay, "verticali")]
+        {
+            let name = view.label(Lang::It);
+            assert_eq!(Lang::It.t(find(command).unwrap().label), name);
+            for query in [name, old, &format!("piano foderi {old}")] {
+                assert!(ids(query, Lang::It).contains(&command.to_string()), "{query}");
+            }
+        }
         for query in ["motore", "batteria"] {
             assert_eq!(ids(query, Lang::It).iter().filter(|id| id.as_str() == "power_unit").count(), 1);
         }

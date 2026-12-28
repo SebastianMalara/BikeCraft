@@ -626,6 +626,63 @@ fn panels_and_their_windows_fit_small_windows() {
     assert!(failed.is_empty(), "{} of {cases} failed:\n{}", failed.len(), failed.join("\n"));
 }
 
+/// Every command in one language on the two tight windows: the longest words of
+/// each panel are in one language or another, so no rotation finds them all.
+fn every_command_fits_in(lang: Lang) {
+    let mut hs = harness();
+    projects(&mut hs, 1);
+    let mut commands = bikecraft_egui::forms::commands();
+    commands.push(bikecraft_egui::app::KINEMATICS);
+    let (mut cases, mut failed) = (0, Vec::new());
+    for size in [SIZES[2], SIZES[0]] {
+        for scale in [1.0, 1.5] {
+            window(&mut hs, size, scale);
+            app(&mut hs).settings.lang = lang;
+            for cmd in &commands {
+                app(&mut hs).open_command(cmd);
+                settle(&mut hs);
+                cases += 1;
+                if let Err(e) = check_panel(&hs) {
+                    failed.push(format!("{}x{} {scale} {lang:?} {cmd}: {e}", size.x, size.y));
+                }
+                app(&mut hs).close_panel();
+            }
+        }
+    }
+    println!("{cases} cases");
+    assert!(failed.is_empty(), "{} of {cases} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+#[test]
+fn every_command_fits_small_windows_it() {
+    every_command_fits_in(Lang::It);
+}
+
+#[test]
+fn every_command_fits_small_windows_en() {
+    every_command_fits_in(Lang::En);
+}
+
+#[test]
+fn every_command_fits_small_windows_de() {
+    every_command_fits_in(Lang::De);
+}
+
+#[test]
+fn every_command_fits_small_windows_es() {
+    every_command_fits_in(Lang::Es);
+}
+
+#[test]
+fn every_command_fits_small_windows_fr() {
+    every_command_fits_in(Lang::Fr);
+}
+
+#[test]
+fn every_command_fits_small_windows_pt() {
+    every_command_fits_in(Lang::Pt);
+}
+
 fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
     let window = hs.ctx.content_rect();
     let probe = &hs.state().as_ref().unwrap().probe;
@@ -640,6 +697,21 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
             return Err(format!("“{}” spans {:?} in {window:?}", w.label, w.rect.x_range()));
         }
     }
+    // The controls that leave the panel are found by what they are, wherever they were
+    // drawn: one is there, and each is whole inside the panel, footer or beside the title.
+    let lang = hs.state().as_ref().unwrap().settings.lang;
+    // A floating panel has its own layer.
+    let own = panel_place(hs).map_or(layer, |(own, _)| own);
+    let leaving: Vec<Shown> = widgets(&hs.ctx, own)
+        .into_iter()
+        .filter(|w| w.role == Some(Role::Button) && ["cancel", "close", "done"].iter().any(|key| w.label == lang.t(key)))
+        .collect();
+    if leaving.is_empty() {
+        return Err("no Cancel, Close or Done".into());
+    }
+    if let Some(w) = leaving.iter().find(|w| place.height() >= 88.0 && !place.expand(0.1).contains_rect(w.rect)) {
+        return Err(format!("“{}” at {:?} in {place:?}", w.label, w.rect));
+    }
     // At 562x260 points the toolbar and the bars leave a docked panel less room than its own
     // header and footer. That is the workspace's limit, not the panel's.
     if place.height() < 88.0 {
@@ -647,7 +719,10 @@ fn check_panel(hs: &Harness<'static, State>) -> Result<(), String> {
     }
     // The scrolling body ends above the footer.
     let foot = place.bottom() - 46.0;
-    let in_foot = |w: &&Shown| w.visible.is_positive() && w.visible.bottom() > foot;
+    // Where the footer's buttons sit beside the title, the body runs to the window's edge: a
+    // control its scrolling cuts short of that edge is not a footer button.
+    let scrolled = |w: &Shown| w.visible.bottom() < w.rect.bottom() - 0.5 && w.visible.bottom() <= place.bottom() - 4.0;
+    let in_foot = |w: &&Shown| w.visible.is_positive() && w.visible.bottom() > foot && !scrolled(w);
     let buttons: Vec<&Shown> = inside.iter().filter(|w| w.role == Some(Role::Button)).filter(in_foot).collect();
     for (i, w) in buttons.iter().enumerate() {
         if !place.contains_rect(w.rect) || buttons[..i].iter().any(|o| o.rect.shrink(0.5).intersects(w.rect)) {

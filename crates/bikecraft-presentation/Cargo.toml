@@ -16,3 +16,5 @@ i_overlay = { version = "~4.5.2", default-features = false }
 [dev-dependencies]
 sha2 = "0.10"
 bikecraft-sheet-pdf = { path = "../bikecraft-sheet-pdf" }
+# The printed sheet test measures text as the PDF export draws it.
+usvg = "=0.47.0"

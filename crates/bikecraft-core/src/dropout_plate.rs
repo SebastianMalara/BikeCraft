@@ -348,9 +348,10 @@ pub fn dxf_origin(profiles: &[Profile; 2], side: &str) -> [f64; 2] {
 /// Both plates, 1:1 in millimetres, seen from the drive side (forward to the
 /// right): outlines on `OUTLINE`, holes on `HOLES`, side names and the generic
 /// note on `TEXT`.
-pub fn dxf(dropouts: &Value) -> CoreResult<String> {
+/// `words` are the lines a person reads, in their language: the left plate's
+/// caption, the right one's and the note. They are written in plain letters.
+pub fn dxf(dropouts: &Value, words: [&str; 3]) -> CoreResult<String> {
     let plates = profiles(dropouts)?;
-    let thickness = number(dropouts, "plate_thickness_mm")?;
     let mut out = format!("999\nBikeCraft dropout plates / mm / 1:1 / {GENERIC_NOTE}\n");
     out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
     out.push_str(
@@ -387,17 +388,13 @@ pub fn dxf(dropouts: &Value) -> CoreResult<String> {
                 hole.diameter_mm / 2.
             );
         }
-        let label = if plate.side == "left" {
-            "LEFT"
-        } else {
-            "DRIVE"
-        };
+        let label = words[usize::from(plate.side != "left")];
         let base = oy - plate.height_mm / 2. - 6.;
         text(
             &mut out,
             [ox - plate.length_mm / 2., base],
             3.5,
-            &format!("{label} plate, {thickness:.1} mm thick, seen from drive side, front ->"),
+            &crate::hole_wrap::plain(label),
         );
         bottom = bottom.min(base);
     }
@@ -405,7 +402,7 @@ pub fn dxf(dropouts: &Value) -> CoreResult<String> {
         &mut out,
         [-plates[0].length_mm / 2., bottom - 6.],
         2.5,
-        GENERIC_NOTE,
+        &crate::hole_wrap::plain(words[2]),
     );
     out.push_str("0\nENDSEC\n0\nEOF\n");
     Ok(out)
@@ -511,6 +508,24 @@ mod tests {
         out
     }
 
+    const WORDS: [&str; 3] = [
+        "Piastra SINISTRA, spessore 6,0 mm",
+        "Piastra DESTRA, spessore 6,0 mm",
+        "non certificata, uno studio",
+    ];
+
+    /// R14-08: the captions are the words given, in plain letters.
+    #[test]
+    fn dxf_captions_are_the_readers_words_in_plain_letters() {
+        let d = resolved(Value::Null);
+        let text = dxf(&d, WORDS).unwrap();
+        assert!(
+            text.contains("\nPiastra SINISTRA, spessore 6,0 mm\n")
+                && text.contains("\nPiastra DESTRA")
+        );
+        assert!(!text.contains("LEFT plate") && text.is_ascii());
+    }
+
     #[test]
     fn legacy_plates_keep_one_axle_hole() {
         let [left, drive] = profiles(&resolved(Value::Null)).unwrap();
@@ -534,7 +549,7 @@ mod tests {
         let plates = profiles(&d).unwrap();
         assert_eq!(plates[0].holes.len(), 2, "left: axle and eyelet");
         assert_eq!(plates[1].holes.len(), 3, "drive: axle, eyelet, hanger");
-        let text = dxf(&d).unwrap();
+        let text = dxf(&d, WORDS).unwrap();
         let decoded = decode(&text);
         assert_eq!(decoded.units, 4, "millimetres");
         for layer in ["OUTLINE", "HOLES", "TEXT"] {
@@ -555,10 +570,9 @@ mod tests {
                 }));
             }
         }
-        assert!(decoded.texts.iter().any(|t| t.starts_with("LEFT")));
-        assert!(decoded.texts.iter().any(|t| t.starts_with("DRIVE")));
-        assert!(decoded.texts.iter().any(|t| t == GENERIC_NOTE));
-        assert!(GENERIC_NOTE.contains("not certified"));
+        assert!(decoded.texts.iter().any(|t| t == WORDS[0]));
+        assert!(decoded.texts.iter().any(|t| t == WORDS[1]));
+        assert!(decoded.texts.iter().any(|t| t == WORDS[2]));
     }
 
     #[test]
@@ -570,7 +584,7 @@ mod tests {
         });
         for d in [resolved(Value::Null), resolved(fittings)] {
             let plates = profiles(&d).unwrap();
-            let decoded = decode(&dxf(&d).unwrap());
+            let decoded = decode(&dxf(&d, WORDS).unwrap());
             let bodies = crate::cad::rear::plates(&d, false).unwrap();
             for (body, plate) in bodies.iter().zip(&plates) {
                 assert_eq!(body.name, format!("rear_dropout_{}", plate.side));

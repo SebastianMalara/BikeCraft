@@ -119,6 +119,7 @@ mod tests {
                 frame: false,
                 context: None,
                 tube_ends: None,
+                tube_hosts: [""; 2],
                 open: true,
             };
             for lang in Lang::ALL {

@@ -327,7 +327,16 @@ fn each_reported_limit_is_said_as_the_core_applies_it() {
                 let said = type_in(bad).unwrap_or_else(|| panic!("{at}: {bad} accepted"));
                 let expected = if units == Units::Millimetres { mm } else { inches };
                 assert_eq!(limits(lang, &said), expected.to_vec(), "{at}: {said}");
-                let word = if word == "whole" { lang.t("diagram.refusal.whole") } else { word };
+                let word = match word {
+                    "whole" => lang.t("diagram.refusal.whole"),
+                    "rpm" => match lang {
+                        Lang::It => "giri/min",
+                        Lang::De => "U/min",
+                        Lang::Fr => "tr/min",
+                        _ => "rpm",
+                    },
+                    other => other,
+                };
                 assert!(said.contains(word), "{at}: {said}");
                 for (number, allowed) in expected {
                     let step = if key.ends_with("count") { 1.0 } else { 0.0001 };

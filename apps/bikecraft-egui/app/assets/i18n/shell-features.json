@@ -1,4 +1,5 @@
 {
+  "features.bbShort": {"it": "MC", "en": "BB", "de": "TL", "es": "Ped.", "fr": "Péd.", "pt": "MC"},
   "cmd.features": {
     "it": "Elementi del telaio",
     "en": "Frame features",
@@ -280,12 +281,12 @@
     "pt": "Deslocamento na face"
   },
   "features.type.boss": {
-    "it": "Boccola filettata",
+    "it": "Boccola",
     "en": "Boss",
     "de": "Gewindebuchse",
-    "es": "Casquillo roscado",
-    "fr": "Douille filetée",
-    "pt": "Bucha roscada"
+    "es": "Inserto roscado",
+    "fr": "Insert fileté",
+    "pt": "Insert roscado"
   },
   "features.type.rivnut": {
     "it": "Inserto a rivetto",
@@ -413,7 +414,7 @@
     "de": "M5 Nietmutter",
     "es": "M5 remachable",
     "fr": "M5 à sertir",
-    "pt": "M5 rebite"
+    "pt": "M5 porca rebite"
   },
   "features.thread.plain": {
     "it": "Foro liscio",
@@ -464,28 +465,28 @@
     "pt": "Borda do chanfro"
   },
   "features.preset.bottle-bosses-m5-64": {
-    "it": "Boss borraccia M5 · obliquo · 64 mm",
+    "it": "Boccole borraccia M5 · obliquo · 64 mm",
     "en": "Bottle bosses M5 · down tube · 64 mm",
-    "de": "Flaschenhalter-Gewinde M5 · Unterrohr · 64 mm",
-    "es": "Roscas de portabidón M5 · tubo diagonal · 64 mm",
-    "fr": "Inserts porte-bidon M5 · tube diagonal · 64 mm",
-    "pt": "Roscas de porta-caramanhola M5 · tubo inferior · 64 mm"
+    "de": "Gewindebuchsen Flaschenhalter M5 · Unterrohr · 64 mm",
+    "es": "Insertos roscados de portabidón M5 · tubo diagonal · 64 mm",
+    "fr": "Inserts filetés porte-bidon M5 · tube diagonal · 64 mm",
+    "pt": "Inserts roscados de porta-caramanhola M5 · tubo diagonal · 64 mm"
   },
   "features.preset.bottle-bosses-m5-64-seat": {
-    "it": "Boss borraccia M5 · piantone · 64 mm",
+    "it": "Boccole borraccia M5 · piantone · 64 mm",
     "en": "Bottle bosses M5 · seat tube · 64 mm",
-    "de": "Flaschenhalter-Gewinde M5 · Sitzrohr · 64 mm",
-    "es": "Roscas de portabidón M5 · tubo de sillín · 64 mm",
-    "fr": "Inserts porte-bidon M5 · tube de selle · 64 mm",
-    "pt": "Roscas de porta-caramanhola M5 · tubo do selim · 64 mm"
+    "de": "Gewindebuchsen Flaschenhalter M5 · Sitzrohr · 64 mm",
+    "es": "Insertos roscados de portabidón M5 · tubo del sillín · 64 mm",
+    "fr": "Inserts filetés porte-bidon M5 · tube de selle · 64 mm",
+    "pt": "Inserts roscados de porta-caramanhola M5 · tubo do selim · 64 mm"
   },
   "features.preset.boss-m4-down-tube": {
-    "it": "Boss M4 · sotto l’obliquo",
+    "it": "Boccola M4 · sotto l’obliquo",
     "en": "M4 boss · under the down tube",
-    "de": "M4-Gewinde · unter dem Unterrohr",
-    "es": "Rosca M4 · bajo el tubo diagonal",
-    "fr": "Insert M4 · sous le tube diagonal",
-    "pt": "Rosca M4 · sob o tubo inferior"
+    "de": "Gewindebuchse M4 · unter dem Unterrohr",
+    "es": "Inserto roscado M4 · bajo el tubo diagonal",
+    "fr": "Insert fileté M4 · sous le tube diagonal",
+    "pt": "Insert roscado M4 · sob o tubo diagonal"
   },
   "features.preset.rivnut-m5-64": {
     "it": "Inserti filettati M5 · obliquo · 64 mm",
@@ -493,7 +494,7 @@
     "de": "M5-Nietmuttern · Unterrohr · 64 mm",
     "es": "Remaches roscados M5 · tubo diagonal · 64 mm",
     "fr": "Écrous à sertir M5 · tube diagonal · 64 mm",
-    "pt": "Rebites roscados M5 · tubo inferior · 64 mm"
+    "pt": "Porcas rebite M5 · tubo diagonal · 64 mm"
   },
   "features.preset.rack-eyelet-left": {
     "it": "Occhiello portapacchi · fodero alto sinistro",
@@ -505,19 +506,19 @@
   },
   "features.preset.rack-eyelet-drive": {
     "it": "Occhiello portapacchi · fodero alto destro",
-    "en": "Rack eyelet · drive-side seat stay",
+    "en": "Rack eyelet · right seat stay",
     "de": "Gepäckträgeröse · rechte Sitzstrebe",
     "es": "Ojal de portaequipajes · tirante derecho",
     "fr": "Œillet de porte-bagages · hauban droit",
     "pt": "Olhal de bagageiro · escora superior direita"
   },
   "features.preset.bb-cable-guide-m5": {
-    "it": "Boss guida cavi sotto il movimento",
+    "it": "Boccola guida cavi sotto il movimento",
     "en": "Cable guide boss under the bottom bracket",
-    "de": "Kabelführungs-Gewinde unter dem Tretlager",
-    "es": "Rosca de guía de cables bajo el pedalier",
-    "fr": "Insert de guide-câble sous le boîtier",
-    "pt": "Rosca de guia de cabos sob o movimento central"
+    "de": "Gewindebuchse Kabelführung unter dem Tretlager",
+    "es": "Inserto roscado de guía de cables bajo el pedalier",
+    "fr": "Insert fileté de guide-câble sous le boîtier",
+    "pt": "Insert roscado de guia de cabos sob o movimento pedaleiro"
   },
   "features.preset.port-entry-down-tube": {
     "it": "Ingresso cavo · obliquo sinistro",
@@ -525,7 +526,7 @@
     "de": "Kabeleingang · Unterrohr links",
     "es": "Entrada de cable · tubo diagonal izquierda",
     "fr": "Entrée de câble · tube diagonal gauche",
-    "pt": "Entrada de cabo · tubo inferior esquerda"
+    "pt": "Entrada de cabo · tubo diagonal esquerda"
   },
   "features.preset.port-exit-down-tube": {
     "it": "Uscita cavo · obliquo sotto",
@@ -533,7 +534,7 @@
     "de": "Kabelausgang · unter dem Unterrohr",
     "es": "Salida de cable · bajo el tubo diagonal",
     "fr": "Sortie de câble · sous le tube diagonal",
-    "pt": "Saída de cabo · sob o tubo inferior"
+    "pt": "Saída de cabo · sob o tubo diagonal"
   },
   "features.preset.port-electronic-7": {
     "it": "Passaggio cavo elettronico Ø 7",
@@ -547,7 +548,7 @@
     "it": "Passaggio batteria · piantone",
     "en": "Battery port · seat tube",
     "de": "Akkudurchführung · Sitzrohr",
-    "es": "Paso de batería · tubo de sillín",
+    "es": "Paso de batería · tubo del sillín",
     "fr": "Passage de batterie · tube de selle",
     "pt": "Passagem de bateria · tubo do selim"
   },
@@ -557,14 +558,14 @@
     "de": "Zuganschlag · Unterrohr",
     "es": "Tope de funda · tubo diagonal",
     "fr": "Butée de gaine · tube diagonal",
-    "pt": "Batente de bainha · tubo inferior"
+    "pt": "Batente de bainha · tubo diagonal"
   },
   "features.preset.guide-top-tube": {
     "it": "Guida cavo · orizzontale",
     "en": "Cable guide · top tube",
     "de": "Kabelführung · Oberrohr",
     "es": "Guía de cable · tubo superior",
-    "fr": "Guide-câble · tube horizontal",
+    "fr": "Guide-câble · tube supérieur",
     "pt": "Guia de cabo · tubo superior"
   },
   "features.preset.vent-2": {
@@ -709,7 +710,7 @@
     "de": "Tretlagergehäuse",
     "es": "Caja de pedalier",
     "fr": "Boîtier de pédalier",
-    "pt": "Caixa do movimento central"
+    "pt": "Caixa do movimento pedaleiro"
   },
   "features.bb.standard": {
     "it": "Standard della scatola",
@@ -960,12 +961,12 @@
     "pt": "{tube}: fechado sem respiro e unido por {methods}. Fure um respiro antes de o aquecer."
   },
   "features.vents.help": {
-    "it": "Un tubo chiuso va sfiatato prima di saldarlo o brasarlo. Ogni foro nel tubo lo sfiata: porte, scarichi, il foro sotto un boss. I foderi dipendono da forcellini e tappi: indicali tu. Ogni aggiunta è un solo passo da annullare.",
+    "it": "Un tubo chiuso va sfiatato prima di saldarlo o brasarlo. Ogni foro nel tubo lo sfiata: porte, scarichi, il foro sotto una boccola. I foderi dipendono da forcellini e tappi: indicali tu. Ogni aggiunta è un solo passo da annullare.",
     "en": "A sealed tube needs a vent before welding or brazing. Any hole into the tube vents it: ports, drains, the hole under a boss. The stays depend on their dropouts and caps: mark them. Each addition is one undo step.",
-    "de": "Ein geschlossenes Rohr braucht vor dem Schweißen oder Löten eine Entlüftung. Jedes Loch ins Rohr entlüftet es: Öffnungen, Abläufe, das Loch unter einer Öse. Die Streben hängen von Ausfallenden und Kappen ab: markiere sie. Jedes Hinzufügen ist ein Rückgängig-Schritt.",
-    "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
-    "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
-    "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
+    "de": "Ein geschlossenes Rohr braucht vor dem Schweißen oder Löten eine Entlüftung. Jedes Loch ins Rohr entlüftet es: Öffnungen, Abläufe, das Loch unter einer Gewindebuchse. Die Streben hängen von Ausfallenden und Kappen ab: markiere sie. Jedes Hinzufügen ist ein Rückgängig-Schritt.",
+    "es": "Un tubo cerrado necesita un respiradero antes de soldar o soldar con latón. Cualquier agujero en el tubo lo ventila: puertos, drenajes, el agujero bajo un inserto roscado. Las vainas dependen de punteras y tapones: márcalas. Cada adición es un solo paso de deshacer.",
+    "fr": "Un tube fermé doit être ventilé avant soudage ou brasage. Tout trou dans le tube le ventile : orifices, drains, le trou sous un insert fileté. Les haubans dépendent des pattes et bouchons : indiquez-les. Chaque ajout est une seule étape d'annulation.",
+    "pt": "Um tubo fechado precisa de respiro antes de soldar ou brasar. Qualquer furo no tubo o ventila: portas, drenos, o furo sob um insert roscado. As escoras dependem das ponteiras e tampas: marque-as. Cada adição é um só passo de desfazer."
   },
   "features.preset.down-tube-shifters": {
     "it": "Perni cambio sul tubo obliquo · Coppia",
@@ -1016,12 +1017,12 @@
     "pt": "Esquerda"
   },
   "pair.drive": {
-    "it": "Catena",
-    "en": "Drive",
-    "de": "Antrieb",
-    "es": "Cadena",
-    "fr": "Chaîne",
-    "pt": "Corrente"
+    "it": "Destra",
+    "en": "Right",
+    "de": "Rechts",
+    "es": "Derecha",
+    "fr": "Droite",
+    "pt": "Direita"
   },
   "pair.view": {
     "it": "Vista dal movimento centrale verso il tubo sterzo",
@@ -1029,7 +1030,7 @@
     "de": "Vom Tretlager zum Steuerrohr gesehen",
     "es": "Vista desde el pedalier hacia la dirección",
     "fr": "Vue du pédalier vers la direction",
-    "pt": "Vista do movimento central para a direção"
+    "pt": "Vista do movimento pedaleiro para a direção"
   },
   "pair.edge": {
     "it": "Dal bordo",
@@ -1117,7 +1118,7 @@
     "de": "Offener Zug bis zur Tretlagerführung",
     "es": "Cable desnudo hasta la guía del pedalier",
     "fr": "Câble nu jusqu’au guide du pédalier",
-    "pt": "Cabo exposto até à guia do movimento central"
+    "pt": "Cabo exposto até à guia do movimento pedaleiro"
   },
   "pair.stops": {
     "it": "Guaina con fermaguaina",
@@ -1141,7 +1142,7 @@
     "de": "Durchgehende Hülle zum Tretlager",
     "es": "Funda continua hasta el pedalier",
     "fr": "Gaine continue jusqu’au pédalier",
-    "pt": "Bicha contínua até ao movimento central"
+    "pt": "Bicha contínua até ao movimento pedaleiro"
   },
   "pair.auto": {
     "it": "Collegato · 45 mm sotto",
@@ -1172,7 +1173,7 @@
     "en": "Bar-mounted shifters",
     "de": "Lenkerschalthebel",
     "es": "Mandos en el manillar",
-    "fr": "Manettes au guidon",
+    "fr": "Manettes au cintre",
     "pt": "Comandos no guiador"
   },
   "pair.tip": {
@@ -1180,7 +1181,7 @@
     "en": "For bar shifting, select cable-stop adapters on bosses.",
     "de": "Bei Lenkerschaltung Zuganschläge auf Sockeln wählen.",
     "es": "Con mandos en el manillar, elige topes sobre los pivotes.",
-    "fr": "Pour les manettes au guidon, choisir les butées sur les tasseaux.",
+    "fr": "Pour les manettes au cintre, choisir les butées sur les tasseaux.",
     "pt": "Para comandos no guiador, escolha batentes nos pinos."
   },
   "pair.check": {
@@ -1253,7 +1254,7 @@
     "de": "Unvollständig. Gabel fehlt.",
     "es": "Falta la horquilla.",
     "fr": "Vérification incomplète. Fourche absente.",
-    "pt": "Falta o garfo."
+    "pt": "Falta a forqueta."
   },
   "pair.uncertain": {
     "it": "Luce incerta tra i campioni. Verifica sul telaio.",
@@ -1334,5 +1335,7 @@
     "es": "Herrajes superpuestos",
     "fr": "Fixations superposées",
     "pt": "Peças sobrepostas"
-  }
+  },
+  "features.type.slot": {"it": "Taglio del piantone", "en": "Seat slot", "de": "Sitzrohrschlitz", "es": "Ranura del tubo del sillín", "fr": "Fente du tube de selle", "pt": "Ranhura do tubo do selim"},
+  "features.type.relief": {"it": "Foro di scarico tensioni", "en": "Relief hole", "de": "Entlastungsbohrung", "es": "Agujero de alivio", "fr": "Trou de décharge", "pt": "Furo de alívio"}
 }

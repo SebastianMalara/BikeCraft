@@ -10,6 +10,7 @@ use super::tubi::section;
 use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use egui::{Pos2, Stroke};
+use super::record_names::{record, Of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -130,7 +131,12 @@ impl Item<'_> {
             "rivnut"
         } else if v["equipment"].as_str().is_some_and(|e| e != "bosses") {
             "mount"
-        } else if tube.starts_with("seat_") || tube.starts_with("chain_") || tube.starts_with("fork_") {
+        // A pattern of bosses holds a bottle or a cage; an eyelet is one hole
+        // at a stay or fork (the seat tube has only bottle bosses).
+        } else if v["count"].as_u64().unwrap_or(1) < 2
+            && tube != "seat_tube"
+            && (tube.starts_with("seat_") || tube.starts_with("chain_") || tube.starts_with("fork_"))
+        {
             "eyelet"
         } else {
             "boss"
@@ -189,10 +195,15 @@ fn presets(app: &BikeCraftApp) -> &'static [Value] {
 }
 
 pub(super) fn tube_label(c: &Ctx, tube: &str) -> String {
+    host_name(c.lang, &c.app.tubes(), tube)
+}
+
+/// A feature's host: a frame or fork tube, else an added one.
+pub(crate) fn host_name(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, tube: &str) -> String {
     if !TUBES.contains(&tube) {
-        return tube.strip_prefix("extra_tube_").unwrap_or(tube).into();
+        return super::telaio::extra_tube_label(lang, tubes, tube);
     }
-    c.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") })
+    lang.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") }).to_owned()
 }
 
 fn options(c: &Ctx, prefix: &str, values: &[&str]) -> Vec<(String, String)> {
@@ -217,7 +228,7 @@ fn tube_options(c: &Ctx, mount: bool, current: &str) -> Vec<(String, String)> {
         .map(|t| ((*t).into(), tube_label(c, t)))
         .chain(topo["extra_tubes"].as_array().into_iter().flatten().filter_map(|tube| {
             let id = tube["id"].as_str()?;
-            Some((format!("extra_tube_{id}"), id.into()))
+            Some((format!("extra_tube_{id}"), super::telaio::extra_tube_label(c.lang, &c.app.tubes(), id)))
         }))
         .collect()
 }
@@ -242,7 +253,7 @@ pub fn summary(c: &Ctx, p: &Value) -> String {
     let reference = p["reference"].as_str().unwrap_or("start");
     let mut at = c.t(&format!("features.ref.{reference}"));
     match reference {
-        "joint" => at = format!("{at} {}", p["joint"].as_str().unwrap_or("")),
+        "joint" => at = format!("{at} {}", p["joint"].as_str().map_or(String::new(), |id| joint_label(c.lang, id))),
         "percent" => at = format!("{at} {} %", super::format(c.lang, c.units, Unit::Plain, p["percent"].as_f64().unwrap_or(0.0))),
         _ => {}
     }
@@ -281,7 +292,7 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
             let p = &i.report["placement"];
             vec![
                 tube_label(c, i.tube()),
-                i.id().into(),
+                item_name(c.lang, &c.app.doc().document, i.mount, i.id()),
                 c.t(&format!("features.type.{}", i.kind())),
                 mm(c, &p["station_mm"]),
                 p["angle_deg"].as_f64().map_or("—".into(), |a| format!("{}°", c.lang.number(a, 1))),
@@ -296,7 +307,18 @@ pub(super) fn panel_diagram_features(c: &Ctx) -> Form {
         f.notes.push(c.t("features.empty"));
         return f;
     };
-    let picks = all.iter().map(|i| (i.key.clone(), format!("{} · {}", tube_label(c, i.tube()), i.id()))).collect();
+    let name = |i: &Item| item_name(c.lang, &c.app.doc().document, i.mount, i.id());
+    // Records that read the same on one tube also say the end, or show their ids.
+    let shown: Vec<String> = all.iter().map(|i| format!("{} · {}", tube_label(c, i.tube()), name(i))).collect();
+    let guides = guide_rows(c.lang, &c.app.tubes(), &c.app.doc().document);
+    let picks = all
+        .iter()
+        .zip(&shown)
+        .map(|(i, text)| {
+            let guide = guides.iter().find(|(id, _)| !i.mount && id == i.id());
+            (i.key.clone(), guide.map_or_else(|| bikecraft_core::unique(text.clone(), i.id(), &shown), |g| g.1.clone()))
+        })
+        .collect();
     f.push(c.choice("item", "features.item", picks, &item.key).behaviour(Behaviour::Selector));
     f.push(Field::new("duplicate", c.t("features.duplicate"), Kind::Button, ""));
     f.push(Field::new("delete", c.t("features.delete"), Kind::Button, ""));
@@ -336,21 +358,36 @@ fn feature_letter(key: &str) -> Option<char> {
     })
 }
 
+/// What the clearance check hits: a datum, or a part of a mount.
 pub(super) fn obstacle_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let name = |mount: &str| bikecraft_core::record_name(lang.index(), bikecraft_core::Named::Mount(mount));
     match id {
         "fork_crown" => lang.t("annotation.datum.fork_crown").into(),
         "front_tyre" => lang.t("useVariant.frontTire").into(),
         _ => {
             if let Some(mount) = id.strip_suffix("_bottle") {
-                return lang.f("bossAccess.bottle", &[("id", mount)]);
+                return lang.f("bossAccess.bottle", &[("id", &name(mount))]);
             }
-            for suffix in ["_cage_1", "_cage_2", "_rail"] {
-                if let Some(mount) = id.strip_suffix(suffix) {
-                    return format!("{} · {mount}", lang.t("attachment.cage"));
-                }
-            }
-            id.into()
+            ["_cage_", "_rail", "_boss_", "_right", "_left"]
+                .iter()
+                .filter_map(|part| id.rfind(part))
+                .find_map(|at| super::record_names::mount_part(lang, &id[..at], &id[at..]))
+                .unwrap_or_else(|| name(id))
         }
+    }
+}
+
+/// Each guide as "tube · name", no two alike: `(id, text)`.
+fn guide_rows(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, document: &Value) -> Vec<(String, String)> {
+    bikecraft_core::guide_names(lang.index(), tubes, &document["cables"]["guides"], true)
+}
+
+/// A feature's name: a mount's, or a guide record's.
+fn item_name(lang: crate::i18n::Lang, document: &Value, mount: bool, id: &str) -> String {
+    if mount {
+        record(lang, document, Of::Mount, id)
+    } else {
+        super::record_names::part(lang, document, id)
     }
 }
 
@@ -375,8 +412,8 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                 c.t(&format!("pair.{side}")),
                 Kind::Info,
                 format!(
-                    "{:+.1}° · {} {}",
-                    b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(),
+                    "{}° · {} {}",
+                    c.lang.signed_number(b[i]["placement"]["angle_deg"].as_f64().unwrap_or_default(), 1),
                     c.t("pair.edge"),
                     mm(c, &b[i]["edge_mm"])
                 ),
@@ -393,8 +430,10 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
     f.push(controls("flat_deg", Unit::Deg));
     let shape = if pair["style"] == "square" { "M-24 -24h48v48h-48Z" } else { "M-18 -24H18A30 30 0 0 1 18 24H-18A30 30 0 0 1 -18 -24Z" };
     let angle = -pair["flat_deg"].as_f64().unwrap_or_default();
+    // Under the tube's line: the head tube's word is long in some languages.
+    let [_, bb, head, ..] = bikecraft_core::short_terms(c.lang.index());
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="11" y="48">BB</text><text x="226" y="48">HT</text><text x="121" y="48">M5</text></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 90" font-family="DejaVu Sans" font-size="12"><g stroke="black" fill="none"><path d="M35 44H220L209 39M220 44L209 49" stroke-dasharray="6 2"/><path transform="translate(130 44) rotate({angle})" d="{shape}" stroke-width="2"/><circle cx="130" cy="44" r="11"/></g><text x="4" y="86">{bb}</text><text x="256" y="86" text-anchor="end">{head}</text><text x="121" y="48">M5</text></svg>"#
     );
     f.push(Field::new("r.face", c.t("pair.outside"), Kind::Diagram { svg, height: 93., marks: vec![] }, ""));
     for (key, label) in [("boss_diameter_mm", "attachment.bossDiameter"), ("boss_height_mm", "attachment.bossHeight")] {
@@ -422,12 +461,14 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     && g["station_mm"].as_f64() < m["placement"]["station_mm"].as_f64()
                 {
                     let id = g["id"].as_str().unwrap_or_default();
-                    list.push((id.into(), id.into()));
+                    list.push((id.into(), super::record_names::guide(c.lang, &c.app.tubes(), &c.app.doc().document, id)));
                 }
             }
             f.push(c.choice(&format!("pair.{key}"), &format!("pair.{side}"), list, pair[&key].as_str().unwrap_or_default()));
         }
         let entries = m["routes"].as_array().into_iter().flatten().filter(|r| r["entry_deg"].is_number());
+        // The drawings' short bottom bracket word; their table may still be on its way on the web.
+        let bb = c.lang.t("features.bbShort");
         for (letter, run) in ('U'..).zip(entries) {
             let id = run["fittings"][0].as_str().unwrap_or_default();
             f.push(
@@ -435,7 +476,11 @@ fn shifters(c: &Ctx, f: &mut Form, item: &Item) {
                     format!("r.{id}"),
                     c.t("pair.entry"),
                     Kind::Info,
-                    format!("{id} · {}° → BB", c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)),
+                    format!(
+                        "{} · {}° → {bb}",
+                        super::record_names::guide(c.lang, &c.app.tubes(), &c.app.doc().document, id),
+                        c.lang.number(run["entry_deg"].as_f64().unwrap(), 1)
+                    ),
                 )
                 .letter(letter),
             );
@@ -490,7 +535,7 @@ fn editor(c: &Ctx, f: &mut Form, item: &Item) {
     f.push(c.choice("axial", "features.reference", options(c, "features.ref.", REFERENCES), reference).behaviour(Behaviour::Instant));
     match reference {
         "joint" => {
-            let names = JOINTS.iter().map(|k| ((*k).into(), (*k).into())).collect();
+            let names = JOINTS.iter().map(|k| ((*k).into(), joint_label(c.lang, k))).collect();
             f.push(c.choice("joint", "features.joint", names, p["joint"].as_str().unwrap_or(first_joint(item.tube()))));
         }
         "percent" => f.push(number(c, "percent", "features.percent", Unit::Plain, Some(n("percent").unwrap_or(50.0)))),
@@ -655,7 +700,10 @@ fn save_in(app: &BikeCraftApp, doc: &Value, mount: bool, id: &str, value: Option
         (None, None) => return Ok(None),
     }
     let payload = if mount { json!({"document":doc,"mounts":list}) } else { json!({"document":doc,"changes":{"guides":list}}) };
-    app.engine.operation(if mount { "assembly.accessories" } else { "assembly.cables" }, payload).map(Some)
+    app.engine
+        .operation(if mount { "assembly.accessories" } else { "assembly.cables" }, payload)
+        .map(Some)
+        .map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 fn fresh(app: &BikeCraftApp, mount: bool) -> Result<String, String> {
@@ -786,7 +834,7 @@ fn apply(d: &Draft) -> Outcome {
 }
 
 /// The core's named frame points a joint reference can use (`geometry.points`).
-const JOINTS: &[&str] = &[
+pub const JOINTS: &[&str] = &[
     "bb",
     "down_head_joint",
     "top_head_joint",
@@ -799,6 +847,15 @@ const JOINTS: &[&str] = &[
     "rear_axle",
     "front_axle",
 ];
+
+/// The joint's name; the saved value stays the id.
+pub fn joint_label(lang: crate::i18n::Lang, id: &str) -> String {
+    let key = match id {
+        "seat_stay_joint" => "shop.pointLabels.seat_stay_joint".to_owned(),
+        _ => format!("annotation.datum.{id}"),
+    };
+    lang.t(&key).to_owned()
+}
 
 /// A joint on the host tube to start from.
 fn first_joint(tube: &str) -> &'static str {
@@ -952,7 +1009,10 @@ pub(super) fn panel_diagram_vents(c: &Ctx) -> Form {
         f.notes.push(c.t("features.vents.unavailable"));
         return f;
     };
-    let ids = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+    let ids = |v: &Value| {
+        let named = v.as_array().into_iter().flatten().filter_map(Value::as_str);
+        named.map(|id| super::record_names::vent(c.lang, &c.app.tubes(), &c.app.doc().document, id)).collect::<Vec<_>>().join(", ")
+    };
     let rows = tubes
         .iter()
         .map(|r| {
@@ -1062,7 +1122,7 @@ fn vents_instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
             marks.remove(tube);
         }
     }
-    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"sealed_tubes":marks}})).map(Some)
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"sealed_tubes":marks}})).map(Some).map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 /// Add every proposed vent, or every proposed drain, in one edit.
@@ -1083,7 +1143,7 @@ fn vents_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     }
     let mut guides = doc["cables"]["guides"].as_array().cloned().unwrap_or_default();
     guides.extend(proposed);
-    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"guides":guides}})).map(Some)
+    app.engine.operation("assembly.cables", json!({"document":doc,"changes":{"guides":guides}})).map(Some).map_err(|e| super::tubi::cable_error(app, doc, &e))
 }
 
 pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
@@ -1091,13 +1151,17 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         return Vec::new();
     }
     let lang = app.lang();
+    let guides = guide_rows(lang, &app.tubes(), &app.doc().document);
     let rows: Vec<TreeRow> = items(app)
         .iter()
         .map(|i| {
             let tube = i.tube();
-            let label = lang.t(&if tube.starts_with("fork_") { format!("attachment.tube.{tube}") } else { format!("cables.tube.{tube}") });
+            let guide = guides.iter().find(|(id, _)| !i.mount && id == i.id());
             TreeRow {
-                label: format!("{label} · {}", i.id()),
+                label: guide.map_or_else(
+                    || format!("{} · {}", host_name(lang, &app.tubes(), tube), item_name(lang, &app.doc().document, i.mount, i.id())),
+                    |g| g.1.clone(),
+                ),
                 value: lang.t(&format!("features.type.{}", i.kind())).into(),
                 cmd: "features",
                 sel: vec![("item".into(), i.key.clone())],
@@ -1233,7 +1297,8 @@ fn position_dimension(app: &BikeCraftApp, painter: &egui::Painter, item: &Item, 
     painter.arrow(a + offset + (b - a) / 2.0, (b - a) / 2.0, stroke);
     painter.arrow(a + offset + (b - a) / 2.0, (a - b) / 2.0, stroke);
     let units = app.settings.units;
-    let mut text = format!("{} · {} {}", item.id(), units.format(station, app.lang()), units.suffix());
+    let name = item_name(app.lang(), &app.doc().document, item.mount, item.id());
+    let mut text = format!("{name} · {} {}", units.format(station, app.lang()), units.suffix());
     if !item.cuts_wall() {
         text.push_str(" · ");
         text.push_str(app.lang().t("section.marker"));
@@ -1267,13 +1332,25 @@ pub fn open(app: &mut BikeCraftApp, key: &str) {
 mod obstacle_tests {
     use super::*;
     use crate::i18n::Lang;
+    /// R13-06: a bottle boss pattern is never an eyelet.
+    #[test]
+    fn a_bottle_boss_is_not_an_eyelet() {
+        for (tube, count, kind) in
+            [("seat_tube", 2, "boss"), ("down_tube", 2, "boss"), ("seat_tube", 1, "boss"), ("seat_left", 1, "eyelet"), ("fork_left", 1, "eyelet")]
+        {
+            let value = serde_json::json!({"tube": tube, "count": count, "equipment": "bosses"});
+            let item = Item { key: String::new(), mount: true, value: &value, report: &Value::Null };
+            assert_eq!(item.kind(), kind, "{tube} {count}");
+        }
+    }
+
     #[test]
     fn known_obstacles_are_localized_without_losing_mount_ids() {
         for lang in [Lang::It, Lang::En] {
             assert_eq!(obstacle_label(lang, "fork_crown"), lang.t("annotation.datum.fork_crown"));
             assert_eq!(obstacle_label(lang, "front_tyre"), lang.t("useVariant.frontTire"));
             assert_eq!(obstacle_label(lang, "water_bottle"), lang.f("bossAccess.bottle", &[("id", "water")]));
-            assert!(obstacle_label(lang, "my_water_cage_2").ends_with("my_water"));
+            assert_eq!(obstacle_label(lang, "my_water_cage_2"), format!("my_water · {} 2", lang.t("attachment.cage")));
             assert_eq!(obstacle_label(lang, "custom"), "custom");
         }
     }

@@ -306,12 +306,13 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     let id = part.id.clone();
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );
     for round in 0..2 {
-        h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+        // The head tube measurement above reads the same as the tube: the tube's row is the later one.
+        h.get_all_by_label(&row).rfind(|n| in_tree_area(n.rect())).expect("tube row").click();
         settle(&mut h);
         let a = app(&mut h);
         assert_eq!(a.doc().selected.as_deref(), Some(id.as_str()), "click {round}: highlighted");
@@ -320,7 +321,7 @@ fn clicking_the_open_tubes_row_again_keeps_its_highlight() {
     // With no panel open, a click on a selected tube's row still deselects it.
     app(&mut h).close_panel();
     app(&mut h).doc_mut().selected = Some(id.clone());
-    h.get_all_by_label(&row).find(|n| in_tree_area(n.rect())).expect("tube row").click();
+    h.get_all_by_label(&row).rfind(|n| in_tree_area(n.rect())).expect("tube row").click();
     settle(&mut h);
     assert_eq!(app(&mut h).doc().selected, None, "no panel: the second click deselects");
 }
@@ -336,7 +337,7 @@ fn clicking_an_open_stays_row_keeps_its_highlight() {
     let part = a.doc().drawing.parts.iter().find(|p| p.id == "chainstay_drive").expect("chainstay_drive part").clone();
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("stay length"), lang),
         units.suffix()
     );
@@ -373,7 +374,7 @@ fn tree_groups_collapse_and_expand_per_tab() {
     let part = &a.doc().drawing.parts[0];
     let row = format!(
         "{} {} {}",
-        bikecraft_egui::workspace::part_label(lang, &part.id),
+        bikecraft_egui::workspace::part_label(lang, &a.tubes(), &part.id),
         units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );

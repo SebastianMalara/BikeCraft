@@ -179,7 +179,7 @@ fn apply_colours(d: &Draft) -> Outcome {
     for (key, value) in d.pairs() {
         let colour = value.as_str().filter(|s| !s.is_empty()).map(str::to_ascii_lowercase);
         if colour.as_deref().is_some_and(|text| parse_hex_colour(text).is_none()) {
-            return Err(d.field_error(key, "Invalid color, part or number of decals".into()));
+            return Err(d.field_error(key, d.app.lang().t("appearance.badColour").to_owned()));
         }
         match (key, colour) {
             ("base", colour) => look.base = colour,
@@ -239,7 +239,8 @@ fn decal_fields(c: &Ctx, form: &mut Form, mark: &Mark, new: bool) {
         Art::Vector { .. } => None,
     };
     let legend = if text.is_some() { "appearance.textLegend" } else { "appearance.logoLegend" };
-    form.heading(&c.lang.f(legend, &[("id", &mark.id)]));
+    // The app's own `decal-<n>` reads as its number.
+    form.heading(&c.lang.f(legend, &[("id", bikecraft_core::generated_number(&mark.id, "decal-").unwrap_or(&mark.id))]));
     if let Some(text) = text {
         form.push(Field::new(mark_key(mark, "text"), c.t("appearance.decalText"), Kind::Text, text.trim()));
     }
@@ -1167,7 +1168,8 @@ fn bodies_form(c: &Ctx) -> Form {
         }
     };
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
-    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &b.id))).collect();
+    let tubes = c.app.tubes();
+    let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &tubes, &c.app.doc().document, &c.app.doc().drawing.scene, &b.id))).collect();
     form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
@@ -1327,6 +1329,7 @@ pub fn encode(app: &BikeCraftApp, key: &str) -> Result<File, String> {
         }
         DOWNLOAD_BOM => {
             let (report, evidence, _) = mass(app)?;
+            let report = super::esporta::named_report(app, &report);
             file("BOM.csv", super::esporta::mass_csv(&report, &evidence).into_bytes())
         }
         _ => Err(lang.t("core.exportFailed").into()),
@@ -1404,7 +1407,7 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
         ));
         for name in &b.output.bodies {
             let value = if b.output.body_steps.is_empty() { "OBJ" } else { "STEP" };
-            rows.push(row(super::modello::body_label(lang, name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
+            rows.push(row(super::modello::body_label(lang, &app.tubes(), &app.doc().document, &app.doc().drawing.scene, name), value.into(), "export_bodies", vec![(BODY.into(), name.clone())]));
         }
     }
     for (program, cmd) in [(Program::SolidCraft, "open_solidcraft"), (Program::FreeCad, "open_freecad")] {

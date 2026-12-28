@@ -196,11 +196,15 @@ fn miter(engine: &Engine, operation: &str, mut args: Arguments) -> ToolResult {
     }
     if output == "pdf" || output == "dxf" {
         args.insert("template_format".into(), output.clone());
+    } else if output == "svg" {
+        // A drawing to print: refused, not left empty, when its captions do not fit.
+        args.insert("include_template_geometry".into(), json!(true));
     }
     let mut result = engine.run(operation, args)?;
     let template_available = !result["template_svg"].is_null();
     result["template_available"] = json!(template_available);
     let fields = result.as_object_mut().expect("miter report");
+    fields.remove("template_geometry");
     if output != "profile" {
         fields.remove("samples");
     }
@@ -399,4 +403,39 @@ fn csv_row(output: &mut String, cells: impl IntoIterator<Item = Value>) {
         output.push('"');
     }
     output.push('\n');
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::registry::Registry;
+
+    /// M9: a wrap refused only for its captions still gives this caller its
+    /// numbers; the drawing to print stays refused.
+    #[test]
+    fn a_refused_template_keeps_the_numbers_for_a_tool_caller() {
+        let (engine, registry) = (Engine::load(None).unwrap(), Registry::load().unwrap());
+        let study: Value = serde_json::from_str(include_str!("../../../examples/custom-joint-frame-study.json")).unwrap();
+        // Two ports on one spot of a 20 mm brace, with names wider than its wrap.
+        let guides: Vec<Value> = ["a", "b"]
+            .iter()
+            .map(|c| json!({"id":c.repeat(32),"kind":"port","tube":"brace","length_mm":6,"width_mm":4,"channels":1,
+                "stand_off_mm":0,"placement":{"reference":"start","offset_mm":60,"around":"angle","angle_deg":90}}))
+            .collect();
+        let fitted = engine.run("assembly.cables", json!({"document":study,"changes":{"guides":guides,"routes":[]}})).unwrap();
+        let ask = |output: &str| {
+            let arguments = json!({"document":fitted["document"],"joint":"extra:brace:start","output":output});
+            registry.call(&engine, "frame_miter", arguments)
+        };
+        for output in ["summary", "profile"] {
+            let result = ask(output).unwrap();
+            assert_eq!(result["template_available"], false, "{output}");
+            assert_eq!(result["template_unavailable"]["subcode"], "caption_room", "{output}");
+            assert!(result["outer_depth_range_mm"].is_array(), "{output}");
+        }
+        assert!(ask("profile").unwrap()["samples"].as_array().unwrap().len() > 100);
+        for output in ["svg", "pdf", "dxf"] {
+            assert!(ask(output).is_err(), "{output}");
+        }
+    }
 }

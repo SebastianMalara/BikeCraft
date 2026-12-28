@@ -1,4 +1,12 @@
 {
+ "diagram.refusal.captionRoom": {
+  "it": "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",
+  "en": "There is no room on the tube even for a number by every hole. Space the holes apart or remove some.",
+  "de": "Auf dem Rohr ist nicht einmal Platz für eine Nummer an jeder Bohrung. Bohrungen weiter auseinander setzen oder einige entfernen.",
+  "es": "En el tubo no hay sitio ni para un número junto a cada taladro. Separa los taladros o quita alguno.",
+  "fr": "Le tube n’a pas la place, même pour un numéro par perçage. Espacez les perçages ou retirez-en.",
+  "pt": "No tubo não há espaço nem para um número junto de cada furo. Afaste os furos ou retire alguns."
+ },
   "diagram.refusal.step": {
     "it": "{field}: usa un valore tra {min} e {max} ms, a passi di {step} ms.",
     "en": "{field}: use a value from {min} to {max} ms, in steps of {step} ms.",
@@ -111,13 +119,13 @@
     "fr": "{joint} : « {setting} » ne s’emploie pas avec {method}, mais garde une valeur enregistrée.",
     "pt": "{joint}: «{setting}» não se usa com {method}, mas ainda tem um valor guardado."
   },
-  "diagram.refusal.joining": {
-    "it": "{method}: non adatto a tubi di questo materiale: {material}.",
-    "en": "{method}: not suited to tubes of this material: {material}.",
-    "de": "{method}: für Rohre aus diesem Werkstoff nicht geeignet: {material}.",
-    "es": "{method}: no sirve para tubos de este material: {material}.",
-    "fr": "{method} : ne convient pas aux tubes de ce matériau : {material}.",
-    "pt": "{method}: não serve para tubos deste material: {material}."
+  "diagram.refusal.portWall": {
+    "it": "L’attrezzo del passacavo non incontra la parete del tubo. Riduci l’inclinazione o le misure del foro.",
+    "en": "The port tool misses the tube wall. Reduce its tilt or the opening’s size.",
+    "de": "Das Werkzeug der Kabelöffnung trifft die Rohrwand nicht. Neigung oder Maße der Öffnung verringern.",
+    "es": "La herramienta del pasacables no alcanza la pared del tubo. Reducir la inclinación o las medidas de la abertura.",
+    "fr": "L’outil du passage de câble ne rencontre pas la paroi du tube. Réduisez l’inclinaison ou les dimensions de l’ouverture.",
+    "pt": "A ferramenta do passa-cabos não atinge a parede do tubo. Reduza a inclinação ou as medidas da abertura."
   },
   "diagram.refusal.noTube": {
     "it": "{part}: questo telaio non ha il tubo. Toglilo dai materiali.",
@@ -187,7 +195,7 @@
     "it": "cannotto della forcella",
     "en": "fork steerer",
     "de": "Gabelschaft",
-    "es": "tubo de dirección de la horquilla",
+    "es": "tubo de la horquilla",
     "fr": "pivot de fourche",
     "pt": "espiga da forqueta"
   },
@@ -251,7 +259,7 @@
     "it": "serie sterzo superiore",
     "en": "upper headset",
     "de": "oberer Steuersatz",
-    "es": "dirección superior",
+    "es": "juego de dirección superior",
     "fr": "jeu de direction supérieur",
     "pt": "caixa de direção superior"
   },
@@ -259,7 +267,7 @@
     "it": "serie sterzo inferiore",
     "en": "lower headset",
     "de": "unterer Steuersatz",
-    "es": "dirección inferior",
+    "es": "juego de dirección inferior",
     "fr": "jeu de direction inférieur",
     "pt": "caixa de direção inferior"
   },
@@ -268,8 +276,8 @@
     "en": "fork crown race seat",
     "de": "Konussitz der Gabel",
     "es": "asiento de pista de la horquilla",
-    "fr": "portée de la bague de fourche",
-    "pt": "assento da pista na forqueta"
+    "fr": "portée du cône de fourche",
+    "pt": "sede da pista na forqueta"
   },
   "diagram.refusal.part.rotor": {
     "it": "attacco del disco",
@@ -389,7 +397,7 @@
     "de": "Kurbellänge",
     "es": "Longitud de biela",
     "fr": "Longueur de manivelle",
-    "pt": "Comprimento do pedivela"
+    "pt": "Comprimento da pedivela"
   },
   "diagram.refusal.part.teeth_count": {
     "it": "numero di denti",
@@ -421,7 +429,7 @@
     "de": "Die Fläche ist zu nah am Hinterreifen: mindestens {clearance} Abstand sind nötig. Fläche höher setzen.",
     "es": "La plataforma está demasiado cerca del neumático trasero: hacen falta al menos {clearance} de holgura. Sube la plataforma.",
     "fr": "Le plateau est trop près du pneu arrière : il faut au moins {clearance} de jeu. Relevez le plateau.",
-    "pt": "A plataforma está demasiado perto do pneu traseiro: são precisos pelo menos {clearance} de folga. Sobe a plataforma."
+    "pt": "A plataforma está demasiado perto do pneu traseiro: são precisos pelo menos {clearance} de folga. Suba a plataforma."
   },
   "diagram.refusal.part.lever_length": {
     "it": "Lunghezza della leva",

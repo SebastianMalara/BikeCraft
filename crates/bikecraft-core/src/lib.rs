@@ -28,6 +28,7 @@ mod drivetrain;
 pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, EXTRA_PAIRS};
 mod drivetrain_lab;
 pub mod dropout_plate;
+mod family_names;
 mod fenders;
 pub mod fillet;
 mod fit;
@@ -38,6 +39,20 @@ pub mod frontend;
 mod general_graph;
 pub mod geometry;
 pub mod ground;
+#[cfg(not(all(
+    target_family = "wasm",
+    feature = "defer-template-files",
+    not(feature = "shop-sheet-data")
+)))]
+pub use family_names::{family_ids, fitting_words};
+pub use hole_wrap::{plain, short_terms, tube_name};
+pub use family_names::{
+    family_name, generated_number, guide_named, linked_name, name_families_with,
+    numbered_name, part_name, row_name,
+    record_name, unique, FamilyTubes, Named,
+    NameLookup,
+};
+pub use family_names::{guide_end, guide_names, row_names, told_apart, with_ends};
 mod hole_wrap;
 pub mod inspection;
 pub mod interfaces;
@@ -53,8 +68,12 @@ mod mass_properties;
 pub mod member_mass;
 mod miter_cnc;
 mod miter_exports;
+mod wrap_captions;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
+pub use wrap_captions::tile;
+pub use hole_wrap::no_negative_zero;
+pub use miters::joint_title;
 pub use miter_exports::prepared_template_file;
 mod miters;
 pub mod parts;
@@ -117,9 +136,25 @@ pub struct CoreError {
     pub path: String,
     pub message: String,
     /// The refused rule and its values, for a UI that words it in its own
-    /// language. Never serialised: hosts keep `message`.
-    #[serde(skip)]
+    /// language. Hosts keep `message`; only a caption refusal also serialises
+    /// its rule, as `subcode`: the same in every language.
+    #[serde(rename = "subcode", skip_serializing_if = "no_subcode", serialize_with = "subcode")]
     pub refusal: Option<Box<Refusal>>,
+}
+
+impl CoreError {
+    /// The stable machine value of a refusal that has one.
+    pub fn subcode(&self) -> Option<&'static str> {
+        self.refusal.as_ref().map(|r| r.rule).filter(|rule| rule.starts_with("caption_"))
+    }
+}
+
+fn no_subcode(refusal: &Option<Box<Refusal>>) -> bool {
+    !refusal.as_ref().is_some_and(|r| r.rule.starts_with("caption_"))
+}
+
+fn subcode<S: serde::Serializer>(refusal: &Option<Box<Refusal>>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(refusal.as_ref().map_or("", |r| r.rule))
 }
 
 /// Kept this flat on purpose: every rule builds one, and the startup module pays
@@ -566,14 +601,15 @@ const STARTUP: bool = cfg!(all(
     not(feature = "shop-sheet-data")
 ));
 
-fn member_mark(document: &Value, name: &str) -> Option<String> {
+/// `(name_room, label_room)`: the most letters of the name and of the size label.
+fn member_mark(document: &Value, name: &str, room: (usize, usize)) -> Option<String> {
     // Workshop CSVs and every loose template must stay identifiable
     // when separated from the family, even after a sibling is edited.
-    bench::member_stamp(document).map(|stamp| {
+    bench::member_stamp(document, room.1).map(|stamp| {
         let name = name
             .chars()
             .filter(|c| !c.is_control())
-            .take(24)
+            .take(room.0)
             .collect::<String>();
         format!("{name} / {stamp}")
     })
@@ -627,7 +663,7 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
             .as_bool()
             .ok_or_else(|| CoreError::validation("Expected a boolean geometry flag"))?,
     };
-    let member = member_mark(document, &spec.name);
+    let member = member_mark(document, &spec.name, (usize::MAX, usize::MAX));
     let date = p["print_date"].as_str().unwrap_or_default();
     let project = match &member {
         Some(mark) if date.is_empty() => mark.clone(),
@@ -671,7 +707,8 @@ pub fn template_request(p: &Value, resources: &Resources) -> CoreResult<Value> {
         if let Some(host) = drill {
             let solved = solved?;
             let rows = hole_wrap::rows(&solved, &spec.name, p);
-            return hole_wrap::drill_study(host, &rows, &solved["geometry"], &output);
+            let tubes = FamilyTubes::of_spec(&spec);
+            return hole_wrap::drill_study(host, &rows, &solved["geometry"], &tubes, &output);
         }
         output.holes = solved
             .map(|s| hole_wrap::rows(&s, &spec.name, p))
@@ -1241,7 +1278,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::load_document(document)?["geometry"].clone()
             };
             let mut spec = models::frame_spec(&geometry)?;
-            let member_mark = member_mark(document, &spec.name);
+            let member_mark = member_mark(document, &spec.name, (24, 18));
             if spec
                 .topology
                 .as_ref()

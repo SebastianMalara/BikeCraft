@@ -1,0 +1,282 @@
+{
+ "diagram.reason.Tube stock is too short for this cut": {
+  "it": "La barra del tubo è troppo corta per questo taglio.",
+  "en": "Tube stock is too short for this cut.",
+  "de": "Das Rohrmaterial ist für diesen Schnitt zu kurz.",
+  "es": "La barra de tubo es demasiado corta para este corte.",
+  "fr": "La barre de tube est trop courte pour cette coupe.",
+  "pt": "A barra de tubo é demasiado curta para este corte."
+ },
+ "diagram.reason.Invalid cut length/trim": {
+  "it": "Lunghezza o rifilatura di taglio non valida.",
+  "en": "Invalid cut length or trim.",
+  "de": "Ungültige Schnittlänge oder Beschnittlänge.",
+  "es": "Longitud o recorte de corte no válido.",
+  "fr": "Longueur de coupe ou chute non valide.",
+  "pt": "Comprimento ou apara de corte inválido."
+ },
+ "diagram.reason.Invalid facing or reaming allowance": {
+  "it": "Sovrametallo di spianatura o alesatura non valido.",
+  "en": "Invalid facing or reaming allowance.",
+  "de": "Ungültiges Aufmaß zum Planfräsen oder Ausreiben.",
+  "es": "Sobremedida de refrentado o escariado no válida.",
+  "fr": "Surépaisseur de surfaçage ou d’alésage non valide.",
+  "pt": "Sobremetal de faceamento ou mandrilagem inválido."
+ },
+ "diagram.reason.Invalid fixture tilt, extension or support spacing": {
+  "it": "Inclinazione, prolunga o interasse dei supporti della dima non validi.",
+  "en": "Invalid fixture tilt, extension or support spacing.",
+  "de": "Ungültige Neigung, Verlängerung oder Stützenabstand der Lehre.",
+  "es": "Inclinación, prolongación o separación de apoyos del útil no válidas.",
+  "fr": "Inclinaison, rallonge ou entraxe des supports du gabarit non valides.",
+  "pt": "Inclinação, extensão ou distância entre apoios do gabarito inválidos."
+ },
+ "diagram.reason.Invalid stock pieces or saw kerf": {
+  "it": "Barre disponibili o spessore di lama non validi.",
+  "en": "Invalid stock pieces or saw kerf.",
+  "de": "Ungültige Rohrstücke oder Schnittfuge.",
+  "es": "Barras disponibles o ancho de corte no válidos.",
+  "fr": "Barres disponibles ou trait de scie non valides.",
+  "pt": "Barras disponíveis ou largura de corte inválidas."
+ },
+ "diagram.reason.No data": {
+  "it": "Nessun dato.",
+  "en": "No data.",
+  "de": "Keine Daten.",
+  "es": "Sin datos.",
+  "fr": "Aucune donnée.",
+  "pt": "Sem dados."
+ },
+ "diagram.reason.Size run exceeds the export limit. Select fewer sizes.": {
+  "it": "Le taglie superano il limite di esportazione. Selezionane di meno.",
+  "en": "Size run exceeds the export limit. Select fewer sizes.",
+  "de": "Die Größen überschreiten das Exportlimit. Weniger Größen wählen.",
+  "es": "Las tallas superan el límite de exportación. Selecciona menos.",
+  "fr": "Les tailles dépassent la limite d’exportation. Choisissez-en moins.",
+  "pt": "Os tamanhos ultrapassam o limite de exportação. Selecione menos."
+ },
+ "diagram.reason.The member changed. Export the selection again.": {
+  "it": "Una taglia è cambiata. Esporta di nuovo la selezione.",
+  "en": "A size changed. Export the selection again.",
+  "de": "Eine Größe wurde geändert. Auswahl erneut exportieren.",
+  "es": "Una talla ha cambiado. Exporta de nuevo la selección.",
+  "fr": "Une taille a changé. Exportez à nouveau la sélection.",
+  "pt": "Um tamanho mudou. Exporte novamente a seleção."
+ },
+ "diagram.reason.I font del disegno non sono ancora caricati.": {
+  "it": "I font del disegno non sono ancora caricati.",
+  "en": "The drawing fonts are not loaded yet.",
+  "de": "Die Zeichnungsschriften sind noch nicht geladen.",
+  "es": "Las fuentes del dibujo aún no están cargadas.",
+  "fr": "Les polices du dessin ne sont pas encore chargées.",
+  "pt": "Os tipos de letra do desenho ainda não foram carregados."
+ },
+ "diagram.reason.I font del disegno non sono validi.": {
+  "it": "I font del disegno non sono validi.",
+  "en": "The drawing fonts are not valid.",
+  "de": "Die Zeichnungsschriften sind ungültig.",
+  "es": "Las fuentes del dibujo no son válidas.",
+  "fr": "Les polices du dessin ne sont pas valides.",
+  "pt": "Os tipos de letra do desenho não são válidos."
+ },
+ "diagram.reason.Le tavole superano il limite complessivo del PDF.": {
+  "it": "Le tavole superano il limite complessivo del PDF.",
+  "en": "The sheets exceed the total PDF limit.",
+  "de": "Die Blätter überschreiten die Gesamtgrenze des PDF.",
+  "es": "Las láminas superan el límite total del PDF.",
+  "fr": "Les planches dépassent la limite totale du PDF.",
+  "pt": "As folhas ultrapassam o limite total do PDF."
+ },
+ "diagram.reason.La tavola supera il limite di dimensione.": {
+  "it": "La tavola supera il limite di dimensione.",
+  "en": "The sheet exceeds the size limit.",
+  "de": "Das Blatt überschreitet die Größenbegrenzung.",
+  "es": "La lámina supera el límite de tamaño.",
+  "fr": "La planche dépasse la limite de taille.",
+  "pt": "A folha ultrapassa o limite de tamanho."
+ },
+ "diagram.reason.Le dimensioni fisiche della tavola non corrispondono.": {
+  "it": "Le dimensioni fisiche della tavola non corrispondono.",
+  "en": "The sheet’s physical size does not match.",
+  "de": "Die Abmessungen des Blatts stimmen nicht überein.",
+  "es": "Las dimensiones físicas de la lámina no coinciden.",
+  "fr": "Les dimensions physiques de la planche ne correspondent pas.",
+  "pt": "As dimensões físicas da folha não correspondem."
+ },
+ "diagram.reason.Non è stato possibile completare il PDF.": {
+  "it": "Non è stato possibile completare il PDF.",
+  "en": "The PDF could not be completed.",
+  "de": "Das PDF konnte nicht fertiggestellt werden.",
+  "es": "No se ha podido completar el PDF.",
+  "fr": "Le PDF n’a pas pu être terminé.",
+  "pt": "Não foi possível concluir o PDF."
+ },
+ "diagram.reason.Vista o revisione DXF non valida.": {
+  "it": "Vista o revisione DXF non valida.",
+  "en": "Invalid DXF view or revision.",
+  "de": "Ungültige DXF-Ansicht oder Revision.",
+  "es": "Vista o revisión DXF no válida.",
+  "fr": "Vue ou révision DXF non valide.",
+  "pt": "Vista ou revisão DXF inválida."
+ },
+ "diagram.reason.Coordinate DXF non valide.": {
+  "it": "Coordinate DXF non valide.",
+  "en": "Invalid DXF coordinates.",
+  "de": "Ungültige DXF-Koordinaten.",
+  "es": "Coordenadas DXF no válidas.",
+  "fr": "Coordonnées DXF non valides.",
+  "pt": "Coordenadas DXF inválidas."
+ },
+ "diagram.reason.La vista DXF deve mantenere le dimensioni del modello.": {
+  "it": "La vista DXF deve mantenere le dimensioni del modello.",
+  "en": "The DXF view must keep the model’s dimensions.",
+  "de": "Die DXF-Ansicht muss die Modellmaße behalten.",
+  "es": "La vista DXF debe conservar las dimensiones del modelo.",
+  "fr": "La vue DXF doit conserver les dimensions du modèle.",
+  "pt": "A vista DXF deve manter as dimensões do modelo."
+ },
+ "diagram.reason.overlap": {
+  "it": "{member}: i tagli alle due estremità si sovrappongono.",
+  "en": "{member}: the cuts at the two ends overlap.",
+  "de": "{member}: die Schnitte an beiden Enden überschneiden sich.",
+  "es": "{member}: los cortes de los dos extremos se solapan.",
+  "fr": "{member} : les coupes des deux extrémités se chevauchent.",
+  "pt": "{member}: os cortes nas duas extremidades sobrepõem-se."
+ },
+ "diagram.reason.attachmentEnd": {
+  "it": "{member}: un attacco si sovrappone all’estremità sagomata.",
+  "en": "{member}: an attachment overlaps the fitted end.",
+  "de": "{member}: ein Anbauteil überschneidet das angepasste Ende.",
+  "es": "{member}: un anclaje se solapa con el extremo ajustado.",
+  "fr": "{member} : une fixation chevauche l’extrémité ajustée.",
+  "pt": "{member}: uma fixação sobrepõe-se à extremidade ajustada."
+ },
+ "diagram.reason.page": {
+  "it": "Pagina {page}. {why}",
+  "en": "Page {page}. {why}",
+  "de": "Seite {page}. {why}",
+  "es": "Página {page}. {why}",
+  "fr": "Page {page}. {why}",
+  "pt": "Página {page}. {why}"
+ },
+ "diagram.reason.glyph": {
+  "it": "Il font del disegno non ha il carattere {code}. Modifica il testo o esporta la tavola SVG.",
+  "en": "The drawing font lacks the character {code}. Change the text or export the sheet as SVG.",
+  "de": "Der Zeichnungsschrift fehlt das Zeichen {code}. Text ändern oder das Blatt als SVG exportieren.",
+  "es": "La fuente del dibujo no tiene el carácter {code}. Cambia el texto o exporta la lámina como SVG.",
+  "fr": "La police du dessin n’a pas le caractère {code}. Modifiez le texte ou exportez la planche en SVG.",
+  "pt": "O tipo de letra do desenho não tem o carácter {code}. Altere o texto ou exporte a folha em SVG."
+ },
+ "diagram.refusal.freeWaypoints": {
+  "it": "{id} richiede indici distinti di punti liberi, a partire da 1.",
+  "en": "{id} requires distinct one-based indices of free waypoints.",
+  "de": "{id} benötigt verschiedene Nummern freier Punkte, ab 1 gezählt.",
+  "es": "{id} requiere índices distintos de puntos libres, a partir de 1.",
+  "fr": "{id} nécessite des indices distincts de points libres, à partir de 1.",
+  "pt": "{id} requer índices distintos de pontos livres, a partir de 1."
+ },
+ "diagram.refusal.mountTubeLength": {
+  "it": "{id} supera la lunghezza utile del tubo.",
+  "en": "{id} exceeds the usable tube length.",
+  "de": "{id} liegt außerhalb der nutzbaren Rohrlänge.",
+  "es": "{id} supera la longitud útil del tubo.",
+  "fr": "{id} dépasse la longueur utile du tube.",
+  "pt": "{id} ultrapassa o comprimento útil do tubo."
+ },
+ "diagram.refusal.jointGap": {
+  "it": "{joint}: a {gap} mm dall’asse del tubo {tube}, troppo lontano.",
+  "en": "{joint}: {gap} mm from the {tube} centreline, too far.",
+  "de": "{joint}: {gap} mm von der Achse {tube} entfernt, zu weit.",
+  "es": "{joint}: a {gap} mm del eje de {tube}, demasiado lejos.",
+  "fr": "{joint} : à {gap} mm de l’axe {tube}, trop loin.",
+  "pt": "{joint}: a {gap} mm do eixo de {tube}, demasiado longe."
+ },
+ "diagram.reason.dxf.plate": {
+  "it": "Piastra SINISTRA, spessore {t} mm, vista da destra, avanti ->\nPiastra DESTRA, spessore {t} mm, vista da destra, avanti ->\nPiastra forcellino generica: non certificata per alcuno standard di perno o attacco cambio",
+  "en": "LEFT plate, {t} mm thick, seen from the right, front ->\nRIGHT plate, {t} mm thick, seen from the right, front ->\nGeneric dropout plate: not certified for any axle or hanger standard",
+  "de": "LINKE Platte, {t} mm dick, von rechts gesehen, vorne ->\nRECHTE Platte, {t} mm dick, von rechts gesehen, vorne ->\nGenerische Ausfallenden-Platte: für keinen Achs- oder Schaltaugen-Standard zertifiziert",
+  "es": "Placa IZQUIERDA, espesor {t} mm, vista desde la derecha, delante ->\nPlaca DERECHA, espesor {t} mm, vista desde la derecha, delante ->\nPlaca de puntera genérica: no certificada para ningún estándar de eje o patilla",
+  "fr": "Plaque GAUCHE, épaisseur {t} mm, vue de droite, avant ->\nPlaque DROITE, épaisseur {t} mm, vue de droite, avant ->\nPlaque de patte générique : non certifiée pour une norme d’axe ou de patte de dérailleur",
+  "pt": "Placa ESQUERDA, espessura {t} mm, vista da direita, frente ->\nPlaca DIREITA, espessura {t} mm, vista da direita, frente ->\nPlaca de ponteira genérica: não certificada para nenhuma norma de eixo ou gancheira"
+ },
+ "extraTube.thickness": {
+  "en": "Wall thickness must be positive and less than half the outside diameter.",
+  "it": "Lo spessore della parete deve essere positivo e inferiore a metà del diametro esterno.",
+  "de": "Die Wandstärke muss positiv und kleiner als der halbe Außendurchmesser sein.",
+  "es": "El espesor de pared debe ser positivo y menor que la mitad del diámetro exterior.",
+  "fr": "L’épaisseur doit être positive et inférieure à la moitié du diamètre extérieur.",
+  "pt": "A espessura da parede deve ser positiva e inferior a metade do diâmetro externo."
+ },
+ "extraTube.percent": {
+  "en": "Enter both positions between 0 and 100%.",
+  "it": "Inserisci entrambe le posizioni tra 0 e 100%.",
+  "de": "Gib beide Positionen zwischen 0 und 100 % ein.",
+  "es": "Introduce ambas posiciones entre 0 y 100 %.",
+  "fr": "Saisissez les deux positions entre 0 et 100 %.",
+  "pt": "Introduza ambas as posições entre 0 e 100%."
+ },
+ "extraTube.distinct": {
+  "en": "Choose two different hosts.",
+  "it": "Scegli due elementi di attacco diversi.",
+  "de": "Wähle zwei verschiedene Bezugsteile.",
+  "es": "Elige dos elementos de anclaje distintos.",
+  "fr": "Choisissez deux supports différents.",
+  "pt": "Escolha dois pontos de apoio diferentes."
+ },
+ "extraTube.added": {
+  "en": "Tube added: {start} → {end}",
+  "it": "Tubo aggiunto: {start} → {end}",
+  "de": "Rohr hinzugefügt: {start} → {end}",
+  "es": "Tubo añadido: {start} → {end}",
+  "fr": "Tube ajouté : {start} → {end}",
+  "pt": "Tubo adicionado: {start} → {end}"
+ },
+ "extraTube.edited": {
+  "en": "Extra tube edited",
+  "it": "Tubo aggiuntivo modificato",
+  "de": "Zusatzrohr geändert",
+  "es": "Tubo adicional modificado",
+  "fr": "Tube supplémentaire modifié",
+  "pt": "Tubo adicional alterado"
+ },
+ "extraTube.removed": {
+  "en": "Extra tube removed",
+  "it": "Tubo aggiuntivo rimosso",
+  "de": "Zusatzrohr entfernt",
+  "es": "Tubo adicional eliminado",
+  "fr": "Tube supplémentaire supprimé",
+  "pt": "Tubo adicional removido"
+ },
+ "extraTube.removing": {
+  "en": "Done removes {id}.",
+  "it": "Fatto rimuove {id}.",
+  "de": "Fertig entfernt {id}.",
+  "es": "Listo elimina {id}.",
+  "fr": "Terminé supprime {id}.",
+  "pt": "Concluir remove {id}."
+ },
+ "extraTube.diameter": {
+  "en": "Outside diameter",
+  "it": "Diametro esterno",
+  "de": "Außendurchmesser",
+  "es": "Diámetro exterior",
+  "fr": "Diamètre extérieur",
+  "pt": "Diâmetro externo"
+ },
+ "extraTube.new": {
+  "en": "New tube",
+  "it": "Nuovo tubo",
+  "de": "Neues Rohr",
+  "es": "Tubo nuevo",
+  "fr": "Nouveau tube",
+  "pt": "Novo tubo"
+ },
+ "extraTube.member": {
+  "en": "Tube",
+  "it": "Tubo",
+  "de": "Rohr",
+  "es": "Tubo",
+  "fr": "Tube",
+  "pt": "Tubo"
+ }
+}

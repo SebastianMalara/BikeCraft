@@ -20,13 +20,7 @@ use crate::Sheet;
 /// Templates can tile over several sheets; the pack is capped here.
 pub const MAX_PAGES: usize = 120;
 
-const MARGIN: f64 = 12.;
-/// Height of the page header; the template body starts below it.
-const TOP: f64 = 80.;
-/// Height of the footer (alignment note, 100 mm bar and its caption).
-const FOOTER: f64 = 64.;
-/// How much neighbouring tiles repeat, so crosses can be aligned.
-const OVERLAP: f64 = 15.;
+use bikecraft_core::tile::{prints, FOOTER, LIST_LINES, LIST_STEP, MARGIN, OVERLAP, TOP};
 const LINE_STEP: f64 = 1.45;
 
 /// How many sheets the pack takes (tests and the progress card).
@@ -92,6 +86,9 @@ struct Words {
     bottom: &'static str,
     no_pages: &'static str,
     shop: &'static str,
+    /// The contents rows of the cuts that have no template: bottom bracket
+    /// shell, seat tube top, head tube.
+    square: [&'static str; 3],
     front: &'static str,
     back: &'static str,
     asymmetric: &'static str,
@@ -118,6 +115,11 @@ fn words(language: &str) -> Words {
             bottom: "BOTTOM",
             no_pages: "—",
             shop: "Tube shop sheets: pages {range}",
+            square: [
+                "BB shell · Square cut · see cut list",
+                "Seat tube · End 2 · Square cut",
+                "Head tube · Square cut · see cut list",
+            ],
             front: "FRONT",
             back: "BACK",
             asymmetric: "Asymmetric cope: put FRONT on the forward side of the tube.",
@@ -127,7 +129,7 @@ fn words(language: &str) -> Words {
             contents: "Inhalt",
             page: "Seite {page} von {total}",
             tile: "Kachel Zeile {row} von {rows}, Spalte {column} von {columns}",
-            print: "Bei 100 % drucken / Tatsächliche Größe. „An Seite anpassen“ ausschalten.",
+            print: "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen.",
             print_check: "Druckkontrolle: 100 mm",
             align: "Passkreuze ausrichten. Überlappung: {overlap} mm.",
             joint: "Verbindung",
@@ -140,7 +142,12 @@ fn words(language: &str) -> Words {
             top: "OBEN",
             bottom: "UNTEN",
             no_pages: "—",
-            shop: "Rohr-Werkstattblätter: Seiten {range}",
+            shop: "Rohr-Werkstattzeichnungen: Seiten {range}",
+            square: [
+                "Tretlagergehäuse · Gerader Schnitt · siehe Zuschnittliste",
+                "Sitzrohr · Ende 2 · Gerader Schnitt",
+                "Steuerrohr · Gerader Schnitt · siehe Zuschnittliste",
+            ],
             front: "VORN",
             back: "HINTEN",
             asymmetric: "Asymmetrische Ausklinkung: VORN auf die Vorderseite des Rohrs legen.",
@@ -150,7 +157,7 @@ fn words(language: &str) -> Words {
             contents: "Contenido",
             page: "Página {page} de {total}",
             tile: "Mosaico fila {row} de {rows}, columna {column} de {columns}",
-            print: "Imprimir al 100 % / Tamaño real. Desactiva «Ajustar a la página».",
+            print: "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes.",
             print_check: "Control de impresión: 100 mm",
             align: "Alinea las cruces. Solape del contenido: {overlap} mm.",
             joint: "Unión",
@@ -163,7 +170,12 @@ fn words(language: &str) -> Words {
             top: "ARRIBA",
             bottom: "ABAJO",
             no_pages: "—",
-            shop: "Hojas de taller de los tubos: páginas {range}",
+            shop: "Planos de taller de tubos: páginas {range}",
+            square: [
+                "Caja de pedalier · Corte recto · ver lista de corte",
+                "Tubo del sillín · Extremo 2 · Corte recto",
+                "Tubo de dirección · Corte recto · ver lista de corte",
+            ],
             front: "DELANTERO",
             back: "TRASERO",
             asymmetric: "Entallado asimétrico: DELANTERO va en el lado delantero del tubo.",
@@ -173,7 +185,7 @@ fn words(language: &str) -> Words {
             contents: "Sommaire",
             page: "Page {page} sur {total}",
             tile: "Tuile ligne {row} sur {rows}, colonne {column} sur {columns}",
-            print: "Imprimer à 100 % / Taille réelle. Désactivez « Ajuster à la page ».",
+            print: "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes.",
             print_check: "Contrôle d’impression : 100 mm",
             align: "Alignez les croix. Chevauchement : {overlap} mm.",
             joint: "Jonction",
@@ -186,7 +198,12 @@ fn words(language: &str) -> Words {
             top: "HAUT",
             bottom: "BAS",
             no_pages: "—",
-            shop: "Fiches d’atelier des tubes : pages {range}",
+            shop: "Fiches de coupe des tubes : pages {range}",
+            square: [
+                "Boîtier de pédalier · Coupe droite · voir liste de coupe",
+                "Tube de selle · Extrémité 2 · Coupe droite",
+                "Douille de direction · Coupe droite · voir liste de coupe",
+            ],
             front: "AVANT",
             back: "ARRIÈRE",
             asymmetric: "Grugeage asymétrique : placez AVANT sur le côté avant du tube.",
@@ -196,7 +213,7 @@ fn words(language: &str) -> Words {
             contents: "Conteúdo",
             page: "Página {page} de {total}",
             tile: "Mosaico linha {row} de {rows}, coluna {column} de {columns}",
-            print: "Imprimir a 100 % / Tamanho real. Desative «Ajustar à página».",
+            print: "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos.",
             print_check: "Controlo de impressão: 100 mm",
             align: "Alinhe as cruzes. Sobreposição: {overlap} mm.",
             joint: "Junção",
@@ -206,10 +223,15 @@ fn words(language: &str) -> Words {
             status: "Estado",
             skipped: "Junções ignoradas",
             range: "{from}–{to}",
-            top: "TOPO",
-            bottom: "FUNDO",
+            top: "CIMA",
+            bottom: "BAIXO",
             no_pages: "—",
             shop: "Folhas de oficina dos tubos: páginas {range}",
+            square: [
+                "Caixa do movimento pedaleiro · Corte reto · ver lista de corte",
+                "Tubo do selim · Extremidade 2 · Corte reto",
+                "Tubo da direção · Corte reto · ver lista de corte",
+            ],
             front: "FRENTE",
             back: "TRÁS",
             asymmetric: "Recorte assimétrico: FRENTE fica no lado da frente do tubo.",
@@ -232,7 +254,12 @@ fn words(language: &str) -> Words {
             top: "ALTO",
             bottom: "BASSO",
             no_pages: "—",
-            shop: "Schede d’officina dei tubi: pagine {range}",
+            shop: "Schede di taglio dei tubi: pagine {range}",
+            square: [
+                "Scatola movimento · Taglio dritto · vedi lista di taglio",
+                "Piantone · Estremità 2 · Taglio dritto",
+                "Tubo sterzo · Taglio dritto · vedi lista di taglio",
+            ],
             front: "ANTERIORE",
             back: "POSTERIORE",
             asymmetric: "Sgolatura asimmetrica: ANTERIORE va sul lato anteriore del tubo.",
@@ -289,6 +316,8 @@ struct Geometry {
     #[serde(default)]
     hole_labels: Vec<HoleLabel>,
     #[serde(default)]
+    hole_list: Vec<String>,
+    #[serde(default)]
     flat: bool,
     /// #295: the seat tube's FRONT and BACK generators, in wrap millimetres.
     #[serde(default)]
@@ -320,6 +349,8 @@ struct Notes {
     legend: String,
     print: String,
 }
+/// One printed line by a hole, not one hole: broken words are several lines,
+/// each placed and clipped on its own.
 #[derive(Deserialize, Serialize)]
 struct HoleLabel {
     center: Option<[f64; 2]>,
@@ -328,6 +359,8 @@ struct HoleLabel {
     text: String,
     x: f64,
     y: f64,
+    /// The box of the whole caption this line belongs to.
+    frame: [f64; 4],
 }
 
 /// One template tile on the paper.
@@ -339,6 +372,16 @@ struct Plan {
     lines: usize,
     origin: [f64; 2],
     has_hole: bool,
+    /// The height of the list of numbered holes, above the template body.
+    head: f64,
+    /// The first line of a page that carries only the list, too long to share
+    /// a tile with the tube.
+    list_from: Option<usize>,
+}
+
+/// The list lines one page of its own takes.
+fn list_room(paper: [f64; 2]) -> usize {
+    ((paper[1] - TOP - 20.) / LIST_STEP) as usize
 }
 
 fn paper_size(id: &str) -> Result<[f64; 2], String> {
@@ -384,16 +427,20 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 },
             viewport[0],
         );
-        let lines = count(template.geometry.depth + 5., viewport[1]);
+        let listed = template.geometry.hole_list.len();
+        let own_pages = if listed > LIST_LINES { listed.div_ceil(list_room(paper)) } else { 0 };
+        let head = if own_pages > 0 { 0. } else { LIST_STEP * listed as f64 };
+        let body = viewport[1] - head;
+        let lines = count(template.geometry.depth + 5., body);
         // Leave room for the contents before allocating a tile per page.
-        if out.len() + columns * lines >= MAX_PAGES {
+        if out.len() + columns * lines + own_pages >= MAX_PAGES {
             return Err(format!("The template pack exceeds {MAX_PAGES} pages."));
         }
         for index in 0..columns * lines {
             let (column, line) = (index % columns, index / columns);
             let origin = [
                 column as f64 * (viewport[0] - OVERLAP),
-                line as f64 * (viewport[1] - OVERLAP),
+                line as f64 * (body - OVERLAP),
             ];
             let has_hole = template
                 .geometry
@@ -402,7 +449,7 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 .filter_map(|h| h.center)
                 .any(|center| {
                     (0..2)
-                        .all(|axis| (0. ..=viewport[axis]).contains(&(center[axis] - origin[axis])))
+                        .all(|axis| (0. ..=[viewport[0], body][axis]).contains(&(center[axis] - origin[axis])))
                 });
             out.push(Plan {
                 row: template.row,
@@ -412,6 +459,21 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 lines,
                 origin,
                 has_hole,
+                head,
+                list_from: None,
+            });
+        }
+        for page in 0..own_pages {
+            out.push(Plan {
+                row: template.row,
+                column: 0,
+                line: 0,
+                columns,
+                lines,
+                origin: [0.; 2],
+                has_hole: false,
+                head: 0.,
+                list_from: Some(page * list_room(paper)),
             });
         }
     }
@@ -491,6 +553,15 @@ fn shop_sheets(pack: &Pack, paper: [f64; 2]) -> Vec<Sheet> {
 #[cfg(not(feature = "shop-sheets"))]
 fn shop_sheets(_: &Pack, _: [f64; 2]) -> Vec<Sheet> {
     Vec::new()
+}
+
+/// "Page n of N" in the pack's words, also the shop sheets' footer.
+#[cfg(feature = "shop-sheets")]
+pub(crate) fn page_label(language: &str, page: usize, total: usize) -> String {
+    words(language)
+        .page
+        .replace("{page}", &page.to_string())
+        .replace("{total}", &total.to_string())
 }
 
 // ----- contents -------------------------------------------------------------------------------
@@ -654,20 +725,7 @@ fn contents_blocks(
     }
     let mut blocks = Vec::new();
     if pack.shop_sheets.is_some() {
-        let square = if pack.language == "it" {
-            [
-                "Scatola movimento · Taglio dritto · vedi lista di taglio",
-                "Piantone · Estremità 2 · Taglio dritto",
-                "Tubo di sterzo · Taglio dritto · vedi lista di taglio",
-            ]
-        } else {
-            [
-                "BB shell · Square cut · see cut list",
-                "Seat tube · End 2 · Square cut",
-                "Head tube · Square cut · see cut list",
-            ]
-        };
-        for label in square {
+        for label in words.square {
             blocks.push(Block::line(Line::new(x0, 3.2, label)));
         }
     }
@@ -913,7 +971,7 @@ fn template_sheet(
     let right = paper[0] - MARGIN;
     folio(&mut svg, pack, words, ink, paper, page, total);
     let mut sub = paper_label(&pack.paper);
-    if plan.columns * plan.lines > 1 {
+    if plan.columns * plan.lines > 1 && plan.list_from.is_none() {
         let tile = words
             .tile
             .replace("{row}", &(plan.line + 1).to_string())
@@ -957,12 +1015,21 @@ fn template_sheet(
         }
         draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 36., &ink.text);
     }
-    let viewport = [paper[0] - 2. * MARGIN, paper[1] - TOP - FOOTER];
+    if let Some(from) = plan.list_from {
+        for (i, line) in template.geometry.hole_list.iter().skip(from).take(list_room(paper)).enumerate() {
+            draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + LIST_STEP * i as f64, &ink.text);
+        }
+        svg.push_str("</g></svg>");
+        return Sheet { svg, page_mm: [paper[0] as f32, paper[1] as f32] };
+    }
+    // The list of numbered holes opens its own space above the body.
+    let top = TOP + plan.head;
+    let viewport = [paper[0] - 2. * MARGIN, paper[1] - top - FOOTER];
     svg.push_str(&format!(
-        r#"<defs><clipPath id="sheet"><rect x="{}" y="{TOP}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
+        r#"<defs><clipPath id="sheet"><rect x="{}" y="{top}" width="{:.3}" height="{:.3}"/></clipPath></defs>"#,
         MARGIN - 0.3, viewport[0] + 0.6, viewport[1]
     ));
-    let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], TOP + y - plan.origin[1]];
+    let map = |[x, y]: [f64; 2]| [MARGIN + x - plan.origin[0], top + y - plan.origin[1]];
     svg.push_str(r#"<g clip-path="url(#sheet)" fill="none">"#);
     for (lines, color) in [(&geometry.hatching, "#d9d9d9"), (&geometry.tab, "#969696")] {
         for line in lines {
@@ -1022,17 +1089,9 @@ fn template_sheet(
     }
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
-        if (MARGIN..MARGIN + viewport[0]).contains(&x) && (TOP..TOP + viewport[1]).contains(&y) {
-            let (x, anchor) = if label.centered {
-                let half = text_width(&label.text, 3.2) / 2. + 2.;
-                let right = MARGIN + (geometry.width - plan.origin[0]).min(viewport[0]);
-                (
-                    x.min(right - half).max(MARGIN + half),
-                    r#" text-anchor="middle""#,
-                )
-            } else {
-                (x, "")
-            };
+        if prints(label.frame, plan.origin, viewport) {
+            // Where the layout checked it: no clamp moves it after.
+            let anchor = if label.centered { r#" text-anchor="middle""# } else { "" };
             svg.push_str(&format!(
                 r#"<text x="{x:.3}" y="{y:.3}"{anchor} font-size="3.2" fill="{}">{}</text>"#,
                 ink.mark,
@@ -1041,8 +1100,9 @@ fn template_sheet(
         }
     }
     if let Some(at) = geometry.mark_at {
-        let y = TOP + at[1] - plan.origin[1];
-        if (TOP..TOP + viewport[1]).contains(&y) {
+        let y = top + at[1] - plan.origin[1];
+        let width = 0.65 * 3.2 * geometry.mark_caption.chars().count() as f64;
+        if prints([2., at[1] - 4.2, 2. + width, at[1]], [0., plan.origin[1]], viewport) {
             svg.push_str(&format!(
                 r#"<text x="{:.3}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 MARGIN + 2.,
@@ -1065,20 +1125,26 @@ fn template_sheet(
         }
     }
     svg.push_str("</g>");
+    // Above the body, so outside its clip.
+    if plan.head > 0. {
+        for (i, line) in geometry.hole_list.iter().enumerate() {
+            draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + LIST_STEP * i as f64, &ink.text);
+        }
+    }
     if let Some(notes) = &geometry.notes {
         if !geometry.flat {
-            let bottom = map([0., geometry.depth + 5.])[1].min(TOP + viewport[1]);
+            let bottom = map([0., geometry.depth + 5.])[1].min(top + viewport[1]);
             for (i, (line, word)) in geometry.clock.iter().zip(&notes.quarters).enumerate() {
                 let step = if i % 2 == 1 && geometry.width < 82. {
-                    4.5
+                    3.5
                 } else {
                     0.
                 };
-                for (p, y) in [(line[0], TOP - 2. - step), (line[1], bottom + 4. + step)] {
+                for (p, y) in [(line[0], top - 2. - step), (line[1], bottom + 4. + step)] {
                     let [x, _] = map(p);
                     if (MARGIN - 0.01..=right + 0.01).contains(&x) {
                         let place = (x - text_width(word, 3.2) / 2.)
-                            .clamp(if y > TOP { 11. } else { 7. }, right - 10.);
+                            .clamp(if y > top { 11. } else { 7. }, right - 10.);
                         draw_text(&mut svg, &Line::new(place, 3.2, word), y, &ink.text);
                     }
                 }
@@ -1155,7 +1221,7 @@ fn template_sheet(
                     svg.push_str(&format!(
                         r#"<text x="{:.3}" y="{:.3}" font-size="3" fill="{}">{}</text>"#,
                         x.clamp(MARGIN, paper[0] - MARGIN - 14.),
-                        TOP - if index % 2 == 0 { 1. } else { 5. },
+                        top - if index % 2 == 0 { 1. } else { 5. },
                         ink.dim,
                         esc(label)
                     ));
@@ -1306,13 +1372,13 @@ fn footer_note(svg: &mut String, ink: &Ink, paper: [f64; 2], note: &str) {
 fn bar(svg: &mut String, ink: &Ink, paper: [f64; 2], label: &str) {
     let y = paper[1] - 19.;
     svg.push_str(&format!(
-        r#"<path d="M9 {y} v-100 h2 h-4" stroke="{}" stroke-width=".35" fill="none"/>"#,
+        r#"<path d="M8 {y} v-100 h2 h-4" stroke="{}" stroke-width=".35" fill="none"/>"#,
         ink.text
     ));
     svg.push_str(&format!(
-        r#"<path d="M9 {y:.3} h100 M9 {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
+        r#"<path d="M8 {y:.3} h100 M8 {:.3} v4 M{:.3} {:.3} v4" stroke="{}" stroke-width="0.25" fill="none"/>"#,
         y - 2.,
-        109.,
+        108.,
         y - 2.,
         ink.text
     ));
@@ -1361,6 +1427,7 @@ mod tests {
             mark_at: None,
             hole_paths: Vec::new(),
             hole_labels: Vec::new(),
+            hole_list: Vec::new(),
             flat: false,
             frame_plane: None,
             sides: Default::default(),
@@ -1415,6 +1482,38 @@ mod tests {
         }
     }
 
+    /// Round 20, S9: a braze mark's number by the seam prints where the layout
+    /// checked it, not where a clamp would move it.
+    #[test]
+    fn a_caption_by_the_seam_prints_where_it_was_checked() {
+        let mut pack = pack("a4", vec![(100., 80.)]);
+        pack.templates[0].geometry.hole_labels =
+            vec![HoleLabel { center: None, centered: true, text: "7".into(), x: 1.8, y: 40., frame: [0.7, 37., 2.9, 41.] }];
+        let svg: String = pages(&pack).unwrap().iter().map(|page| page.svg.as_str()).collect();
+        let tag = svg.split("<text ").find(|t| t.contains(">7</text>")).expect("the number is drawn");
+        assert!(tag.starts_with(&format!(r#"x="{:.3}""#, MARGIN + 1.8)), "{tag}");
+    }
+
+    /// F-R16-01: the contents table's headers, as drawn, stand apart.
+    #[test]
+    fn the_contents_table_s_headers_stand_apart_in_every_language() {
+        use crate::header_tests::{apart, drawn};
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            for paper in ["a4", "a3", "letter"] {
+                let mut pack = pack(paper, vec![(100., 80.)]);
+                pack.language = language.into();
+                let words = words(language);
+                let titles = [words.joint, words.tube, words.end, words.pages, words.status];
+                let texts = drawn(&pages(&pack).unwrap()[0]);
+                // The header is the first line that holds them all.
+                let top = texts.iter().find(|t| t.0 == words.joint).unwrap().1;
+                let head: Vec<_> = texts.iter().filter(|t| t.1[1] < top[3] && top[1] < t.1[3]).collect();
+                assert!(titles.iter().all(|title| head.iter().any(|t| t.0 == *title)), "{language} {paper}: {head:?}");
+                apart(&head, paper_size(paper).unwrap()[0] - MARGIN, &format!("{language} {paper}"));
+            }
+        }
+    }
+
     #[test]
     fn italian_drive_side_rows_keep_diameter_wall_and_unit_together() {
         for paper in ["a4", "letter"] {
@@ -1422,7 +1521,7 @@ mod tests {
             pack.language = "it".into();
             for (i, row) in pack.rows[..4].iter_mut().enumerate() {
                 let stay = if i < 2 { "basso" } else { "alto" };
-                row.tube = format!("Fodero {stay} destro (lato trasmissione)");
+                row.tube = format!("Fodero {stay} destro (saldato e rifinito)");
                 row.spec = if i < 2 {
                     "Ø 19 × 0,9 mm"
                 } else {
@@ -1454,10 +1553,11 @@ mod tests {
             text: "Port".into(),
             x: 40.,
             y: 205.,
+            frame: [40., 202., 60., 206.],
         });
         // A brazing position on the first tile is not a drilling target.
         pack.templates[0].geometry.hole_labels.push(
-            serde_json::from_str(r#"{"text":"R +20.0 deg","x":30,"y":110,"centered":true}"#)
+            serde_json::from_str(r#"{"text":"R +20.0 deg","x":30,"y":110,"centered":true,"frame":[30,107,80,111]}"#)
                 .unwrap(),
         );
         let sheets = pages(&pack).unwrap();
@@ -1465,6 +1565,35 @@ mod tests {
         assert!(!sheets[0].svg.contains(">2<"));
         assert!(sheets[1].svg.contains("R +20.0 deg"));
         assert!(sheets[2].svg.contains("Port"));
+    }
+
+    /// N9: `hole_labels` are printed lines. A caption of two lines across the
+    /// edge of a sheet prints both, and the list of numbered holes is above
+    /// the body of every sheet.
+    #[test]
+    fn a_caption_across_a_sheet_edge_prints_every_line_beside_the_list() {
+        let mut pack = pack("a4", vec![(120., 250.)]);
+        let geometry = &mut pack.templates[0].geometry;
+        for (text, y) in [("First line", 150.), ("Second line", 154.)] {
+            geometry.hole_labels.push(HoleLabel {
+                center: Some([30., 145.]),
+                centered: false,
+                text: text.into(),
+                x: 40.,
+                y,
+                frame: [40., 147.6, 75., 155.],
+            });
+        }
+        geometry.hole_list = vec!["1 = a listed hole".into()];
+        let sheets = pages(&pack).unwrap();
+        let tiles = &sheets[1..];
+        assert!(tiles.len() > 1);
+        // Its lines are together: the tile that holds the caption whole has both.
+        let has = |line: &str| tiles.iter().map(|sheet| sheet.svg.contains(line)).collect::<Vec<_>>();
+        assert!(has("First line").contains(&true));
+        assert_eq!(has("First line"), has("Second line"));
+        assert!(tiles.iter().all(|sheet| sheet.svg.contains("1 = a listed hole")));
+        assert!(tiles.iter().all(|sheet| sheet.svg.contains(r#"y="84" width="#)), "the body starts under the list");
     }
 
     #[test]
@@ -1514,7 +1643,7 @@ mod tests {
         );
         for (index, sheet) in a4.iter().chain(&a3).enumerate() {
             assert!(
-                sheet.svg.contains(r#"d="M9 "#) && sheet.svg.contains(" h100"),
+                sheet.svg.contains(r#"d="M8 "#) && sheet.svg.contains(" h100"),
                 "page {}: 100 mm bar",
                 index + 1
             );
@@ -1564,6 +1693,98 @@ mod tests {
         // document version to exercise the fallback to template pages alone.
         pack.shop_sheets.as_mut().unwrap().document["schema_version"] = serde_json::json!(0);
         assert_eq!(pages(&pack).unwrap().len(), 1 + 6);
+    }
+
+    /// The square cuts have no template: the contents page names them in the
+    /// project's language.
+    #[cfg(feature = "shop-sheets")]
+    #[test]
+    fn square_cuts_are_listed_in_the_pack_language() {
+        let catalog = include_str!("../../../src/bikecraft/data/catalog.json");
+        let document = include_str!("../../../tests/fixtures/core_contract/v1/dropout_miters.json");
+        for (language, head) in [
+            ("it", "Tubo sterzo · Taglio dritto"),
+            ("en", "Head tube · Square cut"),
+            ("de", "Steuerrohr · Gerader Schnitt"),
+            ("es", "Tubo de dirección · Corte recto"),
+            ("fr", "Douille de direction · Coupe droite"),
+            ("pt", "Tubo da direção · Corte reto"),
+        ] {
+            let mut pack = pack("a4", vec![(400., 250.)]);
+            pack.language = language.into();
+            pack.shop_sheets = Some(ShopSheets {
+                document: serde_json::from_str(document).unwrap(),
+                catalog: serde_json::from_str(catalog).unwrap(),
+            });
+            let contents = &pages(&pack).unwrap()[0].svg;
+            assert!(contents.contains(head), "{language}: {head}");
+        }
+    }
+
+    /// The 100 mm bar, with its end ticks, keeps clear of every line of text.
+    #[test]
+    fn no_text_touches_the_100_mm_bar() {
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            for paper in ["a4", "a3"] {
+                let mut pack = pack(paper, vec![(120., 90.); 30]);
+                pack.language = language.into();
+                for (page, sheet) in pages(&pack).unwrap().iter().enumerate() {
+                    let at = |tag: &str, name: &str| -> f64 {
+                        let from = tag.find(&format!(" {name}=\"")).unwrap() + name.len() + 3;
+                        tag[from..].split('"').next().unwrap().parse().unwrap()
+                    };
+                    // The upright bar: `M{x} {y} v-100 h2 h-4`.
+                    let end = sheet.svg.find(" v-100 h2 h-4").expect("the bar");
+                    let start = sheet.svg[..end].rfind("d=\"M").unwrap() + 4;
+                    let (x, y) = sheet.svg[start..end].split_once(' ').unwrap();
+                    let (x, y): (f64, f64) = (x.parse().unwrap(), y.parse().unwrap());
+                    for text in sheet.svg.split("<text ").skip(1) {
+                        let tag = format!(" {}", text.split('>').next().unwrap());
+                        if tag.contains("text-anchor") {
+                            continue;
+                        }
+                        let (left, base, size) = (at(&tag, "x"), at(&tag, "y"), at(&tag, "font-size"));
+                        let (top, bottom) = (base - size, base + 0.3 * size);
+                        let words = text.split('>').nth(1).unwrap_or_default();
+                        let upright = bottom > y - 101. && top < y && left < x + 2. + 1.5;
+                        let level = bottom > y - 2.5 && top < y + 2.5 && left < x + 101.;
+                        assert!(!upright && !level, "{language} {paper} page {}: {left} {base} {words}", page + 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The pack calls the shop sheets what the app calls them, and in Spanish it
+    /// addresses the reader as the app does.
+    #[test]
+    fn the_pack_uses_the_apps_words() {
+        let table: Value = serde_json::from_str(include_str!("../../../apps/bikecraft-egui/app/assets/i18n/shell-officina.json")).unwrap();
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            let name = table["shop.tubeSheets"][language].as_str().unwrap();
+            assert!(words(language).shop.starts_with(name), "{language}: {} is not {name}", words(language).shop);
+        }
+        for source in [include_str!("miter_pack.rs"), include_str!("shop.rs"), include_str!("../../bikecraft-core/src/miter_exports.rs")] {
+            // Formal forms that are no Portuguese word.
+            for formal in [concat!("Mi", "da "), concat!("Desac", "tive "), concat!("Ali", "nee "), concat!("Compr", "uebe ")] {
+                assert!(!source.contains(formal), "{formal}");
+            }
+        }
+    }
+
+    /// The pack tells how to print with the words the single wrap uses.
+    #[test]
+    fn the_pack_print_note_is_the_wraps() {
+        for (language, note) in [
+            ("it", "Stampa al 100% / Dimensioni effettive. Disattiva Adatta alla pagina. Misura entrambi gli assi."),
+            ("en", "Print at 100% / Actual size. Turn off Fit to page. Measure both axes before cutting."),
+            ("de", "Bei 100 % drucken. Nicht an die Seite anpassen. Beide Achsen vor dem Schnitt messen."),
+            ("es", "Imprime al 100 % / Tamaño real. Desactiva Ajustar a la página. Mide ambos ejes."),
+            ("fr", "Imprimez à 100 % / Taille réelle. Désactivez Ajuster à la page. Mesurez les deux axes."),
+            ("pt", "Imprima a 100 % / Tamanho real. Desative Ajustar à página. Meça os dois eixos."),
+        ] {
+            assert_eq!(words(language).print, note);
+        }
     }
 
     /// #295: a seat-tube cope keeps its FRONT/BACK lines and, when the cope is
@@ -1619,5 +1840,275 @@ mod tests {
         let bytes = encode(data).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         assert!(bytes.len() > 2_000);
+    }
+
+    /// The stays of a road frame with these ports on the left chainstay, as the
+    /// core answers for its wrap.
+    fn stay_wrap(ports: &[(String, f64, f64)], format: &str, paper: &str, language: &str) -> Result<serde_json::Value, serde_json::Value> {
+        use serde_json::{json, Value};
+        let catalog: Value = serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let road: Value = serde_json::from_str(include_str!("../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let call = |operation: &str, payload: Value| {
+            let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), &resources);
+            if response["ok"] == true {
+                Ok(response["result"].clone())
+            } else {
+                Err(response["errors"].clone())
+            }
+        };
+        let stays = call("project.rear_triangle", json!({"document":road})).unwrap();
+        let guides: Vec<Value> = ports
+            .iter()
+            .map(|(id, station, angle)| {
+                json!({"id":id,"kind":"port","tube":"chain_left","length_mm":6,"width_mm":4,"channels":1,"stand_off_mm":0,
+                    "placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+            })
+            .collect();
+        let fitted = call("assembly.cables", json!({"document":stays["document"],"changes":{"guides":guides,"routes":[]}})).unwrap();
+        let mut request = json!({"document":fitted["document"],"joint":"drill:chain_left","template_language":language,
+            "template_format":format,"include_template_geometry":true});
+        if format == "pdf" {
+            request["paper"] = paper.into();
+        }
+        call("frame.miter", request)
+    }
+
+    /// How much of the own ink of `wanted`, drawn alone, shows on the sheet, and
+    /// how many of its pixels fall on something else: (1.0, 0) is a text that is
+    /// on the page, cut by no clip and over nothing.
+    fn seen(svg: &str, wanted: &[&str]) -> (f64, usize) {
+        let xml = roxmltree::Document::parse(svg).unwrap();
+        let mut ranges = Vec::new();
+        for line in wanted {
+            let node = xml.descendants().find(|n| n.has_tag_name(("http://www.w3.org/2000/svg", "text")) && n.text() == Some(line));
+            ranges.push(node.unwrap_or_else(|| panic!("{line} is not on the sheet")).range());
+        }
+        ranges.sort_by_key(|r| r.start);
+        let mut without = svg.to_owned();
+        for range in ranges.iter().rev() {
+            without.replace_range(range.clone(), "");
+        }
+        let root = &svg[..svg.find('>').unwrap() + 1];
+        let texts: String = ranges.iter().map(|r| &svg[r.clone()]).collect();
+        let draw = |svg: &str| crate::raster::render(svg, crate::raster::Size::Width { width_px: 1240 }).unwrap().bytes;
+        let white = r#"<rect width="100%" height="100%" fill="white"/>"#;
+        let empty = draw(&format!("{root}{white}</svg>"));
+        let alone = draw(&format!(r#"{root}{white}<g font-family="DejaVu Sans" font-size="3.2">{texts}</g></svg>"#));
+        let (all, rest) = (draw(svg), draw(&without));
+        let pixels = |bytes: &[u8]| bytes.chunks(4).map(<[u8]>::to_vec).collect::<Vec<_>>();
+        let (empty, alone, all, rest) = (pixels(&empty), pixels(&alone), pixels(&all), pixels(&rest));
+        // Faint edge pixels are left out: their shade depends on the ink's colour.
+        let dark = |p: &[u8]| p[..3].iter().map(|&c| u32::from(c)).sum::<u32>() < 600;
+        let ink: Vec<usize> = (0..alone.len()).filter(|&i| alone[i] != empty[i] && dark(&alone[i])).collect();
+        assert!(!ink.is_empty(), "{wanted:?} draws nothing");
+        let shown = ink.iter().filter(|&&i| all[i] != rest[i]).count();
+        let over = ink.iter().filter(|&&i| dark(&rest[i])).count();
+        (shown as f64 / ink.len() as f64, over)
+    }
+
+    fn long_ports(count: usize) -> Vec<(String, f64, f64)> {
+        (0..count)
+            .map(|i| {
+                // The widest letters a long id can have, then ordinary ones.
+                let letter = if i == 0 { 'w' } else { (b'a' + (i % 26) as u8) as char };
+                let id = format!("{}{i:02}", letter.to_string().repeat(30));
+                (id, 40. + 30. * (i / 2) as f64, if i % 2 == 0 { 100. } else { -100. })
+            })
+            .collect()
+    }
+
+    /// F-R18-01: the list of numbered holes is seen on every sheet, not only
+    /// written in the file.
+    #[test]
+    fn the_list_of_numbered_holes_is_seen_on_every_sheet() {
+        let mut wrong = Vec::new();
+        for (count, paper, language) in [(2, "a4", "it"), (2, "letter", "de"), (8, "a4", "en"), (8, "letter", "fr")] {
+            let mut ports = long_ports(count);
+            ports.push(("far".into(), 320., 0.));
+            let wrap = stay_wrap(&ports, "pdf", paper, language).unwrap();
+            let geometry: Geometry = serde_json::from_value(wrap["template_geometry"].clone()).unwrap();
+            let list = geometry.hole_list.clone();
+            assert!(!list.is_empty());
+            let lines: Vec<&str> = list.iter().map(String::as_str).collect();
+            let numbers: Vec<String> = list.iter().filter_map(|line| line.split_once(" = ")).map(|(n, _)| n.to_owned()).collect();
+            let count = numbers.len();
+            let mut pack = pack(paper, vec![(100., 100.)]);
+            pack.language = language.into();
+            pack.templates[0].geometry = geometry;
+            let sheets = pages(&pack).unwrap();
+            assert!(sheets.len() > 2, "the tube is split over sheets");
+            let mut shown = vec![false; count];
+            for (page, sheet) in sheets.iter().enumerate().skip(1) {
+                let (share, over) = seen(&sheet.svg, &lines);
+                if share < 0.98 || over > 0 {
+                    wrong.push(format!("pack {count} {paper} page {page}: list {share:.2} seen, {over} px over ink"));
+                }
+                for (i, number) in numbers.iter().enumerate() {
+                    if sheet.svg.contains(&format!(">{number}</text>")) {
+                        shown[i] |= seen(&sheet.svg, &[number]).0 >= 0.98;
+                    }
+                }
+                for bad in ["-0,0", "-0.0", "deg<", "deg "] {
+                    if sheet.svg.contains(bad) {
+                        wrong.push(format!("pack {count} {paper} page {page} prints {bad:?}"));
+                    }
+                }
+            }
+            if shown.contains(&false) {
+                wrong.push(format!("pack {count} {paper}: a number is seen on no sheet: {shown:?}"));
+            }
+            // The standalone sheet, as the app's SVG download.
+            let wrap = stay_wrap(&ports, "dxf", paper, language).unwrap();
+            let svg = wrap["template_svg"].as_str().unwrap();
+            let xml = roxmltree::Document::parse(svg).unwrap();
+            let listed: Vec<&str> = xml
+                .descendants()
+                .filter_map(|n| n.text().filter(|_| n.attribute("x") == Some("14")))
+                .filter(|t| t.contains("aaaa") || t.contains("wwww") || t.contains(" = ") || t.contains("bbbb"))
+                .collect();
+            assert!(!listed.is_empty(), "{svg}");
+            let (share, over) = seen(svg, &listed);
+            if share < 0.98 || over > 0 {
+                wrong.push(format!("svg {count} {paper}: list {share:.2} seen, {over} px over ink"));
+            }
+            if svg.contains("-0,0") || svg.contains("-0.0") {
+                wrong.push(format!("svg {count} {paper} prints a negative zero"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(30)]);
+    }
+
+    /// A list too long to share a sheet with the tube takes a page of its own,
+    /// after the tiles: nothing is refused, and every page count is the file's.
+    #[test]
+    fn a_long_list_takes_a_page_of_its_own() {
+        let ports = long_ports(24);
+        for paper in ["a4", "letter"] {
+            let answer = stay_wrap(&ports, "pdf", paper, "it").unwrap();
+            let export = &answer["template_export"];
+            let pdf = bytes_of(export["content_base64"].as_str().unwrap());
+            let count = |mark: &[u8]| pdf.windows(mark.len()).filter(|w| *w == mark).count();
+            let pages = export["pages"].as_u64().unwrap() as usize;
+            assert_eq!(count(b"/Type /Page\n"), pages);
+            assert!(pages > export["tile_rows"].as_u64().unwrap() as usize * export["tile_columns"].as_u64().unwrap() as usize);
+
+            let geometry: Geometry = serde_json::from_value(answer["template_geometry"].clone()).unwrap();
+            let list = geometry.hole_list.clone();
+            assert!(list.len() > LIST_LINES);
+            let mut pack = pack(paper, vec![(100., 100.)]);
+            pack.templates[0].geometry = geometry;
+            let sheets = super::pages(&pack).unwrap();
+            let last = &sheets.last().unwrap().svg;
+            for line in [&list[0], &list[list.len() - 1]] {
+                let (share, over) = seen(last, &[line]);
+                assert!(share >= 0.98 && over == 0, "{paper} {line}: {share} {over}");
+                assert!(sheets[..sheets.len() - 1].iter().all(|sheet| !sheet.svg.contains(line.as_str())));
+            }
+            assert!(!last.contains("clipPath"));
+        }
+        // SVG grows its paper and DXF is unbounded: both list every hole.
+        let answer = stay_wrap(&ports, "dxf", "a4", "it").unwrap();
+        let listed = |texts: &[String]| texts.iter().filter(|t| t.contains(" = ") || t.ends_with(" =")).count();
+        assert_eq!(listed(&dxf_texts(&answer)), 24);
+        assert_eq!(answer["template_svg"].as_str().unwrap().matches(" = ").count(), 24);
+    }
+
+    /// The wrap of a road frame's left chainstay with these (id, station, angle,
+    /// length, width) ports, in Italian.
+    fn stay_answer(ports: &[(&str, f64, f64, f64, f64)], joint: &str, language: &str) -> Result<serde_json::Value, serde_json::Value> {
+        use serde_json::{json, Value};
+        let catalog: Value = serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let road: Value = serde_json::from_str(include_str!("../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let call = |operation: &str, payload: Value| {
+            let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), &resources);
+            if response["ok"] == true {
+                Ok(response["result"].clone())
+            } else {
+                Err(response["errors"].clone())
+            }
+        };
+        let stays = call("project.rear_triangle", json!({"document":road})).unwrap();
+        let guides: Vec<Value> = ports
+            .iter()
+            .map(|(id, station, angle, length, width)| {
+                json!({"id":id,"kind":"port","tube":"chain_left","length_mm":length,"width_mm":width,"channels":1,"stand_off_mm":0,
+                    "placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+            })
+            .collect();
+        let fitted = call("assembly.cables", json!({"document":stays["document"],"changes":{"guides":guides,"routes":[]}})).unwrap();
+        call("frame.miter", json!({"document":fitted["document"],"joint":joint,"template_language":language,
+            "template_format":"dxf","include_template_geometry":true}))
+    }
+
+    const WIDE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    fn bytes_of(content: &str) -> Vec<u8> {
+        // Four letters of base64 are three bytes.
+        let code = content.trim_end_matches('=');
+        let (mut bits, mut held, mut bytes) = (0_u32, 0, Vec::new());
+        for letter in code.bytes() {
+            let value = match letter { b'A'..=b'Z' => letter - b'A', b'a'..=b'z' => letter - b'a' + 26, b'0'..=b'9' => letter - b'0' + 52, b'+' => 62, _ => 63 };
+            bits = bits << 6 | u32::from(value);
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                bytes.push((bits >> held) as u8);
+            }
+        }
+        bytes
+    }
+
+    /// The text entities of a DXF.
+    fn dxf_texts(answer: &serde_json::Value) -> Vec<String> {
+        let bytes = bytes_of(answer["template_export"]["content_base64"].as_str().unwrap());
+        String::from_utf8(bytes).unwrap().split("\n0\nTEXT\n").skip(1).filter_map(|t| t.split("\n1\n").nth(1)?.lines().next().map(str::to_owned)).collect()
+    }
+
+    /// M1: no number and no words inside a cut-out or across its edge.
+    #[test]
+    fn a_hole_number_is_never_in_cut_material() {
+        let answer = stay_answer(&[(WIDE, 55., 135., 15., 15.)], "drill:chain_left", "it").unwrap();
+        let geometry = &answer["template_geometry"];
+        let points = |path: &serde_json::Value| -> Vec<[f64; 2]> { path.as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect() };
+        let holes: Vec<Vec<[f64; 2]>> = geometry["hole_paths"].as_array().unwrap().iter().map(points).filter(|p| p.len() > 4).collect();
+        assert!(!holes.is_empty());
+        for label in geometry["hole_labels"].as_array().unwrap() {
+            let [x, y] = [label["x"].as_f64().unwrap(), label["y"].as_f64().unwrap()];
+            let letters = label["text"].as_str().unwrap().chars().count() as f64;
+            let [cx, cy] = [x + 0.325 * 3.2 * letters, y - 0.3 * 3.2];
+            for hole in &holes {
+                let inside = hole.windows(2).filter(|s| (s[0][1] > cy) != (s[1][1] > cy))
+                    .filter(|s| cx < s[0][0] + (cy - s[0][1]) / (s[1][1] - s[0][1]) * (s[1][0] - s[0][0])).count() % 2 == 1;
+                assert!(!inside, "{} is printed inside a hole at {cx:.1} {cy:.1}", label["text"]);
+            }
+        }
+    }
+
+    /// M2: a hole has one number, its own, on every sheet of its tube.
+    #[test]
+    fn a_hole_keeps_its_number_on_every_sheet() {
+        let far = "cccccccccccccccccccccccccccccccc";
+        // The first hole's words fit the sheet; the second is its tube's hole 2.
+        let one = stay_answer(&[("a", 55., 100., 6., 4.), (far, 320., 0., 6., 4.)], "drill:chain_left", "it").unwrap();
+        let both = stay_answer(&[(WIDE, 55., 100., 6., 4.), (far, 320., 0., 6., 4.)], "drill:chain_left", "it").unwrap();
+        for answer in [&one, &both] {
+            let list = answer["template_geometry"]["hole_list"].to_string();
+            assert!(list.contains("2 = cccc"), "{list}");
+            assert!(answer["template_svg"].as_str().unwrap().contains(">2 = cccc"));
+            assert!(dxf_texts(answer).iter().any(|t| t.starts_with("2 = cccc")), "{:?}", dxf_texts(answer));
+        }
+    }
+
+    /// M3: a caption refusal carries the same machine value in every language.
+    #[test]
+    fn a_caption_refusal_has_a_stable_subcode() {
+        let ids: Vec<String> = (0..6).map(|i| char::from(b'a' + i).to_string().repeat(32)).collect();
+        let ports: Vec<_> = ids.iter().enumerate().map(|(i, id)| (id.as_str(), 100., -150. + 60. * i as f64, 60., 8.5)).collect();
+        let (it, de) = (stay_answer(&ports, "drill:chain_left", "it").unwrap_err(), stay_answer(&ports, "drill:chain_left", "de").unwrap_err());
+        assert_eq!(it[0]["subcode"], "caption_room", "{it}");
+        assert_eq!(de[0]["subcode"], it[0]["subcode"]);
+        assert!(it[0]["message"] != de[0]["message"]);
     }
 }

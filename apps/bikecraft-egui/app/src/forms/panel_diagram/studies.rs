@@ -71,7 +71,7 @@ pub(in crate::forms) fn numbers_line(ctx: &Ctx, study: Study, fields: &[Field]) 
     let text = |value: &Value| {
         value
             .as_f64()
-            .map_or("—".to_owned(), |v| crate::forms::with_unit(ctx.units, *unit, crate::forms::format(ctx.lang, ctx.units, *unit, v)))
+            .map_or("—".to_owned(), |v| crate::forms::with_unit(ctx.lang, ctx.units, *unit, crate::forms::format(ctx.lang, ctx.units, *unit, v)))
     };
     let more = match differences.len() - 1 {
         0 => String::new(),

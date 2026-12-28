@@ -397,7 +397,7 @@ fn beam(ctx: &Ctx) -> Form {
                     .enumerate()
                     .find(|(_, m)| m["id"].as_str().is_some_and(|m| format!("extra_tube_{}", m.replace('-', "_")) == id))
                 {
-                    let member_id = m["id"].as_str().unwrap_or("");
+                    let member_id = &super::telaio::extra_tube_label(lang, &ctx.app.tubes(), m["id"].as_str().unwrap_or(""));
                     form.push(
                         Field::new(
                             format!("beam.member.{idx}.od"),
@@ -442,7 +442,7 @@ fn beam(ctx: &Ctx) -> Form {
             let side = ctx.t(&format!("beam.side.{}", c["side"].as_str().unwrap_or("")));
             let mut row = Field::new(
                 format!("beam.conn.{}.{idx}", c["side"].as_str().unwrap_or("")),
-                lang.f("study.beamConnLabel", &[("id", c["member"].as_str().unwrap_or("")), ("endpoint", &endpoint)]),
+                lang.f("study.beamConnLabel", &[("id", &super::telaio::extra_tube_label(lang, &ctx.app.tubes(), c["member"].as_str().unwrap_or(""))), ("endpoint", &endpoint)]),
                 Kind::Info,
                 lang.f("study.beamConnSide", &[("side", &side)]),
             )

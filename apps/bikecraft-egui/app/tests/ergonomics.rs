@@ -650,7 +650,7 @@ fn mouse_opening_and_menu_picks_keep_card_keyboard_focus() {
     open_project(&mut hs, 0, false);
     hs.get_by_role_and_label(egui::Role::Tab, "Tubi").click();
     settle(&mut hs);
-    for command in ["Foderi orizzontali", "Passaggio cavi"] {
+    for command in ["Foderi bassi", "Passaggio cavi"] {
         hs.get_by_role_and_label(egui::Role::Button, command).click();
         settle(&mut hs);
         hs.key_press(egui::Key::Escape);
