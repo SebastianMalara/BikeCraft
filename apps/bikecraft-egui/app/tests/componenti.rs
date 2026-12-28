@@ -1458,3 +1458,476 @@ fn frame_only_card_opens_with_notice_mount_and_shis_legend() {
     let legend = form.field("headset_shis_legend").unwrap().label.clone();
     assert!(legend.contains("SHIS") && !legend.contains("diagram."), "legend text: {legend}");
 }
+
+fn special_doc(a: &BikeCraftApp, family: &str, config: Value) -> Value {
+    a.engine
+        .operation("project.special_frame.apply", json!({"family": family, "variant": "diamond", "configuration": config}))
+        .unwrap_or_else(|e| panic!("{family}: {e}"))
+}
+
+fn tandem_doc(a: &BikeCraftApp) -> Value {
+    let cfg: Value = serde_json::from_str(include_str!("../../../../examples/tandem-two-station-study.json")).unwrap();
+    special_doc(a, "tandem", cfg)
+}
+
+fn long_john_doc(a: &BikeCraftApp) -> Value {
+    special_doc(a, "long_john", json!({"front_offset_x_mm": 720.0}))
+}
+
+fn drag_via_move_node(a: &BikeCraftApp, before: &Value, part: &str, key: &str, delta: f64) -> (Value, f64) {
+    let scene = bikecraft_presentation::preview(before, "side", a.engine.resources()).unwrap();
+    let node = format!("component/{part}/{key}");
+    // Compute a valid pointer target along the handle's real motion by shifting the document once.
+    let shifted = bikecraft_presentation::component_edit::change(
+        &json!({"document": before, "view": "side", "part": part, "field": key, "value": scene["editable_parts"][part]["primary"].as_array().unwrap().iter().find(|r| r["key"] == key).unwrap()["value"].as_f64().unwrap() + delta}),
+        a.engine.resources(),
+    )
+    .unwrap();
+    let xy = shifted["drawing_nodes"][&node]["xy"].as_array().unwrap();
+    let target = [xy[0].as_f64().unwrap() as f32, xy[1].as_f64().unwrap() as f32];
+    let dragged = a.engine.move_node(before, &a.doc().drawing.scene, &node, [target[0] as f64, target[1] as f64]).unwrap();
+    let preview = bikecraft_presentation::preview(&dragged, "side", a.engine.resources()).unwrap();
+    let resolved = preview["editable_parts"][part]["primary"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["key"] == key)
+        .unwrap()["value"]
+        .as_f64()
+        .unwrap();
+    (dragged, resolved)
+}
+
+#[test]
+fn special_frame_fork_and_wheel_fields_match_drag_and_undo() {
+    let mut h = harness(ThemeMode::Light, 1.0, false);
+    let a = app(&mut h);
+    let tandem = tandem_doc(a);
+    let long_john = long_john_doc(a);
+
+    // Marker-based tandem: fork (fork_length, fork_offset) and both wheels (bsd, tire_height).
+    assert!(tandem["special_frame"].is_object());
+    assert!(a.load(tandem.clone(), None, "tandem", true));
+    for (cmd, side, part, want_keys) in [
+        ("fork", None, "fork", vec![("fork_length", 'A'), ("fork_offset", 'B')]),
+        ("wheels", Some("front"), "wheel.front", vec![("front_bsd", 'A'), ("front_tire_height", 'B')]),
+        ("wheels", Some("rear"), "wheel.rear", vec![("rear_bsd", 'A'), ("rear_tire_height", 'B')]),
+    ] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some(cmd), "{cmd} {side:?}");
+        assert!(form.notes.iter().all(|n| n != a.lang().t("componenti.special")), "{cmd} {side:?}");
+        let shown: Vec<(&str, char)> = form
+            .fields
+            .iter()
+            .filter(|f| f.unit().is_some())
+            .map(|f| (f.key.as_str(), f.letter.expect("letter")))
+            .collect();
+        assert_eq!(shown, want_keys, "{cmd} {side:?}");
+        for (key, _) in &want_keys {
+            let before = a.doc().document.clone();
+            let (dragged, resolved) = drag_via_move_node(a, &before, part, key, 2.0);
+            set(a, key, &resolved.to_string());
+            assert_undo(a, &dragged, |a| assert!(a.apply_panel(), "{part}/{key}: {:?}", a.panel().unwrap().error));
+        }
+    }
+
+    // Two edits in one Apply = one Undo step; mixed valid + refused leaves document and history unchanged.
+    a.open_command("fork");
+    let before = a.doc().document.clone();
+    let idx = a.doc().history.current();
+    let fl = a.doc().drawing.scene["editable_parts"]["fork"]["primary"][0]["value"].as_f64().unwrap();
+    let fo = a.doc().drawing.scene["editable_parts"]["fork"]["primary"][1]["value"].as_f64().unwrap();
+    set(a, "fork_length", &(fl + 2.0).to_string());
+    set(a, "fork_offset", "150");
+    assert!(!a.apply_panel(), "mixed Apply must refuse second field");
+    assert_eq!(a.doc().document, before);
+    assert_eq!(a.doc().history.current(), idx);
+    set(a, "fork_offset", &(fo + 2.0).to_string());
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), idx + 1);
+    a.go_to(idx);
+    assert_eq!(a.doc().document, before);
+    a.close_panel();
+
+    // Decimal comma in inches works; overflow in inches gives invalid, never "empty" (S1); empty gives empty.
+    a.settings.units = bikecraft_egui::settings::Units::Inches;
+    a.open_command("fork");
+    set(a, "fork_length", "15,75");
+    assert!(a.apply_panel(), "decimal comma in inches: {:?}", a.panel().unwrap().error);
+    let fl_mm = a.doc().drawing.scene["editable_parts"]["fork"]["primary"][0]["value"].as_f64().unwrap();
+    assert!((fl_mm - 15.75 * 25.4).abs() < 0.05, "{fl_mm}");
+    let label = a.form().unwrap().field("fork_length").unwrap().label.clone();
+    let before = a.doc().document.clone();
+    set(a, "fork_length", "1e308");
+    assert!(!a.apply_panel(), "overflow in inches must refuse");
+    let err = a.panel().unwrap().error.clone().unwrap_or_default();
+    let empty_msg = a.lang().f("refusal.empty", &[("field", &label)]);
+    assert_ne!(err, empty_msg, "S1: overflow must not report empty: {err}");
+    assert!(err.contains(&label), "overflow names field: {err}");
+    assert_eq!(a.doc().document, before);
+    set(a, "fork_length", "");
+    assert!(!a.apply_panel(), "empty must refuse");
+    let err = a.panel().unwrap().error.clone().unwrap_or_default();
+    assert_eq!(err, empty_msg, "genuinely empty gives required message: {err}");
+    assert_eq!(a.doc().document, before);
+    a.close_panel();
+    a.settings.units = bikecraft_egui::settings::Units::Millimetres;
+
+    // Range refusals name the field and limit on special frames.
+    for (cmd, side, key, bad, limit_text) in [
+        ("fork", None, "fork_length", "100", "200"),
+        ("wheels", Some("front"), "front_bsd", "50", "100"),
+    ] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let label = a.form().unwrap().field(key).unwrap().label.clone();
+        let before = a.doc().document.clone();
+        set(a, key, bad);
+        assert!(!a.apply_panel(), "{key} should refuse {bad}");
+        let err = a.panel().unwrap().error.clone().unwrap_or_default();
+        assert!(err.contains(&label) && err.contains(limit_text), "{key}: {err}");
+        assert_eq!(a.doc().document, before);
+        a.close_panel();
+    }
+
+    // Locked tandem demonstrably has numeric fields and disables all of them.
+    let mut locked_tandem = tandem;
+    locked_tandem["constraints"]["frame_locked"] = json!(true);
+    assert!(a.load(locked_tandem, None, "tandem-locked", true));
+    for (cmd, side) in [("fork", None), ("wheels", Some("front")), ("wheels", Some("rear"))] {
+        a.open_command(cmd);
+        if let Some(side) = side {
+            choose(a, "side", side);
+        }
+        let form = a.form().unwrap();
+        let nums: Vec<_> = form.fields.iter().filter(|f| f.unit().is_some()).collect();
+        assert!(!nums.is_empty(), "{cmd} {side:?} locked must still show its fields");
+        assert!(nums.iter().all(|f| !f.enabled), "{cmd} {side:?} must disable when locked");
+    }
+
+    // Marker-based long john: Wheels has NO front/rear selector (M1), opens on Rear,
+    // names the Long John study (S2), and matches Engine::move_node.
+    assert!(long_john["special_frame"].is_object());
+    assert!(a.load(long_john.clone(), None, "long-john", true));
+    let study_name = a.lang().t("cmd.long_john").to_string();
+    a.open_command("fork");
+    let form = a.form().unwrap();
+    assert_eq!(form.diagram, None);
+    assert!(form.notes.iter().any(|n| n.contains(&study_name)), "S2 fork names {study_name}: {:?}", form.notes);
+    assert!(form.fields.iter().all(|f| f.unit().is_none()));
+    a.open_command("wheels");
+    let form = a.form().unwrap();
+    assert!(form.field("side").is_none(), "M1: long john wheels has no front/rear selector");
+    assert_eq!(form.diagram, Some("wheels"));
+    assert!(form.notes.iter().any(|n| n.contains(&study_name)), "S2 wheels names {study_name}: {:?}", form.notes);
+    let shown: Vec<(&str, char)> = form
+        .fields
+        .iter()
+        .filter(|f| f.unit().is_some())
+        .map(|f| (f.key.as_str(), f.letter.expect("letter")))
+        .collect();
+    assert_eq!(shown, vec![("rear_bsd", 'A'), ("rear_tire_height", 'B')]);
+    for key in ["rear_bsd", "rear_tire_height"] {
+        let before = a.doc().document.clone();
+        let (dragged, resolved) = drag_via_move_node(a, &before, "wheel.rear", key, 2.0);
+        set(a, key, &resolved.to_string());
+        assert_undo(a, &dragged, |a| assert!(a.apply_panel(), "long_john/{key}: {:?}", a.panel().unwrap().error));
+    }
+    let label = a.form().unwrap().field("rear_tire_height").unwrap().label.clone();
+    let before = a.doc().document.clone();
+    set(a, "rear_tire_height", "5");
+    assert!(!a.apply_panel());
+    let err = a.panel().unwrap().error.clone().unwrap_or_default();
+    assert!(err.contains(&label) && err.contains("10"), "long_john rear_tire_height: {err}");
+    assert_eq!(a.doc().document, before);
+    a.close_panel();
+
+    // M1: pending rear draft guards leaving via Close, another command, tab switch, and Undo.
+    a.open_command("wheels");
+    let current_bsd = a.doc().drawing.scene["editable_parts"]["wheel.rear"]["primary"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["key"] == "rear_bsd")
+        .unwrap()["value"]
+        .as_f64()
+        .unwrap();
+    let edited_bsd = format!("{}", current_bsd + 2.0);
+    set(a, "rear_bsd", &edited_bsd);
+    assert!(a.panel_pending(), "pending rear draft recognized");
+    a.dismiss_panel();
+    assert!(a.pending_cmd.is_some(), "Close asks before discarding rear draft");
+    a.answer_pending(None);
+    assert_eq!(a.panel().map(|p| p.cmd), Some("wheels"));
+    assert_eq!(draft(a, "rear_bsd"), edited_bsd);
+    a.open_command("fork");
+    assert_eq!(a.pending_cmd, Some("fork"), "another command asks before discarding rear draft");
+    a.answer_pending(None);
+    assert_eq!(a.panel().map(|p| p.cmd), Some("wheels"));
+    assert_eq!(draft(a, "rear_bsd"), edited_bsd);
+    let before_doc = a.doc().document.clone();
+    let prev_hist = a.doc().history.current();
+    let lj_tab = a.active;
+    a.open_sample();
+    assert!(a.docs.len() >= 2, "tab switch opens second project");
+    assert_ne!(a.active, lj_tab);
+    a.active = lj_tab;
+    assert_eq!(a.panel().map(|p| p.cmd), Some("wheels"), "tab keeps rear wheels panel open");
+    assert_eq!(draft(a, "rear_bsd"), edited_bsd, "tab keeps pending rear draft");
+    // Apply commits one step; Undo restores.
+    assert!(a.apply_panel(), "{:?}", a.panel().unwrap().error);
+    assert_eq!(a.doc().history.current(), prev_hist + 1);
+    a.go_to(prev_hist);
+    assert_eq!(a.doc().document, before_doc);
+    a.close_panel();
+
+    // Locked long john demonstrably has rear wheel fields and disables all of them.
+    let mut locked_lj = long_john;
+    locked_lj["constraints"]["frame_locked"] = json!(true);
+    assert!(a.load(locked_lj, None, "long-john-locked", true));
+    a.open_command("wheels");
+    let form = a.form().unwrap();
+    let nums: Vec<_> = form.fields.iter().filter(|f| f.unit().is_some()).collect();
+    assert!(!nums.is_empty(), "locked long john wheels must still show its fields");
+    assert!(nums.iter().all(|f| !f.enabled));
+
+    // S5: ordinary-geometry controls (no special_frame marker): wheel_deck, material tandem, material long_john.
+    let wheel_deck = special_doc(a, "wheel_deck", json!({}));
+    let material_tandem = special_doc(a, "tandem", json!({}));
+    let material_long_john = special_doc(a, "long_john", json!({}));
+    for (name, doc) in [("wheel_deck", wheel_deck), ("material_tandem", material_tandem), ("material_long_john", material_long_john)] {
+        assert!(doc["special_frame"].is_null(), "{name} must have no special_frame marker");
+        assert!(a.load(doc, None, name, true));
+        a.open_command("fork");
+        let form = a.form().unwrap();
+        assert_eq!(form.diagram, Some("fork"), "{name} fork");
+        assert!(form.field("steerer_diameter_mm").is_some(), "{name} fork keeps its normal form");
+        a.open_command("wheels");
+        for side in ["front", "rear"] {
+            choose(a, "side", side);
+            let form = a.form().unwrap();
+            assert_eq!(form.diagram, Some("wheels"), "{name} wheels {side}");
+            assert!(form.field("wheel_size").is_some(), "{name} wheels {side} keeps its normal form");
+        }
+        a.close_panel();
+    }
+}
+
+/// The ways out with an unapplied rear number, on a normal frame (the reference)
+/// and on a marker-based long john, where they must behave the same.
+#[test]
+fn special_frame_pending_rear_draft_behaves_like_a_normal_frame() {
+    use bikecraft_egui::io::{Msg, Purpose};
+    fn steps(h: &mut Harness<'static, State>) {
+        for _ in 0..4 {
+            h.step();
+        }
+    }
+    fn key(h: &mut Harness<'static, State>, key: egui::Key, modifiers: egui::Modifiers) {
+        for pressed in [true, false] {
+            h.event(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
+        }
+        steps(h);
+    }
+    for (name, long_john, field) in [("normal", false, "tire_height_mm"), ("long john", true, "rear_tire_height")] {
+        let mut h = harness(ThemeMode::Light, 1.0, false);
+        steps(&mut h);
+        if long_john {
+            let doc = long_john_doc(app(&mut h));
+            assert!(app(&mut h).load(doc, None, "long-john", true));
+        }
+        let tab = app(&mut h).active;
+        app(&mut h).open_sample();
+        app(&mut h).switch_to(tab);
+        app(&mut h).open_command("wheels");
+        if !long_john {
+            choose(app(&mut h), "side", "rear");
+        }
+        // One step of history behind the draft, so Undo has somewhere to go.
+        let original = app(&mut h).doc().document.clone();
+        let start: f64 = draft(app(&mut h), field).replace(',', ".").parse().unwrap();
+        set(app(&mut h), field, &format!("{}", start + 2.0));
+        assert!(app(&mut h).apply_panel(), "{name}");
+        let applied = app(&mut h).doc().document.clone();
+        assert_ne!(applied, original, "{name}");
+        let typed = format!("{}", start + 4.0);
+        set(app(&mut h), field, &typed);
+        steps(&mut h);
+        let kept = |h: &mut Harness<'static, State>, how: &str| {
+            let a = app(h);
+            assert_eq!(a.panel().map(|p| p.cmd), Some("wheels"), "{name}: {how}");
+            assert_eq!(draft(a, field), typed, "{name}: {how}");
+            assert!(a.panel_pending(), "{name}: {how}");
+            assert_eq!(a.doc().document, applied, "{name}: {how}");
+        };
+        let asks = |h: &mut Harness<'static, State>, how: &str| {
+            assert!(app(h).pending_cmd.is_some(), "{name}: {how} asks before discarding");
+            app(h).answer_pending(None);
+            steps(h);
+            kept(h, how);
+        };
+
+        let other = 1 - tab.min(1);
+        app(&mut h).switch_to(other);
+        assert_eq!(app(&mut h).active, tab, "{name}: the tab waits for the answer");
+        asks(&mut h, "tab switch");
+
+        // Escape first leaves the text field, then asks.
+        h.ctx.memory_mut(|m| m.request_focus(egui::Id::NULL.with(("form-field", field))));
+        steps(&mut h);
+        assert!(h.ctx.text_edit_focused(), "{name}");
+        key(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(app(&mut h).pending_cmd.is_none(), "{name}: the first Escape only leaves the field");
+        kept(&mut h, "first Escape");
+        key(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+        asks(&mut h, "Escape");
+
+        let tabs = app(&mut h).docs.len();
+        let bytes = bikecraft_host::project::save(&original);
+        app(&mut h).tx.send(Msg::Opened { purpose: Purpose::Project, label: "other.json".into(), path: None, bytes }).unwrap();
+        steps(&mut h);
+        assert_eq!(app(&mut h).docs.len(), tabs, "{name}: the file waits for the answer");
+        asks(&mut h, "file opened");
+
+        for size in [Vec2::new(390.0, 844.0), Vec2::new(844.0, 390.0), Vec2::new(1440.0, 900.0)] {
+            h.set_size(size);
+            steps(&mut h);
+            kept(&mut h, "phone turned");
+        }
+
+        // Undo outside a text field undoes the applied step and drops the draft.
+        h.ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        steps(&mut h);
+        key(&mut h, egui::Key::Z, egui::Modifiers::COMMAND);
+        assert_eq!(app(&mut h).doc().document, original, "{name}: Undo");
+        assert!(!app(&mut h).panel_pending(), "{name}: Undo drops the draft");
+        let shown: f64 = draft(app(&mut h), field).replace(',', ".").parse().unwrap();
+        assert_eq!(shown, start, "{name}: Undo");
+    }
+}
+
+#[test]
+fn special_frame_phone_tap_reveals_rear_wheel_height() {
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+        move |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false));
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let lj = long_john_doc(app(&mut h));
+    assert!(app(&mut h).load(lj, None, "long-john", true));
+    for _ in 0..4 {
+        h.step();
+    }
+    let pos = h
+        .ctx
+        .data(|d| d.get_temp::<Vec<(String, egui::Pos2)>>(egui::Id::NULL.with("canvas-handle-ids")))
+        .unwrap()
+        .into_iter()
+        .find(|(id, _)| id == "component/wheel.rear/rear_tire_height")
+        .expect("rear_tire_height handle")
+        .1;
+    // A true finger tap: the touch events a phone sends with its pointer events.
+    let touch = |phase| egui::Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(0), phase, pos, force: None };
+    h.event(touch(egui::TouchPhase::Start));
+    h.event(egui::Event::PointerMoved(pos));
+    h.step();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        h.step();
+    }
+    h.event(touch(egui::TouchPhase::End));
+    h.event(egui::Event::PointerGone);
+    for _ in 0..6 {
+        h.step();
+    }
+    let field = egui::Id::NULL.with(("form-field", "rear_tire_height"));
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(field), "tap focused rear_tire_height");
+    let r = h.ctx.read_response(field).expect("rear_tire_height drawn");
+    assert!(r.interact_rect.height() + 0.5 >= r.rect.height().min(25.0), "rear_tire_height scrolled into view: {r:?}");
+}
+
+#[test]
+fn special_frame_fork_and_wheels_screenshots() {
+    let Ok(dir) = std::env::var("BIKECRAFT_DRAG_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    let tap = |h: &mut Harness<'static, State>, node_id: &str| {
+        for _ in 0..4 {
+            h.step();
+        }
+        let pos = h
+            .ctx
+            .data(|d| d.get_temp::<Vec<(String, egui::Pos2)>>(egui::Id::NULL.with("canvas-handle-ids")))
+            .unwrap()
+            .into_iter()
+            .find(|(id, _)| id == node_id)
+            .unwrap_or_else(|| panic!("no handle {node_id}"))
+            .1;
+        h.event(egui::Event::PointerMoved(pos));
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            h.step();
+        }
+        for _ in 0..6 {
+            h.step();
+        }
+    };
+    for (lang, code) in [(Lang::It, "it"), (Lang::De, "de")] {
+        for (size, tag) in [(Vec2::new(1440.0, 900.0), "1440x900"), (Vec2::new(390.0, 844.0), "390x844")] {
+            let settings = Settings { theme: ThemeMode::Light, ui_scale: 1.0, lang, ..Settings::default() };
+            let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).wgpu().build_ui_state(
+                move |ui, app: &mut State| {
+                    let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), settings.clone(), false));
+                    app.ui(ui);
+                },
+                None,
+            );
+            h.step();
+            let tandem = tandem_doc(app(&mut h));
+            let long_john = long_john_doc(app(&mut h));
+            for (family, doc, cases) in [
+                (
+                    "tandem",
+                    tandem,
+                    vec![
+                        ("fork", Some("component/fork/fork_length")),
+                        ("wheels-front", Some("component/wheel.front/front_bsd")),
+                        ("wheels-rear", Some("component/wheel.rear/rear_tire_height")),
+                    ],
+                ),
+                (
+                    "long_john",
+                    long_john,
+                    vec![("fork", None), ("wheels-rear", Some("component/wheel.rear/rear_tire_height"))],
+                ),
+            ] {
+                assert!(app(&mut h).load(doc, None, family, true));
+                for (name, handle) in cases {
+                    app(&mut h).close_panel();
+                    if let Some(node) = handle {
+                        tap(&mut h, node);
+                    } else {
+                        app(&mut h).open_command("fork");
+                        for _ in 0..6 {
+                            h.step();
+                        }
+                    }
+                    let shot = h.render().expect("render");
+                    shot.save(format!("{dir}/{family}-{name}-{tag}-{code}.png")).unwrap();
+                }
+            }
+        }
+    }
+}

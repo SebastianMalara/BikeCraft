@@ -1467,6 +1467,7 @@ fn apply_assembly_changes(
         saddle_references,
         assembly.seating.as_mut(),
         bound_slider,
+        true,
     )?;
     // Preserve the standalone frame values and evidence even when its mounted tires change.
     for field in WHEEL_DRIVEN {
@@ -1573,6 +1574,7 @@ fn apply_assembly_changes(
                         None,
                         None,
                         bound_slider,
+                        true,
                     )?;
                     adjusted["constraints"] = desired_constraints;
                     for field in WHEEL_DRIVEN {

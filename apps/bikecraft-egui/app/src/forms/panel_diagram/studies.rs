@@ -1,9 +1,114 @@
 //! Study dimensions share the panel's SVG, keyboard and pointer renderer.
 
-use crate::forms::{studi::Study, Ctx};
+use crate::forms::{studi, studi::Study, Behaviour, Ctx, Field, Kind, Unit};
 use crate::i18n::Lang;
 use egui::{Id, Ui};
 use serde_json::Value;
+
+/// The panel's numbers on which the frame and the saved study disagree:
+/// row, unit, the frame's, the study's.
+fn differences(ctx: &Ctx, study: Study, fields: &[Field]) -> Vec<(usize, Unit, Value, Value)> {
+    let source = study.source(ctx);
+    let saved = study.saved(ctx.app, &source);
+    let held = study.held(&ctx.app.doc().document, &source);
+    if !saved.is_object() || held.is_null() {
+        return Vec::new();
+    }
+    // A number typed and not applied is left alone, and out of the line.
+    let panel = ctx.app.panel();
+    let typed = |key: &str| {
+        panel.is_some_and(|p| {
+            let row = p.draft_keys.iter().position(|k| k == key);
+            row.and_then(|i| p.draft.get(i).zip(p.draft_base.get(i))).is_some_and(|(text, base)| text.trim() != base.trim())
+        })
+    };
+    let mut rows = Vec::new();
+    for (row, field) in fields.iter().enumerate() {
+        let key = field.key.as_str();
+        if typed(key) {
+            continue;
+        }
+        let section = studi::section(key);
+        let Some(frame) = held[section].get(key) else { continue };
+        // A load size the study left empty differs too; any other absent number is not the study's.
+        let kept = saved[section].get(key).cloned().or_else(|| key.starts_with("load_").then_some(Value::Null));
+        // The wheel sizes are choices, without a unit of their own.
+        let unit = field.unit().unwrap_or(Unit::Mm);
+        let text = |value: &Value| value.as_f64().map(|v| crate::forms::format(ctx.lang, ctx.units, unit, v));
+        if let Some(kept) = kept.filter(|kept| text(kept) != text(frame)) {
+            rows.push((row, unit, frame.clone(), kept));
+        }
+    }
+    // After a refused save, a number that takes part in the refusal is the example.
+    let refused = ctx.sel.get(studi::REFUSED).map(String::as_str).unwrap_or_default();
+    let partner = if refused.contains("deck must extend") {
+        "deck_front_from_axle_mm"
+    } else if refused.contains("deck underside") {
+        "deck_thickness_mm"
+    } else {
+        ""
+    };
+    rows.sort_by_key(|(row, ..)| {
+        let key = fields[*row].key.as_str();
+        !(key == partner || refused.contains(key) || refused.contains("A deck ahead") && key == "deck_front_from_axle_mm")
+    });
+    rows
+}
+
+/// One example of what differs, how many more, and the button to the other side.
+#[inline(never)]
+pub(in crate::forms) fn numbers_line(ctx: &Ctx, study: Study, fields: &[Field]) -> Option<Field> {
+    let differences = differences(ctx, study, fields);
+    let (row, unit, frame, saved) = differences.first()?;
+    if !ctx.lang.has("diagram.studies.frameLine") {
+        return None;
+    }
+    let (line, button) = if study.shows_saved(ctx.app, &study.source(ctx)) {
+        ("diagram.studies.studyLine", "diagram.studies.useFrame")
+    } else {
+        ("diagram.studies.frameLine", "diagram.studies.useStudy")
+    };
+    let text = |value: &Value| {
+        value
+            .as_f64()
+            .map_or("—".to_owned(), |v| crate::forms::with_unit(ctx.units, *unit, crate::forms::format(ctx.lang, ctx.units, *unit, v)))
+    };
+    let more = match differences.len() - 1 {
+        0 => String::new(),
+        1 => ctx.t("diagram.studies.oneMore"),
+        n => ctx.lang.f("diagram.studies.more", &[("n", &n.to_string())]),
+    };
+    let field = crate::forms::clean(&fields[*row].label);
+    let line = ctx.lang.f(line, &[("field", &field), ("frame", &text(frame)), ("study", &text(saved)), ("more", &more)]);
+    Some(Field::new(studi::NUMBERS, ctx.t(button), Kind::Button, line).behaviour(Behaviour::Instant))
+}
+
+/// The other side's text for each row that differs.
+#[inline(never)]
+pub(in crate::forms) fn other_numbers(ctx: &Ctx, study: Study, fields: &[Field]) -> Vec<(usize, String)> {
+    let saved_shown = study.shows_saved(ctx.app, &study.source(ctx));
+    differences(ctx, study, fields)
+        .into_iter()
+        .map(|(row, unit, frame, saved)| {
+            let value = if saved_shown { frame } else { saved }.as_f64();
+            // The exact number: more decimals than usual when the shown ones would round it.
+            let exact = |v: f64| {
+                let shown = crate::forms::format(ctx.lang, ctx.units, unit, v);
+                let raw = if unit == Unit::Mm { ctx.units.show(v) } else { v };
+                let reads = |text: &String| crate::forms::parse(ctx.units, unit, text) == Some(v);
+                if reads(&shown) {
+                    return shown;
+                }
+                (1..=12).map(|d| ctx.lang.number(raw, d)).find(reads).unwrap_or_else(|| ctx.lang.number(raw, 12))
+            };
+            let text = match fields[row].kind {
+                Kind::Choice(_) => value.map(|v| v.to_string()),
+                _ => value.map(exact),
+            };
+            (row, text.unwrap_or_default())
+        })
+        .collect()
+}
 
 pub(super) fn matches(id: &str) -> bool {
     id.starts_with("study_")

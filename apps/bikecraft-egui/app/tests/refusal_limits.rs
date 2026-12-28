@@ -152,7 +152,7 @@ const OTHER_RULES: &[(&str, &str)] = &[
     ("sections", "Bore diameter: use a value below"),
     // A head bore under the fork's steerer: that box is on another panel.
     ("sections", "Your edits are still in the panel."),
-    ("special", "rear tyre clearance"),
+    ("special", "too close to the rear tyre"),
     ("special", "deck must extend behind"),
 ];
 

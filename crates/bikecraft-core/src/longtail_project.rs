@@ -167,9 +167,15 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     };
     let source = document.clone();
     if document["constraints"]["frame_locked"] == true {
-        return Err(CoreError::validation(
-            "Unlock the frame before changing its longtail layout",
-        ));
+        return Err(
+            CoreError::validation("Unlock the frame before changing its longtail layout").refused(
+                "frame_locked",
+                "",
+                "",
+                None,
+                None,
+            ),
+        );
     }
     let mut configuration: Value = serde_json::from_str(include_str!(
         "../../../examples/longtail-559-406-study.json"
@@ -194,7 +200,21 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .map_err(|e| CoreError::new("validation_error", "/payload/configuration", e.to_string()))?;
     parsed.validate()?;
     let configuration = serde_json::to_value(parsed).unwrap();
-    let generated = layout(&configuration)?;
+    // On a frame that is already a Long-tail, what was changed by hand stays.
+    let own = payload.get("document").is_some() && source["geometry"]["longtail"].is_object();
+    let mut generated = layout(&configuration)?;
+    if own {
+        for member in generated["extra_tubes"].as_array_mut().unwrap() {
+            let saved = source["geometry"]["topology"]["extra_tubes"].as_array();
+            if let Some(saved) = saved
+                .into_iter()
+                .flatten()
+                .find(|m| m["id"] == member["id"])
+            {
+                preserve_member_settings(member, saved);
+            }
+        }
+    }
     let mut topology = payload
         .get("topology")
         .cloned()
@@ -216,11 +236,24 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         let list = list
             .as_array_mut()
             .ok_or_else(|| CoreError::validation("Invalid longtail topology members"))?;
-        list.retain(|item| !item["id"].as_str().unwrap_or("").starts_with(PREFIX));
-        list.extend(generated[key].as_array().unwrap().clone());
+        let generated = generated[key].as_array().unwrap();
+        if own {
+            // Only the generator's own members change; hand-made ones may share the prefix.
+            for next in generated {
+                match list.iter_mut().find(|item| item["id"] == next["id"]) {
+                    Some(item) => *item = next.clone(),
+                    None => list.push(next.clone()),
+                }
+            }
+        } else {
+            list.retain(|item| !item["id"].as_str().unwrap_or("").starts_with(PREFIX));
+            list.extend(generated.clone());
+        }
     }
     // Ordinary mixte rails must meet declared material, rather than an axle datum.
-    for member in topology["extra_tubes"].as_array_mut().unwrap() {
+    // A Long-tail's own members stay as saved.
+    let rails = topology["extra_tubes"].as_array_mut().unwrap();
+    for member in rails.iter_mut().filter(|_| !own) {
         for end in ["start", "end"] {
             if member[end]["tube"] == "rear_axle" {
                 let left = member[end]["fraction"].as_f64().unwrap_or(0.) >= 0.5;
@@ -246,31 +279,64 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             {
                 return Err(CoreError::validation(format!(
                     "Longtail geometry field is locked: {key}"
-                )));
+                ))
+                .refused("field_locked", "", "", None, None));
             }
             g.insert(key.clone(), value.clone());
+        }
+    }
+    let mut evidence = Vec::new();
+    // A number that moves is a frame edit too: what that refuses is refused here,
+    // and what it derives comes with it.
+    let moved: serde_json::Map<String, Value> = payload
+        .get("geometry")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(key, value)| source["geometry"][key.as_str()].as_f64() != value.as_f64())
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    if payload.get("document").is_some() && !moved.is_empty() {
+        let edited = crate::projects::driven_geometry(&source, moved, resources)?;
+        // The frame edit's numbers, with the evidence it wrote for them.
+        for (key, value) in edited["geometry"].as_object().into_iter().flatten() {
+            if value.is_number() && g.get(key).and_then(Value::as_f64) != value.as_f64() {
+                g.insert(key.clone(), value.clone());
+            }
+            if value.is_number() && source["geometry"][key.as_str()].as_f64() != value.as_f64() {
+                evidence.push((key.clone(), edited["evidence"][key.as_str()].clone()));
+            }
         }
     }
     if payload.get("document").is_none() && topology["step_through"].is_object() {
         // The default low chord needs the catalog blank's full usable length.
         g.get_mut("top_tube").expect("longtail stock assignment")["trim_start"] = json!(0.);
     }
-    material_rear(g);
+    if !(own && g.get("rear_triangle").is_some_and(Value::is_object)) {
+        material_rear(g);
+    }
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());
+    for (key, entry) in evidence {
+        document["evidence"][key] = entry;
+    }
     // The rebuilt rear has no bridges.
     models::retain_member_materials(&source, &mut document);
-    geometry::follow_cargo_clamp(&mut document["geometry"], None);
+    // A Long-tail's own collar station cannot move here (seat length and inset are
+    // not among GEOMETRY_FIELDS), so its saved ends stay, wherever they were put.
+    // Passing the old geometry would still pull those above the station down.
+    if !own {
+        geometry::follow_cargo_clamp(&mut document["geometry"], None);
+    }
     document = documents::load_document(&document)?;
     let study = longtail::study(
         &json!({"document":document,"configuration":configuration}),
         resources,
     )?;
     if matches!(study["checks"]["state"].as_str(), Some("overlap" | "tight")) {
-        return Err(CoreError::new(
-            "validation_error",
+        return Err(longtail::deck_tyre_refusal(
             "/payload/configuration/deck_top_from_axle_mm",
-            "Longtail deck does not provide the requested rear tyre clearance",
+            configuration["min_tire_clearance_mm"].as_f64(),
         ));
     }
     let spec = models::frame_spec(&document["geometry"])?;

@@ -183,13 +183,6 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
         .iter()
         .find(|f| f["id"] == family)
         .ok_or_else(|| error("Unknown special frame family"))?;
-    let variant = match payload.get("variant") {
-        None => family_def["default_variant"].as_str().unwrap(),
-        Some(v) => v
-            .as_str()
-            .ok_or_else(|| error("Special frame variant must be text"))?,
-    };
-    let (f, v) = definition(family, variant)?;
     if let Some(source) = payload.get("document") {
         if source.get("assembly_version").is_some() {
             return Err(error(
@@ -208,6 +201,20 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
         }
         *loaded = source;
     }
+    // An omitted variant is the loaded frame's in the same family, else the default.
+    let variant = match payload.get("variant").filter(|v| !v.is_null()) {
+        None => [&loaded["special_frame"], &loaded["geometry"]["front_cargo"]]
+            .into_iter()
+            .find(|own| own["family"] == family)
+            .map(|own| &own["variant"])
+            .or_else(|| (family == "tandem").then(|| &loaded["geometry"]["tandem_variant"]))
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| family_def["default_variant"].as_str().unwrap()),
+        Some(v) => v
+            .as_str()
+            .ok_or_else(|| error("Special frame variant must be text"))?,
+    };
+    let (f, v) = definition(family, variant)?;
     if let Some(geometry) = payload.get("geometry") {
         if !geometry
             .as_object()
@@ -235,9 +242,17 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
     {
         return crate::tandem_project::apply(payload, &f, variant, resources);
     }
-    if crate::front_cargo::is_family(family)
-        && !(family == "long_john" && payload["configuration"].get("front_offset_x_mm").is_some())
-    {
+    // The frame's own family and variant: only what was given changes, as with a drag.
+    let marker = &loaded["special_frame"];
+    let own = marker["family"] == family && marker["variant"] == variant;
+    // On its own frame the material route is asked for with one of its cargo dimensions.
+    let asks_material = payload["configuration"].as_object().is_some_and(|c| {
+        c.keys()
+            .any(|k| f["cargo_presets"][0]["inputs"].get(k).is_some())
+    });
+    let marker_frame = family == "long_john"
+        && (payload["configuration"].get("front_offset_x_mm").is_some() || own && !asks_material);
+    if crate::front_cargo::is_family(family) && !marker_frame {
         if payload
             .get("geometry")
             .is_some_and(|g| g.as_object().is_some_and(|o| !o.is_empty()))
@@ -267,16 +282,45 @@ fn replace(payload: &Value, resources: &Resources, loaded: &mut Value) -> CoreRe
         result["variant"] = json!(variant);
         return Ok(result);
     }
-    let mut doc = projects::new_family_base(f["base_preset"].as_str().unwrap(), name, resources)?;
     let mut changes = payload.get("geometry").cloned().unwrap_or(json!({}));
     if !changes.is_object() {
         return Err(error("Special frame geometry must be an object"));
     }
-    changes["topology"] = v["topology"].clone();
-    doc = projects::apply_geometry(&doc, &json!({"changes":changes}), resources)?;
+    let mut configuration = payload
+        .get("configuration")
+        .filter(|v| !v.is_null())
+        .cloned();
+    let mut doc = if own {
+        let base = bare(loaded);
+        if let Some(name) = name {
+            changes["name"] = json!(name);
+        }
+        let changes = changes.as_object_mut().unwrap();
+        changes.retain(|key, value| {
+            let old = &base["geometry"][key];
+            old.as_f64()
+                .map_or(old != value, |old| value.as_f64() != Some(old))
+        });
+        if configuration.as_ref().is_none_or(Value::is_object) {
+            let mut kept = marker["configuration"].clone();
+            if let Some(patch) = configuration.as_ref().and_then(Value::as_object) {
+                kept.as_object_mut().unwrap().extend(patch.clone());
+            }
+            configuration = Some(kept);
+        }
+        if changes.is_empty() {
+            base
+        } else {
+            projects::apply_geometry(&base, &json!({"changes":changes}), resources)?
+        }
+    } else {
+        changes["topology"] = v["topology"].clone();
+        let base = projects::new_family_base(f["base_preset"].as_str().unwrap(), name, resources)?;
+        projects::apply_geometry(&base, &json!({"changes":changes}), resources)?
+    };
     let mut p = json!({"document":doc});
-    if let Some(config) = payload.get("configuration") {
-        p["configuration"] = config.clone();
+    if let Some(config) = configuration {
+        p["configuration"] = config;
     }
     let study = if family == "tandem" {
         crate::tandem::study(&p, resources)?
