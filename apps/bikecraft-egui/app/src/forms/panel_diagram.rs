@@ -1500,11 +1500,11 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         cached_reference(&ctx, app, reference_key(app, review, &imported.document, row))
     });
 
-    let (enabled, reason, solve_error): (bool, Option<String>, Option<String>) = if let Some(csv) = csv {
+    let (enabled, reason, solve_error, reason_is_error): (bool, Option<String>, Option<String>, bool) = if let Some(csv) = csv {
         if let Err(e) = &review.result {
-            (false, Some(e.clone()), None)
+            (false, Some(e.clone()), None, true)
         } else if csv.chosen.is_empty() {
-            (false, Some(lang.t("diagram.import.chooseRow").to_owned()), None)
+            (false, Some(lang.t("diagram.import.chooseRow").to_owned()), None, false)
         } else {
             let mut chosen: Vec<usize> = csv.chosen.iter().copied().collect();
             chosen.sort_unstable();
@@ -1530,13 +1530,18 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                     }
                 }
             }
-            if any_ok { (true, None, None) } else { (false, first_err.clone(), first_err) }
+            if any_ok {
+                (true, None, None, false)
+            } else {
+                let has_err = first_err.is_some();
+                (false, first_err.clone(), first_err, has_err)
+            }
         }
     } else {
         match (&review.result, &preview_ref) {
-            (Err(e), _) => (false, Some(e.clone()), None),
-            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone())),
-            (Ok(_), _) => (true, None, None),
+            (Err(e), _) => (false, Some(e.clone()), None, true),
+            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), true),
+            (Ok(_), _) => (true, None, None, false),
         }
     };
 
@@ -1547,7 +1552,8 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         (label.as_str(), bikecraft_ui_kit::widgets::Kind::Primary, enabled),
         (lang.t("cancel"), bikecraft_ui_kit::widgets::Kind::Quiet, true),
     ];
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "import-review", preferred_w, &actions, reason.as_deref(), &mut |ui| {
+    let reason_arg = reason.as_deref().map(|text| (text, reason_is_error));
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "import-review", preferred_w, &actions, reason_arg, &mut |ui| {
         let modal_w = ui.available_width();
         crate::chrome::modal_title(ui, title.trim_end_matches('…'));
         ui.add(egui::Label::new(egui::RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim)).wrap());
@@ -1596,7 +1602,9 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         }
         match &review.result {
             Err(e) => {
-                ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
+                if reason.as_deref() != Some(e.as_str()) {
+                    ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
+                }
                 if csv.is_some() {
                     ui.add(
                         egui::Label::new(egui::RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim)).wrap(),
@@ -1614,7 +1622,9 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 ui.add_space(4.0);
                 match preview_ref.as_ref() {
                     Some(Err(err)) => {
-                        ui.add(egui::Label::new(egui::RichText::new(err).color(t.error)).wrap());
+                        if reason.as_deref() != Some(err.as_str()) {
+                            ui.add(egui::Label::new(egui::RichText::new(err).color(t.error)).wrap());
+                        }
                     }
                     _ => {
                         diagram_toggled = show_import_review(

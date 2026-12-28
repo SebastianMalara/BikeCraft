@@ -605,13 +605,56 @@ fn import_review_bcad_level_without_fork_and_effective_top_tube() {
     let labels = dialog_labels(&h);
     assert!(labels.iter().any(|l| l.contains("With both wheels on the ground")), "expected tilt without fork: {labels:?}");
 
-    // effective-top-tube.bcad fixture opens pitched (0.11° on road, ~0.9° on gravel);
+    // effective-top-tube.bcad fixture opens pitched (0.11° on road);
     // verify the sentence and second values explain it without changing the conversion.
     open_file(&mut h, Purpose::Bcad, repo().join("crates/bikecraft-host/tests/fixtures/bcad/effective-top-tube.bcad"));
     let labels = dialog_labels(&h);
     assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.11°")), "{labels:?}");
     assert!(labels.iter().any(|l| l.contains("Effective top tube · FCD textfield: 553 mm; Ground 553.3 mm")), "{labels:?}");
     assert!(labels.iter().any(|l| l.contains("Top tube angle · Top tube angle textfield: 7.9°; Ground 8.01°")), "{labels:?}");
+
+    // ETT mode with every part read (dt3-bcad-check-2.md rows 6b / F-01): pitches -0.91°,
+    // ground Reach 380.3 / Stack 559.2 where those rows are listed.
+    let ett_all = scratch("ett-all-read.bcad");
+    std::fs::write(
+        &ett_all,
+        concat!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+            "<!DOCTYPE properties SYSTEM \"http://java.sun.com/dtd/properties.dtd\">\n",
+            "<properties>",
+            "<entry key=\"Head angle\">72</entry>",
+            "<entry key=\"Top tube front center measure style\">0</entry>",
+            "<entry key=\"FCD textfield\">553</entry>",
+            "<entry key=\"Top tube angle textfield\">7.9</entry>",
+            "<entry key=\"ST measure style\">1</entry>",
+            "<entry key=\"Seat tube length\">515</entry>",
+            "<entry key=\"Head tube length textfield\">150</entry>",
+            "<entry key=\"Lower stack height\">10</entry>",
+            "<entry key=\"Fork type\">0</entry>",
+            "<entry key=\"ForkLengthMeasurement0\">1</entry>",
+            "<entry key=\"FORK0L\">380</entry>",
+            "<entry key=\"FORK0R\">47</entry>",
+            "</properties>",
+        ),
+    )
+    .unwrap();
+    open_file(&mut h, Purpose::Bcad, ett_all);
+    let labels = dialog_labels(&h);
+    assert!(labels.iter().any(|l| l.contains("With both wheels on the ground") && l.contains("0.91°")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Head angle") && l.contains("; Ground 71.09°")), "{labels:?}");
+    if let Some(reach) = labels.iter().find(|l| l.contains("Reach")) {
+        assert!(reach.contains("; Ground 380.3 mm"), "{reach}");
+    }
+    if let Some(stack) = labels.iter().find(|l| l.contains("Stack")) {
+        assert!(stack.contains("; Ground 559.2 mm"), "{stack}");
+    }
+    let solved = app(&mut h).import_review.as_ref().unwrap().result.as_ref().unwrap().document.clone();
+    let normalized = app(&mut h).engine.normalize(&solved).expect("ett-all-read normalizes");
+    let drawing = app(&mut h).engine.side(&normalized, "en").expect("ett-all-read draws");
+    let reach = bikecraft_egui::engine::Engine::field_value(&drawing, "reach", false).expect("ground reach");
+    let stack = bikecraft_egui::engine::Engine::field_value(&drawing, "stack", false).expect("ground stack");
+    assert!((reach - 380.3).abs() < 0.1, "reach={reach}");
+    assert!((stack - 559.2).abs() < 0.1, "stack={stack}");
 }
 
 /// Test 6: BikeGeoCalc calculated rows sit below `Calculated by BikeCraft`;
@@ -648,8 +691,10 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
     assert!(btn.accesskit_node().is_disabled());
     assert_eq!(btn.accesskit_node().description().as_deref(), Some(expected.as_str()));
-    assert!(dialog_labels(&h).iter().any(|l| l == &expected), "reason line visible while open");
-    assert!(alert_texts(&h).iter().any(|a| a.trim_end_matches('\u{200b}') == expected), "alert announced: {:?}", alert_texts(&h));
+    let shown_count = dialog_labels(&h).iter().filter(|l| l.as_str() == expected).count();
+    assert_eq!(shown_count, 1, "unreadable error must appear once above buttons, got {shown_count}: {:?}", dialog_labels(&h));
+    let matching_alerts = alert_texts(&h).into_iter().filter(|a| a.trim_end_matches('\u{200b}') == expected).count();
+    assert_eq!(matching_alerts, 1, "alert announced once: {:?}", alert_texts(&h));
 
     // Unreadable CSV: reason is reading error, never chooseRow.
     let bad_csv = scratch("bad.csv");
@@ -696,6 +741,24 @@ fn import_review_reason_announcement_and_csv_chosen_rules() {
     settle(&mut h);
     let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open 2 projects");
     assert!(!btn.accesskit_node().is_disabled(), "good chosen row must keep button enabled");
+    let body_labels = dialog_labels(&h);
+    assert!(body_labels.iter().any(|l| l.contains("99999") || l.to_lowercase().contains("reach")), "bad previewed row error stays in body: {body_labels:?}");
+
+    // Multi-row CSV: previewed row AND all chosen rows fail -> shown once above buttons, alert once.
+    if let Some(bikecraft_egui::app::ImportSource::Csv(csv)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        csv.chosen.clear();
+        csv.chosen.insert(0);
+        csv.shown = 0;
+    }
+    settle(&mut h);
+    let csv_solve_err = app(&mut h).import_review.as_ref().unwrap().solve_error.clone().expect("solve_error set when all chosen rows fail");
+    let btn = h.get_by_role_and_label(egui::accesskit::Role::Button, "Use imported project");
+    assert!(btn.accesskit_node().is_disabled());
+    assert_eq!(btn.accesskit_node().description().as_deref(), Some(csv_solve_err.as_str()));
+    let shown_count = dialog_labels(&h).iter().filter(|l| l.as_str() == csv_solve_err).count();
+    assert_eq!(shown_count, 1, "all-chosen-fail error must appear once above buttons, got {shown_count}: {:?}", dialog_labels(&h));
+    let matching_alerts = alert_texts(&h).into_iter().filter(|a| a.trim_end_matches('\u{200b}') == csv_solve_err).count();
+    assert_eq!(matching_alerts, 1, "all-chosen-fail alert announced once: {:?}", alert_texts(&h));
     assert!(!dialog_labels(&h).iter().any(|l| l.contains("; Ground ")), "bad previewed row shows no second values");
 
     // Single unsolvable import: button grey, reason line visible, alert announced.

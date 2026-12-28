@@ -733,7 +733,7 @@ pub(crate) fn show_dialog(
     name: &str,
     width: f32,
     actions: widgets::Actions,
-    reason: Option<&str>,
+    reason: Option<(&str, bool)>,
     body: &mut dyn FnMut(&mut Ui),
 ) -> (Option<usize>, Rect) {
     // The frame of the dialog and a margin around it.
@@ -746,7 +746,8 @@ pub(crate) fn show_dialog(
         crate::settings::show_scroll_thumb(ui.style_mut());
         let (height, stacked) = widgets::actions_height(ui, width, actions);
         let t = theme::tokens(ctx);
-        let reason_galley = reason.map(|text| ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), t.text_dim, width));
+        let reason_color = if reason.is_some_and(|(_, is_err)| is_err) { t.error } else { t.text_dim };
+        let reason_galley = reason.map(|(text, _)| ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), reason_color, width));
         let sp = ui.spacing().item_spacing.y;
         let reason_room = reason_galley.as_ref().map_or(0.0, |g| g.size().y + 6.0 + sp);
         let scroll = egui::ScrollArea::vertical()
@@ -757,14 +758,14 @@ pub(crate) fn show_dialog(
         if let Some(galley) = reason_galley {
             ui.add_space(6.0);
             let (rect, resp) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
-            ui.painter().galley(rect.min, galley, t.text_dim);
-            if let Some(text) = reason {
+            ui.painter().galley(rect.min, galley, reason_color);
+            if let Some((text, _)) = reason {
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
                 resp.on_hover_text(text);
             }
         }
         ui.add_space(12.0);
-        clicked = widgets::dialog_actions(ui, stacked, actions, reason);
+        clicked = widgets::dialog_actions(ui, stacked, actions, reason.map(|(text, _)| text));
     });
     (clicked, modal.response.rect)
 }
