@@ -1419,7 +1419,6 @@ mod tests {
     use super::resolve_colour;
     use crate::app::BikeCraftApp;
     use crate::forms::Form;
-    use crate::i18n::Lang;
     use crate::settings::Settings;
 
     #[test]
