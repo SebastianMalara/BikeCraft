@@ -9,6 +9,8 @@ BikeCraft Studio 0.3.0 is a parametric bicycle design tool. Start with a frame, 
 - **Online** runs in your browser using WebAssembly. Project revisions and settings stay in site storage. Save a JSON copy before clearing site data or moving to another computer. [Online deployment](docs/deploy/online.md) · [Privacy notice](https://bikecraft-online.jebysblog.workers.dev/privacy?lang=en)
 - **Native** adds built-in STEP export. Build unsigned development packages for [macOS arm64](apps/bikecraft-egui/packaging/macos/README.md), [Linux x86_64](apps/bikecraft-egui/packaging/linux/README.md) or [Windows x64](apps/bikecraft-egui/packaging/windows/README.md). macOS uses an ad-hoc signature only.
 
+Coming from a self-hosted 1.6.1 or earlier: export each project as JSON with that version (its [release](https://github.com/SebastianMalara/BikeCraft/releases/tag/v1.6.1) stays published) and open it in Online or the app; a single-user project archive can also be read with `bikecraft archive list` and `archive get`, with `BIKECRAFT_OUTPUT_DIR` set to its folder.
+
 The [egui app guide](apps/bikecraft-egui/README.md) covers the Project, Drawing and 3D workspaces. The illustrated guide covers frame design and workshop workflows.
 
 ## Design in Studio
