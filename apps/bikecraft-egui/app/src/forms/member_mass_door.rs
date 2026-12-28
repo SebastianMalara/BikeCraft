@@ -65,7 +65,9 @@ fn cached(app: &BikeCraftApp) -> Result<Rc<Value>, String> {
             }
         }
         let out = lazy_member_mass::report(app, &app.doc().document).map(Rc::new);
-        *slot = Some((revision.to_owned(), out.clone()));
+        if !super::ciclista::asking() {
+            *slot = Some((revision.to_owned(), out.clone()));
+        }
         out
     })
 }

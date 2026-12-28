@@ -277,6 +277,7 @@ impl ParamPanel {
     }
 
     fn clear_error(&mut self) {
+        crate::forms::studi::answered(&mut self.sel);
         self.error = None;
         self.error_field = None;
         self.failed = None;
@@ -1007,7 +1008,8 @@ impl BikeCraftApp {
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.
-    pub fn typed(&mut self, draft: Vec<String>) {
+    /// `shown` is the form those boxes are in, where the panel has one.
+    pub(crate) fn typed_on(&mut self, shown: Option<&crate::forms::Form>, draft: Vec<String>) {
         let Some(p) = self.panel_mut() else { return };
         if p.draft == draft {
             return;
@@ -1025,30 +1027,43 @@ impl BikeCraftApp {
             && p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
         let gone = picked
             || p.draft == p.draft_base
-            || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
+            || self.still_refused(shown, &old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
         if let Some(p) = self.panel_mut().filter(|_| gone) {
             p.clear_error();
         }
     }
 
+    /// [`Self::typed_on`] as the screen does it, with the form drawn before the edit.
+    #[cfg(test)]
+    pub fn typed(&mut self, draft: Vec<String>) {
+        let shown = self.form();
+        self.typed_on(shown.as_ref(), draft);
+    }
+
     /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
     /// whether the next press would still give that refusal. `None` for any other edit,
     /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
-    fn still_refused(&self, old: &[String]) -> Option<bool> {
+    fn still_refused(&self, shown: Option<&crate::forms::Form>, old: &[String]) -> Option<bool> {
         let p = self.panel()?;
         let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
         if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
             return None;
         }
         let said = &p.failed.as_ref()?.text;
-        // Asking leaves no trace: the form and Apply keep no report and no failure.
+        // The boxes on screen say what was switched: a number typed asks nothing.
+        let shown = shown?;
+        let switched = shown.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
+            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
+        });
+        // A window that works by its own button is not judged by Apply either.
+        if !switched || shown.window && shown.field(crate::form_ui::WINDOW_APPLY).is_some() {
+            return None;
+        }
+        // Asking leaves no trace: no report, job or failure is kept. The form is made
+        // again because a switch can turn boxes off, and Apply reads only those that are on.
         let ask = || {
             let form = self.form()?;
-            let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
-                was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
-            });
-            // A window that works by its own button is not judged by Apply either.
-            if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+            if form.fields.len() != p.draft.len() {
                 return None;
             }
             let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);

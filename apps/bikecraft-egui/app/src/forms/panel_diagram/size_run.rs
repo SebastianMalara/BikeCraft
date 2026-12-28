@@ -27,6 +27,8 @@ fn invalid_steps(state: &Editor) -> bool {
 fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
     let r = &mut state.rules;
     let mut invalid_step = None;
+    // One reason at a time: the window's refusal is said first, a step's once there is none.
+    let unrefused = state.refused.is_none();
     ui.horizontal_wrapped(|ui| {
         let invalid = state.invalid_label && state.edited_label == 0;
         if text(ui, l.t("run.sizeRun.base"), 0, &mut r["base"], invalid) {
@@ -157,7 +159,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                                     edit = edit.text_color(bikecraft_ui_kit::theme::tokens(ui.ctx()).error);
                                 }
                                 let edit = ui.add_sized(vec2(44., 24.), edit).labelled_by(label.id);
-                                if invalid {
+                                if invalid && unrefused {
                                     ui.ctx().accesskit_node_builder(edit.id, |node| {
                                         node.set_invalid(egui::accesskit::Invalid::True);
                                         node.set_description(l.t("run.sizeRun.number"));

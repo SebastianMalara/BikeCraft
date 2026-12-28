@@ -89,7 +89,9 @@ pub(crate) fn cached(app: &BikeCraftApp, slot: &'static str, op: &str, params: &
         let mut payload = params.clone();
         payload["document"] = app.doc().document.clone();
         let out = app.engine.query(op, payload).map(Rc::new);
-        reports.insert(slot, (revision.to_owned(), params.clone(), out.clone(), app.engine.taken(&out)));
+        if !super::ciclista::asking() {
+            reports.insert(slot, (revision.to_owned(), params.clone(), out.clone(), app.engine.taken(&out)));
+        }
         out
     })
 }

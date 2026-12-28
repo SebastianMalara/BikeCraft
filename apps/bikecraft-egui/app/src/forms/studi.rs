@@ -13,6 +13,16 @@ const PRESET: &str = "preset";
 const PROJECT: &str = "project";
 const CONFIG: &str = "configuration";
 const POWER_PREVIEW: &str = "study.preview.project";
+/// Set once the refusal of the candidate in [`POWER_PREVIEW`] is answered: its sentence went with it.
+const ANSWERED: &str = "study.preview.answered";
+
+/// The panel's refusal goes: a support that was tried and not kept has nothing left to say.
+pub(crate) fn answered(sel: &mut std::collections::BTreeMap<String, String>) {
+    if sel.contains_key(POWER_PREVIEW) {
+        sel.insert(ANSWERED.into(), String::new());
+    }
+}
+
 const SAVED: &str = "diagram.studies.saved";
 const KEPT_BROKEN: &str = "diagram.studies.keptBroken";
 const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
@@ -566,6 +576,8 @@ thread_local! {
     // Forms rebuild for rendering and dirty checks. One cached report keeps
     // those reads from rerunning the solver, including on an unsupported frame.
     static PREVIEW: RefCell<Option<CachedPreview>> = const { RefCell::new(None) };
+    // The motor as kept, while a support that is not kept is being looked at.
+    static KEPT: RefCell<Option<CachedPreview>> = const { RefCell::new(None) };
 }
 
 /// The request whose report is kept, for a test that proves a check leaves it alone.
@@ -575,9 +587,18 @@ pub(crate) fn kept() -> String {
 }
 
 fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, String> {
+    preview_in(&PREVIEW, ctx, study, inputs)
+}
+
+fn preview_in(
+    slot: &'static std::thread::LocalKey<RefCell<Option<CachedPreview>>>,
+    ctx: &Ctx,
+    study: Study,
+    inputs: &Value,
+) -> Result<Rc<Preview>, String> {
     let revision = ctx.app.doc().history.revision();
     let source = study.source(ctx);
-    PREVIEW.with_borrow_mut(|cache| {
+    slot.with_borrow_mut(|cache| {
         if let Some(hit) = cache.as_ref().filter(|hit| {
             hit.revision == revision && hit.study == study && hit.source == source && hit.lang == ctx.lang && hit.inputs == *inputs
         }) {
@@ -972,8 +993,20 @@ fn build(ctx: &Ctx, study: Study) -> Form {
     }
     form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
     if let (Study::Power, Err(error), None) = (study, &solved, shown_error) {
-        let note = engine_error(ctx, &form, error);
-        form.notes.insert(0, note);
+        // What a support that was not kept is refused for goes with that refusal; the note
+        // then speaks only about the motor the project keeps, or its host.
+        let note = if ctx.sel.contains_key(ANSWERED) {
+            let mut sel = ctx.sel.clone();
+            sel.remove(POWER_PREVIEW);
+            let kept = Ctx { sel: &sel, ..*ctx };
+            let ask = || preview_in(&KEPT, &kept, study, &study.inputs(&kept)).err().map(|e| engine_error(ctx, &form, &e));
+            ctx.app.engine.aside(ask)
+        } else {
+            Some(engine_error(ctx, &form, error))
+        };
+        if let Some(note) = note {
+            form.notes.insert(0, note);
+        }
     }
     if let Some(why) = kept_line.then(|| ctx.app.doc().study_kept.as_deref()).flatten().and_then(|fail| kept_why(ctx.app, &form, fail)) {
         form.fields[line_row].label = outcome(ctx.lang, KEPT_BROKEN, Some(&why));
@@ -1223,7 +1256,7 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         for (row, text) in typed {
             draft[row] = text;
         }
-        app.typed(draft);
+        app.typed_on(Some(&form), draft);
         return Ok(None);
     }
     let edits = match super::changed_with_focus(app, &form, &panel.draft) {
@@ -1384,6 +1417,7 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let fail = app.engine.taken(&checked);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
+        panel.sel.remove(ANSWERED);
     }
     app.reset_draft();
     app.engine.put_back(&fail);

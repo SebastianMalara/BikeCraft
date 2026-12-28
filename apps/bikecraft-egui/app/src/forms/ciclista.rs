@@ -130,6 +130,11 @@ pub(crate) fn kept() -> String {
     REPORTS.with_borrow(|reports| reports.iter().map(|(slot, kept)| format!("{slot} {} {:?}", kept.0, kept.2)).collect())
 }
 
+/// Whether [`aside`] is running: the reports other modules keep, and export jobs, wait too.
+pub(crate) fn asking() -> bool {
+    ASIDE.get()
+}
+
 /// `ask` calls made only to find out something: the kept results are only read.
 pub(crate) fn aside<T>(ask: impl FnOnce() -> T) -> T {
     ASIDE.set(true);

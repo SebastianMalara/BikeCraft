@@ -2768,6 +2768,8 @@ fn a_wrong_count_and_a_wrong_step_say_one_reason() {
         retype(h, "abc");
         h.query_all_by_role(egui::Role::SpinButton).next().unwrap().focus();
         retype(h, "99");
+        assert_eq!(h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").accesskit_node().value().as_deref(), Some("abc"));
+        assert_eq!(h.query_all_by_role(egui::Role::SpinButton).next().unwrap().accesskit_node().data().numeric_value(), Some(99.));
     };
     size_run_reason_shows_once(&said, both);
 }
@@ -2829,11 +2831,12 @@ fn size_run_reason_shows_once(said: &str, setup: impl Fn(&mut Harness<'static, S
                 // The live regions are counted elsewhere: these are the sentences in the tree.
                 let read_out = read(&h).iter().filter(|text| *text == said).count();
                 let reason = h.query_all_by_role(egui::Role::Label).find(|n| n.accesskit_node().value().is_some_and(|v| v == said));
-                let described = h
-                    .query_all_by_role(egui::Role::SpinButton)
-                    .filter(|n| n.accesskit_node().data().invalid().is_some())
-                    .all(|n| reason.as_ref().is_some_and(|r| n.accesskit_node().data().described_by().contains(&r.accesskit_node().locate().0)));
-                let other = read(&h).iter().any(|text| text == lang.t("run.sizeRun.number"));
+                let refused: Vec<_> = h.query_all_by_role(egui::Role::SpinButton).filter(|n| n.accesskit_node().data().invalid().is_some()).collect();
+                let described = refused.len() == 1
+                    && refused.iter().all(|n| reason.as_ref().is_some_and(|r| n.accesskit_node().data().described_by().contains(&r.accesskit_node().locate().0)));
+                // Neither as a sentence of the tree nor as the description of a box.
+                let other = read(&h).iter().any(|text| text == lang.t("run.sizeRun.number"))
+                    || h.query_all_by(|n| n.data().description() == Some(lang.t("run.sizeRun.number"))).next().is_some();
                 if pass > 0 && (!described || other) {
                     wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: described {described}, other reason {other}"));
                 }
@@ -3051,10 +3054,15 @@ fn a_verdict_is_not_shown_beside_a_refused_value() {
             app(&mut h).choose_form_action("run");
             h.run_steps(5);
         }
+        if cmd == "seatpost" {
+            assert_eq!(holds(&mut h, "free_insertion_depth_mm").as_deref(), Some("200"));
+        }
         assert!(shown(&mut h), "{cmd}: no verdict to start with");
         put(&mut h, &key, bad);
+        assert_eq!(holds(&mut h, &key).as_deref(), Some(bad), "{cmd}");
         assert!(!app(&mut h).apply_panel(), "{cmd}: accepted");
         h.run_steps(5);
+        assert_eq!(marked(&mut h).as_deref(), Some(key.as_str()), "{cmd}: {:?}", error(&mut h));
         assert!(!shown(&mut h), "{cmd}: {:?}", error(&mut h));
     }
 }
@@ -3062,7 +3070,7 @@ fn a_verdict_is_not_shown_beside_a_refused_value() {
 /// A study of hands and levers on a frame with no handlebar says what to fit first.
 #[test]
 fn a_steering_study_without_a_cockpit_says_to_fit_one() {
-    for lang in Lang::ALL {
+    for (lang, late) in Lang::ALL.into_iter().flat_map(|lang| [(lang, false), (lang, true)]) {
         let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
         app(&mut h).settings.lang = lang;
         app(&mut h).new_from_starter("gravel");
@@ -3071,11 +3079,22 @@ fn a_steering_study_without_a_cockpit_says_to_fit_one() {
         h.run_steps(5);
         app(&mut h).choose_form_selector("analysis", "mounted".into());
         h.run_steps(5);
+        // The drawings' texts may still be on their way: these sentences do not wait.
+        TEXTS.set(if late { Status::Loading } else { Status::Ready });
         put(&mut h, "left:hand", "500");
         app(&mut h).choose_form_action("pose");
         h.run_steps(8);
-        assert_eq!(error(&mut h).as_deref(), Some(lang.t("diagram.check_steering.need_cockpit")), "{lang:?}");
+        assert_eq!(error(&mut h).as_deref(), Some(lang.t("steering.needCockpit")), "{lang:?} late {late}");
         assert_eq!(marked(&mut h), None, "{lang:?}");
+        // A size no lever can have, in a lever that is not ticked, with no shape at all.
+        put(&mut h, "left:hand", "");
+        put(&mut h, "left:radius", "99999");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(8);
+        let label = app(&mut h).form().unwrap().field("left:radius").unwrap().label.clone();
+        let said = lang.f("steering.strayLever", &[("field", &label)]);
+        assert_eq!(error(&mut h), Some(said), "{lang:?} late {late}");
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{lang:?}");
     }
 }
 
@@ -3342,5 +3361,180 @@ fn a_refused_fitting_is_named_by_the_rejected_record() {
         let message = format!("Cable guide {id} exceeds the usable tube length.");
         let said = crate::forms::tubi::cable_error(app, &document, &message);
         assert_eq!(said, Lang::It.f("cables.error.guideTubeLength", &[("id", &name)]), "{id} {before:?} -> {after}");
+    }
+}
+
+// ----- review 3: a refused candidate, a cold cache, one reason by the step boxes ----------
+
+/// Where `said` still stands: the form's notes, and any node of the tree but the live
+/// regions, which keep the last thing they announced.
+fn still_said(h: &mut Harness<'static, State>, said: &str) -> Vec<String> {
+    h.run_steps(5);
+    let mut at: Vec<String> = app(h).form().unwrap().notes.into_iter().filter(|note| note.contains(said)).map(|n| format!("note: {n}")).collect();
+    let holds = |text: Option<&str>| text.is_some_and(|t| t.contains(said));
+    at.extend(
+        h.query_all_by(|n| n.role() != Role::Alert && (holds(n.label().as_deref()) || holds(n.value().as_deref())))
+            .map(|n| format!("tree: {:?}", n.accesskit_node().role())),
+    );
+    at
+}
+
+/// A support picked in the window and refused is not kept: its sentence is the refusal's
+/// alone, so nothing says it once the refusal is answered, however the window goes on.
+#[test]
+fn a_refused_motor_support_leaves_its_sentence_nowhere() {
+    for way in ["kind", "corrected", "language", "undo", "reopen"] {
+        let mut h = power(Lang::It);
+        // A saved study, so that there is a step to undo.
+        put(&mut h, "battery_length_mm", "360");
+        assert!(app(&mut h).apply_panel(), "{way}: {:?}", error(&mut h));
+        h.run_steps(5);
+        let notes = app(&mut h).form().unwrap().notes;
+        put(&mut h, "battery_length_mm", "5000");
+        app(&mut h).form_instant("battery_mount", "downtube_outer");
+        h.run_steps(5);
+        let said = error(&mut h).unwrap_or_else(|| panic!("{way}: nothing refused"));
+        let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+        assert!(said.contains(&label) && said.contains("650"), "{way}: {said}");
+        assert_eq!(marked(&mut h).as_deref(), Some("battery_length_mm"), "{way}");
+        match way {
+            "kind" => {
+                let other = other_choice(&mut h, "kind");
+                put(&mut h, "kind", &other);
+            }
+            "corrected" => put(&mut h, "battery_length_mm", "350"),
+            "language" => {
+                app(&mut h).settings.lang = Lang::En;
+                app(&mut h).typed(Vec::new());
+            }
+            "undo" => {
+                let at = app(&mut h).doc().history.current();
+                app(&mut h).go_to(at - 1);
+            }
+            _ => {
+                app(&mut h).close_panel();
+                app(&mut h).open_command("power_unit");
+            }
+        }
+        h.run_steps(5);
+        if matches!(way, "kind" | "corrected" | "reopen") {
+            assert_eq!(error(&mut h), None, "{way}");
+            assert_eq!(still_said(&mut h, &said), Vec::<String>::new(), "{way}");
+            assert_eq!(app(&mut h).form().unwrap().notes, notes, "{way}");
+        }
+        // The change of language and the undo keep or drop the refusal as the panel does;
+        // once a choice has answered it, the sentence is nowhere.
+        if matches!(way, "language" | "undo") {
+            let other = other_choice(&mut h, "kind");
+            put(&mut h, "kind", &other);
+            assert_eq!(error(&mut h), None, "{way}");
+            let now = app(&mut h).form().unwrap().notes;
+            assert!(now.iter().all(|note| !note.contains("650")), "{way}: {now:?}");
+        }
+        // Undo puts the saved values back in the boxes: nothing wrong is left to press.
+        if way == "undo" {
+            assert_ne!(holds(&mut h, "battery_length_mm").as_deref(), Some("5000"));
+        }
+        // Still wrong, it is refused again.
+        if matches!(way, "kind" | "language") {
+            assert!(!app(&mut h).apply_panel(), "{way}: accepted");
+            assert!(error(&mut h).is_some_and(|again| again.contains("650")), "{way}: {:?}", error(&mut h));
+        }
+        if way == "corrected" {
+            assert!(app(&mut h).apply_panel(), "{way}: {:?}", error(&mut h));
+        }
+    }
+}
+
+/// A choice changed with a refusal up only asks Apply: no form is drawn, so the one
+/// kept joining report, here another project's, stays, and no export job starts.
+#[test]
+fn asking_about_a_joint_refusal_keeps_no_report() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("joints");
+    h.run_steps(5);
+    app(&mut h).form_instant("frame_method", "tig");
+    h.run_steps(5);
+    put(&mut h, "d.fillet_radius_mm", "9999999");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("refused");
+    let shown = app(&mut h).form().unwrap();
+    let filler = other_choice(&mut h, "d.filler_alloy");
+    let mine = crate::forms::giunzioni::kept();
+    // Another project's report takes the one place; the window on screen is not drawn again.
+    let mut other = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut other).new_from_starter("gravel");
+    other.run_steps(5);
+    app(&mut other).open_command("joints");
+    other.run_steps(5);
+    let planted = crate::forms::giunzioni::kept();
+    let workshop_planted = crate::forms::officina::kept();
+    assert_ne!(planted, mine, "the other project's report did not take the place");
+    let panel = app(&mut h).panel().unwrap();
+    let at = panel.draft_keys.iter().position(|k| k == "d.filler_alloy").unwrap();
+    let mut draft = panel.draft.clone();
+    assert_ne!(draft[at], filler, "no other filler");
+    draft[at] = filler;
+    let jobs = crate::export_job::submitted();
+    app(&mut h).typed_on(Some(&shown), draft);
+    assert_eq!(crate::forms::giunzioni::kept(), planted);
+    assert_eq!(crate::forms::officina::kept(), workshop_planted);
+    assert_eq!(crate::export_job::submitted(), jobs);
+    // Nor does a question that does come to an export: it is not even made.
+    assert!(crate::forms::ciclista::aside(|| crate::export_job::computed("asked", || unreachable!("a job was made"))).is_none());
+    assert_eq!(crate::export_job::submitted(), jobs);
+    assert_eq!(error(&mut h).as_deref(), Some(said.as_str()), "the filler is not what was refused");
+}
+
+/// With the count wrong the step box says nothing of its own; once the count is right it
+/// has its flag and its sentence. In either order of correction.
+#[test]
+fn a_step_box_waits_for_the_count_to_be_right() {
+    let lang = Lang::It;
+    let count_said = closed(lang, lang.t("run.sizeRun.smaller"), "0", "12");
+    let step_said = lang.t("run.sizeRun.number");
+    for step_first in [false, true] {
+        let mut h = sizes_at(lang, egui::vec2(1440., 2600.));
+        settle(&mut h, |h| h.query_all_by_role(Role::SpinButton).count() >= 2);
+        let type_step = |h: &mut Harness<'static, State>, text: &str| {
+            h.get_by_role_and_label(Role::TextInput, "A Stack mm").focus();
+            retype(h, text);
+        };
+        let type_count = |h: &mut Harness<'static, State>, text: &str| {
+            h.query_all_by_role(Role::SpinButton).next().unwrap().focus();
+            retype(h, text);
+        };
+        let step = |h: &Harness<'static, State>| {
+            let node = h.get_by_role_and_label(Role::TextInput, "A Stack mm");
+            let data = node.accesskit_node();
+            (data.value(), data.data().invalid().is_some(), data.data().description().map(str::to_owned))
+        };
+        let count = |h: &Harness<'static, State>| {
+            let node = h.query_all_by_role(Role::SpinButton).next().unwrap();
+            node.accesskit_node().data().invalid().is_some()
+        };
+        let good = step(&h).0;
+        type_step(&mut h, "abc");
+        type_count(&mut h, "99");
+        settle(&mut h, |h| read(h).iter().any(|t| *t == count_said));
+        assert_eq!(step(&h).0.as_deref(), Some("abc"));
+        assert!(count(&h), "the count is not marked");
+        assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), count_said);
+        assert_eq!((step(&h).1, step(&h).2), (false, None), "step_first {step_first}: beside the count's reason");
+        if step_first {
+            type_step(&mut h, good.as_deref().unwrap());
+            h.run_steps(8);
+            assert!(count(&h));
+            assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), count_said);
+            type_step(&mut h, "abc");
+            h.run_steps(8);
+            assert_eq!((step(&h).1, step(&h).2), (false, None), "typed again beside the count's reason");
+        }
+        type_count(&mut h, "2");
+        settle(&mut h, |h| read(h).iter().any(|t| t == step_said));
+        assert!(!count(&h), "the count is still marked");
+        assert_eq!((step(&h).1, step(&h).2.as_deref()), (true, Some(step_said)), "step_first {step_first}");
+        assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), step_said);
     }
 }

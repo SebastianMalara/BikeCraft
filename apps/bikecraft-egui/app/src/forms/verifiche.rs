@@ -794,8 +794,8 @@ fn apply_check(d: &Draft) -> Outcome {
 
 /// A part the study needs and the bike has not got, in words.
 fn prerequisite(ctx: &Ctx, error: String) -> String {
-    if error.contains("requires a fitted cockpit") && ctx.lang.has("diagram.check_steering.need_cockpit") {
-        ctx.t("diagram.check_steering.need_cockpit")
+    if error.contains("requires a fitted cockpit") {
+        ctx.t("steering.needCockpit")
     } else {
         worded(ctx.app, error)
     }
@@ -861,11 +861,7 @@ fn check_request(
                             if inputs[&key].as_f64().is_some_and(|v| !(min..=max).contains(&v)) {
                                 let label = form.field(&key).map_or(key.as_str(), |f| f.label.as_str());
                                 // No limits in the sentence: a size inside them still needs a shape.
-                                let said = if ctx.lang.has("diagram.check_steering.stray_lever") {
-                                    ctx.lang.f("diagram.check_steering.stray_lever", &[("field", label)])
-                                } else {
-                                    ctx.t("steering.mountedNeedShapes")
-                                };
+                                let said = ctx.lang.f("steering.strayLever", &[("field", label)]);
                                 return Err((Some(key), said));
                             }
                         }

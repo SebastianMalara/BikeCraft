@@ -61,7 +61,9 @@ fn appearance_preview(c: &Ctx, form: &mut Form, look: &Appearance) {
                 .ok()?;
         let mut svg = scene["svg"].as_str()?.to_owned();
         engine::mark_appearance(&mut svg, look).ok()?;
-        PREVIEW.with_borrow_mut(|stored| *stored = Some((doc.id, revision.into(), c.lang, svg.clone())));
+        if !super::ciclista::asking() {
+            PREVIEW.with_borrow_mut(|stored| *stored = Some((doc.id, revision.into(), c.lang, svg.clone())));
+        }
         Some(svg)
     });
     if let Some(svg) = svg {

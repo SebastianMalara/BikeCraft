@@ -927,21 +927,5 @@
     "es": "Distancia independiente desde el plano medio Y = 0 a la cara interna de la puntera derecha (valor nominal = OLD / 2).",
     "fr": "Distance indépendante du plan médian Y = 0 à la face interne de la patte droite (valeur nominale = OLD / 2).",
     "pt": "Distância independente do plano médio Y = 0 à face interna da ponteira direita (valor nominal = OLD / 2)."
-  },
-  "diagram.check_steering.need_cockpit": {
-    "it": "Prima monta manubrio e attacco manubrio in Componenti › Avantreno.",
-    "en": "First fit a handlebar and stem in Components › Front end.",
-    "de": "Montiere zuerst Lenker und Vorbau unter Komponenten › Front.",
-    "es": "Primero monta el manillar y la potencia en Componentes › Tren delantero.",
-    "fr": "Montez d’abord le cintre et la potence dans Composants › Avant.",
-    "pt": "Primeiro monte o guiador e o avanço em Componentes › Dianteira."
-  },
-  "diagram.check_steering.stray_lever": {
-    "it": "{field}: nessuna leva può avere questa misura. Correggila o cancellala.",
-    "en": "{field}: no lever can have this size. Correct it or clear it.",
-    "de": "{field}: Kein Hebel kann dieses Maß haben. Korrigiere oder lösche es.",
-    "es": "{field}: ninguna maneta puede tener esta medida. Corrígela o bórrala.",
-    "fr": "{field} : aucun levier ne peut avoir cette cote. Corrigez-la ou effacez-la.",
-    "pt": "{field}: nenhuma manete pode ter esta medida. Corrija-a ou apague-a."
   }
 }

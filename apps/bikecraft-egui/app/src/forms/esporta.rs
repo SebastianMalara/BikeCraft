@@ -764,7 +764,9 @@ pub fn preview_field(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, Strin
         DRAWING.set(true);
         let svg = preview_svg(app);
         DRAWING.set(false);
-        PREVIEW.set(Some((key, svg.clone())));
+        if !super::ciclista::asking() {
+            PREVIEW.set(Some((key, svg.clone())));
+        }
         svg
     });
     let label = app.lang().t("esporta.preview").to_owned();
