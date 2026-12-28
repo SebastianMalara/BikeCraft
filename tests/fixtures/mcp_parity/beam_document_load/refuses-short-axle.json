@@ -47,5 +47,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Beam axle must span both dropout plates"
 }

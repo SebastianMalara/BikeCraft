@@ -6,5 +6,6 @@
     "note": "two\nlines"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "An archive note can contain up to 120 characters, without line breaks or control characters."
 }

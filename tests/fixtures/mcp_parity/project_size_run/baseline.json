@@ -9,5 +9,1303 @@
       "base": "L",
       "source": "endurance_road"
     }
+  },
+  "expected": {
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "rules": {
+      "base": "L",
+      "smaller": 2,
+      "larger": 2,
+      "source": "endurance_road",
+      "down": null,
+      "up": null,
+      "height": null,
+      "height_step": null,
+      "group": null,
+      "clearance": null,
+      "head_angle_limit": null,
+      "seat_angle_limit": null,
+      "rows": {
+        "-2": {
+          "label": null,
+          "stack": null,
+          "reach": null,
+          "seat_length": null,
+          "head_angle": null,
+          "seat_angle": null,
+          "wheel_bsd": null,
+          "front_tire_height": null,
+          "rear_tire_height": null,
+          "lower": null,
+          "upper": null,
+          "inseam": null,
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "fit": {},
+          "reset": []
+        },
+        "-1": {
+          "label": null,
+          "stack": null,
+          "reach": null,
+          "seat_length": null,
+          "head_angle": null,
+          "seat_angle": null,
+          "wheel_bsd": null,
+          "front_tire_height": null,
+          "rear_tire_height": null,
+          "lower": null,
+          "upper": null,
+          "inseam": null,
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "fit": {},
+          "reset": []
+        },
+        "0": {
+          "label": null,
+          "stack": null,
+          "reach": null,
+          "seat_length": null,
+          "head_angle": null,
+          "seat_angle": null,
+          "wheel_bsd": null,
+          "front_tire_height": null,
+          "rear_tire_height": null,
+          "lower": null,
+          "upper": null,
+          "inseam": null,
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "fit": {},
+          "reset": []
+        },
+        "1": {
+          "label": null,
+          "stack": null,
+          "reach": null,
+          "seat_length": null,
+          "head_angle": null,
+          "seat_angle": null,
+          "wheel_bsd": null,
+          "front_tire_height": null,
+          "rear_tire_height": null,
+          "lower": null,
+          "upper": null,
+          "inseam": null,
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "fit": {},
+          "reset": []
+        },
+        "2": {
+          "label": null,
+          "stack": null,
+          "reach": null,
+          "seat_length": null,
+          "head_angle": null,
+          "seat_angle": null,
+          "wheel_bsd": null,
+          "front_tire_height": null,
+          "rear_tire_height": null,
+          "lower": null,
+          "upper": null,
+          "inseam": null,
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "fit": {},
+          "reset": []
+        }
+      }
+    },
+    "expected": {
+      "project": "d1d53c3933c6e4c71363b73d8cb5f49e74bd7927a1d1ba8510a364e442070d2b",
+      "members": {
+        "0": "d1d53c3933c6e4c71363b73d8cb5f49e74bd7927a1d1ba8510a364e442070d2b"
+      }
+    },
+    "rows": [
+      {
+        "id": -2,
+        "label": "S",
+        "stale": false,
+        "selected": true,
+        "repeated": false,
+        "previous": null,
+        "current": null,
+        "targets": {
+          "stack": 501.37615862840494,
+          "reach": 357.8977516705864,
+          "seat_length": 431.0,
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "front_bsd": 622.0,
+          "rear_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0
+        },
+        "origins": {
+          "stack": "rule",
+          "reach": "rule",
+          "seat_length": "rule",
+          "head_angle": "rule",
+          "seat_angle": "rule",
+          "front_bsd": "rule",
+          "rear_bsd": "rule",
+          "front_tire_height": "rule",
+          "rear_tire_height": "rule"
+        },
+        "solved": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 501.37615862840516,
+          "reach": 357.89775167058616,
+          "effective_top_tube": 505.5298907863719,
+          "front_center": 535.8538280760453,
+          "rear_horizontal": 403.86637488674734,
+          "bb_drop": 70.65374183889554,
+          "bb_height": 268.34625816110446,
+          "top_tube_angle": 12.147987721019605,
+          "rear_axle_to_seat_tube": 353.16311176273865,
+          "seat_length": 431.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0,
+          "head_length": 84.60567450384129,
+          "chainstay": 410.0,
+          "standover": 711.7216356839567,
+          "trail": 56.01013029820456,
+          "wheelbase": 939.7202029627927,
+          "pedal_axle_height": null,
+          "top_tube": 486.5055891801933,
+          "effective_reach": null
+        },
+        "toe": {
+          "status": "unchecked",
+          "missing": "drivetrain_and_shoes",
+          "crank_phase_deg": null
+        },
+        "warnings": [
+          {
+            "code": "toe_unchecked",
+            "path": "/drivetrain",
+            "detail": {
+              "status": "unchecked",
+              "missing": "drivetrain_and_shoes",
+              "crank_phase_deg": null
+            }
+          },
+          {
+            "code": "cut_incomplete",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "cut_incomplete",
+              "member": "top_tube",
+              "joint": "top_seat"
+            }
+          },
+          {
+            "code": "rider_unchecked",
+            "path": "/rules/rows/-2/inseam"
+          }
+        ],
+        "outline": {
+          "bb": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "head_top": [
+            357.89775167058616,
+            0.0,
+            501.37615862840516
+          ],
+          "head_bottom": [
+            382.5030753373677,
+            0.0,
+            420.4274204943067
+          ],
+          "seat_top": [
+            -121.74161462579436,
+            0.0,
+            413.44888350109807
+          ],
+          "seat_bend": [
+            -38.29730162247281,
+            0.0,
+            130.06215373096677
+          ],
+          "rear_axle": [
+            -403.86637488674734,
+            0.0,
+            70.65374183889554
+          ],
+          "fork_crown": [
+            385.9929580873477,
+            0.0,
+            408.94610008281256
+          ],
+          "front_axle": [
+            535.8538280760453,
+            0.0,
+            70.65374183889553
+          ],
+          "top_head_joint": [
+            365.16834073304443,
+            0.0,
+            477.45674110445907
+          ],
+          "down_head_joint": [
+            372.32425064992594,
+            0.0,
+            453.91460502783127
+          ],
+          "seat_stay_joint": [
+            -110.44308890646309,
+            0.0,
+            375.07775742210987
+          ],
+          "top_seat_joint": [
+            -110.44308890646309,
+            0.0,
+            375.07775742210987
+          ],
+          "standover": [
+            127.3626259132907,
+            0.0,
+            443.37537752285226
+          ]
+        },
+        "review": [
+          "load_and_use",
+          "sampled_envelopes",
+          "post_insertion",
+          "rider_fit",
+          "headset",
+          "mudguards"
+        ],
+        "post": {
+          "status": "unchecked"
+        },
+        "fit": [
+          {
+            "id": "saddle_height",
+            "inputs": [
+              "saddle_height"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "saddle_xy",
+            "inputs": [
+              "saddle_x",
+              "saddle_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "handlebar_xy",
+            "inputs": [
+              "bar_x",
+              "bar_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "hands_xy",
+            "inputs": [
+              "hands_x",
+              "hands_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          }
+        ],
+        "angle_change": {
+          "head_angle": 0.0,
+          "seat_angle": 0.0
+        },
+        "rider": {
+          "height": null,
+          "estimate": null,
+          "inseam": null,
+          "origins": {
+            "inseam": "missing",
+            "torso": "missing",
+            "arm": "missing",
+            "foot": "missing"
+          },
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "room": null,
+          "shortfall": null,
+          "status": "unchecked"
+        },
+        "keep_parts": false
+      },
+      {
+        "id": -1,
+        "label": "M",
+        "stale": false,
+        "selected": true,
+        "repeated": false,
+        "previous": null,
+        "current": null,
+        "targets": {
+          "stack": 527.3761586284049,
+          "reach": 371.8977516705864,
+          "seat_length": 464.0,
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "front_bsd": 622.0,
+          "rear_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0
+        },
+        "origins": {
+          "stack": "rule",
+          "reach": "rule",
+          "seat_length": "rule",
+          "head_angle": "rule",
+          "seat_angle": "rule",
+          "front_bsd": "rule",
+          "rear_bsd": "rule",
+          "front_tire_height": "rule",
+          "rear_tire_height": "rule"
+        },
+        "solved": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 527.376158628405,
+          "reach": 371.8977516705862,
+          "effective_top_tube": 527.1856908298184,
+          "front_center": 557.7568347205287,
+          "rear_horizontal": 403.86637488674734,
+          "bb_drop": 70.65374183889554,
+          "bb_height": 268.34625816110446,
+          "top_tube_angle": 10.971238841816628,
+          "rear_axle_to_seat_tube": 353.1631117627387,
+          "seat_length": 464.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0,
+          "head_length": 111.78024927554172,
+          "chainstay": 410.0,
+          "standover": 740.6217466578252,
+          "trail": 56.010130298204444,
+          "wheelbase": 961.6232096072761,
+          "pedal_axle_height": null,
+          "top_tube": 508.22155936305813,
+          "effective_reach": null
+        },
+        "toe": {
+          "status": "unchecked",
+          "missing": "drivetrain_and_shoes",
+          "crank_phase_deg": null
+        },
+        "warnings": [
+          {
+            "code": "toe_unchecked",
+            "path": "/drivetrain",
+            "detail": {
+              "status": "unchecked",
+              "missing": "drivetrain_and_shoes",
+              "crank_phase_deg": null
+            }
+          },
+          {
+            "code": "butt_short",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "butt_short",
+              "member": "top_tube",
+              "joint": "top_head",
+              "thin_wall_from_joint_mm": 13.221559363058134,
+              "joint_extent_mm": 27.95973581749491,
+              "shortfall_mm": 14.738176454436775,
+              "message": "top_tube: the thin middle reaches the top_head joint; the butt is 14.7 mm short"
+            }
+          },
+          {
+            "code": "cut_incomplete",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "cut_incomplete",
+              "member": "top_tube",
+              "joint": "top_seat"
+            }
+          },
+          {
+            "code": "rider_unchecked",
+            "path": "/rules/rows/-1/inseam"
+          }
+        ],
+        "outline": {
+          "bb": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "head_top": [
+            371.8977516705862,
+            0.0,
+            527.376158628405
+          ],
+          "head_bottom": [
+            404.40608198185106,
+            0.0,
+            420.4274204943067
+          ],
+          "seat_top": [
+            -131.06289834424263,
+            0.0,
+            445.1050625162634
+          ],
+          "seat_bend": [
+            -38.29730162247281,
+            0.0,
+            130.06215373096677
+          ],
+          "rear_axle": [
+            -403.86637488674734,
+            0.0,
+            70.65374183889554
+          ],
+          "fork_crown": [
+            407.89596473183104,
+            0.0,
+            408.94610008281256
+          ],
+          "front_axle": [
+            557.7568347205287,
+            0.0,
+            70.65374183889554
+          ],
+          "top_head_joint": [
+            379.1683407330446,
+            0.0,
+            503.4567411044589
+          ],
+          "down_head_joint": [
+            394.22725729440936,
+            0.0,
+            453.91460502783127
+          ],
+          "seat_stay_joint": [
+            -119.76437262491136,
+            0.0,
+            406.73393643727513
+          ],
+          "top_seat_joint": [
+            -119.76437262491136,
+            0.0,
+            406.73393643727513
+          ],
+          "standover": [
+            129.7019840540666,
+            0.0,
+            472.2754884967207
+          ]
+        },
+        "review": [
+          "load_and_use",
+          "sampled_envelopes",
+          "post_insertion",
+          "rider_fit",
+          "headset",
+          "mudguards"
+        ],
+        "post": {
+          "status": "unchecked"
+        },
+        "fit": [
+          {
+            "id": "saddle_height",
+            "inputs": [
+              "saddle_height"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "saddle_xy",
+            "inputs": [
+              "saddle_x",
+              "saddle_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "handlebar_xy",
+            "inputs": [
+              "bar_x",
+              "bar_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "hands_xy",
+            "inputs": [
+              "hands_x",
+              "hands_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          }
+        ],
+        "delta": {
+          "stack": 25.999999999999886,
+          "reach": 14.000000000000057,
+          "seat_length": 33.0
+        },
+        "angle_change": {
+          "head_angle": 0.0,
+          "seat_angle": 0.0
+        },
+        "rider": {
+          "height": null,
+          "estimate": null,
+          "inseam": null,
+          "origins": {
+            "inseam": "missing",
+            "torso": "missing",
+            "arm": "missing",
+            "foot": "missing"
+          },
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "room": null,
+          "shortfall": null,
+          "status": "unchecked"
+        },
+        "keep_parts": false
+      },
+      {
+        "id": 0,
+        "label": "L",
+        "stale": false,
+        "selected": true,
+        "repeated": false,
+        "previous": null,
+        "current": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 554.3761586284049,
+          "reach": 385.8977516705864,
+          "effective_top_tube": 549.13594472109,
+          "front_center": 579.9638031590306,
+          "rear_horizontal": 403.86637488674734,
+          "bb_drop": 70.65374183889556,
+          "bb_height": 268.34625816110446,
+          "top_tube_angle": 9.67588674514777,
+          "rear_axle_to_seat_tube": 353.1631117627387,
+          "seat_length": 500.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0
+        },
+        "targets": {
+          "stack": 554.3761586284049,
+          "reach": 385.8977516705864,
+          "seat_length": 500.0,
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "front_bsd": 622.0,
+          "rear_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0
+        },
+        "origins": {
+          "stack": "base",
+          "reach": "base",
+          "seat_length": "base",
+          "head_angle": "base",
+          "seat_angle": "base",
+          "front_bsd": "base",
+          "rear_bsd": "base",
+          "front_tire_height": "base",
+          "rear_tire_height": "base"
+        },
+        "solved": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 554.3761586284049,
+          "reach": 385.8977516705864,
+          "effective_top_tube": 549.13594472109,
+          "front_center": 579.9638031590306,
+          "rear_horizontal": 403.86637488674734,
+          "bb_drop": 70.65374183889556,
+          "bb_height": 268.34625816110446,
+          "top_tube_angle": 9.67588674514777,
+          "rear_axle_to_seat_tube": 353.1631117627387,
+          "seat_length": 500.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0,
+          "head_length": 140.0,
+          "chainstay": 410.0,
+          "standover": 771.4596537688938,
+          "trail": 56.01013029820467,
+          "wheelbase": 983.830178045778,
+          "pedal_axle_height": null,
+          "top_tube": 530.6502624505564,
+          "effective_reach": null
+        },
+        "toe": {
+          "status": "unchecked",
+          "missing": "drivetrain_and_shoes",
+          "crank_phase_deg": null
+        },
+        "warnings": [
+          {
+            "code": "toe_unchecked",
+            "path": "/drivetrain",
+            "detail": {
+              "status": "unchecked",
+              "missing": "drivetrain_and_shoes",
+              "crank_phase_deg": null
+            }
+          },
+          {
+            "code": "cut_incomplete",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "cut_incomplete",
+              "member": "top_tube",
+              "joint": "top_seat"
+            }
+          },
+          {
+            "code": "rider_unchecked",
+            "path": "/rules/rows/0/inseam"
+          }
+        ],
+        "outline": {
+          "bb": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "head_top": [
+            385.8977516705864,
+            0.0,
+            554.3761586284049
+          ],
+          "head_bottom": [
+            426.6130504203531,
+            0.0,
+            420.4274204943067
+          ],
+          "seat_top": [
+            -141.23157149164078,
+            0.0,
+            479.63907598735284
+          ],
+          "seat_bend": [
+            -38.2973016224728,
+            0.0,
+            130.06215373096677
+          ],
+          "rear_axle": [
+            -403.86637488674734,
+            0.0,
+            70.65374183889556
+          ],
+          "fork_crown": [
+            430.1029331703331,
+            0.0,
+            408.94610008281256
+          ],
+          "front_axle": [
+            579.9638031590306,
+            0.0,
+            70.65374183889556
+          ],
+          "top_head_joint": [
+            393.16834073304466,
+            0.0,
+            530.4567411044587
+          ],
+          "down_head_joint": [
+            416.4342257329114,
+            0.0,
+            453.9146050278313
+          ],
+          "seat_stay_joint": [
+            -129.9330457723095,
+            0.0,
+            441.2679499083646
+          ],
+          "top_seat_joint": [
+            -129.9330457723095,
+            0.0,
+            441.2679499083646
+          ],
+          "standover": [
+            131.61764748036757,
+            0.0,
+            503.1133956077893
+          ]
+        },
+        "review": [
+          "load_and_use",
+          "sampled_envelopes",
+          "post_insertion",
+          "rider_fit",
+          "headset",
+          "mudguards"
+        ],
+        "post": {
+          "status": "unchecked"
+        },
+        "fit": [
+          {
+            "id": "saddle_height",
+            "inputs": [
+              "saddle_height"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "saddle_xy",
+            "inputs": [
+              "saddle_x",
+              "saddle_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "handlebar_xy",
+            "inputs": [
+              "bar_x",
+              "bar_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "hands_xy",
+            "inputs": [
+              "hands_x",
+              "hands_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          }
+        ],
+        "delta": {
+          "stack": 26.999999999999886,
+          "reach": 14.00000000000017,
+          "seat_length": 36.0
+        },
+        "angle_change": {
+          "head_angle": 0.0,
+          "seat_angle": 0.0
+        },
+        "rider": {
+          "height": null,
+          "estimate": null,
+          "inseam": null,
+          "origins": {
+            "inseam": "missing",
+            "torso": "missing",
+            "arm": "missing",
+            "foot": "missing"
+          },
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "room": null,
+          "shortfall": null,
+          "status": "unchecked"
+        },
+        "keep_parts": false
+      },
+      {
+        "id": 1,
+        "label": "XL",
+        "stale": false,
+        "selected": true,
+        "repeated": true,
+        "previous": null,
+        "current": null,
+        "targets": {
+          "stack": 581.3761586284049,
+          "reach": 399.8977516705864,
+          "seat_length": 536.0,
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "front_bsd": 622.0,
+          "rear_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0
+        },
+        "origins": {
+          "stack": "rule",
+          "reach": "rule",
+          "seat_length": "rule",
+          "head_angle": "rule",
+          "seat_angle": "rule",
+          "front_bsd": "rule",
+          "rear_bsd": "rule",
+          "front_tire_height": "rule",
+          "rear_tire_height": "rule"
+        },
+        "solved": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 581.3761586284048,
+          "reach": 399.8977516705865,
+          "effective_top_tube": 571.0861986123616,
+          "front_center": 602.1707715975325,
+          "rear_horizontal": 403.8663748867473,
+          "bb_drop": 70.6537418388956,
+          "bb_height": 268.3462581611044,
+          "top_tube_angle": 8.486145878860277,
+          "rear_axle_to_seat_tube": 353.16311176273865,
+          "seat_length": 536.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0,
+          "head_length": 168.21975072445807,
+          "chainstay": 410.0,
+          "standover": 802.284012961517,
+          "trail": 56.01013029820467,
+          "wheelbase": 1006.0371464842798,
+          "pedal_axle_height": null,
+          "top_tube": 553.328131326835,
+          "effective_reach": null
+        },
+        "toe": {
+          "status": "unchecked",
+          "missing": "drivetrain_and_shoes",
+          "crank_phase_deg": null
+        },
+        "warnings": [
+          {
+            "code": "toe_unchecked",
+            "path": "/drivetrain",
+            "detail": {
+              "status": "unchecked",
+              "missing": "drivetrain_and_shoes",
+              "crank_phase_deg": null
+            }
+          },
+          {
+            "code": "cut_incomplete",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "cut_incomplete",
+              "member": "top_tube",
+              "joint": "top_seat"
+            }
+          },
+          {
+            "code": "rider_unchecked",
+            "path": "/rules/rows/1/inseam"
+          }
+        ],
+        "outline": {
+          "bb": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "head_top": [
+            399.8977516705865,
+            0.0,
+            581.3761586284048
+          ],
+          "head_bottom": [
+            448.82001885885506,
+            0.0,
+            420.42742049430683
+          ],
+          "seat_top": [
+            -151.40024463903885,
+            0.0,
+            514.1730894584421
+          ],
+          "seat_bend": [
+            -38.29730162247279,
+            0.0,
+            130.06215373096677
+          ],
+          "rear_axle": [
+            -403.8663748867473,
+            0.0,
+            70.6537418388956
+          ],
+          "fork_crown": [
+            452.30990160883505,
+            0.0,
+            408.9461000828126
+          ],
+          "front_axle": [
+            602.1707715975325,
+            0.0,
+            70.6537418388956
+          ],
+          "top_head_joint": [
+            407.1683407330449,
+            0.0,
+            557.4567411044587
+          ],
+          "down_head_joint": [
+            438.64119417141336,
+            0.0,
+            453.9146050278314
+          ],
+          "seat_stay_joint": [
+            -140.1017189197076,
+            0.0,
+            475.8019633794539
+          ],
+          "top_seat_joint": [
+            -140.1017189197076,
+            0.0,
+            475.8019633794539
+          ],
+          "standover": [
+            133.53331090666865,
+            0.0,
+            533.9377548004126
+          ]
+        },
+        "review": [
+          "load_and_use",
+          "sampled_envelopes",
+          "post_insertion",
+          "rider_fit",
+          "headset",
+          "mudguards"
+        ],
+        "post": {
+          "status": "unchecked"
+        },
+        "fit": [
+          {
+            "id": "saddle_height",
+            "inputs": [
+              "saddle_height"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "saddle_xy",
+            "inputs": [
+              "saddle_x",
+              "saddle_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "handlebar_xy",
+            "inputs": [
+              "bar_x",
+              "bar_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "hands_xy",
+            "inputs": [
+              "hands_x",
+              "hands_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          }
+        ],
+        "delta": {
+          "stack": 26.999999999999886,
+          "reach": 14.000000000000114,
+          "seat_length": 36.0
+        },
+        "angle_change": {
+          "head_angle": 0.0,
+          "seat_angle": 0.0
+        },
+        "rider": {
+          "height": null,
+          "estimate": null,
+          "inseam": null,
+          "origins": {
+            "inseam": "missing",
+            "torso": "missing",
+            "arm": "missing",
+            "foot": "missing"
+          },
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "room": null,
+          "shortfall": null,
+          "status": "unchecked"
+        },
+        "keep_parts": false
+      },
+      {
+        "id": 2,
+        "label": "XXL",
+        "stale": false,
+        "selected": true,
+        "repeated": true,
+        "previous": null,
+        "current": null,
+        "targets": {
+          "stack": 608.3761586284049,
+          "reach": 413.8977516705864,
+          "seat_length": 572.0,
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "front_bsd": 622.0,
+          "rear_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0
+        },
+        "origins": {
+          "stack": "rule",
+          "reach": "rule",
+          "seat_length": "rule",
+          "head_angle": "rule",
+          "seat_angle": "rule",
+          "front_bsd": "rule",
+          "rear_bsd": "rule",
+          "front_tire_height": "rule",
+          "rear_tire_height": "rule"
+        },
+        "solved": {
+          "head_angle": 73.09273206413731,
+          "seat_angle": 73.59273206413731,
+          "stack": 608.3761586284048,
+          "reach": 413.89775167058656,
+          "effective_top_tube": 593.0364525036331,
+          "front_center": 624.3777400360345,
+          "rear_horizontal": 403.86637488674734,
+          "bb_drop": 70.65374183889558,
+          "bb_height": 268.3462581611044,
+          "top_tube_angle": 7.39051728069744,
+          "rear_axle_to_seat_tube": 353.1631117627387,
+          "seat_length": 572.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 28.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 28.0,
+          "head_length": 196.4395014489164,
+          "chainstay": 410.0,
+          "standover": 833.097235277407,
+          "trail": 56.01013029820456,
+          "wheelbase": 1028.2441149227818,
+          "pedal_axle_height": null,
+          "top_tube": 576.2257483294429,
+          "effective_reach": null
+        },
+        "toe": {
+          "status": "unchecked",
+          "missing": "drivetrain_and_shoes",
+          "crank_phase_deg": null
+        },
+        "warnings": [
+          {
+            "code": "toe_unchecked",
+            "path": "/drivetrain",
+            "detail": {
+              "status": "unchecked",
+              "missing": "drivetrain_and_shoes",
+              "crank_phase_deg": null
+            }
+          },
+          {
+            "code": "cut_incomplete",
+            "path": "/geometry/top_tube",
+            "detail": {
+              "code": "cut_incomplete",
+              "member": "top_tube",
+              "joint": "top_seat"
+            }
+          },
+          {
+            "code": "rider_unchecked",
+            "path": "/rules/rows/2/inseam"
+          }
+        ],
+        "outline": {
+          "bb": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "head_top": [
+            413.89775167058656,
+            0.0,
+            608.3761586284048
+          ],
+          "head_bottom": [
+            471.0269872973571,
+            0.0,
+            420.4274204943067
+          ],
+          "seat_top": [
+            -161.568917786437,
+            0.0,
+            548.7071029295315
+          ],
+          "seat_bend": [
+            -38.297301622472794,
+            0.0,
+            130.06215373096677
+          ],
+          "rear_axle": [
+            -403.86637488674734,
+            0.0,
+            70.65374183889558
+          ],
+          "fork_crown": [
+            474.5168700473371,
+            0.0,
+            408.9461000828126
+          ],
+          "front_axle": [
+            624.3777400360345,
+            0.0,
+            70.65374183889558
+          ],
+          "top_head_joint": [
+            421.16834073304494,
+            0.0,
+            584.4567411044587
+          ],
+          "down_head_joint": [
+            460.8481626099154,
+            0.0,
+            453.9146050278314
+          ],
+          "seat_stay_joint": [
+            -150.27039206710575,
+            0.0,
+            510.3359768505433
+          ],
+          "top_seat_joint": [
+            -150.27039206710575,
+            0.0,
+            510.3359768505433
+          ],
+          "standover": [
+            135.4489743329696,
+            0.0,
+            564.7509771163026
+          ]
+        },
+        "review": [
+          "load_and_use",
+          "sampled_envelopes",
+          "post_insertion",
+          "rider_fit",
+          "headset",
+          "mudguards"
+        ],
+        "post": {
+          "status": "unchecked"
+        },
+        "fit": [
+          {
+            "id": "saddle_height",
+            "inputs": [
+              "saddle_height"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "saddle_xy",
+            "inputs": [
+              "saddle_x",
+              "saddle_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "handlebar_xy",
+            "inputs": [
+              "bar_x",
+              "bar_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          },
+          {
+            "id": "hands_xy",
+            "inputs": [
+              "hands_x",
+              "hands_z"
+            ],
+            "current_mm": null,
+            "status": "unchecked"
+          }
+        ],
+        "delta": {
+          "stack": 27.0,
+          "reach": 14.000000000000057,
+          "seat_length": 36.0
+        },
+        "angle_change": {
+          "head_angle": 0.0,
+          "seat_angle": 0.0
+        },
+        "rider": {
+          "height": null,
+          "estimate": null,
+          "inseam": null,
+          "origins": {
+            "inseam": "missing",
+            "torso": "missing",
+            "arm": "missing",
+            "foot": "missing"
+          },
+          "torso": null,
+          "arm": null,
+          "foot": null,
+          "room": null,
+          "shortfall": null,
+          "status": "unchecked"
+        },
+        "keep_parts": false
+      }
+    ],
+    "failed": 0,
+    "selected": [
+      -2,
+      -1,
+      1,
+      2
+    ],
+    "can_apply": true
   }
 }

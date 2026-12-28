@@ -4,5 +4,6 @@
   "arguments": {
     "file_base64": "QQ==",
     "key": "short"
-  }
+  },
+  "expected_error": "Il file di condivisione non è valido o supera il limite."
 }

@@ -32,5 +32,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "STEP contains duplicate entity identifiers"
 }

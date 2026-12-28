@@ -1,4 +1,68 @@
 {
   "arguments": {},
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "presets": [
+      {
+        "id": "4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+        "name": "Synthetic geometry table — mm/degrees",
+        "preset": {
+          "schema_version": 1,
+          "name": "Synthetic geometry table — mm/degrees",
+          "delimiter": ",",
+          "decimal_mark": ".",
+          "seat_angle_reference": "bb_to_seat_top_chord",
+          "columns": {
+            "CS": {
+              "field": "chainstay",
+              "unit": "mm",
+              "category": null
+            },
+            "Drop": {
+              "field": "bb_drop",
+              "unit": "mm",
+              "category": null
+            },
+            "HA": {
+              "field": "head_angle",
+              "unit": "deg",
+              "category": null
+            },
+            "HT": {
+              "field": "head_length",
+              "unit": "mm",
+              "category": null
+            },
+            "Reach": {
+              "field": "reach",
+              "unit": "mm",
+              "category": null
+            },
+            "SA": {
+              "field": "seat_angle",
+              "unit": "deg",
+              "category": null
+            },
+            "ST": {
+              "field": "seat_length",
+              "unit": "mm",
+              "category": null
+            },
+            "Stack": {
+              "field": "stack",
+              "unit": "mm",
+              "category": null
+            }
+          },
+          "name_column": null,
+          "layout": "tabular",
+          "label_column": null,
+          "value_column": null,
+          "unit_column": null,
+          "category_column": null
+        }
+      }
+    ],
+    "errors": []
+  }
 }

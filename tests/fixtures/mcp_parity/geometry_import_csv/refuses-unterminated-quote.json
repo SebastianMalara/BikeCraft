@@ -14,5 +14,6 @@
     "row": 0
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "A mapped CSV column must contain a bare number in mm/degrees with a decimal point"
 }

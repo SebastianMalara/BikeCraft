@@ -8,5 +8,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Expected a power-unit housing envelope preset"
 }

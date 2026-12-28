@@ -9,5 +9,6 @@
     "context": {}
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "The project does not contain that accessory mount."
 }

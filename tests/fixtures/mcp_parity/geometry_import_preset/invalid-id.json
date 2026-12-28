@@ -6,5 +6,6 @@
     "preset_id": "../private.json"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Preset ID must be a SHA-256 hex string"
 }

@@ -7,5 +7,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Source SHA-256 does not match catalog"
 }

@@ -4,5 +4,242 @@
       "$file": "examples/explicit-beam-study.json"
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "coordinates": "BB origin; X forward, Y left, Z up; millimetres",
+    "head_bottom_mm": [
+      444.81192763194497,
+      0.0,
+      445.33565793330456
+    ],
+    "head_top_mm": [
+      395.0,
+      0.0,
+      590.0
+    ],
+    "bb_mm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rear_axle_datum_mm": [
+      -428.485705712571,
+      0.0,
+      75.0
+    ],
+    "seat_fit": {
+      "seat_axis_origin": [
+        50.0,
+        30.0,
+        600.0
+      ],
+      "seat_axis": [
+        -0.4472135954999579,
+        0.0,
+        0.8944271909999159
+      ],
+      "post_top": [
+        -48.38699100999074,
+        30.0,
+        796.7739820199815
+      ],
+      "clamp": [
+        -68.38699100999074,
+        30.0,
+        796.7739820199815
+      ],
+      "saddle_reference": [
+        -68.38699100999074,
+        30.0,
+        841.7739820199815
+      ],
+      "saddle_top": [
+        -68.38699100999074,
+        30.0,
+        841.7739820199815
+      ],
+      "extended_clamp": [
+        -68.38699100999074,
+        30.0,
+        796.7739820199815
+      ],
+      "extended_saddle_reference": [
+        -68.38699100999074,
+        30.0,
+        841.7739820199815
+      ]
+    },
+    "members": [
+      {
+        "id": "beam-base",
+        "start": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "end": [
+          200.0,
+          0.0,
+          320.0
+        ],
+        "length_mm": 377.35924528226417,
+        "diameter_mm": 40.0,
+        "wall_mm": 1.2,
+        "volume_mm3": 55197.300564511745
+      },
+      {
+        "id": "beam-front",
+        "start": [
+          200.0,
+          0.0,
+          320.0
+        ],
+        "end": [
+          419.9059638159725,
+          0.0,
+          517.6678289666522
+        ],
+        "length_mm": 295.6876790301237,
+        "diameter_mm": 40.0,
+        "wall_mm": 1.2,
+        "volume_mm3": 43250.99198362137
+      },
+      {
+        "id": "chain-left",
+        "start": [
+          0.0,
+          34.0,
+          0.0
+        ],
+        "end": [
+          -428.485705712571,
+          71.0,
+          75.0
+        ],
+        "length_mm": 436.57072737415643,
+        "diameter_mm": 20.0,
+        "wall_mm": 1.0,
+        "volume_mm3": 26059.02040792904
+      },
+      {
+        "id": "chain-drive",
+        "start": [
+          0.0,
+          -34.0,
+          0.0
+        ],
+        "end": [
+          -428.485705712571,
+          -71.0,
+          75.0
+        ],
+        "length_mm": 436.57072737415643,
+        "diameter_mm": 20.0,
+        "wall_mm": 1.0,
+        "volume_mm3": 26059.02040792904
+      },
+      {
+        "id": "rear-left",
+        "start": [
+          200.0,
+          0.0,
+          320.0
+        ],
+        "end": [
+          -428.485705712571,
+          71.0,
+          75.0
+        ],
+        "length_mm": 678.2774375467817,
+        "diameter_mm": 20.0,
+        "wall_mm": 1.0,
+        "volume_mm3": 40486.556882960904
+      },
+      {
+        "id": "rear-drive",
+        "start": [
+          200.0,
+          0.0,
+          320.0
+        ],
+        "end": [
+          -428.485705712571,
+          -71.0,
+          75.0
+        ],
+        "length_mm": 678.2774375467817,
+        "diameter_mm": 20.0,
+        "wall_mm": 1.0,
+        "volume_mm3": 40486.556882960904
+      }
+    ],
+    "modeled_bodies": [
+      "Head_tube_PROXY",
+      "BB_shell_PROXY",
+      "extra_tube_beam_base",
+      "extra_tube_beam_front",
+      "extra_tube_chain_left",
+      "extra_tube_chain_drive",
+      "extra_tube_rear_left",
+      "extra_tube_rear_drive"
+    ],
+    "limitations": [
+      "Only the declared head shell, BB shell, extra tubes and optional rear support are modeled; no standard seat tube, top/down tube, standard rear stays, seatpost or wheel bodies.",
+      "Rear axle and rider reference are abstract datums. No dropout or axle hardware is modeled.",
+      "No fit, collision, weld, miter or construction qualification is modeled.",
+      "Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength."
+    ],
+    "connectivity": {
+      "head_to_bb_path": [
+        "head_tube",
+        "tube:beam-front",
+        "joint:beam-knee",
+        "tube:beam-base",
+        "bb_shell"
+      ],
+      "connections": [
+        {
+          "a": "bb_shell",
+          "b": "tube:beam-base",
+          "basis": "declared_member_host"
+        },
+        {
+          "a": "bb_shell",
+          "b": "tube:chain-drive",
+          "basis": "declared_member_host"
+        },
+        {
+          "a": "bb_shell",
+          "b": "tube:chain-left",
+          "basis": "declared_member_host"
+        },
+        {
+          "a": "head_tube",
+          "b": "tube:beam-front",
+          "basis": "declared_member_host"
+        },
+        {
+          "a": "joint:beam-knee",
+          "b": "tube:beam-base",
+          "basis": "shared_nominal_joint"
+        },
+        {
+          "a": "joint:beam-knee",
+          "b": "tube:beam-front",
+          "basis": "shared_nominal_joint"
+        },
+        {
+          "a": "joint:beam-knee",
+          "b": "tube:rear-drive",
+          "basis": "shared_nominal_joint"
+        },
+        {
+          "a": "joint:beam-knee",
+          "b": "tube:rear-left",
+          "basis": "shared_nominal_joint"
+        }
+      ],
+      "scope": "Declared nominal links only; no physical joint, contact or strength is certified. The axle does not connect the plates."
+    }
+  }
 }

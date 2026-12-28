@@ -4,5 +4,6 @@
     "preset": "gravel"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Dichiarazione XML .bcad non supportata."
 }

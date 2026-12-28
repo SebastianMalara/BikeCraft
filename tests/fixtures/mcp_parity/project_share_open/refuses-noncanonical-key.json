@@ -4,5 +4,6 @@
   "arguments": {
     "file_base64": "QmlrZUNyYWZ0IHNoYXJlIHYxCgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
-  }
+  },
+  "expected_error": "La chiave di condivisione non è valida."
 }

@@ -13,5 +13,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "A mapped CSV column is missing a numeric value"
 }

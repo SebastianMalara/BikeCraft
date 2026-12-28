@@ -9,5 +9,106 @@
         "$file": "tests/fixtures/core_contract/v1/gravel.json"
       }
     ]
+  },
+  "expected": {
+    "filename": "quote-costruzione.csv",
+    "content_type": "text/csv",
+    "fields": [
+      {
+        "id": "reach_mm",
+        "label": "Reach a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "stack_mm",
+        "label": "Stack a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "head_angle_deg",
+        "label": "Angolo sterzo nel telaio",
+        "unit": "°",
+        "group": "Telaio",
+        "default": true,
+        "reference": "frame"
+      },
+      {
+        "id": "head_length_mm",
+        "label": "Lunghezza sterzo",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": null
+      },
+      {
+        "id": "bb_drop_mm",
+        "label": "BB drop a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "chainstay_direct_mm",
+        "label": "Carro diretto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": null
+      },
+      {
+        "id": "front_center_frame_mm",
+        "label": "Avancentro orizzontale nel telaio",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "frame"
+      },
+      {
+        "id": "wheelbase_ground_mm",
+        "label": "Interasse a terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": true,
+        "reference": "ground"
+      }
+    ],
+    "rows": [
+      {
+        "project": "Strada",
+        "revision": "40706312d42af4c73fc40924688b669b9f88d0c8aa7892a06f60580ccf40623f",
+        "values": [
+          385.897752,
+          554.376159,
+          73.0,
+          140.0,
+          70.653742,
+          410.0,
+          579.848692,
+          983.830178
+        ]
+      },
+      {
+        "project": "Gravel",
+        "revision": "4a548b8324727a4490ef0858bdb4d3736e1a88d75e7255a7a67c3bf64750e5c8",
+        "values": [
+          396.60332,
+          588.92343,
+          71.0,
+          150.0,
+          76.16519,
+          435.0,
+          624.223826,
+          1052.713425
+        ]
+      }
+    ],
+    "csv": "project,revision,reach_mm,stack_mm,head_angle_deg,head_length_mm,bb_drop_mm,chainstay_direct_mm,front_center_frame_mm,wheelbase_ground_mm,reach_mm_reference,stack_mm_reference,head_angle_deg_reference,bb_drop_mm_reference,front_center_frame_mm_reference,wheelbase_ground_mm_reference\r\n\"Strada\",\"40706312d42af4c73fc40924688b669b9f88d0c8aa7892a06f60580ccf40623f\",\"385.897752\",\"554.376159\",\"73\",\"140\",\"70.653742\",\"410\",\"579.848692\",\"983.830178\",\"ground\",\"ground\",\"frame\",\"ground\",\"frame\",\"ground\"\r\n\"Gravel\",\"4a548b8324727a4490ef0858bdb4d3736e1a88d75e7255a7a67c3bf64750e5c8\",\"396.60332\",\"588.92343\",\"71\",\"150\",\"76.16519\",\"435\",\"624.223826\",\"1052.713425\",\"ground\",\"ground\",\"frame\",\"ground\",\"frame\",\"ground\"\r\n"
   }
 }

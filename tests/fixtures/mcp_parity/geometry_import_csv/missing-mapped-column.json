@@ -16,5 +16,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Mapped columns absent from CSV"
 }

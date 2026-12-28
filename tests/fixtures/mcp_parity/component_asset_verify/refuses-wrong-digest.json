@@ -32,5 +32,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "STEP file SHA-256 does not match the declared asset"
 }

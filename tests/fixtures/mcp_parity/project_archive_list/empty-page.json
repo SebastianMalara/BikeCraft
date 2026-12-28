@@ -3,5 +3,9 @@
     "query": "Road",
     "limit": 1
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "entries": [],
+    "next_before": null
+  }
 }

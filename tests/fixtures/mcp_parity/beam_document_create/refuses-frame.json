@@ -5,5 +5,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Beam study requires a reference assembly"
 }

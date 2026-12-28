@@ -7,5 +7,1047 @@
     "changes": {
       "post_setback_mm": 16
     }
+  },
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Gravel",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 150.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": {
+        "steerer_diameter_mm": 28.6,
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "upper_headset_stack_mm": 10.0,
+        "spacer_stack_mm": 20.0,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8,
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "drop",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "seating": {
+        "post_kind": "rigid",
+        "post_diameter_mm": 27.2,
+        "insertion_mm": 120.0,
+        "minimum_insertion_mm": 80.0,
+        "free_insertion_depth_mm": null,
+        "exposed_length_mm": 220.0,
+        "dropper_travel_mm": 0.0,
+        "dropper_compression_mm": 0.0,
+        "post_setback_mm": 16.0,
+        "saddle_length_mm": 270.0,
+        "saddle_width_mm": 145.0,
+        "saddle_thickness_mm": 24.0,
+        "rail_to_top_mm": 45.0,
+        "saddle_tilt_deg": 0.0,
+        "saddle_fore_aft_mm": 0.0
+      },
+      "drivetrain": null,
+      "mass_properties": null
+    },
+    "seating": {
+      "parameters": {
+        "post_kind": "rigid",
+        "post_diameter_mm": 27.2,
+        "insertion_mm": 120.0,
+        "minimum_insertion_mm": 80.0,
+        "free_insertion_depth_mm": null,
+        "exposed_length_mm": 220.0,
+        "dropper_travel_mm": 0.0,
+        "dropper_compression_mm": 0.0,
+        "post_setback_mm": 16.0,
+        "saddle_length_mm": 270.0,
+        "saddle_width_mm": 145.0,
+        "saddle_thickness_mm": 24.0,
+        "rail_to_top_mm": 45.0,
+        "saddle_tilt_deg": 0.0,
+        "saddle_fore_aft_mm": 0.0
+      },
+      "datums": {
+        "seat_axis_origin": [
+          -143.262135314141,
+          0.0,
+          468.5893304218874
+        ],
+        "seat_axis": [
+          -0.29237170472273677,
+          0.0,
+          0.9563047559630355
+        ],
+        "post_top": [
+          -207.5839103531431,
+          0.0,
+          678.9763767337552
+        ],
+        "clamp": [
+          -223.5839103531431,
+          0.0,
+          678.9763767337552
+        ],
+        "saddle_reference": [
+          -223.5839103531431,
+          0.0,
+          723.9763767337552
+        ],
+        "saddle_top": [
+          -223.5839103531431,
+          0.0,
+          723.9763767337552
+        ],
+        "extended_clamp": [
+          -223.5839103531431,
+          0.0,
+          678.9763767337552
+        ],
+        "extended_saddle_reference": [
+          -223.5839103531431,
+          0.0,
+          723.9763767337552
+        ]
+      },
+      "metrics": {
+        "saddle_height_mm": 757.7146950121388,
+        "saddle_vertical_mm": 723.9763767337552,
+        "saddle_setback_mm": 223.5839103531431,
+        "total_length_mm": 340.0,
+        "available_insertion": "unknown",
+        "nominal_seat_bore_mm": 27.0
+      },
+      "primitives": [
+        {
+          "id": "seatpost_body",
+          "kind": "cylinder",
+          "start_mm": [
+            -108.17753074741259,
+            0.0,
+            353.83275970632315
+          ],
+          "end_mm": [
+            -207.5839103531431,
+            0.0,
+            678.9763767337552
+          ],
+          "diameter_mm": 27.2
+        },
+        {
+          "id": "seatpost_clamp_offset",
+          "kind": "cylinder",
+          "start_mm": [
+            -207.5839103531431,
+            0.0,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -223.5839103531431,
+            0.0,
+            678.9763767337552
+          ],
+          "diameter_mm": 14.0
+        },
+        {
+          "id": "saddle_rail_left_rear_0",
+          "kind": "cylinder",
+          "start_mm": [
+            -309.9839103531431,
+            13.7025,
+            705.9526516860464
+          ],
+          "end_mm": [
+            -286.77891035314315,
+            13.7025,
+            694.150531394419
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_rear_1",
+          "kind": "cylinder",
+          "start_mm": [
+            -286.77891035314315,
+            13.7025,
+            694.150531394419
+          ],
+          "end_mm": [
+            -267.1439103531431,
+            13.7025,
+            685.720445471828
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_rear_2",
+          "kind": "cylinder",
+          "start_mm": [
+            -267.1439103531431,
+            13.7025,
+            685.720445471828
+          ],
+          "end_mm": [
+            -251.0789103531431,
+            13.7025,
+            680.6623939182734
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_rear_3",
+          "kind": "cylinder",
+          "start_mm": [
+            -251.0789103531431,
+            13.7025,
+            680.6623939182734
+          ],
+          "end_mm": [
+            -238.5839103531431,
+            13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_level",
+          "kind": "cylinder",
+          "start_mm": [
+            -238.5839103531431,
+            13.7025,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -208.5839103531431,
+            13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_front_0",
+          "kind": "cylinder",
+          "start_mm": [
+            -208.5839103531431,
+            13.7025,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -192.3089103531431,
+            13.7025,
+            681.4299824514701
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_front_1",
+          "kind": "cylinder",
+          "start_mm": [
+            -192.3089103531431,
+            13.7025,
+            681.4299824514701
+          ],
+          "end_mm": [
+            -171.38391035314308,
+            13.7025,
+            688.790799604615
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_front_2",
+          "kind": "cylinder",
+          "start_mm": [
+            -171.38391035314308,
+            13.7025,
+            688.790799604615
+          ],
+          "end_mm": [
+            -145.8089103531431,
+            13.7025,
+            701.0588281931898
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_front_3",
+          "kind": "cylinder",
+          "start_mm": [
+            -145.8089103531431,
+            13.7025,
+            701.0588281931898
+          ],
+          "end_mm": [
+            -115.5839103531431,
+            13.7025,
+            718.2340682171947
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_left_clamp",
+          "kind": "cylinder",
+          "start_mm": [
+            -223.5839103531431,
+            0.0,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -223.5839103531431,
+            13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_rear_0",
+          "kind": "cylinder",
+          "start_mm": [
+            -309.9839103531431,
+            -13.7025,
+            705.9526516860464
+          ],
+          "end_mm": [
+            -286.77891035314315,
+            -13.7025,
+            694.150531394419
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_rear_1",
+          "kind": "cylinder",
+          "start_mm": [
+            -286.77891035314315,
+            -13.7025,
+            694.150531394419
+          ],
+          "end_mm": [
+            -267.1439103531431,
+            -13.7025,
+            685.720445471828
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_rear_2",
+          "kind": "cylinder",
+          "start_mm": [
+            -267.1439103531431,
+            -13.7025,
+            685.720445471828
+          ],
+          "end_mm": [
+            -251.0789103531431,
+            -13.7025,
+            680.6623939182734
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_rear_3",
+          "kind": "cylinder",
+          "start_mm": [
+            -251.0789103531431,
+            -13.7025,
+            680.6623939182734
+          ],
+          "end_mm": [
+            -238.5839103531431,
+            -13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_level",
+          "kind": "cylinder",
+          "start_mm": [
+            -238.5839103531431,
+            -13.7025,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -208.5839103531431,
+            -13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_front_0",
+          "kind": "cylinder",
+          "start_mm": [
+            -208.5839103531431,
+            -13.7025,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -192.3089103531431,
+            -13.7025,
+            681.4299824514701
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_front_1",
+          "kind": "cylinder",
+          "start_mm": [
+            -192.3089103531431,
+            -13.7025,
+            681.4299824514701
+          ],
+          "end_mm": [
+            -171.38391035314308,
+            -13.7025,
+            688.790799604615
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_front_2",
+          "kind": "cylinder",
+          "start_mm": [
+            -171.38391035314308,
+            -13.7025,
+            688.790799604615
+          ],
+          "end_mm": [
+            -145.8089103531431,
+            -13.7025,
+            701.0588281931898
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_front_3",
+          "kind": "cylinder",
+          "start_mm": [
+            -145.8089103531431,
+            -13.7025,
+            701.0588281931898
+          ],
+          "end_mm": [
+            -115.5839103531431,
+            -13.7025,
+            718.2340682171947
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle_rail_right_clamp",
+          "kind": "cylinder",
+          "start_mm": [
+            -223.5839103531431,
+            0.0,
+            678.9763767337552
+          ],
+          "end_mm": [
+            -223.5839103531431,
+            -13.7025,
+            678.9763767337552
+          ],
+          "diameter_mm": 5.0
+        },
+        {
+          "id": "saddle",
+          "kind": "saddle_shell",
+          "origin_mm": [
+            -223.5839103531431,
+            0.0,
+            723.9763767337552
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y_axis": [
+            0,
+            1,
+            0
+          ],
+          "z_axis": [
+            -0.0,
+            0.0,
+            1.0
+          ],
+          "length_mm": 270.0,
+          "width_mm": 145.0,
+          "thickness_mm": 24.0,
+          "sections": [
+            {
+              "x_mm": -135.0,
+              "half_width_mm": 8.7,
+              "top_mm": 4.800000000000001,
+              "bottom_mm": -3.599999999999999
+            },
+            {
+              "x_mm": -131.4,
+              "half_width_mm": 19.552224933517554,
+              "top_mm": 5.980493827160494,
+              "bottom_mm": -4.12885256344523
+            },
+            {
+              "x_mm": -127.8,
+              "half_width_mm": 29.84366299713271,
+              "top_mm": 7.021432098765432,
+              "bottom_mm": -4.72640227709881
+            },
+            {
+              "x_mm": -124.19999999999999,
+              "half_width_mm": 39.204236863217005,
+              "top_mm": 7.889333333333334,
+              "bottom_mm": -5.410470509270911
+            },
+            {
+              "x_mm": -120.6,
+              "half_width_mm": 47.26386920414197,
+              "top_mm": 8.550716049382716,
+              "bottom_mm": -6.1988786282717
+            },
+            {
+              "x_mm": -117.0,
+              "half_width_mm": 53.65248269227912,
+              "top_mm": 8.972098765432099,
+              "bottom_mm": -7.109448002411334
+            },
+            {
+              "x_mm": -113.39999999999999,
+              "half_width_mm": 58.0,
+              "top_mm": 9.120000000000001,
+              "bottom_mm": -8.16
+            },
+            {
+              "x_mm": -108.89999999999999,
+              "half_width_mm": 61.85498562642065,
+              "top_mm": 8.941418706842436,
+              "bottom_mm": -9.814209561748328
+            },
+            {
+              "x_mm": -104.39999999999999,
+              "half_width_mm": 65.31882604626287,
+              "top_mm": 8.473873195229126,
+              "bottom_mm": -11.799997655233721
+            },
+            {
+              "x_mm": -99.9,
+              "half_width_mm": 68.2533844765343,
+              "top_mm": 7.819661016949153,
+              "bottom_mm": -13.876417513128876
+            },
+            {
+              "x_mm": -95.4,
+              "half_width_mm": 70.52052413424254,
+              "top_mm": 7.081079723791587,
+              "bottom_mm": -15.802522368106503
+            },
+            {
+              "x_mm": -90.9,
+              "half_width_mm": 71.98210823639523,
+              "top_mm": 6.360426867545511,
+              "bottom_mm": -17.337365452839308
+            },
+            {
+              "x_mm": -86.4,
+              "half_width_mm": 72.5,
+              "top_mm": 5.76,
+              "bottom_mm": -18.240000000000002
+            },
+            {
+              "x_mm": -80.10000000000001,
+              "half_width_mm": 72.27202403560543,
+              "top_mm": 5.034109799131812,
+              "bottom_mm": -18.769134149455645
+            },
+            {
+              "x_mm": -73.8,
+              "half_width_mm": 71.64158802504845,
+              "top_mm": 4.2967521105174695,
+              "bottom_mm": -18.988295191629067
+            },
+            {
+              "x_mm": -67.5,
+              "half_width_mm": 70.68892979226926,
+              "top_mm": 3.582294610227044,
+              "bottom_mm": -18.971222712145238
+            },
+            {
+              "x_mm": -61.2,
+              "half_width_mm": 69.494287161208,
+              "top_mm": 2.9251049743306083,
+              "bottom_mm": -18.791656296629135
+            },
+            {
+              "x_mm": -54.89999999999999,
+              "half_width_mm": 68.13789795580487,
+              "top_mm": 2.3595508788982364,
+              "bottom_mm": -18.52333553070573
+            },
+            {
+              "x_mm": -48.6,
+              "half_width_mm": 66.7,
+              "top_mm": 1.92,
+              "bottom_mm": -18.240000000000002
+            },
+            {
+              "x_mm": -40.5,
+              "half_width_mm": 63.98825303624032,
+              "top_mm": 1.4672356304792338,
+              "bottom_mm": -17.862025934272573
+            },
+            {
+              "x_mm": -32.4,
+              "half_width_mm": 59.96361432052099,
+              "top_mm": 1.0543617141945554,
+              "bottom_mm": -17.422933934624062
+            },
+            {
+              "x_mm": -24.3,
+              "half_width_mm": 55.19177675593964,
+              "top_mm": 0.6912897220751288,
+              "bottom_mm": -16.937954671213518
+            },
+            {
+              "x_mm": -16.2,
+              "half_width_mm": 50.23843324559393,
+              "top_mm": 0.387931125050118,
+              "bottom_mm": -16.422318814199965
+            },
+            {
+              "x_mm": -8.1,
+              "half_width_mm": 45.669276692581505,
+              "top_mm": 0.15419739404868726,
+              "bottom_mm": -15.891257033742447
+            },
+            {
+              "x_mm": 0.0,
+              "half_width_mm": 42.05,
+              "top_mm": 0.0,
+              "bottom_mm": -15.36
+            },
+            {
+              "x_mm": 9.9,
+              "half_width_mm": 38.533290634280924,
+              "top_mm": -0.12987495534119328,
+              "bottom_mm": -14.76252952572835
+            },
+            {
+              "x_mm": 19.8,
+              "half_width_mm": 35.242788855575775,
+              "top_mm": -0.24517327617006074,
+              "bottom_mm": -14.231065663612334
+            },
+            {
+              "x_mm": 29.7,
+              "half_width_mm": 32.230101783339826,
+              "top_mm": -0.34186495176848875,
+              "bottom_mm": -13.727344596816721
+            },
+            {
+              "x_mm": 39.6,
+              "half_width_mm": 29.546836537028362,
+              "top_mm": -0.4159199714183637,
+              "bottom_mm": -13.213102508506276
+            },
+            {
+              "x_mm": 49.50000000000001,
+              "half_width_mm": 27.244600236096655,
+              "top_mm": -0.463308324401572,
+              "bottom_mm": -12.65007558184578
+            },
+            {
+              "x_mm": 59.4,
+              "half_width_mm": 25.375,
+              "top_mm": -0.48,
+              "bottom_mm": -12.0
+            },
+            {
+              "x_mm": 67.5,
+              "half_width_mm": 24.20162462799326,
+              "top_mm": -0.3917895728020616,
+              "bottom_mm": -11.34540680583617
+            },
+            {
+              "x_mm": 75.60000000000001,
+              "half_width_mm": 23.276124281264867,
+              "top_mm": -0.1683932996332639,
+              "bottom_mm": -10.561203673881991
+            },
+            {
+              "x_mm": 83.7,
+              "half_width_mm": 22.474605302458077,
+              "top_mm": 0.1283363068688671,
+              "bottom_mm": -9.682976015729373
+            },
+            {
+              "x_mm": 91.80000000000001,
+              "half_width_mm": 21.67317403421616,
+              "top_mm": 0.4365467340668055,
+              "bottom_mm": -8.746309242970227
+            },
+            {
+              "x_mm": 99.9,
+              "half_width_mm": 20.74793681918238,
+              "top_mm": 0.6943854693230249,
+              "bottom_mm": -7.786788767196466
+            },
+            {
+              "x_mm": 108.0,
+              "half_width_mm": 19.575000000000003,
+              "top_mm": 0.8400000000000001,
+              "bottom_mm": -6.840000000000001
+            },
+            {
+              "x_mm": 111.6,
+              "half_width_mm": 19.00721792629415,
+              "top_mm": 0.870149667955199,
+              "bottom_mm": -6.419839813647934
+            },
+            {
+              "x_mm": 115.2,
+              "half_width_mm": 18.438258553499647,
+              "top_mm": 0.8983249083159878,
+              "bottom_mm": -5.9737458386623405
+            },
+            {
+              "x_mm": 118.8,
+              "half_width_mm": 17.78558947804474,
+              "top_mm": 0.9229616413916146,
+              "bottom_mm": -5.485216472423981
+            },
+            {
+              "x_mm": 122.39999999999999,
+              "half_width_mm": 16.966678296357667,
+              "top_mm": 0.9424957874913272,
+              "bottom_mm": -4.937750112313626
+            },
+            {
+              "x_mm": 126.0,
+              "half_width_mm": 15.898992604866674,
+              "top_mm": 0.9553632669243731,
+              "bottom_mm": -4.314845155712043
+            },
+            {
+              "x_mm": 129.6,
+              "half_width_mm": 14.5,
+              "top_mm": 0.96,
+              "bottom_mm": -3.5999999999999996
+            },
+            {
+              "x_mm": 130.5,
+              "half_width_mm": 13.949191516884534,
+              "top_mm": 0.87125,
+              "bottom_mm": -3.4743201754385975
+            },
+            {
+              "x_mm": 131.4,
+              "half_width_mm": 13.139242919389977,
+              "top_mm": 0.6333333333333333,
+              "bottom_mm": -3.45859649122807
+            },
+            {
+              "x_mm": 132.3,
+              "half_width_mm": 12.139751838235295,
+              "top_mm": 0.28875000000000006,
+              "bottom_mm": -3.520065789473685
+            },
+            {
+              "x_mm": 133.20000000000002,
+              "half_width_mm": 11.020315904139434,
+              "top_mm": -0.11999999999999986,
+              "bottom_mm": -3.6259649122807014
+            },
+            {
+              "x_mm": 134.1,
+              "half_width_mm": 9.850532747821351,
+              "top_mm": -0.5504166666666666,
+              "bottom_mm": -3.743530701754386
+            },
+            {
+              "x_mm": 135.0,
+              "half_width_mm": 8.7,
+              "top_mm": -0.96,
+              "bottom_mm": -3.84
+            }
+          ]
+        }
+      ],
+      "warnings": [
+        "Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.",
+        "Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."
+      ]
+    }
   }
 }

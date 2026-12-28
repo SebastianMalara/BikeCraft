@@ -3,5 +3,6 @@
     "revision": "../outside"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Identificatore di revisione non valido."
 }

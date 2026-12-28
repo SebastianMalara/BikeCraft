@@ -4,5 +4,6 @@
     "preset": "gravel"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Il file .bcad contiene proprietà vuote o duplicate."
 }

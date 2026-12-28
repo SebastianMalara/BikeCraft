@@ -10,5 +10,6 @@
     ]
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Check the CSV layout, numeric values and row selection against the saved preset."
 }

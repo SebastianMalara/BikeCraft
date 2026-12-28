@@ -8,5 +8,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "The geometry could not be resolved. Check the dimensions and component choices."
 }

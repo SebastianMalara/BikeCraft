@@ -21,5 +21,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Housing dimensions differ from the preset; remove the binding or reapply the preset"
 }

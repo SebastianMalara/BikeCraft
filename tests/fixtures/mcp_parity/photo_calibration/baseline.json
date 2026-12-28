@@ -25,5 +25,17 @@
         0
       ]
     ]
+  },
+  "expected": {
+    "matrix_svg": [
+      2.0,
+      0.0,
+      -0.0,
+      2.0,
+      0.0,
+      -0.0
+    ],
+    "scale_mm_per_px": 2.0,
+    "rotation_svg_deg": 0.0
   }
 }

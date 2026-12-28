@@ -4,5 +4,6 @@
     "content_base64": "Zml4dHVyZQ=="
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Unknown catalog source"
 }

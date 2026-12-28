@@ -31,5 +31,38 @@
       }
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "sha256": "79156a6c95d3f66bd64632e41fbdf59533dc35e6ada13ed3ce47f3a6cbeb3a5e",
+    "bytes": 426,
+    "unit": "mm",
+    "license_id": "CC0-1.0",
+    "rights_source_id": "fixture",
+    "attribution": "BikeCraft generic test fixture",
+    "datum": {
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "x_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "y_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "z_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "geometry_verified": false,
+    "rights_verified": false,
+    "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+  }
 }

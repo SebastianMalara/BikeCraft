@@ -4,5 +4,1035 @@
     "document": {
       "$file": "examples/general-graph-study.json"
     }
+  },
+  "expected": {
+    "kind": "graph",
+    "state": "available",
+    "graph": {
+      "schema_version": 1,
+      "topology": "graph",
+      "members": [
+        {
+          "id": "lower",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "lower",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2
+        },
+        {
+          "id": "seat-left",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "seat-left",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8
+        },
+        {
+          "id": "seat-right",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "seat-right",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8
+        },
+        {
+          "id": "stay-left",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "stay-left",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "stay-right",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "stay-right",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "upper",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "upper",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            400.0,
+            0.0,
+            510.0
+          ],
+          "diameter_mm": 36.0,
+          "wall_mm": 1.0
+        }
+      ],
+      "connections": [
+        {
+          "a": "lower",
+          "b": "seat-left",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "lower",
+          "b": "seat-right",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "lower",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-left",
+          "b": "seat-right",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-left",
+          "b": "stay-left",
+          "basis": "declared_joint:rear-left"
+        },
+        {
+          "a": "seat-left",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-right",
+          "b": "stay-right",
+          "basis": "declared_joint:rear-right"
+        },
+        {
+          "a": "seat-right",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        }
+      ],
+      "anchors": [
+        {
+          "member": "lower",
+          "endpoint": "end",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "lower",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "seat-left",
+          "endpoint": "end",
+          "host": "rear-left",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "seat-left",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "seat-right",
+          "endpoint": "end",
+          "host": "rear-right",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "seat-right",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "stay-left",
+          "endpoint": "end",
+          "host": "rear-left",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "stay-left",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "stay-right",
+          "endpoint": "end",
+          "host": "rear-right",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "stay-right",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "upper",
+          "endpoint": "end",
+          "host": "head",
+          "host_kind": "datum",
+          "offset_mm": [
+            10.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            400.0,
+            0.0,
+            510.0
+          ]
+        },
+        {
+          "member": "upper",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        }
+      ],
+      "declared_joints": [
+        {
+          "id": "knee",
+          "type": "nominal",
+          "members": [
+            "lower",
+            "seat-left",
+            "seat-right",
+            "upper"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "contact": null
+        },
+        {
+          "id": "rear-left",
+          "type": "nominal",
+          "members": [
+            "seat-left",
+            "stay-left"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "contact": null
+        },
+        {
+          "id": "rear-right",
+          "type": "nominal",
+          "members": [
+            "seat-right",
+            "stay-right"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "contact": null
+        }
+      ],
+      "datums": [
+        {
+          "id": "bb",
+          "origin_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "id": "head",
+          "origin_mm": [
+            400.0,
+            0.0,
+            500.0
+          ],
+          "x_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "rear",
+          "origin_mm": [
+            -430.0,
+            0.0,
+            75.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "abstract_datums": [],
+      "shared_cad_bodies": [],
+      "non_material_proxies": [],
+      "paths": [],
+      "components": [
+        [
+          "lower",
+          "seat-left",
+          "seat-right",
+          "stay-left",
+          "stay-right",
+          "upper"
+        ]
+      ],
+      "status": "nominal_connected",
+      "scope": "Declared nominal graph only. Datums are coordinate references and joints are declared meeting points. A coaxial_butt joint records matching annular end faces as nominal geometry; no weld, fusion, contact pressure, fabrication or strength is certified."
+    },
+    "nominal_graph": {
+      "schema_version": 1,
+      "topology": "graph",
+      "members": [
+        {
+          "id": "lower",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "lower",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "diameter_mm": 40.0,
+          "wall_mm": 1.2
+        },
+        {
+          "id": "seat-left",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "seat-left",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8
+        },
+        {
+          "id": "seat-right",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "seat-right",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8
+        },
+        {
+          "id": "stay-left",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "stay-left",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "stay-right",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "stay-right",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "diameter_mm": 20.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "upper",
+          "cad_body": null,
+          "kind": "declared_member",
+          "basis": "declared_member",
+          "sources": [
+            {
+              "graph": "general_graph",
+              "id": "upper",
+              "basis": "declared_member"
+            }
+          ],
+          "start_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "end_mm": [
+            400.0,
+            0.0,
+            510.0
+          ],
+          "diameter_mm": 36.0,
+          "wall_mm": 1.0
+        }
+      ],
+      "connections": [
+        {
+          "a": "lower",
+          "b": "seat-left",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "lower",
+          "b": "seat-right",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "lower",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-left",
+          "b": "seat-right",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-left",
+          "b": "stay-left",
+          "basis": "declared_joint:rear-left"
+        },
+        {
+          "a": "seat-left",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        },
+        {
+          "a": "seat-right",
+          "b": "stay-right",
+          "basis": "declared_joint:rear-right"
+        },
+        {
+          "a": "seat-right",
+          "b": "upper",
+          "basis": "declared_joint:knee"
+        }
+      ],
+      "anchors": [
+        {
+          "member": "lower",
+          "endpoint": "end",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "lower",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "seat-left",
+          "endpoint": "end",
+          "host": "rear-left",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "seat-left",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "seat-right",
+          "endpoint": "end",
+          "host": "rear-right",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "seat-right",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        },
+        {
+          "member": "stay-left",
+          "endpoint": "end",
+          "host": "rear-left",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "stay-left",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "stay-right",
+          "endpoint": "end",
+          "host": "rear-right",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ]
+        },
+        {
+          "member": "stay-right",
+          "endpoint": "start",
+          "host": "bb",
+          "host_kind": "datum",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "member": "upper",
+          "endpoint": "end",
+          "host": "head",
+          "host_kind": "datum",
+          "offset_mm": [
+            10.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            400.0,
+            0.0,
+            510.0
+          ]
+        },
+        {
+          "member": "upper",
+          "endpoint": "start",
+          "host": "knee",
+          "host_kind": "joint",
+          "offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ]
+        }
+      ],
+      "declared_joints": [
+        {
+          "id": "knee",
+          "type": "nominal",
+          "members": [
+            "lower",
+            "seat-left",
+            "seat-right",
+            "upper"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            200.0,
+            0.0,
+            320.0
+          ],
+          "contact": null
+        },
+        {
+          "id": "rear-left",
+          "type": "nominal",
+          "members": [
+            "seat-left",
+            "stay-left"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            -420.0,
+            40.0,
+            90.0
+          ],
+          "contact": null
+        },
+        {
+          "id": "rear-right",
+          "type": "nominal",
+          "members": [
+            "seat-right",
+            "stay-right"
+          ],
+          "basis": "declared_joint",
+          "position_mm": [
+            -420.0,
+            -40.0,
+            90.0
+          ],
+          "contact": null
+        }
+      ],
+      "datums": [
+        {
+          "id": "bb",
+          "origin_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "id": "head",
+          "origin_mm": [
+            400.0,
+            0.0,
+            500.0
+          ],
+          "x_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "rear",
+          "origin_mm": [
+            -430.0,
+            0.0,
+            75.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "abstract_datums": [],
+      "shared_cad_bodies": [],
+      "non_material_proxies": [],
+      "paths": [],
+      "components": [
+        [
+          "lower",
+          "seat-left",
+          "seat-right",
+          "stay-left",
+          "stay-right",
+          "upper"
+        ]
+      ],
+      "status": "nominal_connected",
+      "scope": "Declared nominal graph only. Datums are coordinate references and joints are declared meeting points. A coaxial_butt joint records matching annular end faces as nominal geometry; no weld, fusion, contact pressure, fabrication or strength is certified."
+    }
   }
 }

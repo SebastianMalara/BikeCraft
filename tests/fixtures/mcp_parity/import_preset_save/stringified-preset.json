@@ -6,5 +6,10 @@
       }
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "id": "4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+    "name": "Synthetic geometry table — mm/degrees",
+    "created": false
+  }
 }

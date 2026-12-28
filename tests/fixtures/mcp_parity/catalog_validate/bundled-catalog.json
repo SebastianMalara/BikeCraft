@@ -4,5 +4,11 @@
       "$file": "src/bikecraft/data/catalog.json"
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "valid": true,
+    "components": 1887,
+    "tubes": 198,
+    "sources": 776
+  }
 }

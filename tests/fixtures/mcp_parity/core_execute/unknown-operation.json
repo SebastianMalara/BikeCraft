@@ -11,5 +11,42 @@
         }
       }
     }
+  },
+  "expected": {
+    "contract_version": 1,
+    "engine": {
+      "id": "rust-native",
+      "version": "0.3.0"
+    },
+    "generator_versions": {
+      "geometry": "rust-0.4.0",
+      "tubes": "rust-0.1.0",
+      "wheels": "rust-0.1.0",
+      "front_end": "rust-0.2.0",
+      "seating": "rust-0.3.0",
+      "drivetrain": "rust-0.1.0",
+      "brakes": "rust-0.2.0",
+      "accessories": "rust-0.1.0",
+      "fenders": "rust-0.1.0",
+      "pump": "rust-0.1.0",
+      "rack": "rust-0.1.0",
+      "cables": "rust-0.1.0",
+      "cargo": "rust-0.2.0",
+      "mass_properties": "rust-0.1.0",
+      "component_library": "rust-0.1.0"
+    },
+    "host_adapter": {
+      "catalog_source": "$ROOT/src/bikecraft/data/catalog.json",
+      "catalog_sha256": "c53fdf40c1098e682474a2172f87373c7e921c4f54acd422dcc08238060d604f"
+    },
+    "request_id": "mcp-parity",
+    "ok": false,
+    "errors": [
+      {
+        "code": "unknown_operation",
+        "path": "/operation",
+        "message": "Unknown operation"
+      }
+    ]
   }
 }

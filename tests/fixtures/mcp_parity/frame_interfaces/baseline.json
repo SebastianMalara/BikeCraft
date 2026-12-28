@@ -2,5 +2,162 @@
   "mode": "exact",
   "arguments": {
     "spec": {}
+  },
+  "expected": {
+    "schema_version": 1,
+    "coordinate_system": "right-handed; X forward, Y rider-left, Z up; BB origin",
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "datums": {
+      "bb_axis": {
+        "name": "bb_axis",
+        "origin_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": ""
+      },
+      "head_top": {
+        "name": "head_top",
+        "origin_mm": [
+          382.0,
+          0.0,
+          600.0
+        ],
+        "x_axis": [
+          0.9366721892483977,
+          -0.0,
+          0.3502073812594675
+        ],
+        "z_axis": [
+          -0.35020738125946743,
+          0.0,
+          0.9366721892483976
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": ""
+      },
+      "head_bottom": {
+        "name": "head_bottom",
+        "origin_mm": [
+          436.28214409521746,
+          0.0,
+          454.81581066649835
+        ],
+        "x_axis": [
+          0.9366721892483977,
+          -0.0,
+          0.3502073812594675
+        ],
+        "z_axis": [
+          -0.35020738125946743,
+          0.0,
+          0.9366721892483976
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": ""
+      },
+      "rear_axle": {
+        "name": "rear_axle",
+        "origin_mm": [
+          -411.3088863615762,
+          0.0,
+          85.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": ""
+      },
+      "front_axle": {
+        "name": "front_axle",
+        "origin_mm": [
+          632.5085571539651,
+          0.0,
+          81.32332904690517
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": ""
+      },
+      "seatpost_axis": {
+        "name": "seatpost_axis",
+        "origin_mm": [
+          -137.81867790849958,
+          0.0,
+          480.63084796915945
+        ],
+        "x_axis": [
+          0.9473252638640581,
+          -0.0,
+          0.3202730779270914
+        ],
+        "z_axis": [
+          -0.3202730779270914,
+          0.0,
+          0.9473252638640581
+        ],
+        "basis": "proxy",
+        "source_ids": [
+          "nordest-albarda3"
+        ],
+        "note": "Upper tangent of the provisional bent seat tube, not an OEM seat-angle claim."
+      }
+    },
+    "declared_seat_chord_angle_deg": 74.0,
+    "upper_seat_tangent_angle_deg": 71.3205597204204,
+    "warnings": [
+      "Datums are derived from input geometry, not independently verified manufacturer interfaces.",
+      "head_top/head_bottom are tube ends, not headset bearing or crown-race seating surfaces.",
+      "rear_axle is an axis reference: OLD does not locate stay sockets or dropout plate faces.",
+      "front_axle locates the resolved fork axle, without specifying fork or hub mounting faces.",
+      "Legacy FrameSpec.seat_angle describes the BB-to-top chord; its upper tangent differs when bent."
+    ]
   }
 }

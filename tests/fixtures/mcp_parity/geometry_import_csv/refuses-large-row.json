@@ -16,5 +16,6 @@
     "row": 9223372036854775808
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Selected CSV row does not exist"
 }

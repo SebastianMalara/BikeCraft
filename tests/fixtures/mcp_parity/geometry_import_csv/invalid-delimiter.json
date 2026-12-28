@@ -16,5 +16,6 @@
     "delimiter": "|"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Use comma, semicolon or tab delimiter"
 }

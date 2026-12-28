@@ -22,5 +22,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Source has no recorded digest to verify"
 }

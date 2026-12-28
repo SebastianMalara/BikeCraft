@@ -1,4 +1,337 @@
 {
   "mode": "exact",
-  "arguments": {}
+  "arguments": {},
+  "expected": {
+    "fields": [
+      {
+        "id": "reach_mm",
+        "label": "Reach a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "stack_mm",
+        "label": "Stack a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "head_angle_deg",
+        "label": "Angolo sterzo nel telaio",
+        "unit": "°",
+        "group": "Telaio",
+        "default": true,
+        "reference": "frame"
+      },
+      {
+        "id": "head_length_mm",
+        "label": "Lunghezza sterzo",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": null
+      },
+      {
+        "id": "seat_angle_deg",
+        "label": "Angolo piantone nominale",
+        "unit": "°",
+        "group": "Telaio",
+        "default": false,
+        "reference": "frame"
+      },
+      {
+        "id": "seat_length_mm",
+        "label": "Lunghezza nominale piantone",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "effective_top_tube_mm",
+        "label": "Orizzontale virtuale a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "bb_drop_mm",
+        "label": "BB drop a terra",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "bb_width_mm",
+        "label": "Larghezza scatola movimento",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chainstay_direct_mm",
+        "label": "Carro diretto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": null
+      },
+      {
+        "id": "rear_center_frame_mm",
+        "label": "Carro orizzontale nel telaio",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": "frame"
+      },
+      {
+        "id": "front_center_frame_mm",
+        "label": "Avancentro orizzontale nel telaio",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": true,
+        "reference": "frame"
+      },
+      {
+        "id": "wheelbase_frame_mm",
+        "label": "Interasse nel telaio",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": "frame"
+      },
+      {
+        "id": "rear_old_mm",
+        "label": "Battuta posteriore",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "bb_height_ground_mm",
+        "label": "Altezza movimento da terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "standover_ground_mm",
+        "label": "Standover da terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "head_angle_ground_deg",
+        "label": "Angolo sterzo a terra",
+        "unit": "°",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "trail_ground_mm",
+        "label": "Avancorsa a terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "front_center_ground_mm",
+        "label": "Avancentro a terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "rear_center_ground_mm",
+        "label": "Carro a terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "wheelbase_ground_mm",
+        "label": "Interasse a terra",
+        "unit": "mm",
+        "group": "Quote a terra",
+        "default": true,
+        "reference": "ground"
+      },
+      {
+        "id": "ground_pitch_deg",
+        "label": "Inclinazione del telaio a terra",
+        "unit": "°",
+        "group": "Quote a terra",
+        "default": false,
+        "reference": "ground"
+      },
+      {
+        "id": "fork_length_mm",
+        "label": "Lunghezza forcella",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "fork_offset_mm",
+        "label": "Offset forcella",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "front_bsd_mm",
+        "label": "BSD anteriore",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "rear_bsd_mm",
+        "label": "BSD posteriore",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "front_tire_height_mm",
+        "label": "Altezza gomma anteriore",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "rear_tire_height_mm",
+        "label": "Altezza gomma posteriore",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "rear_tire_width_mm",
+        "label": "Larghezza gomma posteriore",
+        "unit": "mm",
+        "group": "Forcella e ruote",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_tip_cut_mm",
+        "label": "Taglio fodero orizzontale a catalogo, punta, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_far_cut_mm",
+        "label": "Taglio fodero orizzontale a catalogo, lato movimento, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_tip_cut_mm",
+        "label": "Taglio fodero verticale a catalogo, punta, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_far_cut_mm",
+        "label": "Taglio fodero verticale a catalogo, lato piantone, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_drive_tip_cut_mm",
+        "label": "Taglio fodero orizzontale a catalogo, punta, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_drive_far_cut_mm",
+        "label": "Taglio fodero orizzontale a catalogo, lato movimento, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_drive_tip_cut_mm",
+        "label": "Taglio fodero verticale a catalogo, punta, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_drive_far_cut_mm",
+        "label": "Taglio fodero verticale a catalogo, lato piantone, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_left_length_mm",
+        "label": "Sviluppo fodero orizzontale, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "chain_stay_drive_length_mm",
+        "label": "Sviluppo fodero orizzontale, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_left_length_mm",
+        "label": "Sviluppo fodero verticale, lato opposto",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      },
+      {
+        "id": "seat_stay_drive_length_mm",
+        "label": "Sviluppo fodero verticale, lato trasmissione",
+        "unit": "mm",
+        "group": "Telaio",
+        "default": false,
+        "reference": null
+      }
+    ],
+    "max_documents": 1000
+  }
 }

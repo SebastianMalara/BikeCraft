@@ -9,5 +9,10 @@
       "pieces": []
     },
     "output": "stock_csv"
+  },
+  "expected": {
+    "format": "csv",
+    "filename": "stock.csv",
+    "csv": "project,piece,spec,source,location,stock_mm,cuts,kerf_mm,offcut_mm\r\n\"Strada\",\"B1\",\"ZONA12750\",\"buy\",\"\",\"750.00\",\"down_tube 11.24-614.24\",\"1.00\",\"134.76\"\r\n\"Strada\",\"B2\",\"ZONL12670\",\"buy\",\"\",\"670.00\",\"top_tube 15.00-545.65\",\"1.00\",\"123.35\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"seat_tube 492.00\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"head_tube 140.00\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"bb_shell 68.00\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"chainstay_left 397.84\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"chainstay_drive 397.84\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"seatstay_left 464.34\",\"1.00\",\"\"\r\n\"Strada\",\"\",\"\",\"no_stock\",\"\",\"\",\"seatstay_drive 464.34\",\"1.00\",\"\"\r\n"
   }
 }

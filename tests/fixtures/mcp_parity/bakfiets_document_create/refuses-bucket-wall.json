@@ -13,5 +13,6 @@
     "bucket_wall_mm": 31
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Cargo bucket wall must be a finite thickness between 0.5 and 30 mm"
 }

@@ -6,5 +6,12 @@
       "$file": "tests/fixtures/mcp_parity/inputs/source-digest-catalog.json"
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "source_id": "fixture",
+    "sha256": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "bytes": 7,
+    "verified": true,
+    "scope": "Supplied bytes only; no live URL or rights verification."
+  }
 }

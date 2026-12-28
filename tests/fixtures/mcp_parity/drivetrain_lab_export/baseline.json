@@ -5,5 +5,10 @@
       "$file": "tests/fixtures/mcp_parity/inputs/drivetrain-lab-study.json"
     },
     "format": "csv"
+  },
+  "expected": {
+    "content": "gear,target_mm,signed_step_mm,take_up_mm,release_mm,take_up_error_mm,release_error_mm,detent_deg,detent_mm,detent_error_mm,engagement_min_mm,engagement_max_mm,status,reason,reference_url,user_override\r\n1.000000000,52.900000000,-5.100000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n2.000000000,47.800000000,-5.200000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n3.000000000,42.600000000,-4.800000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n4.000000000,37.800000000,-5.300000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n5.000000000,32.500000000,-4.800000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n6.000000000,27.700000000,-6.600000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n7.000000000,21.100000000,-5.300000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n8.000000000,15.800000000,-4.700000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n9.000000000,11.100000000,-5.200000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n10.000000000,5.900000000,-5.900000000,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n11.000000000,0.000000000,,,,,,,,,,,unknown,missing_windows,https://www.sheldonbrown.com/cribsheet-IG-cable-pull.html,false\r\n",
+    "media_type": "text/csv;charset=utf-8",
+    "filename": "bikecraft-drivetrain-lab.csv"
   }
 }

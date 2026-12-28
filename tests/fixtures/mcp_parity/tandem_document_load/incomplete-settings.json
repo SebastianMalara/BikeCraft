@@ -14,5 +14,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Tandem study configuration must contain every resolved field"
 }

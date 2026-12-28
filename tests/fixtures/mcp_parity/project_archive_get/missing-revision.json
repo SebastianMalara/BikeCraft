@@ -3,5 +3,6 @@
     "revision": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Revisione non trovata nell’archivio."
 }

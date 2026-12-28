@@ -7,5 +7,206 @@
     "measurements": {
       "saddle_height": 720
     }
+  },
+  "expected": {
+    "scheme": {
+      "version": 1,
+      "name": "Rilievo bici di riferimento",
+      "inputs": [
+        {
+          "id": "saddle_height",
+          "label": "Altezza diretta BB–sella"
+        },
+        {
+          "id": "saddle_x",
+          "label": "Sella X (negativo verso il retro)"
+        },
+        {
+          "id": "saddle_z",
+          "label": "Sella Z"
+        },
+        {
+          "id": "bar_x",
+          "label": "Centro manubrio X"
+        },
+        {
+          "id": "bar_z",
+          "label": "Centro manubrio Z"
+        },
+        {
+          "id": "hands_x",
+          "label": "Presa mani X"
+        },
+        {
+          "id": "hands_z",
+          "label": "Presa mani Z"
+        },
+        {
+          "id": "crank",
+          "label": "Lunghezza pedivella"
+        }
+      ],
+      "targets": {
+        "saddle_height": {
+          "distance": {
+            "offset_mm": 0.0,
+            "terms": {
+              "saddle_height": 1.0
+            }
+          }
+        },
+        "saddle_xy": {
+          "x": {
+            "offset_mm": 0.0,
+            "terms": {
+              "saddle_x": 1.0
+            }
+          },
+          "z": {
+            "offset_mm": 0.0,
+            "terms": {
+              "saddle_z": 1.0
+            }
+          }
+        },
+        "handlebar_xy": {
+          "x": {
+            "offset_mm": 0.0,
+            "terms": {
+              "bar_x": 1.0
+            }
+          },
+          "z": {
+            "offset_mm": 0.0,
+            "terms": {
+              "bar_z": 1.0
+            }
+          }
+        },
+        "hands_xy": {
+          "x": {
+            "offset_mm": 0.0,
+            "terms": {
+              "hands_x": 1.0
+            }
+          },
+          "z": {
+            "offset_mm": 0.0,
+            "terms": {
+              "hands_z": 1.0
+            }
+          }
+        },
+        "crank_length": {
+          "length": {
+            "offset_mm": 0.0,
+            "terms": {
+              "crank": 1.0
+            }
+          }
+        }
+      }
+    },
+    "readings": {
+      "saddle_height": {
+        "value_mm": 720.0,
+        "basis": "measured"
+      }
+    },
+    "targets": [
+      {
+        "id": "saddle_height",
+        "label": "Altezza sella dal BB",
+        "axes": [
+          "distance"
+        ],
+        "current_mm": null,
+        "target_mm": [
+          720.0
+        ],
+        "delta_mm": null,
+        "missing": [],
+        "estimated": [],
+        "can_apply": false,
+        "reason": "Aggiungi Sella e reggisella al progetto."
+      },
+      {
+        "id": "saddle_xy",
+        "label": "Riferimento sella dal BB",
+        "axes": [
+          "x",
+          "z"
+        ],
+        "current_mm": null,
+        "target_mm": null,
+        "delta_mm": null,
+        "missing": [
+          "saddle_x",
+          "saddle_z"
+        ],
+        "estimated": [],
+        "can_apply": false,
+        "reason": "Mancano le misure richieste."
+      },
+      {
+        "id": "handlebar_xy",
+        "label": "Centro manubrio dal BB",
+        "axes": [
+          "x",
+          "z"
+        ],
+        "current_mm": [
+          451.22621524007417,
+          671.0853897192218
+        ],
+        "target_mm": null,
+        "delta_mm": null,
+        "missing": [
+          "bar_x",
+          "bar_z"
+        ],
+        "estimated": [],
+        "can_apply": false,
+        "reason": "Mancano le misure richieste."
+      },
+      {
+        "id": "hands_xy",
+        "label": "Presa mani dal BB",
+        "axes": [
+          "x",
+          "z"
+        ],
+        "current_mm": [
+          511.22621524007417,
+          671.0853897192218
+        ],
+        "target_mm": null,
+        "delta_mm": null,
+        "missing": [
+          "hands_x",
+          "hands_z"
+        ],
+        "estimated": [],
+        "can_apply": false,
+        "reason": "Mancano le misure richieste."
+      },
+      {
+        "id": "crank_length",
+        "label": "Lunghezza pedivella",
+        "axes": [
+          "length"
+        ],
+        "current_mm": null,
+        "target_mm": null,
+        "delta_mm": null,
+        "missing": [
+          "crank"
+        ],
+        "estimated": [],
+        "can_apply": false,
+        "reason": "Mancano le misure richieste."
+      }
+    ],
+    "units": "mm"
   }
 }

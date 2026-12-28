@@ -15,5 +15,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "Cargo study configuration must contain every resolved field"
 }

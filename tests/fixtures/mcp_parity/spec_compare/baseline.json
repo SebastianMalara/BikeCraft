@@ -7,5 +7,83 @@
     "after": {
       "$file": "tests/fixtures/core_contract/v1/gravel.json"
     }
+  },
+  "expected": {
+    "requires_geometry_rebuild": true,
+    "geometry_changes": [
+      {
+        "field": "name",
+        "before": "Strada",
+        "after": "Gravel"
+      },
+      {
+        "field": "reach",
+        "before": 385.0,
+        "after": 395.0
+      },
+      {
+        "field": "stack",
+        "before": 555.0,
+        "after": 590.0
+      },
+      {
+        "field": "head_angle",
+        "before": 73.0,
+        "after": 71.0
+      },
+      {
+        "field": "head_length",
+        "before": 140.0,
+        "after": 150.0
+      },
+      {
+        "field": "seat_angle",
+        "before": 73.5,
+        "after": 73.0
+      },
+      {
+        "field": "seat_length",
+        "before": 500.0,
+        "after": 490.0
+      },
+      {
+        "field": "chainstay",
+        "before": 410.0,
+        "after": 435.0
+      },
+      {
+        "field": "bb_drop",
+        "before": 70.0,
+        "after": 75.0
+      },
+      {
+        "field": "fork_length",
+        "before": 370.0,
+        "after": 400.0
+      },
+      {
+        "field": "fork_offset",
+        "before": 45.0,
+        "after": 50.0
+      },
+      {
+        "field": "front_tire_height",
+        "before": 28.0,
+        "after": 42.0
+      },
+      {
+        "field": "rear_tire_height",
+        "before": 28.0,
+        "after": 42.0
+      },
+      {
+        "field": "rear_tire_width",
+        "before": 28.0,
+        "after": 42.0
+      }
+    ],
+    "evidence_changes": [],
+    "constraints_changes": [],
+    "origin_format_changed": false
   }
 }

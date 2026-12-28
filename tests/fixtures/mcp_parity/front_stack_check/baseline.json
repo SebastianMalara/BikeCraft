@@ -9,5 +9,26 @@
       "upper_headset_stack_mm": 15,
       "available_steerer_mm": 190
     }
+  },
+  "expected": {
+    "check": "front_stack_to_stem_top",
+    "status": "short_of_nominal_top",
+    "model": {
+      "head_tube_mm": 150.0,
+      "lower_headset_stack_mm": 12.000000000000021,
+      "upper_headset_stack_mm": 10.000000000000009,
+      "spacer_below_stem_mm": 20.0,
+      "stem_clamp_height_mm": 40.000000000000014,
+      "required_to_stem_top_mm": 232.00000000000003
+    },
+    "measurements": {
+      "lower_headset_stack_mm": 12.0,
+      "upper_headset_stack_mm": 15.0,
+      "available_steerer_mm": 190.0
+    },
+    "measurements_requested": [],
+    "required_with_measured_headset_mm": 237.0,
+    "available_minus_required_mm": -47.0,
+    "scope": "Axial reach to the nominal top of the stem. The measured headset values replace model headset heights only in this calculation. The frame, spacer and clamp dimensions come from the model. Cutting, clamping overlap, tapered sections, preload and compatibility are outside this check."
   }
 }

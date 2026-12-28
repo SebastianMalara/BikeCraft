@@ -1,4 +1,200 @@
 {
   "mode": "exact",
-  "arguments": {}
+  "arguments": {},
+  "expected": {
+    "presets": [
+      {
+        "id": "blank",
+        "label": "Vuoto / personalizzato",
+        "description": "Un punto di partenza neutro per un telaio personalizzato."
+      },
+      {
+        "id": "road",
+        "label": "Strada",
+        "description": "Geometria indicativa da strada con forcella rigida."
+      },
+      {
+        "id": "gravel",
+        "label": "Gravel",
+        "description": "Geometria indicativa per percorsi misti e pneumatici più larghi."
+      },
+      {
+        "id": "rigid_mtb",
+        "label": "MTB rigida",
+        "description": "Geometria indicativa da mountain bike con forcella rigida."
+      },
+      {
+        "id": "minivelo_406",
+        "label": "Minivelo 406",
+        "description": "Minivelo rigido 406 con geometria e luce pedali dedicate."
+      },
+      {
+        "id": "minivelo_451",
+        "label": "Minivelo 451",
+        "description": "Minivelo rigido 451 con geometria e luce pedali dedicate."
+      },
+      {
+        "id": "metal_endurance_road_s",
+        "label": "Aluminium endurance road S",
+        "description": "A higher road fit with nominal 32 mm tyres.",
+        "purpose": "road",
+        "archetype": "endurance_road",
+        "archetype_label": "Aluminium endurance road",
+        "size": "S"
+      },
+      {
+        "id": "metal_endurance_road_m",
+        "label": "Aluminium endurance road M",
+        "description": "A higher road fit with nominal 32 mm tyres.",
+        "purpose": "road",
+        "archetype": "endurance_road",
+        "archetype_label": "Aluminium endurance road",
+        "size": "M"
+      },
+      {
+        "id": "metal_endurance_road_l",
+        "label": "Aluminium endurance road L",
+        "description": "A higher road fit with nominal 32 mm tyres.",
+        "purpose": "road",
+        "archetype": "endurance_road",
+        "archetype_label": "Aluminium endurance road",
+        "size": "L"
+      },
+      {
+        "id": "metal_aluminium_gravel_s",
+        "label": "Aluminium gravel S",
+        "description": "Mixed-surface fit with nominal 42 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "aluminium_gravel",
+        "archetype_label": "Aluminium gravel",
+        "size": "S"
+      },
+      {
+        "id": "metal_aluminium_gravel_m",
+        "label": "Aluminium gravel M",
+        "description": "Mixed-surface fit with nominal 42 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "aluminium_gravel",
+        "archetype_label": "Aluminium gravel",
+        "size": "M"
+      },
+      {
+        "id": "metal_aluminium_gravel_l",
+        "label": "Aluminium gravel L",
+        "description": "Mixed-surface fit with nominal 42 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "aluminium_gravel",
+        "archetype_label": "Aluminium gravel",
+        "size": "L"
+      },
+      {
+        "id": "metal_trail_hardtail_s",
+        "label": "Aluminium 29er trail hardtail S",
+        "description": "A low top tube and a 120 mm fork at its reference sag.",
+        "purpose": "trail",
+        "archetype": "trail_hardtail",
+        "archetype_label": "Aluminium 29er trail hardtail",
+        "size": "S"
+      },
+      {
+        "id": "metal_trail_hardtail_m",
+        "label": "Aluminium 29er trail hardtail M",
+        "description": "A low top tube and a 120 mm fork at its reference sag.",
+        "purpose": "trail",
+        "archetype": "trail_hardtail",
+        "archetype_label": "Aluminium 29er trail hardtail",
+        "size": "M"
+      },
+      {
+        "id": "metal_trail_hardtail_l",
+        "label": "Aluminium 29er trail hardtail L",
+        "description": "A low top tube and a 120 mm fork at its reference sag.",
+        "purpose": "trail",
+        "archetype": "trail_hardtail",
+        "archetype_label": "Aluminium 29er trail hardtail",
+        "size": "L"
+      },
+      {
+        "id": "metal_city_diamond_s",
+        "label": "Aluminium city diamond S",
+        "description": "An upright diamond frame with nominal 38 mm tyres.",
+        "purpose": "city",
+        "archetype": "city_diamond",
+        "archetype_label": "Aluminium city diamond",
+        "size": "S"
+      },
+      {
+        "id": "metal_city_diamond_m",
+        "label": "Aluminium city diamond M",
+        "description": "An upright diamond frame with nominal 38 mm tyres.",
+        "purpose": "city",
+        "archetype": "city_diamond",
+        "archetype_label": "Aluminium city diamond",
+        "size": "M"
+      },
+      {
+        "id": "metal_city_diamond_l",
+        "label": "Aluminium city diamond L",
+        "description": "An upright diamond frame with nominal 38 mm tyres.",
+        "purpose": "city",
+        "archetype": "city_diamond",
+        "archetype_label": "Aluminium city diamond",
+        "size": "L"
+      },
+      {
+        "id": "metal_steel_bikepacking_s",
+        "label": "Steel gravel and bikepacking S",
+        "description": "A longer rear centre with nominal 47 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "steel_bikepacking",
+        "archetype_label": "Steel gravel and bikepacking",
+        "size": "S"
+      },
+      {
+        "id": "metal_steel_bikepacking_m",
+        "label": "Steel gravel and bikepacking M",
+        "description": "A longer rear centre with nominal 47 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "steel_bikepacking",
+        "archetype_label": "Steel gravel and bikepacking",
+        "size": "M"
+      },
+      {
+        "id": "metal_steel_bikepacking_l",
+        "label": "Steel gravel and bikepacking L",
+        "description": "A longer rear centre with nominal 47 mm tyres.",
+        "purpose": "mixed",
+        "archetype": "steel_bikepacking",
+        "archetype_label": "Steel gravel and bikepacking",
+        "size": "L"
+      },
+      {
+        "id": "metal_loaded_touring_s",
+        "label": "Steel loaded touring S",
+        "description": "A long rear centre for a luggage clearance study.",
+        "purpose": "touring",
+        "archetype": "loaded_touring",
+        "archetype_label": "Steel loaded touring",
+        "size": "S"
+      },
+      {
+        "id": "metal_loaded_touring_m",
+        "label": "Steel loaded touring M",
+        "description": "A long rear centre for a luggage clearance study.",
+        "purpose": "touring",
+        "archetype": "loaded_touring",
+        "archetype_label": "Steel loaded touring",
+        "size": "M"
+      },
+      {
+        "id": "metal_loaded_touring_l",
+        "label": "Steel loaded touring L",
+        "description": "A long rear centre for a luggage clearance study.",
+        "purpose": "touring",
+        "archetype": "loaded_touring",
+        "archetype_label": "Steel loaded touring",
+        "size": "L"
+      }
+    ]
+  }
 }

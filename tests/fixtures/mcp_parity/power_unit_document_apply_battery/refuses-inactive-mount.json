@@ -61,5 +61,6 @@
     }
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "A battery preset requires an active battery mount"
 }

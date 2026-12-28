@@ -9,5 +9,6 @@
     "context": {}
   },
   "mode": "exact",
-  "error": true
+  "error": true,
+  "expected_error": "This task requires an existing assembly."
 }

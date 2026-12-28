@@ -4,5 +4,927 @@
       "$file": "examples/power-unit-mount-interface-study.json"
     }
   },
-  "mode": "exact"
+  "mode": "exact",
+  "expected": {
+    "configuration": {
+      "kind": "motor_gearbox",
+      "housing_length_mm": 225.0,
+      "housing_width_mm": 118.0,
+      "housing_height_mm": 136.0,
+      "housing_center_x_mm": 18.0,
+      "housing_center_z_mm": -24.0,
+      "rotation_deg": 0.0,
+      "output_x_mm": -38.0,
+      "output_z_mm": 8.0,
+      "output_chainline_mm": 52.0,
+      "battery_mount": "downtube_inner",
+      "battery_length_mm": 310.0,
+      "battery_width_mm": 72.0,
+      "battery_height_mm": 78.0,
+      "battery_station_pct": 55.0,
+      "battery_gap_mm": 8.0,
+      "mount_tolerance_mm": 0.5,
+      "mount_pairs": [
+        {
+          "unit_mm": [
+            50.0,
+            38.0,
+            12.0
+          ],
+          "frame_mm": [
+            50.0,
+            38.0,
+            12.0
+          ]
+        },
+        {
+          "unit_mm": [
+            -42.0,
+            38.0,
+            8.0
+          ],
+          "frame_mm": [
+            -42.0,
+            38.0,
+            8.0
+          ]
+        }
+      ],
+      "source": "Dima sintetica BikeCraft per esercitare il confronto dei punti"
+    },
+    "effective_geometry": {
+      "name": "Strada",
+      "reach": 385.0,
+      "stack": 555.0,
+      "head_angle": 73.0,
+      "head_length": 141.7,
+      "seat_angle": 73.5,
+      "seat_length": 500.0,
+      "chainstay": 410.0,
+      "bb_drop": 70.0,
+      "rear_old": 142.0,
+      "bb_width": 68.0,
+      "bb_od": 40.0,
+      "bb_bore": null,
+      "chainstay_layout": "tubular",
+      "head_od": 52.0,
+      "head_id": 44.0,
+      "seat_od": 28.6,
+      "seat_wall": 0.8,
+      "seat_bend_height": 130.0,
+      "seat_bend_offset": 0.0,
+      "seat_joint_inset": 40.0,
+      "top_joint_inset": 25.0,
+      "down_joint_inset": 35.0,
+      "fork_length": 370.0,
+      "fork_offset": 45.0,
+      "lower_headset_stack": 12.0,
+      "front_bsd": 622.0,
+      "front_tire_height": 28.0,
+      "rear_bsd": 622.0,
+      "rear_tire_height": 28.0,
+      "rear_tire_width": 28.0,
+      "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+      },
+      "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+      },
+      "source_id": "user-project"
+    },
+    "frame_geometry": {
+      "coordinates": "BB origin; X forward, Y left, Z up; millimetres",
+      "points": {
+        "bb": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head_top": [
+          385.0,
+          0.0,
+          555.0
+        ],
+        "head_bottom": [
+          426.4290705592118,
+          0.0,
+          419.4916160800379
+        ],
+        "seat_top": [
+          -142.0076723519614,
+          0.0,
+          479.40986743409655
+        ],
+        "seat_bend": [
+          -38.507754345070445,
+          0.0,
+          130.0
+        ],
+        "rear_axle": [
+          -403.9801975344831,
+          0.0,
+          70.0
+        ],
+        "fork_crown": [
+          429.93753101588464,
+          0.0,
+          408.01595900848145
+        ],
+        "front_axle": [
+          580.3457238493446,
+          0.0,
+          69.96659053018845
+        ],
+        "top_head_joint": [
+          392.3092926180684,
+          0.0,
+          531.0923811009241
+        ],
+        "down_head_joint": [
+          416.196060893916,
+          0.0,
+          452.96228253874415
+        ],
+        "seat_stay_joint": [
+          -130.64705856380448,
+          0.0,
+          441.05707803936883
+        ]
+      },
+      "steering_axis": [
+        -0.29237170472273677,
+        0.0,
+        0.9563047559630354
+      ],
+      "tubes": {
+        "top_tube": {
+          "start": [
+            -130.64705856380448,
+            0.0,
+            441.05707803936883
+          ],
+          "end": [
+            392.3092926180684,
+            0.0,
+            531.0923811009241
+          ],
+          "length": 530.6502624505564,
+          "stock": {
+            "code": "ZONL12670",
+            "family": "Zona",
+            "od": 35.0,
+            "length": 670.0,
+            "thickness": [
+              0.7,
+              0.5,
+              0.7
+            ],
+            "lengths": [
+              60.0,
+              40.0,
+              410.0,
+              40.0,
+              120.0
+            ],
+            "source_id": "columbus-2021",
+            "source_page": 14,
+            "transition_model": "linear_assumption"
+          },
+          "profile": [
+            [
+              0.0,
+              0.7
+            ],
+            [
+              45.0,
+              0.7
+            ],
+            [
+              85.0,
+              0.5
+            ],
+            [
+              495.0,
+              0.5
+            ],
+            [
+              530.6502624505564,
+              0.678251312252782
+            ]
+          ],
+          "volume_mm3": 30476.70380301432,
+          "trim_start": 15.0,
+          "trim_end": 124.3497375494436
+        },
+        "down_tube": {
+          "start": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "end": [
+            416.196060893916,
+            0.0,
+            452.96228253874415
+          ],
+          "length": 615.1373753124755,
+          "stock": {
+            "code": "ZONA12750",
+            "family": "29'r",
+            "od": 38.0,
+            "length": 750.0,
+            "thickness": [
+              0.7,
+              0.5,
+              0.7
+            ],
+            "lengths": [
+              60.0,
+              40.0,
+              410.0,
+              40.0,
+              200.0
+            ],
+            "source_id": "columbus-2021",
+            "source_page": 14,
+            "transition_model": "linear_assumption"
+          },
+          "profile": [
+            [
+              0.0,
+              0.7
+            ],
+            [
+              50.0,
+              0.7
+            ],
+            [
+              90.0,
+              0.5
+            ],
+            [
+              500.0,
+              0.5
+            ],
+            [
+              540.0,
+              0.7
+            ],
+            [
+              615.1373753124755,
+              0.7
+            ]
+          ],
+          "volume_mm3": 40054.584403892506,
+          "trim_start": 10.0,
+          "trim_end": 124.86262468752454
+        }
+      },
+      "seat_path": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -38.507754345070445,
+          0.0,
+          130.0
+        ],
+        [
+          -142.0076723519614,
+          0.0,
+          479.40986743409655
+        ]
+      ],
+      "seat_curve": {
+        "points": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -38.507754345070445,
+            0.0,
+            130.0
+          ],
+          [
+            -142.0076723519614,
+            0.0,
+            479.40986743409655
+          ]
+        ],
+        "samples": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            -38.507754345070445,
+            0.0,
+            130.0
+          ],
+          [
+            -142.0076723519614,
+            0.0,
+            479.40986743409655
+          ]
+        ],
+        "radius": null
+      },
+      "chainstay_paths": {
+        "Left": {
+          "points": [
+            [
+              -15.0,
+              26.0,
+              0.0
+            ],
+            [
+              -109.07465333431045,
+              34.0,
+              16.1
+            ],
+            [
+              -403.9801975344831,
+              71.0,
+              70.0
+            ]
+          ],
+          "samples": [
+            [
+              -15.0,
+              26.0,
+              0.0
+            ],
+            [
+              -107.07320721945112,
+              33.82979933115486,
+              15.757471153949151
+            ],
+            [
+              -107.3233123960118,
+              33.851382171826856,
+              15.80036471005631
+            ],
+            [
+              -107.57333454977828,
+              33.87358632022921,
+              15.843424829995143
+            ],
+            [
+              -107.82327205914996,
+              33.89641163234967,
+              15.88665123448514
+            ],
+            [
+              -108.07312330307523,
+              33.9198579601472,
+              15.930043643167295
+            ],
+            [
+              -108.32288666106207,
+              33.943925151552946,
+              15.973601774605932
+            ],
+            [
+              -108.57256051318838,
+              33.96861305047125,
+              16.017325346290512
+            ],
+            [
+              -108.8221432401126,
+              33.99392149678067,
+              16.061214074637494
+            ],
+            [
+              -109.07163322308422,
+              34.01985032633499,
+              16.105267674992163
+            ],
+            [
+              -109.32102884395422,
+              34.04639937096427,
+              16.149485861630453
+            ],
+            [
+              -109.57032848518564,
+              34.073568458476004,
+              16.19386834776083
+            ],
+            [
+              -109.81953052986397,
+              34.101357412656185,
+              16.238414845526155
+            ],
+            [
+              -110.06863336170773,
+              34.129766053270444,
+              16.283125066005518
+            ],
+            [
+              -110.31763536507891,
+              34.158794196065216,
+              16.327998719216136
+            ],
+            [
+              -110.56653492499348,
+              34.18844165276899,
+              16.373035514115234
+            ],
+            [
+              -110.81533042713177,
+              34.21870823109346,
+              16.41823515860193
+            ],
+            [
+              -111.0640202578491,
+              34.24959373473484,
+              16.463597359519124
+            ],
+            [
+              -403.9801975344831,
+              71.0,
+              70.0
+            ]
+          ],
+          "radius": 100.0
+        },
+        "Drive": {
+          "points": [
+            [
+              -15.0,
+              -26.0,
+              0.0
+            ],
+            [
+              -109.07465333431045,
+              -34.0,
+              16.1
+            ],
+            [
+              -403.9801975344831,
+              -71.0,
+              70.0
+            ]
+          ],
+          "samples": [
+            [
+              -15.0,
+              -26.0,
+              0.0
+            ],
+            [
+              -107.07320721945112,
+              -33.82979933115486,
+              15.757471153949151
+            ],
+            [
+              -107.3233123960118,
+              -33.851382171826856,
+              15.80036471005631
+            ],
+            [
+              -107.57333454977828,
+              -33.87358632022921,
+              15.843424829995143
+            ],
+            [
+              -107.82327205914996,
+              -33.89641163234967,
+              15.88665123448514
+            ],
+            [
+              -108.07312330307523,
+              -33.9198579601472,
+              15.930043643167295
+            ],
+            [
+              -108.32288666106207,
+              -33.943925151552946,
+              15.973601774605932
+            ],
+            [
+              -108.57256051318838,
+              -33.96861305047125,
+              16.017325346290512
+            ],
+            [
+              -108.8221432401126,
+              -33.99392149678067,
+              16.061214074637494
+            ],
+            [
+              -109.07163322308422,
+              -34.01985032633499,
+              16.105267674992163
+            ],
+            [
+              -109.32102884395422,
+              -34.04639937096427,
+              16.149485861630453
+            ],
+            [
+              -109.57032848518564,
+              -34.073568458476004,
+              16.19386834776083
+            ],
+            [
+              -109.81953052986397,
+              -34.101357412656185,
+              16.238414845526155
+            ],
+            [
+              -110.06863336170773,
+              -34.129766053270444,
+              16.283125066005518
+            ],
+            [
+              -110.31763536507891,
+              -34.158794196065216,
+              16.327998719216136
+            ],
+            [
+              -110.56653492499348,
+              -34.18844165276899,
+              16.373035514115234
+            ],
+            [
+              -110.81533042713177,
+              -34.21870823109346,
+              16.41823515860193
+            ],
+            [
+              -111.0640202578491,
+              -34.24959373473484,
+              16.463597359519124
+            ],
+            [
+              -403.9801975344831,
+              -71.0,
+              70.0
+            ]
+          ],
+          "radius": 100.0
+        }
+      },
+      "study_proxies": {
+        "seatstays": {
+          "Left": {
+            "start": [
+              -130.64705856380448,
+              14.3,
+              441.05707803936883
+            ],
+            "end": [
+              -403.9801975344831,
+              71.0,
+              70.0
+            ],
+            "od": 16.0,
+            "wall": 0.8
+          },
+          "Drive": {
+            "start": [
+              -130.64705856380448,
+              -14.3,
+              441.05707803936883
+            ],
+            "end": [
+              -403.9801975344831,
+              -71.0,
+              70.0
+            ],
+            "od": 16.0,
+            "wall": 0.8
+          }
+        },
+        "chainstay": {
+          "od": 19.0,
+          "wall": 0.9
+        },
+        "legacy_yoke": {
+          "diameter": 18.0
+        },
+        "bb_default_wall": 2.0,
+        "seat_straight_radius_parameter": 80.0
+      },
+      "wheelbase_frame_coordinates": 984.3259213838278,
+      "ground_pitch_deg": 0.0019447030436271083,
+      "ground_metrics": {
+        "bb_height_mm": 269.01371172251163,
+        "standover_mm": 772.3390478911323,
+        "trail_mm": 56.598665425631225,
+        "effective_seat_angle_deg": 73.49805529695637,
+        "reach_mm": 384.98116226178706,
+        "stack_mm": 555.0130671466786,
+        "bb_drop_mm": 69.98628827748836,
+        "wheelbase_mm": 984.3259219508111,
+        "effective_head_angle_deg": 72.99805529695638,
+        "front_center_ground_mm": 580.3433487460497,
+        "rear_center_ground_mm": 403.9825732047613
+      },
+      "warnings": [
+        "Any Columbus catalog assignment is illustrative, not Nordest OEM identification.",
+        "Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.",
+        "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
+        "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
+        "Butt transition interpolation is linear; actual mandrel profile is not specified."
+      ],
+      "seat_fit_datum": {
+        "origin_mm": [
+          -142.0076723519614,
+          0.0,
+          479.40986743409655
+        ],
+        "axis": [
+          -0.28401534470392276,
+          0.0,
+          0.9588197348681929
+        ],
+        "basis": "seat_parameters"
+      },
+      "seat_clamp": {
+        "clearance_mm": 22.37852813558917,
+        "minimum_mm": 15.0,
+        "insufficient": false
+      },
+      "ground_points": {
+        "bb": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head_top": [
+          384.98116226178706,
+          0.0,
+          555.0130671466786
+        ],
+        "head_bottom": [
+          426.4148321510289,
+          0.0,
+          419.50608946837116
+        ],
+        "seat_top": [
+          -142.02394414631348,
+          0.0,
+          479.40504720864686
+        ],
+        "seat_bend": [
+          -38.51216671412971,
+          0.0,
+          129.9986929152881
+        ],
+        "rear_axle": [
+          -403.9825732047613,
+          0.0,
+          69.98628827748836
+        ],
+        "fork_crown": [
+          429.9236821063634,
+          0.0,
+          408.03055148573395
+        ],
+        "front_axle": [
+          580.3433487460497,
+          0.0,
+          69.98628827748834
+        ],
+        "top_head_joint": [
+          392.2912663354006,
+          0.0,
+          531.1056963495179
+        ],
+        "down_head_joint": [
+          416.1806864479699,
+          0.0,
+          452.9764085843963
+        ],
+        "seat_stay_joint": [
+          -130.6620286146084,
+          0.0,
+          441.05264343195506
+        ]
+      }
+    },
+    "primitives": [
+      {
+        "id": "housing",
+        "kind": "oriented_box",
+        "center_mm": [
+          18.0,
+          0.0,
+          -24.0
+        ],
+        "x_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "z_axis": [
+          -0.0,
+          0.0,
+          1.0
+        ],
+        "dimensions_mm": [
+          225.0,
+          118.0,
+          136.0
+        ]
+      },
+      {
+        "id": "battery",
+        "kind": "oriented_box",
+        "center_mm": [
+          180.30810301296052,
+          0.0,
+          293.78422373577143
+        ],
+        "x_axis": [
+          0.6765904293857906,
+          0.0,
+          0.7363595527074742
+        ],
+        "y_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "z_axis": [
+          -0.7363595527074742,
+          0.0,
+          0.6765904293857906
+        ],
+        "dimensions_mm": [
+          310.0,
+          72.0,
+          78.0
+        ]
+      }
+    ],
+    "mounting": {
+      "status": "aligned",
+      "tolerance_mm": 0.5,
+      "pairs": [
+        {
+          "index": 1,
+          "unit_mm": [
+            50.0,
+            38.0,
+            12.0
+          ],
+          "frame_mm": [
+            50.0,
+            38.0,
+            12.0
+          ],
+          "radial_offset_mm": 0.0,
+          "axial_offset_mm": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "index": 2,
+          "unit_mm": [
+            -42.0,
+            38.0,
+            8.0
+          ],
+          "frame_mm": [
+            -42.0,
+            38.0,
+            8.0
+          ],
+          "radial_offset_mm": 0.0,
+          "axial_offset_mm": 0.0,
+          "within_tolerance": true
+        }
+      ]
+    },
+    "crank_axis": {
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "frame_connectivity": {
+      "basis": "nominal_placement_references",
+      "members": {
+        "housing": "power_unit_housing",
+        "battery": "power_unit_battery"
+      },
+      "links": [
+        {
+          "member": "housing",
+          "host": "crank_axis",
+          "host_kind": "abstract_datum",
+          "basis": "crank_referenced_pose",
+          "host_datum_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "member": "battery",
+          "host": "down_tube",
+          "host_kind": "frame_member",
+          "basis": "nominal_surface_offset",
+          "station_pct": 55.0,
+          "gap_mm": 8.0,
+          "host_datum_mm": [
+            214.9170019902118,
+            0.0,
+            261.9844735546393
+          ],
+          "outward_axis": [
+            -0.7363595527074742,
+            0.0,
+            0.6765904293857906
+          ],
+          "member_face": "negative_local_z",
+          "member_datum_mm": [
+            209.026125568552,
+            0.0,
+            267.3971969897256
+          ]
+        }
+      ]
+    },
+    "output_mm": [
+      -38.0,
+      -52.0,
+      8.0
+    ],
+    "output_to_rear_center_distance_mm": 371.194699568002,
+    "clearance": {
+      "housing": {
+        "down_tube": {
+          "lower_mm": -19.48644448,
+          "upper_mm": -18.987695944514368,
+          "status": "overlap",
+          "basis": "finite_cylinder"
+        },
+        "seat_tube": {
+          "lower_mm": -14.79444853,
+          "upper_mm": -14.294706095980066,
+          "status": "overlap",
+          "basis": "finite_cylinder"
+        }
+      },
+      "battery": {
+        "down_tube": {
+          "lower_mm": 6.05997511,
+          "upper_mm": 10.438097227701745,
+          "status": "separated",
+          "basis": "finite_cylinder"
+        },
+        "seat_tube": {
+          "lower_mm": 88.76534704,
+          "upper_mm": 89.25551803360798,
+          "status": "separated",
+          "basis": "finite_cylinder"
+        },
+        "top_tube": {
+          "lower_mm": 54.64168375,
+          "upper_mm": 55.13637130598227,
+          "status": "separated",
+          "basis": "finite_cylinder"
+        },
+        "housing": {
+          "lower_mm": 109.04228066,
+          "upper_mm": 109.54192218284197,
+          "status": "separated",
+          "witness_mm": [
+            103.99852518946261,
+            35.6953125,
+            153.54192208284198
+          ],
+          "within_tolerance": true,
+          "basis": "oriented_boxes"
+        }
+      }
+    }
+  }
 }
