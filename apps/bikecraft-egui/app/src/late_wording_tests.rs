@@ -2522,9 +2522,12 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
                             println!("ROW {line}");
                             // Kept, it is word for word what the next press says; gone, the next
                             // press accepts or says something else.
+                            // A window with its own button takes the refusal away on any choice.
+                            let own = matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list");
                             let right = match &stays {
+                                Some(_) if own && !list => false,
                                 Some(kept) => !accepted && next.as_ref() == Some(kept),
-                                None => accepted || next.as_deref() != Some(said.as_str()),
+                                None => own || accepted || next.as_deref() != Some(said.as_str()),
                             };
                             if !right {
                                 wrong.push(line);
@@ -2743,10 +2746,37 @@ fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
 /// fields scroll either way past its box; and both placements are met on the way.
 #[test]
 fn a_partly_visible_size_run_reason_shows_once() {
-    use egui::{Rect, Shape, epaint::ClippedShape, vec2};
     let lang = Lang::It;
     let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
     let said = closed(lang, &field, "450 mm", "1100 mm");
+    let contact = |h: &mut Harness<'static, State>| {
+        open_header(h, lang.t("run.details"));
+        tick_and_type(h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
+    };
+    size_run_reason_shows_once(&said, contact);
+}
+
+/// A count and a step both wrong: one of the two is said at a time, the same one by
+/// paint, by the tree and by the refused box's description.
+#[test]
+fn a_wrong_count_and_a_wrong_step_say_one_reason() {
+    let lang = Lang::It;
+    let said = closed(lang, lang.t("run.sizeRun.smaller"), "0", "12");
+    let both = |h: &mut Harness<'static, State>| {
+        settle(h, |h| h.query_all_by_role(egui::Role::SpinButton).count() >= 2);
+        h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").focus();
+        retype(h, "abc");
+        h.query_all_by_role(egui::Role::SpinButton).next().unwrap().focus();
+        retype(h, "99");
+    };
+    size_run_reason_shows_once(&said, both);
+}
+
+/// At each size, scrolled both ways: the reason is painted once and read once wherever
+/// it stands, the refused box is described by it, and no other reason is said.
+fn size_run_reason_shows_once(said: &str, setup: impl Fn(&mut Harness<'static, State>)) {
+    use egui::{Rect, Shape, epaint::ClippedShape, vec2};
+    let lang = Lang::It;
     fn flat<'a>(shape: &'a Shape, clip: Rect, out: &mut Vec<(&'a Shape, Rect)>) {
         match shape {
             Shape::Vec(all) => all.iter().for_each(|s| flat(s, clip, out)),
@@ -2755,12 +2785,11 @@ fn a_partly_visible_size_run_reason_shows_once() {
         }
     }
     let mut wrong = Vec::new();
-    let (mut inline, mut by_create) = (0, 0);
     for (size, scale) in [(vec2(390., 844.), 1.5), (vec2(844., 700.), 1.0), (vec2(1440., 600.), 1.5)] {
+        let (mut inline, mut by_create) = (0, 0);
         let mut h = sizes_at(lang, vec2(1440., 900.));
-        open_header(&mut h, lang.t("run.details"));
-        tick_and_type(&mut h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
-        settle(&mut h, |h| read(h).contains(&said));
+        setup(&mut h);
+        settle(&mut h, |h| read(h).iter().any(|t| t == said));
         app(&mut h).settings.ui_scale = scale;
         h.run_steps(8);
         h.set_size(size / scale);
@@ -2771,15 +2800,12 @@ fn a_partly_visible_size_run_reason_shows_once() {
             }
         });
         h.run_steps(4);
-        let point = app(&mut h)
-            .probe
-            .layout
-            .as_ref()
-            .and_then(|l| l.params)
-            .map_or(h.ctx.content_rect().center(), |r| egui::pos2(r.center().x, r.top() + 80.));
+        // The wheel goes over the window itself, or it scrolls nothing.
+        let screen = h.ctx.content_rect();
+        let point = app(&mut h).probe.window.map_or(screen.center(), |r| r.center());
         h.hover_at(point);
         h.run_steps(2);
-        for (pass, delta) in [6000.].into_iter().chain([-16.; 60]).chain([16.; 60]).enumerate() {
+        for (pass, delta) in [6000.].into_iter().chain([-32.; 90]).chain([32.; 90]).enumerate() {
             h.event(egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
                 delta: vec2(0., delta),
@@ -2801,7 +2827,16 @@ fn a_partly_visible_size_run_reason_shows_once() {
                     .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
                     .collect();
                 // The live regions are counted elsewhere: these are the sentences in the tree.
-                let read_out = read(&h).iter().filter(|text| **text == said).count();
+                let read_out = read(&h).iter().filter(|text| *text == said).count();
+                let reason = h.query_all_by_role(egui::Role::Label).find(|n| n.accesskit_node().value().is_some_and(|v| v == said));
+                let described = h
+                    .query_all_by_role(egui::Role::SpinButton)
+                    .filter(|n| n.accesskit_node().data().invalid().is_some())
+                    .all(|n| reason.as_ref().is_some_and(|r| n.accesskit_node().data().described_by().contains(&r.accesskit_node().locate().0)));
+                let other = read(&h).iter().any(|text| text == lang.t("run.sizeRun.number"));
+                if pass > 0 && (!described || other) {
+                    wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: described {described}, other reason {other}"));
+                }
                 let whole = painted.iter().all(|(full, shown)| full.height() - shown.height() <= 2.);
                 if pass > 0 && (painted.len() != 1 || !whole || read_out != 1) {
                     wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: painted {painted:?}, read {read_out}"));
@@ -2812,8 +2847,8 @@ fn a_partly_visible_size_run_reason_shows_once() {
                 }
             }
         }
+        assert!(inline > 0 && by_create > 0, "{size:?}: inline {inline}, by Create {by_create}");
     }
-    assert!(inline > 0 && by_create > 0, "inline {inline}, by Create {by_create}");
     assert!(wrong.is_empty(), "{} frames:\n{}", wrong.len(), wrong[..wrong.len().min(30)].join("\n"));
 }
 
@@ -2893,11 +2928,30 @@ fn choosing_no_battery_does_not_read_the_battery_boxes() {
     }
 }
 
-/// A change of a list asks whether the next press would refuse the same: it solves
-/// nothing that is kept, and leaves no failure behind.
+/// Everything a look at a choice must leave alone: the kept reports, the last failure,
+/// the undo steps, the keyboard and the export jobs started.
+fn traces(h: &mut Harness<'static, State>) -> String {
+    let focused = h.ctx.memory(|m| m.focused());
+    let a = app(h);
+    let drawn = a.doc().drawing.scene.to_string();
+    format!(
+        "{}|{}|{}|{}|{}|{}|{:?}|{:?}|{:?}|{drawn}",
+        crate::forms::studi::kept(),
+        crate::forms::officina::kept(),
+        crate::forms::ciclista::kept(),
+        a.engine.kept(),
+        a.doc().history.current(),
+        a.doc().history.steps().len(),
+        focused,
+        a.panel().and_then(|p| p.focus),
+        crate::export_job::keys(),
+    )
+}
+
+/// In a window with its own button, a changed list takes the refusal away and looks at
+/// nothing: the next press says it again if it is still true.
 #[test]
-fn the_check_after_a_list_change_changes_nothing() {
-    let kept = |h: &mut Harness<'static, State>| (crate::forms::studi::kept(), crate::forms::officina::kept(), app(h).engine.kept());
+fn a_changed_list_takes_an_own_button_refusal_away_and_touches_nothing() {
     // (panel, the box refused, its value, a list, a box put right with the change)
     for (cmd, key, bad, list, fixed) in [
         ("longtail", "deck_length_mm", "5000", "rear_bsd", None),
@@ -2921,16 +2975,107 @@ fn the_check_after_a_list_change_changes_nothing() {
         if let Some(value) = fixed {
             draft[place(key)] = value.into();
         }
-        let before = kept(&mut h);
-        app(&mut h).typed(draft);
-        assert_eq!(kept(&mut h), before, "{at}");
-        assert_eq!(error(&mut h), fixed.is_none().then(|| said.clone()), "{at}");
+        let before = traces(&mut h);
+        app(&mut h).typed(draft.clone());
+        assert_eq!(traces(&mut h), before, "{at}");
+        assert_eq!(error(&mut h), None, "{at}");
         h.run_steps(3);
+        assert_eq!(holds(&mut h, list), Some(draft[app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == list).unwrap()].clone()), "{at}: the choice landed");
         let accepted = app(&mut h).apply_panel();
         assert_eq!(accepted, fixed.is_some(), "{at}: {:?}", error(&mut h));
         if fixed.is_none() {
             assert_eq!(error(&mut h), Some(said), "{at}: the next press says the same");
         }
+    }
+}
+
+/// The motor support that acts at once and is refused says what Apply would say, marks
+/// the same box, and is worded again once the late words arrive.
+#[test]
+fn an_instant_support_refusal_is_the_one_apply_gives() {
+    for late in [false, true] {
+        let mut h = power(Lang::It);
+        put(&mut h, "battery_length_mm", "5000");
+        TEXTS.set(if late { Status::Loading } else { Status::Ready });
+        app(&mut h).form_instant("battery_mount", "downtube_outer");
+        h.run_steps(5);
+        assert_eq!(marked(&mut h).as_deref(), Some("battery_length_mm"), "late {late}: {:?}", error(&mut h));
+        if late {
+            assert!(waits(&mut h), "{:?}", error(&mut h));
+            TEXTS.set(Status::Ready);
+            h.run_steps(8);
+        }
+        let said = error(&mut h).expect("refused");
+        let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+        assert!(said.to_lowercase().contains(&label.to_lowercase()), "late {late}: {said}");
+        assert!(!app(&mut h).apply_panel(), "late {late}");
+        h.run_steps(5);
+        assert_eq!((error(&mut h).as_deref(), marked(&mut h).as_deref()), (Some(said.as_str()), Some("battery_length_mm")));
+        // A choice in the window takes it away, as for a refusal from the button.
+        let other = other_choice(&mut h, "kind");
+        put(&mut h, "kind", &other);
+        assert_eq!(error(&mut h), None, "late {late}");
+    }
+}
+
+/// With no shape at all, the sentence is about the hands and levers together.
+#[test]
+fn a_verdict_is_not_shown_beside_a_refused_value() {
+    let lang = Lang::It;
+    // (project, panel, a box, a value the panel refuses, the verdict)
+    for (cmd, key, bad, verdict) in [("seatpost", "insertion_mm", "99999", "seat.fits"), ("uci", "", "abc", "uci.state.within_limits")] {
+        // The seating project gives a depth for the post to fit in.
+        let mut h = harness(egui::vec2(1440.0, 2000.0), PROJECTS[1]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        let key = if key.is_empty() {
+            app(&mut h).form().unwrap().fields.iter().find(|f| matches!(f.kind, Kind::Number { .. })).unwrap().key.clone()
+        } else {
+            key.to_owned()
+        };
+        let shown = |h: &mut Harness<'static, State>| {
+            let form = app(h).form().unwrap();
+            let want = lang.t(verdict);
+            form.notes.iter().any(|n| n == want)
+                || form.fields.iter().any(|f| matches!(&f.kind, Kind::Table { rows, .. } if rows.iter().any(|r| r.iter().any(|c| c == want))))
+        };
+        if cmd == "seatpost" {
+            // A depth for the post to fit in.
+            put(&mut h, "free_insertion_depth_mm", "200");
+            assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+            h.run_steps(5);
+        }
+        if cmd == "uci" {
+            // A measurement the rules allow, so that a row has a verdict.
+            put(&mut h, &key, "270");
+            app(&mut h).choose_form_action("run");
+            h.run_steps(5);
+        }
+        assert!(shown(&mut h), "{cmd}: no verdict to start with");
+        put(&mut h, &key, bad);
+        assert!(!app(&mut h).apply_panel(), "{cmd}: accepted");
+        h.run_steps(5);
+        assert!(!shown(&mut h), "{cmd}: {:?}", error(&mut h));
+    }
+}
+
+/// A study of hands and levers on a frame with no handlebar says what to fit first.
+#[test]
+fn a_steering_study_without_a_cockpit_says_to_fit_one() {
+    for lang in Lang::ALL {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).new_from_starter("gravel");
+        h.run_steps(5);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        app(&mut h).choose_form_selector("analysis", "mounted".into());
+        h.run_steps(5);
+        put(&mut h, "left:hand", "500");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(8);
+        assert_eq!(error(&mut h).as_deref(), Some(lang.t("diagram.check_steering.need_cockpit")), "{lang:?}");
+        assert_eq!(marked(&mut h), None, "{lang:?}");
     }
 }
 
@@ -2984,9 +3129,10 @@ fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
         put(&mut h, key, bad);
         assert!(!app(&mut h).apply_panel(), "{at}: accepted");
         h.run_steps(5);
-        assert!(error(&mut h).is_some(), "{at}: nothing refused");
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
         let other = other_choice(&mut h, list);
-        app(&mut h).choose_form_selector(list, other);
+        let shown = |h: &mut Harness<'static, State>| app(h).form().unwrap().field(list).unwrap().value.clone();
+        app(&mut h).choose_form_selector(list, other.clone());
         h.run_steps(5);
         // Unapplied typing is kept until the person gives it up.
         if let Some(discard) = h.query_by_role_and_label(Role::Button, Lang::It.t("discard")) {
@@ -2994,11 +3140,18 @@ fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
             h.run_steps(5);
         }
         if list == crate::forms::studi::SOURCE {
-            // This list keeps unapplied typing: its own notice takes the refusal's place.
+            // The guard: this list keeps unapplied typing, says so and does not move.
             let notice = app(&mut h).lang().t("diagram.studies.pending");
             assert_eq!(error(&mut h).as_deref(), Some(notice), "{at}");
+            assert_ne!(shown(&mut h), other, "{at}: moved");
+            assert_eq!(holds(&mut h, key).as_deref(), Some(bad), "{at}: typing kept");
+            assert!(!app(&mut h).apply_panel(), "{at}");
+            assert_eq!(error(&mut h), Some(said), "{at}: the next press says it again");
         } else {
             assert_eq!(error(&mut h), None, "{at}");
+            assert_eq!(shown(&mut h), other, "{at}: the choice did not land");
+            // An answered refusal is not left for a screen reader to find.
+            assert_eq!(app(&mut h).announcements.heard(), "", "{at}");
         }
     }
 }
@@ -3018,7 +3171,12 @@ fn a_steering_refusal_marks_only_its_own_box() {
         (false, &[("angle_deg", "500")], "sweep", Some("angle_deg")),
         (false, &[("angle_deg", "20"), ("step_deg", "99")], "sweep", Some("step_deg")),
         // Sizes left in a lever that is not ticked are what "a hand or a lever" is about.
-        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", Some("left:radius")),
+        // Valid sizes left in a lever that is not ticked: no box is wrong.
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", None),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "apply", None),
+        // A size no lever can have is wrong whether or not the lever is ticked.
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:radius", "99999")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:end1", "-9999999")], "pose", Some("left:end1")),
         (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:radius", ""), ("left:start0", ""),
             ("left:start1", ""), ("left:start2", ""), ("left:end0", ""), ("left:end1", ""), ("left:end2", "")], "pose", None),
         (true, &[("angle_deg", "20"), ("left:hand", "500")], "pose", Some("left:hand")),

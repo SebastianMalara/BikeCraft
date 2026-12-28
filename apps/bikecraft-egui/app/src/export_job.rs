@@ -108,15 +108,22 @@ pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Resul
     Ok(())
 }
 
+type Results = Vec<(String, Option<Result<Vec<u8>, String>>)>;
+thread_local! {
+    static RESULTS: std::cell::RefCell<Results> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The jobs started for panels, for a test that proves a look starts none.
+#[cfg(test)]
+pub(crate) fn keys() -> Vec<String> {
+    RESULTS.with_borrow(|r| r.iter().map(|(key, _)| key.clone()).collect())
+}
+
 /// The bytes of a job a panel shows rather than saves (the #240 cut plan),
 /// for the request `key`; `None` while the web worker runs it. Native runs the
 /// job at once; the web build sends it to the export worker once per key and
 /// repaints when the bytes arrive. The last few keys stay cached.
 pub fn computed(key: &str, job: impl FnOnce() -> Job) -> Option<Result<Vec<u8>, String>> {
-    type Results = Vec<(String, Option<Result<Vec<u8>, String>>)>;
-    thread_local! {
-        static RESULTS: std::cell::RefCell<Results> = const { std::cell::RefCell::new(Vec::new()) };
-    }
     if let Some(hit) = RESULTS.with_borrow(|r| r.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())) {
         return hit;
     }

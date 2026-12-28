@@ -657,33 +657,22 @@ fn member_summary(lang: Lang, row: &Value) -> Vec<(String, String)> {
 /// The setup typed in the window over the last one applied, range-checked as
 /// Studio's inputs (tilt ±45°, extensions ±100 mm; #245 allowances 0–50 mm). A
 /// view shows only some of these fields; the others keep their applied values.
-/// An `Err` names the box that is out of range.
-fn setup_from(
-    app: &BikeCraftApp,
-    form: &Form,
-    draft: &[String],
-    sel: &BTreeMap<String, String>,
-) -> Result<Value, (&'static str, String)> {
-    let typed = |key: &str| form.fields.iter().zip(draft).find(|(f, _)| f.key == key).map(|(_, text)| text.trim());
-    let mut setup = setup_of(sel);
-    for &(key, field, unit, [min, max]) in SETUP_FIELDS {
-        if let Some(text) = typed(key) {
-            let v = parse(app.settings.units, unit, text)
-                .filter(|v| (min..=max).contains(v))
-                .ok_or_else(|| (key, app.lang().t("shop.invalidFixture").to_string()))?;
-            setup[field] = json!(v);
+fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
+    let lang = app.lang();
+    let units = app.settings.units;
+    let invalid = || lang.t("shop.invalidFixture").to_string();
+    let mut setup = setup_of(&app.panel().map(|p| p.sel.clone()).unwrap_or_default());
+    for (key, field, unit, [min, max]) in SETUP_FIELDS {
+        if let Some(text) = typed(app, key) {
+            let v =
+                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.mark_panel_field(key, invalid()))?;
+            setup[*field] = json!(v);
         }
     }
-    if let Some(origin) = typed("origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)) {
+    if let Some(origin) = typed(app, "origin").filter(|o| ORIGINS.iter().any(|(v, _)| v == o)) {
         setup["origin"] = json!(origin);
     }
     Ok(setup)
-}
-
-fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
-    let form = app.form().unwrap_or_default();
-    let (draft, sel) = app.panel().map(|p| (p.draft.clone(), p.sel.clone())).unwrap_or_default();
-    setup_from(app, &form, &draft, &sel).map_err(|(key, message)| app.mark_panel_field(key, message))
 }
 
 /// (field key, setup key, unit, range) of the typed setup.
@@ -696,25 +685,6 @@ const SETUP_FIELDS: &[(&str, &str, Unit, [f64; 2])] = &[
     ("bb_left", "bb_left_allowance_mm", Unit::Mm, [0.0, 50.0]),
     ("bb_drive", "bb_drive_allowance_mm", Unit::Mm, [0.0, 50.0]),
 ];
-
-/// What [`workshop_action`]'s Apply would refuse, for `BikeCraftApp::still_refused`
-/// after a list changes. Only the fixture view has a list that is typed with its boxes
-/// (the origin): every other view is `None`, and its refusal goes until the next press.
-/// It solves outside the kept reports; the caller keeps the last failure.
-pub(crate) fn check_apply(
-    app: &BikeCraftApp,
-    form: &Form,
-    draft: &[String],
-    sel: &BTreeMap<String, String>,
-) -> Option<Result<(), String>> {
-    if workshop_view(app) != "fixture" {
-        return None;
-    }
-    Some(setup_from(app, form, draft, sel).map_err(|(_, message)| message).and_then(|setup| {
-        let payload = json!({"setup": setup, "document": app.doc().document});
-        app.engine.query("frame.workshop", payload).map(drop).map_err(|error| workshop_error(app.lang(), &error))
-    }))
-}
 
 #[inline(never)]
 pub(crate) fn workshop_action(app: &mut BikeCraftApp, key: &str) -> Outcome {

@@ -1771,10 +1771,13 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     } else {
         ("✓", tr("driveConfig.fitsVerdict"), t.success)
     };
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(mark).font(theme::font_semibold(size::FONT_LABEL)).color(color));
-        ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(color));
-    });
+    // No green verdict beside a refusal, or over a typed value that Apply would refuse.
+    if mark != "✓" || c.error.is_none() && c.rejected_input().is_none() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(mark).font(theme::font_semibold(size::FONT_LABEL)).color(color));
+            ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(color));
+        });
+    }
     for f in &findings {
         let color = if f.level == Level::Block { t.error } else { t.warning };
         ui.horizontal_wrapped(|ui| {

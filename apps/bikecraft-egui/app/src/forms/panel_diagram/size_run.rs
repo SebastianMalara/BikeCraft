@@ -2,7 +2,7 @@
 use crate::forms::diagram::{self, Slot, Spec};
 use egui::{Id, Ui};
 
-use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
+use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, unsaid, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
 use crate::export_job;
 use bikecraft_core::size_run::{self, active};
 use bikecraft_sheet_pdf::job::Job;
@@ -497,7 +497,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     let next = state.update(app, body);
     let mut notice_rect = None;
     // By the create button: why it is grey, when that is not on screen elsewhere.
-    let footnote = if invalid_steps(&state) {
+    // One reason at a time, chosen here for the strip, the line, the live region and the
+    // description: the window's refusal, else a step that is no number.
+    let step_only = invalid_steps(&state) && state.refused.is_none();
+    let footnote = if step_only {
         Some(lang.t("run.sizeRun.number").to_owned())
     } else {
         state.refused.as_ref().filter(|_| state.unseen).map(|(_, said)| said.clone())
@@ -550,9 +553,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             state.boxes.clear();
             setup(&mut state, ui, lang, app.engine.svg_options());
             let fresh = state.key == state.request_key(app);
-            let bad_step = invalid_steps(&state);
+            let step_only = invalid_steps(&state) && state.refused.is_none();
             let error = !state.error.is_empty() || state.invalid_label;
-            let message = if bad_step {
+            let message = if step_only {
                 lang.t("run.sizeRun.number")
             } else if let Some((_, said)) = state.refused.as_ref().filter(|_| fresh) {
                 said
@@ -582,7 +585,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             let notice = ui.make_persistent_id("size-run-notice");
             if !ui.data(|d| d.get_temp::<String>(notice)).is_some_and(|previous| previous == message) {
                 ui.data_mut(|d| d.insert_temp(notice, message.to_owned()));
-                if bad_step || error && fresh {
+                if step_only || error && fresh {
                     app.announcements.alert(message);
                 } else if !message.is_empty() {
                     app.announcements.status(message);
@@ -590,11 +593,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             let message = message.to_owned();
             let below = state.under.as_ref().is_some_and(|(_, said)| *said == message);
-            let caption = (!bad_step && !below && !message.is_empty()).then(|| {
+            let caption = (!step_only && !below && !message.is_empty()).then(|| {
                 if notice_rect.is_some() {
-                    let font = bikecraft_ui_kit::theme::font(bikecraft_ui_kit::theme::size::FONT_SMALL);
-                    let galley = ui.painter().layout(message, font, app.tokens.error, ui.available_width());
-                    ui.allocate_exact_size(galley.size(), egui::Sense::hover()).1.id
+                    unsaid(ui, &message).id
                 } else {
                     ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id
                 }
@@ -645,8 +646,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         if state.unseen == seen {
             state.unseen = !seen;
             // The other place is drawn before anything is shown: a frame has one copy,
-            // never two or none. The box being held may have used the second pass.
-            body.ctx().options_mut(|o| o.max_passes = o.max_passes.max(3.try_into().expect("not zero")));
+            // never two or none (`app.rs` allows this window the pass it takes).
             body.ctx().request_discard("the reason moves");
             body.ctx().request_repaint();
         }

@@ -556,7 +556,7 @@ impl Engine {
     /// What the last refused call left, for a test that proves a check leaves it alone.
     #[cfg(test)]
     pub(crate) fn kept(&self) -> String {
-        format!("{:?}", self.last.lock().ok().and_then(|last| last.clone()).map(|f| f.text))
+        format!("{:?}", self.last.lock().ok().and_then(|last| last.clone()))
     }
 
     /// `ask` calls made only to find out something: what the last refused call left

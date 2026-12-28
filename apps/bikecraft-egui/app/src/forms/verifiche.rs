@@ -681,6 +681,8 @@ fn uci(ctx: &Ctx) -> Form {
     let args = if args.is_null() { json!({"profile":profile,"measurements":{}}) } else { args };
     match cached(ctx, "uci", "project.uci", args.clone()) {
         Ok(report) => {
+            // No "within limits" beside a refused value: it is of the values saved before.
+            let refused = ctx.app.panel().is_some_and(|p| p.error.is_some());
             let entries = report["checks"].as_array().into_iter().flatten();
             let rows = entries
                 .clone()
@@ -701,7 +703,10 @@ fn uci(ctx: &Ctx) -> Form {
                     };
                     vec![
                         localized(ctx, "uci.field.", id),
-                        localized(ctx, "uci.state.", row["status"].as_str().unwrap_or("needs_measurement")),
+                        match row["status"].as_str().unwrap_or("needs_measurement") {
+                            "within_limits" if refused => "—".into(),
+                            status => localized(ctx, "uci.state.", status),
+                        },
                         fmt(&row["value"]),
                         limit,
                         localized(ctx, "uci.basis.", row["basis"].as_str().unwrap_or("missing")),
@@ -750,9 +755,18 @@ fn apply_check(d: &Draft) -> Outcome {
     if let Some((_, slot, op, args)) =
         check_request(&ctx, d.form, d.cmd, action, inputs).map_err(|(key, message)| said(key, message))?
     {
-        cached(&ctx, slot, op, args)?;
+        cached(&ctx, slot, op, args).map_err(|e| prerequisite(&ctx, e))?;
     }
     run_with_button(d)
+}
+
+/// The core's refusal of hands and levers on a frame with no handlebar, in words.
+fn prerequisite(ctx: &Ctx, error: String) -> String {
+    if error.contains("requires a fitted cockpit") && ctx.lang.has("diagram.check_steering.need_cockpit") {
+        ctx.t("diagram.check_steering.need_cockpit")
+    } else {
+        error
+    }
 }
 
 /// What the panel's button asks the core: state key, cache slot, operation and arguments.
@@ -800,12 +814,22 @@ fn check_request(
                     }
                 }
                 if mounted["left"].is_null() && mounted["right"].is_null() {
-                    // A size typed for a lever that is not ticked is what the sentence is about.
-                    let stray = ["left", "right"]
-                        .iter()
-                        .flat_map(|side| ["radius", "start0", "start1", "start2", "end0", "end1", "end2"].map(|key| format!("{side}:{key}")))
-                        .find(|key| inputs[key].is_number());
-                    return Err((stray, ctx.t("steering.mountedNeedShapes")));
+                    // A size no lever can have is wrong ticked or not: the core's own limits.
+                    for side in ["left", "right"] {
+                        for part in ["radius", "start0", "start1", "start2", "end0", "end1", "end2"] {
+                            let (min, max) = if part == "radius" { (1., 50.) } else { (-250., 250.) };
+                            let key = format!("{side}:{part}");
+                            if inputs[&key].as_f64().is_some_and(|v| !(min..=max).contains(&v)) {
+                                let label = form.field(&key).map_or(key.as_str(), |f| f.label.as_str());
+                                let (min, max) = (ctx.mm(Some(min)), ctx.mm(Some(max)));
+                                let message =
+                                    ctx.lang.f("geometry.range.closed", &[("field", label), ("min", &min), ("max", &max)]);
+                                return Err((Some(key), message));
+                            }
+                        }
+                    }
+                    // No shape at all is a rule about the hands and levers together: no box.
+                    return Err((None, ctx.t("steering.mountedNeedShapes")));
                 }
                 args["mounted_clearance"] = mounted;
             }
@@ -854,7 +878,7 @@ fn run_check(app: &mut BikeCraftApp, action: &str) -> Outcome {
         Err((None, message)) => return Err(message),
     };
     let Some((state_key, slot, op, args)) = request else { return Ok(None) };
-    cached(&context(app), slot, op, args.clone())?;
+    cached(&context(app), slot, op, args.clone()).map_err(|e| prerequisite(&context(app), e))?;
     store(app, &state_key, &args);
     Ok(None)
 }

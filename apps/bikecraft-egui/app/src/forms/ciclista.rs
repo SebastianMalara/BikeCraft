@@ -1,7 +1,7 @@
 //! Rider profile, posture, pedal fit and assisted fit.
 
 use crate::i18n::Lang;
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+use std::{cell::Cell, cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use bikecraft_core::anthropometry::{self, BodyInputs, ReferenceGroup};
 use serde_json::{Map, Value, json};
@@ -88,6 +88,8 @@ type Report = Result<Rc<Value>, String>;
 type Kept = (Value, Report, Option<crate::engine::Fail>);
 
 thread_local! {
+    /// Set while [`aside`] runs: what is solved then is not kept.
+    static ASIDE: Cell<bool> = const { Cell::new(false) };
     // Forms are built during layout. Keep the last result per named request,
     // including errors, so repeated frames never rerun a core study.
     static REPORTS: RefCell<BTreeMap<&'static str, Kept>> = const { RefCell::new(BTreeMap::new()) };
@@ -96,21 +98,25 @@ thread_local! {
 pub(super) fn cached(ctx: &Ctx, slot: &'static str, op: &str, params: Value) -> Report {
     let doc = &ctx.app.doc().document;
     REPORTS.with_borrow_mut(|reports| {
-        let entry = reports.entry(slot).or_insert_with(|| (Value::Null, Ok(Rc::new(Value::Null)), None));
-        let hits = entry.0["document"] == *doc
-            && params.as_object().is_some_and(|p| {
-                entry.0.as_object().is_some_and(|cached| cached.len() == p.len() + 1)
-                    && p.iter().all(|(key, value)| entry.0.get(key) == Some(value))
-            });
-        if !hits {
-            let mut payload = params;
-            payload["document"] = doc.clone();
-            let result = ctx.app.engine.query(op, payload.clone()).map(Rc::new);
-            let fail = ctx.app.engine.taken(&result);
-            *entry = (payload, result, fail);
+        let hit = reports.get(slot).filter(|entry| {
+            entry.0["document"] == *doc
+                && params.as_object().is_some_and(|p| {
+                    entry.0.as_object().is_some_and(|cached| cached.len() == p.len() + 1)
+                        && p.iter().all(|(key, value)| entry.0.get(key) == Some(value))
+                })
+        });
+        if let Some(entry) = hit {
+            ctx.app.engine.put_back(&entry.2);
+            return entry.1.clone();
         }
-        ctx.app.engine.put_back(&entry.2);
-        entry.1.clone()
+        let mut payload = params;
+        payload["document"] = doc.clone();
+        let result = ctx.app.engine.query(op, payload.clone()).map(Rc::new);
+        if !ASIDE.get() {
+            let fail = ctx.app.engine.taken(&result);
+            reports.insert(slot, (payload, result.clone(), fail));
+        }
+        result
     })
 }
 
@@ -118,11 +124,17 @@ pub(crate) fn context(app: &BikeCraftApp) -> Ctx<'_> {
     Ctx { lang: app.lang(), units: app.settings.units, app, sel: &app.panel().expect("active form").sel }
 }
 
-/// `ask` calls made only to find out something: the kept results are as they were afterwards.
+/// The kept requests and what they gave, for a test that proves a look leaves them alone.
+#[cfg(test)]
+pub(crate) fn kept() -> String {
+    REPORTS.with_borrow(|reports| reports.iter().map(|(slot, kept)| format!("{slot} {} {:?}", kept.0, kept.2)).collect())
+}
+
+/// `ask` calls made only to find out something: the kept results are only read.
 pub(crate) fn aside<T>(ask: impl FnOnce() -> T) -> T {
-    let before = REPORTS.with_borrow(Clone::clone);
+    ASIDE.set(true);
     let answer = ask();
-    REPORTS.with_borrow_mut(|reports| *reports = before);
+    ASIDE.set(false);
     answer
 }
 

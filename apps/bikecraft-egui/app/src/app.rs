@@ -198,6 +198,8 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    /// The places in `draft` of the checkboxes and lists.
+    picks: Vec<usize>,
     /// The box the action under way says its refusal is about.
     aim: Option<usize>,
     /// The keys of the boxes changed for the press that was last refused.
@@ -965,7 +967,13 @@ impl BikeCraftApp {
         if p.error.is_none() {
             return;
         }
-        let gone = p.draft == p.draft_base || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
+        // A window that works by its own button does not judge a choice: it takes the
+        // refusal away without looking, and the next press says it again if it is true.
+        let picked = matches!(p.cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list")
+            && p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
+        let gone = picked
+            || p.draft == p.draft_base
+            || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
         if let Some(p) = self.panel_mut().filter(|_| gone) {
             p.clear_error();
         }
@@ -981,30 +989,20 @@ impl BikeCraftApp {
             return None;
         }
         let said = &p.failed.as_ref()?.text;
-        let form = self.form()?;
-        let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
-            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
-        });
-        // A window that works by its own button is judged by its matching check when one exists.
-        if !switched || form.fields.len() != p.draft.len() {
-            return None;
-        }
-        // Asking changes nothing: no kept result and no last failure.
+        // Asking leaves no trace: the form and Apply keep no report and no failure.
         let ask = || {
-            Some(if form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
-                let check = match p.cmd {
-                    "longtail" | "power_unit" => crate::forms::studi::check_apply(self, p.cmd, &form, &p.draft, &p.sel),
-                    "tube_stock" | "cut_list" => crate::forms::officina_door::check_apply(self, &form, &p.draft, &p.sel),
-                    _ => return None,
-                };
-                // No answer without new work: the refusal goes, and the next press says it again.
-                check.unwrap_or(Ok(()))
-            } else {
-                crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel).map(|_| ()).map_err(|(_, again)| again)
-            })
+            let form = self.form()?;
+            let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
+                was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
+            });
+            // A window that works by its own button is not judged by Apply either.
+            if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
+                return None;
+            }
+            let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
+            Some(matches!(answer, Err((_, again)) if again == *said))
         };
-        let answer = self.engine.aside(|| crate::forms::ciclista::aside(ask))?;
-        Some(matches!(answer, Err(again) if again == *said))
+        self.engine.aside(|| crate::forms::ciclista::aside(ask))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
@@ -1616,6 +1614,11 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        let picks = form.as_ref().map_or_else(Vec::new, |form| {
+            use crate::forms::Kind;
+            let pick = |f: &crate::forms::Field| matches!(f.kind, Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_));
+            form.fields.iter().enumerate().filter_map(|(i, f)| pick(f).then_some(i)).collect()
+        });
         // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
         let mut kept = Vec::new();
         if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
@@ -1652,6 +1655,7 @@ impl BikeCraftApp {
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
             p.transient_draft = transient;
+            p.picks = picks;
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
@@ -4125,6 +4129,9 @@ impl BikeCraftApp {
             self.prompt = Some(Prompt::Quit);
         }
         self.dialog_focus.begin(&ctx);
+        // The size run's reason moves between two places, on top of a held box: a third pass there only.
+        let passes = if self.panel().is_some_and(|p| p.sizes.is_some()) { 3 } else { 2 };
+        ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(passes).expect("not zero"));
         self.pump(&ctx);
         #[cfg(target_os = "macos")]
         if let Some(m) = &self.menu {

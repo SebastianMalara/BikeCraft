@@ -590,7 +590,10 @@ fn seating(c: &Ctx, saddle: bool) -> Form {
                 (Some(depth), Some(insertion)) if insertion <= depth => "seat.fits",
                 _ => "seat.exceeds",
             };
-            form.notes.push(c.t(status));
+            // No "fits" beside a refused value: it is of the values saved before.
+            if status != "seat.fits" || c.app.panel().is_none_or(|p| p.error.is_none()) {
+                form.notes.push(c.t(status));
+            }
         }
     }
     inspector(c, &mut form, &[if saddle { "saddle" } else { "seatpost" }]);

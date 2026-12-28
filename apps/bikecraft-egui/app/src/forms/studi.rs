@@ -998,27 +998,7 @@ fn validate(draft: &Draft) -> Outcome {
     Ok(None)
 }
 
-/// Apply's request, judged as far as no solve is needed: what to solve and the box a
-/// refusal of it belongs to, or `None` when nothing would be written.
-fn request(ctx: &Ctx, study: Study, form: &Form, draft: &[String], key: &str) -> Result<Option<(Option<usize>, Value)>, super::FormError> {
-    let edits = super::changed_with_focus(ctx.app, form, draft)?;
-    let source_changed =
-        ctx.sel.get(SOURCE).is_some_and(|source| source != study.default_source(ctx.app)) || ctx.sel.contains_key(POWER_PREVIEW);
-    if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
-        return Ok(None);
-    }
-    let required = edits.iter().find(|(field, value)| {
-        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
-    });
-    let box_of = |edit: &(&Field, Value)| form.fields.iter().position(|row| row.key == edit.0.key);
-    if let Some(edit) = required {
-        return Err((box_of(edit), ctx.lang.f("field_invalid", &[("field", &edit.0.label), ("text", "")])));
-    }
-    let field = edits.first().and_then(box_of);
-    Ok(Some((field, edited_inputs(ctx, study, edits))))
-}
-
-/// The sentence of a solve Apply refused. A rule with its data is worded where the
+/// The sentence of a solve that was refused. A rule with its data is worded where the
 /// panel shows it: keep the core's text.
 fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
     if matches!(ctx.app.engine.failure(error.clone()).core, Some(Some(_))) {
@@ -1028,26 +1008,6 @@ fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
     } else {
         super::diagram::study_error(ctx.lang, form, &error)
     }
-}
-
-/// What [`action`]'s Apply would refuse, for `BikeCraftApp::still_refused` after a list
-/// changes. It solves outside the kept report; the caller keeps the last failure.
-pub(crate) fn check_apply(
-    app: &BikeCraftApp,
-    cmd: &'static str,
-    form: &Form,
-    draft: &[String],
-    sel: &std::collections::BTreeMap<String, String>,
-) -> Option<Result<(), String>> {
-    let study = Study::from_command(cmd).filter(|s| matches!(s, Study::Longtail | Study::Power))?;
-    let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel };
-    Some(match request(&ctx, study, form, draft, WINDOW_APPLY) {
-        Ok(None) => Ok(()),
-        Ok(Some((_, inputs))) => {
-            solve(&ctx, study, &inputs, &study.source(&ctx)).map(drop).map_err(|error| refusal(&ctx, study, form, error))
-        }
-        Err((_, error)) => Err(error),
-    })
 }
 
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
@@ -1061,18 +1021,30 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if !form.field(key).is_some_and(|field| field.enabled) {
         return Ok(None);
     }
-    let (field, mut inputs) = match request(&ctx, study, &form, &panel.draft, key) {
-        Ok(Some(request)) => request,
-        Ok(None) => {
-            app.reset_draft();
-            return Ok(None);
-        }
+    let edits = match super::changed_with_focus(app, &form, &panel.draft) {
+        Ok(edits) => edits,
         Err((field, error)) => {
             return Err(app.focus_panel_error(field, error));
         }
     };
-    let solved = match preview(&ctx, study, &inputs).map_err(|error| refusal(&ctx, study, &form, error)) {
-        Ok(solved) => solved,
+    let source_changed = selection_pending(app, panel);
+    if study != Study::Power && key == WINDOW_APPLY && edits.is_empty() && !source_changed {
+        app.reset_draft();
+        return Ok(None);
+    }
+    let required = edits.iter().find(|(field, value)| {
+        value.is_null() && (study != Study::Longtail || !matches!(field.key.as_str(), "load_height_mm" | "load_width_mm"))
+    });
+    let invalid = required.map(|(field, _)| ctx.lang.f("field_invalid", &[("field", &field.label), ("text", "")]));
+    let field = required.or_else(|| edits.first()).and_then(|(f, _)| form.fields.iter().position(|row| row.key == f.key));
+    let solved = if let Some(error) = invalid {
+        Err(error)
+    } else {
+        let inputs = edited_inputs(&ctx, study, edits);
+        preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| refusal(&ctx, study, &form, error))
+    };
+    let (solved, mut inputs) = match solved {
+        Ok(value) => value,
         Err(error) => {
             return Err(app.focus_panel_error(field, error));
         }
@@ -1150,11 +1122,15 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     let mut edits = super::changed(app, &form, &panel.draft)?;
     edits.push((field, json!(value)));
     let inputs = edited_inputs(&ctx, study, edits);
-    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &form, &error));
+    // Said as Apply says it, and the whole failure goes on to the panel: it marks the box
+    // and words the sentence again when the late texts arrive.
+    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| refusal(&ctx, study, &form, error));
+    let fail = app.engine.taken(&checked);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
     }
     app.reset_draft();
+    app.engine.put_back(&fail);
     checked.map(|()| None)
 }
 

@@ -98,6 +98,12 @@ fn fixed_row<R>(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> R) -> R 
     ui.scope_builder(egui::UiBuilder::new().scope_id(id), |ui| ui.horizontal_wrapped(add).inner).inner
 }
 
+/// A sentence's place without the sentence: laid out as `ui.label` lays it out, so that
+/// nothing moves when it is said elsewhere, and neither painted nor read.
+fn unsaid(ui: &mut Ui, said: &str) -> egui::Response {
+    egui::Label::new(said).layout_in_ui(ui).2
+}
+
 /// Says a refusal directly under the row of boxes `drawn` holds, if it is about one of
 /// them. The ids below, and so the focus, are the same with and without it.
 fn say(ui: &mut Ui, under: &Option<(String, String)>, at: &mut Option<egui::Id>, drawn: &[(String, egui::Id)]) {
@@ -106,11 +112,9 @@ fn say(ui: &mut Ui, under: &Option<(String, String)>, at: &mut Option<egui::Id>,
         return;
     };
     let hidden = ui.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("size-run-unseen"))).unwrap_or(false);
+    // While the strip above Create says it, its place here is kept.
     let caption = if hidden {
-        // Reserve the inline rect without painting or exposing a second copy when the strip above Create shows.
-        let font = theme::font(theme::size::FONT_SMALL);
-        let galley = ui.painter().layout(said.clone(), font, theme::tokens(ui.ctx()).error, ui.available_width());
-        ui.allocate_exact_size(galley.size(), egui::Sense::hover()).1
+        unsaid(ui, said)
     } else {
         ui.colored_label(theme::tokens(ui.ctx()).error, said)
     };

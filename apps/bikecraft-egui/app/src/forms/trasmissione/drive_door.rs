@@ -750,4 +750,34 @@ mod tests {
             }
         }
     }
+
+    /// Configura gives no green verdict while a typed value is refused, and an alert
+    /// that a valid Apply answered is not left behind.
+    #[test]
+    fn a_refused_count_has_no_green_verdict_and_its_alert_goes_when_answered() {
+        let lang = Lang::It;
+        let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+        open(&mut h, crate::app::DRIVE_CONFIG);
+        h.run_steps(4);
+        let verdict = lang.t("driveConfig.fitsVerdict");
+        let shown = |h: &egui_kittest::Harness<'static, State>| h.query_all_by(|n| n.value().as_deref() == Some(verdict)).count();
+        assert_eq!(shown(&h), 1, "no verdict to start with");
+        let held = app(&mut h).panel().unwrap().drive.as_ref().unwrap().teeth_shown(true);
+        let type_rings = |h: &mut egui_kittest::Harness<'static, State>, held: &str, text: &str| {
+            h.query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(held)).next().expect("rings").focus();
+            h.run_steps(2);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text(text.into()));
+            h.run_steps(2);
+        };
+        type_rings(&mut h, &held, "50 / 50");
+        assert!(!app(&mut h).apply_drive());
+        h.run_steps(8);
+        assert_eq!(shown(&h), 0, "green verdict beside the refusal");
+        assert!(!app(&mut h).announcements.heard().is_empty(), "not said");
+        type_rings(&mut h, "50 / 50", &held);
+        assert!(app(&mut h).apply_drive(), "{:?}", app(&mut h).panel().unwrap().drive.as_ref().unwrap().error);
+        h.run_steps(8);
+        assert_eq!(app(&mut h).announcements.heard(), "");
+    }
 }

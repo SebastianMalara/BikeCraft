@@ -1079,6 +1079,56 @@ mod tests {
         }
     }
 
+    /// One sequence on the same project per frame family: a station added, edited and
+    /// removed again leaves the frame as it was, for both kinds of station.
+    #[test]
+    fn a_station_added_edited_and_removed_leaves_the_frame_as_it_was() {
+        let resources = resources();
+        let mixte: Value = serde_json::from_str(include_str!("../../../examples/mixte-mounted-assembly-study.json")).unwrap();
+        let normal = crate::projects::new("gravel", None, &resources).unwrap();
+        for (family, mut doc, tube) in [
+            ("double-tube step-through", step_through_doc(&resources), "top_tube"),
+            ("mixte", mixte, "down_tube"),
+            ("normal", normal, "top_tube"),
+        ] {
+            for (list, key, end) in [("centreline_stations", "at", 1.0), ("stations", "s_mm", 1200.0)] {
+                let mut apply = |stations: &[(f64, f64)]| {
+                    let rows: Vec<Value> = stations
+                        .iter()
+                        .map(|&(at, height)| {
+                            let mut row = json!({"kind":"oval","width_mm":28.0,"height_mm":height,"wall_mm":0.9,"corner_radius_mm":0.0});
+                            row[key] = json!(at);
+                            row
+                        })
+                        .collect();
+                    let mut stock = json!({"source":"test","roll_deg":0.0,"bends":[]});
+                    stock[list] = json!(rows);
+                    if list == "stations" {
+                        stock["stock_length_mm"] = json!(end);
+                        stock["trim_start_mm"] = json!(0.0);
+                        stock["reverse"] = json!(false);
+                    }
+                    let mut overrides = serde_json::Map::new();
+                    overrides.insert(tube.into(), stock);
+                    let payload = json!({"document": doc, "changes": {"tube_overrides": overrides}});
+                    let reply = command("project.geometry", payload, &resources)
+                        .unwrap_or_else(|e| panic!("{family} {list} {stations:?}: {}", e.message));
+                    doc = reply["document"].clone();
+                    let frame = doc.get("frame").unwrap_or(&doc["geometry"]);
+                    let solved = command("frame.solve", json!({"document": frame}), &resources).unwrap();
+                    solved["tubes"].clone()
+                };
+                // Start, middle and end always stand; the added one is between them.
+                let (start, middle, last) = ((0.0, 35.0), (end / 2.0, 33.0), (end, 30.0));
+                let before = apply(&[start, middle, last]);
+                let added = apply(&[start, (end / 4.0, 32.0), middle, last]);
+                assert_ne!(added, before, "{family} {list}: the station changes the frame");
+                assert_ne!(apply(&[start, (end / 4.0, 40.0), middle, last]), added, "{family} {list}: the edit changes it");
+                assert_eq!(apply(&[start, middle, last]), before, "{family} {list}");
+            }
+        }
+    }
+
     /// An optional station is added and taken away again on frames of three starters.
     /// The joints follow the first declared height, as they did before centreline
     /// stations were read here, whatever the rest of the profile does.
