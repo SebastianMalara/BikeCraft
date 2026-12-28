@@ -2403,6 +2403,10 @@ impl BikeCraftApp {
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.note_press();
+            // Dropping a refusal answers it (a change of language does).
+            if e.is_none() && p.error.is_some() {
+                crate::forms::studi::answered(&mut p.sel);
+            }
             p.error = e;
             p.error_field = field;
             p.failed = fail;

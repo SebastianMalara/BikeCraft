@@ -3414,6 +3414,11 @@ fn a_refused_motor_support_leaves_its_sentence_nowhere() {
             }
         }
         h.run_steps(5);
+        // Whatever took the refusal away, its sentence went with it, in any language.
+        if error(&mut h).is_none() {
+            let now = app(&mut h).form().unwrap().notes;
+            assert!(now.iter().all(|note| !note.contains("650")), "{way}: {now:?}");
+        }
         if matches!(way, "kind" | "corrected" | "reopen") {
             assert_eq!(error(&mut h), None, "{way}");
             assert_eq!(still_said(&mut h, &said), Vec::<String>::new(), "{way}");
