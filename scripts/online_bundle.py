@@ -1,4 +1,6 @@
 """Shared build metadata, privacy validation and response headers for Online."""
+from __future__ import annotations
+
 import hashlib
 import json
 from pathlib import Path
