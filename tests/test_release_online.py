@@ -158,7 +158,8 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
-@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served'])
+@pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
+                                   'guide_missing'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
@@ -190,9 +191,21 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
                 return 200, {}, b'{}'
             # Cloudflare answers with a relative Location.
             return 301, {'location': '/'}, b''
+        if suffix in guides:
+            guides_seen.append(suffix)
+            if fault == 'guide_missing' and suffix == 'guide-fr':
+                return 404, {}, b''
+            return 200, {}, b'<html><section id="elaborati">'
+        if suffix in moved:
+            moved_seen.append(suffix)
+            assert kwargs == {'follow': False}
+            return 301, {'location': moved[suffix]}, b''
         assert suffix in ('_headers', 'api/project')
         return 404, {}, b''
 
+    guides = ['guide', 'guide-en', 'guide-de', 'guide-es', 'guide-fr', 'guide-pt']
+    moved = {'selfhost-sources.tsv': '/third-party-sources.tsv', 'guide-figures/results.webp': '/guide#elaborati'}
+    guides_seen, moved_seen = [], []
     retired = [p.lstrip('/').replace('*', '0000/studio.js') for p in release.RETIRED_STUDIO]
     retired_seen = []
     monkeypatch.setattr(release, 'fetch', fetch)
@@ -200,6 +213,11 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
     monkeypatch.setattr(release, 'run', lambda command, **kwargs: browser_calls.append(command))
     if fault == 'retired_studio_served':
         with pytest.raises(release.ReleaseError, match='/static-demo-config.json answers 200'):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
+        return
+    if fault == 'guide_missing':
+        with pytest.raises(release.ReleaseError, match='/guide-fr: status 404'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert not browser_calls
         return
@@ -212,6 +230,7 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
         assert retired_seen == retired and 'index.html' in retired and '_studio/0000/studio.js' in retired
+        assert guides_seen == guides and moved_seen == list(moved)
     else:
         with pytest.raises(release.ReleaseError, match='bikecraft_sheet_pdf_bg.wasm: status 404'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)

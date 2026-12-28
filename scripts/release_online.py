@@ -47,7 +47,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from stage_egui_online import RETIRED_STUDIO
+from stage_egui_online import GUIDES, MOVED, RETIRED_STUDIO
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "dist" / "bikecraft-online"
@@ -279,6 +279,17 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
         raise ReleaseError("The stable /privacy address did not reach the notice.")
     print(f"privacy.html?lang=de: {status} {location or ''} (language parameter kept)".rstrip())
 
+    for page in GUIDES:
+        status, _, body = fetch(base + page)
+        if status != 200 or b'id="elaborati"' not in body:
+            raise ReleaseError(f"/{page}: status {status} or not the guide")
+    for path, target in MOVED.items():
+        status, headers, _ = fetch(base + path.lstrip("/"), follow=False)
+        location = urllib.parse.urljoin(base, headers.get("location", ""))
+        if status != 301 or location != base + target.lstrip("/"):
+            raise ReleaseError(f"{path} answers {status} to {location!r}, expected 301 to {target}")
+    print(f"Guides: {len(GUIDES)} pages; {len(MOVED)} moved addresses answer 301")
+
     # The retired web Studio's paths answer 301 to the start page, which answers 200 above.
     for path in RETIRED_STUDIO:
         sample = path.lstrip("/").replace("*", "0000/studio.js")
@@ -440,7 +451,7 @@ def main() -> int:
 
         step("3. Release gate tests")
         run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
-             "tests/test_egui_stage_headers.py",
+             "tests/test_egui_stage_headers.py", "tests/test_guide_bundle.py", "tests/test_privacy_bundle.py",
              "-q", "-p", "no:cacheprovider"], env=python_env)
         step("4. Browser and HTTP proof from the production stage")
         check_staged(manifest["build_id"], python_env)

@@ -23,6 +23,10 @@ BUNDLE = ROOT / "dist/bikecraft-online"
 RETIRED_STUDIO = ("/index.html", "/index", "/favicon.svg", "/README.txt", "/serve-static.mjs",
                   "/static-demo-config.json", "/bikecraft-static-manifest.json", "/miter-cnc-example.json",
                   "/miter-cnc-drill-example.json", "/_studio/*")
+GUIDES = ("guide", "guide-en", "guide-de", "guide-es", "guide-fr", "guide-pt")
+# Published addresses whose content now lives elsewhere.
+MOVED = {"/selfhost-sources.tsv": "/third-party-sources.tsv",
+         "/guide-figures/results.webp": "/guide#elaborati"}
 
 
 def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
@@ -46,9 +50,10 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         shutil.copyfile(ROOT / "src/bikecraft/data/licenses/DejaVuSans.txt", out / "DejaVuSans.txt")
         (out / "privacy-config.json").write_text(json.dumps(privacy, ensure_ascii=False), encoding="utf-8")
         with (out / "_redirects").open("a", encoding="utf-8") as redirects:
-            for page in ("privacy", "guide", "guide-en", "guide-de", "guide-es", "guide-fr", "guide-pt"):
+            for page in ("privacy", *GUIDES):
                 redirects.write(f"/{page} /{page}.html 200\n")
-            redirects.write("/selfhost-sources.tsv /third-party-sources.tsv 301\n")
+            for path, target in MOVED.items():
+                redirects.write(f"{path} {target} 301\n")
             for path in RETIRED_STUDIO:
                 redirects.write(f"{path} / 301\n")
         build = build_id(out, commit)
