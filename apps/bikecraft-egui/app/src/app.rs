@@ -55,6 +55,24 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// Static field key for BikeGeoCalc JSON rows whose coordinate-derived value may differ from the file.
+fn static_field_name(field: &str) -> Option<&'static str> {
+    match field {
+        "reach" => Some("reach"),
+        "stack" => Some("stack"),
+        "head_angle" => Some("head_angle"),
+        "head_length" => Some("head_length"),
+        "seat_angle" => Some("seat_angle"),
+        "seat_length" => Some("seat_length"),
+        "chainstay" => Some("chainstay"),
+        "bb_drop" => Some("bb_drop"),
+        "wheel_radius" => Some("wheel_radius"),
+        "stem_length_mm" => Some("stem_length_mm"),
+        "spacer_stack_mm" => Some("spacer_stack_mm"),
+        _ => None,
+    }
+}
+
 /// "Opened: name", with the space French puts before a colon.
 pub fn opened_notice(lang: Lang, name: &str) -> String {
     let space = if lang == Lang::Fr { " " } else { "" };
@@ -109,16 +127,74 @@ pub enum CsvPreset {
     File(String, Value),
 }
 
+/// Cached ground reference readings for one import review document.
+#[derive(Clone, Debug)]
+pub struct ReferenceSolve {
+    /// Signed `frame_head_angle - ground_head_angle`: positive means front sits higher on ground.
+    pub tilt: f64,
+    pub ground: Vec<(&'static str, f64)>,
+}
+
+/// Cache key inside one open review's [`ImportRefCache`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefKey {
+    pub row: Option<usize>,
+    pub preset: String,
+    pub csv_length: Option<String>,
+    pub csv_angle: Option<String>,
+    pub units: crate::settings::Units,
+    pub lang: Lang,
+}
+
+/// Review-scoped reference-solve cache: owned by [`ImportReview`], borrowed on hit
+/// without cloning documents, stores both successes and failures, dropped on close.
+#[derive(Clone, Debug, Default)]
+pub struct ImportRefCache {
+    entries: std::collections::HashMap<RefKey, (Value, Result<ReferenceSolve, String>)>,
+    /// Number of actual `solve_reference` calls performed for this review.
+    pub solves: usize,
+}
+
+impl ImportRefCache {
+    pub fn get(&self, key: &RefKey, doc: &Value) -> Option<&Result<ReferenceSolve, String>> {
+        self.entries.get(key).and_then(|(cached_doc, res)| (cached_doc == doc).then_some(res))
+    }
+
+    pub fn insert(&mut self, key: RefKey, doc: Value, res: Result<ReferenceSolve, String>) {
+        self.entries.insert(key, (doc, res));
+    }
+}
+
+/// One numeric or text dimension reported by an import source, formatted at draw time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SourceRow {
+    pub field: Option<String>,
+    /// File property key (e.g. `FORK0L`), when the source has one.
+    pub source_key: Option<String>,
+    /// Raw file value and unit (e.g. `380.0`, `"mm"`), never replaced with normalized omissions.
+    pub value: Value,
+    pub unit: String,
+    /// Converted BikeCraft measure `(field, value, unit)` when `value` was converted.
+    pub converted: Option<(&'static str, f64, &'static str)>,
+    /// `true` when calculated by BikeCraft rather than read verbatim from the file.
+    pub calculated: bool,
+}
+
+impl SourceRow {
+    /// Canonical geometry field used to link diagram letters and ground readings.
+    pub fn canonical_field(&self) -> Option<&str> {
+        self.converted.map(|(f, _, _)| f).or(self.field.as_deref())
+    }
+}
+
 /// One model (row) of a CSV import.
 pub struct CsvModel {
     /// Zero-based data row after the header.
     pub row: usize,
     pub name: String,
     pub document: Value,
-    /// (label, value) of the imported dimensions.
-    pub rows: Vec<(String, String)>,
-    /// Raw geometry field key corresponding to each entry in `rows`.
-    pub row_keys: Vec<Option<String>>,
+    /// Source dimensions read from the CSV row (including explicit zeros).
+    pub rows: Vec<SourceRow>,
 }
 
 impl CsvModel {
@@ -183,14 +259,8 @@ impl CsvImport {
 pub struct Imported {
     pub document: Value,
     pub name: String,
-    /// (label, value) of the dimensions read from the source.
-    pub rows: Vec<(String, String)>,
-    /// Raw geometry field key corresponding to each entry in `rows`.
-    pub row_keys: Vec<Option<String>>,
-    /// Converted value shown on the second line when `rows[i]` shows the raw file number.
-    pub row_converted: Vec<Option<String>>,
-    /// `true` when `rows[i]` was calculated by BikeCraft rather than read verbatim from the file.
-    pub row_calculated: Vec<bool>,
+    /// Source dimensions reported by the importer, formatted at draw time.
+    pub rows: Vec<SourceRow>,
     pub notes: Vec<String>,
 }
 
@@ -204,6 +274,8 @@ pub struct ImportReview {
     pub solve_error: Option<String>,
     /// Non-error disabled reason announced politely (e.g. `Choose at least one row.`).
     pub reason_status: Option<String>,
+    /// Borrowed per-review reference-solve cache; dropped when the review closes.
+    pub ref_cache: ImportRefCache,
 }
 
 impl ImportReview {
@@ -3720,7 +3792,7 @@ impl BikeCraftApp {
         import_label(self.lang(), field)
     }
 
-    pub(crate) fn quantity(&self, value: &Value, unit: &str) -> String {
+    fn quantity(&self, value: &Value, unit: &str) -> String {
         let lang = self.lang();
         let units = self.settings.units;
         match (value.as_f64(), unit) {
@@ -3729,6 +3801,40 @@ impl BikeCraftApp {
             (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
             (None, _) => value.as_str().unwrap_or("—").to_string(),
         }
+    }
+
+    pub(crate) fn source_row_label(&self, row: &SourceRow) -> String {
+        let lang = self.lang();
+        let name = row.field.as_deref().map_or_else(String::new, |f| self.import_field(f));
+        match row.source_key.as_deref() {
+            Some(key) if !key.is_empty() => lang.f("import.pair", &[("label", &name), ("value", key)]),
+            _ => name,
+        }
+    }
+
+    pub(crate) fn source_row_value_text(&self, row: &SourceRow) -> String {
+        if let (Some(field), Some(v)) = (row.field.as_deref(), row.value.as_f64()) {
+            if field == "seat_angle" {
+                return format!("{}°", self.value_text(field, v));
+            }
+        }
+        self.quantity(&row.value, &row.unit)
+    }
+
+    pub(crate) fn source_row_converted_text(&self, row: &SourceRow) -> Option<(String, &'static str, f64)> {
+        let (field, val, unit) = row.converted?;
+        let val_text = if field == "seat_angle" {
+            format!("{}°", self.value_text(field, val))
+        } else {
+            self.quantity(&serde_json::json!(val), unit)
+        };
+        // For BikeGeoCalc direct JSON rows (`row.field == Some(field)`), omit the second line
+        // when the coordinate-derived BikeCraft number formats identically to the file's number.
+        if row.field.as_deref() == Some(field) && val_text == self.source_row_value_text(row) {
+            return None;
+        }
+        let text = format!("{} {val_text}", self.import_field(field));
+        Some((text, field, val))
     }
 
     /// Import a `.bcad` text over `preset` and show the review.
@@ -3748,25 +3854,48 @@ impl BikeCraftApp {
             let report = &import.report;
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();
-            let mut row_keys = Vec::new();
-            let mut row_converted = Vec::new();
             let file_values = &report["file_values"];
             for m in mapped {
                 let field = m["field"].as_str().unwrap_or("");
                 let key_name = m["key"].as_str().unwrap_or("");
                 let unit = m["unit"].as_str().unwrap_or("");
-                let label = lang.f("import.pair", &[("label", &self.import_field(field)), ("value", key_name)]);
-                let raw = file_values.get(key_name).filter(|v| v.as_f64() != m["value"].as_f64());
-                if let Some(raw_val) = raw {
-                    rows.push((label, self.quantity(raw_val, unit)));
-                    row_converted.push(Some(self.quantity(&m["value"], unit)));
-                } else {
-                    rows.push((label, self.quantity(&m["value"], unit)));
-                    row_converted.push(None);
+                let is_fork_axial = field == "fork_length" && matches!(key_name, "FORK0L" | "FORK1L" | "FORK2L");
+                let is_front_centre = field == "front_center" && key_name == "FCD textfield";
+                if let Some(raw_val) = file_values.get(key_name) {
+                    if let Some(conv) = m["value"].as_f64() {
+                        if is_fork_axial {
+                            rows.push(SourceRow {
+                                field: Some("fork_axial_length".to_owned()),
+                                source_key: Some(key_name.to_owned()),
+                                value: raw_val.clone(),
+                                unit: unit.to_owned(),
+                                converted: Some(("fork_length", conv, "mm")),
+                                calculated: false,
+                            });
+                            continue;
+                        }
+                        if is_front_centre {
+                            rows.push(SourceRow {
+                                field: Some("front_center_straight".to_owned()),
+                                source_key: Some(key_name.to_owned()),
+                                value: raw_val.clone(),
+                                unit: unit.to_owned(),
+                                converted: Some(("front_center", conv, "mm")),
+                                calculated: false,
+                            });
+                            continue;
+                        }
+                    }
                 }
-                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+                rows.push(SourceRow {
+                    field: (!field.is_empty()).then(|| field.to_owned()),
+                    source_key: (!key_name.is_empty()).then(|| key_name.to_owned()),
+                    value: m["value"].clone(),
+                    unit: unit.to_owned(),
+                    converted: None,
+                    calculated: false,
+                });
             }
-            let row_calculated = vec![false; rows.len()];
             let preset_name = self.starters.iter().find(|s| s.0 == preset).map_or(preset.clone(), |s| s.1.clone());
             let mut notes = vec![lang.f(
                 "import.presetNotes",
@@ -3785,16 +3914,19 @@ impl BikeCraftApp {
                 name: lang.f("import.projectBCAD", &[("version", &version), ("name", &name)]),
                 document: import.document,
                 rows,
-                row_keys,
-                row_converted,
-                row_calculated,
                 notes,
             }
         });
         // A file arriving is an attempt: the same refusal twice is said twice.
         self.announcements.retry();
-        self.import_review =
-            Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result, solve_error: None, reason_status: None });
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Bcad { text, preset, refused },
+            file,
+            result,
+            solve_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     fn worded_now(&self) -> Worded {
@@ -3823,29 +3955,76 @@ impl BikeCraftApp {
 
     /// Import a geometry-calculator file or link and show the review.
     pub fn review_bikegeocalc(&mut self, source: bikegeocalc::Source, file: String, text: &str) {
+        let raw_json: Option<serde_json::Map<String, Value>> = (source == bikegeocalc::Source::File)
+            .then(|| serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).ok().and_then(|v| v.as_object().cloned()))
+            .flatten();
+        let file_key = |field: &str| match field {
+            "reach" => Some("reach"),
+            "stack" => Some("stack"),
+            "head_angle" => Some("headTubeAngle"),
+            "head_length" => Some("headTubeLength"),
+            "seat_angle" => Some("seatTubeAngle"),
+            "seat_length" => Some("seatTubeCenterToTop"),
+            "chainstay" => Some("chainStayLength"),
+            "bb_drop" => Some("bottomBracketDrop"),
+            "wheel_radius" => Some("wheelRadius"),
+            "stem_length_mm" => Some("stemLength"),
+            "spacer_stack_mm" => Some("headsetSpacersStack"),
+            _ => None,
+        };
         let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
             let mut rows = Vec::new();
-            let mut row_keys = Vec::new();
-            let mut row_calculated = Vec::new();
             for (is_calc, k) in [(false, "read"), (true, "derived")] {
                 for m in r[k].as_array().cloned().unwrap_or_default() {
                     let field = m["field"].as_str().unwrap_or("");
-                    rows.push((self.import_field(field), self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
-                    row_keys.push((!field.is_empty()).then(|| field.to_owned()));
-                    row_calculated.push(is_calc);
+                    let unit = m["unit"].as_str().unwrap_or("");
+                    let direct = if is_calc {
+                        file_key(field)
+                            .and_then(|jk| raw_json.as_ref()?.get(jk).and_then(Value::as_f64).filter(|v| v.is_finite()).map(|v| (jk, v)))
+                    } else {
+                        None
+                    };
+                    if let Some((jk, raw_val)) = direct {
+                        let converted = m["value"].as_f64().and_then(|derived_val| {
+                            static_field_name(field).map(|f| (f, derived_val, if unit == "deg" { "deg" } else { "mm" }))
+                        });
+                        rows.push(SourceRow {
+                            field: Some(field.to_owned()),
+                            source_key: Some(jk.to_owned()),
+                            value: serde_json::json!(raw_val),
+                            unit: unit.to_owned(),
+                            converted,
+                            calculated: false,
+                        });
+                    } else {
+                        rows.push(SourceRow {
+                            field: (!field.is_empty()).then(|| field.to_owned()),
+                            source_key: None,
+                            value: m["value"].clone(),
+                            unit: unit.to_owned(),
+                            converted: None,
+                            calculated: is_calc,
+                        });
+                    }
                 }
             }
-            let row_converted = vec![None; rows.len()];
             let lang = self.lang();
             let mut notes = Vec::new();
             if let Some(bsd) = r["assumed_bsd_mm"].as_f64() {
                 notes.push(lang.f("bikegeocalc.defaultRim", &[("diameter", &format!("{bsd:.0}"))]));
             }
             let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
-            Imported { document: r["document"].clone(), name, rows, row_keys, row_converted, row_calculated, notes }
+            Imported { document: r["document"].clone(), name, rows, notes }
         });
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result, solve_error: None, reason_status: None });
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Bikegeocalc,
+            file,
+            result,
+            solve_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     /// Read a CSV text with its preset and units and show the review: every row
@@ -3866,15 +4045,26 @@ impl BikeCraftApp {
                 .map(|r| {
                     let row = r["row"].as_u64().unwrap_or(0) as usize;
                     let geometry = &r["document"]["geometry"];
+                    let source_values = &r["source_values"];
                     CsvModel {
                         row,
                         name: bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string(),
                         document: r["document"].clone(),
                         rows: fields
                             .iter()
-                            .map(|f| (self.import_field(f), self.quantity(&geometry[f.as_str()], if angle(f) { "deg" } else { "mm" })))
+                            .map(|f| SourceRow {
+                                field: Some(f.clone()),
+                                source_key: None,
+                                value: source_values
+                                    .get(f.as_str())
+                                    .filter(|v| !v.is_null())
+                                    .unwrap_or(&geometry[f.as_str()])
+                                    .clone(),
+                                unit: if angle(f) { "deg" } else { "mm" }.to_owned(),
+                                converted: None,
+                                calculated: false,
+                            })
                             .collect(),
-                        row_keys: fields.iter().map(|f| Some(f.clone())).collect(),
                     }
                 })
                 .collect();
@@ -3907,34 +4097,23 @@ impl BikeCraftApp {
         });
         let result = result.map(|notes| self.csv_imported(&csv, notes));
         self.announcements.retry();
-        self.import_review =
-            Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result, solve_error: None, reason_status: None });
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Csv(Box::new(csv)),
+            file,
+            result,
+            solve_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     /// The review's dimensions and title for the shown model of a CSV import.
     fn csv_imported(&self, csv: &CsvImport, notes: Vec<String>) -> Imported {
         let lang = self.lang();
         let Some(model) = csv.models.get(csv.shown) else {
-            return Imported {
-                document: Value::Null,
-                name: String::new(),
-                rows: Vec::new(),
-                row_keys: Vec::new(),
-                row_converted: Vec::new(),
-                row_calculated: Vec::new(),
-                notes,
-            };
+            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), notes };
         };
-        let n = model.rows.len();
-        Imported {
-            name: model.label(lang),
-            document: model.document.clone(),
-            rows: model.rows.clone(),
-            row_keys: model.row_keys.clone(),
-            row_converted: vec![None; n],
-            row_calculated: vec![false; n],
-            notes,
-        }
+        Imported { name: model.label(lang), document: model.document.clone(), rows: model.rows.clone(), notes }
     }
 
     /// Show another row of the CSV import under review.

@@ -48,6 +48,8 @@ pub(crate) struct Announcements {
     previous_status: String,
     /// The refusal last put in the alert region, so that answering it empties it.
     refusal: String,
+    /// The non-error reason last put in the status region, so that clearing it empties only itself.
+    reason_status: String,
     milestone: Option<usize>,
     /// Since when a general refusal has been waiting for its rule's own sentence.
     held: Option<f64>,
@@ -155,11 +157,23 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
         }
         live.refusal.clear();
     }
+    let reason_active = app.import_review.as_ref().and_then(|r| r.reason_status.as_deref());
     if status != live.previous_status {
         status.clone_into(&mut live.previous_status);
         if !status.is_empty() {
             live.status(status);
+            if reason_active == Some(status) {
+                status.clone_into(&mut live.reason_status);
+            } else {
+                live.reason_status.clear();
+            }
         }
+    }
+    if reason_active.is_none() && !live.reason_status.is_empty() {
+        if live.status.trim_end_matches('\u{200b}') == live.reason_status {
+            live.status.clear();
+        }
+        live.reason_status.clear();
     }
     if let Some((done, total)) = crate::forms::officina::pack_progress(app) {
         let milestone = done * 4 / total.max(1);

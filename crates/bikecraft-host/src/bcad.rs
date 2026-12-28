@@ -307,8 +307,11 @@ type FrontField = (&'static str, &'static str, &'static str);
 #[derive(Clone, Debug)]
 pub struct Import {
     pub document: Value,
-    /// `source_version`, `bcad_sha256`, `preset`, `mapped_fields`, `assumed_fields`,
-    /// `ignored_count`, `warnings`, as `importBcad` returns them.
+    /// `source_version`, `bcad_sha256`, `preset`, `mapped_fields`, `file_values`,
+    /// `assumed_fields`, `ignored_count`, `warnings`, as `importBcad` returns them.
+    /// `file_values` is a sparse map from property key to the file's original numeric
+    /// value for converted measures (`FORK{t}L`, mode-1 `FCD textfield`), omitted for
+    /// unconverted properties.
     pub report: Value,
 }
 

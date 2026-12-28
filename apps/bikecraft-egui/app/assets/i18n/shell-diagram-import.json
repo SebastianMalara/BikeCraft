@@ -141,28 +141,20 @@
   "fr": "Choisissez au moins une ligne.",
   "pt": "Escolha pelo menos uma linha."
  },
- "diagram.import.converted": {
-  "it": "Convertito",
-  "en": "Converted",
-  "de": "Umgerechnet",
-  "es": "Convertido",
-  "fr": "Converti",
-  "pt": "Convertido"
- },
  "diagram.import.turnedUp": {
-  "it": "Con le ruote a terra il telaio si inclina di {degrees}° (anteriore più alto) rispetto alle misure del file.",
-  "en": "With both wheels on the ground, the frame tilts {degrees}° front higher than the file's measurements.",
-  "de": "Mit beiden Rädern am Boden neigt sich der Rahmen um {degrees}° vorn höher gegenüber den Maßen der Datei.",
-  "es": "Con las ruedas en el suelo, el cuadro se inclina {degrees}° (parte delantera más alta) respecto a las medidas del archivo.",
-  "fr": "Roues au sol, le cadre s’incline de {degrees}° (avant plus haut) par rapport aux mesures du fichier.",
-  "pt": "Com as rodas no chão, o quadro inclina-se {degrees}° (frente mais alta) em relação às medidas do ficheiro."
+  "it": "Con le ruote a terra la parte anteriore del telaio è {degrees}° più alta rispetto al file.",
+  "en": "With both wheels on the ground, the front of the frame sits {degrees}° higher than in the file.",
+  "de": "Mit beiden Rädern am Boden steht der Rahmen vorn {degrees}° höher als in der Datei.",
+  "es": "Con las ruedas en el suelo, la parte delantera del cuadro queda {degrees}° más alta que en el archivo.",
+  "fr": "Roues au sol, l’avant du cadre est {degrees}° plus haut que dans le fichier.",
+  "pt": "Com as rodas no chão, a frente do quadro fica {degrees}° mais alta do que no ficheiro."
  },
  "diagram.import.turnedDown": {
-  "it": "Con le ruote a terra il telaio si inclina di {degrees}° (anteriore più basso) rispetto alle misure del file.",
-  "en": "With both wheels on the ground, the frame tilts {degrees}° front lower than the file's measurements.",
-  "de": "Mit beiden Rädern am Boden neigt sich der Rahmen um {degrees}° vorn tiefer gegenüber den Maßen der Datei.",
-  "es": "Con las ruedas en el suelo, el cuadro se inclina {degrees}° (parte delantera más baja) respecto a las medidas del archivo.",
-  "fr": "Roues au sol, le cadre s’incline de {degrees}° (avant plus bas) par rapport aux mesures du fichier.",
-  "pt": "Com as rodas no chão, o quadro inclina-se {degrees}° (frente mais baixa) em relação às medidas do ficheiro."
+  "it": "Con le ruote a terra la parte anteriore del telaio è {degrees}° più bassa rispetto al file.",
+  "en": "With both wheels on the ground, the front of the frame sits {degrees}° lower than in the file.",
+  "de": "Mit beiden Rädern am Boden steht der Rahmen vorn {degrees}° tiefer als in der Datei.",
+  "es": "Con las ruedas en el suelo, la parte delantera del cuadro queda {degrees}° más baja que en el archivo.",
+  "fr": "Roues au sol, l’avant du cadre est {degrees}° plus bas que dans le fichier.",
+  "pt": "Com as rodas no chão, a frente do quadro fica {degrees}° mais baixa do que no ficheiro."
  }
 }

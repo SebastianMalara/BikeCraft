@@ -746,15 +746,38 @@ pub(crate) fn show_dialog(
         crate::settings::show_scroll_thumb(ui.style_mut());
         let (height, stacked) = widgets::actions_height(ui, width, actions);
         let t = theme::tokens(ctx);
+        let reason_font = theme::font(size::FONT_SMALL);
         let reason_color = if reason.is_some_and(|(_, is_err)| is_err) { t.error } else { t.text_dim };
-        let reason_galley = reason.map(|(text, _)| ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), reason_color, width));
         let sp = ui.spacing().item_spacing.y;
+        let line_h = ui.fonts_mut(|f| f.row_height(&reason_font));
+        let max_reason_h = (line_h * 4.0).min((room.y - height - 64.0).max(0.0));
+        let (reason_galley, reason_overflow) = match reason {
+            Some((text, _)) => {
+                let full = ui.painter().layout(text.to_owned(), reason_font.clone(), reason_color, width);
+                if full.size().y <= max_reason_h {
+                    (Some(full), None)
+                } else {
+                    let mut job = egui::text::LayoutJob::simple(text.to_owned(), reason_font, reason_color, width);
+                    job.wrap.max_rows = (max_reason_h / line_h.max(1.0)).floor().max(1.0) as usize;
+                    job.wrap.overflow_character = Some('…');
+                    let short = ui.fonts_mut(|f| f.layout_job(job));
+                    (Some(short), Some(text))
+                }
+            }
+            None => (None, None),
+        };
         let reason_room = reason_galley.as_ref().map_or(0.0, |g| g.size().y + 6.0 + sp);
         let scroll = egui::ScrollArea::vertical()
             .max_height((room.y - height - reason_room - 12.0 - 2.0 * sp).max(0.0))
             .min_scrolled_height(0.0)
             .auto_shrink([false, true]);
-        widgets::scroll_body(ui, scroll, body);
+        widgets::scroll_body(ui, scroll, &mut |ui| {
+            body(ui);
+            if let Some(full_text) = reason_overflow {
+                ui.add_space(6.0);
+                ui.add(egui::Label::new(egui::RichText::new(full_text).size(size::FONT_SMALL).color(reason_color)).wrap());
+            }
+        });
         if let Some(galley) = reason_galley {
             ui.add_space(6.0);
             let (rect, resp) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());

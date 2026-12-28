@@ -694,6 +694,7 @@ fn modal(size: Vec2, name: &str) -> Harness<'static, State> {
                 result: Err("x".into()),
                 solve_error: None,
                 reason_status: None,
+                ref_cache: Default::default(),
             })
         }
         // A BicycleCAD file under review asks for its starting preset.
