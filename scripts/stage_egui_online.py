@@ -48,6 +48,7 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         with (out / "_redirects").open("a", encoding="utf-8") as redirects:
             for page in ("privacy", "guide", "guide-en", "guide-de", "guide-es", "guide-fr", "guide-pt"):
                 redirects.write(f"/{page} /{page}.html 200\n")
+            redirects.write("/selfhost-sources.tsv /third-party-sources.tsv 301\n")
             for path in RETIRED_STUDIO:
                 redirects.write(f"{path} / 301\n")
         build = build_id(out, commit)

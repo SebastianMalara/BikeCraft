@@ -87,11 +87,11 @@ i dati obbligatori mancanti. La proposta per questa installazione si trova in
 - Per la versione definitiva servono `policy.version`, `policy.updated_at`,
   `policy.effective_at` e `policy.status: "final"`.
 
-La build accetta una configurazione esterna:
+The release driver reads the draft template by default. To preview the
+final notice from the configured proposal, run:
 
 ```sh
-python3 scripts/build_static_bundle.py \
-  --privacy-config /percorso/privacy-config.json
+python3 scripts/release_online.py --no-deploy --privacy-final
 ```
 
 Se modifichi `privacy-config.json` dopo la build, ricostruisci il bundle per
@@ -123,24 +123,18 @@ Fonti:
 - <https://www.garanteprivacy.it/faq/Cookie>
 - <https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876>
 
-## Verifica
+## Verification
+
+Run the Online release driver with `--no-deploy` to verify the privacy route
+and the rest of the production stage through local Wrangler and Chromium.
+Once the bundle is built, run the source and staged privacy checks:
 
 ```sh
-python3 -m pytest tests/test_privacy_bundle.py tests/test_static_bundle.py -q
-NODE_PATH=/percorso/node_modules node scripts/static_privacy_smoke.cjs \
-  --bundle dist/bikecraft-static
+python3 -m pytest tests/test_privacy_bundle.py -q
 ```
 
-Il test browser usa un contesto nuovo, senza storage, e verifica:
-
-- nessuna richiesta di terze parti, nessun `POST`/upload, nessun `Set-Cookie`;
-- nessuna chiamata `/api/*` in rete e nessun uso di geolocalizzazione;
-- nessun Service Worker, Cache Storage o IndexedDB;
-- solo le chiavi BikeCraft documentate, con l'archivio creato dal flusso reale;
-- pagina Privacy raggiungibile dall'header, stato provvisorio, campi titolare e
-  hosting non inventati, inventario reale e cancellazione;
-- lingua `en`, `de`, `es`, `fr`, `pt` dal browser e precedenza della preferenza
-  salvata.
+For a staged notice built with a custom configuration, set
+`BIKECRAFT_EXPECT_PRIVACY_CONFIG` to its JSON input.
 
 ## Limiti
 

@@ -11,9 +11,9 @@ import tomllib
 from zipfile import ZipFile
 
 
-
 ORACLE_FILES = ('_reference_assembly.py', '_reference_geometry.py', 'reference_engine.py')
 ASSETS = {'bikecraft-core-cli': '_native/bikecraft-core-cli'}
+MANIFEST = 'runtime_build.json'
 
 
 def digest(data):

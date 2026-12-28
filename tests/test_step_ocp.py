@@ -605,8 +605,10 @@ def test_step_export_drills_both_stays_at_port_centres(tmp_path):
         centre = guide['placement']['surface_mm']
         axis = guide['tool']['tool_axis']
         point = ocp['gp_Pnt'](*(c - .4 * a for c, a in zip(centre, axis)))
+
         def state(solid):
             return BRepClass3d_SolidClassifier(solid, point, 1e-6).State()
+
         before, = [solid for solid in stock if state(solid) == TopAbs_IN]
         assert all(state(solid) == TopAbs_OUT for solid in cut)
         base = step_ocp._measure(ocp, before, 'stock', True)
