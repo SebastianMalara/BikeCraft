@@ -2495,3 +2495,40 @@ fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
         }
     }
 }
+
+/// Round 19, M2: an end wrap prints the hole's number on its tube, not its
+/// number among the holes of that end. The down tube holds two bottle bosses,
+/// nine ports near its start and nine near its end, so the far end's ports are
+/// holes 12 to 20.
+#[test]
+fn an_end_wrap_numbers_a_hole_from_the_whole_tube() {
+    let r = resources();
+    let guides: Vec<Value> = ["start", "end"]
+        .iter()
+        .flat_map(|from| (0..9).map(move |i| json!({
+            "id":format!("{from}{i}").repeat(8)[..32].to_string(),"kind":"port","tube":"down_tube","length_mm":12,"width_mm":6,
+            "channels":1,"stand_off_mm":0,"placement":{"reference":from,"offset_mm":70,"around":"angle","angle_deg":-90. + 27. * f64::from(i)}})))
+        .collect();
+    let doc = assembly::set_cables(&feature_frame(), &json!({"guides":guides,"routes":[]}), &r).unwrap();
+    for format in ["dxf", "pdf"] {
+        let extra = json!({"template_format":format,"include_template_geometry":true});
+        let wrap = miter(&doc, "down_head", extra, &r);
+        let listed: Vec<&str> = wrap["template_geometry"]["hole_list"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let numbered: Vec<(u32, u32)> = listed
+            .iter()
+            .filter_map(|line| {
+                let (number, words) = line.split_once(" = end")?;
+                Some((number.parse().ok()?, words[..1].parse().ok()?))
+            })
+            .collect();
+        assert!(!numbered.is_empty(), "{listed:?}");
+        let file = decoded(&wrap["template_export"]);
+        let svg = wrap["template_svg"].as_str().unwrap();
+        for (number, port) in numbered {
+            assert_eq!(number, 12 + port, "{listed:?}");
+            assert!(svg.contains(&format!(">{number}</text>")) && svg.contains(&format!(">{number} = end{port}")), "{number}");
+            let printed = if format == "dxf" { format!("\n{number} = end{port}") } else { format!("({number} = end{port}") };
+            assert!(file.contains(&printed), "{format} {number}");
+        }
+    }
+}
