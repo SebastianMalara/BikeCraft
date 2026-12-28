@@ -15,7 +15,7 @@ from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
 ROAD = Path('tests/fixtures/core_contract/v1/road.json')
-PROFILE = Path('tests/fixtures/cnc/miter-cnc-example.json')
+PROFILE = Path('apps/bikecraft-egui/app/assets/cnc/miter-cnc-example.json')
 
 
 def load(path):

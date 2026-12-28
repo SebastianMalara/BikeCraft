@@ -183,7 +183,7 @@ async def golden_cases(python):
         "tube_cut": {"code": tube_code, "length": 100, "trim_start": 20, "reverse": True},
         "frame_workshop": {**frame, "tilt_deg": 5, "output": "fixture_csv"},
         "frame_miter_cnc": {**frame, "joint": "top_head",
-                            "machine": load(ROOT / "tests/fixtures/cnc/miter-cnc-example.json")},
+                            "machine": load(ROOT / "apps/bikecraft-egui/app/assets/cnc/miter-cnc-example.json")},
         "frame_miter": {**frame, "joint": "top_head", "output": "profile"},
         "frame_solve": {"spec": {"reach": 402}},
         "project_annotations": {**frame, "annotations": [{

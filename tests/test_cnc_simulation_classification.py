@@ -20,7 +20,7 @@ from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
 FIXTURES = Path('tests/fixtures/core_contract/v1')
-ASSETS = Path('tests/fixtures/cnc')
+ASSETS = Path('apps/bikecraft-egui/app/assets/cnc')
 MITER_DOCUMENT = FIXTURES / 'dropout_miters.json'
 DRILL_DOCUMENT = FIXTURES / 'cnc_boss_drill.json'
 MITER_PROFILE = ASSETS / 'miter-cnc-example.json'
