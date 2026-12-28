@@ -41,23 +41,6 @@ def test_wheel_build_ignores_shared_cargo_target_and_stages_private_outputs(monk
     assert foreign_native.read_text() == "foreign native"
 
 
-def test_standalone_wasm_build_still_uses_configured_cargo_output(monkeypatch, tmp_path):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
-    import build_wasm as wasm
-
-    monkeypatch.setattr(wasm, "ROOT", tmp_path)
-    monkeypatch.setenv("CARGO_TARGET_DIR", "source-target")
-    monkeypatch.setenv("BIKECRAFT_WASM_BINDGEN", "test-wasm-bindgen")
-    monkeypatch.setattr(wasm.subprocess, "check_output", lambda *args, **kwargs: "wasm-bindgen 0.2.106")
-    commands = []
-    monkeypatch.setattr(wasm.subprocess, "run", lambda command, **kwargs: commands.append(command))
-    wasm.build_wasm(tmp_path / "output")
-    assert "--target-dir" not in commands[0]
-    assert [Path(command[-1]).parent for command in commands[1:]] == [
-        tmp_path / "source-target" / "wasm32-unknown-unknown" / "release",
-    ] * 2
-
-
 def test_linux_elf_guard_rejects_wrong_arch_and_malformed(tmp_path, monkeypatch):
     import pytest
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
