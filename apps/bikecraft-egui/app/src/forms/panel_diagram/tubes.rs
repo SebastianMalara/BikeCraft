@@ -466,10 +466,20 @@ pub(in crate::forms) fn svg(lang: Lang, spec: &Spec<'_>, slots: &[Slot<'_>]) -> 
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
+            // Names too long for the title's line are squeezed into it, not cut.
+            let title = if host.is_empty() { coping } else { host };
+            let lengths = [title.chars().count(), coping.chars().count()];
+            let total = lengths[0] + if spec.id.ends_with("-wrap") { 0 } else { lengths[1] };
+            let [host_fit, coping_fit] = lengths.map(|n| match total > 30 {
+                true => format!(r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#, 232 * n / total),
+                false => String::new(),
+            });
             fill(
                 &raw,
                 &[
-                    ("host_name", &esc(if host.is_empty() { coping } else { host })),
+                    ("host_fit", &host_fit),
+                    ("coping_fit", &coping_fit),
+                    ("host_name", &esc(title)),
                     ("coping_name", &esc(coping)),
                     ("host_od", &esc(host_od)),
                     ("coping_od", &esc(coping_od)),

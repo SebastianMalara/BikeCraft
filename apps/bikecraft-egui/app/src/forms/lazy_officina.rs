@@ -928,7 +928,10 @@ fn miter_body(ctx: &Ctx) -> Form {
     let result = match report {
         Ok(r) => r,
         Err(e) => {
-            form.push(compute.hint(miter_error(lang, &e)));
+            // A refusal looks like one: in the error's ink, not a hint's.
+            let mut compute = compute;
+            compute.error = Some(miter_error(lang, &e));
+            form.push(compute);
             return form;
         }
     };

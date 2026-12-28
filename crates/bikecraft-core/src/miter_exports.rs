@@ -241,17 +241,10 @@ impl Language {
 }
 
 type Point = [f64; 2];
-const OVERLAP: f64 = 15.;
-const MARGIN: f64 = 12.;
-const TOP: f64 = 80.;
-const FOOTER: f64 = 64.;
+use crate::wrap_captions::tile::{prints, FOOTER, LIST_LINES, LIST_STEP, MARGIN, OVERLAP, TOP};
 /// Letters on a line of the list of numbered holes above a printed outline,
 /// and the lines' pitch.
 const LIST_ROOM: usize = 90;
-const LIST_STEP: f64 = 4.;
-/// The longest list that still leaves a tile of the smallest paper room for
-/// the tube under it.
-const LIST_LINES: usize = 20;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) enum Export {
@@ -1301,21 +1294,8 @@ impl<'a> Template<'a> {
     /// Refuses a wrap on which some hole can be given neither its words nor a
     /// number, on screen as on paper.
     pub(crate) fn check_captions(&self) -> CoreResult<()> {
-        let paper = self.paper();
-        if let (Some(screen), Some(printed)) = (self.try_captions(), paper.try_captions()) {
-            if [(&screen, 0), (&printed, 1)].iter().all(|(words, i)| Self::listed(words, *i, LIST_ROOM).len() <= LIST_LINES) {
-                return Ok(());
-            }
-            let mut error = CoreError::validation(self.language.choose(
-                "L’elenco dei fori numerati non entra nel foglio. Accorcia i nomi o togli qualche foro.",
-                "The list of numbered holes does not fit the sheet. Shorten the names or remove some holes.",
-                "Die Liste der nummerierten Bohrungen passt nicht auf das Blatt. Namen kürzen oder einige Bohrungen entfernen.",
-                "La lista de taladros numerados no cabe en la hoja. Acortar los nombres o quitar algún taladro.",
-                "La liste des perçages numérotés ne tient pas sur la feuille. Raccourcissez les noms ou retirez des perçages.",
-                "A lista de furos numerados não cabe na folha. Encurte os nomes ou retire alguns furos.",
-            ));
-            error.refusal = Some(Box::new(crate::Refusal { rule: "caption_list", ..Default::default() }));
-            return Err(error);
+        if self.try_captions().is_some() && self.paper().try_captions().is_some() {
+            return Ok(());
         }
         let mut error = CoreError::validation(self.language.choose(
             "Sul tubo non c’è posto nemmeno per il numero di ogni foro. Distanzia i fori o togline qualcuno.",
@@ -1332,11 +1312,6 @@ impl<'a> Template<'a> {
     /// The listed holes' lines, `i` for Unicode (0) or plain (1) letters.
     fn listed(words: &Words<'_>, i: usize, room: usize) -> Vec<String> {
         words.list.iter().flat_map(|line| within(&line[i], room)).collect()
-    }
-
-    /// The height the list takes above a printed outline.
-    fn head(&self) -> f64 {
-        LIST_STEP * Self::listed(&self.captions(), 1, LIST_ROOM).len() as f64
     }
 
     /// Every hole's words, placed once for all the writers of this wrap.
@@ -1360,7 +1335,8 @@ impl<'a> Template<'a> {
             let width = 0.65 * 3.2 * self.mark_caption().chars().count() as f64;
             [2., y - 1. - 3.2, 2. + width, y]
         });
-        let sheet = Sheet { width: self.width, depth: self.depth, lines, guides, cut: &self.outer, closed: self.flat };
+        let cutouts = self.holes.iter().filter(|h| h.braze.is_none()).flat_map(|h| h.outlines.clone()).collect();
+        let sheet = Sheet { width: self.width, depth: self.depth, lines, cutouts, guides, cut: &self.outer, closed: self.flat };
         let braze = self.braze().is_some();
         sheet.captions(&self.holes, |_| if braze { 4. } else { 3.2 }, taken.into_iter().collect())
     }
@@ -1385,9 +1361,9 @@ impl<'a> Template<'a> {
             for (i, text) in caption.lines[1].iter().enumerate() {
                 let y = caption.baseline(i);
                 hole_labels.push(if caption.hole.braze.is_some() {
-                    json!({"text":text, "x":caption.middle(), "y":y, "centered":true})
+                    json!({"text":text, "x":caption.middle(), "y":y, "centered":true, "frame":caption.frame()})
                 } else {
-                    json!({"text":text, "x":caption.left(), "y":y, "center":caption.hole.center})
+                    json!({"text":text, "x":caption.left(), "y":y, "center":caption.hole.center, "frame":caption.frame()})
                 });
             }
         }
@@ -1446,9 +1422,9 @@ impl<'a> Template<'a> {
             Export::Prepared => return json!([self, null, joint, stock, [width, height]]),
             Export::Pdf(paper, _) => {
                 let template = self.paper();
-                let tiles = Tiles::new(paper, template.print_width(), template.depth + 5., template.head());
+                let tiles = template.tiles(paper);
                 json!({
-                    "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
+                    "format":"pdf", "paper":paper.id(), "pages":tiles.pages(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
                     "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
                     "filename":name(format!("sgolatura-{joint}-{}.pdf",paper.id())),
@@ -1926,7 +1902,7 @@ impl<'a> Template<'a> {
     }
 
     fn pdf(&self, paper: Paper, stock: &str, section: &str, ink: Option<PrintInk>) -> Vec<u8> {
-        let tiles = Tiles::new(paper, self.print_width(), self.depth + 5., self.head());
+        let tiles = self.tiles(paper);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
         let catalog = Ref::new(1);
@@ -1946,10 +1922,10 @@ impl<'a> Template<'a> {
         pdf.type1_font(bold)
             .base_font(Name(b"Helvetica-Bold"))
             .encoding_predefined(Name(b"WinAnsiEncoding"));
-        let page_refs = (0..tiles.count()).map(|i| Ref::new(6 + i as i32 * 2));
+        let page_refs = (0..tiles.pages()).map(|i| Ref::new(6 + i as i32 * 2));
         pdf.pages(tree)
             .kids(page_refs.clone())
-            .count(tiles.count() as i32);
+            .count(tiles.pages() as i32);
         let [width, height] = paper.size();
         for (index, page_ref) in page_refs.enumerate() {
             let stream_ref = Ref::new(7 + index as i32 * 2);
@@ -1962,10 +1938,44 @@ impl<'a> Template<'a> {
                 .pair(Name(b"F1"), font)
                 .pair(Name(b"F2"), bold);
             page.finish();
-            let content = self.pdf_page(&tiles, index, stock, section, ink);
+            let content = if index < tiles.count() {
+                self.pdf_page(&tiles, index, stock, section, ink)
+            } else {
+                self.list_page(&tiles, index - tiles.count(), ink)
+            };
             pdf.stream(stream_ref, &content);
         }
         pdf.finish()
+    }
+
+    /// The 1:1 tiles of this paper wrap, and the pages a long list takes after
+    /// them. Every page count and every page comes from here.
+    fn tiles(&self, paper: Paper) -> Tiles {
+        let lines = Self::listed(&self.captions(), 1, LIST_ROOM).len();
+        let head = if lines > LIST_LINES { 0. } else { LIST_STEP * lines as f64 };
+        let mut tiles = Tiles::new(paper, self.print_width(), self.depth + 5., head);
+        if lines > LIST_LINES {
+            tiles.listed = lines;
+        }
+        tiles
+    }
+
+    /// One page of a list too long to share a tile with the tube.
+    fn list_page(&self, tiles: &Tiles, page: usize, ink: Option<PrintInk>) -> pdf_writer::Buf {
+        let mut content = Content::new();
+        if let Some([[r, g, b], ..]) = ink {
+            content.set_fill_rgb(f32::from(r) / 255., f32::from(g) / 255., f32::from(b) / 255.);
+        }
+        let height = tiles.paper.size()[1];
+        self.pdf_text(&mut content, MARGIN, height - 20., 12., self.label);
+        for (i, line) in self.folio().iter().enumerate() {
+            self.pdf_text(&mut content, MARGIN, 20. - 4. * i as f64, 9., line);
+        }
+        let room = tiles.list_room();
+        for (i, line) in Self::listed(&self.captions(), 1, LIST_ROOM).iter().skip(page * room).take(room).enumerate() {
+            self.pdf_text(&mut content, MARGIN, height - 30. - LIST_STEP * i as f64, 9., line);
+        }
+        content.finish()
     }
 
     fn pdf_page(
@@ -1988,7 +1998,7 @@ impl<'a> Template<'a> {
         let [x0, y0] = tiles.origin(col, row);
         let [view_w, view_h] = tiles.viewport;
         let words = self.captions();
-        let list = Self::listed(&words, 1, LIST_ROOM);
+        let list = if tiles.listed > 0 { Vec::new() } else { Self::listed(&words, 1, LIST_ROOM) };
         let top = height - TOP - LIST_STEP * list.len() as f64;
         let notes = self.notes();
         for (x, y, size, value) in &notes.labels {
@@ -2151,10 +2161,13 @@ impl<'a> Template<'a> {
         content.restore_state();
         for caption in words.captions {
             let braze = caption.hole.braze.is_some();
+            if !prints(caption.frame(), [x0, y0], tiles.viewport) {
+                continue;
+            }
             for (i, line) in caption.lines[1].iter().enumerate() {
                 if braze {
                     let [x, y] = project([caption.middle(), caption.baseline(i)]);
-                    if (MARGIN..=MARGIN + view_w).contains(&x) && y > top - view_h && y < top {
+                    {
                         let half = line.len() as f64;
                         let right = MARGIN + (self.width - x0).min(view_w);
                         self.pdf_text(
@@ -2168,14 +2181,13 @@ impl<'a> Template<'a> {
                     continue;
                 }
                 let [x, y] = project([caption.left(), caption.baseline(i)]);
-                if x >= MARGIN && x < MARGIN + view_w && y > top - view_h && y < top {
-                    self.pdf_text(&mut content, x, y, 9., line);
-                }
+                self.pdf_text(&mut content, x, y, 9., line);
             }
         }
         if let Some(&[_, y]) = self.mark.first() {
             let at = project([x0, y])[1];
-            if at > top - view_h && at < top {
+            let width = 0.65 * 3.2 * self.mark_caption().chars().count() as f64;
+            if prints([2., y - 4.2, 2. + width, y], [0., y0], tiles.viewport) {
                 self.pdf_text(&mut content, MARGIN + 2., at + 1., 9., &self.mark_caption());
             }
         }
@@ -2343,7 +2355,7 @@ pub fn prepared_template_file(
     .ok_or_else(|| CoreError::validation("Missing template format"))?;
     let pages = if let Export::Pdf(paper, _) = format {
         let template = Template::deserialize(&job[0]).map_err(|e| CoreError::validation(e.to_string()))?;
-        Tiles::new(paper, template.width, template.depth + 5., template.paper().head()).count()
+        template.paper().tiles(paper).pages()
     } else {
         1
     };
@@ -2358,7 +2370,7 @@ pub fn encode_template_file(job: &Value) -> Result<Vec<u8>, String> {
         Deserialize::deserialize(job).map_err(|e| e.to_string())?;
     if let Export::Pdf(paper, _) = format {
         let printable = template.paper();
-        let tiles = Tiles::new(paper, printable.print_width(), printable.depth + 5., printable.head());
+        let tiles = printable.tiles(paper);
         if tiles.columns.saturating_mul(tiles.rows) > 120 {
             return Err("Too many template pages".into());
         }
@@ -2418,6 +2430,8 @@ struct Tiles {
     viewport: Point,
     columns: usize,
     rows: usize,
+    /// The lines of a list that takes pages of its own, else none.
+    listed: usize,
 }
 
 impl Tiles {
@@ -2429,6 +2443,7 @@ impl Tiles {
             (((span - space).max(0.) / (space - OVERLAP)).ceil() as usize).saturating_add(1)
         };
         Self {
+            listed: 0,
             paper,
             viewport,
             columns: count(width, viewport[0]),
@@ -2438,6 +2453,16 @@ impl Tiles {
 
     fn count(&self) -> usize {
         self.columns * self.rows
+    }
+
+    /// The list lines one page of its own takes.
+    fn list_room(&self) -> usize {
+        ((self.paper.size()[1] - 50.) / LIST_STEP) as usize
+    }
+
+    /// The tiles, then the list's own pages.
+    fn pages(&self) -> usize {
+        self.count() + self.listed.div_ceil(self.list_room())
     }
 
     fn origin(&self, column: usize, row: usize) -> Point {

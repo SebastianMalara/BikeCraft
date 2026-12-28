@@ -319,7 +319,8 @@ fn save_mass(d: &Draft) -> Outcome {
     if let Some(&(_, on, said, _)) = unused.iter().find(|(applies, _, _, keys)| *applies && keys.iter().any(typed)) {
         let lang = d.app.lang();
         // The sentences load with the panel's drawing; until then the general one.
-        return Err(d.field_error(on, lang.t(if lang.has(said) { said } else { "refusal.fallback" }).to_string()));
+        let text = if lang.has(said) { lang.t(said).to_string() } else { super::tubi::awaited(d.app, said) };
+        return Err(d.field_error(on, text));
     }
     // studio.js massRecordFromEditor. Omit unqualified calculated geometry.
     let mut record = json!({"basis":basis,"source":source,"quantity":quantity,

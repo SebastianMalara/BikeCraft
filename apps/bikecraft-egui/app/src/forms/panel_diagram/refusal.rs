@@ -42,7 +42,6 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         }
         "disc_first" => lang.t("diagram.refusal.discFirst").to_owned(),
         "caption_room" => lang.t("diagram.refusal.captionRoom").to_owned(),
-        "caption_list" => lang.t("diagram.refusal.captionList").to_owned(),
         // The value comes from the fitted wheel: say where it is edited.
         "mounted" => {
             let place = format!("{} → {}", lang.t("tab.componenti"), lang.t("cmd.wheels"));
@@ -137,15 +136,20 @@ fn joining(app: &BikeCraftApp, message: &str) -> Option<String> {
     let words: Vec<&str> = rest.split(' ').collect();
     let said = |key: &str, args: &[(&str, &str)]| Some(lang.f(key, args));
     match words[..] {
-        [id, "cannot", "join", tubes, "tubes"] => said("diagram.refusal.joining", &[("method", &method(id)), ("material", lang.t(&format!("tube.authored.material.{tubes}")))]),
+        // In the warning's own words, so both name the joint.
+        [id, "cannot", "join", tubes, "tubes"] => {
+            said("diagram.mass.diag.incompatible_material", &[("joint", &joint), ("method", &method(id)), ("material", &material(tubes))])
+        }
         ["TIG", "cannot", "fuse", one, "and", other, ..] => said(
             "diagram.mass.diag.dissimilar_metals",
             &[("joint", &joint), ("materials", &format!("{}, {}", material(one), material(other)))],
         ),
         ["filler", filler, "does", "not", "match", tubes, "tubes"] => {
+            let filler = crate::forms::officina::filler_name(filler);
             said("diagram.mass.diag.filler_mismatch", &[("joint", &joint), ("filler", filler), ("material", &material(tubes))])
         }
         ["filler", "alloy", filler, "is", "not", "available", "for", id] => {
+            let filler = crate::forms::officina::filler_name(filler);
             said("diagram.refusal.jointFiller", &[("joint", &joint), ("filler", filler), ("method", &method(id))])
         }
         ["choose", "a", "method", "before", ..] => said("diagram.refusal.jointMethod", &[("joint", &joint)]),

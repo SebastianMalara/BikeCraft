@@ -2091,7 +2091,7 @@ fn route_fields(c: &Ctx, f: &mut Form, r: &Value, guides: &[&Value]) {
 
 /// The general sentence for one whose words are on their way, keeping `message`
 /// with the failure so that it is said when they arrive.
-fn awaited(app: &BikeCraftApp, message: &str) -> String {
+pub(super) fn awaited(app: &BikeCraftApp, message: &str) -> String {
     let said = app.lang().t("refusal.fallback").to_owned();
     let core = app.engine.failure(message.to_owned()).core;
     app.engine.restore(crate::engine::Fail { text: said.clone(), core, raw: Some(message.to_owned()), ..Default::default() });
@@ -2102,9 +2102,16 @@ fn awaited(app: &BikeCraftApp, message: &str) -> String {
 pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -> String {
     let lang = app.lang();
     let route = |id: &str| super::record_names::titled(lang, document, "cables.route.title", super::record_names::Of::Route, id);
+    // What the panel's box holds now: a refused Apply named it, not the saved value.
+    let boxed = |key: &str| {
+        let p = app.panel()?;
+        p.draft.get(p.draft_keys.iter().position(|k| k == key)?).map(String::as_str)
+    };
     let fitting = |id: &str| {
         let guides = document["cables"]["guides"].as_array().into_iter().flatten();
-        let kind = guides.filter(|g| g["id"] == id).find_map(|g| g["kind"].as_str()).unwrap_or("guide");
+        let saved = guides.filter(|g| g["id"] == id).find_map(|g| g["kind"].as_str());
+        let typed = boxed("g.kind").filter(|kind| !kind.is_empty() && boxed("item").and_then(|item| item.strip_prefix("g:")) == Some(id));
+        let kind = typed.or(saved).unwrap_or("guide");
         item_name(lang, &app.tubes(), document, &format!("cables.kind.{kind}"), id)
     };
     let key = match message {
@@ -2123,6 +2130,11 @@ pub(crate) fn cable_error(app: &BikeCraftApp, document: &Value, message: &str) -
     };
     if let Some(k) = key {
         return lang.t(k).into();
+    }
+    // A sentence another form left waiting, by its key; and the port's own.
+    let late = if message == "The port tool misses the tube wall." { "diagram.refusal.portWall" } else { message };
+    if late.starts_with("diagram.refusal.") {
+        return if lang.has(late) { lang.t(late).to_owned() } else { awaited(app, message) };
     }
     // "Joint seat_top is 120 mm from the down_tube centreline."
     let joint = message.strip_prefix("Joint ").and_then(|r| r.strip_suffix(" centreline."));

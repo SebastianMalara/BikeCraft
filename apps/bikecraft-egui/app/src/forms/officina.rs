@@ -264,12 +264,29 @@ pub(crate) fn cut_diagnostic(lang: Lang, tubes: &FamilyTubes, d: &Value) -> Stri
     diagnostic(lang, d, &member, &|id| joint_name(lang, tubes, id))
 }
 
-/// The same as `manifest.json` records it, as main wrote it: a tube without a
-/// word of its own and the joint are their ids.
+/// A word as main had it, for the files a program reads.
+pub(crate) fn recorded_word(lang: Lang, key: &str) -> Option<&'static str> {
+    lang.find(&format!("recorded.{key}")).or_else(|| lang.find(key))
+}
+
+/// The same as `manifest.json` records it, as main wrote it: main's words and
+/// short names; a tube without one and the joint are their ids.
 pub(crate) fn recorded_diagnostic(lang: Lang, d: &Value) -> String {
     let member = |id: &str| {
-        let word = |key: &str| lang.find(&format!("shop.memberLabels.{key}")).map(str::to_owned);
-        word(id).or_else(|| word(id.strip_prefix("extra_tube_")?)).unwrap_or_else(|| id.to_owned())
+        // Main had no word for these.
+        if matches!(id, "longherone-left" | "longherone-drive" | "stoker-seat") {
+            return id.to_owned();
+        }
+        let lookup = match id {
+            "chain_left" => "chainstay_left",
+            "chain_drive" => "chainstay_drive",
+            "seat_left" => "seatstay_left",
+            "seat_drive" => "seatstay_drive",
+            "steering_column" => "steering-column",
+            other => other,
+        };
+        let word = |key: &str| recorded_word(lang, &format!("shop.memberLabels.{key}")).map(str::to_owned);
+        word(lookup).or_else(|| word(id.strip_prefix("extra_tube_")?)).unwrap_or_else(|| id.to_owned())
     };
     diagnostic(lang, d, &member, &str::to_owned)
 }
@@ -297,8 +314,17 @@ fn diagnostic(lang: Lang, d: &Value, label: &dyn Fn(&str) -> String, joint: &dyn
     if d["code"] == "sockets_overlap" {
         return lang.f("shop.socketsOverlap", &[("member", &member), ("finished", &number(lang, &d["finished_mm"]))]);
     }
-    let joint = lang.t(&format!("shop.jointLabels.{}", d["joint"].as_str().unwrap_or_default()));
-    lang.f("shop.buttShort", &[("member", &member), ("joint", joint), ("short", &number(lang, &d["shortfall_mm"]))])
+    let id = d["joint"].as_str().unwrap_or_default();
+    let key = format!("shop.jointLabels.{id}");
+    let named = joint(id);
+    let word = if id.starts_with("extra:") && named != id {
+        named
+    } else if named == id {
+        recorded_word(lang, &key).map_or_else(|| lang.t(&key).to_owned(), str::to_owned)
+    } else {
+        lang.t(&key).to_owned()
+    };
+    lang.f("shop.buttShort", &[("member", &member), ("joint", &word), ("short", &number(lang, &d["shortfall_mm"]))])
 }
 
 // ----- workshop: fixture and cut list (`workshop.js`) ---------------------------------------------
@@ -341,7 +367,10 @@ pub(crate) fn tube_labels(lang: Lang, tubes: &FamilyTubes, members: &Value) -> V
         let side = side.map_or(String::new(), |s| lang.t(&format!("rear.sides.{s}")).to_string());
         let cut = if m["lengths"]["cut_mm"].is_null() { &m["developed_length_mm"] } else { &m["lengths"]["cut_mm"] };
         for joint in array(&m["cuts"]).iter().filter_map(|c| c["joint"].as_str()) {
-            let end = label_or(lang, &format!("miter.joint.{joint}"), joint);
+            let end = match joint.starts_with("extra:") {
+                true => joint_name(lang, tubes, joint),
+                false => label_or(lang, &format!("miter.joint.{joint}"), joint),
+            };
             out.push([member_label(lang, tubes, id), end, side.clone(), format!("{}: {}", lang.t("shop.cutLength"), length(lang, cut))]);
         }
     }
@@ -355,7 +384,7 @@ pub(super) fn filler_name(key: &str) -> &str {
     bikecraft_core::joining::FILLERS.iter().find(|f| f.0 == key).map_or(key, |f| f.1)
 }
 
-pub(super) fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
+pub(crate) fn joint_name(lang: Lang, tubes: &FamilyTubes, id: &str) -> String {
     match id.strip_prefix("extra:").and_then(|r| r.rsplit_once(':')) {
         Some((tube, end)) => {
             // The Long John column is a part of the frame, not a name the user gave.
@@ -604,7 +633,9 @@ pub(crate) fn miter_request(sel: &BTreeMap<String, String>, joint: &str) -> Opti
 /// The miter report of the last calculation, when it is for the joint shown.
 pub(crate) fn miter_report(app: &BikeCraftApp, sel: &BTreeMap<String, String>) -> Option<(Value, Report)> {
     let (joint, _) = miter_joint(app, sel)?;
-    let request = miter_request(sel, &joint)?;
+    let mut request = miter_request(sel, &joint)?;
+    // The words follow the window: another language calculates them again.
+    request["template_language"] = json!(app.lang().code());
     let report = template_report(app, "miter", &request, &app.doc().document)?;
     Some((request, report))
 }

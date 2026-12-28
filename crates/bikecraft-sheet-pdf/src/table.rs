@@ -129,11 +129,13 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
     let mut pages = Vec::new();
     let mut svg = header.clone();
     let mut y = top;
-    let mut block = |cells: Vec<(f64, Vec<String>)>, bold: bool, gap: f64, size: f64| {
+    // `again` opens a further page: the title, and under it the column headings
+    // while the rows run.
+    let mut block = |cells: Vec<(f64, Vec<String>)>, bold: bool, gap: f64, size: f64, again: &(String, f64)| {
         let lines = cells.iter().map(|c| c.1.len()).max().unwrap_or(0);
         let step = size + LEADING_MM;
         let height = step * lines as f64;
-        let move_block = y + height > BOTTOM && top + height <= BOTTOM;
+        let move_block = y + height > BOTTOM && again.1 + height <= BOTTOM;
         let weight = if bold { r#" font-weight="600""# } else { "" };
         for i in 0..lines {
             if y + step > BOTTOM || (i == 0 && move_block) {
@@ -145,10 +147,10 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
                 }
                 svg += "</g></svg>";
                 pages.push(Sheet {
-                    svg: std::mem::replace(&mut svg, header.clone()),
+                    svg: std::mem::replace(&mut svg, again.0.clone()),
                     page_mm: [210., 297.],
                 });
-                y = top;
+                y = again.1;
             }
             y += step;
             for (x, lines) in &cells {
@@ -161,9 +163,10 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
             }
         }
         y += gap;
-        Ok(())
+        Ok((svg.clone(), y))
     };
     let (widths, header_mm) = header_room(&font, &table.columns, &table.widths, TABLE_MM, CONTENT_MM);
+    let mut again = (header.clone(), top);
     for (i, row) in std::iter::once(&table.columns)
         .chain(&table.rows)
         .enumerate()
@@ -183,8 +186,13 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
             })
             .collect();
         let gap = if i == table.rows.len() { 4.3 } else { 1.3 };
-        block(cells, i == 0, gap, size)?;
+        let drawn = block(cells, i == 0, gap, size, &again)?;
+        // The headings repeat where they leave the rows room.
+        if i == 0 && drawn.1 < BOTTOM - 40. {
+            again = drawn;
+        }
     }
+    let again = (header.clone(), top);
     for (warn, note) in &table.notes {
         let size = if *warn { WARNING_MM } else { TABLE_MM };
         block(
@@ -192,6 +200,7 @@ pub fn pages(table: &Table) -> Result<Vec<Sheet>, String> {
             *warn,
             0.8,
             size,
+            &again,
         )?;
     }
     pages.push(Sheet {
@@ -345,6 +354,8 @@ mod tests {
         assert!(pages
             .iter()
             .all(|p| p.svg.contains("Frame &lt;A&gt; &amp; B") && p.svg.ends_with("</g></svg>")));
+        // Each page that holds rows names its columns.
+        assert!(pages.iter().all(|p| p.svg.contains(">Joint<") && p.svg.contains(">Method<")));
         assert!(pages[0].svg.contains(">j0<") && pages[1].svg.contains(">j59<"));
         // All the words in the larger warning survive line wrapping.
         assert_eq!(pages[1].svg.matches("word").count(), 60);

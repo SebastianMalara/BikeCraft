@@ -949,7 +949,9 @@ impl BikeCraftApp {
     fn word_late(&mut self) {
         use crate::forms::componenti::deferred;
         let Some(p) = self.panel() else { return };
-        let Some(said) = p.error.clone().filter(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) else { return };
+        if !p.error.as_deref().is_some_and(|e| Lang::ALL.iter().any(|l| e == l.t("refusal.fallback"))) {
+            return;
+        }
         let Some(fail) = p.failed.clone().filter(|_| p.wording_due()) else { return };
         // Once the panel has moved the keyboard, where it stands is where it was left.
         let now = self.ctx.memory(|m| m.focused());
@@ -974,8 +976,8 @@ impl BikeCraftApp {
             p.error_field = field;
             p.error.clone_from(&text);
         }
-        // The same attempt: the box and its description change, nothing is said again.
-        self.announcements.reworded(&said, text.as_deref().unwrap_or_default());
+        // The specific reason is new to whoever heard the general one: it is
+        // announced, once.
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.

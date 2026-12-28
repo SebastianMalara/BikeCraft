@@ -81,8 +81,15 @@ fn family_table(app: &BikeCraftApp, doc: &Value, selection: Option<&[i64]>) -> (
     for title in &mut columns[3..6] {
         title.push_str(" mm");
     }
+    // The CSV's header is read by programs: it keeps main's words.
+    let mut header = columns.clone();
+    for (at, key) in [(3, "run.seat"), (4, "run.head")] {
+        if let Some(word) = officina::recorded_word(lang, key) {
+            header[at] = format!("{word} mm");
+        }
+    }
     let mut csv = String::new();
-    bikecraft_core::write_csv_row(&mut csv, columns.iter().cloned());
+    bikecraft_core::write_csv_row(&mut csv, header);
     let mut rows = Vec::new();
     for m in frame(doc)["size_family"]["members"].as_array().unwrap() {
         if selection.is_some_and(|ids| !ids.contains(&m["id"].as_i64().unwrap())) {
@@ -252,7 +259,7 @@ fn member_files(
     let diagnostics = shop["cutlist"]["diagnostics"].as_array().into_iter().flatten();
     let recorded = diagnostics.map(|d| officina::recorded_diagnostic(lang, d)).collect();
     let said = blocked(lang, family, &shop);
-    let templates = officina::scene_joints(lang, &scene, &d).into_iter().map(|j| j.0).collect();
+    let (templates, template_names) = officina::scene_joints(lang, &scene, &d).into_iter().map(|j| (j.0, j.1)).unzip();
     let mut labels = officina::tube_labels(lang, family, members);
     for row in &mut labels {
         row[2] = format!("{size} ({id}) · r{} · {}", &hash[..12], row[2]);
@@ -294,10 +301,12 @@ fn member_files(
                     .filter_map(|c| c["joint"].as_str())
                     .map(|id| {
                         let key = format!("shop.jointLabels.{id}");
-                        if lang.has(&key) {
-                            lang.t(&key)
+                        if id.starts_with("extra:") {
+                            officina::joint_name(lang, family, id)
+                        } else if lang.has(&key) {
+                            lang.t(&key).to_owned()
                         } else {
-                            id
+                            id.to_owned()
                         }
                     })
                     .collect::<Vec<_>>()
@@ -364,6 +373,7 @@ fn member_files(
         cuts: text("cutlist_csv"),
         labels,
         templates,
+        template_names,
         blocked: recorded,
         blocked_said: said,
         stock: members.clone(),
@@ -977,5 +987,99 @@ mod tests {
         assert_eq!(en["reason"], "Tube stock is too short for the curved cut");
         assert_eq!(de["reason"], en["reason"]);
         assert!(de["message"].is_string() && de["message"] != en["message"], "{de} {en}");
+    }
+
+    fn add_a_size(app: &mut BikeCraftApp, id: i64) {
+        let mut p = json!({"action":"preview","document":app.doc().document,"selected":[id]});
+        p["expected"] = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap()["expected"].take();
+        p["action"] = json!("apply");
+        let mut result = bikecraft_core::size_run::run(&p, app.engine.resources()).unwrap();
+        app.commit(result["document"].take(), "size_run", "");
+    }
+
+    /// Long-named ports all on one spot: no number can be nearer its own hole.
+    fn crowded_tube() -> BikeCraftApp {
+        let mut app = bench_frame();
+        let guides: Vec<Value> = (0..24)
+            .map(|i| {
+                json!({"id":char::from(b'a' + i).to_string().repeat(32),"kind":"port","tube":"head_tube","length_mm":20,"width_mm":8,
+                    "channels":1,"stand_off_mm":0,"placement":{"reference":"start","offset_mm":60,"around":"angle","angle_deg":90}})
+            })
+            .collect();
+        let fitted = app.engine.operation("assembly.cables", json!({"document":app.doc().document,"changes":{"guides":guides,"routes":[]}})).unwrap();
+        app.commit(fitted, "size_run", "");
+        app
+    }
+
+    /// M3: a size's template refused for its captions keeps one `reason` in every
+    /// language, with the sentence in `message`.
+    #[test]
+    fn a_refused_template_in_the_archive_keeps_a_stable_reason() {
+        let mut app = crowded_tube();
+        add_a_size(&mut app, 2);
+        // So many ports need a larger sheet for the drawing itself.
+        app.open_command("paper");
+        let panel = app.panel_mut().unwrap();
+        for (key, value) in [("paper", "a3"), ("orientation", "portrait")] {
+            let at = panel.draft_keys.iter().position(|k| k == key).unwrap();
+            panel.draft[at] = value.into();
+        }
+        assert!(app.apply_panel(), "{:?}", app.panel().and_then(|p| p.error.clone()));
+        app.doc_mut().sheet.selected_sizes = vec![frame(&app.doc().document)["size_family"]["active"].as_i64().unwrap()];
+        let refused = |app: &mut BikeCraftApp, lang: crate::i18n::Lang| {
+            app.settings.lang = lang;
+            let Export::Encode { job: Job::FamilyArchive { package }, .. } = archive(app).unwrap() else { panic!("expected archive") };
+            let report = family::encode(*package, app.engine.resources()).unwrap().manifest;
+            assert!(report["files"].as_array().unwrap().iter().any(|f| f["file"] == "family.pdf"), "{report}");
+            report["skipped"].as_array().unwrap().iter().find(|f| f["joint"] == "drill:head_tube").cloned().unwrap_or_else(|| panic!("{report}"))
+        };
+        let (en, de) = (refused(&mut app, crate::i18n::Lang::En), refused(&mut app, crate::i18n::Lang::De));
+        assert_eq!(en["reason"], "caption_room", "{en}");
+        assert_eq!(de["reason"], en["reason"]);
+        assert!(en["file"].as_str().unwrap().ends_with(".pdf") && de["message"] != en["message"], "{de} {en}");
+    }
+
+    /// S1: the files a program reads keep main's words.
+    #[test]
+    fn the_size_files_keep_the_words_a_program_reads() {
+        use crate::i18n::Lang;
+        let mut app = bench_frame();
+        add_a_size(&mut app, -2);
+        app.settings.lang = Lang::It;
+        let (table, csv) = family_table(&app, &app.doc().document.clone(), None);
+        assert!(csv.lines().next().unwrap().contains("Sterzo mm") && !csv.contains("Tubo sterzo"), "{csv}");
+        assert_eq!(table.columns[4], "Tubo sterzo mm");
+        let clash = |a: &str, b: &str| officina::recorded_diagnostic(Lang::Pt, &json!({"code":"tube_intersection","member":a,"other":b}));
+        let said = clash("chain_drive", "steering_column");
+        assert!(said.contains("Escora inferior do lado da transmissão") && said.contains("Coluna de direção"), "{said}");
+        assert!(clash("seat_left", "stoker-seat").contains("stoker-seat"));
+    }
+
+    /// S8: an added tube's end is named, never its id.
+    #[test]
+    fn an_added_tube_s_end_is_named_on_its_label() {
+        let tubes = bikecraft_core::FamilyTubes::of(&json!({"topology":{"extra_tubes":[{"id":"aggiuntivo-1"}]}}), &Value::Null);
+        let members = json!([{"id":"extra_tube_aggiuntivo-1","developed_length_mm":100,"cuts":[{"joint":"extra:aggiuntivo-1:start"}]}]);
+        for lang in crate::i18n::Lang::ALL {
+            let labels = officina::tube_labels(lang, &tubes, &members);
+            assert!(!labels[0][1].contains("extra:") && !labels[0][1].is_empty(), "{labels:?}");
+        }
+    }
+
+    /// S6, F-R19-04: a refused template is worded as an error, and in the
+    /// window's language after that changes.
+    #[test]
+    fn a_refused_template_is_an_error_that_follows_the_language() {
+        use crate::i18n::Lang;
+        let mut app = crowded_tube();
+        app.settings.lang = Lang::En;
+        app.open_command("miters");
+        app.form_select("joint", "drill:head_tube".into());
+        app.form_action("compute");
+        let error = |app: &BikeCraftApp| app.form().and_then(|f| f.field("compute")?.error.clone()).expect("a refusal");
+        let en = error(&app);
+        app.settings.lang = Lang::De;
+        let de = error(&app);
+        assert!(en != de && de.contains("Rohr"), "{en} / {de}");
     }
 }

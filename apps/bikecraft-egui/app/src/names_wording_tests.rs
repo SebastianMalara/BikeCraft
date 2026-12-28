@@ -96,7 +96,8 @@ fn sides_are_right_and_left() {
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
         let table: serde_json::Map<String, Value> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         for (key, value) in table {
-            if DRIVETRAIN.contains(&key.as_str()) || key.contains("chainline") {
+            // `recorded.` keeps main's words for the files a program reads.
+            if DRIVETRAIN.contains(&key.as_str()) || key.contains("chainline") || key.starts_with("recorded.") {
                 continue;
             }
             let texts: Vec<(&str, &str)> = match value.as_str() {

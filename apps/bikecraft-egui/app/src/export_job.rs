@@ -114,9 +114,19 @@ impl Failure {
     }
 }
 
+/// Whether a late reason has lost its attempt: its panel is closed, or has said
+/// something else before the reason could be given.
+#[cfg(any(target_family = "wasm", test))]
+fn superseded(asked: Option<u64>, open: Option<u64>, said_since: bool, given: bool) -> bool {
+    asked.is_some() && (asked != open || !given && said_since)
+}
+
 /// Save `export` (the native dialog or a browser download), then run `then`. On
 /// the web an encoder job finishes later: errors then go to the panel that asked.
 pub fn save(app: &mut BikeCraftApp, export: Export, then: Option<Then>) -> Result<(), String> {
+    // Each save is a new attempt: what an earlier one had yet to say is dropped.
+    #[cfg(target_family = "wasm")]
+    web::new_attempt(app);
     #[cfg(target_family = "wasm")]
     if let Export::Encode { name, job } = export {
         return web::submit(app, name, job, then);
@@ -345,6 +355,21 @@ export function fetch_fonts() {
         STATE.with_borrow(|s| s.finished_at)
     }
 
+    pub fn new_attempt(app: &mut BikeCraftApp) {
+        if busy() {
+            return;
+        }
+        STATE.with_borrow_mut(|s| {
+            s.error = None;
+            s.failure = None;
+        });
+        if let Some(p) = app.panel_mut() {
+            p.error = None;
+        }
+        // The same sentence about a new attempt is spoken again.
+        app.announcements.retry();
+    }
+
     pub fn submit(app: &mut BikeCraftApp, name: String, job: Job, then: Option<Then>) -> Result<(), String> {
         if busy() {
             return Ok(());
@@ -420,6 +445,11 @@ export function fetch_fonts() {
     /// is gone, and rewrites it there when the language changes.
     fn word_failure(app: &mut BikeCraftApp) {
         let Some((asked, mut failure)) = STATE.with_borrow_mut(|s| s.failure.take()) else { return };
+        let open = app.panel().map(|p| p.opened);
+        let said_since = app.panel().is_some_and(|p| p.error.is_some());
+        if super::superseded(asked, open, said_since, failure.said.is_some()) {
+            return;
+        }
         if let Some((old, text)) = failure.word(app.lang()) {
             let shown = STATE.with_borrow(|s| s.error.clone());
             let on_card = old.is_some() && shown == old;
@@ -531,6 +561,16 @@ mod tests {
 
     /// R19-02: a reason code is not lost while its words are on their way, and its
     /// sentence follows the language.
+    /// A worker's late reason belongs to its attempt.
+    #[test]
+    fn a_late_reason_overtaken_by_a_newer_attempt_is_dropped() {
+        assert!(!superseded(Some(1), Some(1), false, false), "still waiting for its words");
+        assert!(superseded(Some(1), Some(1), true, false), "a newer refusal is on the panel");
+        assert!(superseded(Some(1), Some(2), false, false) && superseded(Some(1), None, false, true), "the panel is closed");
+        assert!(!superseded(Some(1), Some(1), true, true), "its own sentence, in another language");
+        assert!(!superseded(None, None, false, false), "asked from no panel");
+    }
+
     #[test]
     fn a_coded_failure_waits_for_its_words() {
         use crate::forms::componenti::deferred::{Status, TEXTS};

@@ -105,7 +105,9 @@ pub fn cut_plan_sheets(
         Some(font) if !text.is_empty() => crate::table::wrap(font, text, widths[column] - 2.0, HEADER_MM),
         _ => vec![text.to_owned()],
     };
-    let mut pages = vec![std::mem::take(&mut lines)];
+    // Every page opens with the column headings.
+    let headings = std::mem::take(&mut lines);
+    let mut pages = vec![headings.clone()];
     for row in rows {
         let cells: Vec<Vec<String>> = (0..columns)
             .map(|i| {
@@ -118,12 +120,12 @@ pub fn cut_plan_sheets(
         let height = cells.iter().map(Vec::len).max().unwrap_or(1);
         // A row stays whole on a page where one page can hold it.
         let used = pages.last().map_or(0, Vec::len);
-        if used + height > PAGE_LINES && height <= PAGE_LINES {
-            pages.push(Vec::new());
+        if used + height > PAGE_LINES && height <= PAGE_LINES - headings.len() {
+            pages.push(headings.clone());
         }
         for line in 0..height {
             if pages.last().is_some_and(|page| page.len() == PAGE_LINES) {
-                pages.push(Vec::new());
+                pages.push(headings.clone());
             }
             let cells = cells.iter().map(|cell| cell.get(line).cloned().unwrap_or_default()).collect();
             pages.last_mut().expect("a page").push((false, cells));

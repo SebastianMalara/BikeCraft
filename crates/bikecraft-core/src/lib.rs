@@ -71,6 +71,7 @@ mod miter_exports;
 mod wrap_captions;
 #[cfg(feature = "shop-sheet-data")]
 pub use miter_exports::encode_template_file;
+pub use wrap_captions::tile;
 pub use hole_wrap::no_negative_zero;
 pub use miters::joint_title;
 pub use miter_exports::prepared_template_file;
@@ -135,9 +136,25 @@ pub struct CoreError {
     pub path: String,
     pub message: String,
     /// The refused rule and its values, for a UI that words it in its own
-    /// language. Never serialised: hosts keep `message`.
-    #[serde(skip)]
+    /// language. Hosts keep `message`; only a caption refusal also serialises
+    /// its rule, as `subcode`: the same in every language.
+    #[serde(rename = "subcode", skip_serializing_if = "no_subcode", serialize_with = "subcode")]
     pub refusal: Option<Box<Refusal>>,
+}
+
+impl CoreError {
+    /// The stable machine value of a refusal that has one.
+    pub fn subcode(&self) -> Option<&'static str> {
+        self.refusal.as_ref().map(|r| r.rule).filter(|rule| rule.starts_with("caption_"))
+    }
+}
+
+fn no_subcode(refusal: &Option<Box<Refusal>>) -> bool {
+    !refusal.as_ref().is_some_and(|r| r.rule.starts_with("caption_"))
+}
+
+fn subcode<S: serde::Serializer>(refusal: &Option<Box<Refusal>>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(refusal.as_ref().map_or("", |r| r.rule))
 }
 
 /// Kept this flat on purpose: every rule builds one, and the startup module pays

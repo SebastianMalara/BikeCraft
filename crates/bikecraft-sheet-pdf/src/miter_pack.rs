@@ -20,13 +20,7 @@ use crate::Sheet;
 /// Templates can tile over several sheets; the pack is capped here.
 pub const MAX_PAGES: usize = 120;
 
-const MARGIN: f64 = 12.;
-/// Height of the page header; the template body starts below it.
-const TOP: f64 = 80.;
-/// Height of the footer (alignment note, 100 mm bar and its caption).
-const FOOTER: f64 = 64.;
-/// How much neighbouring tiles repeat, so crosses can be aligned.
-const OVERLAP: f64 = 15.;
+use bikecraft_core::tile::{prints, FOOTER, LIST_LINES, LIST_STEP, MARGIN, OVERLAP, TOP};
 const LINE_STEP: f64 = 1.45;
 
 /// How many sheets the pack takes (tests and the progress card).
@@ -365,6 +359,8 @@ struct HoleLabel {
     text: String,
     x: f64,
     y: f64,
+    /// The box of the whole caption this line belongs to.
+    frame: [f64; 4],
 }
 
 /// One template tile on the paper.
@@ -378,6 +374,14 @@ struct Plan {
     has_hole: bool,
     /// The height of the list of numbered holes, above the template body.
     head: f64,
+    /// The first line of a page that carries only the list, too long to share
+    /// a tile with the tube.
+    list_from: Option<usize>,
+}
+
+/// The list lines one page of its own takes.
+fn list_room(paper: [f64; 2]) -> usize {
+    ((paper[1] - TOP - 20.) / LIST_STEP) as usize
 }
 
 fn paper_size(id: &str) -> Result<[f64; 2], String> {
@@ -423,11 +427,13 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 },
             viewport[0],
         );
-        let head = 4. * template.geometry.hole_list.len() as f64;
+        let listed = template.geometry.hole_list.len();
+        let own_pages = if listed > LIST_LINES { listed.div_ceil(list_room(paper)) } else { 0 };
+        let head = if own_pages > 0 { 0. } else { LIST_STEP * listed as f64 };
         let body = viewport[1] - head;
         let lines = count(template.geometry.depth + 5., body);
         // Leave room for the contents before allocating a tile per page.
-        if out.len() + columns * lines >= MAX_PAGES {
+        if out.len() + columns * lines + own_pages >= MAX_PAGES {
             return Err(format!("The template pack exceeds {MAX_PAGES} pages."));
         }
         for index in 0..columns * lines {
@@ -454,6 +460,20 @@ fn plans(pack: &Pack) -> Result<(Vec<Plan>, [f64; 2]), String> {
                 origin,
                 has_hole,
                 head,
+                list_from: None,
+            });
+        }
+        for page in 0..own_pages {
+            out.push(Plan {
+                row: template.row,
+                column: 0,
+                line: 0,
+                columns,
+                lines,
+                origin: [0.; 2],
+                has_hole: false,
+                head: 0.,
+                list_from: Some(page * list_room(paper)),
             });
         }
     }
@@ -951,7 +971,7 @@ fn template_sheet(
     let right = paper[0] - MARGIN;
     folio(&mut svg, pack, words, ink, paper, page, total);
     let mut sub = paper_label(&pack.paper);
-    if plan.columns * plan.lines > 1 {
+    if plan.columns * plan.lines > 1 && plan.list_from.is_none() {
         let tile = words
             .tile
             .replace("{row}", &(plan.line + 1).to_string())
@@ -994,6 +1014,13 @@ fn template_sheet(
             );
         }
         draw_text(&mut svg, &Line::new(MARGIN, 3.2, &sub), 36., &ink.text);
+    }
+    if let Some(from) = plan.list_from {
+        for (i, line) in template.geometry.hole_list.iter().skip(from).take(list_room(paper)).enumerate() {
+            draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + LIST_STEP * i as f64, &ink.text);
+        }
+        svg.push_str("</g></svg>");
+        return Sheet { svg, page_mm: [paper[0] as f32, paper[1] as f32] };
     }
     // The list of numbered holes opens its own space above the body.
     let top = TOP + plan.head;
@@ -1062,7 +1089,7 @@ fn template_sheet(
     }
     for label in &geometry.hole_labels {
         let [x, y] = map([label.x, label.y]);
-        if (MARGIN..MARGIN + viewport[0]).contains(&x) && (top..top + viewport[1]).contains(&y) {
+        if prints(label.frame, plan.origin, viewport) {
             let (x, anchor) = if label.centered {
                 let half = text_width(&label.text, 3.2) / 2. + 2.;
                 let right = MARGIN + (geometry.width - plan.origin[0]).min(viewport[0]);
@@ -1082,7 +1109,8 @@ fn template_sheet(
     }
     if let Some(at) = geometry.mark_at {
         let y = top + at[1] - plan.origin[1];
-        if (top..top + viewport[1]).contains(&y) {
+        let width = 0.65 * 3.2 * geometry.mark_caption.chars().count() as f64;
+        if prints([2., at[1] - 4.2, 2. + width, at[1]], [0., plan.origin[1]], viewport) {
             svg.push_str(&format!(
                 r#"<text x="{:.3}" y="{:.3}" font-size="3.2" fill="{}">{}</text>"#,
                 MARGIN + 2.,
@@ -1106,8 +1134,10 @@ fn template_sheet(
     }
     svg.push_str("</g>");
     // Above the body, so outside its clip.
-    for (i, line) in geometry.hole_list.iter().enumerate() {
-        draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + 4. * i as f64, &ink.text);
+    if plan.head > 0. {
+        for (i, line) in geometry.hole_list.iter().enumerate() {
+            draw_text(&mut svg, &Line::new(MARGIN, 3.2, line), TOP - 6. + LIST_STEP * i as f64, &ink.text);
+        }
     }
     if let Some(notes) = &geometry.notes {
         if !geometry.flat {
@@ -1519,10 +1549,11 @@ mod tests {
             text: "Port".into(),
             x: 40.,
             y: 205.,
+            frame: [40., 202., 60., 206.],
         });
         // A brazing position on the first tile is not a drilling target.
         pack.templates[0].geometry.hole_labels.push(
-            serde_json::from_str(r#"{"text":"R +20.0 deg","x":30,"y":110,"centered":true}"#)
+            serde_json::from_str(r#"{"text":"R +20.0 deg","x":30,"y":110,"centered":true,"frame":[30,107,80,111]}"#)
                 .unwrap(),
         );
         let sheets = pages(&pack).unwrap();
@@ -1546,15 +1577,17 @@ mod tests {
                 text: text.into(),
                 x: 40.,
                 y,
+                frame: [40., 147.6, 75., 155.],
             });
         }
         geometry.hole_list = vec!["1 = a listed hole".into()];
         let sheets = pages(&pack).unwrap();
         let tiles = &sheets[1..];
         assert!(tiles.len() > 1);
-        for line in ["First line", "Second line"] {
-            assert!(tiles.iter().any(|sheet| sheet.svg.contains(line)), "{line}");
-        }
+        // Its lines are together: the tile that holds the caption whole has both.
+        let has = |line: &str| tiles.iter().map(|sheet| sheet.svg.contains(line)).collect::<Vec<_>>();
+        assert!(has("First line").contains(&true));
+        assert_eq!(has("First line"), has("Second line"));
         assert!(tiles.iter().all(|sheet| sheet.svg.contains("1 = a listed hole")));
         assert!(tiles.iter().all(|sheet| sheet.svg.contains(r#"y="84" width="#)), "the body starts under the list");
     }
@@ -1894,7 +1927,8 @@ mod tests {
             let list = geometry.hole_list.clone();
             assert!(!list.is_empty());
             let lines: Vec<&str> = list.iter().map(String::as_str).collect();
-            let numbers: Vec<String> = (1..=count).map(|n| n.to_string()).collect();
+            let numbers: Vec<String> = list.iter().filter_map(|line| line.split_once(" = ")).map(|(n, _)| n.to_owned()).collect();
+            let count = numbers.len();
             let mut pack = pack(paper, vec![(100., 100.)]);
             pack.language = language.into();
             pack.templates[0].geometry = geometry;
@@ -1941,12 +1975,136 @@ mod tests {
         assert!(wrong.is_empty(), "{}: {:#?}", wrong.len(), &wrong[..wrong.len().min(30)]);
     }
 
-    /// A list that would push the tube off the sheet is refused in words.
+    /// A list too long to share a sheet with the tube takes a page of its own,
+    /// after the tiles: nothing is refused, and every page count is the file's.
     #[test]
-    fn a_list_too_long_for_a_sheet_is_refused() {
-        for format in ["pdf", "dxf"] {
-            let errors = stay_wrap(&long_ports(24), format, "a4", "it").unwrap_err();
-            assert!(errors.to_string().contains("non entra nel foglio"), "{errors}");
+    fn a_long_list_takes_a_page_of_its_own() {
+        let ports = long_ports(24);
+        for paper in ["a4", "letter"] {
+            let answer = stay_wrap(&ports, "pdf", paper, "it").unwrap();
+            let export = &answer["template_export"];
+            let pdf = bytes_of(export["content_base64"].as_str().unwrap());
+            let count = |mark: &[u8]| pdf.windows(mark.len()).filter(|w| *w == mark).count();
+            let pages = export["pages"].as_u64().unwrap() as usize;
+            assert_eq!(count(b"/Type /Page\n"), pages);
+            assert!(pages > export["tile_rows"].as_u64().unwrap() as usize * export["tile_columns"].as_u64().unwrap() as usize);
+
+            let geometry: Geometry = serde_json::from_value(answer["template_geometry"].clone()).unwrap();
+            let list = geometry.hole_list.clone();
+            assert!(list.len() > LIST_LINES);
+            let mut pack = pack(paper, vec![(100., 100.)]);
+            pack.templates[0].geometry = geometry;
+            let sheets = super::pages(&pack).unwrap();
+            let last = &sheets.last().unwrap().svg;
+            for line in [&list[0], &list[list.len() - 1]] {
+                let (share, over) = seen(last, &[line]);
+                assert!(share >= 0.98 && over == 0, "{paper} {line}: {share} {over}");
+                assert!(sheets[..sheets.len() - 1].iter().all(|sheet| !sheet.svg.contains(line.as_str())));
+            }
+            assert!(!last.contains("clipPath"));
         }
+        // SVG grows its paper and DXF is unbounded: both list every hole.
+        let answer = stay_wrap(&ports, "dxf", "a4", "it").unwrap();
+        let listed = |texts: &[String]| texts.iter().filter(|t| t.contains(" = ") || t.ends_with(" =")).count();
+        assert_eq!(listed(&dxf_texts(&answer)), 24);
+        assert_eq!(answer["template_svg"].as_str().unwrap().matches(" = ").count(), 24);
+    }
+
+    /// The wrap of a road frame's left chainstay with these (id, station, angle,
+    /// length, width) ports, in Italian.
+    fn stay_answer(ports: &[(&str, f64, f64, f64, f64)], joint: &str, language: &str) -> Result<serde_json::Value, serde_json::Value> {
+        use serde_json::{json, Value};
+        let catalog: Value = serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = bikecraft_core::Resources::from_catalog(&catalog).unwrap();
+        let road: Value = serde_json::from_str(include_str!("../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+        let call = |operation: &str, payload: Value| {
+            let response = bikecraft_core::execute(&json!({"contract_version":1,"operation":operation,"payload":payload}), &resources);
+            if response["ok"] == true {
+                Ok(response["result"].clone())
+            } else {
+                Err(response["errors"].clone())
+            }
+        };
+        let stays = call("project.rear_triangle", json!({"document":road})).unwrap();
+        let guides: Vec<Value> = ports
+            .iter()
+            .map(|(id, station, angle, length, width)| {
+                json!({"id":id,"kind":"port","tube":"chain_left","length_mm":length,"width_mm":width,"channels":1,"stand_off_mm":0,
+                    "placement":{"reference":"start","offset_mm":station,"around":"angle","angle_deg":angle}})
+            })
+            .collect();
+        let fitted = call("assembly.cables", json!({"document":stays["document"],"changes":{"guides":guides,"routes":[]}})).unwrap();
+        call("frame.miter", json!({"document":fitted["document"],"joint":joint,"template_language":language,
+            "template_format":"dxf","include_template_geometry":true}))
+    }
+
+    const WIDE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    fn bytes_of(content: &str) -> Vec<u8> {
+        // Four letters of base64 are three bytes.
+        let code = content.trim_end_matches('=');
+        let (mut bits, mut held, mut bytes) = (0_u32, 0, Vec::new());
+        for letter in code.bytes() {
+            let value = match letter { b'A'..=b'Z' => letter - b'A', b'a'..=b'z' => letter - b'a' + 26, b'0'..=b'9' => letter - b'0' + 52, b'+' => 62, _ => 63 };
+            bits = bits << 6 | u32::from(value);
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                bytes.push((bits >> held) as u8);
+            }
+        }
+        bytes
+    }
+
+    /// The text entities of a DXF.
+    fn dxf_texts(answer: &serde_json::Value) -> Vec<String> {
+        let bytes = bytes_of(answer["template_export"]["content_base64"].as_str().unwrap());
+        String::from_utf8(bytes).unwrap().split("\n0\nTEXT\n").skip(1).filter_map(|t| t.split("\n1\n").nth(1)?.lines().next().map(str::to_owned)).collect()
+    }
+
+    /// M1: no number and no words inside a cut-out or across its edge.
+    #[test]
+    fn a_hole_number_is_never_in_cut_material() {
+        let answer = stay_answer(&[(WIDE, 55., 135., 15., 15.)], "drill:chain_left", "it").unwrap();
+        let geometry = &answer["template_geometry"];
+        let points = |path: &serde_json::Value| -> Vec<[f64; 2]> { path.as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect() };
+        let holes: Vec<Vec<[f64; 2]>> = geometry["hole_paths"].as_array().unwrap().iter().map(points).filter(|p| p.len() > 4).collect();
+        assert!(!holes.is_empty());
+        for label in geometry["hole_labels"].as_array().unwrap() {
+            let [x, y] = [label["x"].as_f64().unwrap(), label["y"].as_f64().unwrap()];
+            let letters = label["text"].as_str().unwrap().chars().count() as f64;
+            let [cx, cy] = [x + 0.325 * 3.2 * letters, y - 0.3 * 3.2];
+            for hole in &holes {
+                let inside = hole.windows(2).filter(|s| (s[0][1] > cy) != (s[1][1] > cy))
+                    .filter(|s| cx < s[0][0] + (cy - s[0][1]) / (s[1][1] - s[0][1]) * (s[1][0] - s[0][0])).count() % 2 == 1;
+                assert!(!inside, "{} is printed inside a hole at {cx:.1} {cy:.1}", label["text"]);
+            }
+        }
+    }
+
+    /// M2: a hole has one number, its own, on every sheet of its tube.
+    #[test]
+    fn a_hole_keeps_its_number_on_every_sheet() {
+        let far = "cccccccccccccccccccccccccccccccc";
+        // The first hole's words fit the sheet; the second is its tube's hole 2.
+        let one = stay_answer(&[("a", 55., 100., 6., 4.), (far, 320., 0., 6., 4.)], "drill:chain_left", "it").unwrap();
+        let both = stay_answer(&[(WIDE, 55., 100., 6., 4.), (far, 320., 0., 6., 4.)], "drill:chain_left", "it").unwrap();
+        for answer in [&one, &both] {
+            let list = answer["template_geometry"]["hole_list"].to_string();
+            assert!(list.contains("2 = cccc"), "{list}");
+            assert!(answer["template_svg"].as_str().unwrap().contains(">2 = cccc"));
+            assert!(dxf_texts(answer).iter().any(|t| t.starts_with("2 = cccc")), "{:?}", dxf_texts(answer));
+        }
+    }
+
+    /// M3: a caption refusal carries the same machine value in every language.
+    #[test]
+    fn a_caption_refusal_has_a_stable_subcode() {
+        let ids: Vec<String> = (0..6).map(|i| char::from(b'a' + i).to_string().repeat(32)).collect();
+        let ports: Vec<_> = ids.iter().enumerate().map(|(i, id)| (id.as_str(), 100., -150. + 60. * i as f64, 60., 8.5)).collect();
+        let (it, de) = (stay_answer(&ports, "drill:chain_left", "it").unwrap_err(), stay_answer(&ports, "drill:chain_left", "de").unwrap_err());
+        assert_eq!(it[0]["subcode"], "caption_room", "{it}");
+        assert_eq!(de[0]["subcode"], it[0]["subcode"]);
+        assert!(it[0]["message"] != de[0]["message"]);
     }
 }

@@ -544,7 +544,8 @@ pub fn part_label(lang: crate::i18n::Lang, tubes: &bikecraft_core::FamilyTubes, 
     if let Some(extra) = extra {
         return crate::forms::telaio::extra_tube_label(lang, tubes, extra);
     }
-    let key = format!("shop.memberLabels.{id}");
+    // The Long John column, as the workshop files call it.
+    let key = format!("shop.memberLabels.{}", if id == "steering_column" { "steering-column" } else { id });
     if [lang, crate::i18n::Lang::En, crate::i18n::Lang::It].into_iter().any(|l| l.has(&key)) {
         lang.t(&key).to_string()
     } else {

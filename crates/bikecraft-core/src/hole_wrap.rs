@@ -62,6 +62,8 @@ pub(crate) fn rows(solved: &Value, name: &str, params: &Value) -> Vec<Value> {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct WrapHole {
     pub(crate) id: String,
+    /// The hole's number on its tube, printed where its words have no room.
+    pub(crate) number: usize,
     pub(crate) braze: Option<String>,
     pub(crate) drive_first: bool,
     pub(crate) head_at_top: bool,
@@ -261,9 +263,24 @@ fn top(row: &Value) -> Option<(Vector, Vector)> {
     Some((t, rotate(radial, t, -number(&row["angle_deg"]))))
 }
 
+/// Each hole's number: its place among all the holes of its tube, along the
+/// tube and then around it. It does not depend on which sheet shows the hole,
+/// nor on the size of that sheet.
+fn number_on_tube(all: &[Value], row: &Value) -> usize {
+    let tube = |r: &Value| r["host"].as_str().map(|h| h.strip_prefix("extra_tube_").unwrap_or(h).to_owned());
+    let at = |r: &Value| [number(&r["station_mm"]), number(&r["angle_deg"])];
+    let mut same: Vec<&Value> = all.iter().filter(|r| tube(r) == tube(row)).collect();
+    same.sort_by(|a, b| {
+        let (one, two) = (at(a), at(b));
+        one[0].total_cmp(&two[0]).then(one[1].total_cmp(&two[1])).then_with(|| a["id"].as_str().cmp(&b["id"].as_str()))
+    });
+    1 + same.iter().position(|r| std::ptr::eq(*r, row)).unwrap_or(0)
+}
+
 /// Place the rows on `wrap`; rows whose seam does not match the wrap's
 /// (a host whose top seam differs, such as a near-vertical one) are skipped.
 pub(crate) fn place(
+    all: &[Value],
     rows: &[&Value],
     wrap: &Wrap,
     from_start: bool,
@@ -350,6 +367,7 @@ pub(crate) fn place(
             drive_first: sense > 0.,
             head_at_top: along < 0.,
             id: row["id"].as_str().unwrap_or_default().to_owned(),
+            number: number_on_tube(all, row),
             center: [x, y],
             angle_deg: number(&row["angle_deg"]),
             outlines,
@@ -518,7 +536,7 @@ fn named_host<'a>(
 /// open). With the paper face out, x runs from TOP towards seam × inward.
 pub(crate) fn drill_study(
     host: &str,
-    rows: &[Value],
+    all: &[Value],
     geometry: &Value,
     tubes: &FamilyTubes,
     output: &Options,
@@ -526,7 +544,7 @@ pub(crate) fn drill_study(
     if !valid_host(host) {
         return Err(CoreError::validation("Unknown drilling host"));
     }
-    let rows: Vec<&Value> = rows.iter().filter(|r| r["host"] == host).collect();
+    let rows: Vec<&Value> = all.iter().filter(|r| r["host"] == host).collect();
     let first = rows
         .first()
         .ok_or_else(|| CoreError::validation("This host has no holes to drill"))?;
@@ -567,7 +585,7 @@ pub(crate) fn drill_study(
     let (fits, skipped): (Vec<&Value>, Vec<&Value>) = rows
         .iter()
         .partition(|r| (number(&r["perimeter_length_mm"]) - length).abs() <= 0.5);
-    let holes = place(&fits, &wrap, datum == "start", output.language);
+    let holes = place(all, &fits, &wrap, datum == "start", output.language);
     let language = output.language;
     let braze = holes.iter().any(|h| h.braze.is_some());
     let label = if braze {
@@ -633,6 +651,11 @@ mod tests {
         assert_eq!(plain("å æ ø œ ł š č ž ë ï û"), "a ae o oe l s c z e i u");
         assert_eq!(plain("Å Æ Ø Œ Ł Š Č Ž Ë Ï Û"), "A AE O OE L S C Z E I U");
         assert_eq!(plain("a中b"), "a[U+4E2D]b");
+        // A hole keeps its tube's number whatever other holes a sheet shows:
+        // the second end's wrap holds only the far one.
+        let hole = |id: &str, host: &str, station: f64| json!({"id":id,"host":host,"station_mm":station,"angle_deg":0.});
+        let all = [hole("far", "extra_tube_x", 320.), hole("other", "down_tube", 10.), hole("near", "x", 55.), hole("same", "x", 55.)];
+        assert_eq!([0, 2, 3].map(|i| number_on_tube(&all, &all[i])), [3, 1, 2]);
         for (given, written) in [("-0.0", "0.0"), ("-0", "0"), ("-0.1", "-0.1"), ("-10.0", "-10.0"), ("0.0", "0.0")] {
             assert_eq!(no_negative_zero(given.into()), written);
         }

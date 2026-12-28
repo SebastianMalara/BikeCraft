@@ -455,12 +455,17 @@ pub(crate) async fn fetch_text(url: &str) -> Result<String, String> {
     use wasm_bindgen::JsCast as _;
 
     let window = web_sys::window().ok_or_else(|| format!("{url}: no window"))?;
-    let response = wasm_bindgen_futures::JsFuture::from(window.fetch_with_str(url)).await.map_err(|_| format!("{url}: network error"))?;
+    // A download that never answers is a failed one, so the retry can be offered.
+    let deadline = js_sys::Promise::new(&mut |_, reject| {
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&reject, 45_000);
+    });
+    let in_time = |promise: js_sys::Promise| wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&js_sys::Array::of2(&promise, &deadline)));
+    let response = in_time(window.fetch_with_str(url)).await.map_err(|_| format!("{url}: network error"))?;
     let response: web_sys::Response = response.dyn_into().map_err(|_| format!("{url}: not a response"))?;
     if !response.ok() {
         return Err(format!("{url}: HTTP {}", response.status()));
     }
-    let text = wasm_bindgen_futures::JsFuture::from(response.text().map_err(|_| format!("{url}: unreadable"))?)
+    let text = in_time(response.text().map_err(|_| format!("{url}: unreadable"))?)
         .await
         .map_err(|_| format!("{url}: unreadable"))?;
     text.as_string().ok_or_else(|| format!("{url}: not text"))

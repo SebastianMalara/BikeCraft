@@ -2464,9 +2464,10 @@ fn a_hole_with_no_room_is_numbered_and_listed_in_every_file() {
             centres.dedup();
             assert_eq!(centres.len(), holes, "{labels:?}");
             let numbers: Vec<&str> = labels.iter().filter_map(|l| l["text"].as_str()).filter(|t| t.parse::<u32>().is_ok()).collect();
-            assert_eq!(numbers, ["1", "2"], "{labels:?}");
+            // The numbers are the holes' places on the tube, not the order they are drawn in.
+            assert_eq!(numbers, ["2", "1"], "{labels:?}");
             let joined = listed.concat();
-            for (number, id) in [("1 = ", "abcdefghijklmnopqrstuvwxyzabcdef"), ("2 = ", "zyxwvutsrqponmlkjihgfedcbazyxwvu")] {
+            for (number, id) in [("2 = a", "abcdefghijklmnopqrstuvwxyzabcdef"), ("1 = z", "zyxwvutsrqponmlkjihgfedcbazyxwvu")] {
                 assert!(joined.contains(number) && joined.contains(id), "{listed:?}");
             }
             let file = decoded(&wrap["template_export"]);

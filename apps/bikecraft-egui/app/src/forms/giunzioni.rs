@@ -199,6 +199,8 @@ fn build(c: &Ctx) -> Form {
                     format!("{} {}", c.t(&format!("joints.short.{k}")), super::format(c.lang, c.units, Unit::Plain, c.units.show(n)))
                 }
                 None if k == "socket_cut" => c.t(&format!("joints.socket_cut.{}", v["value"].as_str().unwrap_or_default())),
+                // A filler by its classification, as the picker lists it.
+                None if k == "filler_alloy" => super::officina::filler_name(v["value"].as_str().unwrap_or_default()).to_owned(),
                 None => v["value"].as_str().unwrap_or_default().replace('_', "-"),
             })
             .collect::<Vec<_>>()

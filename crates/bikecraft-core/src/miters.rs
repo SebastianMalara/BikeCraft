@@ -1888,7 +1888,7 @@ fn study_output(
                 })
             })
             .collect();
-        crate::hole_wrap::place(&rows, &wrap, false, language)
+        crate::hole_wrap::place(drill_rows, &rows, &wrap, false, language)
     } else {
         Vec::new()
     };
