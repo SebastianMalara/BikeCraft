@@ -2291,11 +2291,12 @@ fn correcting_only_the_slot_width_takes_the_relief_refusal_away() {
     assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
 }
 
-/// Point 3, the switches: a refusal goes with its switch only if the next press accepts.
+/// Point 3, the switches: a refusal goes with its switch, and is back at the next press
+/// only when what was refused is still read.
 #[test]
 #[allow(clippy::type_complexity)]
-fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
-    // (command, switch(es) on, measure, bad text, switch, the refusal goes)
+fn a_switch_takes_a_refusal_away_and_the_next_press_says_what_is_still_true() {
+    // (command, switch(es) on, measure, bad text, switch, the next press accepts)
     let cases: [(&'static str, &str, &str, &str, bool); 16] = [
         ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "1", true),
         ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "abc", false),
@@ -2352,17 +2353,18 @@ fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
         put(&mut h, switch, "false");
         let gone = error(&mut h).is_none();
         let accepted = press(&mut h);
-        if gone != goes || gone && !accepted {
-            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: gone {gone}, next press accepted {accepted} (\"{said}\")"));
+        let again = error(&mut h);
+        if !gone || accepted != goes || !goes && again.as_deref() != Some(said.as_str()) {
+            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: gone {gone}, next press accepted {accepted} (\"{said}\" then {again:?})"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// T20-02/03: every checkbox and list of every form, against every number box. After it
-/// changes, the refusal is still up if and only if the next press still refuses.
+/// changes, the refusal is gone, unjudged: the next press says it again if it is still true.
 #[test]
-fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
+fn after_a_switch_or_a_list_the_refusal_is_gone_until_the_next_press() {
     let (mut wrong, mut rows) = (Vec::new(), 0);
     let mut seen = std::collections::BTreeSet::new();
     // The panels a row was run on: the windows that act by their own button must be among them.
@@ -2492,16 +2494,15 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
                             if app(&mut h).form().is_none_or(|f| f.field(&switch).is_none()) {
                                 continue;
                             }
-                            let kept = |h: &mut Harness<'static, State>| (crate::forms::studi::kept(), crate::forms::officina::kept(), app(h).engine.kept());
                             if list {
                                 app(&mut h).choose_form_selector(&switch, to.clone());
                             } else {
                                 let at = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == switch).unwrap();
                                 let mut draft = app(&mut h).panel().unwrap().draft.clone();
                                 draft[at] = to.clone();
-                                let before = kept(&mut h);
+                                let before = traces(&mut h);
                                 app(&mut h).typed(draft);
-                                assert_eq!(kept(&mut h), before, "{row}: the check changed something");
+                                assert_eq!(traces(&mut h), before, "{row}: the choice moved something");
                             }
                             h.run_steps(3);
                             // A list that keeps unapplied typing does not move: that is no row.
@@ -2520,16 +2521,8 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
                             rows += 1;
                             let line = format!("{row} | \"{said}\" | {} | next {}", if stays.is_some() { "stays" } else { "goes" }, if accepted { "accepts".to_owned() } else { format!("refuses {next:?}") });
                             println!("ROW {line}");
-                            // Kept, it is word for word what the next press says; gone, the next
-                            // press accepts or says something else.
-                            // A window with its own button takes the refusal away on any choice.
-                            let own = matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list");
-                            let right = match &stays {
-                                Some(_) if own && !list => false,
-                                Some(kept) => !accepted && next.as_ref() == Some(kept),
-                                None => own || accepted || next.as_deref() != Some(said.as_str()),
-                            };
-                            if !right {
+                            // Gone at the change; a press that refuses says why.
+                            if stays.is_some() || !accepted && next.is_none() {
                                 wrong.push(line);
                             }
                         }
@@ -2931,23 +2924,19 @@ fn choosing_no_battery_does_not_read_the_battery_boxes() {
     }
 }
 
-/// Everything a look at a choice must leave alone: the kept reports, the last failure,
-/// the undo steps, the keyboard and the export jobs started.
+/// Everything a changed choice must leave alone: the project, its undo steps, the
+/// drawing and the keyboard.
 fn traces(h: &mut Harness<'static, State>) -> String {
     let focused = h.ctx.memory(|m| m.focused());
     let a = app(h);
-    let drawn = a.doc().drawing.scene.to_string();
     format!(
-        "{}|{}|{}|{}|{}|{}|{:?}|{:?}|{:?}|{drawn}",
-        crate::forms::studi::kept(),
-        crate::forms::officina::kept(),
-        crate::forms::ciclista::kept(),
-        a.engine.kept(),
+        "{}|{}|{:?}|{:?}|{}|{}",
         a.doc().history.current(),
         a.doc().history.steps().len(),
         focused,
         a.panel().and_then(|p| p.focus),
-        crate::export_job::keys(),
+        a.doc().document,
+        a.doc().drawing.scene,
     )
 }
 
@@ -3448,10 +3437,9 @@ fn a_refused_motor_support_leaves_its_sentence_nowhere() {
     }
 }
 
-/// A choice changed with a refusal up only asks Apply: no form is drawn, so the one
-/// kept joining report, here another project's, stays, and no export job starts.
+/// A choice the refusal is not about takes it away too, and the next press says it again.
 #[test]
-fn asking_about_a_joint_refusal_keeps_no_report() {
+fn a_filler_change_takes_a_joint_refusal_away_until_the_next_press() {
     let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
     app(&mut h).open_command("joints");
     h.run_steps(5);
@@ -3461,32 +3449,108 @@ fn asking_about_a_joint_refusal_keeps_no_report() {
     assert!(!app(&mut h).apply_panel());
     h.run_steps(5);
     let said = error(&mut h).expect("refused");
-    let shown = app(&mut h).form().unwrap();
     let filler = other_choice(&mut h, "d.filler_alloy");
-    let mine = crate::forms::giunzioni::kept();
-    // Another project's report takes the one place; the window on screen is not drawn again.
-    let mut other = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
-    app(&mut other).new_from_starter("gravel");
-    other.run_steps(5);
-    app(&mut other).open_command("joints");
-    other.run_steps(5);
-    let planted = crate::forms::giunzioni::kept();
-    let workshop_planted = crate::forms::officina::kept();
-    assert_ne!(planted, mine, "the other project's report did not take the place");
+    let before = traces(&mut h);
+    put(&mut h, "d.filler_alloy", &filler);
+    assert_eq!((error(&mut h), marked(&mut h), app(&mut h).announcements.heard()), (None, None, String::new().as_str()));
+    assert_eq!(traces(&mut h), before);
+    assert!(!app(&mut h).apply_panel());
+    assert_eq!(error(&mut h), Some(said));
+}
+
+/// A paper picked with a scale refused publishes nothing: the page, the sheet's options
+/// and its refresh flag move at Apply only.
+#[test]
+fn a_paper_picked_with_a_refusal_up_publishes_nothing_before_apply() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("paper");
+    put(&mut h, "paper", "a4");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    put(&mut h, "scale", "0");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("refused");
+    let published = |h: &mut Harness<'static, State>| {
+        let a = app(h);
+        let page = crate::sheet::current_page(a).unwrap().page_mm;
+        let options = format!("{:?}", crate::sheet::Options::for_app(a));
+        (page, options, a.doc().sheet.refresh_draft.get())
+    };
+    let before = published(&mut h);
+    // The paper and a scale that fits it, in one change.
     let panel = app(&mut h).panel().unwrap();
-    let at = panel.draft_keys.iter().position(|k| k == "d.filler_alloy").unwrap();
     let mut draft = panel.draft.clone();
-    assert_ne!(draft[at], filler, "no other filler");
-    draft[at] = filler;
-    let jobs = crate::export_job::submitted();
-    app(&mut h).typed_on(Some(&shown), draft);
-    assert_eq!(crate::forms::giunzioni::kept(), planted);
-    assert_eq!(crate::forms::officina::kept(), workshop_planted);
-    assert_eq!(crate::export_job::submitted(), jobs);
-    // Nor does a question that does come to an export: it is not even made.
-    assert!(crate::forms::ciclista::aside(|| crate::export_job::computed("asked", || unreachable!("a job was made"))).is_none());
-    assert_eq!(crate::export_job::submitted(), jobs);
-    assert_eq!(error(&mut h).as_deref(), Some(said.as_str()), "the filler is not what was refused");
+    for (key, value) in [("paper", "a3"), ("scale", "10")] {
+        draft[panel.draft_keys.iter().position(|k| k == key).unwrap()] = value.into();
+    }
+    app(&mut h).typed(draft);
+    assert_eq!(published(&mut h), before);
+    assert_eq!(error(&mut h), None, "{said}");
+    h.run_steps(5);
+    assert_eq!(published(&mut h), before);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    assert_eq!(published(&mut h).0, [420.0, 297.0]);
+}
+
+/// The sentences the motor window has for a support whose host is missing.
+fn host_notes(h: &mut Harness<'static, State>) -> Vec<String> {
+    h.run_steps(5);
+    let lang = app(h).lang();
+    let said = ["diagram.pu.repairMount", "power.noDownTube", "special.power.rackError"].map(|key| lang.t(key));
+    app(h).form().unwrap().notes.into_iter().filter(|note| said.contains(&note.as_str())).collect()
+}
+
+/// Picks the rear rack on a frame with none, then answers its refusal with another list.
+fn answer_a_refused_rack(h: &mut Harness<'static, State>) {
+    app(h).form_instant("battery_mount", "rear_rack");
+    h.run_steps(5);
+    assert_eq!(error(h).as_deref(), Some(app(h).lang().t("special.power.rackError")));
+    let other = other_choice(h, "kind");
+    put(h, "kind", &other);
+    assert_eq!(error(h), None);
+}
+
+/// Once the refusal of a support that was not kept is answered, the window speaks of the
+/// support the project keeps: a good one has nothing to repair.
+#[test]
+fn a_kept_support_is_not_called_unavailable_for_a_refused_one() {
+    let mut h = power(Lang::It);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    answer_a_refused_rack(&mut h);
+    assert_eq!(host_notes(&mut h), Vec::<String>::new());
+    assert_eq!(still_said(&mut h, Lang::It.t("special.power.rackError")), Vec::<String>::new());
+    // The candidate is still the choice in hand, refused again at the press.
+    assert_eq!(holds(&mut h, "battery_mount").as_deref(), Some("rear_rack"));
+    assert!(!app(&mut h).apply_panel());
+    assert_eq!(error(&mut h).as_deref(), Some(Lang::It.t("special.power.rackError")));
+}
+
+/// A kept support whose host has gone still says so, and stays in the list to repair.
+#[test]
+fn a_kept_support_without_its_host_still_says_so() {
+    let mut h = power(Lang::It);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    app(&mut h).close_panel();
+    let mut document = app(&mut h).doc().document.clone();
+    let frame = if document["frame"].is_object() { &mut document["frame"] } else { &mut document };
+    frame["geometry"]["topology"] = serde_json::json!({"omit_down_tube": true});
+    app(&mut h).commit(document, "test", "");
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    let gone = host_notes(&mut h);
+    assert!(gone.iter().any(|n| n == Lang::It.t("power.noDownTube")), "{gone:?}");
+    // Listed with the two that the frame still offers.
+    let offered = |h: &mut Harness<'static, State>| match &app(h).form().unwrap().field("battery_mount").unwrap().kind {
+        Kind::Choice(options) => options.iter().map(|o| o.0.clone()).collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
+    assert!(offered(&mut h).iter().any(|v| v == "downtube_inner"), "{:?}", offered(&mut h));
+    answer_a_refused_rack(&mut h);
+    assert_eq!(host_notes(&mut h), gone);
 }
 
 /// With the count wrong the step box says nothing of its own; once the count is right it

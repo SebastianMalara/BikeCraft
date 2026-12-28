@@ -1332,7 +1332,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             ui.ctx().accesskit_node_builder(id, |n| n.push_described_by(caption.accesskit_id()));
         }
     }
-    app.typed_on(None, draft);
+    app.typed(draft);
     // After the rows, so the request is read on the next frame, not on the click's own.
     if let Some(i) = shown.clicked {
         focus_next_frame(app, ui, i);
@@ -1381,7 +1381,7 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     if let Some(d) = boxes.first_mut() {
         *d = draft;
     }
-    app.typed_on(None, boxes);
+    app.typed(boxes);
     if commit {
         app.apply_panel();
     }
@@ -2962,7 +2962,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             p.sel.remove("pack_status");
         }
     }
-    app.typed_on(Some(form), draft);
+    app.typed(draft);
     if let Some((old_ref, new_ref)) = shoe_ref_change {
         crate::forms::ciclista::on_shoe_reference_change(app, form, &old_ref, &new_ref);
     }

@@ -25,12 +25,6 @@ thread_local! {
     static REPORT: RefCell<Option<Kept>> = const { RefCell::new(None) };
 }
 
-/// Whose report is kept and what it says, for a test that proves a check leaves it alone.
-#[cfg(test)]
-pub(crate) fn kept() -> String {
-    REPORT.with_borrow(|cache| cache.as_ref().map_or_else(String::new, |(rev, out, _)| format!("{rev:?} {out:?}")))
-}
-
 /// The `project.joining` report of the active document, once per revision.
 fn report(app: &BikeCraftApp) -> Report {
     let revision = (app.doc().id, app.generation);
@@ -40,9 +34,7 @@ fn report(app: &BikeCraftApp) -> Report {
             return out.clone();
         }
         let out = Rc::new(app.engine.query("project.joining", json!({"document": app.doc().document})).map(|r| r["joining"].clone()));
-        if !super::ciclista::asking() {
-            *cache = Some((revision, out.clone(), app.engine.taken(&out)));
-        }
+        *cache = Some((revision, out.clone(), app.engine.taken(&out)));
         out
     })
 }

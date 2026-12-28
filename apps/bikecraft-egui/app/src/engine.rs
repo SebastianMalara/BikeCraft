@@ -558,23 +558,6 @@ impl Engine {
         }
     }
 
-    /// What the last refused call left, for a test that proves a check leaves it alone.
-    #[cfg(test)]
-    pub(crate) fn kept(&self) -> String {
-        format!("{:?}", self.last.lock().ok().and_then(|last| last.clone()))
-    }
-
-    /// `ask` calls made only to find out something: what the last refused call left
-    /// is as it was afterwards.
-    pub(crate) fn aside<T>(&self, ask: impl FnOnce() -> T) -> T {
-        let before = self.last.lock().ok().and_then(|last| last.clone());
-        let answer = ask();
-        if let Ok(mut last) = self.last.lock() {
-            *last = before;
-        }
-        answer
-    }
-
     /// Put a taken failure back, after calls made only to ask about it.
     pub(crate) fn restore(&self, fail: Fail) {
         if let Ok(mut last) = self.last.lock() {

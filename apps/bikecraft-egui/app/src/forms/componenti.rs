@@ -1853,9 +1853,7 @@ fn inspector(c: &Ctx, form: &mut Form, slots: &[&str]) {
             }
         }
         let rows = inspect(c, doc, slots);
-        if !super::ciclista::asking() {
-            *cached = Some((doc.clone(), lang.into(), slots.iter().map(|slot| slot.to_string()).collect(), rows.clone()));
-        }
+        *cached = Some((doc.clone(), lang.into(), slots.iter().map(|slot| slot.to_string()).collect(), rows.clone()));
         rows
     });
     match inspection {

@@ -211,6 +211,13 @@ struct FileRequest {
     panel: Option<(u64, u64, String, std::collections::BTreeMap<String, String>)>,
 }
 
+/// The places of a form's checkboxes and lists, which are its places in the draft too.
+pub(crate) fn picks(fields: &[crate::forms::Field]) -> Vec<usize> {
+    use crate::forms::Kind;
+    let pick = |f: &crate::forms::Field| matches!(f.kind, Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_));
+    fields.iter().enumerate().filter_map(|(i, f)| pick(f).then_some(i)).collect()
+}
+
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
 #[derive(Default)]
 pub struct ParamPanel {
@@ -223,8 +230,8 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
-    /// The places in `draft` of the checkboxes and lists.
-    picks: Vec<usize>,
+    /// The places in `draft` of the checkboxes and lists ([`picks`]).
+    pub(crate) picks: Vec<usize>,
     /// The box the action under way says its refusal is about.
     aim: Option<usize>,
     /// The keys of the boxes changed for the press that was last refused.
@@ -1008,8 +1015,7 @@ impl BikeCraftApp {
     }
 
     /// What the boxes now hold becomes the draft, and a refusal follows it.
-    /// `shown` is the form those boxes are in, where the panel has one.
-    pub(crate) fn typed_on(&mut self, shown: Option<&crate::forms::Form>, draft: Vec<String>) {
+    pub fn typed(&mut self, draft: Vec<String>) {
         let Some(p) = self.panel_mut() else { return };
         if p.draft == draft {
             return;
@@ -1021,54 +1027,12 @@ impl BikeCraftApp {
         if p.error.is_none() {
             return;
         }
-        // A window that works by its own button does not judge a choice: it takes the
-        // refusal away without looking, and the next press says it again if it is true.
-        let picked = matches!(p.cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list")
-            && p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
-        let gone = picked
-            || p.draft == p.draft_base
-            || self.still_refused(shown, &old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
-        if let Some(p) = self.panel_mut().filter(|_| gone) {
+        // A changed list or tick is not judged either: the next press says it again if
+        // it is still true.
+        let picked = p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
+        if picked || p.draft == p.draft_base || p.about(&old) {
             p.clear_error();
         }
-    }
-
-    /// [`Self::typed_on`] as the screen does it, with the form drawn before the edit.
-    pub fn typed(&mut self, draft: Vec<String>) {
-        let shown = self.form();
-        self.typed_on(shown.as_ref(), draft);
-    }
-
-    /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
-    /// whether the next press would still give that refusal. `None` for any other edit,
-    /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
-    fn still_refused(&self, shown: Option<&crate::forms::Form>, old: &[String]) -> Option<bool> {
-        let p = self.panel()?;
-        let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
-        if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
-            return None;
-        }
-        let said = &p.failed.as_ref()?.text;
-        // The boxes on screen say what was switched: a number typed asks nothing.
-        let shown = shown?;
-        let switched = shown.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
-            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
-        });
-        // A window that works by its own button is not judged by Apply either.
-        if !switched || shown.window && shown.field(crate::form_ui::WINDOW_APPLY).is_some() {
-            return None;
-        }
-        // Asking leaves no trace: no report, job or failure is kept. The form is made
-        // again because a switch can turn boxes off, and Apply reads only those that are on.
-        let ask = || {
-            let form = self.form()?;
-            if form.fields.len() != p.draft.len() {
-                return None;
-            }
-            let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
-            Some(matches!(answer, Err((_, again)) if again == *said))
-        };
-        self.engine.aside(|| crate::forms::ciclista::aside(ask))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
@@ -1691,11 +1655,7 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
-        let picks = form.as_ref().map_or_else(Vec::new, |form| {
-            use crate::forms::Kind;
-            let pick = |f: &crate::forms::Field| matches!(f.kind, Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_));
-            form.fields.iter().enumerate().filter_map(|(i, f)| pick(f).then_some(i)).collect()
-        });
+        let picks = form.as_ref().map_or_else(Vec::new, |form| picks(&form.fields));
         // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
         let mut kept = Vec::new();
         if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
