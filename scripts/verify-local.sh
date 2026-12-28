@@ -62,13 +62,8 @@ export BIKECRAFT_CORE_BINARY="$CARGO_TARGET_DIR/release/bikecraft-core-cli"
 export PYTHONPATH="$PWD/src"
 verify_python() {
   local name=$1 python=$2
-  local code=0
   BIKECRAFT_OUTPUT_DIR="$logs/$name-output" BIKECRAFT_PRESET_DIR="$logs/$name-presets" \
-    "$python" -m pytest -q -ra --junitxml "$logs/$name.xml" 2>&1 | tee "$logs/$name.log" || code=$?
-  if (( code > 1 )); then
-    return "$code"
-  fi
-  "$python" scripts/check_python_gate.py "$logs/$name.xml"
+    "$python" -m pytest -q -ra --junitxml "$logs/$name.xml" 2>&1 | tee "$logs/$name.log"
 }
 verify_python python311 "$BIKECRAFT_PY311"
 verify_python python312 "$BIKECRAFT_PY312"

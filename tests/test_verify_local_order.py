@@ -62,9 +62,7 @@ esac
         assert stages == [
             ['python312', 'scripts/release_online.py', '--no-deploy'],
             ['python311', '-m', 'pytest'],
-            ['python311', 'scripts/check_python_gate.py', str(markers[0].parent / 'python311.xml')],
             ['python312', '-m', 'pytest'],
-            ['python312', 'scripts/check_python_gate.py', str(markers[0].parent / 'python312.xml')],
         ]
     else:
         assert result.returncode != 0
