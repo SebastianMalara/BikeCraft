@@ -1454,3 +1454,174 @@ fn import_review_round_4b_alerts_and_opposite_sign() {
     assert!(pos_labels.iter().any(|l| l == "Tilt · saddleAngle: 0°"), "F4 zero must omit note: {pos_labels:?}");
     assert!(!pos_labels.iter().any(|l| l.contains("saddleAngle") && l.contains("opposite sign")), "F4 zero must not say opposite sign");
 }
+
+/// Round 4c (F-A + F-B): one sentence-set rule for spoken refusals across preview and button.
+#[test]
+fn import_review_round_4c_alert_rule() {
+    let mut h = harness_sized(Vec2::new(1440.0, 900.0), 1.0, Lang::En);
+    let raw_preset = serde_json::json!({
+        "schema_version": 1,
+        "name": "alerts4c",
+        "delimiter": ",",
+        "decimal_mark": ".",
+        "seat_angle_reference": "bb_to_seat_top_chord",
+        "columns": {
+            "Reach": {"field": "reach", "unit": "mm"},
+            "Stack": {"field": "stack", "unit": "mm"},
+            "HA": {"field": "head_angle", "unit": "deg"},
+            "HT": {"field": "head_length", "unit": "mm"},
+            "SA": {"field": "seat_angle", "unit": "deg"},
+            "ST": {"field": "seat_length", "unit": "mm"},
+            "CS": {"field": "chainstay", "unit": "mm"},
+            "Drop": {"field": "bb_drop", "unit": "mm"},
+            "Inset": {"field": "seat_joint_inset", "unit": "mm"},
+            "SSDrop": {"field": "seat_stay_drop", "unit": "mm"}
+        }
+    });
+    let valid_preset = bikecraft_host::csv_import::validate_preset(&raw_preset).unwrap();
+    // Row 0 good, rows 1 and 2 bad (same limit), row 3 bad (other limit).
+    let csv_text = "Reach,Stack,HA,HT,SA,ST,CS,Drop,Inset,SSDrop\n\
+402,600,69.5,155,74,500,420,85,40,0\n\
+382,600,69.5,155,74,500,420,85,40,600\n\
+385,600,69.5,155,74,500,420,85,40,600\n\
+388,600,69.5,155,74,460,420,85,40,600\n";
+    let open = |h: &mut Harness<'static, State>| {
+        app(h).review_csv(
+            "alerts4c.csv".into(),
+            bikecraft_egui::app::CsvImport {
+                text: csv_text.into(),
+                preset: bikecraft_egui::app::CsvPreset::File("alerts4c.json".into(), valid_preset.clone()),
+                length: None,
+                angle: None,
+                models: Vec::new(),
+                chosen: Default::default(),
+                shown: 0,
+            },
+        );
+        settle(h);
+    };
+    let set_chosen = |h: &mut Harness<'static, State>, rows: &[usize]| {
+        if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(h).import_review.as_mut().map(|r| &mut r.source) {
+            c.chosen = rows.iter().copied().collect();
+        }
+        settle(h);
+    };
+    let bare = |s: &str| s.trim_end_matches('\u{200b}').to_owned();
+    let alerts_bare = |h: &Harness<'static, State>| alert_texts(h).into_iter().map(|s| bare(&s)).collect::<Vec<_>>();
+    let err_for = |h: &mut Harness<'static, State>, idx: usize| {
+        let doc = match &app(h).import_review.as_ref().unwrap().source {
+            bikecraft_egui::app::ImportSource::Csv(c) => c.models[idx].document.clone(),
+            _ => unreachable!(),
+        };
+        let e = app(h).engine.normalize(&doc).unwrap_err();
+        format!("Row {idx}: {}", app(h).host_error(&e))
+    };
+
+    // 1. Preview 1, tick 3 -> "3" once; move preview to 0 -> holds only "3", nothing spoken.
+    open(&mut h);
+    let e1 = err_for(&mut h, 1);
+    let e2 = err_for(&mut h, 2);
+    let e3 = err_for(&mut h, 3);
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()]);
+    set_chosen(&mut h, &[3]);
+    let raw_3 = alert_texts(&h);
+    assert_eq!(alerts_bare(&h), vec![e3.clone()]);
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), raw_3, "1: moving preview to good row 0 must keep only e3 without re-speaking");
+
+    // 2. Preview 1, untick all, tick 2, tick all -> button enabled, region has no off-screen sentence.
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()]);
+    set_chosen(&mut h, &[]);
+    set_chosen(&mut h, &[2]);
+    assert_eq!(alerts_bare(&h), vec![e2.clone()]);
+    set_chosen(&mut h, &[0, 1, 2, 3]);
+    assert!(alerts_bare(&h).iter().all(|s| s.is_empty()), "2 (F-A): off-screen e2 must be cleared when all rows ticked, got {:?}", alert_texts(&h));
+
+    // 3. Preview 3, tick 3, move preview to 1 -> only "1" spoken (not "1 — 3").
+    set_chosen(&mut h, &[3]);
+    app(&mut h).show_csv_model(3);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e3.clone()]);
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()], "3 (F-B): already-spoken e3 must not be repeated");
+
+    // 4a. Button's refusal goes, preview's stays (preview spoken last -> stays silently).
+    let raw_1 = alert_texts(&h);
+    set_chosen(&mut h, &[0]);
+    assert_eq!(alert_texts(&h), raw_1, "4a: preview e1 stays silently when button e3 clears");
+
+    // 4b. Button's refusal goes, preview's stays (button spoken last -> clears silently).
+    set_chosen(&mut h, &[3]);
+    assert_eq!(alerts_bare(&h), vec![e3.clone()]);
+    set_chosen(&mut h, &[0]);
+    assert!(alerts_bare(&h).iter().all(|s| s.is_empty()), "4b (F-A): gone button e3 must clear silently");
+
+    // 4c. Reverse: preview's refusal goes, button's stays (preview spoken last -> clears silently).
+    set_chosen(&mut h, &[3]);
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e3.clone()]);
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()]);
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert!(alerts_bare(&h).iter().all(|s| s.is_empty()), "4c (F-A): gone preview e1 must clear silently");
+
+    // 5. Both go -> empty; close and open a good file -> empty.
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()]);
+    set_chosen(&mut h, &[0]);
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert!(alerts_bare(&h).iter().all(|s| s.is_empty()), "5: both gone clears alert");
+
+    app(&mut h).show_csv_model(1);
+    settle(&mut h);
+    assert_eq!(alerts_bare(&h), vec![e1.clone()]);
+    app(&mut h).import_review = None;
+    let bgc_raw = std::fs::read_to_string(repo().join("tests/fixtures/bikegeocalc/road.json")).unwrap();
+    app(&mut h).review_bikegeocalc(bikecraft_host::bikegeocalc::Source::File, "road.json".into(), &bgc_raw);
+    settle(&mut h);
+    assert!(alerts_bare(&h).iter().all(|s| s.is_empty()), "5: good file opens with empty alert");
+
+    // 6. Sentence moving from preview to button without changing text is not spoken again.
+    open(&mut h);
+    set_chosen(&mut h, &[]);
+    app(&mut h).show_csv_model(3);
+    settle(&mut h);
+    let raw_3_move = alert_texts(&h);
+    assert_eq!(alerts_bare(&h), vec![e3.clone()]);
+    if let Some(bikecraft_egui::app::ImportSource::Csv(c)) = app(&mut h).import_review.as_mut().map(|r| &mut r.source) {
+        c.chosen = [3].into_iter().collect();
+    }
+    app(&mut h).show_csv_model(0);
+    settle(&mut h);
+    assert_eq!(alert_texts(&h), raw_3_move, "6: e3 moving from preview to button must not speak again");
+    app(&mut h).import_review = None;
+    settle(&mut h);
+
+    // 7. Same refusal pressed again in an ordinary panel is spoken again (accessible name changes).
+    open_file(&mut h, Purpose::Project, repo().join("examples/albarda-custom-m.json"));
+    app(&mut h).open_command("primary");
+    app(&mut h).panel_mut().unwrap().draft[0] = "-5".into();
+    assert!(!app(&mut h).apply_panel());
+    settle(&mut h);
+    let first = alert_texts(&h);
+    assert!(!first.iter().all(|s| bare(s).is_empty()), "7: panel refusal must be announced");
+    assert!(!app(&mut h).apply_panel());
+    settle(&mut h);
+    let second = alert_texts(&h);
+    assert_eq!(
+        first.iter().map(|s| bare(s)).collect::<Vec<_>>(),
+        second.iter().map(|s| bare(s)).collect::<Vec<_>>()
+    );
+    assert_ne!(first, second, "7: retry in ordinary panel must change accessible name to re-announce");
+}

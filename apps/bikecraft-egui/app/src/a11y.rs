@@ -44,11 +44,10 @@ pub use bikecraft_ui_kit::widgets::list_row as option;
 pub(crate) struct Announcements {
     status: String,
     alert: String,
-    previous_error: String,
-    previous_button_error: String,
+    previous_errors: Vec<String>,
     previous_status: String,
-    /// The refusal last put in the alert region, so that answering it empties it.
-    refusal: String,
+    /// The refusal sentences last put in the alert region, so losing any empties it.
+    refusal: Vec<String>,
     /// The non-error reason last put in the status region, so that clearing it empties only itself.
     reason_status: String,
     milestone: Option<usize>,
@@ -99,14 +98,16 @@ impl Announcements {
     }
 
     pub fn retry(&mut self) {
-        self.previous_error.clear();
+        self.previous_errors.clear();
     }
 
     /// A sentence already spoken was written again, in another language: it is
     /// the same refusal and is not spoken twice.
     pub fn reworded(&mut self, old: &str, new: &str) {
-        if self.previous_error == old {
-            new.clone_into(&mut self.previous_error);
+        for e in &mut self.previous_errors {
+            if e == old {
+                new.clone_into(e);
+            }
         }
     }
 }
@@ -143,39 +144,25 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
         live.held = None;
     }
     let status = status.map_or("", String::as_str);
-    let btn_error = app.import_review.as_ref().and_then(|r| r.button_error.as_deref()).unwrap_or("");
-    let err_changed = error != live.previous_error;
-    let btn_changed = btn_error != live.previous_button_error;
-    if err_changed {
-        error.clone_into(&mut live.previous_error);
-    }
-    if btn_changed {
-        btn_error.clone_into(&mut live.previous_button_error);
-    }
-    match (err_changed && !error.is_empty(), btn_changed && !btn_error.is_empty()) {
-        (true, false) => {
-            live.alert(error);
-            error.clone_into(&mut live.refusal);
+    let mut now = Vec::new();
+    for s in [error, app.import_review.as_ref().and_then(|r| r.button_error.as_deref()).unwrap_or("")] {
+        if !s.is_empty() && !now.contains(&s) {
+            now.push(s);
         }
-        (false, true) => {
-            live.alert(btn_error);
-            btn_error.clone_into(&mut live.refusal);
-        }
-        (true, true) => {
-            let both = format!("{error} — {btn_error}");
-            live.alert(&both);
-            live.refusal = both;
-        }
-        (false, false) => {}
     }
-    // Do not leave an answered refusal for a screen reader to find, however it
-    // was answered: a new attempt forgets what was said before clearing it.
-    if error.is_empty() && btn_error.is_empty() && !live.refusal.is_empty() {
-        if live.alert.trim_end_matches('\u{200b}') == live.refusal {
+    let fresh: Vec<&str> = now.iter().copied().filter(|s| !live.previous_errors.iter().any(|p| p == s)).collect();
+    if !fresh.is_empty() {
+        live.alert(&fresh.join(" — "));
+        live.refusal = fresh.into_iter().map(str::to_owned).collect();
+    } else if !live.refusal.is_empty() && live.refusal.iter().any(|r| !now.contains(&r.as_str())) {
+        // Do not leave an answered refusal for a screen reader to find, however it
+        // was answered: a new attempt forgets what was said before clearing it.
+        if live.alert.trim_end_matches('\u{200b}') == live.refusal.join(" — ") {
             live.alert.clear();
         }
         live.refusal.clear();
     }
+    live.previous_errors = now.into_iter().map(str::to_owned).collect();
     let reason_active = app.import_review.as_ref().and_then(|r| r.reason_status.as_deref());
     if status != live.previous_status {
         status.clone_into(&mut live.previous_status);

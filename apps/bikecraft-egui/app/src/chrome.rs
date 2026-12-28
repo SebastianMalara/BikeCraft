@@ -804,10 +804,6 @@ pub(crate) fn show_dialog_hint(
             ui.painter().galley(rect.min, galley, reason_color);
             if let Some((text, _)) = reason {
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-                // F3: omit hover tooltip on shortened long refusals so it never covers buttons.
-                if reason_overflow.is_none() {
-                    resp.on_hover_text(text);
-                }
             }
         }
         if let Some(galley) = hint_galley {
