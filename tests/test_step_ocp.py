@@ -626,3 +626,13 @@ def test_step_rejects_routes_and_non_port_guides_by_name():
     doc['cables']['routes'] = []
     with pytest.raises(step_ocp.UnsupportedStepData, match='port guides'):
         step_ocp.plan_from_document(doc)
+
+
+
+@pytest.mark.parametrize('field', ['seat_slot', 'gussets'])
+@pytest.mark.parametrize('assembly', [False, True])
+def test_direct_step_refuses_unsupported_frame_features(field, assembly):
+    frame = {'geometry': {field: {'enabled': True}}}
+    document = {'assembly_version': 1, 'frame': frame} if assembly else frame
+    with pytest.raises(step_ocp.UnsupportedStepData, match=rf'geometry\.{field}'):
+        step_ocp.plan_from_document(document)
