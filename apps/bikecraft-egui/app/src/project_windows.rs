@@ -135,10 +135,6 @@ pub fn change_summary(lang: Lang, changes: Option<&Value>) -> String {
 impl BikeCraftApp {
     /// Open the archive window (Start rail **Revisions**, command `archive`).
     pub fn open_archive(&mut self) {
-        #[cfg(target_family = "wasm")]
-        if crate::selfhost::open_tools(false) {
-            return;
-        }
         self.archive = Some(ArchiveWindow::default());
         self.archive_refresh(None);
     }
@@ -623,10 +619,6 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
         return;
     }
     if archive {
-        #[cfg(target_family = "wasm")]
-        if crate::selfhost::open_tools(true) {
-            return;
-        }
         app.open_archive();
         #[cfg(target_family = "wasm")]
         app.archive_current(&ctx);

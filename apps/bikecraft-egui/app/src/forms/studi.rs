@@ -249,7 +249,7 @@ const KINEMATICS_LABEL: &str = "cmd.kinematics";
 //
 // A separate study: the opened (or created) beam document belongs to the window,
 // never to the project, and the project's history does not change. Studio's
-// self-hosted page asks a local SolidCraft service to build the CAD; here the core
+// The core
 // compiles the same SolidCraft plan (`beam.compile`) and the plan is saved as a
 // file to open in SolidCraft.
 

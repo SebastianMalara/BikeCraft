@@ -676,8 +676,8 @@ pub fn build(c: &Ctx, form: &mut Form) {
             (Rc::new(Library::default()), 0)
         }
     };
-    // A store that forgets on reload (a named account on a self-hosted
-    // server): say so, so the backup is not a surprise.
+    // A store that forgets on restart (no folder to write to): say so, so the
+    // backup is not a surprise.
     if !c.app.store.persistent(KEY) {
         form.notes.push(c.t("mine.sessionOnly"));
     }

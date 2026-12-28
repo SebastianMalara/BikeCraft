@@ -115,8 +115,6 @@ async function check(browser, lang, theme) {
   assert.equal(property(find("button", "geometry"), "expanded"), false);
   await press("geometry");
   await by("button", "geometry").and(page.locator('[aria-expanded=true]')).waitFor();
-  const toolsTop = () => page.locator("#server-tools").evaluateAll(([panel]) => panel?.getBoundingClientRect().top);
-  const initialTop = await toolsTop();
   const shortcut = (key, letter) => page.getByRole("button", { name: t(key) + " (" + prefix + letter + ")", exact: true });
   assert.ok(await shortcut("open", "O").isEnabled());
   assert.ok(await shortcut("save", "S").isEnabled());
@@ -158,13 +156,6 @@ async function check(browser, lang, theme) {
   const undo = by("button", "undo");
   await undo.focus();
   await page.waitForFunction(id => document.querySelector("canvas").getAttribute("aria-activedescendant") === id, await undo.getAttribute("id"));
-  assert.ok(await undo.evaluate(el => {
-    const tools = document.getElementById("server-tools");
-    if (!tools || tools.hidden) return true;
-    const a = el.getBoundingClientRect(), b = tools.getBoundingClientRect();
-    return a.top >= b.bottom || a.right <= b.left || a.bottom <= b.top || a.left >= b.right;
-  }), "Self-hosted tools cover Undo");
-  assert.equal(await toolsTop(), initialTop, "Self-hosted tools moved when Undo appeared");
   await snap("applied");
   await press("cmd.primary");
   const primaryRegion = by("region", "cmd.primary");

@@ -29,8 +29,6 @@ pub mod preview;
 pub mod project_windows;
 pub mod raster;
 pub mod rider_file;
-#[cfg(target_family = "wasm")]
-mod selfhost;
 pub mod settings;
 pub mod share;
 pub mod sheet;
@@ -52,8 +50,6 @@ pub use bikecraft_sheet_pdf as sheet_pdf;
 pub struct EframeApp {
     pub app: BikeCraftApp,
     stored: settings::Settings,
-    #[cfg(target_family = "wasm")]
-    host_wake: Option<wasm_bindgen::closure::Closure<dyn FnMut()>>,
 }
 
 impl EframeApp {
@@ -66,12 +62,7 @@ impl EframeApp {
         web_a11y::install(&cc.egui_ctx);
         // The 3D view (U4 P5) may render with wgpu; tests run without it.
         app.wgpu = cc.wgpu_render_state.clone();
-        Self {
-            app,
-            stored,
-            #[cfg(target_family = "wasm")]
-            host_wake: selfhost::connect(&cc.egui_ctx),
-        }
+        Self { app, stored }
     }
 }
 
@@ -81,10 +72,6 @@ impl eframe::App for EframeApp {
         #[cfg(target_family = "wasm")]
         {
             ui.ctx().plugin::<web_a11y::Bridge>().lock().lang = self.app.lang().code();
-        }
-        #[cfg(target_family = "wasm")]
-        if self.host_wake.is_some() {
-            selfhost::frame(&mut self.app);
         }
         // Write changed settings once no pointer button is held (not on every frame of a
         // panel resize).

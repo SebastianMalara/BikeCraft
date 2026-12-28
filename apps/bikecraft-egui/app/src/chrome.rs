@@ -1013,8 +1013,6 @@ pub fn toasts(app: &mut BikeCraftApp, ui: &mut Ui) {
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     let screen = ui.ctx().content_rect();
     let inset = 48.0_f32;
-    #[cfg(target_family = "wasm")]
-    let inset = inset.max(crate::selfhost::toast_inset() / ui.ctx().zoom_factor());
     let top = app.probe.canvas.map_or(screen.top() + size::APP_BAR_HEIGHT + 8.0, |c| c.top() + 8.0);
     let mut bottom = screen.bottom() - inset;
     if let Some(bar) = app.probe.bottom_bar {

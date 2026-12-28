@@ -97,10 +97,6 @@ pub(super) fn view(ctx: &Ctx, form: &mut Form, report: &Value) {
             return;
         }
     };
-    #[cfg(target_family = "wasm")]
-    if crate::selfhost::stock_failed() {
-        form.notes.push(ctx.t("inventory.unsaved"));
-    }
     let selected = ctx.sel("inventory.row", "");
     let edit = selected.parse::<usize>().ok().and_then(|i| rows.get(i));
     let mut options = vec![(String::new(), ctx.t("inventory.new"))];

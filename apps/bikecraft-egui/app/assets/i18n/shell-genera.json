@@ -199,14 +199,6 @@
     "fr": "Télécharger le maillage du corps (OBJ)",
     "pt": "Descarregar malha do corpo (OBJ)"
   },
-  "genera.stepNative": {
-    "it": "I file STEP e il rapporto di verifica sono disponibili solo nell'app nativa.",
-    "en": "STEP files and the verification report are available in the native app only.",
-    "de": "STEP-Dateien und der Prüfbericht gibt es nur in der nativen App.",
-    "es": "Los archivos STEP y el informe de verificación solo están disponibles en la aplicación nativa.",
-    "fr": "Les fichiers STEP et le rapport de vérification ne sont disponibles que dans l’application native.",
-    "pt": "Os ficheiros STEP e o relatório de verificação só estão disponíveis na aplicação nativa."
-  },
   "genera.meshHelp": {
     "it": "Mesh di anteprima della revisione corrente, un oggetto per corpo, in millimetri. Le parti sovrapposte non sono unite.",
     "en": "Preview mesh of the current revision, one object per body, in millimetres. Overlapping parts are not merged.",
