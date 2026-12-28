@@ -61,6 +61,11 @@ fn language_index(language: &str) -> usize {
 /// the family made the tube, else the id the person typed.
 fn member_label(tubes: &FamilyTubes, id: &str, language: usize) -> String {
     let bare = id.strip_prefix("extra_tube_");
+    // The column's workshop role and the tube its family made are one part.
+    let id = match id {
+        "steering_column" if tubes.made("steering-column") => "steering-column",
+        other => other,
+    };
     // An added tube may take a standard word as its id: it stays its own.
     let added = bare.is_some() || tubes.added(id);
     tubes.distinct(bare.unwrap_or(id), |id| {

@@ -252,8 +252,8 @@
     "en": "Could not load tube weights. Check your connection and try again.",
     "de": "Rohrgewichte konnten nicht geladen werden. Prüf deine Verbindung und versuch es noch einmal.",
     "es": "No se pudieron cargar los pesos de los tubos. Comprueba tu conexión e inténtalo de nuevo.",
-    "fr": "Impossible de charger les poids des tubes. Vérifie ta connexion et réessaie.",
-    "pt": "Não foi possível carregar os pesos dos tubos. Verifica a tua ligação e tenta novamente."
+    "fr": "Impossible de charger les poids des tubes. Vérifiez votre connexion et réessayez.",
+    "pt": "Não foi possível carregar os pesos dos tubos. Verifique a sua ligação e tente novamente."
   },
   "cables.itemLabel": {
     "it": "Elemento",
