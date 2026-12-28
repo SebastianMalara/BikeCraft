@@ -423,6 +423,14 @@
     "fr": "Trop de positions à calculer : augmentez un pas ou réduisez la plage de braquage.",
     "pt": "Demasiadas posições para calcular: aumente um passo ou reduza o intervalo de direção."
   },
+  "diagram.refusal.deckTyre": {
+    "it": "Il piano è troppo vicino alla gomma posteriore: servono almeno {clearance} di luce. Alza il piano.",
+    "en": "The deck is too close to the rear tyre: it needs at least {clearance} of clearance. Raise the deck.",
+    "de": "Die Fläche ist zu nah am Hinterreifen: mindestens {clearance} Abstand sind nötig. Fläche höher setzen.",
+    "es": "La plataforma está demasiado cerca del neumático trasero: hacen falta al menos {clearance} de holgura. Sube la plataforma.",
+    "fr": "Le plateau est trop près du pneu arrière : il faut au moins {clearance} de jeu. Relevez le plateau.",
+    "pt": "A plataforma está demasiado perto do pneu traseiro: são precisos pelo menos {clearance} de folga. Suba a plataforma."
+  },
   "diagram.refusal.part.lever_length": {
     "it": "Lunghezza della leva",
     "en": "Lever length",

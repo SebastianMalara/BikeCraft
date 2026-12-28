@@ -46,6 +46,8 @@ pub(crate) struct Announcements {
     alert: String,
     previous_error: String,
     previous_status: String,
+    /// The refusal last put in the alert region, so that answering it empties it.
+    refusal: String,
     milestone: Option<usize>,
     /// Since when a general refusal has been waiting for its rule's own sentence.
     held: Option<f64>,
@@ -86,6 +88,11 @@ impl Announcements {
             self.status(message);
         }
         true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn heard(&self) -> &str {
+        &self.alert
     }
 
     pub fn retry(&mut self) {
@@ -135,11 +142,18 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     let status = status.map_or("", String::as_str);
     if error != live.previous_error {
         error.clone_into(&mut live.previous_error);
-        if error.is_empty() {
-            live.alert.clear(); // Do not leave the old error for a screen reader to find.
-        } else {
+        if !error.is_empty() {
             live.alert(error);
+            error.clone_into(&mut live.refusal);
         }
+    }
+    // Do not leave an answered refusal for a screen reader to find, however it
+    // was answered: a new attempt forgets what was said before clearing it.
+    if error.is_empty() && !live.refusal.is_empty() {
+        if live.alert.trim_end_matches('\u{200b}') == live.refusal {
+            live.alert.clear();
+        }
+        live.refusal.clear();
     }
     if status != live.previous_status {
         status.clone_into(&mut live.previous_status);

@@ -627,6 +627,15 @@ impl Engine {
         Ok(next["document"].clone())
     }
 
+    /// Edit one component dimension through the same validated transaction as
+    /// dragging its drawing handle (`component_edit::change`).
+    pub fn change_component(&self, document: &Value, scene: &Value, part: &str, field: &str, value: f64) -> Result<Value, String> {
+        let input = json!({"document": document, "view": "side", "part": part, "field": field, "value": value,
+                           "values": active_values(scene)});
+        let next = bikecraft_presentation::component_edit::change(&input, &self.resources).map_err(|e| self.refused(e))?;
+        Ok(next["document"].clone())
+    }
+
     pub(crate) const ZERO_PLAN_OFFSET: &str = "A zero lateral offset leaves no plan bend handle";
 
     /// Edit only the signed Y offset of a stay bend in the plan projection.

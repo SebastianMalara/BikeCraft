@@ -2163,7 +2163,7 @@ fn form_diagram(
         } else if grouped && !accessory {
             form.field("side").map(|f| app.lang().t(if f.value == "left" { "rear.side.left" } else { "rear.side.drive" }))
         } else if id == "wheels" {
-            form.field("side").map(|f| app.lang().t(if f.value == "rear" { "componenti.rear" } else { "componenti.front" }))
+            Some(app.lang().t(if form.field("side").is_some_and(|f| f.value == "front") { "componenti.front" } else { "componenti.rear" }))
         } else if id == "chain" && draft_value(form, &draft, "mode") != form.field("mode").map(|field| field.value.as_str()) {
             Some(app.lang().t("diagram.chain.pending"))
         } else if id.starts_with("shoes-") {
@@ -2411,7 +2411,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         events.push(FormEvent::Action(format!("slide.move.{position}")));
                     }
                 }
-                Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error") => {
+                Kind::Info if matches!(f.key.as_str(), "study.saved" | "study.error" | crate::forms::studi::NUMBERS) => {
                     let ink = if f.key == "study.error" { t.error } else { t.success };
                     if !f.label.is_empty() {
                         ui.label(egui::RichText::new(&f.label).size(size::FONT_SMALL).color(ink));
@@ -2763,9 +2763,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::Button => {
                     ui.add_space(4.0);
                     let enabled = f.enabled && (f.key != "edit_profile" || !app.panel_pending());
-                    let button = if form.bench { widgets::bench_button } else { widgets::wide_button };
+                    // The studies' button comes with its line above and a finger-sized height.
+                    let numbers = f.key == crate::forms::studi::NUMBERS;
+                    let button = if form.bench || numbers { widgets::bench_button } else { widgets::wide_button };
                     let lock_reason = (form.diagram == Some("add_tube") && f.key == "unlock")
-                        .then(|| ui.label(egui::RichText::new(lang.t("extraTube.locked")).color(t.text)));
+                        .then(|| lang.t("extraTube.locked"))
+                        .or(numbers.then_some(f.value.as_str()))
+                        .map(|text| ui.label(egui::RichText::new(text).color(t.text)));
                     let button = button(ui, &f.label, enabled);
                     input_id = button.id;
                     if let Some(reason) = lock_reason {

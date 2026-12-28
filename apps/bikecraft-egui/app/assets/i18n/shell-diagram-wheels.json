@@ -164,5 +164,13 @@
   "es": "Indica una referencia para las medidas del neumático.",
   "fr": "Indiquez une référence pour les mesures du pneu.",
   "pt": "Indique uma referência para as medidas do pneu."
+ },
+ "diagram.wheels.longJohnStudy": {
+  "it": "Per ruota anteriore e forcella usa {study}.",
+  "en": "For the front wheel and fork, use {study}.",
+  "de": "Für Vorderrad und Gabel {study} verwenden.",
+  "es": "Para la rueda delantera y la horquilla, usa {study}.",
+  "fr": "Pour la roue avant et la fourche, utilisez {study}.",
+  "pt": "Para a roda dianteira e a forqueta, use {study}."
  }
 }

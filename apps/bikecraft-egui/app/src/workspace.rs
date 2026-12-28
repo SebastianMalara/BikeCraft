@@ -920,13 +920,15 @@ pub fn component_field_label(lang: crate::i18n::Lang, id: &str, key: &str) -> Op
     };
     let label = format!("{prefix}.{key}");
     let library = format!("library.field.{key}");
+    // A Long John's fork, front wheel and box: the names its panel uses.
+    let long_john = format!("special.bakfiets.{key}");
     let message = labels
         .iter()
         .find(|(k, _)| *k == key)
         .map(|(_, label)| *label)
         .or_else(|| shift.iter().find(|(k, ..)| *k == key).map(|(_, label, ..)| *label))
         .into_iter()
-        .chain([label.as_str(), library.as_str()])
+        .chain([label.as_str(), library.as_str(), long_john.as_str()])
         .find(|label| lang.has(label));
     message.map(|label| crate::forms::clean(lang.t(label)))
 }
@@ -936,7 +938,6 @@ fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> Str
     let rows = &app.doc().drawing.scene["editable_parts"][id]["primary"];
     let value = rows.as_array().and_then(|rows| rows.iter().find(|row| row["key"] == key)).and_then(|row| row["value"].as_f64());
     let Some(value) = value else { return name.to_owned() };
-    let field = component_field_label(lang, id, key).unwrap_or_else(|| key.replace('_', " "));
     let value = if key == "teeth" {
         lang.number(value, 0)
     } else if key.ends_with("_deg") {
@@ -946,7 +947,11 @@ fn component_tooltip(app: &BikeCraftApp, name: &str, id: &str, key: &str) -> Str
         let digits = if key == "chain_pitch_mm" { 2 } else { units.decimals() };
         format!("{} {}", lang.number(units.show(value), digits), units.suffix())
     };
-    format!("{name} · {field} · {value}")
+    // Without a name (none, or its language still loading), no raw key.
+    match component_field_label(lang, id, key) {
+        Some(field) => format!("{name} · {field} · {value}"),
+        None => format!("{name} · {value}"),
+    }
 }
 
 /// A tapped number that cannot be shown yet.

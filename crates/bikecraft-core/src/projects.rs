@@ -623,7 +623,9 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    apply_geometry_with_components(document, payload, resources, None, None, None, None, false)
+    apply_geometry_with_components(
+        document, payload, resources, None, None, None, None, false, true,
+    )
 }
 
 // Axle-referenced bridges are welded to the carrier. On the first slide save
@@ -673,6 +675,7 @@ pub(crate) fn apply_geometry_with_components(
     saddle_references: Option<(crate::interfaces::Vector, crate::interfaces::Vector)>,
     seating: Option<&mut crate::seating::Seating>,
     bound_slider: bool,
+    solve: bool,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -707,14 +710,16 @@ pub(crate) fn apply_geometry_with_components(
             crate::longtail_project::resize(&mut d["geometry"])?;
         }
     }
-    if changes.is_some_and(|c| {
-        (c.get("seat_joint_inset").is_some() || c.get("seat_length").is_some())
-            && c.get("topology").is_none()
-    }) {
+    // The collar station follows only a number that moved: a size run sends the
+    // lengths it keeps, too.
+    let moved = |key: &str| d["geometry"][key].as_f64() != original[key].as_f64();
+    let inset_moved = moved("seat_joint_inset");
+    if (inset_moved || moved("seat_length")) && changes.is_some_and(|c| c.get("topology").is_none())
+    {
         geometry::follow_cargo_clamp(&mut d["geometry"], Some(&original));
     }
-    if changes
-        .is_some_and(|c| c.get("seat_joint_inset").is_some() && c.get("rear_triangle").is_none())
+    if inset_moved
+        && changes.is_some_and(|c| c.get("rear_triangle").is_none())
         && d["geometry"]["rear_triangle"].is_object()
     {
         let mut spec = models::frame_spec(&d["geometry"])?;
@@ -1277,7 +1282,8 @@ pub(crate) fn apply_geometry_with_components(
         return Err(err(&format!(
             "Locked geometry fields cannot change: {:?}",
             conflicts
-        )));
+        ))
+        .refused("field_locked", "", "", None, None));
     }
     // A removed bridge or stay drops its material.
     if changed.iter().any(|f| {
@@ -1314,9 +1320,25 @@ pub(crate) fn apply_geometry_with_components(
             }
         }
     }
-    let spec = models::frame_spec(&result["geometry"])?;
-    geometry::solve(&spec, resources)?;
+    if solve {
+        let spec = models::frame_spec(&result["geometry"])?;
+        geometry::solve(&spec, resources)?;
+    }
     Ok(result)
+}
+
+/// The frame's own edit of some numbers, for an operation that then replaces the
+/// Long-tail deck: what it refuses and what it derives. It is not solved: the old
+/// deck and members are about to go, and the caller solves what replaces them.
+pub(crate) fn driven_geometry(
+    document: &Value,
+    changes: serde_json::Map<String, Value>,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let payload = json!({ "changes": changes });
+    apply_geometry_with_components(
+        document, &payload, resources, None, None, None, None, false, false,
+    )
 }
 
 #[cfg(test)]

@@ -1996,7 +1996,7 @@
   "longtail.error.deckBehind": "Die Fläche muss hinter die Hinterachse reichen: verlängern oder Beginn nach hinten setzen.",
   "longtail.field.bb_drop": "Tretlagerabsenkung (mm)",
   "longtail.field.chainstay": "Kettenstrebe (mm)",
-  "longtail.field.deck_front_from_axle_mm": "Flächenbeginn ab Achse (mm, + vorn)",
+  "longtail.field.deck_front_from_axle_mm": "Flächenbeginn ab Achse (+ vorn)",
   "longtail.field.deck_length_mm": "Flächenlänge (mm)",
   "longtail.field.deck_thickness_mm": "Flächendicke (mm)",
   "longtail.field.deck_top_from_axle_mm": "Fläche über Achse (mm)",

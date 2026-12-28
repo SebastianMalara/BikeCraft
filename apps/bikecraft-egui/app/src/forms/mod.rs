@@ -332,15 +332,17 @@ pub(crate) fn limit_text(lang: Lang, units: Units, unit: Unit, v: f64, upper: bo
     with_unit(lang, units, unit, lang.number(shown, 4))
 }
 
-/// Parse typed text back to model units; `None` when it is not a number.
+/// Parse typed text back to model units; `None` when it is not a finite number
+/// (including overflow after converting to millimetres).
 #[cfg_attr(target_family = "wasm", inline(never))]
 pub fn parse(units: Units, unit: Unit, text: &str) -> Option<f64> {
     let v: f64 = text.trim().replace(',', ".").parse().ok()?;
-    v.is_finite().then(|| match unit {
+    let converted = match unit {
         Unit::Mm => units.parse(v),
         Unit::Pct => v / 100.0,
         _ => v,
-    })
+    };
+    (v.is_finite() && converted.is_finite()).then_some(converted)
 }
 
 // ----- building ------------------------------------------------------------------------
@@ -1067,6 +1069,31 @@ mod tests {
         ];
         for (name, source) in forms {
             assert!(!source.contains("bikecraft_core::execute("), "{name} calls the core directly");
+        }
+    }
+
+    #[test]
+    fn parse_rejects_overflow_after_unit_conversion() {
+        assert_eq!(super::parse(super::Units::Inches, super::Unit::Mm, "1e308"), None);
+        assert_eq!(super::parse(super::Units::Inches, super::Unit::Mm, "15,75"), Some(15.75 * 25.4));
+        assert_eq!(super::parse(super::Units::Millimetres, super::Unit::Mm, "inf"), None);
+    }
+
+    /// Every refusal limit is printed by `limit_text`: typed back, the number is
+    /// never past the limit it stands for, in either unit and on either side.
+    #[test]
+    fn a_printed_limit_typed_back_is_on_the_allowed_side() {
+        use super::{Unit, Units, limit_text, parse};
+        for units in [Units::Millimetres, Units::Inches] {
+            for limit in [0.0, 5.0, 10.0, 10.04, 25.0, 150.0, 700.0, 999.99999] {
+                for upper in [false, true] {
+                    let said = limit_text(crate::i18n::Lang::It, units, Unit::Mm, limit, upper);
+                    let number = said.split_whitespace().next().unwrap();
+                    let typed = parse(units, Unit::Mm, number).unwrap();
+                    let past = if upper { typed - limit } else { limit - typed };
+                    assert!(past <= 1e-9, "{units:?} {limit} upper={upper}: {said} is {typed} mm");
+                }
+            }
         }
     }
 }

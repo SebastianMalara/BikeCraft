@@ -625,6 +625,16 @@ pub(super) fn study_readings(ctx: &Ctx, study: super::studi::Study, result: &Val
 }
 
 #[inline(never)]
+pub(super) fn study_numbers_line(ctx: &Ctx, study: super::studi::Study, fields: &[super::Field]) -> Option<super::Field> {
+    if deferred::module_here() { panel_diagram::studies::numbers_line(ctx, study, fields) } else { None }
+}
+
+#[inline(never)]
+pub(super) fn study_other_numbers(ctx: &Ctx, study: super::studi::Study, fields: &[super::Field]) -> Vec<(usize, String)> {
+    if deferred::module_here() { panel_diagram::studies::other_numbers(ctx, study, fields) } else { Vec::new() }
+}
+
+#[inline(never)]
 pub(crate) fn study_focused_row(ui: &Ui, fields: &[super::Field], opened: u64) -> Option<usize> {
     if deferred::module_here() { panel_diagram::studies::focused_row(ui, fields, opened) } else { None }
 }
