@@ -84,7 +84,7 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 def test_privacy_inventory_covers_retained_storage_keys():
     app = ROOT / "apps/bikecraft-egui/app/src"
     keys = {
-        "bikecraft:component-library:v1": app / "forms/componenti.rs",
+        "bikecraft:component-library:v1": app / "forms/componenti/lazy_parts_shapes.rs",
         "bikecraft:parts:v1": app / "forms/componenti/my_parts.rs",
         "bikecraft-static-demo-archive-v1": app / "archive.rs",
     }
