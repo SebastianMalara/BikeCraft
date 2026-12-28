@@ -81,19 +81,34 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 
 
 
-def test_privacy_inventory_covers_retained_storage_keys():
+def written_storage_keys():
+    """Every key the app writes to browser storage, read from the writing calls."""
     app = ROOT / "apps/bikecraft-egui/app/src"
-    keys = {
-        "bikecraft:component-library:v1": app / "forms/componenti/lazy_parts_shapes.rs",
-        "bikecraft:parts:v1": app / "forms/componenti/my_parts.rs",
-        "bikecraft-static-demo-archive-v1": app / "archive.rs",
-    }
+    sources = {path: path.read_text(encoding="utf-8") for path in app.rglob("*.rs")
+               if not path.name.endswith("tests.rs") and path.name != "selfhost.rs"}
+    # localStorage itself, the app's `Store`, and eframe's storage.
+    write = re.compile(r"(?:\bset_item\(|\bstore\.set\(|\beframe::set_value\(\s*storage,)\s*&?([\w:]+)")
+    keys = {}
+    for path, source in sources.items():
+        if path.name == "store.rs":  # the `Store` itself passes its caller's key on
+            continue
+        for name in write.findall(source):
+            constant = name.rsplit("::", 1)[-1]
+            owner = sources[app / f"{name.split('::')[0]}.rs"] if "::" in name and not name.startswith("Self::") else source
+            value = re.search(rf'const {constant}: &str = "([^"]+)";', owner)
+            assert value, f"{path.name}: write the storage key {name} as a string constant"
+            keys[value[1]] = path.name
+    return keys
+
+
+def test_privacy_inventory_covers_every_key_the_app_writes():
+    keys = written_storage_keys()
+    assert len(keys) >= 7, keys
     privacy = SOURCE_CONFIG.with_name("privacy.js").read_text(encoding="utf-8")
     inventory = SOURCE_CONFIG.with_name("privacy.html").read_text(encoding="utf-8")
-    for key, owner in keys.items():
-        assert f'"{key}"' in owner.read_text(encoding="utf-8")
-        assert f'"{key}"' in privacy
-        assert f'data-storage-row data-key="{key}"' in inventory
+    for key, writer in keys.items():
+        assert f'data-storage-row data-key="{key}"' in inventory, f"{key} ({writer}) has no line in the notice"
+        assert f'"{key}"' in privacy, f"{key} ({writer}) is not known to the privacy page"
 
 
 def test_privacy_translations_cover_all_page_keys():

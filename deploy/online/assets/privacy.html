@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light">
   <meta name="description" content="Dati locali, archiviazione dei progetti e informazioni sul titolare e sul fornitore di hosting di BikeCraft Studio Online.">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
   <title>Privacy e dati locali · BikeCraft Studio</title>
   <link rel="stylesheet" href="privacy.css">
 </head>
@@ -66,9 +66,37 @@
             <tr data-storage-row data-key="bikecraft:preferences:v1" data-area="local">
               <td><code>bikecraft:preferences:v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="prefsPurpose">Preferenze dell'interfaccia: lingua, vista iniziale, griglia, carta, unità, font e DPI.</td>
-              <td data-i18n="prefsDuration">Fino a cancellazione o modifica delle preferenze.</td>
+              <td data-i18n="prefsPurpose">Versione precedente: preferenze dell'interfaccia (lingua, vista iniziale, griglia, carta, unità, font e DPI).</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:preferences:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft-settings" data-area="local">
+              <td><code>bikecraft-settings</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="settingsPurpose">Impostazioni dell'app: lingua, tema, colore, unità, scala, disposizione dei pannelli, viste attive e quote nascoste.</td>
+              <td data-i18n="settingsDuration">Fino a cancellazione o modifica delle impostazioni.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft-settings" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft.recent-projects.v1" data-area="local">
+              <td><code>bikecraft.recent-projects.v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="recentPurpose">Progetti recenti: copie complete di al massimo 8 progetti salvati o aperti, comprese le misure del ciclista, per riaprirli da Inizio.</td>
+              <td data-i18n="recentDuration">Fino a quando progetti più nuovi le sostituiscono o svuoti l'elenco dei recenti nelle Impostazioni.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft.recent-projects.v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft.stock.v1" data-area="local">
+              <td><code>bikecraft.stock.v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="stockPurpose">Magazzino di officina: i tubi che indichi come disponibili, con quantità e lunghezze.</td>
+              <td data-i18n="stockDuration">Fino a eliminazione delle righe o cancellazione dei dati del sito.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft.stock.v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft:photo-calibrations:v1" data-area="local">
+              <td><code>bikecraft:photo-calibrations:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="calibrationPurpose">Calibrazioni foto salvate con un nome: impronta dell'immagine, dimensioni in pixel, due punti di riferimento e opacità. L'immagine non viene conservata.</td>
+              <td data-i18n="calibrationDuration">Fino a eliminazione della calibrazione o cancellazione dei dati del sito.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:photo-calibrations:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft:component-library:v1" data-area="local">
               <td><code>bikecraft:component-library:v1</code></td>
@@ -87,15 +115,15 @@
             <tr data-storage-row data-key="bikecraft.construction.columns.v1" data-area="local">
               <td><code>bikecraft.construction.columns.v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="columnsPurpose">Colonne scelte per l'esportazione della tabella di costruzione.</td>
-              <td data-i18n="columnsDuration">Fino a cancellazione o nuova scelta delle colonne.</td>
+              <td data-i18n="columnsPurpose">Versione precedente: colonne scelte per la tabella di costruzione.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft.construction.columns.v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft:visibility-defaults:v1" data-area="local">
               <td><code>bikecraft:visibility-defaults:v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="visibilityPurpose">Preferenze di visibilità delle parti del disegno.</td>
-              <td data-i18n="visibilityDuration">Fino a cancellazione o ripristino dei valori predefiniti.</td>
+              <td data-i18n="visibilityPurpose">Versione precedente: visibilità delle parti del disegno.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:visibility-defaults:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft-static-demo-archive-v1" data-area="local">
@@ -108,36 +136,36 @@
             <tr data-storage-row data-key="bikecraft:studio-recovery:v1" data-area="local">
               <td><code>bikecraft:studio-recovery:v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="recoveryPurpose">Copia di sicurezza del progetto, comprese le misure del ciclista presenti nel documento. Studio la crea con Salva JSON o quando scegli di conservare il progetto e ricaricare.</td>
-              <td data-i18n="recoveryDuration">Una sola copia, fino a sostituzione o cancellazione.</td>
+              <td data-i18n="recoveryPurpose">Versione precedente: copia di sicurezza del progetto, comprese le misure del ciclista presenti nel documento.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-recovery:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft:studio-recovery-reload:v1" data-area="session">
               <td><code>bikecraft:studio-recovery-reload:v1</code></td>
               <td data-i18n="areaSession">sessionStorage</td>
-              <td data-i18n="recoveryReloadPurpose">Indicatore che riapre la copia di sicurezza dopo una ricarica richiesta. Non contiene il progetto.</td>
-              <td data-i18n="recoveryReloadDuration">Fino alla successiva apertura di Studio nella scheda o alla chiusura della scheda.</td>
+              <td data-i18n="recoveryReloadPurpose">Versione precedente: indicatore per riaprire la copia di sicurezza. Non contiene il progetto.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removeSession">Chiudendo la scheda, da questa pagina o dai dati del sito.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-recovery-reload:v1" data-area="session" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft.paletteLayout" data-area="local">
               <td><code>bikecraft.paletteLayout</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="paletteLayoutPurpose">Posizioni, dimensioni e fissaggi personalizzati delle schede di Studio.</td>
-              <td data-i18n="paletteLayoutDuration">Fino a cancellazione o ripristino della disposizione.</td>
+              <td data-i18n="paletteLayoutPurpose">Versione precedente: posizioni e dimensioni delle schede.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft.paletteLayout" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft.palettes" data-area="session">
               <td><code>bikecraft.palettes</code></td>
               <td data-i18n="areaSession">sessionStorage</td>
-              <td data-i18n="palettesPurpose">Schede aperte e ordine durante la sessione.</td>
-              <td data-i18n="palettesDuration">Fino alla chiusura della scheda o del browser.</td>
+              <td data-i18n="palettesPurpose">Versione precedente: schede aperte e loro ordine.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removeSession">Chiudendo la scheda, da questa pagina o dai dati del sito.</span> <button type="button" class="clear-key" data-key="bikecraft.palettes" data-area="session" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
             <tr data-storage-row data-key="bikecraft:studio-builds:v1" data-area="local">
               <td><code>bikecraft:studio-builds:v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="buildsPurpose">Stato di vecchie generazioni 3D. BikeCraft online non include la generazione 3D e la chiave non viene usata.</td>
-              <td data-i18n="buildsDuration">Solo se presente da una versione precedente; non viene scritta da BikeCraft online.</td>
+              <td data-i18n="buildsPurpose">Versione precedente: stato di vecchie generazioni 3D.</td>
+              <td data-i18n="retiredDuration">Scritta da una versione precedente; BikeCraft online non la scrive più. Resta finché non la elimini.</td>
               <td><span data-i18n="removeUnused">Può essere eliminata da questa pagina; non serve al funzionamento.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-builds:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
           </tbody>
@@ -179,7 +207,7 @@
         <div>
           <h3 data-i18n="requestsServerTitle">Richieste e log del server</h3>
           <p data-i18n="requestsServerBody">Le uniche richieste di rete sono GET di file statici (HTML, JavaScript, CSS, JSON di configurazione e WASM). Non ci sono POST, upload o chiamate API.</p>
-          <p data-i18n="requestsIncludedServer">Il server statico incluso non registra le richieste. Un hosting esterno può registrare IP, data e ora, URL, user-agent e codice di risposta secondo la propria configurazione.</p>
+          <p data-i18n="requestsIncludedServer">BikeCraft online è servito come file statici da Cloudflare, che riceve ogni richiesta (indirizzo IP, data e ora, URL, user-agent e codice di risposta). I log conservati per il titolare sono indicati in Fornitore di hosting.</p>
           <p data-i18n="requestsNoGeo">Il fornitore di hosting tratta il tuo indirizzo IP per rispondere alle richieste dei file del sito. BikeCraft online non usa l’IP per geolocalizzarti o creare un profilo.</p>
         </div>
       </div>

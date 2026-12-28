@@ -30,21 +30,24 @@ Le traduzioni sono di cortesia; la versione italiana è quella di riferimento.
 
 ## Dati locali reali
 
-L'inventario è verificato dal test `tests/test_privacy_bundle.py` contro le
-chiavi usate dal codice e dallo smoke browser contro lo storage osservato.
+Il test `tests/test_privacy_bundle.py` legge le scritture nello storage dal
+codice dell'app: una chiave nuova senza riga nell'informativa lo fa fallire.
 
 | Chiave | Area | Finalità | Durata |
 | --- | --- | --- | --- |
-| `bikecraft:preferences:v1` | localStorage | Preferenze UI: lingua, vista, griglia, carta, unità, font, DPI. | Fino a cancellazione o modifica. |
+| `bikecraft-settings` | localStorage | Impostazioni: lingua, tema, colore, unità, scala, pannelli, viste e quote nascoste. | Fino a cancellazione o modifica. |
+| `bikecraft.recent-projects.v1` | localStorage | Copie complete di al massimo 8 progetti recenti, con le misure del ciclista. | Fino a sostituzione o svuotamento dalle Impostazioni. |
+| `bikecraft-static-demo-archive-v1` | localStorage | Revisioni di progetto, incluso il documento e i dati rider salvati nel progetto. Massimo 24 revisioni/4 MB. | Fino a cancellazione. |
 | `bikecraft:component-library:v1` | localStorage | Parti e componenti salvati dall'utente. | Fino a cancellazione/sostituzione. |
 | `bikecraft:parts:v1` | localStorage | My parts: the user's own tubes and forks (values, sources, private notes, drafts), the date of the last export and the number of changes since. At most 1 MB. Native editions keep the same data in a file on the computer. Exports for sharing leave the private notes out. | Until deleted or replaced. |
-| `bikecraft.construction.columns.v1` | localStorage | Colonne scelte per l'export costruzione. | Fino a cancellazione/nuova scelta. |
-| `bikecraft:visibility-defaults:v1` | localStorage | Visibilità predefinita delle parti del disegno. | Fino a cancellazione/ripristino. |
-| `bikecraft-static-demo-archive-v1` | localStorage | Revisioni di progetto, incluso il documento e i dati rider salvati nel progetto. Massimo 24 revisioni/4 MB. | Fino a cancellazione. |
-| `bikecraft:studio-recovery:v1` | localStorage | One safety copy of the project, including any rider measurements in the document. Studio creates it on Save JSON or Keep the project and reload. | Until replaced or deleted. |
-| `bikecraft:studio-recovery-reload:v1` | sessionStorage | Flag to restore the safety copy after a requested reload. It contains no project data. | Until Studio next opens in the tab or the tab closes. |
-| `bikecraft.palettes` | sessionStorage | Posizione e pannelli aperti delle palette (solo layout). | Fino alla chiusura della scheda. |
-| `bikecraft:studio-builds:v1` | localStorage | Stato di vecchie build 3D. L'edizione online non lo scrive e non ha generazione 3D; può restare da una versione precedente. | Fino a cancellazione. |
+| `bikecraft.stock.v1` | localStorage | Magazzino di officina: tubi disponibili, quantità e lunghezze. | Fino a cancellazione. |
+| `bikecraft:photo-calibrations:v1` | localStorage | Calibrazioni foto con nome: impronta e dimensioni dell'immagine, due punti, opacità. L'immagine non è conservata. | Fino a cancellazione. |
+
+Le chiavi delle versioni precedenti non vengono più scritte; restano finché non
+si cancellano: `bikecraft:preferences:v1`, `bikecraft.construction.columns.v1`,
+`bikecraft:visibility-defaults:v1`, `bikecraft:studio-recovery:v1`,
+`bikecraft:studio-builds:v1`, `bikecraft.paletteLayout` (localStorage),
+`bikecraft:studio-recovery-reload:v1` e `bikecraft.palettes` (sessionStorage).
 
 Non vengono usati cookie, IndexedDB, Cache Storage o Service Worker. La cache
 HTTP del browser può conservare i file statici secondo le proprie impostazioni;
@@ -60,14 +63,12 @@ conserva le revisioni nell’archivio locale del browser.
 
 ## Richieste e log dell'hosting
 
-- Il server statico incluso (`serve-static.mjs`) non registra le richieste:
-  stampa solo l'indirizzo di avvio.
+- BikeCraft online è servito come file statici da Cloudflare.
 - Le richieste di rete sono GET di file statici (HTML, JS, CSS, JSON di
-  configurazione, WASM). Non ci sono POST, upload o chiamate API: il client
-  intercetta `/api/*` nell'adattatore e non le manda in rete.
-- Un hosting esterno può registrare IP, data/ora, URL, user-agent e codice di
-  risposta secondo la propria configurazione. Questi log sono distinti dai dati
-  locali del browser e vanno descritti dal fornitore.
+  configurazione, WASM). Non ci sono POST, upload o chiamate API.
+- Cloudflare riceve ogni richiesta (IP, data/ora, URL, user-agent e codice di
+  risposta). Questi dati sono distinti da quelli locali del browser; i log
+  conservati si dichiarano nella configurazione del fornitore.
 - L’edizione online non esegue lookup geo-IP né usa l’IP per profilazione.
   Il fornitore di hosting tratta l’indirizzo IP per servire i file del sito.
 
