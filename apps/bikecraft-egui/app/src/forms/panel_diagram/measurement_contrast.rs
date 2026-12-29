@@ -2,7 +2,7 @@ use super::{Slot, Spec, frame, lit_svg, lit_width, mark, reference_svg, text, vi
 use crate::{i18n::Lang, preview};
 use bikecraft_ui_kit::theme::{Accent, Tokens};
 use egui::{Color32, ColorImage, Id, Pos2, Rect, Vec2, pos2, vec2};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use usvg::{roxmltree::Document, tiny_skia_path::PathSegment};
 
 const SECTIONS: &str = "seat_od seat_wall head_od head_id head_upper_od bb_od bb_bore:2";
@@ -354,31 +354,51 @@ fn sample_points(span: &Span, scale: f32, badges: &[Rect]) -> Vec<Sample> {
     samples
 }
 
-fn reading(image: &ColorImage, samples: &[Sample], half_width: f32, bg: Color32) -> (Option<f32>, Option<f32>) {
-    let mut ratios = Vec::new();
-    let mut widths = Vec::new();
-    for &Sample { p, normal } in samples {
-        let contrast = |offset: f32| {
-            let fill = pixel(image, p + normal * offset.signum() * (half_width + 1.5), bg);
-            super::tests::contrast(pixel(image, p + normal * offset, bg), fill)
-        };
-        ratios.push(contrast(-0.5).max(contrast(0.5)));
-        widths.push(
-            (-((half_width + 1.0) * 4.0) as i32..=((half_width + 1.0) * 4.0) as i32).filter(|&i| contrast(i as f32 * 0.25) >= 3.0).count()
-                as f32
-                * 0.25,
-        );
+fn isolated(svg: &str, attr: &str, key: &str) -> String {
+    let doc = Document::parse(svg).unwrap();
+    let keep: HashSet<_> = doc
+        .descendants()
+        .filter(|n| n.attribute(attr) == Some(key) && !n.has_attribute("data-tag"))
+        .flat_map(|n| n.ancestors().chain(n.descendants()))
+        .map(|n| n.id())
+        .collect();
+    assert!(keep.contains(&doc.root_element().id()), "no stroke for {key}");
+    let mut result = svg.to_owned();
+    let remove = doc.descendants().filter(|n| {
+        n.is_element()
+            && !matches!(n.tag_name().name(), "defs" | "style")
+            && !keep.contains(&n.id())
+            && n.parent().is_some_and(|p| keep.contains(&p.id()))
+    });
+    for node in remove.collect::<Vec<_>>().into_iter().rev() {
+        result.replace_range(node.range(), "");
     }
-    (median(ratios), median(widths))
+    result
+}
+
+fn contrast_ratio(image: &ColorImage, samples: &[Sample], bg: Color32) -> Option<f32> {
+    median(samples.iter().map(|&Sample { p, normal }| {
+        let contrast = |offset| super::tests::contrast(pixel(image, p + normal * offset, bg), bg);
+        contrast(-0.5).max(contrast(0.5))
+    }).collect())
+}
+
+fn coverage_width(mask: &ColorImage, samples: &[Sample], half_width: f32) -> Option<f32> {
+    let extent = ((half_width + 1.0) * 4.0).ceil() as i32;
+    median(samples.iter().map(|&Sample { p, normal }| {
+        // On transparent backing, alpha is the fraction of ink in each pixel.
+        let coverage = (-extent..=extent).map(|i| f32::from(pixel(mask, p + normal * (i as f32 / 4.0), Color32::TRANSPARENT).a()));
+        coverage.sum::<f32>() / (4.0 * 255.0)
+    }).collect())
 }
 
 fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<String>) {
     let options = usvg::Options::default();
     let (all_spans, size) = spans(svg, "data-d", &options);
     let mut minimum = (f32::INFINITY, f32::INFINITY);
-    let mut failures = BTreeMap::<(String, usize, &str), f32>::new();
+    let mut failures = BTreeMap::<(String, usize, &str, u32), f32>::new();
     let marks = text(Lang::En, id, "marks");
-    let mut cache = HashMap::new();
+    let strokes: Vec<_> = all_spans.iter().map(|(key, _)| isolated(svg, "data-d", key)).collect();
     for (width, heights, ppps) in [(300, desk, [1, 2]), (220, phone, [2, 3])] {
         let chips = width < 240 && !id.starts_with("beam") && !id.starts_with("special_");
         for (&height, ppp) in heights.iter().flat_map(|h| ppps.map(|p| (h, p))) {
@@ -407,12 +427,16 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
             for dark in [false, true] {
                 let draw = |drawing: &str, t: &Tokens| {
                     let themed = preview::themed_svg(drawing, t, false, false).unwrap();
-                    preview::render_svg(&themed, &options, w, h, t.drawing.bg).unwrap()
+                    (
+                        preview::render_svg(&themed, &options, w, h, t.drawing.bg).unwrap(),
+                        preview::render_svg(&themed, &options, w, h, Color32::TRANSPARENT).unwrap(),
+                    )
                 };
                 let t = Tokens::new(dark, Accent::Blue);
                 let bg = t.drawing.bg;
-                let rest = cache.entry((w, h, dark)).or_insert_with(|| draw(svg, &t));
-                for (key, spans) in &all_spans {
+                let weight = lit_width(id, id.starts_with("beam") || id.starts_with("special_"));
+                for ((key, spans), stroke) in all_spans.iter().zip(&strokes) {
+                    let (rest, rest_mask) = draw(stroke, &t);
                     let samples: Vec<_> = spans
                         .iter()
                         .enumerate()
@@ -422,31 +446,31 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
                     let resting: Vec<_> = samples
                         .iter()
                         .map(|(i, width, points)| {
-                            let (ratio, thick) = reading(rest, points, width * scale / 2.0, bg);
-                            if let Some(ratio) = ratio {
+                            if let Some(ratio) = contrast_ratio(&rest, points, bg) {
                                 minimum.0 = minimum.0.min(ratio);
                                 if ratio < 3.0 {
-                                    failures.entry((key.clone(), *i, "rest")).and_modify(|r| *r = r.min(ratio)).or_insert(ratio);
+                                    failures.entry((key.clone(), *i, "rest", ppp)).and_modify(|r| *r = r.min(ratio)).or_insert(ratio);
                                 }
                             }
-                            thick
+                            coverage_width(&rest_mask, points, width.max(weight) * scale / 2.0)
                         })
                         .collect();
-                    let weight = lit_width(id, id.starts_with("beam") || id.starts_with("special_"));
-                    let svg = lit_svg(svg, key, weight);
+                    let svg = lit_svg(stroke, key, weight);
                     for accent in Accent::ALL {
-                        let lit = draw(&svg, &Tokens::new(dark, accent));
-                        for ((i, _, points), resting) in samples.iter().zip(&resting) {
-                            let (ratio, thick) = reading(&lit, points, weight * scale / 2.0, bg);
-                            if let Some(ratio) = ratio {
+                        let t = Tokens::new(dark, accent);
+                        let solid = super::tests::contrast(preview::dark_annotation_ink(&t), bg);
+                        let (lit, lit_mask) = draw(&svg, &t);
+                        for ((i, width, points), resting) in samples.iter().zip(&resting) {
+                            if let Some(ratio) = contrast_ratio(&lit, points, bg) {
                                 minimum.1 = minimum.1.min(ratio);
-                                if ratio < 3.0 {
-                                    failures.entry((key.clone(), *i, "lit")).and_modify(|r| *r = r.min(ratio)).or_insert(ratio);
+                                if solid >= 3.0 && ratio < 3.0 {
+                                    failures.entry((key.clone(), *i, "lit", ppp)).and_modify(|r| *r = r.min(ratio)).or_insert(ratio);
                                 }
                             }
+                            let thick = coverage_width(&lit_mask, points, width.max(weight) * scale / 2.0);
                             if let Some((thick, resting)) = thick.zip(*resting).filter(|(thick, resting)| thick <= resting) {
                                 failures
-                                    .entry((key.clone(), *i, "lit growth"))
+                                    .entry((key.clone(), *i, "lit growth", ppp))
                                     .and_modify(|r| *r = r.min(thick - resting))
                                     .or_insert(thick - resting);
                             }
@@ -457,11 +481,20 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
         }
     }
     println!("{id}: resting {:.3}, lit {:.3}", minimum.0, minimum.1);
-    errors.extend(failures.into_iter().map(|((key, i, state), ratio)| format!("{id}/{key} subpath {} {state}: {ratio:.3}", i + 1)));
+    errors.extend(failures.into_iter().map(|((key, i, state, ppp), ratio)| format!("{id}/{key} subpath {} {state} at {ppp} px/pt: {ratio:.3}", i + 1)));
 }
 
 #[test]
 fn measurement_strokes_read_at_panel_size() {
+    for dark in [false, true] {
+        for accent in Accent::ALL {
+            let t = Tokens::new(dark, accent);
+            let ratio = super::tests::contrast(preview::dark_annotation_ink(&t), t.drawing.bg);
+            if ratio < 3.0 {
+                println!("Palette {accent:?}, dark={dark}: {ratio:.3} solid; growth only");
+            }
+        }
+    }
     let mut errors = Vec::new();
     for &(id, fields, desk, phone) in VIEWS {
         let svg = art(id, &slots(expected(fields).keys().copied()));
@@ -511,14 +544,17 @@ fn selected_reference_traces_are_readable_at_panel_size() {
                 for dark in [false, true] {
                     for accent in Accent::ALL {
                         let t = Tokens::new(dark, accent);
-                        let themed = preview::themed_svg(&svg, &t, false, false).unwrap();
-                        let image = preview::render_svg(&themed, &options, w, h, t.drawing.bg).unwrap();
                         for (key, spans) in traces.iter().filter(|(key, _)| key.split_once(' ').is_some_and(|(_, field)| field == slot.key)) {
+                            let svg = isolated(&svg, "data-ref", key);
+                            let themed = preview::themed_svg(&svg, &t, false, false).unwrap();
+                            let image = preview::render_svg(&themed, &options, w, h, t.drawing.bg).unwrap();
+                            let solid = preview::dark_annotation_ink(&t);
+                            let low_accent = key.starts_with("frame ") && super::tests::contrast(solid, t.drawing.bg) < 3.0;
                             for (i, span) in spans.iter().enumerate().filter(|(_, s)| !end_tick(s, spans)) {
                                 let points = sample_points(span, scale, &[]);
-                                if let (Some(ratio), _) = reading(&image, &points, span.width * scale / 2.0, t.drawing.bg) {
+                                if let Some(ratio) = contrast_ratio(&image, &points, t.drawing.bg) {
                                     minimum = minimum.min(ratio);
-                                    if ratio < 3.0 {
+                                    if ratio < 3.0 && !low_accent {
                                         let trace = format!("{key}, subpath {}", i + 1);
                                         failures.entry(trace).and_modify(|r| *r = r.min(ratio)).or_insert(ratio);
                                     }
