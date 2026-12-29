@@ -805,3 +805,45 @@ fn a_refused_box_put_back_leaves_no_refusal() {
     assert!(refused > 500, "{refused}");
     assert!(stuck.is_empty(), "{}: {stuck:#?}", stuck.len());
 }
+
+#[test]
+fn short_tube_stock_refusal_uses_localized_stock_message() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    const STOCK_SOURCE: &str = "Tube stock is too short for this cut";
+
+    for lang in [Lang::En, Lang::It, Lang::De] {
+        let mut a = app(lang, ALBARDA);
+        let before = bikecraft_host::project::save(&a.doc().document);
+        let steps = a.doc().history.steps().len();
+        a.open_command("longtail");
+        let draft_before = a.panel().unwrap().draft.clone();
+        a.form_action("apply_project");
+
+        let panel = a.panel().expect("panel stays open on refusal");
+        let error = panel.error.clone().expect("longtail apply refuses short stock");
+        assert_eq!(bikecraft_host::project::save(&a.doc().document), before, "{lang:?}: document");
+        assert_eq!(a.doc().history.steps().len(), steps, "{lang:?}: history");
+        assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
+
+        let expected = match lang {
+            Lang::En => STOCK_SOURCE.to_owned(),
+            Lang::It => "Il grezzo è troppo corto per il percorso e il taglio richiesti.".to_owned(),
+            Lang::De => "Das Ausgangsrohr ist für den gewünschten Verlauf und Beschnitt zu kurz.".to_owned(),
+            _ => unreachable!(),
+        };
+        assert_eq!(error, expected, "{lang:?}: actual refusal = {error:?}");
+        if lang != Lang::En {
+            assert_eq!(error, lang.t("tube.stockError"), "{lang:?}: matches studio key");
+        }
+    }
+
+    // Structured refusal control stays unchanged through the same Longtail apply action.
+    let mut locked_doc: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    locked_doc = bikecraft_core::documents::load_document(&locked_doc).unwrap();
+    locked_doc["constraints"]["frame_locked"] = serde_json::json!(true);
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(locked_doc, None, "opened", true));
+    a.open_command("longtail");
+    a.form_action("apply_project");
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(Lang::It.t("extraTube.locked")));
+}

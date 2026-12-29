@@ -983,6 +983,7 @@ pub(crate) fn localize_refusal_in(app: &BikeCraftApp, fail: &crate::engine::Fail
     let worded = match refusal {
         Some(refusal) => diagram::refusal(app, refusal, field.as_deref(), form),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
+        None if fail.text == "Tube stock is too short for this cut" => return (None, lang.t("tube.stockError").to_owned()),
         None => None,
     };
     (field, worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
@@ -1100,6 +1101,28 @@ mod tests {
                     assert!(past <= 1e-9, "{units:?} {limit} upper={upper}: {said} is {typed} mm");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn localize_refusal_matches_only_the_exact_stock_sentence() {
+        use super::{Lang, localize_refusal_in};
+        use crate::{app::BikeCraftApp, engine::Fail, settings::Settings};
+        const STOCK: &str = "Tube stock is too short for this cut";
+
+        let make = |lang| BikeCraftApp::new(&egui::Context::default(), Settings { lang, ..Settings::default() }, false);
+        let plain = |text: &str| Fail { text: text.into(), core: Some(None), ..Fail::default() };
+
+        let en = make(Lang::En);
+        assert_eq!(localize_refusal_in(&en, &plain(STOCK), None), (None, STOCK.into()));
+        assert_eq!(localize_refusal_in(&en, &plain("Other plain engine error"), None), (None, "Other plain engine error".into()));
+
+        for lang in [Lang::It, Lang::De] {
+            let app = make(lang);
+            assert_eq!(localize_refusal_in(&app, &plain(STOCK), None), (None, lang.t("tube.stockError").into()), "{lang:?}");
+            // With a period or different text, the generic fallback stays unchanged.
+            assert_eq!(localize_refusal_in(&app, &plain(&format!("{STOCK}.")), None), (None, lang.t("refusal.fallback").into()), "{lang:?}");
+            assert_eq!(localize_refusal_in(&app, &plain("Other plain engine error"), None), (None, lang.t("refusal.fallback").into()), "{lang:?}");
         }
     }
 }
