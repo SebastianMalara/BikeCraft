@@ -2532,6 +2532,7 @@ fn effigear_mount_and_gates_application_omit_false_guidance() {
         })
         .expect("compat table");
 
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.gearbox_mount")).expect("effigear gearbox_mount row");
     assert_eq!(
         mount,
         &vec![
@@ -2698,7 +2699,7 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
     let rows = rows_for(schlumpf);
     assert_eq!(
         find(&rows, "driveCheck.shell_width"),
-        vec!["BB shell width", "Error", &format!("Schlumpf Speed Drive 34T integrated ring\n{check_docs}")]
+        vec!["Shell width", "Error", &format!("Schlumpf Speed Drive 34T integrated ring\n{check_docs}")]
     );
 
     // 2. Gates CDN refused by its product-line rule (urban with 19T rear < 22T).
@@ -2747,7 +2748,7 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
         vec![
             "Rear hub spacing (OLD)",
             "Error",
-            "Enviolo City 135 mm Solid MY2023/2024\nProject: 142 mm · Catalogue: 135 mm\nDoes not match: adjust it under Configure."
+            "Enviolo City 135 mm Solid MY2023/2024\nProject: 142 mm · Catalogue: 135 mm\nDoes not match: change it under Configure."
         ]
     );
     let rows = rows_for(enviolo_doc(Some("chain")));
@@ -2755,7 +2756,11 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
         find(&rows, "driveCheck.drive_line"),
         vec!["Chainline or beltline", "Error", &format!("Enviolo City 135 mm Solid MY2023/2024\n{check_docs}")]
     );
-    let rows = rows_for(enviolo_doc(Some("belt")));
+    // Beltline 45.5 mm ± 0.5 mm matches project 45.0 mm (omitted as compatible); 47.0 mm fails.
+    let mut enviolo_belt_ok = enviolo_doc(Some("belt"));
+    assert!(rows_for(enviolo_belt_ok.clone()).iter().all(|r| r[0] != Lang::En.t("driveCheck.drive_line")));
+    enviolo_belt_ok["drivetrain"]["cassette"][0]["chainline_mm"] = json!(47.0);
+    let rows = rows_for(enviolo_belt_ok);
     assert_eq!(
         find(&rows, "driveCheck.drive_line"),
         vec!["Chainline or beltline", "Error", &format!("Enviolo City 135 mm Solid MY2023/2024\n{check_docs}")]
@@ -2787,7 +2792,7 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
     let rows = rows_for(single_hg);
     assert_eq!(
         find(&rows, "driveWizard.chainSpeeds"),
-        vec!["Chain speeds", "Error", "Shimano Deore CN-HG54\nProject: 1 · Catalogue: 10"]
+        vec!["Chain speeds", "Error", "Shimano HG-X 10-speed CN-HG54\nProject: 1 · Catalogue: 10"]
     );
 
     // 8. Stacked rendering at 390px: populated Details renders, empty Details is skipped.
