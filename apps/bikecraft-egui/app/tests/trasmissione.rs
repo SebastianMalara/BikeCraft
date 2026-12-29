@@ -560,7 +560,7 @@ fn lab_imports_through_the_file_hook_and_plots_cable_positions() {
         .map(|(key, shift)| rows.iter().filter_map(|r| r[*key].as_f64().map(|v| v + shift)).collect::<Vec<_>>())
         .filter(|line| !line.is_empty())
         .collect();
-    let drawn: Vec<Vec<f64>> = series.iter().map(|(_, points)| points.iter().map(|p| p[1]).collect()).collect();
+    let drawn: Vec<Vec<f64>> = series.iter().map(|line| line.points.iter().map(|p| p[1]).collect()).collect();
     assert!(!drawn.is_empty() && drawn[0].len() == rows.len(), "the target line has every gear");
     assert_eq!(drawn, expected);
     assert_eq!(observed_table(a).len(), rows.len(), "the tables stay");

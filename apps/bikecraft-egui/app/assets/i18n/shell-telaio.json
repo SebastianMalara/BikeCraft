@@ -474,6 +474,14 @@
   "fr": "Impossible de charger la vue en plan. Vérifiez la connexion et réessayez.",
   "pt": "Não foi possível carregar a vista em planta. Verifique a ligação e tente novamente."
  },
+ "plan.fittedTyre": {
+  "it": "Pneumatico posteriore (effettivo)",
+  "en": "Rear tyre (fitted)",
+  "de": "Hinterreifen (montiert)",
+  "es": "Neumático trasero (montado)",
+  "fr": "Pneu arrière (monté)",
+  "pt": "Pneu traseiro (montado)"
+ },
  "plan.nominalTyre": {
   "it": "Pneumatico posteriore (nominale)",
   "en": "Rear tyre (nominal)",

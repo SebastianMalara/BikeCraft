@@ -792,7 +792,8 @@ fn list(c: &Ctx, form: &mut Form, library: &Library, used: usize) {
     );
     if route == "copy" || route == "mounted" && kind == "tube" {
         let options: Vec<(String, String)> = if kind == "tube" {
-            c.app.engine.tubes().iter().map(|t| (t.code.clone(), format!("{} · {} · Ø{}", t.code, t.family, num(t.od)))).collect()
+            let local_num = |v: f64| crate::forms::format(c.lang, crate::settings::Units::Millimetres, crate::forms::Unit::Plain, v);
+            c.app.engine.tubes().iter().map(|t| (t.code.clone(), format!("{} · {} · Ø{} mm", t.code, t.family, local_num(t.od)))).collect()
         } else {
             catalog_rows(c.app).iter().filter(|r| r["family"] == "fork").map(|r| (string(r, "id").into(), snapshot_name(r))).collect()
         };
