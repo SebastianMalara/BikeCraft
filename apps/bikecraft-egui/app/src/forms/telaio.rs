@@ -945,6 +945,7 @@ pub(super) struct SpecialDelta {
     parts: Vec<SpecialRow>,
     frame: Vec<SpecialRow>,
     dimensions: Vec<String>,
+    summary: String,
     #[cfg(test)]
     covered: std::collections::BTreeSet<String>,
 }
@@ -973,6 +974,19 @@ pub(crate) struct SpecialSchedule {
 
 pub(crate) fn special_calculating(lang: Lang) -> &'static str {
     super::studi::study_text(lang, "diagram.special.preview.calculating", "diagram.loading")
+}
+
+pub(crate) fn special_see(lang: Lang) -> &'static str {
+    super::studi::study_text(lang, "diagram.special.preview.see", "diagram.loading")
+}
+
+pub(crate) fn special_summary(app: &BikeCraftApp) -> Option<&str> {
+    let preview = special_preview(app)?;
+    (preview.drawn && matches!(preview.result, Ok(Some(_))) && !special_locked(app)).then_some(&preview.delta.summary)
+}
+
+pub(crate) fn special_reveal(opened: u64) -> egui::Id {
+    egui::Id::NULL.with(("special-reveal", opened))
 }
 
 pub(crate) fn special_review(lang: Lang) -> &'static str {

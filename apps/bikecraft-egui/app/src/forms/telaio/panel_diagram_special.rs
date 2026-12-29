@@ -229,6 +229,15 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
             }
         }
     }
+    let rows = delta.parts.iter().chain(&delta.frame);
+    let removed = rows.clone().filter(|row| row.removed).count();
+    let counts = [
+        ("diagram.special.preview.removedCount", removed),
+        ("diagram.special.preview.changedCount", rows.count() - removed),
+        ("diagram.special.preview.dimensionCount", delta.dimensions.len()),
+    ];
+    delta.summary = counts.into_iter().filter(|(_, n)| *n > 0)
+        .map(|(key, n)| lang.f(key, &[("n", &n.to_string())])).collect::<Vec<_>>().join(" · ");
     delta
 }
 
@@ -298,7 +307,10 @@ pub(in crate::forms) fn draw(app: &BikeCraftApp, ui: &mut egui::Ui, delta: &Spec
     let lang = app.lang();
     let state = |removed| lang.t(if removed { "diagram.special.preview.removed" } else { "diagram.special.preview.replaced" });
     ui.separator();
-    ui.label(egui::RichText::new(lang.t("diagram.special.preview.title")).strong());
+    let heading = ui.label(egui::RichText::new(lang.t("diagram.special.preview.title")).strong());
+    if ui.data_mut(|d| d.remove_temp::<bool>(special_reveal(app.panel().unwrap().opened))).unwrap_or(false) {
+        heading.scroll_to_me(Some(egui::Align::Min));
+    }
     if !delta.parts.is_empty() {
         ui.label(egui::RichText::new(lang.t("diagram.special.preview.parts")).strong());
         for row in &delta.parts {

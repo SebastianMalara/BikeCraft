@@ -17,7 +17,11 @@ use serde_json::{json, Value};
 type State = Option<BikeCraftApp>;
 
 fn harness() -> Harness<'static, State> {
-    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+    harness_at(Vec2::new(1650.0, 962.0))
+}
+
+fn harness_at(size: Vec2) -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
         move |ui, app: &mut State| {
             let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
             app.ui(ui);
@@ -490,6 +494,29 @@ fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
     let geometry = engine::geometry(&a.doc().document);
     let bb = geometry["topology"]["joints"].as_array().unwrap().iter().find(|j| j["id"] == "captain-bb-drive").unwrap();
     assert_eq!(bb["position_mm"][0], 765.0);
+}
+
+#[test]
+fn piece_f_r2_summary_reveals_the_changes() {
+    let mut h = harness_at(Vec2::new(390.0, 844.0));
+    app(&mut h).open_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "long_john".into());
+    settle(&mut h);
+    let reveal = h.get_by_label_contains("Vedi cosa cambia");
+    let target = reveal.rect();
+    assert!(reveal.accesskit_node().label().unwrap().contains("Quote:"));
+    assert!(target.height() >= 44.0);
+    for label in ["Conferma conversione", "Annulla"] {
+        assert!(h.get_by_role_and_label(egui::Role::Button, label).rect().height() >= 44.0);
+    }
+    let heading = h.get_by_label("Cosa cambia").rect();
+    assert!(heading.top() > target.top());
+    reveal.click();
+    settle(&mut h);
+    let shown = h.get_by_label("Cosa cambia").rect();
+    assert!(shown.bottom() < target.top());
+    assert!(shown.top() >= app(&mut h).probe.layout.unwrap().params.unwrap().top());
 }
 
 #[test]

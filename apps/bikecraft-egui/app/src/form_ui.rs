@@ -410,10 +410,28 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     };
     // Compatibility closes from its header: on a phone its results take the empty footer.
     let bare = mode == ParamsMode::Sheet && cmd_id == "drive_compat" && !app.pending_repair;
-    let (foot, foot_inner, recovery) = if collapsed || bare {
+    let (mut foot, foot_inner, recovery) = if collapsed || bare {
         (Rect::from_min_max(rect.left_bottom(), rect.max), rect, None)
     } else {
         footer_rows_with_height(app, ui, rect, pads, labels, if special_touch { size::BENCH_HEIGHT } else { size::CONTROL_HEIGHT })
+    };
+    let (summary_short, summary_row) = if special && !closes && !collapsed {
+        let room = foot_inner.width() - labels.iter().map(|label| footer_label_width(ui, label, t.text) + FOOTER_GAP).sum::<f32>();
+        let summary = crate::forms::telaio::special_summary(app);
+        let short = short_screen(ui.ctx()) && summary.is_some_and(|s| footer_label_width(ui, s, t.text) > room);
+        let beside = !app.pending_repair && summary.is_some_and(|s| {
+            let label = if short || s.is_empty() { crate::forms::telaio::special_see(lang) } else { s };
+            footer_label_width(ui, label, t.text) <= room
+        });
+        let row = (!beside).then(|| {
+            let height = if special_touch { size::BENCH_HEIGHT } else { size::CONTROL_HEIGHT };
+            let bottom = foot.top();
+            foot.min.y -= height + 6.0;
+            Rect::from_min_max(pos2(foot_inner.left(), foot.top() + 3.0), pos2(foot_inner.right(), bottom - 3.0))
+        });
+        (short, row)
+    } else {
+        (false, None)
     };
     header_beside(ui, &t, rect, foot_inner, icon, title);
 
@@ -614,12 +632,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     if special {
         let enabled = crate::forms::telaio::special_confirm_ready(app);
-        let confirm = if special_touch {
-            let width = footer_label_width(&f, apply_label, t.text).min(f.max_rect().width());
-            f.allocate_ui(vec2(width, size::BENCH_HEIGHT), |ui| widgets::bench_button(ui, apply_label, enabled)).inner
-        } else {
-            widgets::button(&mut f, apply_label, widgets::Kind::Primary, enabled)
-        };
+        let button = if special_touch { widgets::touch_button } else { widgets::fitted_button };
+        let confirm = button(&mut f, apply_label, widgets::Kind::Primary, enabled);
         if !enabled {
             let reason = special_status.as_ref().map_or_else(|| crate::forms::telaio::special_calculating(lang), |(message, _)| message.as_str());
             why_disabled(app, &f, &confirm, reason);
@@ -632,9 +646,23 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             }
             return;
         }
-        if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+        if button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
             app.close_panel();
             return;
+        }
+        if let Some(summary) = crate::forms::telaio::special_summary(app) {
+            let see = crate::forms::telaio::special_see(lang);
+            let label = if summary_short || summary.is_empty() { see } else { summary };
+            let mut separate = summary_row.map(|rect| footer_row(ui, rect, false));
+            let row = separate.as_mut().unwrap_or(&mut f);
+            let reveal = button(row, label, widgets::Kind::Secondary, true);
+            if label != see {
+                row.ctx().accesskit_node_builder(reveal.id, |node| node.set_label(format!("{see} · {summary}")));
+            }
+            if reveal.clicked() {
+                row.data_mut(|d| d.insert_temp(crate::forms::telaio::special_reveal(opened), true));
+                row.ctx().request_repaint();
+            }
         }
         pending_stay(app, &mut f, recovery);
         return;
