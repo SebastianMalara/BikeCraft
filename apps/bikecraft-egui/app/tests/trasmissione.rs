@@ -2881,9 +2881,18 @@ fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_an
         assert!(axle[2].ends_with("Project: 12 mm · Catalogue: 12 mm"), "{hub}: {axle:?}");
         assert!(!axle[2].contains("Wheels"), "{hub}: matching axle must not point to Wheels: {axle:?}");
 
-        // Without a mounted rear wheel, Wheels has no axle control: show catalogue value only, no Wheels direction.
-        doc["wheels"]["rear"] = Value::Null;
-        let rows = rows_for(doc);
+        // Without mounted wheels, Wheels has no axle control: show catalogue value only, no Wheels direction.
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        app.doc_mut().document.as_object_mut().unwrap().remove("wheels");
+        let rows: Vec<Vec<String>> = forms::build(&app, "drive_compat", &Default::default())
+            .fields
+            .into_iter()
+            .find_map(|f| match f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table");
         let axle = find(&rows, "driveCheck.axle_interface");
         assert_eq!(axle[1], "Unverified", "{hub}: {axle:?}");
         assert!(axle[2].ends_with("Catalogue: 12 mm"), "{hub}: {axle:?}");

@@ -1141,7 +1141,7 @@ fn generic_form_enter_in_second_input_keeps_focus() {
     {
         let a = h.state_mut().as_mut().unwrap();
         a.panel_mut().unwrap().draft[len_idx] = "430".to_owned();
-        a.panel_mut().unwrap().draft[off_idx] = "60".to_owned();
+        a.panel_mut().unwrap().draft[off_idx] = "140".to_owned();
     }
     let off_label = {
         let a = h.state().as_ref().unwrap();
@@ -1161,9 +1161,9 @@ fn generic_form_enter_in_second_input_keeps_focus() {
     }
     let a = h.state().as_ref().unwrap();
     let panel = a.panel().expect("fork panel open");
-    assert_eq!(panel.error_field, None, "no field marked red");
+    assert_eq!(panel.error_field, Some(off_idx), "range refusal marks offset");
     assert_eq!(panel.draft[len_idx], "430");
-    assert_eq!(panel.draft[off_idx], "60");
+    assert_eq!(panel.draft[off_idx], "140");
     assert!(h.get_by_label(&off_label).is_focused(), "submitting second generic input keeps keyboard focus");
     assert!(!h.get_by_label(&len_label).is_focused(), "first dirty input must not steal focus");
 }
