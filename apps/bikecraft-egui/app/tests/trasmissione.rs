@@ -2610,7 +2610,7 @@ fn derailleur_mount_direction_follows_control_availability() {
     assert_eq!(
         mount,
         &vec![
-            "Mount".to_owned(),
+            Lang::En.t("driveWizard.mount").to_owned(),
             "Unverified".to_owned(),
             format!("SRAM Rival mechanical Long cage, model unidentified\n{}", Lang::En.t("driveCompat.neither")),
         ],

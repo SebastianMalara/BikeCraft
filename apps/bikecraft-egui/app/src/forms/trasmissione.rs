@@ -1258,8 +1258,8 @@ fn fit_value(v: &Value) -> String {
 /// The panel that sets what a check needs, using the same condition that creates the control.
 fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'static str> {
     match key {
-        "mount" if matches!(slot, "front" | "rear") => has_mount_control(rec).then_some("derailleurs"),
-        "clamp_diameter" if slot == "front" => {
+        "mount" if matches!(slot, "front_derailleur" | "rear_derailleur") => has_mount_control(rec).then_some("derailleurs"),
+        "clamp_diameter" if slot == "front_derailleur" => {
             let mount = doc["drivetrain"]["catalog"]["front_derailleur_mount"].as_str().unwrap_or("");
             has_clamp_control("front_derailleur", rec, mount).then_some("derailleurs")
         }
@@ -1270,7 +1270,7 @@ fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'stat
         "rear_old" if slot == "internal_drive" => Some(configurator::CMD),
         "frame_opening" | "tensioner" if slot == "gates" => Some(configurator::CMD),
         "external_sprockets" | "primary_ratio" if slot == "internal_drive" => Some(configurator::CMD),
-        _ if matches!(slot, "crankset" | "cassette" | "front" | "rear" | "chain") => Some(configurator::CMD),
+        _ if matches!(slot, "crankset" | "cassette" | "front_derailleur" | "rear_derailleur" | "chain") => Some(configurator::CMD),
         _ => None,
     }
 }
