@@ -352,23 +352,37 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
         }
         let step = correction(jacobian, residual.clone(), paths.len());
         let mut improved = false;
+        let mut stock_err: Option<CoreError> = None;
+        let mut other_err = false;
         for fraction in [1., 0.5, 0.25, 0.125, 0.0625, 0.03125] {
             let mut probe = trial.clone();
             for (path, step) in paths.iter().zip(&step) {
                 let v = probe.pointer_mut(path).unwrap();
                 *v = json!(v.as_f64().unwrap() + fraction * step);
             }
-            if let Ok((doc, next)) = solve(&probe) {
-                if norm(&next) < error {
+            match solve(&probe) {
+                Ok((doc, next)) if norm(&next) < error => {
                     trial = probe;
                     fitted = doc;
                     residual = next;
                     improved = true;
                     break;
                 }
+                Ok(_) => other_err = true,
+                Err(err) if err.refusal.as_deref().is_some_and(|r| r.rule == "stock_short") => {
+                    if stock_err.is_none() {
+                        stock_err = Some(err);
+                    }
+                }
+                Err(_) => other_err = true,
             }
         }
         if !improved {
+            if !other_err {
+                if let Some(err) = stock_err {
+                    return Err(err);
+                }
+            }
             break;
         }
     }
