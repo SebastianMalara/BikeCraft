@@ -1127,3 +1127,104 @@ fn ground_mode_short_tube_names_tube_and_never_blames_locked_dimensions() {
     assert!(!err.contains("quote bloccate"), "must not blame locked dimensions: {err}");
     assert_eq!(panel.error_field, None, "must not mark Reach red on stock_short");
 }
+
+#[test]
+fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["down_tube"] = serde_json::json!({"code": "ZONA12750", "trim_start": 10.0, "reverse": false});
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, state: &mut Option<BikeCraftApp>| {
+            let a = state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Settings::default() }, false));
+            a.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let (len_idx, off_idx) = {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("fork");
+        let f = a.form().unwrap();
+        (
+            f.fields.iter().position(|f| f.key == "fork_length").unwrap(),
+            f.fields.iter().position(|f| f.key == "fork_offset").unwrap(),
+        )
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    // Edit length (first input) and offset (second input), submit from keyboard Enter in offset.
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[len_idx] = "430".to_owned();
+        a.panel_mut().unwrap().draft[off_idx] = "140".to_owned();
+    }
+    let off_label = {
+        let a = h.state().as_ref().unwrap();
+        a.form().unwrap().fields[off_idx].label.clone()
+    };
+    let len_label = {
+        let a = h.state().as_ref().unwrap();
+        a.form().unwrap().fields[len_idx].label.clone()
+    };
+    h.get_by_label(&off_label).focus();
+    for _ in 0..2 {
+        h.step();
+    }
+    h.key_press(egui::Key::Enter);
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = h.state().as_ref().unwrap();
+    let panel = a.panel().expect("fork panel open");
+    let err = panel.error.as_deref().expect("stock_short refusal");
+    assert!(err.contains("ZONA12750"), "expected stock_short: {err}");
+    assert_eq!(panel.error_field, None, "no field marked red");
+    assert_eq!(panel.draft[len_idx], "430");
+    assert_eq!(panel.draft[off_idx], "140");
+    assert!(h.get_by_label(&off_label).is_focused(), "submitting second generic input keeps keyboard focus");
+    assert!(!h.get_by_label(&len_label).is_focused(), "first dirty input must not steal focus");
+}
+
+#[test]
+fn button_and_press_sink_stock_short_use_first_edited_or_nothing() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["down_tube"] = serde_json::json!({"code": "ZONA12750", "trim_start": 10.0, "reverse": false});
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    // Button submission (no submitting input) with typed edits focuses first edited.
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc.clone(), None, "opened", true));
+    app.open_command("tube_catalog");
+    let dt_idx = app.form().unwrap().fields.iter().position(|f| f.key == "down_tube").unwrap();
+    app.panel_mut().unwrap().draft[dt_idx] = "ZONL11560".to_owned();
+    assert!(!app.apply_panel());
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, Some(dt_idx));
+
+    // Longtail material Apply (press sink, set_panel_error): with no edits focus stays None.
+    assert!(app.load(doc.clone(), None, "opened", true));
+    app.open_command("longtail");
+    app.form_action("apply_project");
+    let err = app.panel().unwrap().error.as_deref().expect("longtail stock_short");
+    assert!(err.contains("ZONA12750"), "{err}");
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, None, "no edits means no forced focus");
+
+    // Longtail material Apply with a typed edit focuses the first edited input.
+    assert!(app.load(doc, None, "opened", true));
+    app.open_command("longtail");
+    let first_num = app.form().unwrap().fields.iter().position(|f| matches!(f.kind, bikecraft_egui::forms::Kind::Number { .. })).unwrap();
+    let old = app.panel().unwrap().draft[first_num].clone();
+    app.panel_mut().unwrap().draft[first_num] = if old == "450" { "451".into() } else { "450".into() };
+    app.form_action("apply_project");
+    let err = app.panel().unwrap().error.as_deref().expect("longtail stock_short");
+    assert!(err.contains("ZONA12750"), "{err}");
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, Some(first_num), "press sink uses first edited input");
+}

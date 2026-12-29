@@ -1404,17 +1404,6 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
     let focused = PRIMARY.iter().position(|f| ui.memory(|m| m.has_focus(field_id(f.key))));
     let opened = app.panel().map(|p| p.opened).unwrap_or_default();
-    ui.data_mut(|d| {
-        let key = Id::NULL.with(("panel-focused", opened));
-        match focused {
-            Some(i) => {
-                d.insert_temp(key, i);
-            }
-            None => {
-                d.remove_temp::<usize>(key);
-            }
-        }
-    });
     let before_id = Id::NULL.with("primary-focus");
     let before = ui.data(|d| d.get_temp::<usize>(before_id)).unwrap_or_default().checked_sub(1);
     ui.data_mut(|d| d.insert_temp(before_id, focused.map_or(0, |f| f + 1)));
@@ -1468,7 +1457,14 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         focus_next_frame(app, ui, i);
     }
     if commit {
+        let key = Id::NULL.with(("panel-submitted", opened));
+        if let Some(i) = focused {
+            ui.data_mut(|d| d.insert_temp(key, i));
+        } else {
+            ui.data_mut(|d| d.remove_temp::<usize>(key));
+        }
         app.apply_panel();
+        ui.data_mut(|d| d.remove_temp::<usize>(key));
     }
     widgets::section(ui, lang.t("results"));
     let drawing = &app.doc().drawing;
@@ -1513,7 +1509,14 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     }
     app.typed(boxes);
     if commit {
+        let key = Id::NULL.with(("panel-submitted", opened));
+        if let Some(i) = focused {
+            ui.data_mut(|d| d.insert_temp(key, i));
+        } else {
+            ui.data_mut(|d| d.remove_temp::<usize>(key));
+        }
         app.apply_panel();
+        ui.data_mut(|d| d.remove_temp::<usize>(key));
     }
     ui.add_space(6.0);
     let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
@@ -1525,7 +1528,7 @@ enum FormEvent {
     Select(String, String),
     Instant(String, String),
     Action(String),
-    Apply,
+    Apply(Option<usize>),
     Preview,
     SpecialFlush,
 }
@@ -2472,7 +2475,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
-    ui.data_mut(|d| d.remove_temp::<usize>(Id::NULL.with(("panel-focused", opened))));
     for (i, f) in form.fields.iter().enumerate() {
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
@@ -2611,7 +2613,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
                             events.push(FormEvent::Preview);
                         } else {
-                            events.push(FormEvent::Apply);
+                            // Capture the submitting input at Enter (out.focused was read before TextEdit lost focus).
+                            events.push(FormEvent::Apply(out.focused.then_some(i)));
                         }
                     }
                     ui.add_space(ROW_STEP - size::ROW_HEIGHT);
@@ -2944,9 +2947,6 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
         }
-        if ui.memory(|m| m.has_focus(input_id)) {
-            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("panel-focused", opened)), i));
-        }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));
         }
@@ -2989,7 +2989,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     };
                     if widgets::wide_button(ui, lang.t(key), true).clicked() {
                         *text = units.show(stop).to_string();
-                        events.push(FormEvent::Apply);
+                        events.push(FormEvent::Apply(None));
                     }
                 }
             }
@@ -3143,15 +3143,31 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     panel.special_flush = true;
                 }
             }
-            FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "special") => {}
-            FormEvent::Apply if !app.pending_repair && app.panel().is_some_and(|p| p.cmd == "add_tube") => {
+            FormEvent::Apply(_) if app.panel().is_some_and(|p| p.cmd == "special") => {}
+            FormEvent::Apply(from) if !app.pending_repair && app.panel().is_some_and(|p| p.cmd == "add_tube") => {
+                let key = Id::NULL.with(("panel-submitted", opened));
+                if let Some(i) = from {
+                    ui.data_mut(|d| d.insert_temp(key, i));
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<usize>(key));
+                }
                 if app.apply_panel() {
                     crate::workspace::close_add_tube(app, ui.ctx());
                 }
+                ui.data_mut(|d| d.remove_temp::<usize>(key));
             }
             // Behind the colour wait modal no form event may commit (post-check MUST 03).
-            FormEvent::Apply if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
-            FormEvent::Apply => apply_form_panel(app, Some(form)),
+            FormEvent::Apply(_) if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
+            FormEvent::Apply(from) => {
+                let key = Id::NULL.with(("panel-submitted", opened));
+                if let Some(i) = from {
+                    ui.data_mut(|d| d.insert_temp(key, i));
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<usize>(key));
+                }
+                apply_form_panel(app, Some(form));
+                ui.data_mut(|d| d.remove_temp::<usize>(key));
+            }
         }
     }
 }

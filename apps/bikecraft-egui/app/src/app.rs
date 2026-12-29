@@ -2451,9 +2451,13 @@ impl BikeCraftApp {
             fail.boxed |= fail.core.is_none();
         }
         let field = (!no_box).then(|| named.or(aim).or_else(|| e.as_deref().and_then(|e| self.guessed(e)))).flatten();
-        self.reveal(field);
+        let focus = no_box.then(|| self.stock_refusal_focus()).flatten();
+        self.reveal(if no_box { focus } else { field });
         if let Some(p) = self.panel_mut() {
             p.note_press();
+            if no_box {
+                p.focus = focus;
+            }
             // Dropping a refusal answers it (a change of language does).
             if e.is_none() && p.error.is_some() {
                 crate::forms::studi::answered(&mut p.sel);
@@ -2488,10 +2492,12 @@ impl BikeCraftApp {
         p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
-    /// The input index of the open panel that currently holds keyboard focus, if any.
-    fn focused_panel_field(&self) -> Option<usize> {
+    /// Focus target for a stock_short refusal: the input that submitted on Enter,
+    /// otherwise the first edited input if any, otherwise nothing.
+    fn stock_refusal_focus(&self) -> Option<usize> {
         let opened = self.panel()?.opened;
-        self.ctx.data(|d| d.get_temp::<usize>(egui::Id::NULL.with(("panel-focused", opened))))
+        let submitted = self.ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::NULL.with(("panel-submitted", opened))));
+        submitted.or_else(|| self.first_edited())
     }
 
     /// Whether a sentence is about no box, so that none is to be marked.
@@ -2520,10 +2526,9 @@ impl BikeCraftApp {
         } else {
             named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)))
         };
-        // On a stock_short refusal, keep whichever panel input already has keyboard focus;
-        // only fall back to the first edited input when no input holds focus.
+        // Same rule across both sinks: submitting input, else first edited, else nothing.
         let focus = if no_box {
-            self.focused_panel_field().or_else(|| self.first_edited())
+            self.stock_refusal_focus()
         } else {
             field.or_else(|| self.first_edited())
         };
