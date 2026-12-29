@@ -2817,7 +2817,7 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
             let l = n.label().unwrap_or_default();
             l.starts_with("Details:")
         })
-        .map(|n| n.label().unwrap_or_default().to_owned())
+        .map(|n| n.accesskit_node().label().unwrap_or_default().to_owned())
         .collect();
     assert!(!details_nodes.is_empty(), "populated Details line must render");
     assert!(details_nodes.iter().all(|l| l.contains(check_docs)), "unexpected Details nodes: {details_nodes:?}");

@@ -1109,7 +1109,7 @@ fn stock_short_keeps_focused_second_input_and_clears_prior_mark() {
 
 #[test]
 fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
-    use egui_kittest::kittest::{NodeT, Queryable};
+    use egui_kittest::kittest::Queryable;
     const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
     let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
     geo["down_tube"] = serde_json::json!({"code": "ZONA12750", "trim_start": 10.0, "reverse": false});
