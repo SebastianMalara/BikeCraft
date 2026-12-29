@@ -212,14 +212,33 @@ fn tube_catalog(c: &Ctx) -> Form {
                         "butted" => c.lang.t("catalog.tubeSeries.butted"),
                         _ => &t.family,
                     };
-                    (t.code.clone(), format!("{} · {family} · Ø{}", catalog_code_label(c.lang, &t.code), c.lang.number(t.od, 1)))
+                    let mut parts = vec![catalog_code_label(c.lang, &t.code)];
+                    if let Some(len) = t.length.filter(|v| v.is_finite() && *v > 0.0) {
+                        parts.push(c.mm(Some(len)));
+                    }
+                    parts.push(family.to_owned());
+                    parts.push(format!("Ø{}", c.lang.number(t.od, 1)));
+                    (t.code.clone(), parts.join(" · "))
                 })
                 .collect()
         };
         if !code.is_empty() && !codes.iter().any(|(k, _)| *k == code) {
-            // The pinned copy reads as its reference and the revision in use.
+            // The pinned copy reads as its reference, snapshot length and revision.
             let label = match (pinned, assigned["revision"].as_u64()) {
-                (Some((reference, _)), Some(rev)) => format!("{reference} · {}", c.lang.f("parts.rev", &[("revision", &rev.to_string())])),
+                (Some((reference, _)), rev) => {
+                    let pin_len = c.scene()["effective_geometry"]["parts_used"]
+                        .get(&code)
+                        .and_then(|p| p["part"]["record"]["length"].as_f64())
+                        .filter(|v| v.is_finite() && *v > 0.0);
+                    let mut parts = vec![reference.to_owned()];
+                    if let Some(len) = pin_len {
+                        parts.push(c.mm(Some(len)));
+                    }
+                    if let Some(r) = rev {
+                        parts.push(c.lang.f("parts.rev", &[("revision", &r.to_string())]));
+                    }
+                    parts.join(" · ")
+                }
                 _ => catalog_code_label(c.lang, &code),
             };
             codes.insert(0, (code.clone(), label));
@@ -2472,5 +2491,48 @@ mod tests {
         assert!(!catalog_code_search("tube_catalog", "top_tube.supplier", plain, "28.6x0.9"));
         assert!(!catalog_code_search("cut_list", "member", plain, "28.6x0.9"));
         assert!(!catalog_code_search("tube_catalog", "top_tube", plain, "28,6×0,9"), "the display-label filter handles localized queries");
+    }
+
+    #[test]
+    fn tube_catalog_labels_show_stock_length_in_order_and_for_pinned_parts() {
+        use crate::settings::{Settings, Units};
+
+        let make = |lang, units| {
+            let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang, units, ..Settings::default() }, false);
+            let doc: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
+            assert!(app.load(doc, None, "opened", true));
+            app
+        };
+
+        let choice_label = |app: &BikeCraftApp, key: &str, code: &str| {
+            let form = crate::forms::build(app, "tube_catalog", &BTreeMap::new());
+            let field = form.field(key).unwrap();
+            match &field.kind {
+                Kind::Choice(options) => options.iter().find(|(v, _)| v == code).map(|(_, l)| l.clone()),
+                _ => panic!("expected Choice for {key}"),
+            }
+        };
+
+        let app_en = make(Lang::En, Units::Millimetres);
+        let dt = choice_label(&app_en, "down_tube", "ZONA12750").expect("ZONA12750 option");
+        assert!(dt.starts_with("ZONA12750 · 750 mm · ") && dt.ends_with(" · Ø38"), "got {dt}");
+
+        let app_in = make(Lang::En, Units::Inches);
+        let dt_in = choice_label(&app_in, "down_tube", "ZONA12750").expect("ZONA12750 option in inches");
+        assert!(dt_in.starts_with("ZONA12750 · 29.53 in · ") && dt_in.ends_with(" · Ø38"), "got {dt_in}");
+
+        // Pinned tube without library copy shows its snapshot length once in the current unit.
+        let part: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
+        let digest = bikecraft_core::parts::digest(&part).unwrap();
+        let id = part["record"]["code"].as_str().unwrap();
+        let pin_key = format!("user:{id}@{digest}");
+        let mut doc: Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
+        doc["down_tube"] = json!({"code": pin_key, "trim_start": 0.0, "reverse": false, "revision": 1});
+        doc["parts_used"] = json!({pin_key.clone(): {"origin": "user", "part": part}});
+        let mut app_pin = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, units: Units::Millimetres, ..Settings::default() }, false);
+        assert!(app_pin.load(doc, None, "opened", true));
+        let pinned_label = choice_label(&app_pin, "down_tube", &pin_key).expect("pinned option");
+        assert_eq!(pinned_label.matches("700 mm").count(), 1, "got {pinned_label}");
+        assert!(pinned_label.starts_with(&format!("user:{id} · 700 mm · ")), "got {pinned_label}");
     }
 }
