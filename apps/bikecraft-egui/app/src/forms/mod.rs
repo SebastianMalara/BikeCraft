@@ -1008,22 +1008,28 @@ fn localize_refusal_with(
     (field, worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
 }
 
-fn format_stock_pair(lang: Lang, units: Units, available_mm: f64, required_mm: f64) -> (String, String) {
+fn format_stock_pair(lang: Lang, units: Units, available_mm: f64, required_mm: f64) -> Option<(String, String)> {
     let avail_u = units.show(available_mm);
     let req_u = units.show(required_mm);
+    if !avail_u.is_finite() || !req_u.is_finite() || req_u <= avail_u {
+        return None;
+    }
     let mut decimals = units.decimals();
-    loop {
+    while decimals <= 6 {
         let scale = 10f64.powi(decimals as i32);
         let avail_shown = (avail_u * scale).round() / scale;
         // Never display a required blank length lower than the true minimum.
         let req_shown = (req_u * scale).ceil() / scale;
-        let a = with_unit(lang, units, Unit::Mm, lang.number(avail_shown, decimals));
-        let r = with_unit(lang, units, Unit::Mm, lang.number(req_shown, decimals));
-        if (a != r && avail_shown < req_shown) || decimals >= 6 {
-            return (a, r);
+        if avail_shown.is_finite() && req_shown.is_finite() && avail_shown < req_shown {
+            let a = with_unit(lang, units, Unit::Mm, lang.number(avail_shown, decimals));
+            let r = with_unit(lang, units, Unit::Mm, lang.number(req_shown, decimals));
+            if a != r {
+                return Some((a, r));
+            }
         }
         decimals += 1;
     }
+    None
 }
 
 fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: &bikecraft_core::Refusal, include_advice: bool) -> String {
@@ -1050,7 +1056,9 @@ fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: 
         words[0].clone()
     };
     let has_trim = words[1] == "trim";
-    let (available, required) = format_stock_pair(lang, app.settings.units, available_mm, required_mm);
+    let Some((available, required)) = format_stock_pair(lang, app.settings.units, available_mm, required_mm) else {
+        return fallback();
+    };
     let tube = lang.t(&format!("geometry.field.{member}"));
     let key = if has_trim { "tube.stockShort.withTrim" } else { "tube.stockShort.noTrim" };
     let mut text = lang.f(key, &[("tube", tube), ("stock", &stock), ("available", &available), ("required", &required)]);

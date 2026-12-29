@@ -960,3 +960,34 @@ fn opening_short_tube_file_shows_diagnosis_only_even_with_active_frame_or_catalo
     let err = a.panel().unwrap().error.clone().expect("active frame refusal");
     assert!(err.ends_with("Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore."), "{err}");
 }
+
+#[test]
+fn stock_short_pair_never_prints_equal_or_non_finite_values() {
+    use bikecraft_core::Refusal;
+    use bikecraft_host::HostError;
+
+    let err_for = |avail: f64, req: f64| HostError {
+        key: "geometry_error".into(),
+        message: "Tube stock is too short for this cut".into(),
+        refusal: Some(Box::new(Refusal {
+            rule: "stock_short",
+            names: ["down_tube", "", ""],
+            nums: [Some(avail), Some(req)],
+            words: Some(Box::new(["ZONA12750".into(), "".into()])),
+            unit: "mm",
+            whole: false,
+            sprocket: None,
+        })),
+    };
+
+    let it = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    let en = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+
+    // Sub-resolution shortfall (core rejects 1e-8 mm): must fall back instead of printing "750 mm" twice.
+    assert_eq!(it.host_error(&err_for(749.99999997, 750.0)), Lang::It.t("tube.stockError"));
+    assert_eq!(en.host_error(&err_for(749.99999997, 750.0)), "Tube stock is too short for this cut");
+
+    // Overflow during decimal scaling: must fall back instead of printing inf/NaN or equal numbers.
+    assert_eq!(it.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), Lang::It.t("tube.stockError"));
+    assert_eq!(en.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), "Tube stock is too short for this cut");
+}
