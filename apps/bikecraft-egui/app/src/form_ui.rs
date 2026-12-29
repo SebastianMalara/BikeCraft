@@ -12,7 +12,7 @@ use crate::commands;
 use crate::engine::Engine;
 use crate::forms::diagram::{self, Slot, Spec};
 use crate::forms::tubi::section;
-use crate::forms::{Behaviour, Kind, ciclista::assisted};
+use crate::forms::{Behaviour, Kind, PlotSeries, ciclista::assisted};
 use crate::workspace::{card, panel_header, window_moves};
 
 /// An action a window uses as its Apply button when its edits are local to the
@@ -2839,10 +2839,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 }
                 Kind::Plot { x, y, series } if f.key == "steering_plot" => {
                     if !diagram::show_steering_plot(app, ui) {
-                        form_plot(ui, lang, &f.label, x, y, series);
+                        form_plot(ui, lang, &f.label, x, y, series, false);
                     }
                 }
-                Kind::Plot { x, y, series } => form_plot(ui, lang, &f.label, x, y, series),
+                Kind::Plot { x, y, series } => {
+                    let cnc = app.panel().is_some_and(|panel| panel.cmd == "cnc");
+                    form_plot(ui, lang, &f.label, x, y, series, cnc);
+                }
                 Kind::Svg { svg, height } if f.key == crate::forms::confronta::PHOTO_PICKER_FIELD => {
                     photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
                 }
@@ -3619,14 +3622,14 @@ pub(crate) fn badge_with_size(
 }
 
 /// A read-only line chart in the panel's width: a framed plot, one line per
-/// series in its own colour, the ranges at the axis ends with the axis titles,
-/// the series names below, and the nearest point's values on hover.
-fn form_plot(ui: &mut Ui, lang: crate::i18n::Lang, title: &str, x: &str, y: &str, series: &[(String, Vec<[f64; 2]>)]) {
+/// series, shared ink and legend entries for grouped lines, and the nearest
+/// point's values on hover.
+fn form_plot(ui: &mut Ui, lang: crate::i18n::Lang, title: &str, x: &str, y: &str, series: &[PlotSeries], reserve_y_labels: bool) {
     let t = theme::tokens(ui.ctx());
     let colours = [t.accent, t.warning, t.success, t.error, t.text_dim];
     let finite = |p: &&[f64; 2]| p[0].is_finite() && p[1].is_finite();
     let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-    for p in series.iter().flat_map(|(_, points)| points.iter()).filter(finite) {
+    for p in series.iter().flat_map(|line| &line.points).filter(finite) {
         (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
     }
     let small = theme::font(size::FONT_SMALL);
@@ -3648,16 +3651,31 @@ fn form_plot(ui: &mut Ui, lang: crate::i18n::Lang, title: &str, x: &str, y: &str
     let plot = Rect::from_min_max(rect.min + vec2(2.0, 2.0), rect.max - vec2(2.0, 18.0));
     let painter = ui.painter_at(rect);
     painter.rect_stroke(plot, CornerRadius::same(size::RADIUS_SM), Stroke::new(1.0, t.border), StrokeKind::Inside);
+    let band = if reserve_y_labels { ui.fonts_mut(|f| f.row_height(&small)) + 6.0 } else { 0.0 };
     let at = |p: &[f64; 2]| {
         pos2(
             plot.left() + ((p[0] - x0) / (x1 - x0)) as f32 * plot.width(),
-            plot.bottom() - ((p[1] - y0) / (y1 - y0)) as f32 * plot.height(),
+            plot.bottom() - band - ((p[1] - y0) / (y1 - y0)) as f32 * (plot.height() - 2.0 * band),
         )
     };
+    let mut legend = Vec::<usize>::new();
+    let inks: Vec<_> = series
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let group = line.group.and_then(|group| legend.iter().position(|&j| series[j].group == Some(group)));
+            let entry = group.unwrap_or_else(|| {
+                legend.push(i);
+                legend.len() - 1
+            });
+            colours[entry % colours.len()]
+        })
+        .collect();
     let mut nearest: Option<(f32, usize, [f64; 2])> = None;
     let hover = resp.hover_pos();
-    for (i, (_, points)) in series.iter().enumerate() {
-        let colour = colours[i % colours.len()];
+    for (i, line) in series.iter().enumerate() {
+        let colour = inks[i];
+        let points = &line.points;
         let line: Vec<_> = points.iter().filter(finite).map(at).collect();
         match line.len() {
             0 => {}
@@ -3683,17 +3701,17 @@ fn form_plot(ui: &mut Ui, lang: crate::i18n::Lang, title: &str, x: &str, y: &str
     painter.text(plot.left_top() + vec2(4.0, 3.0), Align2::LEFT_TOP, format!("{} {y}", lang.number(y1, 2)), small.clone(), t.text_dim);
     painter.text(plot.left_bottom() + vec2(4.0, -3.0), Align2::LEFT_BOTTOM, lang.number(y0, 2), small, t.text_dim);
     if let Some((_, i, p)) = nearest {
-        painter.circle_stroke(at(&p), 4.0, Stroke::new(1.5, colours[i % colours.len()]));
-        let name = &series[i].0;
+        painter.circle_stroke(at(&p), 4.0, Stroke::new(1.5, inks[i]));
+        let name = &series[i].name;
         let lead = if name.is_empty() { String::new() } else { format!("{name} · ") };
         resp.on_hover_text(format!("{lead}{x} {} · {y} {}", lang.number(p[0], 2), lang.number(p[1], 2)));
     }
-    if series.iter().any(|(name, _)| !name.is_empty()) {
+    if legend.iter().any(|&i| !series[i].name.is_empty()) {
         ui.horizontal_wrapped(|ui| {
-            for (i, (name, _)) in series.iter().enumerate() {
+            for i in legend {
                 let (swatch, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                ui.painter().rect_filled(swatch.shrink(2.0), CornerRadius::same(2), colours[i % colours.len()]);
-                ui.label(egui::RichText::new(name).size(size::FONT_SMALL).color(t.text));
+                ui.painter().rect_filled(swatch.shrink(2.0), CornerRadius::same(2), inks[i]);
+                ui.label(egui::RichText::new(&series[i].name).size(size::FONT_SMALL).color(t.text));
             }
         });
     }
@@ -3889,6 +3907,75 @@ mod tests {
         assert!(super::route_field_visible("w0.type", true));
     }
     use super::*;
+
+    #[test]
+    fn piece_h_knee_plot_shares_a_legend_and_ink_across_disjoint_arcs() {
+        for split in [false, true] {
+            let mut series = vec![
+                PlotSeries { name: "Right knee".into(), group: Some("right"), points: vec![[0.0, 2.0], [1.0, 3.0]] },
+                PlotSeries { name: "Left knee".into(), group: Some("left"), points: vec![[0.0, 0.0], [4.0, 2.0]] },
+            ];
+            if split {
+                series.insert(1, PlotSeries { name: "Right knee".into(), group: Some("right"), points: vec![[3.0, 3.0], [4.0, 2.0]] });
+            }
+            let ctx = egui::Context::default();
+            let mut output = ctx.run_ui(Default::default(), |ui| form_plot(ui, crate::i18n::Lang::En, "", "x", "y", &series, false));
+            output.textures_delta.clear();
+            let legend: Vec<_> = output.shapes.iter().filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text().ends_with(" knee") => Some(t.galley.text()),
+                _ => None,
+            }).collect();
+            assert_eq!(legend, ["Right knee", "Left knee"]);
+            let lines: Vec<_> = output.shapes.iter().filter_map(|s| match &s.shape {
+                egui::Shape::Path(path) if path.points.len() == 2 => Some(path),
+                _ => None,
+            }).collect();
+            assert_eq!(lines.len(), if split { 3 } else { 2 });
+            if split {
+                assert_eq!(lines[0].stroke, lines[1].stroke);
+                assert_ne!(lines[0].stroke, lines[2].stroke);
+                assert!(lines[0].points[1].x < lines[1].points[0].x);
+            }
+        }
+    }
+
+    #[test]
+    fn piece_h_cnc_contour_clears_the_y_axis_text() {
+        let ctx = egui::Context::default();
+        let series = [PlotSeries { name: "Contour".into(), group: None, points: vec![[0.0, 0.0], [0.1, 10.0], [10.0, 0.0]] }];
+        let input = |events| egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(360.0, 240.0))),
+            events,
+            ..Default::default()
+        };
+        let draw = |ui: &mut Ui| form_plot(ui, crate::i18n::Lang::En, "", "Angle", "mm", &series, true);
+        let mut output = ctx.run_ui(input(vec![]), draw);
+        output.textures_delta.clear();
+        let line = output.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Path(p) if p.points.len() == 3 => Some(p),
+            _ => None,
+        }).expect("CNC contour");
+        let low = line.points.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+        let high = line.points.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+        let labels = || {
+            output.shapes.iter().filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((t.galley.text(), t.galley.rect.translate(t.pos.to_vec2()))),
+                _ => None,
+            })
+        };
+        let y1 = labels().find(|(text, _)| *text == "10 mm").unwrap().1;
+        let mut zeros = labels().filter_map(|(text, rect)| (text == "0").then_some(rect)).collect::<Vec<_>>();
+        zeros.sort_by(|a, b| a.top().total_cmp(&b.top()));
+        let [y0, x0] = zeros.as_slice() else { panic!("both axes show zero") };
+        assert!(y1.bottom() < high && y0.top() > low, "{y1:?}, {y0:?} cover {high}..{low}");
+        let x1 = labels().find(|(text, _)| *text == "10").unwrap().1;
+        assert!((x0.left() - line.points[0].x).abs() <= 0.5);
+        assert!((x1.right() - line.points[2].x).abs() <= 0.5);
+        let hover_at = line.points[1];
+        let mut output = ctx.run_ui(input(vec![egui::Event::PointerMoved(hover_at)]), draw);
+        output.textures_delta.clear();
+        assert!(output.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Circle(c) if c.center == hover_at && c.radius == 4.0)));
+    }
 
     /// The focus scroll leaves out only what fills the view. A control with anything to bring
     /// into view, taller than the view or not, is never left out.
@@ -4132,6 +4219,7 @@ mod tests {
 
     /// A harness that installs the app's fonts on its first frame, then draws the plot.
     fn plot(title: &str, series: Vec<(String, Vec<[f64; 2]>)>) -> egui_kittest::Harness<'static> {
+        let series: Vec<_> = series.into_iter().map(|(name, points)| PlotSeries { name, group: None, points }).collect();
         let (title, mut ready) = (title.to_owned(), false);
         let mut h = egui_kittest::Harness::new_ui(move |ui| {
             if !ready {
@@ -4139,7 +4227,7 @@ mod tests {
                 ready = true;
                 return;
             }
-            form_plot(ui, crate::i18n::Lang::En, &title, "x", "y", &series);
+            form_plot(ui, crate::i18n::Lang::En, &title, "x", "y", &series, false);
         });
         h.run();
         h

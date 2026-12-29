@@ -23,7 +23,7 @@ use super::officina::{
     no_sheet_note, pack_cancel, pack_progress, pack_start, plan_columns, print_date, range, sel_of, selector, setup_of, skipped_holes, store,
     template_report, truthy, tube_labels, typed, typed_head, Notes, DROPOUT_JOINTS, MAIN_JOINTS,
 };
-use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, Unit};
+use super::{format, parse, Behaviour, Ctx, Field, Form, Kind, Outcome, PlotSeries, Unit};
 use crate::app::BikeCraftApp;
 use crate::export_job::Export;
 use crate::form_ui::WINDOW_APPLY;
@@ -1452,8 +1452,8 @@ pub(crate) fn cnc(ctx: &Ctx) -> Form {
     let series = [("cut_axial_mm", "cnc.contour"), ("center_axial_mm", "cnc.tool")]
         .iter()
         .map(|(k, label)| {
-            let line = points.iter().filter_map(|p| Some([p["wrap_mm"].as_f64()?, p[*k].as_f64()?])).collect();
-            (ctx.t(label), line)
+            let points = points.iter().filter_map(|p| Some([p["wrap_mm"].as_f64()?, p[*k].as_f64()?])).collect();
+            PlotSeries { name: ctx.t(label), group: None, points }
         })
         .collect();
     form.push(Field::new("plot", ctx.t("cnc.plot"), Kind::Plot { x: ctx.t("officina.wrap"), y: ctx.t("officina.axial"), series }, ""));

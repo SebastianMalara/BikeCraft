@@ -477,7 +477,7 @@ fn floor_heights_drive_links_only_as_differences_and_clear_with_undo() {
         let reachable = 72 - report["cycle"][side]["unreachable_samples"].as_u64().unwrap() as usize;
         assert!(reachable > 0);
         let name = a.lang().t(if index == 0 { "rider.kneeRight" } else { "rider.kneeLeft" });
-        assert_eq!(series.iter().filter(|(k, _)| k == name).map(|(_, points)| points.len()).sum::<usize>(), reachable);
+        assert_eq!(series.iter().filter(|line| line.name == name && line.group == Some(side)).map(|line| line.points.len()).sum::<usize>(), reachable);
     }
 }
 
