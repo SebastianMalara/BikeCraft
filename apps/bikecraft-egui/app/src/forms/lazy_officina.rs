@@ -411,6 +411,9 @@ fn shop_sheets_job(app: &BikeCraftApp, preview: Option<String>) -> Job {
 }
 
 fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
+    if ctx.lang.has("diagram.tubeSheets.noShopSheet") {
+        form.notes.extend(no_sheet_note(ctx.app, ctx.lang, &super::officina::pack_joints(ctx.app), None, "diagram.tubeSheets.noShopSheet"));
+    }
     let choices: Vec<_> = array(&report["cutlist"]["members"])
         .iter()
         .filter(|row| !array(&row["cuts"]).is_empty())
@@ -1244,7 +1247,7 @@ fn push_pack(ctx: &Ctx, form: &mut Form) {
             Some(Kind::Choice(options)) => options.clone(),
             _ => Vec::new(),
         };
-        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None));
+        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None, "officina.noShopSheet"));
     }
     if let Some((done, total)) = pack_progress(ctx.app) {
         let done = done.max(1);

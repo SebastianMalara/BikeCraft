@@ -759,7 +759,9 @@ fn pack_head(app: &BikeCraftApp) -> Result<Option<[f64; 2]>, String> {
 
 /// The added tubes the pack has a template for but no shop sheet: a sheet needs
 /// the tube's material. `printed` keeps only the tubes that got a template.
-pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, String)], printed: Option<&[Value]>) -> Option<String> {
+pub(crate) fn no_sheet_note(
+    app: &BikeCraftApp, lang: Lang, joints: &[(String, String)], printed: Option<&[Value]>, wording: &str,
+) -> Option<String> {
     let added = array(&app.doc().drawing.scene["effective_geometry"]["topology"]["extra_tubes"]);
     // By tube id: two tubes may share a label, one tube has two ends.
     let mut ids: Vec<&str> = Vec::new();
@@ -775,7 +777,7 @@ pub(crate) fn no_sheet_note(app: &BikeCraftApp, lang: Lang, joints: &[(String, S
     }
     let tubes = app.tubes();
     let names: Vec<String> = ids.iter().map(|id| super::telaio::extra_tube_label(lang, &tubes, id)).collect();
-    (!names.is_empty()).then(|| lang.f("officina.noShopSheet", &[("tubes", &names.join(", "))]))
+    (!names.is_empty()).then(|| lang.f(wording, &[("tubes", &names.join(", "))]))
 }
 
 fn new_pack(app: &BikeCraftApp) -> Result<PackRun, String> {
@@ -981,7 +983,7 @@ fn pack_data(app: &BikeCraftApp, run: PackRun) -> Result<Value, String> {
     }
     // With study head diameters the pack has no shop sheets at all.
     if run.head.is_none() {
-        notes.extend(no_sheet_note(app, run.lang, &run.joints, Some(&run.templates)));
+        notes.extend(no_sheet_note(app, run.lang, &run.joints, Some(&run.templates), "officina.noShopSheet"));
     }
     let mut data = json!({
         "project": document_name(&run.document),

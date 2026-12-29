@@ -64,6 +64,31 @@ fn error(a: &BikeCraftApp) -> Option<String> {
     a.panel().unwrap().error.clone()
 }
 
+#[test]
+fn piece_f_tube_sheets_explain_template_only_tubes() {
+    let mut a = app(Lang::It);
+    for family in ["longtail", "tandem"] {
+        let mut payload = json!({"family":family, "variant":"diamond"});
+        if family == "tandem" {
+            payload["configuration"] = json!({"boom_x_mm":730});
+        }
+        let document = a.engine.operation("project.special_frame.apply", payload).unwrap();
+        open(&mut a, document);
+        a.open_command("cut_list");
+        a.choose_form_selector("view", "tube_sheets".into());
+        let form = a.form().unwrap();
+        assert!(form.notes.iter().any(|note| note.starts_with("Scheda di taglio non disponibile per")), "{family}: {:?}", form.notes);
+        if family == "tandem" {
+            let stoker = bikecraft_egui::forms::telaio::extra_tube_label(a.lang(), &a.tubes(), "stoker-seat");
+            assert!(form.notes.iter().all(|note| !note.contains(&stoker)));
+        }
+        assert!(form.field("member").is_some());
+        assert!(file(&mut a, "tube_sheets").1.starts_with(b"%PDF"));
+        assert_eq!(a.doc().history.steps().len(), 1);
+        a.close_panel();
+    }
+}
+
 fn texts(a: &BikeCraftApp) -> Vec<String> {
     let form = a.form().unwrap();
     let mut out: Vec<String> = form.fields.iter().filter_map(|f| f.hint.clone()).collect();
