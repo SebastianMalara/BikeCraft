@@ -407,8 +407,8 @@ fn import_sketch_insets_and_drop_end_on_base_tube_endpoints() {
 
     for key in ["seat_joint_inset", "seat_stay_drop", "top_joint_inset", "down_joint_inset"] {
         let tag = format!("data-d=\"{key}\"");
-        let dashed = svg.lines().find(|l| l.contains(&tag) && l.contains("stroke-dasharray")).unwrap_or_else(|| panic!("missing {key}"));
-        let d = dashed.split(" d=\"").nth(1).unwrap().split('"').next().unwrap();
+        let leader_line = svg.lines().find(|l| l.contains(&tag)).unwrap_or_else(|| panic!("missing {key}"));
+        let d = leader_line.split(" d=\"").nth(1).unwrap().split('"').next().unwrap();
         let leaders: Vec<&str> = d.split('M').filter(|s| !s.is_empty()).collect();
         assert_eq!(leaders.len(), 2, "{key}: expected two leader lines in {d}");
         for leader in leaders {

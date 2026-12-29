@@ -2854,8 +2854,7 @@ fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_an
         doc["wheels"]["rear"]["axle_diameter_mm"] = json!(10.0);
         doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
         doc["drivetrain"]["selected_chainring"] = json!(0);
-        doc["drivetrain"]["cassette"] = json!([{"teeth": 11, "chainline_mm": 45.0, "thickness_mm": 2.0}, {"teeth": 42, "chainline_mm": 42.0, "thickness_mm": 2.0}]);
-        doc["drivetrain"]["selected_cog"] = json!(0);
+        doc["drivetrain"]["cassette"][9]["teeth"] = json!(42);
         doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": hub}});
 
         let rows = rows_for(doc.clone());
@@ -2882,7 +2881,7 @@ fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_an
         assert!(!axle[2].contains("Wheels"), "{hub}: matching axle must not point to Wheels: {axle:?}");
 
         // Without a mounted rear wheel, Wheels has no axle control: show catalogue value only, no Wheels direction.
-        doc["wheels"] = Value::Null;
+        doc["wheels"]["rear"] = Value::Null;
         let rows = rows_for(doc);
         let axle = find(&rows, "driveCheck.axle_interface");
         assert_eq!(axle[1], "Unverified", "{hub}: {axle:?}");

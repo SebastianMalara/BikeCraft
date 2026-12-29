@@ -1362,7 +1362,11 @@ fn derived_compat_values(c: &Ctx, slot: &str, key: &str, rec: &Value, verdict: &
         "shell_width" => {
             let (low, high) = (fit["bb_shell_width_mm"][0].as_f64()?, fit["bb_shell_width_mm"][1].as_f64()?);
             let obs = c.scene()["effective_geometry"]["bb_width"].as_f64().or_else(|| doc["frame"]["geometry"]["bb_width"].as_f64())?;
-            let cat = if (low - high).abs() <= 1e-6 { c.mm(Some(low)) } else { format!("{}–{}", c.mm(Some(low)), c.mm(Some(high))) };
+            let cat = if (low - high).abs() <= 1e-6 {
+                c.mm(Some(low))
+            } else {
+                format!("{}–{} {}", c.units.format(low, c.lang), c.units.format(high, c.lang), c.units.suffix())
+            };
             Some(compat_values(c, &c.mm(Some(obs)), &cat))
         }
         "drive_line" => {

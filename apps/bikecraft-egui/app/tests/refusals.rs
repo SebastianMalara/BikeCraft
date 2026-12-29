@@ -1112,7 +1112,7 @@ fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
     use egui_kittest::kittest::Queryable;
     const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
     let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
-    geo["down_tube"] = serde_json::json!({"code": "ZONA12750", "trim_start": 10.0, "reverse": false});
+    geo["down_tube"] = serde_json::json!({"code": "ZONM12650", "trim_start": 3.0, "reverse": false});
     let doc = bikecraft_core::documents::load_document(&geo).unwrap();
 
     let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
@@ -1139,8 +1139,8 @@ fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
     // Edit length (first input) and offset (second input), submit from keyboard Enter in offset.
     {
         let a = h.state_mut().as_mut().unwrap();
-        a.panel_mut().unwrap().draft[len_idx] = "430".to_owned();
-        a.panel_mut().unwrap().draft[off_idx] = "140".to_owned();
+        a.panel_mut().unwrap().draft[len_idx] = "450".to_owned();
+        a.panel_mut().unwrap().draft[off_idx] = "60".to_owned();
     }
     let off_label = {
         let a = h.state().as_ref().unwrap();
@@ -1161,10 +1161,10 @@ fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
     let a = h.state().as_ref().unwrap();
     let panel = a.panel().expect("fork panel open");
     let err = panel.error.as_deref().expect("stock_short refusal");
-    assert!(err.contains("ZONA12750"), "expected stock_short: {err}");
+    assert!(err.contains("ZONM12650"), "expected stock_short: {err}");
     assert_eq!(panel.error_field, None, "no field marked red");
-    assert_eq!(panel.draft[len_idx], "430");
-    assert_eq!(panel.draft[off_idx], "140");
+    assert_eq!(panel.draft[len_idx], "450");
+    assert_eq!(panel.draft[off_idx], "60");
     assert!(h.get_by_label(&off_label).is_focused(), "submitting second generic input keeps keyboard focus");
     assert!(!h.get_by_label(&len_label).is_focused(), "first dirty input must not steal focus");
 }
