@@ -37,11 +37,13 @@ codice dell'app: una chiave nuova senza riga nell'informativa lo fa fallire.
 | `bikecraft.stock.v1` | localStorage | Magazzino di officina: tubi disponibili, quantità e lunghezze. | Fino a cancellazione. |
 | `bikecraft:photo-calibrations:v1` | localStorage | Calibrazioni foto con nome: impronta e dimensioni dell'immagine, due punti, opacità. L'immagine non è conservata. | Fino a cancellazione. |
 
-Le chiavi delle versioni precedenti non vengono più scritte; restano finché non
-si cancellano: `bikecraft:preferences:v1`, `bikecraft.construction.columns.v1`,
-`bikecraft:visibility-defaults:v1`, `bikecraft:studio-recovery:v1`,
-`bikecraft:studio-builds:v1`, `bikecraft.paletteLayout` (localStorage),
-`bikecraft:studio-recovery-reload:v1` e `bikecraft.palettes` (sessionStorage).
+Le chiavi delle versioni precedenti non vengono più scritte. Quelle in
+localStorage restano finché non si cancellano: `bikecraft:preferences:v1`,
+`bikecraft.construction.columns.v1`, `bikecraft:visibility-defaults:v1`,
+`bikecraft:studio-recovery:v1`, `bikecraft:studio-builds:v1`,
+`bikecraft.paletteLayout`. Quelle in sessionStorage,
+`bikecraft:studio-recovery-reload:v1` e `bikecraft.palettes`, restano fino alla
+chiusura della scheda o finché non si cancellano.
 
 Non vengono usati cookie, IndexedDB, Cache Storage o Service Worker. La cache
 HTTP del browser può conservare i file statici secondo le proprie impostazioni;

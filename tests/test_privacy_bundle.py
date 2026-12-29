@@ -147,6 +147,19 @@ def test_bundle_has_no_tracker_or_geolocation_api():
             assert marker not in text, f"{path.relative_to(BUNDLE)} contains {marker}"
 
 
+ASSETS = ROOT / "deploy/online/assets"
+
+
+def test_retired_session_keys_do_not_claim_to_outlive_the_tab():
+    page = (ASSETS / "privacy.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-key="([^"]+)" data-area="(local|session)">(.*?)</tr>', page, re.S)
+    retired = {(key, area): re.search(r'data-i18n="(retired\w*Duration)"', row) for key, area, row in rows}
+    durations = {(area, found.group(1)) for (_, area), found in retired.items() if found}
+    assert durations == {("local", "retiredDuration"), ("session", "retiredSessionDuration")}
+    script = (ASSETS / "privacy.js").read_text(encoding="utf-8")
+    assert len(re.findall(r'^\s+retiredSessionDuration: ".+",$', script, re.M)) == 6
+
+
 def test_bundle_contains_privacy_page_and_selected_notice():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
