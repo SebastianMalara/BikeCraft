@@ -126,11 +126,19 @@ fn lit_svg(svg: &str, key: &str, width: f32) -> String {
 }
 
 fn lit_width(id: &str, on_drawing: bool) -> f32 {
-    if id.starts_with("handlebar-")
-        || id.starts_with("beam")
+    if id == "motor" {
+        4.8
+    } else if id == "motor-outer" {
+        4.6
+    } else if id.starts_with("beam")
         || id.starts_with("motor")
-        || matches!(id, "tube_sections" | "seatstay_section" | "chainstay_section" | "stay_bend" | "stay_bend-seat" | "primary" | "import_frame")
+        || matches!(
+            id,
+            "seatstay_section" | "stay_bend" | "stay_bend-seat" | "import_frame" | "special_cargo" | "special_wheel_deck" | "special_longtail"
+        )
     {
+        4.2
+    } else if id.starts_with("handlebar-") || matches!(id, "tube_sections" | "chainstay_section" | "primary") {
         3.6
     } else if matches!(id, "saddle" | "posture") || id.starts_with("saddle-") || id.starts_with("seatpost-") || id.starts_with("shoes-") {
         3.2
@@ -198,7 +206,7 @@ fn reference_svg(lang: Lang, slots: &[Slot], frame: bool, lit: Option<usize>) ->
         }
         let ink = if selected {
             let paint = if basis == "frame" { r##"data-drawing-annotations="true" stroke="#657568""## } else { r##"stroke="#963a00""## };
-            let width = if basis == active { "3" } else { "2.3" };
+            let width = if basis == active { "3.8" } else { "3.1" };
             Cow::Owned(format!(r#"{paint} stroke-width="{width}""#))
         } else {
             Cow::Borrowed(if lit.is_some() { r#"opacity=".33""# } else { "" })

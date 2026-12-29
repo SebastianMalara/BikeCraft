@@ -171,8 +171,13 @@ fn rest_and_lit_dashes_keep_the_authored_gap() {
         for key in expected.keys() {
             let lit = lit_svg(&svg, key, lit_width(id, id.starts_with("beam")));
             let doc = Document::parse(&lit).unwrap();
-            for node in doc.descendants().filter(|n| n.attribute("data-d") == Some(key) && n.has_attribute("stroke-dasharray")) {
-                assert_eq!(node.attribute("stroke-linecap"), Some("butt"), "{id}/{key}: rounded ends close the dash gap");
+            for guide in doc.descendants().filter(|n| n.attribute("data-d") == Some(key)) {
+                for node in guide.descendants().filter(|n| n.has_attribute("stroke-dasharray")) {
+                    assert_eq!(node.attribute("stroke-linecap"), Some("butt"), "{id}/{key}: rounded ends close the dash gap");
+                    if matches!(id, "import_frame" | "beam" | "beam-rear") {
+                        assert_eq!(node.attribute("stroke-dasharray"), Some("7 3"), "{id}/{key}: inconsistent dash pattern");
+                    }
+                }
             }
         }
     }
