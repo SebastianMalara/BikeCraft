@@ -1077,7 +1077,7 @@ fn window_apply_saves_the_study_and_cancel_discards_only_unapplied_edits() {
         set(a, "handlebar_deg", "15");
     }
     settle(&mut h);
-    h.get_by_label("Apply").click();
+    h.get_by_label("Save study").click();
     settle(&mut h);
     let preview = h.state().as_ref().unwrap();
     assert!(!preview.panel_pending());

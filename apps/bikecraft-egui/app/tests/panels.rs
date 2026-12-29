@@ -482,8 +482,14 @@ fn round3_registry_draft_dismissal_and_numeric_recovery() {
         let mut h = harness_in(size, Lang::It, false);
         let mut coverage = (0, 0);
         let has_apply = |h: &mut Harness<'static, State>| {
+            let a = app(h);
+            let caption = match a.panel().map(|panel| panel.cmd) {
+                Some("long_john" | "longtail" | "tandem") => "diagram.study.save",
+                Some("power_unit") if a.panel_pending() => "power.study.save",
+                _ => "apply",
+            };
             let card = open_panel(h);
-            h.query_all_by_role_and_label(Role::Button, Lang::It.t("apply")).any(|node| {
+            h.query_all_by_role_and_label(Role::Button, Lang::It.t(caption)).any(|node| {
                 let center = node.rect().center();
                 card.contains(center) && center.y >= card.bottom() - panels::FOOTER_HEIGHT && !node.accesskit_node().is_disabled()
             })
