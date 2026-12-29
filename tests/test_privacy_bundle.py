@@ -160,6 +160,26 @@ def test_retired_session_keys_do_not_claim_to_outlive_the_tab():
     assert len(re.findall(r'^\s+retiredSessionDuration: ".+",$', script, re.M)) == 6
 
 
+def changed_fields(expected, staged, name):
+    """The dotted names of the fields that differ, never their values."""
+    if isinstance(expected, dict) and isinstance(staged, dict):
+        return [field for key in sorted(expected.keys() | staged.keys())
+                for field in changed_fields(expected.get(key, ...), staged.get(key, ...), f"{name}.{key}")]
+    return [] if expected == staged else [name.removeprefix(".")]
+
+
+def privacy_mismatches():
+    expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
+    try:
+        expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
+        config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
+        manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+        return (changed_fields(expected_config, config, "")
+                + changed_fields(expected_meta, manifest["privacy"], "manifest.privacy"))
+    except Exception as error:  # noqa: BLE001 - its text and frames may hold the notice
+        return [f"privacy-config.json or manifest.json unreadable ({type(error).__name__})"]
+
+
 def test_bundle_contains_privacy_page_and_selected_notice():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
@@ -170,10 +190,8 @@ def test_bundle_contains_privacy_page_and_selected_notice():
     privacy = (BUNDLE / "privacy.html").read_text(encoding="utf-8")
     assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
-    config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
-    expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
-    expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
-    assert config == expected_config
-    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["privacy"] == expected_meta
+    # pytest.fail without a traceback: an assertion or a traceback would print the operator's values.
+    changed = privacy_mismatches()
+    if changed:
+        pytest.fail("Staged privacy notice differs in: " + ", ".join(changed), pytrace=False)
     assert "setItem" not in (BUNDLE / "privacy.js").read_text(encoding="utf-8")
