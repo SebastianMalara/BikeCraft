@@ -756,5 +756,37 @@
     "es": "El cuadro no admite el cambio. Revisa los anclajes y los tubos conectados.",
     "fr": "Le cadre refuse la modification. Vérifiez les fixations et les tubes raccordés.",
     "pt": "O quadro recusou a alteração. Verifique as fixações e os tubos ligados."
+  },
+  "tube.stockShort.withTrim": {
+    "en": "{tube} ({stock}) is too short. Stock is {available}. You need at least {required} including trim.",
+    "it": "Il tubo {stock} ({tube}) è troppo corto. Hai {available}, ne servono almeno {required} con la rifilatura.",
+    "de": "{tube} ({stock}) ist zu kurz. Verfügbar sind {available}. Du brauchst mindestens {required} einschließlich Beschnitt.",
+    "es": "{tube} ({stock}) es demasiado corto. Tienes {available}, necesitas al menos {required} con el recorte.",
+    "fr": "{tube} ({stock}) est trop court. Le tube fait {available}. Il faut au moins {required} avec la coupe.",
+    "pt": "{tube} ({stock}) é demasiado curto. Tem {available}, precisa de pelo menos {required} com o corte."
+  },
+  "tube.stockShort.noTrim": {
+    "en": "{tube} ({stock}) is too short. Stock is {available}. You need at least {required}.",
+    "it": "Il tubo {stock} ({tube}) è troppo corto. Hai {available}, ne servono almeno {required}.",
+    "de": "{tube} ({stock}) ist zu kurz. Verfügbar sind {available}. Du brauchst mindestens {required}.",
+    "es": "{tube} ({stock}) es demasiado corto. Tienes {available}, necesitas al menos {required}.",
+    "fr": "{tube} ({stock}) est trop court. Le tube fait {available}. Il faut au moins {required}.",
+    "pt": "{tube} ({stock}) é demasiado curto. Tem {available}, precisa de pelo menos {required}."
+  },
+  "tube.stockShort.openCatalog": {
+    "en": "For more stock choices, open {tubes} › {catalog} and change {supplier}.",
+    "it": "Per vedere altri tubi, apri {tubes} › {catalog} e cambia {supplier}.",
+    "de": "Für weitere Rohre öffne {tubes} › {catalog} und ändere {supplier}.",
+    "es": "Para ver más tubos, abre {tubes} › {catalog} y cambia {supplier}.",
+    "fr": "Pour voir d’autres tubes, ouvrez {tubes} › {catalog} et changez {supplier}.",
+    "pt": "Para ver mais tubos, abra {tubes} › {catalog} e altere {supplier}."
+  },
+  "tube.stockShort.changeSupplier": {
+    "en": "Change {supplier} to see more choices for this tube.",
+    "it": "Per vedere altri tubi, cambia {supplier}.",
+    "de": "Ändere {supplier}, um mehr Auswahl für dieses Rohr zu sehen.",
+    "es": "Cambia {supplier} para ver más opciones para este tubo.",
+    "fr": "Changez {supplier} pour voir plus de choix pour ce tube.",
+    "pt": "Altere {supplier} para ver mais opções para este tubo."
   }
 }

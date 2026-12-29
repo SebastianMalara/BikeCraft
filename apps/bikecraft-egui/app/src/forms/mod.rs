@@ -981,12 +981,81 @@ pub(crate) fn localize_refusal_in(app: &BikeCraftApp, fail: &crate::engine::Fail
     // The box is chosen here, so it is the same before the words arrive and after.
     let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal, form)).map(|field| box_key(app, field));
     let worded = match refusal {
+        Some(refusal) if refusal.rule == "stock_short" => return (None, stock_short_message(app, fail, refusal)),
         Some(refusal) => diagram::refusal(app, refusal, field.as_deref(), form),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None if fail.text == "Tube stock is too short for this cut" => return (None, lang.t("tube.stockError").to_owned()),
         None => None,
     };
     (field, worded.unwrap_or_else(|| lang.t("refusal.fallback").to_owned()))
+}
+
+fn format_stock_pair(lang: Lang, units: Units, available_mm: f64, required_mm: f64) -> (String, String) {
+    let avail_u = units.show(available_mm);
+    let req_u = units.show(required_mm);
+    let mut decimals = units.decimals();
+    loop {
+        let scale = 10f64.powi(decimals as i32);
+        let avail_shown = (avail_u * scale).round() / scale;
+        // Never display a required blank length lower than the true minimum.
+        let req_shown = (req_u * scale).ceil() / scale;
+        let a = with_unit(lang, units, Unit::Mm, lang.number(avail_shown, decimals));
+        let r = with_unit(lang, units, Unit::Mm, lang.number(req_shown, decimals));
+        if (a != r && avail_shown < req_shown) || decimals >= 6 {
+            return (a, r);
+        }
+        decimals += 1;
+    }
+}
+
+fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: &bikecraft_core::Refusal) -> String {
+    let lang = app.lang();
+    let fallback = || {
+        if lang == Lang::En {
+            fail.text.clone()
+        } else {
+            lang.t("tube.stockError").to_owned()
+        }
+    };
+    let [Some(available_mm), Some(required_mm)] = refusal.nums else { return fallback() };
+    if !available_mm.is_finite() || !required_mm.is_finite() || available_mm <= 0.0 || required_mm <= available_mm {
+        return fallback();
+    }
+    let member = refusal.names[0];
+    if !matches!(member, "top_tube" | "down_tube") {
+        return fallback();
+    }
+    let Some(words) = refusal.words.as_deref() else { return fallback() };
+    let stock = if words[0].starts_with("nominal/") {
+        tubi::catalog_code_label(lang, &words[0])
+    } else {
+        words[0].clone()
+    };
+    let has_trim = words[1] == "trim";
+    let (available, required) = format_stock_pair(lang, app.settings.units, available_mm, required_mm);
+    let tube = lang.t(&format!("geometry.field.{member}"));
+    let key = if has_trim { "tube.stockShort.withTrim" } else { "tube.stockShort.noTrim" };
+    let mut text = lang.f(key, &[("tube", tube), ("stock", &stock), ("available", &available), ("required", &required)]);
+    let supplier = if lang == Lang::It {
+        lang.t("catalog.tubeSupplier").to_lowercase()
+    } else {
+        lang.t("catalog.tubeSupplier").to_owned()
+    };
+    if app.panel().is_some_and(|p| p.cmd == "tube_catalog") {
+        text.push(' ');
+        text.push_str(&lang.f("tube.stockShort.changeSupplier", &[("supplier", &supplier)]));
+    } else if app.has_doc() {
+        text.push(' ');
+        text.push_str(&lang.f(
+            "tube.stockShort.openCatalog",
+            &[
+                ("tubes", lang.t("group.tubi")),
+                ("catalog", lang.t("cmd.tube_catalog")),
+                ("supplier", &supplier),
+            ],
+        ));
+    }
+    text
 }
 
 /// The core names a joint's measure "default.x" or "<joint>.x"; the panel has a box
@@ -1003,7 +1072,7 @@ fn box_key(app: &BikeCraftApp, field: &str) -> String {
 /// It is the rule's own name, except where the panel has one box per part
 /// (the chain line's): there the refused sprocket picks it.
 fn refused_field<'a>(app: &BikeCraftApp, refusal: &'a bikecraft_core::Refusal, form: Option<&Form>) -> Option<&'a str> {
-    if matches!(refusal.rule, "mismatch" | "disc_first" | "no_tube") {
+    if matches!(refusal.rule, "mismatch" | "disc_first" | "no_tube" | "stock_short") {
         return None;
     }
     let field = refusal.words.as_ref().map_or(refusal.names[0], |words| words[0].as_str());
@@ -1123,6 +1192,100 @@ mod tests {
             // With a period or different text, the generic fallback stays unchanged.
             assert_eq!(localize_refusal_in(&app, &plain(&format!("{STOCK}.")), None), (None, lang.t("refusal.fallback").into()), "{lang:?}");
             assert_eq!(localize_refusal_in(&app, &plain("Other plain engine error"), None), (None, lang.t("refusal.fallback").into()), "{lang:?}");
+        }
+    }
+
+    #[test]
+    fn stock_short_refusal_formats_all_six_languages_units_and_precision() {
+        use super::{Lang, Units, localize_refusal_in};
+        use crate::{app::BikeCraftApp, engine::Fail, settings::Settings};
+        use bikecraft_core::Refusal;
+
+        let refusal = |member: &'static str, avail: f64, req: f64, stock: &str, trim: bool| Fail {
+            text: "Tube stock is too short for this cut".into(),
+            core: Some(Some(Box::new(Refusal {
+                rule: "stock_short",
+                names: [member, "", ""],
+                nums: [Some(avail), Some(req)],
+                words: Some(Box::new([stock.into(), if trim { "trim" } else { "" }.into()])),
+                unit: "mm",
+                whole: false,
+                sprocket: None,
+            }))),
+            ..Fail::default()
+        };
+        let make = |lang, units, open_frame| {
+            let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang, units, ..Settings::default() }, false);
+            if open_frame {
+                let doc: serde_json::Value = serde_json::from_str(include_str!("../../../../../examples/albarda-m.json")).unwrap();
+                assert!(app.load(doc, None, "opened", true));
+            }
+            app
+        };
+
+        let it = make(Lang::It, Units::Millimetres, true);
+        let f = refusal("down_tube", 750.0, 762.21, "ZONA12750", true);
+        assert_eq!(
+            localize_refusal_in(&it, &f, None),
+            (None, "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura. Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore.".into())
+        );
+
+        let en = make(Lang::En, Units::Millimetres, true);
+        assert_eq!(
+            localize_refusal_in(&en, &f, None),
+            (None, "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".into())
+        );
+
+        // Without start trim, omit the trim phrase.
+        let it_notrim = localize_refusal_in(&it, &refusal("down_tube", 750.0, 752.21, "ZONA12750", false), None).1;
+        assert!(it_notrim.contains("almeno 752,3 mm.") && !it_notrim.contains("rifilatura"), "{it_notrim}");
+        let en_notrim = localize_refusal_in(&en, &refusal("down_tube", 750.0, 752.21, "ZONA12750", false), None).1;
+        assert!(en_notrim.contains("at least 752.3 mm.") && !en_notrim.contains("trim"), "{en_notrim}");
+
+        // Inside Tube catalog, drop the navigation path.
+        let mut cat = make(Lang::It, Units::Millimetres, true);
+        cat.open_command("tube_catalog");
+        assert!(localize_refusal_in(&cat, &f, None).1.ends_with("Per vedere altri tubi, cambia fornitore."));
+        let mut cat_en = make(Lang::En, Units::Millimetres, true);
+        cat_en.open_command("tube_catalog");
+        assert!(localize_refusal_in(&cat_en, &f, None).1.ends_with("Change Supplier to see more choices for this tube."));
+
+        // Without an open frame, diagnosis alone.
+        let bare = make(Lang::En, Units::Millimetres, false);
+        assert_eq!(
+            localize_refusal_in(&bare, &f, None).1,
+            "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim."
+        );
+
+        // Inches round minimum up to 0.01 in and repeat the unit.
+        let inch = make(Lang::En, Units::Inches, true);
+        let msg = localize_refusal_in(&inch, &f, None).1;
+        assert!(msg.contains("29.53 in") && msg.contains("30.01 in"), "{msg}");
+
+        // Never tie: tiny shortfall bumps precision until the two numbers differ.
+        let tied = localize_refusal_in(&en, &refusal("top_tube", 750.06, 750.07, "ZONL12670", false), None).1;
+        assert!(tied.contains("750.06 mm") && tied.contains("750.07 mm"), "{tied}");
+        let tiny = localize_refusal_in(&en, &refusal("top_tube", 750.0, 750.001, "ZONL12670", false), None).1;
+        assert!(tiny.contains("750 mm") && tiny.contains("750.1 mm"), "{tiny}");
+
+        // Nominal codes display without the prefix.
+        let nom = localize_refusal_in(&it, &refusal("top_tube", 650.0, 660.1, "nominal/31.8x0.9", false), None).1;
+        assert!(nom.contains("31,8×0,9"), "{nom}");
+
+        // Non-finite detail falls back to tube.stockError (or core text in EN).
+        let nf = refusal("down_tube", 750.0, f64::NAN, "ZONA12750", true);
+        assert_eq!(localize_refusal_in(&it, &nf, None).1, Lang::It.t("tube.stockError"));
+        assert_eq!(localize_refusal_in(&en, &nf, None).1, "Tube stock is too short for this cut");
+
+        // All six languages produce localized text containing both lengths and the menu names.
+        for lang in Lang::ALL {
+            let app = make(lang, Units::Millimetres, true);
+            let msg = localize_refusal_in(&app, &f, None).1;
+            assert!(msg.contains("ZONA12750"), "{lang:?}: {msg}");
+            assert!(msg.contains(lang.t("geometry.field.down_tube")), "{lang:?}: {msg}");
+            assert!(msg.contains(lang.t("group.tubi")), "{lang:?}: {msg}");
+            assert!(msg.contains(lang.t("cmd.tube_catalog")), "{lang:?}: {msg}");
+            assert!(!msg.contains('{'), "{lang:?}: unfilled placeholder in {msg}");
         }
     }
 }

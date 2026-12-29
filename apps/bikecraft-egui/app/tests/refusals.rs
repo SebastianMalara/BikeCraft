@@ -809,7 +809,6 @@ fn a_refused_box_put_back_leaves_no_refusal() {
 #[test]
 fn short_tube_stock_refusal_uses_localized_stock_message() {
     const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
-    const STOCK_SOURCE: &str = "Tube stock is too short for this cut";
 
     for lang in [Lang::En, Lang::It, Lang::De] {
         let mut a = app(lang, ALBARDA);
@@ -826,16 +825,28 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
         assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
 
         let expected = match lang {
-            Lang::En => STOCK_SOURCE.to_owned(),
-            Lang::It => "Il grezzo è troppo corto per il percorso e il taglio richiesti.".to_owned(),
-            Lang::De => "Das Ausgangsrohr ist für den gewünschten Verlauf und Beschnitt zu kurz.".to_owned(),
+            Lang::En => "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".to_owned(),
+            Lang::It => "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura. Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore.".to_owned(),
+            Lang::De => "Unterrohr (ZONA12750) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Für weitere Rohre öffne Rohre › Rohrkatalog und ändere Hersteller.".to_owned(),
             _ => unreachable!(),
         };
         assert_eq!(error, expected, "{lang:?}: actual refusal = {error:?}");
-        if lang != Lang::En {
-            assert_eq!(error, lang.t("tube.stockError"), "{lang:?}: matches studio key");
-        }
     }
+
+    // Inside Tube catalog, the refusal names the tube of the draft being applied, not the saved doc.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let idx = form.fields.iter().position(|f| f.key == "down_tube").unwrap();
+    let mut draft = a.panel().unwrap().draft.clone();
+    // Pick a real shorter catalog tube from the app's loaded catalog (515 mm vs Albarda down tube).
+    let short_code = "MTV317E104".to_string();
+    draft[idx] = short_code.clone();
+    a.panel_mut().unwrap().draft = draft;
+    assert!(!a.apply_panel(), "shorter draft tube should be refused");
+    let err = a.panel().unwrap().error.clone().expect("catalog refusal");
+    assert!(err.contains(&short_code) && !err.contains("ZONA12750"), "draft tube expected: {err}");
+    assert!(err.ends_with("Per vedere altri tubi, cambia fornitore."), "{err}");
 
     // Structured refusal control stays unchanged through the same Longtail apply action.
     let mut locked_doc: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();

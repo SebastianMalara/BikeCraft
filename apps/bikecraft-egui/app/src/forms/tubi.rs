@@ -151,7 +151,7 @@ fn chainstays(c: &Ctx) -> Form {
     stays(c, true)
 }
 
-fn catalog_code_label(lang: Lang, code: &str) -> String {
+pub(super) fn catalog_code_label(lang: Lang, code: &str) -> String {
     let Some(nominal) = code.strip_prefix("nominal/") else { return code.to_string() };
     nominal.replace('x', "×").replace('.', if lang.code() == "en" { "." } else { "," })
 }
