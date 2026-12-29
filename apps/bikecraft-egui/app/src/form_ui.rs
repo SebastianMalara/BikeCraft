@@ -1509,14 +1509,7 @@ fn reading_form(app: &mut BikeCraftApp, ui: &mut Ui, id: &'static str, wide: boo
     }
     app.typed(boxes);
     if commit {
-        let key = Id::NULL.with(("panel-submitted", opened));
-        if let Some(i) = focused {
-            ui.data_mut(|d| d.insert_temp(key, i));
-        } else {
-            ui.data_mut(|d| d.remove_temp::<usize>(key));
-        }
         app.apply_panel();
-        ui.data_mut(|d| d.remove_temp::<usize>(key));
     }
     ui.add_space(6.0);
     let hint = if editable { lang.t("reading_hint") } else { lang.t("reading_result") };
