@@ -104,15 +104,19 @@ fn canvas_text(h: &Harness<'static, State>) -> Vec<String> {
         .collect()
 }
 
-fn painted_clearance(h: &Harness<'static, State>) -> String {
+fn painted_clearance_rows<'a>(h: &'a Harness<'static, State>) -> Vec<(&'a egui::epaint::TextShape, Rect)> {
     let panel = h.state().as_ref().unwrap().probe.layout.unwrap().params.unwrap();
-    h.output().shapes.iter().find_map(|s| {
+    h.output().shapes.iter().filter_map(|s| {
         let egui::Shape::Text(t) = &s.shape else { return None };
         let text = t.galley.text();
         let rect = t.galley.rect.translate(t.pos.to_vec2());
-        (panel.intersect(s.clip_rect).intersect(rect).is_positive() && text.contains("H · ") && text.contains("I · "))
-            .then(|| text.to_owned())
-    }).unwrap_or_default()
+        (panel.intersect(s.clip_rect).intersect(rect).is_positive() && (text.contains("H · ") || text.contains("I · ")))
+            .then_some((t, s.clip_rect))
+    }).collect()
+}
+
+fn painted_clearance(h: &Harness<'static, State>) -> String {
+    painted_clearance_rows(h).iter().map(|(row, _)| row.galley.text()).collect::<Vec<_>>().join(" · ")
 }
 
 fn scroll_clearance(h: &mut Harness<'static, State>) {
@@ -123,7 +127,8 @@ fn scroll_clearance(h: &mut Harness<'static, State>) {
         .map_or(panel.bottom() - 62.0, |r| r.center().y);
     h.event(Event::PointerMoved(egui::pos2(panel.right() - 26.0, y)));
     for _ in 0..30 {
-        if !painted_clearance(h).is_empty() {
+        let readings = painted_clearance(h);
+        if readings.contains("H · ") && readings.contains("I · ") {
             break;
         }
         h.event(Event::MouseWheel {
@@ -169,10 +174,10 @@ fn piece_h_stay_clearance_readout_matches_the_canvas_during_drag_and_after_escap
         initial,
         "⚠ H · Pneumatico posteriore (effettivo): 0,6…1,6 mm · Gioco ridotto · ⚠ I · Corona: -2,7…-1,7 mm · Interferenza"
     );
-    let drag = |h: &mut Harness<'static, State>| {
+    let drag = |h: &mut Harness<'static, State>, delta| {
         let a = app(h);
         let at = a.probe.handles[0].center();
-        let moved = at + egui::vec2(0.0, 12.5 * a.doc().plan_view.unwrap().scale);
+        let moved = at + egui::vec2(0.0, delta * a.doc().plan_view.unwrap().scale);
         h.event(Event::PointerMoved(at));
         h.step();
         h.event(Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
@@ -186,13 +191,34 @@ fn piece_h_stay_clearance_readout_matches_the_canvas_during_drag_and_after_escap
         h.event(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
         h.run();
     };
-    let moved = drag(&mut h);
+    let moved = drag(&mut h, 12.5);
     assert_ne!(read(&h), initial);
+    let tokens = app(&mut h).tokens;
+    let check_rows = |h: &Harness<'static, State>, tyre_warning: bool| {
+        let rows = painted_clearance_rows(h);
+        assert_eq!(rows.len(), 2, "H and I have separate visible rows");
+        for ((row, clip), warned) in rows.iter().zip([tyre_warning, !tyre_warning]) {
+            assert!(clip.contains_rect(Rect::from_min_size(row.pos, row.galley.size())), "clipped: {}", row.galley.text());
+            let ink = row.override_text_color.unwrap_or(row.galley.job.sections[0].format.color);
+            let ink = if ink == egui::Color32::PLACEHOLDER { row.fallback_color } else { ink };
+            assert_eq!(ink, if warned { tokens.warning } else { tokens.text_dim }, "{}", row.galley.text());
+        }
+        if tyre_warning {
+            assert_eq!(rows[0].0.galley.rows.len(), 2, "H wraps as it enters the warning state");
+        }
+    };
+    check_rows(&h, false);
+    let scale = app(&mut h).doc().plan_view.unwrap().scale;
+    let moved = moved - egui::vec2(0.0, 42.0 * scale);
+    h.event(Event::PointerMoved(moved));
+    settle(&mut h);
+    assert!(app(&mut h).drag.is_some());
+    check_rows(&h, true);
     h.key_press(Key::Escape);
     settle(&mut h);
     assert_eq!(read(&h), initial);
     release(&mut h, moved);
-    let moved = drag(&mut h);
+    let moved = drag(&mut h, 12.5);
     let preview = read(&h);
     release(&mut h, moved);
     assert_eq!(read(&h), preview, "release keeps the preview values");

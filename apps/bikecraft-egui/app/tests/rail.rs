@@ -1521,7 +1521,7 @@ fn the_short_clearance_line_keeps_each_badge_with_its_value() {
             app(&mut h).form_select("diagram_view", "plan".into());
             settle(&mut h);
             let panel = app(&mut h).probe.layout.unwrap().params.expect("expanded stay panel");
-            // Read the panel's live line before collapsing it to make the canvas use short badges.
+            // Read both live rows before collapsing the panel to make the canvas use short badges.
             let tyre = format!("H · {}", lang.t("rear.target.tyre"));
             let ring = format!("I · {}", lang.t("plan.ring"));
             let mut seen_reading = false;
@@ -1532,11 +1532,12 @@ fn the_short_clearance_line_keeps_each_badge_with_its_value() {
             h.event(egui::Event::PointerMoved(egui::pos2(panel.center().x, y)));
             // A sheet can have blank space below its last row to keep keyboard focus reachable.
             for _ in 0..30 {
-                seen_reading = h.output().shapes.iter().any(|s| {
-                    let egui::Shape::Text(t) = &s.shape else { return false };
-                    let text = t.galley.text();
-                    let rect = t.galley.rect.translate(t.pos.to_vec2());
-                    panel.intersect(s.clip_rect).intersect(rect).is_positive() && text.contains(&tyre) && text.contains(&ring)
+                seen_reading = [&tyre, &ring].into_iter().all(|reading| {
+                    h.output().shapes.iter().any(|s| {
+                        let egui::Shape::Text(t) = &s.shape else { return false };
+                        let rect = t.galley.rect.translate(t.pos.to_vec2());
+                        panel.intersect(s.clip_rect).intersect(rect).is_positive() && t.galley.text().contains(reading)
+                    })
                 });
                 if seen_reading {
                     break;

@@ -707,15 +707,18 @@ pub(super) fn panel_clearances(app: &BikeCraftApp, ui: &mut Ui, family: &str) ->
     let chain = family == "chain";
     let drive = plan::selected_side(app, family) == "drive";
     let Some(canvas_plan) = projection(app, ui, chain, drive) else { return false };
-    let mut warning = false;
-    let labels: Vec<_> = plan::clearance_labels(
-        app.lang(), app.settings.units, &canvas_plan.projection, drive, chain, ClearanceLocation::Panel,
-    ).map(|(label, warn)| {
-        warning |= warn;
-        label
-    }).collect();
-    let ink = if warning { app.tokens.warning } else { app.tokens.text_dim };
-    ui.add(egui::Label::new(egui::RichText::new(labels.join(" · ")).size(theme::size::FONT_SMALL).color(ink)).wrap());
+    let rows = ui.scope(|ui| {
+        for (label, warning) in plan::clearance_labels(
+            app.lang(), app.settings.units, &canvas_plan.projection, drive, chain, ClearanceLocation::Panel,
+        ) {
+            let ink = if warning { app.tokens.warning } else { app.tokens.text_dim };
+            ui.add(egui::Label::new(egui::RichText::new(label).size(theme::size::FONT_SMALL).color(ink)).wrap());
+        }
+    }).response.rect;
+    let clip = ui.clip_rect();
+    if app.plan_bend_dragging() && (rows.top() < clip.top() || rows.bottom() > clip.bottom()) {
+        ui.scroll_to_rect(rows, None);
+    }
     true
 }
 

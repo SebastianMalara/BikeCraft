@@ -163,9 +163,6 @@ fn filtering_optional_measurements_then_lighting_keeps_valid_xml() {
 #[test]
 fn rest_and_lit_dashes_keep_the_authored_gap() {
     for &(id, fields, _, _) in VIEWS {
-        if id.starts_with("special_") {
-            continue;
-        }
         let expected = expected(fields);
         let svg = art(id, &slots(expected.keys().copied()));
         for key in expected.keys() {
@@ -179,6 +176,33 @@ fn rest_and_lit_dashes_keep_the_authored_gap() {
                     }
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn references_keep_their_dash_gaps_when_selected() {
+    let slots = slots(crate::engine::REFERENCE_FIELDS.iter().copied());
+    for (i, slot) in slots.iter().enumerate() {
+        for frame in [false, true] {
+            let svg = reference_svg(Lang::En, &slots, frame, Some(i));
+            let doc = Document::parse(&svg).unwrap();
+            for guide in doc.descendants().filter(|n| n.attribute("data-ref").is_some_and(|tag| tag.ends_with(slot.key))) {
+                for path in guide.descendants().filter(|n| n.has_attribute("stroke-dasharray")) {
+                    assert_eq!(path.attribute("stroke-linecap"), Some("butt"), "{}", guide.attribute("data-ref").unwrap());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn motor_chainline_crossbar_clears_the_housing() {
+    for lang in Lang::ALL {
+        for id in ["motor", "motor-outer", "motor-rack", "motor-none"] {
+            let doc = Document::parse(text(lang, id, "svg")).unwrap();
+            assert!(doc.descendants().any(|n| n.attribute("data-d") == Some("output_chainline_mm")
+                && n.attribute("d") == Some("M510 184L518 184M514.0 179.0L514.0 189.0")), "{id}/{lang:?}");
         }
     }
 }
@@ -424,8 +448,12 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
                     })
                     .collect()
             };
-            if id.starts_with("motor")
-                && badges.iter().enumerate().any(|(i, a)| badges[i + 1..].iter().any(|b| (a.intersect(*b)).is_positive()))
+            // These panels put their letters in chips when the fitted targets would overlap.
+            let overlap = |same: fn(Rect, Rect) -> bool, pad: f32| {
+                badges.iter().enumerate().any(|(i, a)| badges[i + 1..].iter().any(|b| same(a.expand(pad), b.expand(pad))))
+            };
+            if id.starts_with("motor") && overlap(|a, b| a.intersect(b).is_positive(), 0.0)
+                || id == "import_frame" && overlap(|a, b| a.intersects(b), 0.5 * ppp as f32)
             {
                 badges.clear();
             }
@@ -448,6 +476,9 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
                         .filter(|(_, s)| !end_tick(s, spans))
                         .map(|(i, s)| (i, s.width, sample_points(s, scale, &badges)))
                         .collect();
+                    for (i, _, _) in samples.iter().filter(|(_, _, points)| points.is_empty()) {
+                        failures.entry((key.clone(), *i, "no samples", ppp)).or_default();
+                    }
                     let resting: Vec<_> = samples
                         .iter()
                         .map(|(i, width, points)| {
@@ -486,7 +517,20 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
         }
     }
     println!("{id}: resting {:.3}, lit {:.3}", minimum.0, minimum.1);
-    errors.extend(failures.into_iter().map(|((key, i, state, ppp), ratio)| format!("{id}/{key} subpath {} {state} at {ppp} px/pt: {ratio:.3}", i + 1)));
+    errors.extend(failures.into_iter().map(|((key, i, state, ppp), ratio)| {
+        let label = format!("{id}/{key} subpath {} {state} at {ppp} px/pt", i + 1);
+        if state == "no samples" { label } else { format!("{label}: {ratio:.3}") }
+    }));
+}
+
+#[test]
+fn measurement_strokes_reject_a_span_hidden_by_its_badge() {
+    let [x, y] = mark(text(Lang::En, "beam", "marks"), "beam_head").unwrap();
+    let (x, y) = (x * 300.0, y * 125.0);
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="125" fill="none" stroke="black" stroke-width="3"><path data-d="beam_head" d="M{} {y}H{}"/></svg>"#, x - 7.0, x + 7.0);
+    let mut errors = Vec::new();
+    measure("beam", &svg, &[134], &[], &mut errors);
+    assert!(errors.iter().any(|e| e.starts_with("beam/beam_head subpath 1 no samples")), "{errors:?}");
 }
 
 #[test]
@@ -557,6 +601,7 @@ fn selected_reference_traces_are_readable_at_panel_size() {
                             let low_accent = key.starts_with("frame ") && super::tests::contrast(solid, t.drawing.bg) < 3.0;
                             for (i, span) in spans.iter().enumerate().filter(|(_, s)| !end_tick(s, spans)) {
                                 let points = sample_points(span, scale, &[]);
+                                assert!(!points.is_empty(), "references/{key} subpath {} no samples at {w}×{h}", i + 1);
                                 if let Some(ratio) = contrast_ratio(&image, &points, t.drawing.bg) {
                                     minimum = minimum.min(ratio);
                                     if ratio < 3.0 && !low_accent {

@@ -76,10 +76,12 @@ pub(crate) fn panel_clearances(app: &BikeCraftApp, ui: &mut Ui, family: &str) {
         Status::Failed => (lang.t("plan.loadFailed").into(), app.tokens.warning),
     };
     let tyre = lang.t("rear.target.tyre");
-    let names = if family == "chain" { format!("H · {tyre} · I · {}", lang.t("plan.ring")) } else { format!("H · {tyre}") };
     let small = |text: &str, ink| egui::Label::new(egui::RichText::new(text).size(theme::size::FONT_SMALL).color(ink)).wrap();
     let note = ui.add(small(&text, ink));
-    ui.add(small(&names, app.tokens.text_dim));
+    ui.add(small(&format!("H · {tyre}"), app.tokens.text_dim));
+    if family == "chain" {
+        ui.add(small(&format!("I · {}", lang.t("plan.ring")), app.tokens.text_dim));
+    }
     if status == Status::Failed {
         let retry = bikecraft_ui_kit::widgets::wide_button(ui, lang.t("parts.retry"), true);
         ui.ctx().accesskit_node_builder(retry.id, |node| node.push_described_by(note.id.accesskit_id()));
@@ -146,6 +148,40 @@ mod tests {
     use super::*;
     use crate::{i18n::Lang, settings::Settings};
     use egui_kittest::{Harness, kittest::Queryable};
+
+    #[test]
+    fn stay_panel_clearances_colour_each_reading() {
+        let mut h = Harness::builder().with_size(vec2(255.0, 130.0)).build_ui_state(
+            |ui, app: &mut Option<BikeCraftApp>| {
+                let app = app.get_or_insert_with(|| {
+                    let mut app = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                    let doc = serde_json::from_str(include_str!("../../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+                    assert!(app.load(doc, None, "test", false));
+                    app.open_command("chainstays");
+                    app.form_action("add_bend");
+                    let form = app.form().unwrap();
+                    let i = form.fields.iter().position(|f| f.key == "bend:0:offset_y_mm").unwrap();
+                    app.panel_mut().unwrap().draft[i] = "19,5".into();
+                    assert!(app.apply_panel());
+                    app
+                });
+                panel_clearances(app, ui, "chain");
+            },
+            None,
+        );
+        h.run_steps(3);
+        let tokens = h.state().as_ref().unwrap().tokens;
+        for (prefix, ink) in [("⚠ H · ", tokens.warning), ("I · ", tokens.text_dim)] {
+            let painted = h.output().shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text().starts_with(prefix) => Some(t),
+                _ => None,
+            }).unwrap_or_else(|| panic!("missing clearance row {prefix}"));
+            assert!(!painted.galley.text().contains(if prefix.starts_with('I') { "H · " } else { "I · " }));
+            let color = painted.override_text_color.unwrap_or(painted.galley.job.sections[0].format.color);
+            let color = if color == egui::Color32::PLACEHOLDER { painted.fallback_color } else { color };
+            assert_eq!(color, ink);
+        }
+    }
 
     #[test]
     fn stay_panel_clearances_retry_the_module_or_texts_and_keep_the_badge_names() {
