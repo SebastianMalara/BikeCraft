@@ -2265,15 +2265,16 @@ mod check_label_tests {
     }
 
     #[test]
-    fn b1_to_b5_terms_import_sketch_hub_old_values_and_summary_punctuation() {
-        // B1: PT cable drawings use MP; IT keeps MC.
+    fn pt_cable_drawings_use_mp_and_it_keeps_mc() {
         assert_eq!(Lang::Pt.t("diagram.cable_guide.joint_bb_short"), "MP");
         assert_eq!(Lang::Pt.t("diagram.cable_route.bb"), "MP (0,0,0)");
         assert!(Lang::Pt.t("diagram.cable_overview.idle").contains("(origem MP 0,0,0)"));
         assert_eq!(Lang::It.t("diagram.cable_guide.joint_bb_short"), "MC");
         assert_eq!(Lang::It.t("diagram.cable_route.bb"), "MC (0,0,0)");
+    }
 
-        // B2 + B3: import sketch starts seat_stay_drop at top-tube junction (122, 88), not seat-tube top (118, 73).
+    #[test]
+    fn import_sketch_seat_stay_drop_starts_at_top_tube_junction() {
         let import_json: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-diagram-import.json")).unwrap();
         let svg = import_json["diagram.import_frame.svg"]["*"].as_str().unwrap();
         let drop_line = svg.lines().find(|l| l.contains("data-d=\"seat_stay_drop\"") && l.contains("stroke-dasharray")).unwrap();
@@ -2293,16 +2294,20 @@ mod check_label_tests {
             Lang::Pt.t("diagram.import_frame.seat_stay_drop"),
             "Rebaixamento das escoras superiores: distância ao longo do tubo do selim, da união do tubo superior à união das escoras superiores."
         );
+    }
 
-        // B5: summary note ends with a full stop in all 6 languages.
+    #[test]
+    fn drive_compat_summary_ends_with_period() {
         assert_eq!(Lang::It.f("driveCompat.open", &[("count", "3")]), "Verifiche da controllare (3).");
         assert_eq!(Lang::En.f("driveCompat.open", &[("count", "3")]), "Checks to review (3).");
         for lang in Lang::ALL {
             let note = lang.f("driveCompat.open", &[("count", "1")]);
             assert!(note.ends_with('.') && !note.ends_with(':'), "{lang:?}: {note}");
         }
+    }
 
-        // B4: rear_old shows both values on legacy and modern hub paths without marks; Gates & Effigear drop empty dash lines.
+    #[test]
+    fn rear_old_and_status_only_compat_rows() {
         let base_doc: Value = serde_json::from_str(include_str!("../../../../../examples/gravel-drivetrain.json")).unwrap();
         let make = |lang, units, doc: Value| {
             let mut app = BikeCraftApp::new(&egui::Context::default(), crate::settings::Settings { lang, units, ..Default::default() }, false);

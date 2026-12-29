@@ -990,4 +990,8 @@ fn stock_short_pair_never_prints_equal_or_non_finite_values() {
     // Overflow during decimal scaling: must fall back instead of printing inf/NaN or equal numbers.
     assert_eq!(it.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), Lang::It.t("tube.stockError"));
     assert_eq!(en.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), "Tube stock is too short for this cut");
+
+    // French and Portuguese trim suffixes name the initial trim explicitly.
+    assert!(Lang::Fr.t("tube.stockShort.withTrim").ends_with("en comptant la recoupe initiale."));
+    assert!(Lang::Pt.t("tube.stockShort.withTrim").ends_with("incluindo o corte inicial."));
 }

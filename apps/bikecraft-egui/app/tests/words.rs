@@ -369,7 +369,6 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
         ("de", "Ändern Sie den Wert.", "Eine Eigenschaft des Rohrs: Sie ergibt eine Masse."),
         ("it", "Foderi orizzontali · vista dall’alto", "Foderi bassi · vista dall’alto"),
         ("fr", "Verrouille le cadre pour empêcher les modifications.", "Verrouillez le cadre pour empêcher les modifications."),
-        ("fr", "Verrouille le cadre.", "Verrouillez le cadre."),
         ("fr", "Vue en plan indisponible pour le montage à empiècement", "Vue en plan indisponible avec le yoke de bases"),
         ("pt", "com o avanço da forqueta", "com o desvio da forqueta"),
     ] {

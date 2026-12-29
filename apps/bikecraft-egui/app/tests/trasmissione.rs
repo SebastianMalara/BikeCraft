@@ -2421,22 +2421,26 @@ fn effigear_compatibility_labels_all_six_languages_without_marks() {
 
 #[test]
 fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
+    let install_scene = |a: &mut BikeCraftApp| {
+        let scene = &mut a.doc_mut().drawing.scene["drivetrain"];
+        scene["catalog"] = json!({
+            "chain": {"id": null, "checks": {
+                "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+            }},
+            "rear": {"id": null, "checks": {
+                "capacity": {"status": "incompatible", "required": 40, "component": 35}
+            }},
+            "gearbox": {"id": null, "checks": {
+                "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
+            }}
+        });
+        scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
+        scene["metrics"]["sizing"]["status"] = Value::Null;
+    };
+
     let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
     assert!(app.load(serde_json::from_str(GRAVEL).unwrap(), None, "opened", true));
-    let scene = &mut app.doc_mut().drawing.scene["drivetrain"];
-    scene["catalog"] = json!({
-        "chain": {"id": null, "checks": {
-            "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
-        }},
-        "rear": {"id": null, "checks": {
-            "capacity": {"status": "incompatible", "required": 40, "component": 35}
-        }},
-        "gearbox": {"id": null, "checks": {
-            "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
-        }}
-    });
-    scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
-    scene["metrics"]["sizing"]["status"] = Value::Null;
+    install_scene(&mut app);
 
     let form = forms::build(&app, "drive_compat", &Default::default());
     let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
@@ -2456,20 +2460,7 @@ fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
     let mut h = harness();
     let cassette_label = {
         let a = self::app(&mut h);
-        let scene = &mut a.doc_mut().drawing.scene["drivetrain"];
-        scene["catalog"] = json!({
-            "chain": {"id": null, "checks": {
-                "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
-            }},
-            "rear": {"id": null, "checks": {
-                "capacity": {"status": "incompatible", "required": 40, "component": 35}
-            }},
-            "gearbox": {"id": null, "checks": {
-                "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
-            }}
-        });
-        scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
-        scene["metrics"]["sizing"]["status"] = Value::Null;
+        install_scene(a);
         a.settings.flags.insert("diagram_open_drive_compat".into(), true);
         a.open_command("drive_compat");
         a.lang().t("driveWizard.cassetteChain").to_owned()

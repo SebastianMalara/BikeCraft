@@ -762,8 +762,8 @@
     "it": "Il tubo {stock} ({tube}) è troppo corto. Hai {available}, ne servono almeno {required} con la rifilatura.",
     "de": "{tube} ({stock}) ist zu kurz. Verfügbar sind {available}. Du brauchst mindestens {required} einschließlich Beschnitt.",
     "es": "{tube} ({stock}) es demasiado corto. Tienes {available}, necesitas al menos {required} con el recorte.",
-    "fr": "{tube} ({stock}) est trop court. Le tube fait {available}. Il faut au moins {required} avec la coupe.",
-    "pt": "{tube} ({stock}) é demasiado curto. Tem {available}, precisa de pelo menos {required} com o corte."
+    "fr": "{tube} ({stock}) est trop court. Le tube fait {available}. Il faut au moins {required} en comptant la recoupe initiale.",
+    "pt": "{tube} ({stock}) é demasiado curto. Tem {available}, precisa de pelo menos {required} incluindo o corte inicial."
   },
   "tube.stockShort.noTrim": {
     "en": "{tube} ({stock}) is too short. Stock is {available}. You need at least {required}.",
