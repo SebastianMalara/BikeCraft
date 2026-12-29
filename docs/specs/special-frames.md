@@ -103,9 +103,5 @@ the Python host and the online adapter.
 - `tests/test_special_frames.py`: full matrix, graph/projection witnesses,
   normalization, save/reopen, configuration editing, atomic refusals and CAD-plan
   equivalence.
-- `scripts/studio_special_frames_smoke.cjs`: actual wizard versus Topology and
-  downloaded-file reopen for the matrix at desktop, 390 px and 720 px; Undo/Redo,
-  family configuration apply and six-language labels.
-- `scripts/online_host_parity.cjs`: full variant matrix and refusals in both hosts.
-- `scripts/wasm_cases.py` / `scripts/wasm_parity.cjs`: native/WASM application,
-  resolution, normalization, refusals and full active side drawings.
+- Historical: the web Studio's browser, host and WASM parity scripts are at
+  revision `v1.6.1`.

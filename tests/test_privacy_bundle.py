@@ -85,7 +85,7 @@ def written_storage_keys():
     """Every key the app writes to browser storage, read from the writing calls."""
     app = ROOT / "apps/bikecraft-egui/app/src"
     sources = {path: path.read_text(encoding="utf-8") for path in app.rglob("*.rs")
-               if not path.name.endswith("tests.rs") and path.name != "selfhost.rs"}
+               if not path.name.endswith("tests.rs")}
     # localStorage itself, the app's `Store`, and eframe's storage.
     write = re.compile(r"(?:\bset_item\(|\bstore\.set\(|\beframe::set_value\(\s*storage,)\s*&?([\w:]+)")
     keys = {}
